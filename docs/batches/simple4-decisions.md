@@ -86,3 +86,18 @@ The batch is docs/batches/batch-simple4.md. Causes are in docs/batches/simple4-c
 - **S5's first gate (strike 1)** failed on tap in's new Week check. The rows were right ("Fri · 2–3 ft · Fair · 6 kt cross-offshore"…), but the audit read `textContent`, which runs the day into the size ("Fri2–3 ft"). It now joins the row's leaf texts; tap in passed alone, then the full gate passed.
 - **The sky call** (hold fix in) is gating now.
 - **The last two pieces, S4 leftovers and S3.5/S5.9, share one gate as two commits.** S4 leftovers goes on with `--no-verify`, and S3.5/S5.9's full hook gates the tree that holds both, as the FAA bake did. That saves ~18 min before the 04:35 stop. If the gate refuses, neither is committed.
+
+## 03:30 — the end of the queue
+
+- **In and pushed:**
+  - 71880e8, the sky call with the hold fix, plus the launch checklist and test guide, 03:05;
+  - 6f3f45d (S4 leftovers) and ddbb4d9 (S3.5/S5.9), one shared gate, 03:24.
+- **Final screenshot run on ddbb4d9:** home fit (35 strips), sky page, tap in, weather, map layers, 3d guard, menu and airspace all had 0 problems. The contact sheets are in docs/batches/simple4-sheets/ (home, sky, map, pages), at 390×844 tab and standalone, 390×664 and 412×915.
+- **Seen on the sheets, not fixed:** the radar legend says "Rain up to 0%" beside a drawn shower (the satellite-estimate figure, not the radar's). It's for the next batch.
+- **Not done in this batch:**
+  - S1.4 (Find a spot's X, Back lag): unproven without a phone.
+  - S5.1–5.3 and 5.6 (saved spots ☆ and live lines, one Weather page, the live home gradient, the rating buttons).
+  - S5.9's black map and empty sheet: unproven.
+  - S3.3 (one surf series).
+  - S6 automation beyond the existing audits.
+  - Real-iPhone memory numbers for S0: the 10-open test is in the launch checklist.
