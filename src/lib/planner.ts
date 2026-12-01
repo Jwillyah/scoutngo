@@ -121,6 +121,23 @@ export function plannerOnMap(view: View): boolean {
   return view.mode === 'plan' && isAsk(view.ask)
 }
 
+/*
+ * THE PLANNER'S OWN STATE IS THE PLANNER'S (Batch SIMPLE-4, Section 1.5;
+ * field, 24 Nov: "Plan a shoot pops up from sheet actions"). A position
+ * selected or being placed is planner state, but App kept it beside the
+ * ask, not in it: Plan a shoot › add a position (it is selected as it is
+ * placed) › the home (the ask spent) › the map, and the selection was still
+ * there. The map's sheet shows the shoot card for a selection, so the next
+ * sheet action that came back to the map's own card at half (a card's ×, a
+ * layer tapped twice, Light map, Skyline) showed the planner. Two sources
+ * for one fact (docs/failure-modes.md A): now the map is handed the
+ * selection and the arming only while the view holds the ask, so a spent
+ * ask takes them with it, whichever way it was spent.
+ */
+export function whilePlanning<T>(view: View, value: T, idle: T): T {
+  return plannerOnMap(view) ? value : idle
+}
+
 /** The home went over whatever was there: the ask is spent. */
 export function spent(view: View): View {
   if (view.mode === 'field') return view

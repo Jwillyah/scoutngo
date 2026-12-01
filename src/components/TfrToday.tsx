@@ -1,5 +1,6 @@
 import type { LatLon } from '../core/geo.ts'
 import { tfrLine } from '../core/tfrLine.ts'
+import { retryFaa } from '../lib/faaLiveData.ts'
 import { useTfrToday } from '../lib/useTfrToday.ts'
 
 /*
@@ -15,6 +16,15 @@ export function TfrToday({ at, timeZone, now, className }: { at: LatLon | null; 
   return (
     <span className={className} data-tfr-line>
       {tfrLine(read, zone, clock)}
+      {/* Batch SIMPLE-4, Section 1.3: no endless "checking"; a failed read says so and asks again on a tap. */}
+      {read.kind === 'failed' ? (
+        <>
+          {' '}
+          <button type="button" className="btn btn--small" data-faa-retry onClick={retryFaa}>
+            Retry
+          </button>
+        </>
+      ) : null}
     </span>
   )
 }

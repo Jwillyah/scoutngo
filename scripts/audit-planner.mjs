@@ -32,7 +32,7 @@ import { webkit, devices } from './gate/playwright.mjs'
 import { ensureApp, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
 
 guardAudit('planner')
-const watchdog = startWatchdog('planner', 420_000)
+const watchdog = startWatchdog('planner', 900_000)
 const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'planner')
 mkdirSync(OUT, { recursive: true })
 await ensureApp()
@@ -112,7 +112,24 @@ async function context({ lastSetup = true, spots = null } = {}) {
   const front = async (path = '/') => {
     await page.goto(`${APP_ORIGIN}${path}`)
     /* Up to 20 s: under the gate's load a cold WebKit draws the home late. */
-    for (let i = 0; i < 50 && !(await ev(`!!document.querySelector('.home button[aria-label="Menu"]')`)); i += 1) await wait(400)
+    const drawn = async () => {
+      for (let i = 0; i < 50; i += 1) {
+        if (await ev(`!!document.querySelector('.home button[aria-label="Menu"]')`)) return true
+        await wait(400)
+      }
+      return false
+    }
+    /*
+     * Dry run 5 (30 Nov): the very first load of the run was still a blank
+     * white page after 20 s, so the home's Map button and the sheet handle
+     * could not be tapped; every later load in the same browser drew. One
+     * reload, said in the log, before the taps report it.
+     */
+    if (!(await drawn())) {
+      console.log(`  (the home did not draw in 20 s at ${path}; reloading once)`)
+      await page.reload()
+      await drawn()
+    }
     await wait(800)
   }
   const menu = () => tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')
@@ -141,6 +158,172 @@ async function context({ lastSetup = true, spots = null } = {}) {
     return s
   }
   return { ctx, page, wait, ev, tap, front, menu, back, state, onMap, shot }
+}
+
+/*
+ * EVERY SHEET ACTION, AFTER A PLANNER SESSION (Batch SIMPLE-4, Section 1.5;
+ * field, 24 Nov: "Plan a shoot still pops up from sheet actions/layers").
+ *
+ * Every way above looked at a phone that had never planned: nothing selected,
+ * nothing armed, so the shoot card had nothing to come up for (failure mode
+ * C: a check pointed at a state where the leak cannot show). The leak needed
+ * a planner session first: a position placed is selected, the home spent the
+ * ask but not the selection, and the next action that brought the map's own
+ * card back at half (a card's ×, a chip or Light map tapped twice) showed the
+ * planner. So this places a position, leaves for the home WITHOUT a reload
+ * (a reload forgets the selection), comes back to the map, and then walks
+ * every chip (once, twice, and its card's ×) and every button of the Layers
+ * sheet and its More page (each, then its card's ×). No planner after any.
+ * Counted: under MIN_SHEET_WAYS actions looked at is a failure to look.
+ */
+const MIN_SHEET_WAYS = 20
+/* Leave the map for a screen of their own; the Viewfinder's way is walked above, 3D is Labs. */
+const LEAVES_THE_MAP = /^(Viewfinder|3D|Open the 3D clay model)$/
+async function afterPlanning(a) {
+  const { page, tap, wait, ev, state, onMap, shot } = a
+  console.log('\n### after the planner: a position placed, the home, then every sheet action')
+  const count = () => ev(`Number(/(\\d+) position/.exec(document.querySelector('.shootc__when')?.textContent ?? '')?.[1] ?? NaN)`)
+  const before = await count()
+  if (!(await tap(page.locator('.shootc__add'), "the shoot card's +"))) return
+  await wait(500)
+  /* The map above the sheet: the upper third of the screen. */
+  await page.mouse.click(195, 260)
+  await wait(1500)
+  const after = await count()
+  const selectedNow = await ev(`!!document.querySelector('.shootc .frame__num')`)
+  console.log(`  a position placed: ${before} → ${after} positions, ${selectedNow ? 'selected' : 'none selected'}`)
+  if (!(after > before) || !selectedNow) {
+    fail(`no position placed and selected (${before} → ${after}, selected ${selectedNow}): the sheet actions below would look at a phone that never planned`)
+    couldNot += 1
+    return
+  }
+  /*
+   * Back to the plain map, with the Layers button on it. A weather layer
+   * picked from Layers (Wind) outlives a trip to the home, and the map then
+   * comes back as the wind view (Map | Charts at its top, no Layers button:
+   * PlanMode's uncover effect, weatherLayer 'wind'). Dry runs 4 and 5 walked
+   * Layers' main page only as far as Wind for that reason. The wind view's
+   * own Back (leaveWind) turns the layers off and goes home, so: up to three
+   * rounds until the Layers button is on screen.
+   */
+  const plainMap = () => ev(`(() => { const f = document.querySelector('button[aria-label="Features"]'); const r = f?.getBoundingClientRect(); return !!r && r.width > 0 && !document.querySelector('.home') && !document.querySelector('[data-wind-tab]') })()`)
+  const backToMap = async () => {
+    for (let round = 0; round < 3; round += 1) {
+      await page.keyboard.press('Escape')
+      await wait(300)
+      const b = page.locator('.topbar__back:visible')
+      if ((await b.count()) > 0) {
+        await b.first().click().catch(() => {})
+        await wait(1000)
+      }
+      if (await ev(`!!document.querySelector('.home')`)) await page.keyboard.press('Escape')
+      await wait(900)
+      if (await plainMap()) return true
+    }
+    return false
+  }
+  /* The home, by the map's own Back (no reload), then off it: the ask is spent, the selection must go with it. */
+  if (!(await tap(page.locator('.topbar__back:visible'), "the map's Back to the home"))) return
+  await wait(1200)
+  if (!(await ev(`!!document.querySelector('.home')`))) {
+    fail("the map's Back did not bring the home")
+    couldNot += 1
+    return
+  }
+  await page.keyboard.press('Escape')
+  await onMap('after the planner: the home, then Escape')
+
+  let ways = 0
+  const noPlanner = async (way) => {
+    await wait(1200)
+    const s = await state()
+    looked += 1
+    ways += 1
+    console.log(`  ${way}: ${JSON.stringify(s)}`)
+    if (s.setup) {
+      await shot(way)
+      fail(`${way}: the planner (the Setup wizard) is on screen`)
+    }
+    if (s.shootCard || s.suggest) {
+      await shot(way)
+      fail(`${way}: the planner's shoot card is on the map (${s.card} at ${s.detent})`)
+    }
+  }
+  const cardX = async (way) => {
+    const x = page.locator('button[aria-label="Back to the shoot"]:visible')
+    if ((await x.count()) === 0) return
+    await x.first().click().catch(() => {})
+    await noPlanner(`${way} › its ×`)
+  }
+
+  /* The sheet's handle, both stops. */
+  await backToMap()
+  for (const stop of ['half', 'full']) {
+    if (await tap(page.locator('.sheet__handle'), 'the sheet handle')) await noPlanner(`after the planner: the handle, ${stop}`)
+  }
+
+  /* Every chip: once, its card's ×, and tapped twice (a chip tapped again was the map's own card back at half). */
+  await backToMap()
+  const chips = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.chip2[data-chip]')].map((c) => c.getAttribute('data-chip')))`))
+  if (chips.length === 0) {
+    fail('no chips on the map to walk')
+    couldNot += 1
+  }
+  for (const kind of chips) {
+    await backToMap()
+    const chip = page.locator(`.chip2[data-chip="${kind}"]`)
+    if (!(await tap(chip, `the ${kind} chip`))) continue
+    await noPlanner(`after the planner: the ${kind} chip`)
+    await cardX(`after the planner: the ${kind} chip`)
+    await backToMap()
+    if (!(await tap(chip, `the ${kind} chip`))) continue
+    await wait(800)
+    if ((await chip.count()) > 0 && (await chip.first().isVisible())) {
+      await chip.first().click().catch(() => {})
+      await noPlanner(`after the planner: the ${kind} chip, tapped twice`)
+    }
+  }
+
+  /* Every button of the Layers sheet, and of its More page: each, then its card's ×. */
+  const features = page.locator('button[aria-label="Features"]:visible')
+  for (const where of ['main', 'more']) {
+    const open = async () => {
+      await backToMap()
+      if (!(await tap(features, 'the Features (layers) button'))) return false
+      await wait(900)
+      if (where === 'more') {
+        if (!(await tap(page.locator('.sheet .feat3__row--more'), 'Layers › More'))) return false
+        await wait(700)
+      }
+      return true
+    }
+    const scope = where === 'more' ? '.sheet .feat3[data-feat-more] button' : '.sheet .feat3:not([data-feat-more]) button'
+    if (!(await open())) continue
+    const labels = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('${scope}')].map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim()))`))
+    if (labels.length === 0) {
+      fail(`Layers${where === 'more' ? ' › More' : ''} has no buttons to walk`)
+      couldNot += 1
+    }
+    for (let i = 0; i < labels.length; i += 1) {
+      const label = labels[i]
+      if (LEAVES_THE_MAP.test(label) || (where === 'more' && /^‹?\s*(Back|Map)$/.test(label)) || (where === 'main' && /^More/.test(label))) continue
+      /* A Layers button that could not be reached is counted by tap(); the walk goes on to the next one. */
+      if (!(await open())) continue
+      const b = page.locator(scope).nth(i)
+      if (!(await b.isVisible().catch(() => false))) continue
+      await b.click().catch(() => {})
+      const way = `after the planner: Layers${where === 'more' ? ' › More' : ''} › ${label}`
+      await noPlanner(way)
+      await cardX(way)
+    }
+  }
+  /* Back to the map's plain state for what follows. */
+  await backToMap()
+  console.log(`  sheet actions after the planner: ${ways} looked at`)
+  if (ways < MIN_SHEET_WAYS) {
+    fail(`only ${ways} sheet actions were looked at after the planner (want ${MIN_SHEET_WAYS})`)
+    couldNot += 1
+  }
 }
 
 try {
@@ -311,6 +494,7 @@ try {
             console.log("=== PLANNER AUDIT ABORTED: the planner's shoot card is not on the map after it was asked for, so its absence elsewhere proves nothing ===")
             process.exit(2)
           }
+          await afterPlanning(a)
           /* The home over the planner, then off it: the map, the ask spent. */
           await front()
           await page.keyboard.press('Escape')
@@ -360,7 +544,7 @@ try {
 }
 watchdog.stop()
 if (looked < WANT_WAYS || couldNot > 0) {
-  console.log(`=== PLANNER AUDIT ABORTED: ${looked} of ${WANT_WAYS} ways looked at, ${couldNot} taps that could not be made ===`)
+  console.log(`=== PLANNER AUDIT ABORTED: ${couldNot} taps that could not be made (${looked} ways looked at, ${WANT_WAYS} wanted) ===`)
   process.exit(2)
 }
 console.log(`  screenshots: ${OUT}`)

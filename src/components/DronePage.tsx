@@ -9,7 +9,7 @@ import { DRONE_LIGHT_RATIO } from '../core/briefing.ts'
 import { TFR_RADIUS_MI } from '../core/tfrLine.ts'
 import { airspaceRead, LAANC_URL } from '../core/droneAirRead.ts'
 import { droneTabFor, droneTabs, type DroneTab, type DroneTabAsked } from '../core/dronePage.ts'
-import { preflightRows } from '../core/dronePreflight.ts'
+import { AIR_WAIT_MS, preflightRows } from '../core/dronePreflight.ts'
 import { dialRead } from '../core/calmDial.ts'
 import { atMarker, type FaaArea } from '../core/faaLive.ts'
 import { gridLegend, heightGrid, heightHeadline, heightSub, type GridHour } from '../core/droneHeight.ts'
@@ -27,6 +27,7 @@ import { formatClock, formatDayTime, formatShortClock, formatShortHour, formatSp
 import { coordinateLabel } from '../core/venueName.ts'
 import { airspaceAtPoint } from '../lib/airspaceAtPoint.ts'
 import { forgetFlight, keepFlight, readKeptFlight, type KeptFlight } from '../lib/flightLogStore.ts'
+import { describe, recordError, stackOf } from '../lib/errorLog.ts'
 import { faaLayer, type LayerAnswer } from '../lib/faaLiveData.ts'
 import { fetchKp, kpWord, readKeptKp } from '../lib/kp.ts'
 import { useTfrToday } from '../lib/useTfrToday.ts'
@@ -190,14 +191,47 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
       live = false
     }
   }, [venue.lat, venue.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+   * NEVER AN ENDLESS "STILL READING" (Batch SIMPLE-4, Section 1.3). A failed
+   * read was dropped here (`() => undefined`) and the baked data's loader kept
+   * the failure for the session, so the row said "Still reading the FAA data"
+   * until the app was killed. Now a failure, or no answer in AIR_WAIT_MS, says
+   * so (src/core/dronePreflight.ts AIR_FAILED) and is written to Settings ›
+   * Debug › Last errors; opening the Airspace tab asks again. A late answer
+   * still lands.
+   */
+  const [airFail, setAirFail] = useState<string | null>(null)
+  const [airAsks, setAirAsks] = useState(0)
   useEffect(() => {
     let live = true
-    void airspaceAtPoint(venue, 400).then((here) => live && setAir({ key: airKey, here }), () => undefined)
+    const timer = setTimeout(() => {
+      if (!live) return
+      recordError('Airspace', `the baked airspace didn't load in ${AIR_WAIT_MS / 1000} s`)
+      setAirFail(airKey)
+    }, AIR_WAIT_MS)
+    void airspaceAtPoint(venue, 400).then(
+      (here) => {
+        clearTimeout(timer)
+        if (live) setAir({ key: airKey, here })
+      },
+      (e: unknown) => {
+        clearTimeout(timer)
+        recordError('Airspace', describe(e), new Date(), stackOf(e))
+        if (live) setAirFail(airKey)
+      },
+    )
     return () => {
       live = false
+      clearTimeout(timer)
     }
-  }, [airKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [airKey, airAsks]) // eslint-disable-line react-hooks/exhaustive-deps
   const here = air !== null && air.key === airKey ? air.here : null
+  const airFailed = here === null && airFail === airKey
+  const airRetry = () => {
+    if (!airFailed) return
+    setAirFail(null)
+    setAirAsks((n) => n + 1)
+  }
   const read = here === null ? null : airspaceRead(here, facilityCellAt(venue.lat, venue.lon))
   const ceilingFt = read?.ceilingFt ?? null
   const rated = keptFlightMinutes()
@@ -214,7 +248,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const gps = kpRow(kp, kpWord, kpWhen)
   /* The four rows (Batch FIX, Section 6.2): one line each; Airspace reads the page's one airspace read. */
   const rows: DroneRow[] = [
-    { key: 'airspace', label: 'Airspace', big: read === null ? 'Reading…' : read.row.big, small: read?.row.small ?? null, tone: read?.controlled === true ? 'drone' : undefined, onTap: () => go('airspace') },
+    { key: 'airspace', label: 'Airspace', big: read === null ? (airFailed ? "Didn't load" : 'Reading…') : read.row.big, small: read?.row.small ?? null, tone: read?.controlled === true ? 'drone' : undefined, onTap: () => go('airspace') },
     { key: 'battery', label: 'Battery', big: `~${coldMinutes(rated, tempC)} min`, small: tempC === null ? `${rated} min rated · no temperature` : `${temp(tempC)}${coldTrim(tempC) > 0 ? ' cold' : ''}` },
     { key: 'sky', label: 'Sky', big: sky.big, small: sky.small },
     ...(gps === null ? [] : [{ key: 'gps', label: 'GPS', big: gps.big, small: gps.small }]),
@@ -242,6 +276,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const preflight = preflightRows({
     air: read,
     marked: here === null ? null : here.specialUse.length + here.parks.length + here.refuges.length,
+    airFailed,
     mps400,
     gust400,
     limitMps: limit,
@@ -367,7 +402,10 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const index = (t: DroneTab) => DRONE_TABS.findIndex((x) => x.id === t)
   const pick = (t: DroneTab) => {
     setTab(t)
-    if (t === 'airspace') setAirSeen(true)
+    if (t === 'airspace') {
+      setAirSeen(true)
+      airRetry()
+    }
     if (t === 'preflight') setPfSeen(true)
   }
   const go = (t: DroneTab) => {
@@ -412,7 +450,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   )
   const airspacePage = (
     <section className="drp__page drp__page--airspace drp__airbox" aria-label="Airspace" data-drone-page="airspace" data-no-swipe>
-      <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} />
+      <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} airFailed={airFailed} onAirRetry={airRetry} />
     </section>
   )
 
@@ -489,7 +527,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
           <DroneHeightView data={heightData} />
         </section>
         <section className="drp__page drp__page--airspace" aria-label="Airspace" data-drone-page="airspace">
-          {airSeen ? <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} /> : null}
+          {airSeen ? <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} airFailed={airFailed} onAirRetry={airRetry} /> : null}
         </section>
         <section className="drp__page drp__page--preflight" aria-label="Preflight" data-drone-page="preflight">
           <DronePreflightView rows={preflight} />

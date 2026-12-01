@@ -125,7 +125,7 @@ import { retrying } from './lib/retrying.ts'
 import { planForNow } from './lib/planForNow.ts'
 import { useNow } from './lib/useNow.ts'
 import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
-import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, type PlannerDoor, type View } from './lib/planner.ts'
+import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
 import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_OLD, PLANNER_EXTRA_DOORS } from './config/flags.ts'
 import { placeOf, shownGroups, usePlaceGroups } from './lib/placeGroups.ts'
 import {
@@ -2763,9 +2763,10 @@ function App() {
           forecastReason={forecastReason}
           lowTide={lowTide}
           sky={sky}
-          selectedId={selectedId}
+          /* Batch SIMPLE-4, Section 1.5: the selection and the arming are the planner's, handed over only while the view holds the ask (src/lib/planner.ts whilePlanning). */
+          selectedId={whilePlanning(view, selectedId, null)}
           onSelect={onSelectPosition}
-          selected={selected}
+          selected={whilePlanning(view, selected, null)}
           onFlyTo={flyToPosition}
           coneMode={coneMode}
           onConeMode={setConeMode}
@@ -2828,7 +2829,7 @@ function App() {
           shootDate={venue.date}
           skyLayer={skyLayer}
           onSkyLayer={setSkyLayer}
-          placing={placing}
+          placing={whilePlanning(view, placing, false)}
           onPlacing={setPlacing}
           onAddAt={addPositionAt}
           onDeletePosition={onDeletePosition}

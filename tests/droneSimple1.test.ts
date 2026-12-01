@@ -96,7 +96,7 @@ describe('the one TFR line', () => {
     expect(far.tfrsToday?.near).toBe(0)
   })
   it('a failed or missing fetch says it could not check, never 0; a pending one says checking', () => {
-    expect(tfrLine(tfrRead({ data: null, at: null, from: 'none' }, at, '2026-11-18'), TZ, NOW)).toBe("TFRs: couldn't check · other NOTAMs not checked")
+    expect(tfrLine(tfrRead({ data: null, at: null, from: 'none' }, at, '2026-11-18'), TZ, NOW)).toBe("TFRs: couldn't reach the FAA · other NOTAMs not checked")
     expect(tfrLine(tfrRead(null, at, '2026-11-18'), TZ, NOW)).toMatch(/^TFRs: checking/)
     expect(tfrLine({ kind: 'failed' }, TZ, NOW)).not.toMatch(/\b0\b/)
   })
@@ -174,7 +174,7 @@ describe('the Preflight checklist', () => {
     expect(tone({ ...base, tfr: { ...tfrOk, inside: 1, within: 1 } }, 'tfr')).toBe('amber')
     expect(tone({ ...base, tfr: { kind: 'failed' } }, 'tfr')).toBe('amber')
     expect(tone({ ...base, tfr: { kind: 'checking' } }, 'tfr')).toBe('amber')
-    expect(line({ ...base, tfr: { kind: 'failed' } }, 'tfr')).toContain("couldn't check")
+    expect(line({ ...base, tfr: { kind: 'failed' } }, 'tfr')).toContain("couldn't reach the FAA")
   })
   it('Remote ID: green only inside a FRIA; unknown is amber', () => {
     expect(tone({ ...base, fria: false }, 'remoteid')).toBe('amber')

@@ -217,7 +217,7 @@ describe('the Wind tab and Preflight (Batch SIMPLE-1, Section 1)', () => {
     expect((html.match(/<li /g) ?? []).length).toBe(8)
     expect(html).toContain('data-tone="amber"')
     expect(html).not.toContain('data-tone="green"')
-    expect(text(html)).toContain('TFRs: couldn’t check')
+    expect(text(html)).toContain('TFRs: couldn’t reach the FAA')
     expect(text(html)).not.toMatch(/\b(clear|safe)\b/i)
   })
 })

@@ -15,12 +15,29 @@
  * after TFR_KEEP_MS, the rest after LAYER_KEEP_MS.
  */
 import { parseFria, parseHeliports, parseNsufr, parseSua, parseTfrs, type FaaArea, type FaaLayerId, type FaaPoint } from '../core/faaLive.ts'
+import { recordError } from './errorLog.ts'
 
 export const FAA_ORG = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services'
 export const TFR_ENDPOINT = '/api/tfr'
 export const FAA_CACHE = 'scoutngo-faa-v1'
 export const LAYER_KEEP_MS = 7 * 86_400_000
 export const TFR_KEEP_MS = 30 * 60_000
+/*
+ * NEVER AN ENDLESS "CHECKING" (Batch SIMPLE-4, Section 1.3; field, 30 Nov:
+ * "checking tfr.faa.gov…" never finished on the phone). The TFR answer was a
+ * promise with no end of its own: the request had a timeout, but the phone's
+ * copy was read and written through Cache Storage with none, and one ask was
+ * shared by every caller for the session (`pending`), so an ask that never
+ * settled held every TFR line at "checking" until the app was killed. Now
+ * the TFRs are answered within FAA_WAIT_MS whatever happens underneath: the
+ * last answer kept, with its time, or none ("couldn't reach the FAA ·
+ * Retry"). The stuck ask is let go so a Retry asks again, and the wait is
+ * written to Settings › Debug › Last errors so the next one names itself.
+ * The other layers are the whole country in pages and may take longer; they
+ * keep their own per-page timeouts.
+ */
+export const FAA_WAIT_MS = 10_000
+const WAIT_MS: Partial<Record<FaaLayerId, number>> = { tfr: FAA_WAIT_MS }
 
 interface Query {
   service: string
@@ -78,7 +95,7 @@ export type LayerData = { nsufr: FaaArea[]; fria: FaaArea[]; heliport: FaaPoint[
 async function fetchLayer<K extends FaaLayerId>(id: K, fetchImpl: typeof fetch): Promise<LayerData[K] | null> {
   try {
     if (id === 'tfr') {
-      const r = await fetchImpl(TFR_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(15_000) })
+      const r = await fetchImpl(TFR_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(FAA_WAIT_MS) })
       if (!r.ok) return null
       const body = (await r.json()) as { status?: string; tfrs?: unknown }
       return body.status === 'ok' ? (parseTfrs(body.tfrs) as LayerData[K]) : null
@@ -131,20 +148,59 @@ export interface LayerAnswer<T> {
 }
 
 const pending = new Map<FaaLayerId, Promise<LayerAnswer<unknown>>>()
+const NONE: LayerAnswer<never> = { data: null, at: null, from: 'none' }
 
-/** One layer: the kept copy while fresh, else the FAA's, else the kept copy with its date. */
-export function faaLayer<K extends FaaLayerId>(id: K, online: boolean, fetchImpl: typeof fetch = fetch): Promise<LayerAnswer<LayerData[K]>> {
-  const running = pending.get(id)
-  if (running !== undefined) return running as Promise<LayerAnswer<LayerData[K]>>
-  const job = (async (): Promise<LayerAnswer<LayerData[K]>> => {
-    const have = await kept(id)
-    const fresh = have !== null && Date.now() - have.at < (id === 'tfr' ? TFR_KEEP_MS : LAYER_KEEP_MS)
-    if (fresh) return { data: have.data as LayerData[K], at: have.at, from: 'live' }
-    if (!online) return have === null ? { data: null, at: null, from: 'none' } : { data: have.data as LayerData[K], at: have.at, from: 'kept' }
-    const got = await fetchLayer(id, fetchImpl)
-    if (got !== null) return { data: got, at: await keep(id, got), from: 'live' }
-    return have === null ? { data: null, at: null, from: 'none' } : { data: have.data as LayerData[K], at: have.at, from: 'kept' }
-  })().finally(() => pending.delete(id))
-  pending.set(id, job as Promise<LayerAnswer<unknown>>)
-  return job
+/** The kept copy from memory only: Cache Storage is what may not be answering. */
+function keptNow<K extends FaaLayerId>(id: K): LayerAnswer<LayerData[K]> {
+  const hit = memory.get(id)
+  return hit === undefined ? NONE : { data: hit.data as LayerData[K], at: hit.at, from: 'kept' }
+}
+
+/** One layer: the kept copy while fresh, else the FAA's, else the kept copy with its date. TFRs always within FAA_WAIT_MS. */
+export function faaLayer<K extends FaaLayerId>(id: K, online: boolean, fetchImpl: typeof fetch = fetch, waitMs: number | undefined = WAIT_MS[id]): Promise<LayerAnswer<LayerData[K]>> {
+  let job = pending.get(id) as Promise<LayerAnswer<LayerData[K]>> | undefined
+  if (job === undefined) {
+    const made: Promise<LayerAnswer<LayerData[K]>> = (async (): Promise<LayerAnswer<LayerData[K]>> => {
+      const have = await kept(id)
+      const fresh = have !== null && Date.now() - have.at < (id === 'tfr' ? TFR_KEEP_MS : LAYER_KEEP_MS)
+      if (fresh) return { data: have.data as LayerData[K], at: have.at, from: 'live' }
+      if (!online) return have === null ? NONE : { data: have.data as LayerData[K], at: have.at, from: 'kept' }
+      const got = await fetchLayer(id, fetchImpl)
+      if (got !== null) return { data: got, at: await keep(id, got), from: 'live' }
+      return have === null ? NONE : { data: have.data as LayerData[K], at: have.at, from: 'kept' }
+    })().finally(() => {
+      if (pending.get(id) === made) pending.delete(id)
+    })
+    pending.set(id, made as Promise<LayerAnswer<unknown>>)
+    job = made
+  }
+  if (waitMs === undefined) return job
+  const mine = job
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      /* Let the stuck ask go, so the next caller (a Retry) asks again; a late answer is still kept when it comes. */
+      if (pending.get(id) === mine) pending.delete(id)
+      recordError('FAA', `${id}: no answer in ${Math.round(waitMs / 1000)} s${online ? '' : ' (offline)'}`)
+      resolve(keptNow(id))
+    }, waitMs)
+    mine.then(
+      (a) => {
+        clearTimeout(timer)
+        resolve(a)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(keptNow(id))
+      },
+    )
+  })
+}
+
+/*
+ * RETRY (Batch SIMPLE-4, Section 1.3): "Couldn't reach the FAA · Retry". One
+ * event, so a Retry on any screen asks again for every TFR line showing.
+ */
+export const FAA_RETRY_EVENT = 'scoutngo:faa-retry'
+export function retryFaa(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(FAA_RETRY_EVENT))
 }

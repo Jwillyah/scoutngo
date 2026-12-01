@@ -27,6 +27,14 @@ export interface PreflightRow {
   line: string
 }
 
+/*
+ * Batch SIMPLE-4, Section 1.3: the baked airspace is a chunk of the app that
+ * did not load (or not within AIR_WAIT_MS); the row says so, and a tap on it
+ * (it opens the Airspace tab) asks again. Amber: an unread row is never green.
+ */
+export const AIR_WAIT_MS = 10_000
+export const AIR_FAILED = "Couldn't read the FAA data in the app · tap to try again"
+
 /** Under this long to sunset, the row is amber: the light is what is left to plan. */
 export const SUNSET_SOON_MIN = 60
 /** NOAA's own line: a K index of 4 is active and 5 and over is a geomagnetic storm; either can degrade GPS. */
@@ -37,6 +45,8 @@ export interface PreflightInput {
   air: AirspaceRead | null
   /** Restricted or prohibited areas and park land over the point (src/core/airspaceCard.ts), or null while unread. */
   marked: number | null
+  /** Batch SIMPLE-4, Section 1.3: the baked data did not load, or did not in AIR_WAIT_MS. Never an endless "Still reading". */
+  airFailed?: boolean
   mps400: number | null
   gust400: number | null
   limitMps: number | null
@@ -66,11 +76,11 @@ export function preflightRows(i: PreflightInput): PreflightRow[] {
   const out: PreflightRow[] = []
 
   /* Airspace: class, ceiling, and whether LAANC is the way. Only a read point with nothing marked is green. */
-  if (i.air === null) out.push(row('airspace', 'Airspace', 'amber', 'Still reading the FAA data in the app'))
+  if (i.air === null) out.push(row('airspace', 'Airspace', 'amber', i.airFailed === true ? AIR_FAILED : 'Still reading the FAA data in the app'))
   else if (i.air.controlled) {
     const ceiling = i.air.ceilingFt === null ? 'no grid ceiling here' : `ceiling ${i.air.ceilingFt} ft`
     out.push(row('airspace', 'Airspace', 'amber', `${i.air.cls === null ? 'Controlled' : `Class ${i.air.cls}`} · ${ceiling} · ${i.air.laanc ? 'LAANC needed' : 'FAA authorization needed'}`))
-  } else if (i.marked === null || i.marked > 0) out.push(row('airspace', 'Airspace', 'amber', i.marked === null ? 'Still reading the FAA data in the app' : 'A restricted area, park or wildlife refuge is over this point'))
+  } else if (i.marked === null || i.marked > 0) out.push(row('airspace', 'Airspace', 'amber', i.marked === null ? (i.airFailed === true ? AIR_FAILED : 'Still reading the FAA data in the app') : 'A restricted area, park or wildlife refuge is over this point'))
   else out.push(row('airspace', 'Airspace', 'green', i.air.ceilingFt === null ? 'No class airspace in the app’s data here' : `No class airspace in the app’s data · grid ${i.air.ceilingFt} ft`))
 
   /* Wind at 400 ft against the pilot's limit: the home's own line (limitRole). */

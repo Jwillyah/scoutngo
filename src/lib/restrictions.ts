@@ -38,6 +38,10 @@ export function restrictions(): Promise<Restrictions> {
     refuges: fws.REFUGES.map((r) => decodeRefuge(r, fws.REFUGES_COORD_PRECISION)),
     bakedAt: mod.RESTRICTIONS_BAKED_AT,
     refugesBakedAt: fws.REFUGES_BAKED_AT,
-  }))
+  }), (e: unknown) => {
+    /* Batch SIMPLE-4, Section 1.3: a failed load is not kept, so the next ask tries again (src/lib/airspace.ts). */
+    loading = null
+    throw e
+  })
   return loading
 }

@@ -3,7 +3,7 @@
  * (/api/tfr, src/lib/faaLiveData.ts), so every place that mentions them says
  * what that fetch found, from the fetch itself: the count, the radius it was
  * counted in, and when tfr.faa.gov answered, in the venue's time zone. A
- * failed or missing fetch says "couldn't check", never 0. NOTAMs other than
+ * failed or missing fetch says "couldn't reach the FAA", never 0. NOTAMs other than
  * TFRs are not fetched, and the line says so.
  *
  * Failure mode A in docs/failure-modes.md: one source. The Airspace sheet, the
@@ -57,7 +57,8 @@ const OTHER = 'other NOTAMs not checked'
  */
 export function tfrLine(read: TfrRead, timeZone: string, now: Date): string {
   if (read.kind === 'checking') return `TFRs: checking tfr.faa.gov… · ${OTHER}`
-  if (read.kind === 'failed') return `TFRs: couldn't check · ${OTHER}`
+  /* Batch SIMPLE-4, Section 1.3: what happened, in the words the screen's Retry sits beside. Never 0. */
+  if (read.kind === 'failed') return `TFRs: couldn't reach the FAA · ${OTHER}`
   const d = new Date(read.at)
   const day = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t)
   const sameDay = day(d) === day(now)

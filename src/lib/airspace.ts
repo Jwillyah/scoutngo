@@ -32,10 +32,24 @@ let loading: Promise<AirspaceShape[]> | null = null
  */
 export async function airspaceShapes(): Promise<AirspaceShape[]> {
   if (shapes !== null) return shapes
-  loading ??= import('../data/airspace.ts').then((mod) => {
-    shapes = mod.AIRSPACE_SHAPES.map((s) => decodeShape(s, mod.AIRSPACE_COORD_PRECISION))
-    return shapes
-  })
+  /*
+   * A FAILED LOAD IS NOT KEPT (Batch SIMPLE-4, Section 1.3). `??=` kept the
+   * rejected promise, so one chunk that did not arrive (a dropped request in
+   * a car, a deploy that took the old file away) failed every later ask for
+   * the session, and the Drone page said "Still reading the FAA data" until
+   * the app was killed. The same rule as src/lib/lazyPage.ts: forgotten, so
+   * the next ask tries again.
+   */
+  loading ??= import('../data/airspace.ts').then(
+    (mod) => {
+      shapes = mod.AIRSPACE_SHAPES.map((s) => decodeShape(s, mod.AIRSPACE_COORD_PRECISION))
+      return shapes
+    },
+    (e: unknown) => {
+      loading = null
+      throw e
+    },
+  )
   return loading
 }
 

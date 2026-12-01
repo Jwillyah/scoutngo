@@ -10,7 +10,7 @@ import { tfrLine, tfrRead } from '../core/tfrLine.ts'
 import type { LatLon } from '../core/geo.ts'
 import { formatDayTime } from '../core/timezone.ts'
 import { loadAirspaceOverlay, type AirspaceOverlay } from '../lib/airspaceOverlay.ts'
-import { faaLayer, type LayerAnswer } from '../lib/faaLiveData.ts'
+import { FAA_RETRY_EVENT, faaLayer, retryFaa, type LayerAnswer } from '../lib/faaLiveData.ts'
 import { goesTileUrl } from '../lib/goesLayer.ts'
 import { loadTile, PROTOCOL, viaProtocol } from '../lib/offlineCache.ts'
 import { IMAGERY_TEMPLATE, TERRAIN_TEMPLATE } from '../lib/offlineSources.ts'
@@ -99,6 +99,9 @@ interface DroneAirspaceProps {
   /** The page's one airspace lookup for that point, and its read (src/core/droneAirRead.ts); null while reading. */
   here: AirspaceAtPoint | null
   read: AirspaceRead | null
+  /** Batch SIMPLE-4, Section 1.3: the baked data did not load; the headline says so with a Retry. */
+  airFailed?: boolean
+  onAirRetry?: () => void
   timeZone: string
   now: Date
   online: boolean
@@ -111,7 +114,7 @@ interface DroneAirspaceProps {
   onSaveSpot?: (at: LatLon, name: string) => void
 }
 
-export function DroneAirspace({ spot, marker: markerAt, onMarker, here, read, timeZone, now, online, todayIso, windWords, gustWords, sunsetWords, onSaveSpot }: DroneAirspaceProps) {
+export function DroneAirspace({ spot, marker: markerAt, onMarker, here, read, airFailed = false, onAirRetry, timeZone, now, online, todayIso, windWords, gustWords, sunsetWords, onSaveSpot }: DroneAirspaceProps) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const pin = useRef<maplibregl.Marker | null>(null)
@@ -153,6 +156,19 @@ export function DroneAirspace({ spot, marker: markerAt, onMarker, here, read, ti
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  /* Batch SIMPLE-4, Section 1.3: "Couldn't reach the FAA · Retry" asks for the TFRs again (src/lib/faaLiveData.ts retryFaa). */
+  useEffect(() => {
+    let alive = true
+    const again = () => {
+      setLive((l) => ({ ...l, tfr: undefined }))
+      void faaLayer('tfr', navigator.onLine).then((a) => alive && setLive((l) => ({ ...l, tfr: a })))
+    }
+    window.addEventListener(FAA_RETRY_EVENT, again)
+    return () => {
+      alive = false
+      window.removeEventListener(FAA_RETRY_EVENT, again)
+    }
   }, [])
 
   /* The map, built once. */
@@ -409,7 +425,15 @@ export function DroneAirspace({ spot, marker: markerAt, onMarker, here, read, ti
           </button>
           <p className="drp__sheethead" data-marker-head>
             <span className={`drp__dot${read?.controlled === true ? '' : ' drp__dot--none'}`} aria-hidden="true" />
-            {read === null ? 'Reading the airspace…' : read.headline}
+            {read !== null ? read.headline : airFailed ? "Couldn't read the airspace data" : 'Reading the airspace…'}
+            {read === null && airFailed && onAirRetry !== undefined ? (
+              <>
+                {' '}
+                <button type="button" className="btn btn--small" data-air-retry onClick={onAirRetry}>
+                  Retry
+                </button>
+              </>
+            ) : null}
           </p>
           <p className="drp__sheetsum" data-marker-sum>
             {sheetSummary(read, tfr.kind === 'checking' ? 'checking' : at.tfrsToday === null ? null : at.tfrsToday.inside.length, at.fria === 'unknown' ? 'unknown' : at.fria !== null)}
@@ -421,6 +445,14 @@ export function DroneAirspace({ spot, marker: markerAt, onMarker, here, read, ti
               {lines.map((l) => (
                 <li key={l.text} className={l.tone === 'hazard' ? 'drp__line--hazard' : undefined}>
                   {l.text}
+                  {tfr.kind === 'failed' && l.text.startsWith('TFRs:') ? (
+                    <>
+                      {' '}
+                      <button type="button" className="btn btn--small" data-faa-retry onClick={retryFaa}>
+                        Retry
+                      </button>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>

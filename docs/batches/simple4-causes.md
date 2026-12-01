@@ -191,3 +191,22 @@ One entry per bug: what, why, and the commit that brought it in. Evidence is pri
   - Now an hour with gusts of 15 kt or more isn't calm, and windows are 3 h at most.
 - **Moon colour.** The small moons drew the night's violet (`.calm__lit`, 5e4ac05); they now use `--moon-face`.
 - **Not done:** the measured water level (CO-OPS observed isn't fetched); the nearest peak gust; the sky tile in storm mode; "Moon visible?"; km on the Sky color page.
+
+## S5 · Half-built screens
+
+- **Sky in more taps than needed.** a9abd70 wired Sunrise/Sunset's "More details" to the old Sky color page. The N of 5 badge came from dfb852b. The blank "Asking six forecast models…" state (277cbde) waited for its own fetch with the call already in hand. "Best view" (569f4b0) printed nameless shores.
+- **Duplicate cams.**
+  - The coast list carries Surfchex (free) and Surfline (paid) for the VB pier and Sandbridge, on the same coordinate and facing.
+  - The build (e67c14b) rejected only duplicate ids.
+  - Proven by test: with the dedupe stubbed out, the VB Pier count is 2.
+- **Label collisions.**
+  - Any word in the first 15% of a tile picture's row was pinned to the left edge, so "now" and "12:01p" both started at 0.
+  - "limit 23" sat at 89% of the drawing and was cut off.
+- **Empty Week half.** Surf › Week passed no rows for any tab but Now (a9abd70).
+
+## The surface audit's Preflight door (found on S0's gate)
+
+- `audit-surface` drives Chrome over CDP with touch emulation and a Mac user agent, and the app's iPad check counts that as iOS.
+- With S0's iOS default (3D off), the Drone page draws no "Plan the flight", so the door vanished.
+- The audit's comment ("the gate's browsers have it on") had only been true by accident.
+- The audit now turns Labs on, as the other CDP audits that reach 3D already do.
