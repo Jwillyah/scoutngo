@@ -32,6 +32,7 @@ import { useBriefing } from '../lib/useBriefing.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { stationWord } from '../core/skyWord.ts'
 import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
+import { afterglowNow, clearsWords } from '../core/skyNowWords.ts'
 import { SkyPicture } from './SkyPicture.tsx'
 import { SkyScene } from './SkyScene.tsx'
 import { SkyNightMoments, SkyNightMoon, SkyNightStrip } from './SkyNightTab.tsx'
@@ -241,6 +242,9 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const read = skyNow(fresh?.sky ?? null, model, sunNow.altitude, compassPoint(sunNow.azimuth))
     const named = nowHeadline(read.worth)
     const colourNow = colourNowWords(one.now, realNow, deckOverhead)
+    /* Batch SIMPLE-4, Section 4.3: the afterglow on show is named, never "Nothing special now" (src/core/skyNowWords.ts). The call is the event's only within the hour round it. */
+    const nearCall = one.now !== null && Math.abs(one.now.event.getTime() - realNow.getTime()) <= 3_600_000 ? one.now : null
+    const glow = afterglowNow({ sunAltDeg: sunNow.altitude, stationDeck: fresh === null ? null : deckOverhead, model: model === null ? null : { mid: model.mid, high: model.high }, call: nearCall?.call ?? null, afterglowFires: nearCall?.verdict?.afterglow?.sky.fires ?? null, layerFires: nearCall?.verdict == null ? null : nearCall.verdict.sky.layers.some((l) => l.fires) })
     const word = fresh !== null ? stationWord(fresh.sky) : skyCell(model)
     const deck = fresh === null ? null : deckOf(fresh.sky.groups)
     const moving = motion === null ? null : compassPoint(motion.fromDeg + 180)
@@ -255,7 +259,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         : { label: 'Clouds', value: deck === null ? (fresh.sky.clear ? 'None under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[deck.amount]} ${ft(deck.baseFt)}`, detail: `${fresh.sky.station} · ${ageMin} min` },
       motion === null || moving === null
         ? { label: 'Moving', value: '—', detail: 'the forecast did not say' }
-        : { label: 'Moving', value: `${moving} ${Math.round(motion.mps * KT_PER_MPS)} kt`, detail: next.clearsAt !== null && next.event !== null && next.clearsAt.getTime() < next.event.getTime() ? `clears ~${clock(next.clearsAt)}` : 'wind aloft' },
+        : { label: 'Moving', value: `${moving} ${Math.round(motion.mps * KT_PER_MPS)} kt`, detail: clearsWords(next.clearsAt, next.event, realNow, clock) ?? 'wind aloft' },
       {
         label: 'Rare light',
         value: nowRare === null ? 'None now' : `${RARE_NOW[nowRare.kind as keyof typeof RARE_NOW]} now`,
@@ -270,7 +274,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       hero: {
         eyebrow: 'Looking like · now',
         value: word ?? '—',
-        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : (named?.head ?? 'Nothing special now')}${moving === null || deck === null ? '' : ` · deck moving ${moving}`}`,
+        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || deck === null ? '' : ` · deck moving ${moving}`}`,
         subData: { 'data-now-head': '' },
       },
       children: <NowCams cams={cams} miles={miles} showRoad={showRoad} onShowRoad={() => setShowRoad((s) => !s)} />,

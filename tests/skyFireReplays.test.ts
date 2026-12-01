@@ -146,14 +146,14 @@ describe('bug 3: the verdict and the colour clock are one arithmetic', () => {
     /* The models' mean has cirrus over you; only one model does. */
     const paths = ALL.map((m) => path(m, () => [0, 0, m === 'ecmwf_ifs025' ? 100 : 20]))
     const v = fireVerdict(paths, NOV2)
-    if (v?.word === 'unlikely' && v.sky.fires) expect(v.line).toMatch(/^Color unlikely: only \d of 5 models see lit high cirrus$/)
+    if (v?.word === 'unlikely' && v.sky.fires) expect(v.line).toMatch(/^Color unlikely: only \d of 5 models see lit high cloud$/)
     expect(v?.word).toBe('unlikely')
   })
 })
 
 describe('bug 4: agreement per layer', () => {
-  it('2 Nov: "4 of 5 see lit high cirrus"', () => {
-    expect(agreementLine(replay('2026-11-02').verdict!)).toBe('4 of 5 see lit high cirrus')
+  it('2 Nov: "4 of 5 see lit high cloud"', () => {
+    expect(agreementLine(replay('2026-11-02').verdict!)).toBe('4 of 5 see lit high cloud')
   })
 })
 
@@ -200,7 +200,7 @@ describe('item 7: the four forecasts drawn from the same read', () => {
 
 describe('Section 4: the verdict in one sentence', () => {
   it('says the word, the agreement and when, or the reason', () => {
-    expect(verdictSentence(replay('2026-11-02').verdict!, clock)).toBe('4 of 5 models see lit high cirrus, 6:01 AM–6:11 AM.')
+    expect(verdictSentence(replay('2026-11-02').verdict!, clock)).toBe('4 of 5 models see lit high cloud, 6:01 AM–6:11 AM.')
     expect(verdictSentence(replay('2026-10-11').verdict!, clock)).toBe('Color unlikely: a lid of cloud.')
   })
 })

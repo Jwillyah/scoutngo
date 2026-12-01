@@ -106,13 +106,40 @@ export const QUALITY_SCALE = ['Poor', 'Poor-Fair', 'Fair', 'Good'] as const
 export const QUALITY_SHORT_PERIOD_S = 6
 const QUALITY_SIZE_FT = [1, 2, 4] as const
 
-export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null): SurfQuality {
+/*
+ * HARD WIND (Batch SIMPLE-4, Section 4.2). 24 Nov 2026 at Virginia Beach
+ * the pill said Fair with "Rideable" while the wind blew the water out. The
+ * archived forecast for Atlantic Park that afternoon
+ * (tests/data/wx-2026-11-21-24-vb/open-meteo-beach.json) has N to NNE at
+ * 13-14 kt, gusts 21-27: cross-shore on a beach facing 100°, so the chop rule
+ * fired, and at a size worth riding the chop rule's own words were
+ * "Fair · textured". Now:
+ *
+ *   chop at HARD_CHOP_KT or more          "Poor · choppy", whatever the size
+ *   offshore at HARD_OFFSHORE_KT or more  one step down (27 Nov field report)
+ *
+ * The wind is the one the chop rule saw (after a jetty's lee); not known: no change.
+ */
+export const HARD_CHOP_KT = 14
+export const HARD_OFFSHORE_KT = 20
+
+export interface QualityWind {
+  /** Knots at the beach; null: not known. */
+  kt: number | null
+  /** The side in words ("offshore", "cross-shore"); null: not known. */
+  side: string | null
+}
+
+export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null, wind: QualityWind | null = null): SurfQuality {
+  const kt = wind?.kt ?? null
   if (chop) {
+    if (kt !== null && kt >= HARD_CHOP_KT) return 'Poor · choppy'
     const size = surfTag(centerFt, 'Clean')
     return size === 'Flat' || size === 'Small' ? 'Poor · choppy' : 'Fair · textured'
   }
   const bySize = QUALITY_SIZE_FT.filter((ft) => centerFt >= ft).length
-  const drop = (shape === 'Clean' ? 0 : shape === 'Messy' ? 2 : 1) + (periodS !== null && periodS > 0 && periodS < QUALITY_SHORT_PERIOD_S ? 1 : 0)
+  const hardOffshore = kt !== null && kt >= HARD_OFFSHORE_KT && wind?.side === 'offshore'
+  const drop = (shape === 'Clean' ? 0 : shape === 'Messy' ? 2 : 1) + (periodS !== null && periodS > 0 && periodS < QUALITY_SHORT_PERIOD_S ? 1 : 0) + (hardOffshore ? 1 : 0)
   return QUALITY_SCALE[Math.max(0, bySize - drop)]
 }
 
@@ -149,7 +176,7 @@ export function surfCall(h: SurfHourIn | null, dayIndex: number): SurfCall | nul
     size: surfTag(h.centerFt, h.shape),
     wind: calm ? CALM_GLASSY_WORDS : [h.shape === null ? 'wind not forecast' : SHAPE_WORD[h.shape], h.side].filter((x) => x !== null).join(', '),
     confidence: dayIndex < SURF_SURE_DAYS ? 'firm' : 'guess',
-    quality: surfQuality(h.centerFt, h.chop === true, h.shape, h.periodS ?? null),
+    quality: surfQuality(h.centerFt, h.chop === true, h.shape, h.periodS ?? null, { kt: h.windKt ?? null, side: h.side }),
     choppy: h.chop === true,
   }
 }

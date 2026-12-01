@@ -107,11 +107,14 @@ export interface BestView {
   centreDeg: number
   ranked: RankedSpot[]
   shore: { at: LatLon; km: number; toward: string } | null
-  /** "Best view tonight: open WSW horizon · Chix, Lynnhaven, drone up high. Oceanfront faces away: afterglow only." */
+  /** "Best view at sunset: open WSW horizon · Chix, Lynnhaven, drone up high. Oceanfront faces away: afterglow only." */
   line: string
 }
 
 const short = (name: string) => name.split(/[,(]/)[0].trim()
+
+/** "at sunrise" for a sun in the eastern half of the sky, "at sunset" for one in the western: the event's own words, never "tonight" (a sunrise is not tonight, and the next sunset may be tomorrow's). */
+export const viewWhen = (sunAzimuthDeg: number): string => ((((sunAzimuthDeg % 360) + 360) % 360) < 180 ? 'at sunrise' : 'at sunset')
 
 /** `miles`: the shore's distance in mi (the app's default units) or km. */
 export function bestView(venue: LatLon, sunAzimuthDeg: number, spots: readonly ViewSpot[], sea: (p: LatLon) => boolean, miles = true): BestView {
@@ -122,14 +125,22 @@ export function bestView(venue: LatLon, sunAzimuthDeg: number, spots: readonly V
   const open = names('open')
   const part = names('part')
   const away = [...new Set(ranked.filter((s) => s.away).map((s) => short(s.name)))].slice(0, 1)
+  /*
+   * Batch SIMPLE-4, Section 4.3: "tonight" never on a sunrise. The line said
+   * "Best view tonight" for whichever event it was asked about (569f4b0), so
+   * the sunrise's view read "tonight". The event is the sun's side of the sky
+   * at it: a rising sun is in the eastern half (azimuth under 180°), a setting
+   * one in the western; "at sunset", not "tonight", as the next sunset can be tomorrow's.
+   */
+  const when = viewWhen(sunAzimuthDeg)
   const head =
     open.length > 0
-      ? `Best view tonight: open ${toward} horizon · ${open.join(', ')}, drone up high`
+      ? `Best view ${when}: open ${toward} horizon · ${open.join(', ')}, drone up high`
       : part.length > 0
-        ? `Best view tonight: ${toward} horizon partly over water · ${part.join(', ')}, drone up high`
+        ? `Best view ${when}: ${toward} horizon partly over water · ${part.join(', ')}, drone up high`
         : shore !== null
-          ? `Best view tonight: open ${toward} horizon · a shore ${distanceWords(shore.km, miles)} ${shore.toward}, drone up high`
-          : `Best view tonight: toward the ${toward} · no water horizon near; drone up high`
+          ? `Best view ${when}: open ${toward} horizon · a shore ${distanceWords(shore.km, miles)} ${shore.toward}, drone up high`
+          : `Best view ${when}: toward the ${toward} · no water horizon near; drone up high`
   const line = `${head}.${away.length === 0 ? '' : ` ${away[0]} faces away: afterglow only.`}`
   return { toward, centreDeg: sunAzimuthDeg, ranked, shore, line }
 }

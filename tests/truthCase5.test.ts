@@ -138,7 +138,7 @@ describe('Section 1: layer truth', () => {
   it('2 Nov sunset at T-60: "mid deck (12k or higher)", never "cirrus"', () => {
     const v = verdictAtT60()!
     /* Before: the models' split, said as it was at 4:28 PM. */
-    expect(LAYER_WORD[leadLayer(v).layer]).toBe('high cirrus')
+    expect(LAYER_WORD[leadLayer(v).layer]).toBe('high cloud')
     expect(pirepDeck(PIREPS)).toBeNull()
     const truth = truthFrom({ station: STATION!.sky, pireps: PIREPS, sounding: null, profile: PROFILE, sat: SAT, modelLayer: leadLayer(v).layer })
     expect(truth?.words).toBe('mid deck (12k or higher)')

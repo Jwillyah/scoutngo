@@ -145,7 +145,34 @@ export interface FogHour {
   /** The lowest visibility known near the spot then, miles; null when none. */
   visMi: number | null
   coastal: boolean
+  /**
+   * A low visibility that is not fog (Batch SIMPLE-4, Section 4.1): "Low
+   * visibility · heavy rain" in moderate or heavy rain, "Low visibility" in a
+   * wind over STORM_WIND_KT; absent or null otherwise.
+   */
+  lowVis?: string | null
 }
+
+/*
+ * NO FOG IN A STORM (Batch SIMPLE-4, Section 4.1). In a storm the app said
+ * "Fog" while the rain and the wind were what cut the visibility. Neither
+ * the rules nor the confirm step looked at the rain or the storm's wind
+ * (af749e3): replayed in tests/stormWords.test.ts, a station 1 mi in heavy
+ * rain with mist ("+RA BR", 8 kt onshore, dew at the water) read "Fog on the
+ * beach" by the sea fog rule, and a fog report in a 25 kt gale "Fog now"
+ * (the confirm step's wet exception also lets mist through). Fog is still air:
+ * it is said only with the wind at STORM_WIND_KT or under (the sea fog
+ * rule's own SEA_WIND_KT) and no moderate or heavy rain, a station's
+ * (RA, +RA, SHRA, TSRA: anything wet without the light "-") or the model's
+ * (MODERATE_RAIN_MM in the hour or more). Otherwise the level is low (the
+ * rule itself rules fog out) and a visibility at CONFIRM_VIS_MI or under is
+ * said for what it is.
+ */
+export const STORM_WIND_KT = SEA_WIND_KT
+/** Moderate rain: 2.5 mm in the hour (0.10 in, the NWS's line between light and moderate). */
+export const MODERATE_RAIN_MM = 2.5
+export const LOW_VIS_RAIN = 'Low visibility · heavy rain'
+export const LOW_VIS_WIND = 'Low visibility'
 
 /* ------------------------------------------------------------- stations */
 
@@ -186,6 +213,8 @@ const tokens = (wx: string | null) => (wx === null ? [] : wx.split(/\s+/))
 const reportsFog = (s: FogStation) => tokens(s.wx).some((t) => FOG_TOKEN.test(t))
 const reportsMist = (s: FogStation) => tokens(s.wx).some((t) => MIST_TOKEN.test(t))
 const reportsWet = (s: FogStation) => tokens(s.wx).some((t) => WET_TOKEN.test(t))
+/** Moderate or heavy: wet, without the light "-" (a thunderstorm's rain counts whatever its sign). */
+const reportsHeavyWet = (s: FogStation) => tokens(s.wx).some((t) => WET_TOKEN.test(t) && (!t.startsWith('-') || /TS/.test(t)))
 
 /** Each station's newest report fresh at `t`, within NEAR_KM, nearest first. */
 export function stationsAt(stations: readonly FogStation[], t: Date): FogStation[] {
@@ -290,6 +319,13 @@ export function fogAt(spot: FogSpot, t: Date): FogHour {
       reasons.push(`visibility ${visWords(Math.min(...judges.map((s) => s.visMi as number)))} or more`)
     }
   }
+  /* Batch SIMPLE-4, Section 4.1: no fog in a storm (see STORM_WIND_KT). */
+  const heavyRain = near.some(reportsHeavyWet) || (m?.precipMm ?? 0) >= MODERATE_RAIN_MM
+  const stormWind = windKt !== null && windKt > STORM_WIND_KT
+  if (heavyRain || stormWind) {
+    const low = visMi !== null && visMi <= CONFIRM_VIS_MI
+    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? 'moderate or heavy rain' : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null }
+  }
   return { at: t, level, kind: level === 'low' || level === null ? null : kind, reasons, visMi, coastal }
 }
 
@@ -343,6 +379,7 @@ export const PHRASE_AHEAD_MS = 24 * 3_600_000
  * none to say.
  */
 export function fogPhrase(now: FogHour | null, ahead: readonly FogHour[], timeZone: string): string | null {
+  if (now?.lowVis != null) return now.lowVis
   if (now !== null && now.level === 'high') return now.coastal && now.kind === 'sea' ? 'Fog on the beach' : 'Fog now'
   if (now !== null && now.level === 'moderate') return 'Fog possible now'
   const t = now?.at.getTime() ?? ahead[0]?.at.getTime() ?? 0

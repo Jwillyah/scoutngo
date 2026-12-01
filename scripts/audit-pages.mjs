@@ -200,7 +200,7 @@ try {
       console.log(`  Now: ${JSON.stringify(nowTab)}`)
       if (nowTab.seg.map((x) => x.t).join('|') !== 'Now|Sunrise|Sunset|Night') fail(`${label}: the Sky page's tabs read ${JSON.stringify(nowTab.seg)}`)
       if (nowTab.seg[0]?.on !== true) fail(`${label}: the Sky page did not open on Now at 10:30 AM (${JSON.stringify(nowTab.seg)})`)
-      if (!/^(Fog [^·]+ · )?(Textured clouds now|Light rays now|Iridescence now|A halo now|Color now|Nothing special now)/.test(nowTab.sub ?? '')) fail(`${label}: Now's line reads ${JSON.stringify(nowTab.sub)}`)
+      if (!/^(Fog [^·]+ · )?(Textured clouds now|Light rays now|Iridescence now|A halo now|Color now|Afterglow now|Nothing special now)/.test(nowTab.sub ?? '')) fail(`${label}: Now's line reads ${JSON.stringify(nowTab.sub)}`)
       if (!/^Clouds /.test(nowTab.rows[0] ?? '') || /^Clouds\s*$/.test(nowTab.rows[0] ?? '')) fail(`${label}: Now does not say the clouds (${JSON.stringify(nowTab.rows[0])})`)
       if (!nowTab.rows.some((r) => /^Next (Sunset|Sunrise) \d+:\d\d [AP]M ?(Color (likely|possible|unlikely)|No call yet)/.test(r))) fail(`${label}: Now's Next row reads ${JSON.stringify(nowTab.rows)}`)
       /* Batch SIMPLE-3, Section 3.1: the fixed pills, Sunset third. */

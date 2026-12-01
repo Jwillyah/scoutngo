@@ -33,7 +33,7 @@ describe('best view', () => {
 
   it('says it in one line, never "clear"', () => {
     const v = bestView(VENUE, 252, SPOTS, sea)
-    expect(v.line).toBe('Best view tonight: open WSW horizon · Bayside, drone up high. Oceanfront faces away: afterglow only.')
+    expect(v.line).toBe('Best view at sunset: open WSW horizon · Bayside, drone up high. Oceanfront faces away: afterglow only.')
     expect(v.line).not.toMatch(/\bclear\b|\bsafe\b/i)
   })
 
@@ -43,7 +43,7 @@ describe('best view', () => {
     expect(shore!.km).toBeLessThan(8)
     expect(['W', 'WSW', 'WNW', 'SW', 'NW']).toContain(shore!.toward)
     const v = bestView(VENUE, 252, [SPOTS[0]], sea)
-    expect(v.line).toMatch(/^Best view tonight: open WSW horizon · a shore \d+ mi W\w*, drone up high\. Oceanfront faces away: afterglow only\.$/)
+    expect(v.line).toMatch(/^Best view at sunset: open WSW horizon · a shore \d+ mi W\w*, drone up high\. Oceanfront faces away: afterglow only\.$/)
   })
 
   it('draws the wedge and the ranked spots for the map', () => {
@@ -59,6 +59,6 @@ describe('best view, partly over water', () => {
     const narrow = (p: { lat: number; lon: number }) => (p.lon < -76.12 && p.lat > 36.86) || p.lon > -75.98
     const v = bestView(VENUE, 252, SPOTS, narrow)
     expect(v.ranked[0].open).toBe('part')
-    expect(v.line).toBe('Best view tonight: WSW horizon partly over water · Bayside, drone up high. Oceanfront faces away: afterglow only.')
+    expect(v.line).toBe('Best view at sunset: WSW horizon partly over water · Bayside, drone up high. Oceanfront faces away: afterglow only.')
   })
 })

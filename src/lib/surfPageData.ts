@@ -125,7 +125,7 @@ export function rangeHourAt(marine: Hourly, wind: Hourly | null, at: Date, facin
     tag: surfTag(range.centerFt, shape),
     windKt,
     chop,
-    quality: surfQuality(range.centerFt, chop, shape, s.periodS),
+    quality: surfQuality(range.centerFt, chop, shape, s.periodS, { kt: windKt, side: from === null || facing === null ? null : windSide(from, facing) }),
     windSeaDominant,
   }
 }

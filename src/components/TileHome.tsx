@@ -38,6 +38,7 @@ import { BarsPic, FishPic, MomentIcon, SkyPic, TidePic, WindPic, type Tick } fro
 import { groundOf } from '../core/homeDay.ts'
 import { LiveSkyDraw } from './LiveSky.tsx'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
+import { stormTiles, warningCard } from '../core/stormWords.ts'
 
 /*
  * THE HOME (Batch SIMPLE-2, Section 2; boards Home_P_Surf, Home_P_Shoot,
@@ -182,6 +183,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const play = useStormPlay(venue, timeZone, units, true)
   const marine = useMarineAlerts(brief.facing !== null ? venue : null)
   const alertWords = [...new Set([...(play.now?.alerts ?? []).map((a) => a.event), ...(marine ?? []).map((a) => a.event)])].slice(0, 2).join(' · ')
+  /* Batch SIMPLE-4, Section 4.1: a storm warning in force is the card, in plain words, with its text a tap away; the tiles speak for the storm (src/core/stormWords.ts). */
+  const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, ends: a.ends, url: a.url })), ...(marine ?? []).map((a) => ({ event: a.event, ends: a.ends, url: null }))]
+  const warn = warningCard(stormAlerts, now, (d) => formatClock(d, timeZone))
+  const storm = stormTiles(stormAlerts, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone))
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
@@ -209,7 +214,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const surfWin = surfWindow(surf.series, now, daylight)
   const winHour = surfWin === null ? null : windowHour(surf.series, surfWin, now)
   const surfCall = surf.week[0]?.call ?? null
-  const surfTag = surfCall === null ? null : (surfCall.quality ?? surfCall.size)
+  const surfTag = storm !== null ? storm.surf : surfCall === null ? null : (surfCall.quality ?? surfCall.size)
   const surfPart: SurfPart = {
     value: surfCall === null ? null : { text: surfCall.words, shared: { key: 'surf' } },
     tag: surfTag,
@@ -355,7 +360,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
           {persona === null ? 'Pick yours' : PERSONA_PILL[persona]}
         </button>
       </header>
-      {alertWords === '' ? null : (
+      {warn !== null ? (
+        <p className="homep__alert homep__alert--warn" role="status" data-warning-card>
+          {warn.url === null ? warn.words : <a href={warn.url} target="_blank" rel="noreferrer">{warn.words} ›</a>}
+        </p>
+      ) : alertWords === '' ? null : (
         <p className="homep__alert" role="status">
           {alertWords}
         </p>
@@ -492,7 +501,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       return {
         label: 'Fish',
         /* Section 7.1: the next tide turn (and the moon) until a real computed window exists; "None today" by the Wind tile's own wind. */
-        value: windy ? { text: 'None today' } : turn === null ? null : { text: `${turn.kind === 'high' ? 'High' : 'Low'} ${short(turn.at)}` },
+        value: storm !== null ? { text: storm.fish } : windy ? { text: 'None today' } : turn === null ? null : { text: `${turn.kind === 'high' ? 'High' : 'Low'} ${short(turn.at)}` },
         line: aged(p) ?? (windy ? [{ text: 'wind 10 kt+' }] : [{ text: turn === null ? '' : 'tide turn' }, ...(moonWords === null ? [] : [{ text: `${turn === null ? '' : ' · '}${moonWords}` }])].filter((s) => s.text !== '')),
         pic:
           p.data.noWind && turn === null ? null : (

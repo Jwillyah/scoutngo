@@ -215,7 +215,13 @@ export function lightHex(l: Light): string {
 /* ------------------------------------------------------------- the strips */
 
 export type Layer = 'high' | 'mid' | 'low'
-export const LAYER_WORD: Record<Layer, string> = { high: 'high cirrus', mid: 'mid deck', low: 'low deck' }
+/*
+ * Named by height, never by a cloud type (Batch SIMPLE-4, Section 4.3; the
+ * rule is src/core/cloudLayerName.ts CLOUD_LAYER_NAME). The models' high band
+ * was "high cirrus" here while the label beside it said "high cloud": two
+ * names for one layer, and "cirrus" a claim about the cloud nobody measured.
+ */
+export const LAYER_WORD: Record<Layer, string> = { high: 'high cloud', mid: 'mid deck', low: 'low deck' }
 
 /** Minutes either side of the event the clock covers. */
 export const CLOCK_FROM_MIN = -50

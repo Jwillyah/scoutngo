@@ -268,7 +268,7 @@ export function deckTruth(t: TruthIn): DeckTruth | null {
 
   if (base === null) {
     if (t.modelLayer == null) return null
-    return { layer: t.modelLayer, baseFt: null, atLeast: false, topFt: top, source: 'model-split', measured: false, station: null, words: NAME[t.modelLayer].replace('high cloud', 'high cirrus'), short: NAME[t.modelLayer].replace('high cloud', 'high cirrus'), notes: [...notes, 'the models’ own split'] }
+    return { layer: t.modelLayer, baseFt: null, atLeast: false, topFt: top, source: 'model-split', measured: false, station: null, words: NAME[t.modelLayer], short: NAME[t.modelLayer], notes: [...notes, 'the models’ own split'] }
   }
   const layer = layerOfFt(base.ft)
   const atLeast = st !== null && st.atLeast && (base.source === 'station' || base.source === 'model-rh' || base.source === 'sounding')

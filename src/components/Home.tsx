@@ -1,4 +1,5 @@
 import { bestSpotWords, betterColorLine } from '../core/bestSky.ts'
+import { calmWaterHour, fishWindow } from '../core/calmWater.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { colourLive, colourOver, skyCallNow } from '../core/skyCall.ts'
 import { shareSkyWordNow } from '../lib/skyWordNow.ts'
@@ -12,7 +13,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { getMoonPosition, getPosition } from 'suncalc'
 import { saneAzimuth } from '../core/sanity.ts'
 import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
-import { droneTag, kt, surfOn, surfTag, windTag, type CallRead, type WindTag } from '../core/briefing.ts'
+import { droneTag, surfOn, surfTag, windTag, type CallRead, type WindTag } from '../core/briefing.ts'
 import { droneWindow } from '../core/droneWindow.ts'
 import { dialRead } from '../core/calmDial.ts'
 import { bestRun, bestWindows, colorWords, skyStripLit, sideShort, sideSpanWords, weekPill, weekSurfRow, WEEK_SURE_DAYS, groundOf, sideWords, nothingLine, rainLine, spanWords, stripSteps, weekHeadline, type Activity, type CardKind, type WindowRow } from '../core/homeDay.ts'
@@ -577,16 +578,21 @@ function windowRows(which: 'today' | 'tomorrow', day: DayBrief, order: readonly 
     }
   }
 
-  /* Fish or boat: the longest run of daylight wind under 10 kt, and the tide's next turn. */
+  /* Fish or boat: the longest run of daylight wind under 10 kt with no gust of 15 or more, cut to a few hours round the tide's next turn (Batch SIMPLE-4, Section 4.4, src/core/calmWater.ts). */
   const calmWater = bestRun(
     day.wind.filter((h) => h.at.getTime() > after).map((h) => ({ at: new Date(h.at.getTime() - 1_800_000), value: h })),
-    (h) => h.mps !== null && (kt(h.mps) ?? 99) < 10,
+    calmWaterHour,
     3,
   )
   if (calmWater !== null) {
-    const top = Math.max(...calmWater.values.map((h) => h.mps ?? 0))
     const turn = day.tide?.next ?? null
-    rows.fish = { activity: 'fish', head: `Calm water ${spanWords(calmWater.from, calmWater.to, timeZone)}`, reason: `${speed(top)}${turn === null ? '' : `, ${turn.kind} ${formatClock(turn.at, timeZone)}`}`, from: calmWater.from }
+    const win = fishWindow(calmWater, turn?.at ?? null)
+    const inWin = calmWater.values.filter((_, i) => {
+      const t = calmWater.from.getTime() + i * 3_600_000
+      return t >= win.from.getTime() && t < win.to.getTime()
+    })
+    const top = Math.max(...(inWin.length > 0 ? inWin : calmWater.values).map((h) => h.mps ?? 0))
+    rows.fish = { activity: 'fish', head: `Calm water ${spanWords(win.from, win.to, timeZone)}`, reason: `${speed(top)}${turn === null ? '' : `, ${turn.kind} ${formatClock(turn.at, timeZone)}`}`, from: win.from }
   }
   return bestWindows(order, rows)
 }

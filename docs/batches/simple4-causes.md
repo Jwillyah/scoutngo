@@ -100,3 +100,94 @@ One entry per bug: what, why, and the commit that brought it in. Evidence is pri
 
 - **2.4.** SIMPLE-2 5.4 (a9abd70) gated only the sun and moon rays. Shadows read `showSun` alone, planner positions had no rule, and storm layers didn't count as weather. One rule (`pinExtrasShown`) now hides them all.
 - **2.5.** The surf call was asked only while `headline !== null` (d9f5f4b, 17 Nov), and the headline is null more than 1 h off now. So the readout fell back to a raw swell partition ("0.3 ft" against the tile's "2–3 ft"), and showed the station's now beside a forecast hour. Now the readout shows the hour's surf call (or the day's, marked), and the station line is hidden off now.
+
+## S2.2 · The radar timeline showed only the current frame
+
+- **The past frames existed.** Live, 30 Nov (measurements/2026-11-30-radar-frames.md): Iowa State tiles at −10, −60 and −120 min all came back 200, with different bytes.
+- **Play turned the radar off on its first tick.** The slider sent `showRadar(null)` for every step past 0 (2493cc8, 3 Nov), and the layer in use is read from `radarAt !== null` (1a22289). Play starts at now, so +10 switched the layer off.
+- **Scrubbing re-based on the frame it had just asked for** whenever the nowcast hadn't answered (1a22289, a9abd70).
+- **Nothing was preloaded.**
+- **Why the audit passed:** the gate fixture served one clear tile for every frame (failure mode C).
+- **Fix.**
+  - Frames are a list, each with its own time: 12 past scans plus 6 nowcast frames, with Iowa State as the fallback.
+  - Every step asks for a frame and shows its time.
+  - Frames are preloaded as bytes (6 MB cap).
+  - Play waits on frames not yet in.
+  - The fixture's shower now moves frame to frame, and map layers requires changed pixels on Play.
+
+## S2.3 · The radar's look
+
+- Two radars were stacked in two palettes, seamed where one ended (7369176 on 2493cc8).
+- 96% of Iowa State's echo pixels are under 20 dBZ (same measurement file), and they were painted opaque.
+- The satellite estimate's alpha dropped at the radar box edge in a straight line (b2f4bdc).
+- **Fix.**
+  - One rain field, painted in the legend's palette with alpha rising with the rain: 0 below 12 dBZ, solid from 35.
+  - The estimate feathers in over 1.5°.
+  - The imagery is dimmed under radar using paint properties only.
+
+## S2.7 · Basemap seams and a blurry half
+
+- **Mechanism, proven in code; no screenshot of 26 Nov exists.**
+  - The tile loader fails a tile fast by design (3f9ef67, ee13bd8).
+  - MapLibre never asks for an errored tile again while it's on screen (`tile_manager.ts` `reload()` skips errored tiles).
+  - In its place it draws the nearest coarser tile or the z10 underlay (051aa57): a blurred block with hard tile-edge seams.
+- **Fix:** errored basemap tiles are asked for again after 15 s, backing off to 2 min, and at once when the network comes back (`src/lib/tileRetry.ts`).
+
+## S3.1 · Three different moonsets
+
+- **Every screen got the right times from `moonTimesOnLocalDay`. What differed was which rise and set each one picked:**
+  - today's calendar day: the Sky card, the map rays and the time bar (7f7a43d), and the Fish page (a9abd70);
+  - the set after tonight's rise: the Night page (7cbcb5c);
+  - the next event within 12 h: the Fish tile (a548072).
+- **Evidence:** at 5 PM on 24 Nov the Sky card, the map and Fish all said set 7:00 AM (that morning's, already past), while the Night page said 8:15 AM Wed.
+- **"Wed 23" and "sunrise 7:13".** This was the Night tab's card for 23 **December**, and the moonset and sunrise for that date are right. The bug is the label: it had no month (a9abd70).
+- **Fix.**
+  - One rule (`src/core/moonPass.ts`), read by every screen; a time shows its day.
+  - `cardDay()` adds the month beyond a week.
+  - A second-ephemeris (Meeus) test holds rise and set to ±5 min at three places.
+
+## S3.2 · The sky call held Likely on a fast-cloud day, and flipped
+
+- **30 Nov:** `observedDeck` (4fa8d72) took any report up to 75 min old, whatever the cloud's speed.
+  - Replay: KNTU's 2:56 PM BKN049 gave Likely from T−90 to T−38.
+  - The wind at the deck's height was 24 kt.
+  - The satellite, carried to the sunset, saw 0% overhead. IEM had FEW030 SCT250 at sunset.
+- **Fix.** A report older than 45 min, with the deck-height wind over 20 kt, counts as scattered unless the satellite carried to the event sees cloud. The replay now gives Possible from T−67. 14 Nov stays Possible or better, and 15 Nov (a fire) stays Likely.
+- **The shown report could go back in time:** weather.gov's older report could replace a newer METAR (eaf7629). The newest report per station is now kept.
+- **Flips.** The shown word changes only after a new word has stood for 10 min (`src/core/skyCallHold.ts`). There is one store per spot and event, so every screen holds the same word.
+- **Not proven:** the 24 Nov flip itself; there is no data for it.
+
+## S3.4 · Wind at 400 ft below the surface wind
+
+- The Drone tile was fixed on 24 Nov (af749e3, a548072). Two screens still read the raw 120 m model value:
+  - the Wind page's "At 400 ft" (ad6f5a7): 9 kt under an 18 kt headline;
+  - the Drone page's hour bars (d31e85f).
+- **Fix.** Both use `droneWindAt`'s rule (`aloftHours`).
+
+## S3.6 · Moment card priority
+
+- There was no NWS warning moment at all, and the Supermoon beat everything (a9abd70).
+- On 24 Nov the Shoot persona already put sky first, but a sky moment exists only for a Likely call, so on a Possible evening fish was the only card.
+- **Fix.** A Warning in force beats everything; then the persona order, tested for every persona.
+- **Open for Jwilly:** should a Possible sky make a card for Shoot?
+
+## S4 · Words
+
+- **Surf (24 Nov "Fair · Rideable" in a cross-shore 13–14 kt, gusts 21–27).**
+  - The chop rule's words were "Fair · textured" whatever the speed (8223446, a548072).
+  - Now chop at 14 kt or more is "Poor · choppy", and offshore at 20 kt or more knocks quality down one step.
+  - Fixture: the archived forecast.
+- **Sky.**
+  - No source could name an afterglow once the call's window ended. `afterglowNow` now says "Afterglow now · pink overhead" from the sun's altitude, the deck and a lit layer.
+  - "clears ~5:16" at 5:16: `modelsClearBy` returned now as a time still to come.
+  - "Best view tonight" was hard-coded, so it showed on sunrises (569f4b0).
+  - "high cirrus" claimed a cloud type nobody measured; it's now "high cloud", one name in both places.
+- **Storm.**
+  - Fog never looked at rain or wind (af749e3). A replay said "Fog on the beach" in +RA and "Fog now" in a 25G35 gale.
+  - Now fog needs wind ≤ 12 kt and no moderate or heavy rain. Otherwise it's "Low visibility · heavy rain".
+  - Warnings in force give the storm words: surf "Storm surf · blown out", fish "Not today · storm".
+- **Fish.**
+  - "Calm water" ignored gusts and took the whole run (98bdbcc).
+  - Now an hour with gusts of 15 kt or more isn't calm, and windows are 3 h at most.
+- **Moon colour.** The small moons drew the night's violet (`.calm__lit`, 5e4ac05); they now use `--moon-face`.
+- **Not done:** the measured water level (CO-OPS observed isn't fetched); the nearest peak gust; the sky tile in storm mode; "Moon visible?"; km on the Sky color page.

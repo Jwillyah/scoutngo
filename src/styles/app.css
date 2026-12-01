@@ -12952,17 +12952,17 @@
   max-width: 40px;
 }
 
-/* The moon at its phase. */
+/* The moon at its phase. Its lit part is the moon's own face, warm cream, in every size (Batch SIMPLE-4, Section 4.5): the small moons (MoonGlyph: calendar, map pills, time bar) still drew --moon, the night's violet, a flat purple disc. */
 .calm__dark {
   fill: var(--surface-3);
 }
 
 .calm__lit {
-  fill: var(--moon);
+  fill: var(--moon-face);
 }
 
 .calm--strong {
-  filter: drop-shadow(0 0 2px var(--moon));
+  filter: drop-shadow(0 0 2px var(--moon-face));
 }
 
 /*

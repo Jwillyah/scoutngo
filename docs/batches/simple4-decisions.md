@@ -18,3 +18,13 @@ The batch is docs/batches/batch-simple4.md. Causes are in docs/batches/simple4-c
 
 - The strip's cause is proved (simple4-causes.md). The probe's "1.4 s" fills were the WebKit evaluate round-trip, not the app, so that number isn't used anywhere.
 - **The FAA re-bake and the strip fix share one gate, as two commits.** The bake is data only, cut by the repo's own script. It goes onto main with `--no-verify`, and the strip commit's full hook then gates the tree that holds both. That saves one ~25 min gate. If the gate refuses on the strip, the bake gets a gate of its own before anything is pushed.
+
+## 21:15 — strip in; the stack; S1.4 left
+
+- **Commits.** 0e4a1cb (strip) passed the full gate in 20 min; home fit read 35 full strips. Pushed with the docs and the FAA bake: origin = 0e4a1cb.
+- **The stack.** The agents' patches are stacked in one dry tree on 0e4a1cb, in order: wind bar → S0 → S1 FAA/plan → S2 wind → S2 lines → S1 freshness. tsc is clean and all 5023 unit tests pass. One word was fixed inside S1 ("did not load" → "didn't load", tests/words.test.ts). Each piece is committed from its own snapshot of that stack, so no piece carries a later one's edits.
+- **S1.4 (Find a spot X, Back lag): no fix.** No cause could be proved without a phone or a WebKit keyboard repro, and a guessed fix breaks "prove the diagnosis". The candidates are in simple4-causes.md, and the launch checklist has the phone check.
+- **S0's measured figures are from a fake canvas, not an iPhone.** Playwright's WebKit has no memory cap, so the batch's "20 opens with an iPhone-sized memory cap" can't be run as written. Two things stand in for it:
+  - `3d five`, extended to fail when memory climbs across opens;
+  - a new `3d guard` audit, which simulates the out-of-memory reload by restoring the marker iOS would leave.
+- **Before gating S0/S1/S2, one browser dry run on the whole stack** covers the audits the agents wrote or changed and never ran: 3d guard, 3d five, 3d context, menu, planner, airspace, wind, map layers, clean map, home fit, briefing, one number, weather. One ~15 min run catches what would otherwise cost a 20-min gate strike per piece.
