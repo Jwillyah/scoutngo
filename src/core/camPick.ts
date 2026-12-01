@@ -13,6 +13,7 @@
  * is never a facing. A null facing is never offered as looking anywhere.
  */
 import { angleApart } from './coastFacing.ts'
+import { oneCamPerView } from './camIdentity.ts'
 import { distanceMeters, type LatLon } from './geo.ts'
 import { CAM_MAX_KM } from './skyCams.ts'
 
@@ -47,12 +48,16 @@ export const SUN_EVENT_WINDOW_MIN = 90
 /** A cam "faces" a line when its facing is within this of it: the half of the sky on that side, 90°. */
 export const SKY_FACING_HALF_DEG = 90
 
+/* Batch SIMPLE-4, Section 5.5: one cam per view (src/core/camIdentity.ts), so two owners' listings of one pier are one cam. */
 const within = (spot: LatLon, cams: readonly CamEntry[], maxKm: number, keep: (c: CamEntry) => boolean): CamAt[] =>
-  cams
-    .filter(keep)
-    .map((cam) => ({ cam, km: distanceMeters(spot, { lat: cam.lat, lon: cam.lon }) / 1000 }))
-    .filter((x) => x.km <= maxKm)
-    .sort((a, b) => a.km - b.km || a.cam.id.localeCompare(b.cam.id))
+  oneCamPerView(
+    cams
+      .filter(keep)
+      .map((cam) => ({ cam, km: distanceMeters(spot, { lat: cam.lat, lon: cam.lon }) / 1000 }))
+      .filter((x) => x.km <= maxKm)
+      .sort((a, b) => a.km - b.km || a.cam.id.localeCompare(b.cam.id)),
+    (x) => ({ at: { lat: x.cam.lat, lon: x.cam.lon }, facing: x.cam.facing, operator: x.cam.operator, access: x.cam.access, embed: x.cam.embed }),
+  )
 
 /** Surf-tagged cams within maxKm, nearest first. */
 export function surfCams(spot: LatLon, cams: readonly CamEntry[], maxKm = SURF_CAMS_KM): CamAt[] {

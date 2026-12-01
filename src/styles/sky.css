@@ -722,3 +722,26 @@
 .calm.mdraw.calm--strong {
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--moon-face) 45%, transparent));
 }
+
+/* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's "More details", one short section on the page. */
+.spage__more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.spage__morewin {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--white);
+}
+.spage__morewhy {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--glass-ink-2);
+}

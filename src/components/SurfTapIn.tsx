@@ -10,7 +10,9 @@ import { waterHead, wetsuitWords } from '../core/waterTemp.ts'
 import { bigCam, camLine } from '../lib/surfCam.ts'
 import { barRuns, daylightAt, stretchWords, surfBars, surfHero, surfRuns, surfWindow, windFromNow, BARS_HOURS } from '../lib/surfTapIn.ts'
 import { metresToFeet, compass } from '../lib/tideWords.ts'
-import { formatTemperature, type Units } from '../lib/units.ts'
+import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
+import { surfWeekRows } from '../core/surfWeekRows.ts'
+import { KT_PER_MPS } from '../core/windViewport.ts'
 import { seaNow, sideWord, surfNowFrom } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
 import type { TideInfo } from '../lib/useTide.ts'
@@ -149,6 +151,14 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   const turn = tide.status === 'ok' ? nextTurns(tide.predictions.extremes, now).next : null
 
   const noForecast = sea.marine === null
+  /*
+   * Batch SIMPLE-4, Section 5.4: under the week's bars, a row a day, its size and quality and its wind
+   * (src/core/surfWeekRows.ts), from the same day read the bars draw; the tab was half empty.
+   */
+  const weekRows: TapInRow[] = surfWeekRows(
+    read.week.map((d) => ({ date: d.date, windKt: d.hour?.windKt ?? null, side: d.hour === null ? null : sideWord(d.hour), call: d.call })),
+    (kt) => formatWind(kt / KT_PER_MPS, units.wind),
+  )
   const why = sea.status === 'loading' ? 'Asking for the sea forecast…' : sea.facingState === 'inland' ? 'No sea here: no surf to forecast.' : "The sea forecast didn't load · retrying"
   const rows: TapInRow[] = [
     { label: 'Best', value: best === null ? '—' : stretchWords(best, now, timeZone), detail: best === null ? 'no clean stretch with surf in 2 days' : 'clean' },
@@ -223,7 +233,8 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
           <WeekBars week={read.week} />
         ) : undefined
       }
-      rows={tab === 'now' && !noForecast ? rows : []}
+      rows={tab === 'now' && !noForecast ? rows : tab === 'week' && !noForecast ? weekRows : []}
+      maxRows={tab === 'week' ? 7 : undefined}
       onMore={tab === 'now' ? onMore : undefined}
     >
       {(t: string) =>

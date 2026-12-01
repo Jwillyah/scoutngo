@@ -18707,6 +18707,17 @@ a.about__row * {
   margin: 8px 0 0;
   font-size: var(--text-xs);
 }
+/* Batch SIMPLE-4, Section 5.5: the road cams' one row under All, a button that reads as a row. */
+.camsheet__roads {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border-width: 0 0 1px;
+  border-style: solid;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 /* ---- SURF PAGE v2 (Batch N, Section 1) ---- */
 .dsurf__head {
   display: flex;

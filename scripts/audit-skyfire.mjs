@@ -116,6 +116,8 @@ try {
         if (document.head) add()
         else document.addEventListener('DOMContentLoaded', add)
       }, [insets.top, insets.bottom])
+      /* Batch SIMPLE-4, Section 5.8: the checks, Compare and Why are behind Settings › Show forecast details (src/lib/forecastDetailsSetting.ts); this audit reads them, so it turns it on. */
+      await ctx.addInitScript(() => localStorage.setItem('scoutngo.forecastDetails.v1', '1'))
       const page = await ctx.newPage()
       await page.clock.setFixedTime(new Date(when))
       const wait = (ms) => page.waitForTimeout(ms)
@@ -171,6 +173,9 @@ try {
       }
       /* Batch SIMPLE-2, Section 4: the Sky color page in full is the Sky page's "More details ›". */
       await page.locator('.tipage.spage .tipage__more').first().tap()
+      /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's More details is a short section on the page; the Sky color page is its "Forecast details ›", with Settings › Show forecast details on. */
+      await wait(400)
+      await ev(`document.querySelector('.tipage.spage [data-forecast-details]')?.click()`)
       let fire = null
       for (let i = 0; i < 20; i += 1) {
         await wait(500)
@@ -208,7 +213,8 @@ try {
         /* Batch I, one screen: the verdict big, "N of 5" beside it, the agreement by layer behind Why. */
         /* Batch QA, Section 0: the call in the one word set, "Color possible" or "Color likely" (src/core/skyPage.ts colorHeadline). */
         if (!/^Color (possible|likely)$/.test(fire.verdict)) fail(`${label} ${phase}: 29 Oct reads "${fire.verdict}", and it fired`)
-        if (!/^\d of \d$/.test(fire.chip ?? '')) fail(`${label} ${phase}: no agreement chip beside the verdict (${fire.chip})`)
+        /* Batch SIMPLE-4, Section 5.8: the "N of 5" badge is gone (src/config/flags.ts SKY_AGREE_BADGE); how many agree is said in Why. */
+        if (fire.chip !== null) fail(`${label} ${phase}: an agreement badge beside the verdict (${fire.chip}); it was removed`)
         if (!/\d of \d see lit low deck/.test(fire.agreement)) fail(`${label} ${phase}: Why does not say how many models see the low deck lit`)
         /* Batch G, Section 4: the sky right now in one line, KNTU's deck. */
         if (fire.station === null || !/^Sky right now · KNTU .*: broken at 3,000 ft/.test(fire.station)) fail(`${label} ${phase}: near now "Sky right now" does not say KNTU's deck in one line (${fire.station})`)

@@ -123,8 +123,10 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
       /* Week */
       await tap('.tipage--surf button[role="tab"]:has-text("Week")')
       await wait(800)
-      const w = await ev(`({ days: document.querySelectorAll('.tipage--surf .dsurf__day').length, on: document.querySelector('.tipage--surf [role="tab"][aria-selected="true"]')?.textContent, eyebrow: document.querySelector('.tipage--surf .tipage__eyebrow')?.textContent })`)
+      const w = await ev(`({ days: document.querySelectorAll('.tipage--surf .dsurf__day').length, rows: [...document.querySelectorAll('.tipage--surf .tipage__rows .tipage__row')].map((r) => [...r.querySelectorAll('*')].filter((e) => e.children.length === 0).map((e) => e.textContent.trim()).filter(Boolean).join(' ').replace(/\\s+/g, ' ')), on: document.querySelector('.tipage--surf [role="tab"][aria-selected="true"]')?.textContent, eyebrow: document.querySelector('.tipage--surf .tipage__eyebrow')?.textContent })`)
       if (w.days !== 7 || w.on !== 'Week') fail(`Week tab: ${JSON.stringify(w)}, not seven days on the Week tab`)
+      /* Batch SIMPLE-4, Section 5.4: a row a day under the bars, its size and quality and its wind (src/core/surfWeekRows.ts). */
+      if (w.rows.length !== 7 || !w.rows.every((r) => /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) /.test(r) && (/ · /.test(r) || /did not say/.test(r)))) fail(`Week tab rows: ${JSON.stringify(w.rows)}, not seven days with size, quality and wind`)
       await shot('surf-week')
       /* Cams */
       await tap('.tipage--surf button[role="tab"]:has-text("Cams")')

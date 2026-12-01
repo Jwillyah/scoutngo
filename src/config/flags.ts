@@ -144,3 +144,11 @@ export const SKY_PICTURE_FLAT = false
  * way, wins over it (src/core/lite3d.ts labs3DOn).
  */
 export const IOS_LABS_3D_DEFAULT_ON = false
+
+/**
+ * Batch SIMPLE-4, Section 5.8 (Jwilly, 30 Nov 4:02 PM): the "N of 5" badge
+ * beside the Sky color verdict. OFF: the call is the call; how many models
+ * agree is in "Why", behind Settings › Show forecast details. On, the badge
+ * comes back beside the verdict.
+ */
+export const SKY_AGREE_BADGE = false

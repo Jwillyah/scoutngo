@@ -17,7 +17,9 @@ import { colorWords } from '../core/homeDay.ts'
 import { colorHeadline } from '../core/skyPage.ts'
 import { litUntilDeg } from '../core/underLight.ts'
 import { showGuide, useBestView } from '../lib/useBestView.ts'
-import { bestViewOnMap } from '../core/bestView.ts'
+import { bestViewOnMap, bestViewPlace } from '../core/bestView.ts'
+import { SKY_AGREE_BADGE } from '../config/flags.ts'
+import { useForecastDetails } from '../lib/forecastDetailsSetting.ts'
 import { formatClock } from '../core/timezone.ts'
 import { FIRST_ENTRY, OUTCOME_LABEL, OUTCOME_OF_RATING, photoTakenAt, RATING_LABEL, RATINGS, readFireLog, trackRecord, withEntry, writeFireLog, type FireEntry, type SkyRating } from '../lib/fireLog.ts'
 import { readPhotoFacts } from '../core/exif.ts'
@@ -132,6 +134,10 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
   const said = colorWords(call)
   /* Batch J, Section 5: the best view tonight, a tap draws the wedge and the spots on the map. */
   const view = useBestView(event === null ? null : venue, event)
+  /* Batch SIMPLE-4, Section 5.8: the line only with a named place and its distance (src/core/bestView.ts bestViewPlace). */
+  const viewLine = view === null ? null : bestViewPlace(venue, view)
+  /* Batch SIMPLE-4, Section 5.8: the checks, the 5 forecasts, the week, the side view, the runs and the NWS quote, with Settings › Show forecast details on. */
+  const [details] = useForecastDetails()
   /* How vivid (Batch J, Section 4): the air, the 31 runs, contrails. */
   const vividLine = obs === null ? '' : [obs.vivid.air === null ? null : `Air: ${obs.vivid.air.line}`, obs.vivid.runs?.line ?? null, obs.vivid.contrails ? 'contrails may streak the sky' : null].filter((x) => x !== null).join(' · ')
 
@@ -313,6 +319,14 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
 
       {event === null ? (
         <p className="fire__note">No {kind} here in the next two days.</p>
+      ) : data === 'loading' && same && one.call !== null ? (
+        /* Batch SIMPLE-4, Section 5.8: no blank wait. The one sky call (kept from the last forecast) stands while this page's own read is asked. */
+        <div className="fire__top" data-fire-cached>
+          <p className={`fire__big fire__verdict--${said === null ? 'unlikely' : said.replace(/^color /, '')}`} role="status" data-shared="skycall" data-value={said ?? ''}>
+            {colorHeadline(call)}
+          </p>
+          <p className="fire__when num">{one.from !== null && one.to !== null ? `Best ${clock(one.from)}–${clock(one.to)}` : `${kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${clock(event)}`} · updating</p>
+        </div>
       ) : data === 'loading' ? (
         <p className="fire__note">Asking six forecast models about the cloud toward the sun…</p>
       ) : verdict === null ? (
@@ -332,9 +346,11 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
             <p className={`fire__big fire__verdict--${said === null ? 'unlikely' : said.replace(/^color /, '')}`} role="status" data-shared="skycall" data-value={said ?? ''}>
               {colorHeadline(call)}
             </p>
-            <span className="fire__chip num">
-              {byStations ? 'stations' : `${verdict.agree} of ${verdict.of}`}
-            </span>
+            {SKY_AGREE_BADGE ? (
+              <span className="fire__chip num">
+                {byStations ? 'stations' : `${verdict.agree} of ${verdict.of}`}
+              </span>
+            ) : null}
           </div>
           <p className="fire__when num">
             {byStations && seen?.colorFrom != null && seen.colorTo != null && seen.peak != null
@@ -342,13 +358,13 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
               : verdict.word === 'unlikely' ? verdictSentence(verdict, clock, name).replace(/^Color unlikely: /, '').replace(/^./, (c) => c.toUpperCase()) : watch === null ? verdictSentence(verdict, clock, name) : `Best ${clock(watch.from)}–${clock(watch.to)}${lead?.times?.deepest == null ? '' : ` · deepest ${clock(lead.times.deepest)}`}`}
           </p>
           {obs?.gap.state == null ? null : <p className="fire__gap">{obs.gap.line}</p>}
-          {view === null || verdict.word === 'unlikely' ? null : (
+          {view === null || viewLine === null || verdict.word === 'unlikely' ? null : (
             <button type="button" className="bview bview--fire-one" onClick={() => showGuide(bestViewOnMap(venue, view))}>
-              {view.line}
+              {viewLine}
             </button>
           )}
           {colourClock?.(kind, 'strip')}
-          {lead === null ? null : (
+          {lead === null || !details ? null : (
             <ul className="fire__checks fire__checks--icons" aria-label={`The three checks, ${name(lead.layer)}`}>
               {checks.map(([label, key, said]) => (
                 <li key={key} className={`fire__check fire__check--${said === 'partly' ? 'part' : said}`}>
@@ -360,6 +376,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
             </ul>
           )}
           {logRow}
+          {!details ? null : (
+          <>
           <details className="frow">
             <summary>Compare the 5 forecasts</summary>
             {colourClock?.(kind, 'compare')}
@@ -423,6 +441,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
               How it is worked out: for each model and each cloud layer, the lit edge is where the deck over you ends toward the sun. The sun&rsquo;s ray from it is walked toward the sun each minute (its height with refraction, the Earth&rsquo;s curve), and cloud on the way counts only where the ray is inside that cloud&rsquo;s layer; thin high cirrus never blocks. A layer fires when it is over you, nothing thicker under it hides it, and some minute of its glow gets through. The colour strips are the same arithmetic for the models&rsquo; mean.
             </p>
           </details>
+          </>
+          )}
         </>
       )}
 

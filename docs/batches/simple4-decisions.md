@@ -67,3 +67,13 @@ The batch is docs/batches/batch-simple4.md. Causes are in docs/batches/simple4-c
   - **fly refused**: "the rotate hint was never up at take-off in either mode". Fly passed alone on the same tree, and its log shows why. At take-off the rotate hint and the scan alert ("Stopped: something in the scan is in the way") race for the one message slot; under load the alert won in both modes.
 - **Not counted as S2's second strike.** Fly reads nothing S2 changed, and it passes alone. But fly isn't on the known-flake list, so instead of re-running it I fixed the race in the audit: when the alert holds the slot in both modes, it flies once more. It still fails if the hint never shows. That rides in S2's commit.
 - **The main working tree was stale.** wtc moves main and resets the index, but leaves the working-tree copies of files committed from overlays as they were, so 88 files showed as diffs that would undo the commits. Only bare-path docs ever came from the main tree, so nothing stale was committed. All 88 now match HEAD again; the only real edits left are the two logs, audit-fly and the two new docs.
+
+## 01:50 — radar in; S3 split after strike 1
+
+- **In and pushed:**
+  - 369f2a1, S2 wind + lines, on its third gate, 01:06;
+  - e8c4a06, S2 radar + basemap, 01:30.
+  - Both were dry-run in the browser first; for radar, Play moved to a new frame with new tiles and ~14,000 px of rain changed on the glass.
+- **S3's gate refused (strike 1):** one number found no sky call on home or Sky at any spot or clock, and taps' "tonight's color" never answered. Only the sky part touches that path.
+  - S3 is split: moon + moment + 400 ft gate now as one commit.
+  - The sky call goes back to its agent and moves to the end of the queue. With the time left it may not land, and if it doesn't it stays uncommitted and is written up.

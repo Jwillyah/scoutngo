@@ -27,6 +27,7 @@ import { formatWind, type Units } from '../lib/units.ts'
 import { deletePack, loadPacks, onPacksChanged, packBytes, type VenuePack } from '../lib/venuePack.ts'
 import { useNearMeSetting } from '../lib/nearMe.ts'
 import { useLiveSkySetting } from '../lib/liveSkySetting.ts'
+import { useForecastDetails } from '../lib/forecastDetailsSetting.ts'
 import { useGoAlertSetting } from '../lib/goAlert.ts'
 import { weatherSent } from '../lib/weatherStore.ts'
 import { API_KEY_SAY, ApiKeyField } from './ApiKeyField.tsx'
@@ -204,6 +205,7 @@ export function SettingsPage(props: Props) {
   const errorCount = useErrors().length
   const [nearMe, setNearMe] = useNearMeSetting()
   const [liveSky, setLiveSky] = useLiveSkySetting()
+  const [details, setDetails] = useForecastDetails()
   const [goOn, setGoOn, goPerm] = useGoAlertSetting()
   const [feed, setFeed] = useCalendarFeed()
   const [feedHow, setFeedHow] = useState(false)
@@ -319,6 +321,8 @@ export function SettingsPage(props: Props) {
             </span>
           }
         />
+        {/* Batch SIMPLE-4, Section 5.8: the Sky color page's extras, off by default (src/lib/forecastDetailsSetting.ts). */}
+        <Row label="Show forecast details" sub="Sky: the model checks, the 5 forecasts, the week of skies, the side view" end={<Toggle on={details} label="Show forecast details" onChange={setDetails} />} />
       </Group>
 
       {/* Batch 3D, Section 0.1; Batch SIMPLE-1, Section 4: on by default everywhere while 3D and Fly are tested; this switch turns them off. */}

@@ -275,7 +275,11 @@ try {
       if (what === 'sky') {
         await closeAll()
         await goHome(ev, wait)
+        /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's More details is a short section on the page; the Sky color page is its "Forecast details ›", with Settings › Show forecast details on. */
+        await ev(`localStorage.setItem('scoutngo.forecastDetails.v1', '1'); window.dispatchEvent(new Event('scoutngo:forecastDetails'))`)
         if ((await tap(`.home [data-tile="${what}"]`, screen)) && (await tap('.tipage.spage .tipage__more', 'color detail'))) {
+          await wait(400)
+          await ev(`document.querySelector('.tipage.spage [data-forecast-details]')?.click()`)
           await wait(3000)
           await look('color detail')
         }

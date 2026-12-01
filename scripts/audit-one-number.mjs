@@ -190,7 +190,11 @@ try {
           for (const [k, v] of Object.entries(got)) (sky[k] ??= []).push(...v)
         }
         take('sky', sky)
+        /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's More details is a short section on the page; the Sky color page is its "Forecast details ›", with Settings › Show forecast details on. */
+        await ev(`localStorage.setItem('scoutngo.forecastDetails.v1', '1'); window.dispatchEvent(new Event('scoutngo:forecastDetails'))`)
         await page.locator('.tipage.spage .tipage__more').first().click({ timeout: 4000, noWaitAfter: true }).catch(() => fail(`${spot.name} ${time.key}: no More details on the Sky page`))
+        await wait(400)
+        await ev(`document.querySelector('.tipage.spage [data-forecast-details]')?.click()`)
         take('detail', await read('detail', '.fire'))
       } catch (error) {
         fail(`${spot.name} ${time.key}: ABORTED: ${error instanceof Error ? error.message : String(error)}`)

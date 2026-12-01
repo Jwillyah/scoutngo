@@ -3,7 +3,7 @@ import { colourNowWords } from '../core/skyCall.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getPosition } from 'suncalc'
 import type { CamEntry } from '../core/camPick.ts'
 import { compassPoint } from '../core/field.ts'
@@ -35,6 +35,9 @@ import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
 import { afterglowNow, clearsWords } from '../core/skyNowWords.ts'
 import { SkyPicture } from './SkyPicture.tsx'
 import { SkyScene } from './SkyScene.tsx'
+import { SkyPreview } from './SkyPreview.tsx'
+import { eventDetails } from '../core/skyEventDetails.ts'
+import { useForecastDetails } from '../lib/forecastDetailsSetting.ts'
 import { SkyNightMoments, SkyNightMoon, SkyNightStrip } from './SkyNightTab.tsx'
 import { TapInPage, type TapInRow } from './TapInPage.tsx'
 
@@ -141,6 +144,13 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
   }
   const [weekOpen, setWeekOpen] = useState(false)
   const [showRoad, setShowRoad] = useState(false)
+  /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's "More details" opens one short section on this page; the old Sky color page only with Settings › Show forecast details. */
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [forecastDetails] = useForecastDetails()
+  const moreRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (moreOpen) moreRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [moreOpen, tab])
 
   /* The week's rare light: five models' rules and the glassy mornings (at a coast). */
   const [rare, setRare] = useState<{ key: string; rows: RareRow[] | null; all: RareRow[] } | null>(null)
@@ -231,6 +241,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       onTab={(id) => {
         setTab(id as SkyTabId)
         setWeekOpen(false)
+        setMoreOpen(false)
       }}
       {...page}
     />
@@ -404,10 +415,65 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       ),
       chart: SKY_PICTURE_FLAT ? <SkyPicture pic={pic} label={`The sky toward the ${kind}: ${pic?.deck?.label ?? 'no deck to light'}`} /> : <SkyScene scene={scene} label={label} />,
       rows: kind === 'sunset' ? [golden, colour, blue, fogRow ?? moonRow] : [blue, colour, golden, fogRow ?? moonRow],
-      ...(onDetail === undefined ? {} : { onMore: () => onDetail('fire') }),
+      onMore: () => setMoreOpen((o) => !o),
       actions,
+      after: moreOpen ? moreSection(kind) : undefined,
       safety: 'Forecasts can be wrong · look first',
     }
+  }
+
+  /*
+   * "MORE DETAILS" (Batch SIMPLE-4, Section 5.8): one short section on this
+   * page, the numbers src/core/skyEventDetails.ts words. The old Sky color page
+   * is a row in it only with Settings › Show forecast details on.
+   */
+  function moreSection(kind: Kind) {
+    const c = calls[kind]
+    const { event, read, verdict, sun, lead } = c
+    const near = fresh !== null && event !== null && event.getTime() - realNow.getTime() <= 3 * 3_600_000 ? deckOf(fresh.sky.groups) : null
+    const deck =
+      near !== null && near.amount !== 'FEW'
+        ? { baseFt: near.baseFt, measured: true, by: fresh?.sky.station ?? null, coverPct: null, reachKm: null }
+        : lead !== null && lead.canvas
+          ? { baseFt: lead.heightM * 3.28084, measured: lead.heightM !== DECK_HEIGHT_M[lead.layer], by: null, coverPct: lead.cover, reachKm: lead.reachKm }
+          : null
+    const stationDeck = fresh === null ? null : deckOf(fresh.sky.groups)
+    const details = eventDetails({
+      colorFrom: read?.colorFrom ?? null,
+      colorTo: read?.colorTo ?? null,
+      deepest: read?.peak ?? lead?.times?.deepest ?? null,
+      forecast: verdict !== null || read !== null,
+      deck,
+      sunDeg: sun === null ? null : sun.azimuth,
+      gap: read?.confirmed === true ? 'open' : (lead?.gap ?? null),
+      station:
+        fresh === null
+          ? null
+          : {
+              words: `${fresh.sky.station} ${stationDeck === null ? (fresh.sky.clear ? 'none under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[stationDeck.amount].toLowerCase()} ${ft(stationDeck.baseFt)}`}`,
+              ageMin: Math.max(0, Math.round((realNow.getTime() - fresh.at.getTime()) / 60_000)),
+            },
+      stationAsked,
+      miles,
+      clock: (d) => clock(d),
+    })
+    return (
+      <section ref={moreRef} className="tipage__card spage__more" aria-label="More details" data-sky-more>
+        <p className="spage__morewin num">{details.window}</p>
+        {event === null ? null : <SkyPreview venue={venue} timeZone={timeZone} at={event} now={() => realNow} kind={kind} show="strip" miles={miles} />}
+        <ul className="spage__morewhy">
+          {details.why.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        {forecastDetails && onDetail !== undefined ? (
+          <button type="button" className="tipage__row tipage__row--tap" data-forecast-details onClick={() => onDetail('fire')}>
+            <span className="tipage__label">Forecast details</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        ) : null}
+      </section>
+    )
   }
 
   /* -------------------------------------------------------------- Night */

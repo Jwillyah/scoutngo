@@ -20,7 +20,7 @@
 import { angleApart } from './coastFacing.ts'
 import { destinationPoint, distanceMeters, bearingBetween, type LatLon } from './geo.ts'
 import { compassPoint } from './field.ts'
-import { distanceWords } from './cloudLayerName.ts'
+import { distanceToward, distanceWords } from './cloudLayerName.ts'
 
 export const WEDGE_HALF_DEG = 30
 export const WEDGE_STEP_DEG = 10
@@ -143,6 +143,19 @@ export function bestView(venue: LatLon, sunAzimuthDeg: number, spots: readonly V
           : `Best view ${when}: toward the ${toward} · no water horizon near; drone up high`
   const line = `${head}.${away.length === 0 ? '' : ` ${away[0]} faces away: afterglow only.`}`
   return { toward, centreDeg: sunAzimuthDeg, ranked, shore, line }
+}
+
+/**
+ * THE ONE "BEST VIEW" LINE (Batch SIMPLE-4, Section 5.8): said only with a
+ * named spot whose horizon toward the wedge is open or partly open, and how
+ * far it is and which way ("Best view: Chix Beach, 4 mi NW · open WSW
+ * horizon"). Null otherwise: a nameless shore or "no water horizon near" is
+ * not a place to go, so the page says nothing rather than that.
+ */
+export function bestViewPlace(venue: LatLon, v: BestView, miles = true): string | null {
+  const s = v.ranked.find((r) => !r.away && (r.open === 'open' || r.open === 'part') && short(r.name) !== '')
+  if (s === undefined) return null
+  return `Best view: ${short(s.name)}, ${distanceToward(s.km, bearingBetween(venue, s.at), miles)} · ${s.open === 'open' ? 'open' : 'partly open'} ${v.toward} horizon`
 }
 
 /** The wedge and the ranked spots, for the map's guide layer. */

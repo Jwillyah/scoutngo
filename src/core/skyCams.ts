@@ -21,6 +21,7 @@ import { getPosition } from 'suncalc'
 import { distanceToward } from './cloudLayerName.ts'
 import { compassPoint } from './field.ts'
 import { angleApart } from './coastFacing.ts'
+import { oneCamPerView } from './camIdentity.ts'
 import { bearingBetween, distanceMeters, type LatLon } from './geo.ts'
 
 /** A cam further than this shows someone else's sky: 15 km. */
@@ -121,10 +122,23 @@ export function camsNear(venue: LatLon, chip: CamChip, cams: readonly FacingCam[
   if (chip === 'surf') return seaFacingDeg === null ? [] : camsAlong(venue, [seaFacingDeg], cams.filter((c) => c.facingIs !== 'lanes'), MANY, miles)
   if (chip === 'sunset') return sunsetAzDeg === null ? [] : camsAlong(venue, [sunsetAzDeg], cams, MANY, miles)
   const pool = chip === 'roads' ? cams.filter((c) => c.facingIs === 'lanes') : cams
-  return pool
-    .map((cam) => ({ cam, km: distanceMeters(venue, cam.at) / 1000 }))
-    .filter((x) => x.km <= CAM_MAX_KM)
-    .sort((a, b) => a.km - b.km)
+  /* Batch SIMPLE-4, Section 5.5: one cam per view (src/core/camIdentity.ts): two owners' pages for one pier are one row. */
+  return oneCamPerView(
+    pool
+      .map((cam) => ({ cam, km: distanceMeters(venue, cam.at) / 1000 }))
+      .filter((x) => x.km <= CAM_MAX_KM)
+      .sort((a, b) => a.km - b.km),
+    (x) => ({ at: x.cam.at, facing: lensFacing(x.cam), operator: x.cam.operator, access: x.cam.access }),
+  )
     .slice(0, MANY)
     .map((x) => ({ ...x, where: distanceToward(x.km, bearingBetween(venue, x.cam.at), miles) }))
+}
+
+/**
+ * Batch SIMPLE-4, Section 5.5: under All, the road cams (their facing is the
+ * lanes') fold under one row, closed until it is tapped; the sky and surf
+ * cams are the list. Roads, the chip, is still every road cam.
+ */
+export function foldRoads(list: readonly SkyCam[]): { cams: SkyCam[]; roads: SkyCam[] } {
+  return { cams: list.filter((x) => x.cam.facingIs !== 'lanes'), roads: list.filter((x) => x.cam.facingIs === 'lanes') }
 }

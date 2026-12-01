@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { camsNear, lensFacing, type CamChip, type FacingCam } from '../core/skyCams.ts'
+import { camsNear, foldRoads, lensFacing, type CamChip, type FacingCam, type SkyCam } from '../core/skyCams.ts'
 import { compass } from '../lib/tideWords.ts'
 import { COAST_CAMS } from '../data/coastCams.ts'
 import { beachName } from '../lib/surfBeach.ts'
@@ -30,6 +30,20 @@ export function CamsSheet({ spot, venue, sunsetAzDeg, seaFacingDeg, onClose }: {
     }
   }, [])
   const list = useMemo(() => camsNear(venue, chip, [...COAST_CAMS, ...roads], sunsetAzDeg, seaFacingDeg), [venue, chip, roads, sunsetAzDeg, seaFacingDeg])
+  /* Batch SIMPLE-4, Section 5.5: under All the road cams are one row, closed until tapped (src/core/skyCams.ts foldRoads). */
+  const [roadsOpen, setRoadsOpen] = useState(false)
+  const folded = chip === 'all' ? foldRoads(list) : { cams: list, roads: [] }
+  const row = (c: SkyCam) => (
+    <li key={c.cam.id}>
+      <a href={c.cam.url} target="_blank" rel="noopener noreferrer" className="camsheet__row">
+        <span className="camsheet__name">{c.cam.facingIs === 'lanes' ? c.cam.name : beachName(c.cam.name)}</span>
+        <span className="camsheet__where">
+          {c.where}
+          {lensFacing(c.cam) === null ? '' : ` · faces ${compass(lensFacing(c.cam) as number)}`} · {c.cam.operator}
+        </span>
+      </a>
+    </li>
+  )
   /* Over everything, the home's buttons included. */
   return createPortal(
     <div className="camsheet" role="dialog" aria-label={`Cams near ${spot}`}>
@@ -51,17 +65,15 @@ export function CamsSheet({ spot, venue, sunsetAzDeg, seaFacingDeg, onClose }: {
           <p className="camsheet__none">{chip === 'sunset' ? 'No cam within 15 km is recorded facing the sunset.' : 'No cam within 15 km.'}</p>
         ) : (
           <ul className="camsheet__list">
-            {list.map((c) => (
-              <li key={c.cam.id}>
-                <a href={c.cam.url} target="_blank" rel="noopener noreferrer" className="camsheet__row">
-                  <span className="camsheet__name">{c.cam.facingIs === 'lanes' ? c.cam.name : beachName(c.cam.name)}</span>
-                  <span className="camsheet__where">
-                    {c.where}
-                    {lensFacing(c.cam) === null ? '' : ` · faces ${compass(lensFacing(c.cam) as number)}`} · {c.cam.operator}
-                  </span>
-                </a>
+            {folded.cams.map(row)}
+            {folded.roads.length === 0 ? null : (
+              <li>
+                <button type="button" className="camsheet__row camsheet__roads" aria-expanded={roadsOpen} data-roads-fold onClick={() => setRoadsOpen((o) => !o)}>
+                  <span className="camsheet__name">{roadsOpen ? 'Hide the road cams' : `${folded.roads.length} road cam${folded.roads.length === 1 ? '' : 's'} · Show`}</span>
+                </button>
               </li>
-            ))}
+            )}
+            {roadsOpen ? folded.roads.map(row) : null}
           </ul>
         )}
         <p className="camsheet__foot">Links open the cam’s own page · sorted by distance</p>

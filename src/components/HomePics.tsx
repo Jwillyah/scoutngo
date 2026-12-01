@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { MomentKind } from '../core/homeTiles.ts'
+import { limitLabelSide, placeTicks } from '../core/tileTicks.ts'
 
 /*
  * THE HOME TILES' MINI PICTURES (Batch SIMPLE-3, Section 2.1; mockup
@@ -25,19 +26,20 @@ export interface Tick {
 const W = 160
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
-/** The words under a picture, each at its own x; the ends hold to the edges. */
+/**
+ * The words under a picture, each at its own x, the ends inside the row.
+ * Batch SIMPLE-4, Section 5.7: where each goes is src/core/tileTicks.ts
+ * placeTicks, so two words never sit on each other ("now" on "12:01p"): one
+ * moves clear, or goes. `left` is the box's left edge.
+ */
 export function Ticks({ ticks }: { ticks: readonly Tick[] }) {
   return (
     <span className="hpic__ticks">
-      {ticks.map((t, i) => {
-        const x = clamp01(t.x)
-        const anchor = x < 0.15 ? 'start' : x > 0.85 ? 'end' : 'mid'
-        return (
-          <span key={`${i}${t.text}`} className={`hpic__tick${t.tone === undefined ? '' : ` hpic__tick--${t.tone}`}`} data-anchor={anchor} style={{ left: `${(x * 100).toFixed(1)}%` }}>
-            {t.text}
-          </span>
-        )
-      })}
+      {placeTicks(ticks).map(({ tick: t, left }, i) => (
+        <span key={`${i}${t.text}`} className={`hpic__tick${t.tone === undefined ? '' : ` hpic__tick--${t.tone}`}`} data-anchor="start" style={{ left: `${(left * 100).toFixed(1)}%` }}>
+          {t.text}
+        </span>
+      ))}
     </span>
   )
 }
@@ -96,8 +98,9 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
           {window.text}
         </span>
       )}
+      {/* Batch SIMPLE-4, Section 5.7: on the side of the line with room (src/core/tileTicks.ts limitLabelSide), held inside the drawing by the CSS, never cut off at the top. */}
       {limit === null || limitText === null ? null : (
-        <span className="hpic__limitt" style={{ bottom: `${Math.min(88, (limit / top) * 100).toFixed(1)}%` }}>
+        <span className="hpic__limitt" data-side={limitLabelSide(limit / top)} style={{ '--at': `${((limitLabelSide(limit / top) === 'above' ? limit / top : 1 - limit / top) * 100).toFixed(1)}%` } as CSSProperties}>
           {limitText}
         </span>
       )}

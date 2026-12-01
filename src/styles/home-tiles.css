@@ -774,6 +774,15 @@
   white-space: nowrap;
   transform: translateY(-2px);
 }
+/* Batch SIMPLE-4, Section 5.7: above the line or under it (src/core/tileTicks.ts limitLabelSide), the box held inside the drawing. */
+.hpic__limitt[data-side='above'] {
+  bottom: min(calc(var(--at) + 1px), calc(100% - 1em));
+  transform: none;
+}
+.hpic__limitt[data-side='below'] {
+  top: min(calc(var(--at) + 1px), calc(100% - 1em));
+  transform: none;
+}
 .hpic__tidearea {
   fill: rgb(158 201 255 / 0.22);
 }

@@ -350,11 +350,21 @@ try {
       await page.locator('button[aria-label="Close the viewfinder"]').tap().catch(() => {})
       await wait(400)
     }
-    /* More details on Tonight: the Sky color page, unchanged. */
+    /*
+     * Batch SIMPLE-4, Section 5.8: More details on Tonight is one short section on the same page (best window, the
+     * colour bar, three why lines); the Sky color page is only its "Forecast details ›", with the setting on.
+     */
     if (look.key === '390x844') {
       await page.locator('.tipage.spage .tipage__more').first().tap({ timeout: 4000 }).catch(() => fail('no More details on Tonight'))
-      await wait(2500)
-      if (!(await ev(`!!document.querySelector('.fire')`))) fail('More details on Tonight did not open the Sky color page (.fire)')
+      await wait(1500)
+      const more = await ev(`(() => { const m = document.querySelector('.tipage.spage [data-sky-more]'); return m === null ? null : { why: [...m.querySelectorAll('.spage__morewhy li')].map((l) => l.textContent), win: m.querySelector('.spage__morewin')?.textContent ?? null, fire: !!document.querySelector('.fire'), link: !!m.querySelector('[data-forecast-details]') } })()`)
+      if (more === null) fail('More details on Tonight did not open its section on the page ([data-sky-more])')
+      else {
+        if (more.fire) fail('More details on Tonight left the page for the Sky color page')
+        if (more.why.length !== 3 || !/^Deck/.test(more.why[0]) || !/^Gap toward the sun/.test(more.why[1]) || !/^Station now/.test(more.why[2])) fail(`More details' why lines are ${JSON.stringify(more.why)}`)
+        if (more.win === null || more.win === '') fail('More details has no best window line')
+        if (more.link) fail('"Forecast details ›" shown with Settings › Show forecast details off')
+      }
     }
     await ctx.close()
     watchdog.note(look.key)

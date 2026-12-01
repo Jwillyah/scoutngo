@@ -241,3 +241,10 @@ One entry per bug: what, why, and the commit that brought it in. Evidence is pri
 - From the home-screen icon its top item reached y 47–91, under the place pill, so Surface couldn't be tapped. On 390×664 it would run off the screen.
 - It has been so since the menu moved onto the map's bar (a9abd70, 20 Nov), and surfaced when the new check tapped items one by one instead of swallowing a miss.
 - Fix: a fixed sheet at the foot of the screen, with the groups side by side, above the top bar.
+
+## S3.2 · The hold kept "no word yet" (found by S3's first gate)
+
+- While the briefing loads, the first call is null. `holdCall` stored that null as the shown word and treated the first real word as a change to hold for 10 min.
+- So home and Sky showed no call for 10 min after every open: longer than any audit waits, and longer than a person looks.
+- Printed: shown empty from +0 to +10 min, "Maybe" at +11; with the fix, "Maybe" at +1.
+- Fix: a word replaces "no word" at once. A real word going to nothing is still held.

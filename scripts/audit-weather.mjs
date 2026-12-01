@@ -164,7 +164,11 @@ try {
     await homeTile(ev, wait, 'sky')
     await wait(800)
     /* Batch SIMPLE-2, Section 4: Menu › Sky is the tap-in Sky page; the Sky color page in full is its "More details ›". */
+    /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's More details is a short section on the page; the Sky color page is its "Forecast details ›", with Settings › Show forecast details on. */
+    await ev(`localStorage.setItem('scoutngo.forecastDetails.v1', '1'); window.dispatchEvent(new Event('scoutngo:forecastDetails'))`)
     await page.locator('.tipage.spage .tipage__more').first().tap({ timeout: 4000 }).catch(() => fail(`${label}: no More details on the Sky page`))
+    await wait(400)
+    await ev(`document.querySelector('.tipage.spage [data-forecast-details]')?.click()`)
     await wait(2500)
     const fireNote = await ev(`[...document.querySelectorAll('.fire .fire__note')].map((p) => p.textContent).join(' | ')`)
     console.log(`  while refusing: ${asked.length - quiet} more requests · fire: ${fireNote.slice(0, 120)}`)

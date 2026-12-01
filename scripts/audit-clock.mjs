@@ -158,7 +158,11 @@ async function screenHalf() {
     }
     await ev(`${tabs}[1]?.click()`)
     await wait(600)
+    /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's More details is a short section on the page; the Sky color page is its "Forecast details ›", with Settings › Show forecast details on. */
+    await ev(`localStorage.setItem('scoutngo.forecastDetails.v1', '1'); window.dispatchEvent(new Event('scoutngo:forecastDetails'))`)
     await ev(`document.querySelector('.tipage.spage .tipage__more')?.click()`)
+    await wait(400)
+    await ev(`document.querySelector('.tipage.spage [data-forecast-details]')?.click()`)
     await wait(1500)
     await read('sky: color detail')
     watchdog.note(`clock ${clock}`)
