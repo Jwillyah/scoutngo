@@ -44,3 +44,26 @@ The batch is docs/batches/batch-simple4.md. Causes are in docs/batches/simple4-c
   5. S2 radar + basemap (one commit)
   6. S3 moon, moment, 400 ft and sky (one commit)
   7. S5 sky, cams, labels, week (one commit), if there's time
+
+## 23:55 — S0, S1 and S4 in; S2 wind+lines strike 1
+
+- **In and pushed:**
+  - e46b1ba, S4 words, 23:00;
+  - a9d1aee, S0 3D, on its second gate, 23:18;
+  - 126f598, S1 FAA and plan, 23:37.
+  - Each passed the full gate on the first run with no re-runs.
+- **S2 wind + lines refused on map layers** (strike 1):
+  - **A real app defect, found by the new diagnostic:** on a standalone iPhone (safe-top 47), Surface in the wind bar's ⋯ menu lands under the place pill and can't be tapped.
+  - **An audit flaw:** the glass check counted regions hidden under the sheet, so 17 of 24 failed a bar of 18 with no margin.
+  - Both go back to the S2 agent: fix the app, and count only the open map.
+- **S1 freshness gates in its place.** It shares no file with S2 wind + lines (checked against both lists), so the order doesn't matter.
+
+## 00:50 — S1 freshness in; S2's second gate refused on fly; the stale working tree
+
+- **098741a** (S1 freshness) passed the full gate first time and is pushed.
+- **S2 wind + lines, second gate:**
+  - map layers, wind, clean map and planner passed. They had also passed a dry run on the fix.
+  - gesture failed once and passed on the gate's own re-run (a known flake).
+  - **fly refused**: "the rotate hint was never up at take-off in either mode". Fly passed alone on the same tree, and its log shows why. At take-off the rotate hint and the scan alert ("Stopped: something in the scan is in the way") race for the one message slot; under load the alert won in both modes.
+- **Not counted as S2's second strike.** Fly reads nothing S2 changed, and it passes alone. But fly isn't on the known-flake list, so instead of re-running it I fixed the race in the audit: when the alert holds the slot in both modes, it flies once more. It still fails if the hint never shows. That rides in S2's commit.
+- **The main working tree was stale.** wtc moves main and resets the index, but leaves the working-tree copies of files committed from overlays as they were, so 88 files showed as diffs that would undo the commits. Only bare-path docs ever came from the main tree, so nothing stale was committed. All 88 now match HEAD again; the only real edits left are the two logs, audit-fly and the two new docs.

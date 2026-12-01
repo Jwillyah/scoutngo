@@ -44,6 +44,42 @@ export function surfCallLine(call: { words: string; size: string; quality: strin
 }
 
 /*
+ * OFF NOW (Batch SIMPLE-4, Section 2.5). An hour on the bar this far from now
+ * is the forecast's alone: a station's reading, which is what it measured
+ * now, does not stand for it and is not said beside it. The same hour the
+ * one wind now stops standing for the bar's time (PlanMode's windHeadline).
+ */
+export const OFF_NOW_MS = 3_600_000
+export function isOffNow(when: Date | null, now: Date): boolean {
+  return when !== null && Math.abs(when.getTime() - now.getTime()) >= OFF_NOW_MS
+}
+
+/*
+ * THE SEA LINE (Batch SIMPLE-4, Section 2.5; the map said "swell 0.3 ft" beside
+ * a home Surf tile of "2–3 ft"). At the spot it is the surf call, the words the
+ * home's Surf tile says (src/lib/useSurfNow.ts): the hour's call inside the
+ * series, the day's call past it (the day's biggest hour, and it says so), and
+ * a dash while the call is not in hand. It was a raw swell partition whenever
+ * the bar was off now, because the call was only asked while the one wind now
+ * stood for the bar's hour. Away from the spot there is no call: the swell at
+ * the marker, at sea only.
+ */
+export interface CallWords {
+  words: string
+  size: string
+  quality: string | null
+}
+export function seaLine(i: { atSpot: boolean; hourCall: CallWords | null; dayCall: CallWords | null; swell: { ft: number | null; s: number | null; fromDeg: number | null } | null }): string | null {
+  if (i.atSpot) {
+    if (i.hourCall !== null) return surfCallLine(i.hourCall)
+    if (i.dayCall !== null) return `${surfCallLine(i.dayCall)} · day's peak`
+    /* On land the sea says nothing and neither does this; at the coast, a dash, never the partition. */
+    return i.swell === null ? null : 'surf —'
+  }
+  return i.swell === null ? null : swellLine(i.swell.ft, i.swell.s, i.swell.fromDeg)
+}
+
+/*
  * THE STATION LINE IN TWO PIECES (Batch 3D, Section 4.3; 17 Nov live, 390 px:
  * "14 / min ago"). The name is the part that may be cut ("Cape Henry"
  * becomes "Cape He…"); the reading and its age are not, a station's age is

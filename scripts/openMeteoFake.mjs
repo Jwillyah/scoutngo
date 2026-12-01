@@ -59,6 +59,16 @@ const byDay = (name, d, base) => {
   return base
 }
 
+/*
+ * HRRR AS OPEN-METEO ANSWERS IT (Batch SIMPLE-4, Section 2.1; asked live at
+ * Virginia Beach on 30 Nov): no 120 m level at all (null every hour), and
+ * nothing past its run (null from the 43rd hour of the answer on). This
+ * stand-in answered both with numbers, so the wind layer's empty field under
+ * HRRR at 400 ft never reached an audit.
+ */
+export const HRRR_RUN_HOURS = 43
+const hrrrSays = (name, hour) => !/(^|_)wind_(speed|direction)_120m/.test(name) && !(/^wind_/.test(name) && hour >= HRRR_RUN_HOURS)
+
 export function fakeAnswer(href, now = new Date()) {
   const s = requestShape(href)
   const first = s.start ?? now.toISOString().slice(0, 10)
@@ -67,7 +77,8 @@ export function fakeAnswer(href, now = new Date()) {
   /* One model named: Open-Meteo answers plain names (checked 9 Nov, models=gfs_hrrr); two or more: suffixed by model. */
   const names = s.models.length <= 1 ? s.vars : s.vars.flatMap((v) => s.models.map((m) => `${v}_${m}`))
   const day0 = Date.parse(`${first}T00:00:00Z`)
-  const one = { hourly: Object.fromEntries([['time', time], ...names.map((n) => [n, time.map((t) => byDay(n, Math.floor((Date.parse(`${t}:00Z`) - day0) / 86_400_000), value(n)))])]) }
+  const hrrr = (n) => (s.models.length === 1 ? s.models[0] === 'gfs_hrrr' : n.endsWith('_gfs_hrrr'))
+  const one = { hourly: Object.fromEntries([['time', time], ...names.map((n) => [n, time.map((t, i) => (hrrr(n) && !hrrrSays(n, i) ? null : byDay(n, Math.floor((Date.parse(`${t}:00Z`) - day0) / 86_400_000), value(n))))])]) }
   /* minutely_15: every 15 minutes for the same days, dry (0 mm): no rain is made up here. */
   if (s.quarters.length > 0) {
     const qt = Array.from({ length: s.days * 96 }, (_, i) => new Date(t0 + i * 900_000).toISOString().slice(0, 16))

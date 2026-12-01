@@ -16,7 +16,8 @@ import { agoWords } from '../lib/nearWind.ts'
 import { isFresh } from '../core/stationPick.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 import { usePointSeries, type PointSeries, type WindLevel, type WindModelChip } from '../lib/useWindViewport.ts'
-import { stationParts, surfCallLine, swellLine, windLines, type ReadoutLine } from '../core/markerReadout.ts'
+import { isOffNow, seaLine, stationParts, windLines, type ReadoutLine } from '../core/markerReadout.ts'
+import { venueToday } from '../core/eventDay.ts'
 import { LayerMarker } from './LayerMarker.tsx'
 import { waterHead } from '../core/waterTemp.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -84,7 +85,7 @@ interface Props {
   onStrip?: (strip: WindStrip | null) => void
 }
 
-export function WindLayerV3({ map, field, unit, spot, facing, headline = null, status, when = null, marker, fetchAt = null, onRetry, model = 'blend', level = '10m', tempUnit = 'F', series = [], step = 0.25, anchor = null, onStrip }: Props) {
+export function WindLayerV3({ map, field, unit, spot, facing, status, when = null, marker, fetchAt = null, onRetry, model = 'blend', level = '10m', tempUnit = 'F', series = [], step = 0.25, anchor = null, onStrip }: Props) {
   const colour = useRef<HTMLCanvasElement>(null)
   const trails = useRef<HTMLCanvasElement>(null)
   /* The screen's velocity grid, rebuilt when the map settles: px/s east and down per CELL_PX cell. */
@@ -349,8 +350,14 @@ export function WindLayerV3({ map, field, unit, spot, facing, headline = null, s
    * call itself, from the one series the home, the Surf page and the week
    * read (src/lib/useSurfNow.ts surfHourOf), with the same station's wind
    * near now; asked only while the marker is on the spot.
+   *
+   * Batch SIMPLE-4, Section 2.5: and at every hour, not only while the one
+   * wind now stood for the bar's hour. It was asked only with the headline,
+   * which is null an hour or more from now (PlanMode's windHeadline), so off
+   * now the readout fell back to a raw swell partition: "swell 0.3 ft" beside
+   * a home Surf tile of "2–3 ft".
    */
-  const surfSpot = headline !== null && spot !== null && centre !== null && distanceMeters(spot, centre) <= 3000 ? spot : null
+  const surfSpot = spot !== null && centre !== null && distanceMeters(spot, centre) <= 3000 ? spot : null
   const [nowMin, setNowMin] = useState(() => Math.floor(Date.now() / 60_000))
   useEffect(() => {
     if (surfSpot === null) return
@@ -381,7 +388,10 @@ export function WindLayerV3({ map, field, unit, spot, facing, headline = null, s
     const at = whenMs === null ? new Date() : new Date(whenMs)
     return swellOf(forecastParts((n) => hourlyAt(h, n, at)))
   }, [sea, ck, whenMs])
-  const surfHere = surfSpot === null ? null : surfHourOf(surf.series, whenMs === null ? surfNow : new Date(whenMs), 0)
+  const surfAt = whenMs === null ? surfNow : new Date(whenMs)
+  const surfHere = surfSpot === null ? null : surfHourOf(surf.series, surfAt, 0)
+  /* Past the series' 48 h: that day's call, the week's (the Surf page's and the home's words for the day). */
+  const surfDay = surfSpot === null || surfHere !== null ? null : (surf.week.find((d) => d.date === venueToday(surfAt, surfZone))?.call ?? null)
   const swell = markerSwell === null || markerSwell.fromDeg === null ? null : { ft: markerSwell.ft, s: markerSwell.periodS, fromDeg: markerSwell.fromDeg }
   /* Batch FIX, Section 4: at sea (the swell line is said), the measured water at the marker: "Water 58° · 4/3". */
   const water = useWaterTemp(swell === null ? null : centre)
@@ -406,7 +416,9 @@ export function WindLayerV3({ map, field, unit, spot, facing, headline = null, s
     : away !== null && Number.isFinite(away.at.getTime()) && isFresh({ station: { id: away.id, kind: 'airport', km: 0 }, at: away.at, kt: away.kt, gustKt: null, fromDeg: away.fromDeg }, nowAt)
       ? away
       : null
-  const stationText = read === null ? null : stationParts(read.id, say(read.kt / 1.9438444924406), read.fromDeg, u, agoWords(read.at, nowAt))
+  /* Batch SIMPLE-4, Section 2.5: what a station measured now is not said beside an hour off now (src/core/markerReadout.ts isOffNow). */
+  const offNow = isOffNow(when, nowAt)
+  const stationText = read === null || offNow ? null : stationParts(read.id, say(read.kt / 1.9438444924406), read.fromDeg, u, agoWords(read.at, nowAt))
   /*
    * "9 kt NNW · g13" / "offshore" / "swell 0.7 ft 12 s ENE" / "KNTU" + "13 kt N · 1 h ago"
    * (board Map_Timeline_Wind; Batch 3D, Section 4.3: the side to the beach on its own line,
@@ -417,7 +429,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, headline = null, s
       ? [status === 'loading' ? 'Reading the wind…' : status === 'failed' ? 'Wind didn’t load' : 'No wind here']
       : [
           ...windLines(say(here.speedMps), here.fromDeg, say(here.gust), u, side).map((text, i): ReadoutLine => (i === 0 ? text : { text, tone: 'third' })),
-          surfHere !== null ? { text: surfCallLine(surfHere.call), tone: 'second' as const } : swell === null ? null : { text: swellLine(swell.ft, swell.s, swell.fromDeg) ?? '', tone: 'second' as const },
+          ((t) => (t === null ? null : { text: t, tone: 'second' as const }))(seaLine({ atSpot: surfSpot !== null, hourCall: surfHere?.call ?? null, dayCall: surfDay, swell })),
           stationText,
           waterText === null ? null : { text: waterText, tone: 'third' as const },
         ].filter((x): x is ReadoutLine => x !== null)
@@ -425,7 +437,8 @@ export function WindLayerV3({ map, field, unit, spot, facing, headline = null, s
 
   return (
     <>
-      <canvas ref={colour} className="windv3__field" aria-hidden="true" data-partial={partial ? '1' : '0'} />
+      {/* Batch SIMPLE-4, Section 2.1: the hours read from the blend where the model asked had none (src/core/windFill.ts), for the audits and Settings › Debug. */}
+      <canvas ref={colour} className="windv3__field" aria-hidden="true" data-partial={partial ? '1' : '0'} data-from-blend={series.reduce((n, p) => n + (p.filled ?? 0), 0)} />
       <canvas ref={trails} className="windv3__trails" aria-hidden="true" />
       <LayerMarker map={map} at={centre} lines={lines} layer="wind" atSpot={atSpot}>
         {here === null && status === 'failed' ? (

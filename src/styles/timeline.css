@@ -284,18 +284,36 @@
   height: 20px;
   fill: currentColor;
 }
+/*
+ * Batch SIMPLE-4, Section 2.1: on the body, fixed to the foot of the screen
+ * above the home indicator, the groups side by side, over the top bar, the
+ * dock and the marker. It opened upward inside the sheet, 387 px tall, and
+ * from the home-screen icon its top went under the place pill (and off a
+ * 664 px screen). Its height is three items and a heading now, from the
+ * bottom, so it never reaches the top bar at any phone height.
+ */
 .ltl__menu {
-  position: absolute;
-  z-index: 9;
-  right: 0;
-  bottom: calc(100% + 6px);
-  display: flex;
-  flex-direction: column;
-  min-width: 140px;
+  position: fixed;
+  z-index: 30;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--safe-bottom, 0px) + 8px);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-width: calc(var(--page-max, 600px) - 32px);
+  margin: 0 auto;
   padding: 4px;
   border: 1px solid var(--glass-edge);
   border-radius: 14px;
   background: var(--d-card-solid);
+  font-size: var(--text-sm);
+}
+.ltl__menucol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .ltl__menuhead {
   margin: 6px 12px 2px;
@@ -304,7 +322,7 @@
 }
 .ltl__item {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 0;
   border-radius: 10px;
   background: transparent;

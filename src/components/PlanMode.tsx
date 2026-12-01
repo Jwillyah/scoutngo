@@ -100,7 +100,7 @@ import { showsPhotoTools, useActivities } from '../lib/activities.ts'
 import { SurfPageV2 } from './SurfPageV2.tsx'
 import { TidePageV2 } from './TidePageV2.tsx'
 import { WindPageV2 } from './WindPageV2.tsx'
-import { sunMoonLinesShown } from '../core/mapLines.ts'
+import { pinExtrasShown } from '../core/mapLines.ts'
 import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
@@ -536,6 +536,8 @@ const PAGE_REQUESTS: ReadonlySet<string> = new Set(['exposure', 'tides', 'surf',
 
 /* Set once the moon's one-time hint has been shown. */
 const MOON_HINT_KEY = 'scoutngo.moonHint.v1'
+/** Batch SIMPLE-4, Section 2.4: the map's positions while a weather layer is on (one array, so the map's effects see no change on every render). */
+const NO_POSITIONS: PlannedPosition[] = []
 
 export function PlanMode({
   mapHandle,
@@ -1413,6 +1415,8 @@ export function PlanMode({
    * to render the new time. The plan's render then hands the map the same
    * shadows for the same minute.
    */
+  /* Batch SIMPLE-4, Section 2.4: the needle's own shadow draw steps aside for a weather layer as the plan's does (pinExtrasShown, set below where the layers are known). */
+  const extrasOn = useRef(true)
   useEffect(() => {
     if (!showSun || venue === null || footprints === null) return
     let frame = 0
@@ -1420,6 +1424,7 @@ export function PlanMode({
     let drawnMinute = Number.NaN
     const draw = () => {
       frame = 0
+      if (!extrasOn.current) return
       const minute = Math.round(pending / 60_000)
       if (minute === drawnMinute) return
       drawnMinute = minute
@@ -1581,6 +1586,9 @@ export function PlanMode({
   }
   const openWind = useCallback((v: 'map' | 'charts') => openWindNow.current(v), [])
   const stormLayersOn = lightningOn || warningsOn || tracksOn
+  /* Batch SIMPLE-4, Section 2.4: the sun line, the shadows, the moon's lines and the planner's circles, off while any weather layer is on (src/core/mapLines.ts). */
+  const extrasShown = pinExtrasShown(weatherLayer, stormLayersOn)
+  extrasOn.current = extrasShown
   const layerNow = useNowcast(venue, stormLayersOn || weatherLayer === 'radar')
   const layerCalls = useMemo(() => (layerNow?.radar == null || venue === null ? [] : cellCalls(venue, layerNow.radar.tracks, layerNow.radar.scanAt)), [layerNow, venue])
   const layerUpstream = useMemo(() => (layerNow === null || venue === null ? [] : upstreamWarnings(venue, layerNow.warnings, layerNow.radar)), [layerNow, venue])
@@ -2909,8 +2917,8 @@ export function PlanMode({
             onMarkAt={onMarkAt}
             onSelectMark={onSelectMark}
             onAddAt={onAddAt}
-            plan={visiblePlan}
-            conePlan={conePlan}
+            plan={extrasShown ? visiblePlan : NO_POSITIONS}
+            conePlan={extrasShown ? conePlan : NO_POSITIONS}
             isolatedId={isolatedId}
             pilotAt={pilotAt}
             onPilotMove={onPilotMove}
@@ -2951,14 +2959,14 @@ export function PlanMode({
                     return { ...sunOverlay, altitude: sun?.altitude ?? null, ...(moon === null ? {} : { moon }) }
                   })()
             }
-            shadowFeatures={shadowFeatures}
-            shadowPaint={shadowPaint}
+            shadowFeatures={extrasShown ? shadowFeatures : null}
+            shadowPaint={extrasShown ? shadowPaint : null}
             linkPins={camPins}
             rayClock={venueWindow === null ? undefined : (at: Date) => formatClock(at, venueWindow.timeZone)}
             /* Batch Map, Section 1; SIMPLE-2, Section 5.4: every sun and moon line steps aside while a weather layer is on (the dashed axis too), and comes back when it is off. */
             showSun={showSun}
             showArc={showArc}
-            sunLines={sunMoonLinesShown(weatherLayer)}
+            sunLines={extrasShown}
             windModel={windModel}
             windAt={scrubbedAt}
             windUnit={units.wind}

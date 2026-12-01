@@ -34,6 +34,7 @@ import { ensureApp, findChrome, goToStage, guardAudit, startWatchdog, APP_ORIGIN
 import { shareLink } from '../src/lib/planShare.ts'
 import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
 import { placeKey } from '../src/core/venueName.ts'
+import { windOnGlass } from './windGlass.mjs'
 
 guardAudit('map layers')
 const watchdog = startWatchdog('map layers', 420_000)
@@ -235,7 +236,8 @@ try {
     for (let i = 0; i < 24; i += 1) {
       await wait(500)
       w = JSON.parse(await ev(WIND))
-      if (w.present && !w.hidden && w.painted >= 36 && w.particles > 0 && READ.test(w.readout ?? '')) break
+      /* Batch SIMPLE-4: and the bar's own bars, the real signal that the marker's hours have come (dry run 30 Nov: read before they had, "0 arrows and 0 bars"). */
+      if (w.present && !w.hidden && w.painted >= 36 && w.particles > 0 && READ.test(w.readout ?? '') && (w.bar?.bars ?? 0) > 0) break
     }
     looked.wind += 1
     console.log(`  wind layer: ${JSON.stringify(w)}`)
@@ -276,6 +278,19 @@ try {
       console.log(`  wind grid requests for this view: ${gridAsks}; frame rate ${w.fps} fps`)
       if (gridAsks === 0 || gridAsks > 9) fail(`${label}: ${gridAsks} wind grid requests for one view (1 to 9)`)
     }
+    /*
+     * Batch SIMPLE-4, Section 2.1: ON THE GLASS, not in the canvas. The frame
+     * as it is against the same frame with the wind layer's own canvases
+     * hidden (scripts/windGlass.mjs): the open map between the top bar and
+     * the sheet must change in nearly every region.
+     */
+    const glassCheck = async (where) => {
+      const g = await windOnGlass(page).catch((e) => ({ error: String(e?.message ?? e) }))
+      console.log(`  wind on the glass, ${where}: ${g.error ?? `${g.painted} of ${g.regions} open regions changed by the layer (open map ${JSON.stringify(g.band)} px)`}`)
+      if (g.error !== undefined) fail(`${label}, ${where}: could not look at the wind on the glass: ${g.error}`)
+      else if (g.verdict !== 'ok') fail(`${label}, ${where}: on the glass, ${g.verdict} (open map ${JSON.stringify(g.band)} px; shares ${JSON.stringify(g.shares)})`)
+    }
+    await glassCheck('Blend at the surface')
     await shot('wind')
     /*
      * Batch NOW, Section 4.2: wind mode at a future time. A tap on the bar
@@ -312,6 +327,111 @@ try {
     else if (!w4?.present || w4.painted < 36 || !READ.test(w4.readout ?? '')) fail(`${label}: the wind layer did not draw at 400 ft`)
     await page.locator('.seg__btn', { hasText: 'Surface' }).first().click({ timeout: 4000 }).catch(() => {})
     await wait(800)
+    /*
+     * Batch SIMPLE-4, Section 2.1: HRRR at 400 ft. Open-Meteo has no HRRR at
+     * 120 m (null every hour, and so does the gate's stand-in now,
+     * scripts/openMeteoFake.mjs); asked alone the field was empty and the
+     * map drew nothing. The ⋯ menu picks the model and the height.
+     */
+    {
+      /*
+       * The ⋯ menu's state is read back, never assumed. Dry run, 30 Nov, iPhone home
+       * screen: the restore to Surface did not land (the zooms after it read no gust:
+       * still 400 ft), its failure was caught silently, the menu stayed open, the next
+       * ⋯ tap closed it, "Layers off" was never found, the wind stayed on and every later
+       * check looked at the wrong map (failure-modes B and C). Each pick now opens the
+       * menu from closed, taps the item as a finger would, says what is under the item
+       * when the tap cannot land, checks the result on ⋯'s own label, and leaves the
+       * menu closed.
+       */
+      const MORE = '[data-wind-timebar] [data-layer-more]'
+      const moreState = () => page.evaluate((m) => {
+        const b = document.querySelector(m)
+        return b ? { open: b.getAttribute('aria-expanded') === 'true', label: b.getAttribute('aria-label') ?? '' } : null
+      }, MORE)
+      const closeMenu = async () => {
+        if ((await moreState())?.open) {
+          await page.locator(MORE).first().click({ timeout: 3000 }).catch(() => undefined)
+          await wait(300)
+        }
+      }
+      /* Where the item is and what is on top of its centre, when a tap cannot land on it. */
+      const whyNot = (sel) => page.evaluate((q) => {
+        const e = document.querySelector(q)
+        if (!e) return 'not in the menu (is the menu open?)'
+        const r = e.getBoundingClientRect()
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        const name = (n) => (n === null ? 'nothing (off the screen)' : `${n.tagName.toLowerCase()}${typeof n.className === 'string' && n.className.trim() !== '' ? '.' + n.className.trim().split(/\s+/).join('.') : ''}`)
+        return `at ${JSON.stringify([r.left, r.top, r.right, r.bottom].map(Math.round))} in ${innerWidth}x${innerHeight}, ${top !== null && (top === e || e.contains(top)) ? 'on top' : `under ${name(top)}`}`
+      }, `[data-layer-menu] ${sel}`)
+      const pick = async (sel, want, what) => {
+        await closeMenu()
+        const opened = await page.locator(MORE).first().click({ timeout: 3000 }).then(() => true, () => false)
+        if (!opened) {
+          fail(`${label}: no ⋯ on the wind bar to pick ${what}`)
+          return false
+        }
+        await wait(300)
+        const tapped = await page.locator(`[data-layer-menu] ${sel}`).first().click({ timeout: 3000 }).then(() => true, () => false)
+        if (!tapped) {
+          fail(`${label}: ${what} in the wind bar's ⋯ menu cannot be tapped: ${await whyNot(sel)}`)
+          /* Set through the element itself, so the checks after this one still look at the map they mean to. */
+          await page.evaluate((q) => document.querySelector(q)?.click(), `[data-layer-menu] ${sel}`)
+        }
+        await wait(400)
+        await closeMenu()
+        const st = await moreState()
+        const ok = st !== null && !st.open && want.test(st.label)
+        if (!ok) fail(`${label}: after picking ${what} the wind bar's ⋯ reads ${JSON.stringify(st)}`)
+        return tapped && ok
+      }
+      const picked = (await pick('[data-model-pick="hrrr"]', /model HRRR/, 'HRRR')) && (await pick('[data-level-pick="400"]', /height 400 ft, model HRRR/, '400 ft'))
+      if (picked) {
+        let wh = null
+        for (let i = 0; i < 20; i += 1) {
+          await wait(500)
+          wh = JSON.parse(await ev(WIND))
+          if (wh.present && wh.painted >= 36 && READ.test(wh.readout ?? '')) break
+        }
+        console.log(`  HRRR at 400 ft: ${JSON.stringify({ painted: wh?.painted, particles: wh?.particles, readout: wh?.readout, model: wh?.bar?.model })}`)
+        if (!wh?.present || wh.painted < 36 || !READ.test(wh.readout ?? '')) fail(`${label}: with HRRR at 400 ft the wind layer drew ${wh?.painted ?? 0} of 36 spots and reads "${wh?.readout}"`)
+        await glassCheck('HRRR at 400 ft')
+        await shot('wind-hrrr-400')
+      }
+      /* Back to Blend at the surface, checked, before the zooms and Layers off. */
+      await pick('[data-model-pick="blend"]', /model Blend/, 'Blend')
+      await pick('[data-level-pick="0"]', /height surface, model Blend/, 'Surface')
+      console.log(`  the wind bar after the HRRR check: ${JSON.stringify(await moreState())}`)
+      /*
+       * Batch SIMPLE-4, Section 2.1 (gate 30 Nov: Surface "under button.pill-venue" from the
+       * home-screen icon): every item of the ⋯ menu where a finger is, at this screen and at
+       * 390 x 664: on screen, inside the safe area, on top at its centre. Counted, so an
+       * empty menu is not a pass.
+       */
+      const reach = async (where) => {
+        await closeMenu()
+        await page.locator(MORE).first().click({ timeout: 3000 }).catch(() => undefined)
+        await wait(300)
+        const items = await page.evaluate(([top, bottom]) => [...document.querySelectorAll('[data-layer-menu] [role^="menuitem"]')].map((e) => {
+          const r = e.getBoundingClientRect()
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          const name = hit === null ? 'nothing' : `${hit.tagName.toLowerCase()}${typeof hit.className === 'string' && hit.className.trim() !== '' ? '.' + hit.className.trim().split(/\s+/).join('.') : ''}`
+          return { t: (e.textContent ?? '').trim(), box: [r.left, r.top, r.right, r.bottom].map(Math.round), inside: r.top >= top && r.bottom <= innerHeight - bottom && r.left >= 0 && r.right <= innerWidth, onTop: hit !== null && (hit === e || e.contains(hit)), under: name, tall: r.height >= 44 }
+        }), [insets.top, insets.bottom])
+        await closeMenu()
+        console.log(`  ⋯ menu at ${where}: ${items.length} items, ${items.filter((i) => i.inside && i.onTop && i.tall).length} where a finger is`)
+        if (items.length < 7) fail(`${label}, ${where}: the wind bar's ⋯ menu has ${items.length} items, not the height, the model and the layers`)
+        for (const i of items) if (!i.inside || !i.onTop || !i.tall) fail(`${label}, ${where}: the ⋯ menu's "${i.t}" is not where a finger is: ${JSON.stringify(i)}`)
+      }
+      await reach(`${viewport.width} x ${viewport.height}`)
+      if (viewport.height !== 664) {
+        await page.setViewportSize({ width: 390, height: 664 })
+        await wait(900)
+        await reach('390 x 664')
+        await page.setViewportSize(viewport)
+        await wait(900)
+      }
+    }
     /* Batch TRUTH, Section 7: wind colour at the map's centre at every zoom, a street to the world (the marker reads the same point at every zoom). */
     for (const z of [12, 7, 4, 2]) {
       await ev(`window.__probe?.map?.jumpTo({ zoom: ${z} })`)

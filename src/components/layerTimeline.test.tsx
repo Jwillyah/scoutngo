@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { barSpan, KT_PER_MPS, type WindHour } from '../core/layerTimeline.ts'
 import { WIND_BAR_FIVE_DAY } from '../config/flags.ts'
 import { LayerMarker } from './LayerMarker.tsx'
-import { LayerTimeline } from './LayerTimeline.tsx'
+import { LayerMenu, LayerTimeline } from './LayerTimeline.tsx'
 
 /* Batch DRONE, Section 3 (boards Wind_Bar_7, Map_Timeline_Wind, Map_Timeline_Tide): one bar for every layer, one marker. */
 const TZ = 'America/New_York'
@@ -134,5 +134,26 @@ describe('the one marker', () => {
   })
   it('nothing without a point', () => {
     expect(renderToStaticMarkup(<LayerMarker map={null} at={null} lines={['x']} layer="tide" atSpot={false} />)).toBe('')
+  })
+})
+
+/*
+ * Batch SIMPLE-4, Section 2.1 (gate 30 Nov, from the home-screen icon: "Surface … cannot be
+ * tapped: at [223,47,353,91], under button.pill-venue"). The ⋯ menu was seven items in one
+ * column, opening upward to the top bar; its groups sit side by side now, so it is three
+ * items high at most and fits at the foot of any phone (tests/layerMenu.test.ts holds where).
+ */
+describe('the ⋯ menu', () => {
+  const groups = (html: string) => html.split('class="ltl__menucol"').slice(1).map((g) => (g.match(/class="ltl__item/g) ?? []).length)
+  it('with the wind: Height, Model and Layers side by side, never more than three items high', () => {
+    const html = renderToStaticMarkup(<LayerMenu layer="wind" wind={{ levelFt: 0, onLevel: noop, model: 'blend', onModel: noop }} onPick={noop} onClose={noop} />)
+    expect(groups(html)).toEqual([2, 3, 2])
+    expect(html).toMatch(/data-level-pick="0"[^>]*>Surface</)
+    expect(html).toMatch(/data-model-pick="hrrr"[^>]*>HRRR</)
+    expect(html).toContain('data-wind-off')
+  })
+  it('without the wind (clouds, tide): one group, Tide and Layers off', () => {
+    const html = renderToStaticMarkup(<LayerMenu layer="clouds" onPick={noop} onClose={noop} />)
+    expect(groups(html)).toEqual([2])
   })
 })

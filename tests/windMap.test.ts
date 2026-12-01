@@ -19,8 +19,39 @@ describe('the sun and moon lines step aside for a weather layer (5.4)', () => {
     expect(map).toMatch(/const showArc = showArcIn && sunLines/)
   })
   it('the plan hands the map the rule for its weather layer, not a copy of it', () => {
-    expect(plan).toMatch(/sunLines=\{sunMoonLinesShown\(weatherLayer\)\}/)
+    /* Batch SIMPLE-4, Section 2.4: the same rule, widened to the storm layers and to what else is drawn from the pin (src/core/mapLines.ts pinExtrasShown). */
+    expect(plan).toMatch(/const extrasShown = pinExtrasShown\(weatherLayer, stormLayersOn\)/)
+    expect(plan).toMatch(/sunLines=\{extrasShown\}/)
     expect(plan).not.toMatch(/showSun=\{showSun && weatherLayer/)
+  })
+})
+
+/* Batch SIMPLE-4, Section 2.4 (src/core/mapLines.ts pinExtrasShown). */
+describe('everything drawn from the pin steps aside for any weather layer', () => {
+  it('the plan hands the map one answer for the lines, the shadows, the positions and their cones', () => {
+    expect(plan).toMatch(/sunLines=\{extrasShown\}/)
+    expect(plan).toMatch(/shadowFeatures=\{extrasShown \? shadowFeatures : null\}/)
+    expect(plan).toMatch(/shadowPaint=\{extrasShown \? shadowPaint : null\}/)
+    expect(plan).toMatch(/plan=\{extrasShown \? visiblePlan : NO_POSITIONS\}/)
+    expect(plan).toMatch(/conePlan=\{extrasShown \? conePlan : NO_POSITIONS\}/)
+    /* The needle's own shadow draw, which goes around the props while the ruler moves. */
+    expect(plan).toMatch(/if \(!extrasOn\.current\) return/)
+    expect(plan).toMatch(/extrasOn\.current = extrasShown/)
+  })
+})
+
+/* Batch SIMPLE-4, Section 2.5 (src/core/markerReadout.ts seaLine, isOffNow). */
+describe('the wind readout off now', () => {
+  const layer = readFileSync(new URL('../src/components/WindLayerV3.tsx', import.meta.url), 'utf8')
+  it('the surf call is asked at the spot at every hour, not only while the one wind now stands for it', () => {
+    expect(layer).toMatch(/const surfSpot = spot !== null && centre !== null && distanceMeters\(spot, centre\) <= 3000 \? spot : null/)
+    expect(layer).not.toMatch(/surfSpot = headline/)
+  })
+  it('the sea line is the one rule, and the station line goes off now', () => {
+    expect(layer).toMatch(/seaLine\(\{ atSpot: surfSpot !== null, hourCall: surfHere\?\.call \?\? null, dayCall: surfDay, swell \}\)/)
+    expect(layer).not.toMatch(/swellLine\(/)
+    expect(layer).toMatch(/const offNow = isOffNow\(when, nowAt\)/)
+    expect(layer).toMatch(/const stationText = read === null \|\| offNow \? null :/)
   })
 })
 

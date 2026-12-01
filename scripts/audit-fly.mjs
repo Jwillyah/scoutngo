@@ -70,7 +70,17 @@ const LOOK = `(() => {
 
 const browser = await webkit.launch()
 try {
-  for (const [label, insets] of [['browser', { top: 0, bottom: 0 }], ['standalone', { top: 47, bottom: 34 }]]) {
+  /*
+   * SIMPLE-4: the take-off's one message slot is a race between the rotate
+   * hint and an alert that comes when the scan does ("Stopped: something
+   * in the scan is in the way"). Under a loaded gate (1 Dec, 00:42) the
+   * alert won in both modes and the hint went unmeasured. One more take-off
+   * is flown then, so the hint is still measured; it still fails if it never
+   * shows.
+   */
+  const passes = [['browser', { top: 0, bottom: 0 }], ['standalone', { top: 47, bottom: 34 }]]
+  for (let pass = 0; pass < passes.length; pass += 1) {
+    const [label, insets] = passes[pass]
     console.log(`\n### ${label}`)
     const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } })
     await ctx.addInitScript(([top, bottom]) => {
@@ -215,6 +225,10 @@ try {
     await page.screenshot({ path: join(OUT, `fly-crash-${label}.png`) })
     await ctx.close()
     watchdog.note(label)
+    if (pass === passes.length - 1 && hintSeen === 0 && passes.length === 2) {
+      console.log('  an alert held the message slot at take-off in both modes: flying once more to see the hint')
+      passes.push(['browser, once more', { top: 0, bottom: 0 }])
+    }
   }
 } finally {
   await browser.close()

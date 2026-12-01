@@ -18,3 +18,16 @@ export type MapWeatherLayer = 'off' | 'radar' | 'wind' | 'clouds' | 'tide'
 export function sunMoonLinesShown(layer: MapWeatherLayer): boolean {
   return layer === 'off'
 }
+
+/*
+ * EVERYTHING DRAWN FROM THE PIN STEPS ASIDE (Batch SIMPLE-4, Section 2.4).
+ * The rule above took the sun's and the moon's rays and pills, but the
+ * shadows (the buildings' and the person's line, drawn from the same sun)
+ * and the planner's circles and cones were wired to their own switches and
+ * stayed over the radar; and lightning, warnings and storm tracks are
+ * weather layers too, but are not the bar's layer, so with only one of them
+ * on every line stayed. One answer for all of it, from every weather layer.
+ */
+export function pinExtrasShown(layer: MapWeatherLayer, stormLayersOn: boolean): boolean {
+  return sunMoonLinesShown(layer) && !stormLayersOn
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percentLine, readoutBeside, stationLine, swellLine, tideLines, windLine, type ReadoutIn } from './markerReadout.ts'
+import { isOffNow, OFF_NOW_MS, percentLine, readoutBeside, seaLine, stationLine, swellLine, tideLines, windLine, type ReadoutIn } from './markerReadout.ts'
 
 /* Batch FIX, Section 2.3: the card beside the marker, never on it. LayerMarker.tsx's gap and edge, a 390 x 700 map, the 44 px ring. */
 describe('where the readout sits', () => {
@@ -67,5 +67,37 @@ describe('the marker readout', () => {
   it('never says safe or clear', () => {
     const all = [windLine(0, 0, 0, 'kt'), percentLine(0, 'cloud'), percentLine(0, 'rain'), stationLine('X', 0, 0, 'kt', null), ...tideLines(0, 'slack', null)].join(' ')
     expect(all).not.toMatch(/safe|clear/i)
+  })
+})
+
+/*
+ * Batch SIMPLE-4, Section 2.5: off now, the map's readout said "swell 0.3 ft" (a raw
+ * partition at the marker) beside a home Surf tile of "2–3 ft", and a station's
+ * reading from now beside a forecast hour.
+ */
+describe('the readout off now', () => {
+  const now = new Date('2026-11-26T15:10:00Z')
+  const call = { words: '2–3 ft', size: 'Fair', quality: 'Fair' }
+  const partition = { ft: 0.3, s: 11, fromDeg: 90 }
+  it('an hour or more from now is off now; the hour that holds now is not', () => {
+    expect(isOffNow(new Date(now.getTime() + 20 * 60_000), now)).toBe(false)
+    expect(isOffNow(new Date(now.getTime() - 59 * 60_000), now)).toBe(false)
+    expect(isOffNow(new Date(now.getTime() + OFF_NOW_MS), now)).toBe(true)
+    expect(isOffNow(new Date(now.getTime() + 26 * 3_600_000), now)).toBe(true)
+    expect(isOffNow(null, now)).toBe(false)
+  })
+  it("at the spot, the surf call in the home tile's words, never the partition", () => {
+    expect(seaLine({ atSpot: true, hourCall: call, dayCall: null, swell: partition })).toBe('surf 2–3 ft · Fair')
+    expect(seaLine({ atSpot: true, hourCall: null, dayCall: call, swell: partition })).toBe("surf 2–3 ft · Fair · day's peak")
+    /* Not in hand yet: a dash, not 0.3 ft. */
+    expect(seaLine({ atSpot: true, hourCall: null, dayCall: null, swell: partition })).toBe('surf —')
+    for (const c of [call, null]) expect(seaLine({ atSpot: true, hourCall: c, dayCall: null, swell: partition })).not.toMatch(/0\.3/)
+  })
+  it('at the spot on land: no sea line at all', () => {
+    expect(seaLine({ atSpot: true, hourCall: null, dayCall: null, swell: null })).toBeNull()
+  })
+  it('away from the spot, at sea: the swell at the marker, as before', () => {
+    expect(seaLine({ atSpot: false, hourCall: null, dayCall: null, swell: partition })).toBe('swell 0.3 ft 11 s E')
+    expect(seaLine({ atSpot: false, hourCall: null, dayCall: null, swell: null })).toBeNull()
   })
 })

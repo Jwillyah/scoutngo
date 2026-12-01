@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   atFraction,
   barTicks,
@@ -158,6 +159,43 @@ const BAR_CHIPS = ['wind', 'radar', 'clouds'] as const
  * off. The same chips sit over the radar's legend when the radar is on, so
  * the bar is one bar whichever layer it shows (ux-rules 15).
  */
+/** The ⋯ menu's groups, side by side: Height, Model (the wind's), and Layers. */
+export function LayerMenu({ layer, wind, onPick, onClose }: { layer: TimelinePick; wind?: Pick<WindProps, 'levelFt' | 'onLevel' | 'model' | 'onModel'>; onPick: (p: TimelinePick) => void; onClose: () => void }) {
+  return (
+    <div className="ltl__menu" role="menu" aria-label="More layers" data-layer-menu="">
+      {wind === undefined ? null : (
+        <>
+          <div className="ltl__menucol" role="group" aria-label="Height">
+            <p className="ltl__menuhead">Height</p>
+            {([0, 400] as const).map((ft) => (
+              <button key={ft} type="button" role="menuitemradio" aria-checked={wind.levelFt === ft} data-level-pick={ft} className={`ltl__item${wind.levelFt === ft ? ' ltl__item--on' : ''}`} onClick={() => (onClose(), wind.onLevel(ft))}>
+                {ft === 0 ? 'Surface' : '400 ft'}
+              </button>
+            ))}
+          </div>
+          <div className="ltl__menucol" role="group" aria-label="Model">
+            <p className="ltl__menuhead">Model</p>
+            {(['blend', 'hrrr', 'ecmwf'] as const).map((id) => (
+              <button key={id} type="button" role="menuitemradio" aria-checked={wind.model === id} data-model-pick={id} className={`ltl__item${wind.model === id ? ' ltl__item--on' : ''}`} onClick={() => (onClose(), wind.onModel(id))}>
+                {MODEL_CHIPS.find((m) => m.id === id)?.label ?? id}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="ltl__menucol" role="group" aria-label="Layers">
+        {wind === undefined ? null : <p className="ltl__menuhead">Layers</p>}
+        <button type="button" role="menuitemradio" aria-checked={layer === 'tide'} className={`ltl__item${layer === 'tide' ? ' ltl__item--on' : ''}`} data-layer-pick="tide" onClick={() => (onClose(), onPick('tide'))}>
+          Tide
+        </button>
+        <button type="button" role="menuitem" className="ltl__item" data-layer-pick="off" data-wind-off="" onClick={() => (onClose(), onPick('off'))}>
+          Layers off
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function LayerChips({ layer, onPick, wind }: { layer: TimelinePick; onPick: (p: TimelinePick) => void; wind?: Pick<WindProps, 'levelFt' | 'onLevel' | 'model' | 'onModel'> }) {
   const [menu, setMenu] = useState(false)
   const modelLabel = MODEL_CHIPS.find((m) => m.id === wind?.model)?.label ?? 'Blend'
@@ -178,33 +216,17 @@ export function LayerChips({ layer, onPick, wind }: { layer: TimelinePick; onPic
             <circle cx="19" cy="12" r="2" />
           </svg>
         </button>
-        {menu ? (
-          <div className="ltl__menu" role="menu" aria-label="More layers">
-            {wind === undefined ? null : (
-              <>
-                <p className="ltl__menuhead">Height</p>
-                {([0, 400] as const).map((ft) => (
-                  <button key={ft} type="button" role="menuitemradio" aria-checked={wind.levelFt === ft} data-level-pick={ft} className={`ltl__item${wind.levelFt === ft ? ' ltl__item--on' : ''}`} onClick={() => (setMenu(false), wind.onLevel(ft))}>
-                    {ft === 0 ? 'Surface' : '400 ft'}
-                  </button>
-                ))}
-                <p className="ltl__menuhead">Model</p>
-                {(['blend', 'hrrr', 'ecmwf'] as const).map((id) => (
-                  <button key={id} type="button" role="menuitemradio" aria-checked={wind.model === id} data-model-pick={id} className={`ltl__item${wind.model === id ? ' ltl__item--on' : ''}`} onClick={() => (setMenu(false), wind.onModel(id))}>
-                    {MODEL_CHIPS.find((m) => m.id === id)?.label ?? id}
-                  </button>
-                ))}
-                <p className="ltl__menuhead">Layers</p>
-              </>
-            )}
-            <button type="button" role="menuitemradio" aria-checked={layer === 'tide'} className={`ltl__item${layer === 'tide' ? ' ltl__item--on' : ''}`} data-layer-pick="tide" onClick={() => (setMenu(false), onPick('tide'))}>
-              Tide
-            </button>
-            <button type="button" role="menuitem" className="ltl__item" data-layer-pick="off" data-wind-off="" onClick={() => (setMenu(false), onPick('off'))}>
-              Layers off
-            </button>
-          </div>
-        ) : null}
+        {/*
+         * Batch SIMPLE-4, Section 2.1 (gate, 30 Nov: "Surface … cannot be tapped:
+         * at [223,47,353,91] in 390x844, under button.pill-venue"): the menu opened
+         * upward from ⋯, one item under another, 387 px tall, inside the sheet's
+         * stacking; from the home-screen icon its top items went under the top
+         * bar's place pill, and on a 664 px phone past the top of the screen. It is
+         * a panel on the body now, fixed to the foot of the screen above the home
+         * indicator, its groups side by side (three items high at most), over
+         * everything on the map: every item where a finger is, at any height.
+         */}
+        {menu && typeof document !== 'undefined' ? createPortal(<LayerMenu layer={layer} wind={wind} onPick={onPick} onClose={() => setMenu(false)} />, document.body) : null}
       </div>
     </div>
   )

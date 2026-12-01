@@ -234,3 +234,10 @@ One entry per bug: what, why, and the commit that brought it in. Evidence is pri
 - **Sky tile in a storm.** `stormTiles().sky` was computed but never read. It now shows a computed clearing, or no colour call.
 - **Moon visible at rise.** The sunset's gap-toward-the-sun code, run along the moon's bearing at moonrise: likely / possible / unlikely / "the forecast did not say".
 - **km on Sky color:** `checkWords` hard-coded km; it now follows the user's unit.
+
+## S2 · The wind bar's ⋯ menu out of reach (found by S2's first gate)
+
+- The menu opened upward from ⋯ inside the sheet: seven items in one column, ~387 px.
+- From the home-screen icon its top item reached y 47–91, under the place pill, so Surface couldn't be tapped. On 390×664 it would run off the screen.
+- It has been so since the menu moved onto the map's bar (a9abd70, 20 Nov), and surfaced when the new check tapped items one by one instead of swallowing a miss.
+- Fix: a fixed sheet at the foot of the screen, with the groups side by side, above the top bar.

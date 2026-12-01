@@ -15,6 +15,7 @@ import type * as maplibregl from 'maplibre-gl'
 import { fieldFromSeries, POINT_STEP } from '../core/markerWind.ts'
 import { blocksFor, GLOBAL_FROM_STEP, gridStep, sampleField, type Bounds, type Field } from '../core/windViewport.ts'
 import { FORECAST_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
+import { fillHours, HRRR_FILL, type WindHours } from '../core/windFill.ts'
 
 export type WindModelChip = 'hrrr' | 'blend' | 'ecmwf'
 export const MODEL_CHIPS: readonly { id: WindModelChip; label: string; param: string | null }[] = [
@@ -45,8 +46,16 @@ export function blockUrl(points: readonly { lat: number; lon: number }[], model:
     forecast_days: String(days),
     timezone: 'GMT',
   })
-  const param = MODEL_CHIPS.find((m) => m.id === model)?.param ?? null
-  if (param !== null) p.set('models', param)
+  /*
+   * Batch SIMPLE-4, Section 2.1: HRRR with the blend behind it. HRRR has no
+   * 120 m level and nothing past its run (src/core/windFill.ts); asked alone
+   * those hours were null at every point and the layer drew nothing.
+   */
+  if (model === 'hrrr') p.set('models', HRRR_FILL.join(','))
+  else {
+    const param = MODEL_CHIPS.find((m) => m.id === model)?.param ?? null
+    if (param !== null) p.set('models', param)
+  }
   return `${URL_BASE}?${p.toString()}`
 }
 
@@ -58,6 +67,8 @@ export interface PointSeries {
   speed: (number | null)[]
   from: (number | null)[]
   gust: (number | null)[]
+  /** Hours read from the blend because the model asked had none (HRRR at 120 m, or past its run). */
+  filled?: number
 }
 
 export function parseBlock(payload: unknown, points: readonly { lat: number; lon: number }[], level: WindLevel = '10m'): PointSeries[] {
@@ -67,16 +78,15 @@ export function parseBlock(payload: unknown, points: readonly { lat: number; lon
     const h = (list[k] as { hourly?: Record<string, unknown> } | undefined)?.hourly
     const time = Array.isArray(h?.time) ? (h.time as string[]) : []
     if (time.length === 0) return []
-    return [
-      {
-        lat: pt.lat,
-        lon: pt.lon,
-        times: time.map((t) => Date.parse(`${t}:00Z`)),
-        speed: time.map((_, i) => num(h?.[`wind_speed_${level}`], i)),
-        from: time.map((_, i) => num(h?.[`wind_direction_${level}`], i)),
-        gust: time.map((_, i) => (level === '10m' ? num(h?.wind_gusts_10m, i) : null)),
-      },
-    ]
+    /* One model asked: plain names. HRRR with the blend: suffixed by model, read in HRRR_FILL's order. */
+    const suffixes = h?.[`wind_speed_${level}`] !== undefined ? [''] : HRRR_FILL.map((m) => `_${m}`).filter((x) => h?.[`wind_speed_${level}${x}`] !== undefined)
+    const sources: WindHours[] = suffixes.map((x) => ({
+      speed: time.map((_, i) => num(h?.[`wind_speed_${level}${x}`], i)),
+      from: time.map((_, i) => num(h?.[`wind_direction_${level}${x}`], i)),
+      gust: time.map((_, i) => (level === '10m' ? num(h?.[`wind_gusts_10m${x}`], i) : null)),
+    }))
+    const hours = fillHours(sources, time.length)
+    return [{ lat: pt.lat, lon: pt.lon, times: time.map((t) => Date.parse(`${t}:00Z`)), speed: hours.speed, from: hours.from, gust: hours.gust, filled: hours.filled }]
   })
 }
 

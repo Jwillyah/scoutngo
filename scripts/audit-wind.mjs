@@ -35,6 +35,7 @@ import { shareLink } from '../src/lib/planShare.ts'
 import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
 import { placeKey } from '../src/core/venueName.ts'
 import { WIND_MODELS } from '../src/lib/windModelsData.ts'
+import { windOnGlass } from './windGlass.mjs'
 
 guardAudit('wind')
 const watchdog = startWatchdog('wind', 300_000)
@@ -54,7 +55,7 @@ const fail = (why) => {
   console.log('      PROBLEM: ' + why)
   problems += 1
 }
-const asked = { models: 0, nws: 0, buoy: 0 }
+const asked = { models: 0, grid: 0, nws: 0, buoy: 0 }
 
 function models(u) {
   const days = Number(u.searchParams.get('forecast_days') ?? 3)
@@ -71,6 +72,25 @@ function models(u) {
   })
   return { hourly }
 }
+
+/*
+ * Batch SIMPLE-4, Section 2.1: the wind layer's own grid (src/lib/useWindViewport.ts
+ * blockUrl), the same north wind at every point. This audit refused it until
+ * 30 Nov, so the map it opened never drew a field and nothing here could see
+ * that the phone's drew nothing either.
+ */
+function grid(u) {
+  const points = (u.searchParams.get('latitude') ?? '').split(',').filter(Boolean).length || 1
+  const models = (u.searchParams.get('models') ?? '').split(',').filter(Boolean)
+  const days = Number(u.searchParams.get('forecast_days') ?? 3)
+  const time = Array.from({ length: days * 24 }, (_, i) => new Date(Date.UTC(2026, 9, 30) + i * 3_600_000).toISOString().slice(0, 16))
+  const vars = (u.searchParams.get('hourly') ?? '').split(',').filter(Boolean)
+  const names = models.length <= 1 ? vars.map((v) => [v, '']) : vars.flatMap((v) => models.map((m) => [`${v}_${m}`, m]))
+  /* HRRR as Open-Meteo answers it: nothing at 120 m. */
+  const hourly = Object.fromEntries([['time', time], ...names.map(([n, m]) => [n, time.map(() => (m === 'gfs_hrrr' && /120m/.test(n) ? null : /direction/.test(n) ? 0 : /gust/.test(n) ? 16 : 11))])])
+  return points === 1 ? { hourly } : Array.from({ length: points }, () => ({ hourly }))
+}
+const GRID = /^wind_speed_(10m,wind_direction_10m,wind_gusts_10m|120m,wind_direction_120m)$/
 
 const browser = await webkit.launch()
 try {
@@ -89,6 +109,10 @@ try {
       if ((u.searchParams.get('hourly') ?? '').includes('wind_speed_120m') && u.searchParams.has('models')) {
         asked.models += 1
         return r.fulfill({ json: models(u) })
+      }
+      if (GRID.test(u.searchParams.get('hourly') ?? '')) {
+        asked.grid += 1
+        return r.fulfill({ json: grid(u) })
       }
       return r.fulfill({ status: 503, body: 'not in this audit' })
     })
@@ -182,6 +206,15 @@ try {
       if (m.planner) fail(`${label}: the planner is on the map's wind`)
       readoutOk(m, 'the spot in the middle')
     }
+    /* Batch SIMPLE-4, Section 2.1: the wind's colour on the glass, as the Wind chip opens it (scripts/windGlass.mjs). */
+    for (let i = 0; i < 12; i += 1) {
+      if (Number(await ev(`document.querySelector('canvas.windv3__field')?.dataset.cells ?? 0`)) > 0) break
+      await wait(500)
+    }
+    const g = await windOnGlass(page).catch((e) => ({ error: String(e?.message ?? e) }))
+    console.log(`  wind on the glass: ${g.error ?? `${g.painted} of ${g.regions} open regions changed by the layer (open map ${JSON.stringify(g.band)} px)`}`)
+    if (g.error !== undefined) fail(`${label}: could not look at the wind on the glass: ${g.error}`)
+    else if (g.verdict !== 'ok') fail(`${label}: the Wind chip's map, on the glass: ${g.verdict} (open map ${JSON.stringify(g.band)} px; shares ${JSON.stringify(g.shares)})`)
     await page.screenshot({ path: join(OUT, `wind-map-${label}.png`) })
     /*
      * THE DAY BAR (Batch SIMPLE-3, Section 5b; board Wind_Bar_8): day tabs under one day of 24 bars.
@@ -386,7 +419,7 @@ try {
   await browser.close()
 }
 watchdog.stop()
-if (asked.models === 0 || asked.nws === 0) fail(`the app never asked for ${JSON.stringify(asked)}`)
+if (asked.models === 0 || asked.grid === 0 || asked.nws === 0) fail(`the app never asked for ${JSON.stringify(asked)}`)
 if (looked === 0) {
   console.log('=== WIND AUDIT ABORTED: nothing was looked at ===')
   process.exit(2)
