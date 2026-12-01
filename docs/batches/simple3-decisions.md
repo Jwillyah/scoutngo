@@ -325,3 +325,52 @@ it, and sky with it) → sky → wind bar.
   same tree both pass (81 s, 107 s), and the fixed server logged no dropped
   request. Premiere Pro had been opened 26 min before. Not known flakes, so a
   full re-gate rather than a flake commit; counted as strike 1 for it.
+
+## 23:10 — gate server committed (d01d7e4); sky committed (9fca5b3)
+
+- Gate server's re-gate: 51 of 52, offline the known empty day-card read;
+  alone 0. Committed, pushed.
+- Sky: full gate passed (gesture on its own in-gate retry; the server stayed
+  up). The commit then failed only because msg-sky.txt was never written
+  (git: "could not read log file"); the hook had passed on that exact tree,
+  so that tree was committed with the message and pushed. The pre-push gate
+  passed.
+- Left: the wind bar, alone in the working tree; Jwilly asked for it
+  through the full gate with the same rule.
+- 23:10–07:41: the wind bar's gate ran into the Mac's overnight sleep
+  (audits at 29,000+ s, "no browser connection"). Stopped; not a strike.
+  Re-run at 07:42 under `caffeinate -i` so the machine stays awake.
+- 07:43: the wind bar's gate stopped at unit tests: tests/firstView3d.test.ts
+  "closing 3D cancels its tile downloads" timed out at 5000 ms (import 138 s
+  across the suite, just after wake). Alone on the same tree: 3 of 3 pass.
+  It touches nothing of the wind bar, but it is not on the known-flake list,
+  so per Jwilly's rule the wind bar stays uncommitted. Written up in
+  docs/batches/simple3-resume.md; patch in docs/batches/simple3-wip/.
+
+## 25 Nov, 07:55 — known-flake list grows (Jwilly)
+
+Known flakes, re-run alone when they are the only failure:
+gesture, offline, service worker, viewfinder (browser audits), and
+**tests/firstView3d.test.ts** (unit; "closing 3D cancels its tile downloads"
+times out at 5000 ms under load: failed once in the wind bar's gate at
+07:43 just after wake, passed alone 3 of 3 on the same tree). When it is the
+only failure at the tests step, the hook's remaining steps (build, build
+stamp, browser audits, network guard) still run on that tree before it is
+committed.
+
+## 08:10 — wind bar's re-gate refused on home fit; stopped, uncommitted
+
+- Full gate under caffeinate: tests passed (firstView3d too), 51 of 52
+  browser audits passed. home fit failed: in its first three looks (iPhone
+  tab 390x844: Surf, Surf 3 PM, Fish) the weather strip held 0 hours (so 0
+  slots on show, no sideways scroll, no slot width). Every later look had
+  its 48 hours. reachability failed its first run and passed its in-gate retry.
+- home fit alone on the same tree: 0 problems, 35 strips, 7 hour taps.
+- The wind bar touches nothing on the home. The shape matches one number's
+  first-look blank on 24 Nov (S0's first gate): the first looks after the
+  gate starts, under six lanes, read a home whose forecast has not arrived.
+  Either home fit waits too little for the strip on a cold start, or the
+  strip shows nothing (not a skeleton) until the forecast lands. Worth
+  proving which before a third gate.
+- home fit is not on the known-flake list, so per the rule the wind bar
+  stays uncommitted and the docs commit that was to follow it waits too.
