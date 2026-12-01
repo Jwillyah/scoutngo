@@ -103,6 +103,19 @@ export function stripFrom(slots: readonly StripSlot[], now: Date): StripSlot[] {
   return slots.filter((s) => (s.kind === 'hour' ? s.at >= start : s.at > now.getTime()))
 }
 
+/** How many light bars stand in for the hours while the forecast is on its way: the strip's six on screen, and one under the fade. */
+export const STRIP_WAIT_SLOTS = 7
+
+/**
+ * What the strip shows (SIMPLE-4). Never an empty strip: bars while the
+ * forecast is on its way, the hours once it answered, and words when it
+ * answered with none.
+ */
+export function stripState(waiting: boolean, slots: number): 'loading' | 'hours' | 'none' {
+  if (slots > 0) return 'hours'
+  return waiting ? 'loading' : 'none'
+}
+
 /* ------------------------------------------------------------- the line */
 
 /** "Partly cloudy · clouds moving fast" on a fast-cloud day; else the sky's one word. Null when neither is known. */

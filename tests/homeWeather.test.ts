@@ -1,6 +1,6 @@
 import { getTimes } from 'suncalc'
 import { describe, expect, it } from 'vitest'
-import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, STRIP_HOURS, weatherStrip } from '../src/core/homeWeather.ts'
+import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_HOURS, STRIP_WAIT_SLOTS, weatherStrip } from '../src/core/homeWeather.ts'
 import { fogMoment, MOMENT_RANK, pickMoment, rainMoment } from '../src/core/homeTiles.ts'
 import { moonHomeMoment } from '../src/core/moonMoment.ts'
 import type { RainNow } from '../src/core/rainNow.ts'
@@ -127,5 +127,32 @@ describe('the moon card, 23 Nov at 10:27 PM (Home_Moon)', () => {
   it('a Supermoon shows whatever the persona, over a clean window or rain coming', () => {
     const rain = rainMoment({ state: 'starting', startsAt: new Date(at.getTime() + 20 * 60_000), intensity: 'light' }, at, TZ)
     for (const p of ['surf', 'shoot', 'fish', 'drone', 'weather', null] as const) expect(pickMoment([rain, m], p, at)).toBe(m)
+  })
+})
+
+/*
+ * SIMPLE-4 (the SIMPLE-3 leftover): on 25 Nov the gate's first looks found
+ * the strip empty, 0 hours, because the tile drew it from no forecast at
+ * all. It is never empty now: bars while the forecast is on its way, the
+ * hours once it answered, words when it answered with none.
+ */
+describe('the strip is never empty', () => {
+  it('waits with bars, not 0 hours, before the forecast answers', () => {
+    expect(stripState(true, 0)).toBe('loading')
+    expect(STRIP_WAIT_SLOTS).toBeGreaterThanOrEqual(6)
+  })
+  it('shows the hours as soon as there are any', () => {
+    expect(stripState(true, 48)).toBe('hours')
+    expect(stripState(false, 48)).toBe('hours')
+  })
+  it('says the hours did not load when the forecast answered with none', () => {
+    expect(stripState(false, 0)).toBe('none')
+  })
+  it('the tile draws the bars and the words from stripState (src/components/TileHome.tsx)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('../src/components/TileHome.tsx', import.meta.url), 'utf8')
+    expect(src).toMatch(/const state = stripState\(shown === null, slots\.length\)/)
+    expect(src).toMatch(/data-strip-state=\{state\}/)
+    expect(src).toMatch(/state === 'loading'[\s\S]{0,120}STRIP_WAIT_SLOTS/)
   })
 })

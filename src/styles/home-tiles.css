@@ -785,3 +785,18 @@
 .hmi__fish {
   fill: var(--d-tide);
 }
+
+/* SIMPLE-4: the strip while the forecast is on its way (light bars), and when it answered with no hours. */
+.hwtile__h--wait {
+  justify-content: center;
+  cursor: default;
+}
+.hwtile__h--wait .hskel {
+  width: 70%;
+}
+.hwtile__none {
+  align-self: center;
+  color: var(--white);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}

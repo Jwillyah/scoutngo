@@ -100,6 +100,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   const allSlots = strip === null ? [] : [...strip.querySelectorAll('.hwtile__h')]
   out.strip = strip === null ? null : {
     hours: hourSlots.length,
+    state: strip.dataset.stripState ?? null,
     shown: allSlots.filter((e) => onStrip(e.getBoundingClientRect())).length,
     widths: [...new Set(allSlots.map((e) => Math.round(e.getBoundingClientRect().width)))],
     scrollable: strip.scrollWidth > strip.clientWidth + 1,
@@ -163,6 +164,23 @@ try {
           m = JSON.parse(await page.evaluate(MEASURE(insets.top, insets.bottom)))
           if (!m.missing && m.parts > 0) break
         }
+        /*
+         * SIMPLE-4: wait for the strip, not a clock. On 25 Nov the gate's first
+         * three looks read the strip 4 s after the home drew, before a cold
+         * server's first forecast answered, and counted 0 hours. The strip now
+         * says it is waiting (data-strip-state="loading", light bars); the
+         * look waits up to 20 s for its hours, and a strip still waiting then
+         * is a problem of its own, named as such.
+         */
+        const t0 = Date.now()
+        let waited = 'loading'
+        while (Date.now() - t0 < 20_000) {
+          waited = await page.evaluate(`document.querySelector('.home .hwtile__hours')?.dataset.stripState ?? 'missing'`)
+          if (waited !== 'loading') break
+          await page.waitForTimeout(250)
+        }
+        if (waited === 'loading') fail(`${name}: the strip still waits for the forecast ${Math.round((Date.now() - t0) / 1000)} s after the home drew`)
+        else if (Date.now() - t0 > 1000) console.log(`    strip: filled ${Date.now() - t0} ms after the home drew`)
         /* The forecast's answers settle the tiles' words. */
         await page.waitForTimeout(4000)
         m = JSON.parse(await page.evaluate(MEASURE(insets.top, insets.bottom)))
@@ -189,7 +207,8 @@ try {
         if (s === null) fail(`${name}: no hourly strip on the Weather tile`)
         else {
           strips += 1
-          if (s.hours !== 48) fail(`${name}: the strip holds ${s.hours} hours, not 48`)
+          if (s.state === 'none') fail(`${name}: the strip says the hours didn't load (the fixtures answer the forecast)`)
+          else if (s.state !== 'loading' && s.hours !== 48) fail(`${name}: the strip holds ${s.hours} hours, not 48`)
           if (s.shown < 6) fail(`${name}: ${s.shown} whole slots on show, not 6 (squashed or cut)`)
           if (s.widths.length !== 1) fail(`${name}: the strip's slots are not one width (${s.widths.join(', ')} px)`)
           if (!s.scrollable) fail(`${name}: the strip does not scroll sideways`)

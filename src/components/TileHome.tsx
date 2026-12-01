@@ -5,7 +5,7 @@ import { droneTag, kt, surfOn, windTag } from '../core/briefing.ts'
 import { sideWords, skyStripLit } from '../core/homeDay.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, type Moment, type TileKind } from '../core/homeTiles.ts'
-import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { localDate, moonTimesOnLocalDay } from '../core/moonTimes.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { colorWords } from '../core/homeDay.ts'
@@ -676,6 +676,12 @@ function WeatherTile({ shown, now, timeZone, units, onOpen }: { shown: Shown<Wea
   const scroller = useRef<HTMLDivElement | null>(null)
   const [atEnd, setAtEnd] = useState(false)
   const firstHour = slots.find((s) => s.kind === 'hour')?.at ?? null
+  /*
+   * SIMPLE-4 (SIMPLE-3 leftover): the strip never shows 0 hours. Until the
+   * forecast answers it holds light bars where the hours will be; a forecast
+   * that answered with no hours says so in words (src/core/homeWeather.ts stripState).
+   */
+  const state = stripState(shown === null, slots.length)
   const label = (ms: number) => formatClock(new Date(ms), timeZone).replace(/:00 /, ' ')
   /* Opening the page puts the strip back at Now under it, so Back finds it at Now (a home drawn again starts there anyway). */
   const open = (at: number | null) => {
@@ -699,12 +705,21 @@ function WeatherTile({ shown, now, timeZone, units, onOpen }: { shown: Shown<Wea
           aria-label="The next 48 hours: scroll sideways, tap an hour to open the Weather page at it"
           data-hour-strip=""
           data-strip-slots={slots.length}
+          data-strip-state={state}
           data-rain-row={rainy ? '' : undefined}
           onScroll={(e) => {
             const el = e.currentTarget
             setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2)
           }}
         >
+          {state === 'loading'
+            ? Array.from({ length: STRIP_WAIT_SLOTS }, (_, k) => (
+                <span key={k} className="hwtile__h hwtile__h--wait" data-slot="wait" aria-hidden="true">
+                  <Skel />
+                </span>
+              ))
+            : null}
+          {state === 'none' ? <span className="hwtile__none">The hours didn't load</span> : null}
           {slots.map((s) => {
             const first = s.kind === 'hour' && s.at === firstHour && s.at === Math.floor(now.getTime() / HOUR) * HOUR
             const top = slotLabel(s, first, timeZone)
