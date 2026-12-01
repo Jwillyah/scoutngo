@@ -75,6 +75,22 @@ A card shorter than the screen opens at its own height.
 
 The map's shadows follow the needle in the same frame (`src/lib/liveTime.ts`).
 
+## The day bar — `src/components/DayBar.tsx` (the map's wind and cloud bar)
+
+Day tabs under one day of 24 hourly bars (Batch SIMPLE-3, 5b).
+
+| | |
+|---|---|
+| bars, arrows or hour labels, one finger sideways | scrubs the hour, 1:1 under the finger, from the first pixel (pointer capture); the sheet and the map never see it |
+| bars, a drag that ends past either edge (28 px) | the next or previous day, once per pull; back inside the bars arms it again |
+| bars, tap | jumps to the hour under the finger |
+| a day tab, tap | that day, at the same hour of the day |
+| the thumb's handle | 44 px; it is only drawn, the whole strip is the target |
+
+While a finger is down nothing else moves the time, the camera or the sheet
+(ux-rules 8): the bar sets only the hour under the finger, and the layer keeps
+the frames it has until the finger lifts.
+
 ## The tool dock — `src/components/ToolDock.tsx`
 
 Buttons only: Sun/Moon, Calendar, Lens, Layers, Now. Tap. No drag; the dock

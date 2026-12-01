@@ -112,6 +112,15 @@ export const SKY_SUN_MOON_NIGHT_PAGE = false
 export const WIND_PAGE_OLD_FIRST = false
 
 /**
+ * Batch SIMPLE-3, Section 5b (board Wind_Bar_8): the map's wind and clouds
+ * bar as day tabs over one day of 24 hourly bars (src/components/LayerTimeline.tsx,
+ * src/core/dayBar.ts). OFF: the day bar. On, the Batch SIMPLE-2 bar comes back:
+ * five days squeezed into one strip, an arrow every sixth hour, the flag on
+ * the thumb. The tide's bar is the five-day strip either way.
+ */
+export const WIND_BAR_FIVE_DAY = false
+
+/**
  * Batch SIMPLE-3, Section 4 (board Day_Sheet): ☰ › Plan a shoot opens the Day
  * sheet (src/components/DaySheetPage.tsx), and its "Add positions ›" is the
  * planner, unchanged. OFF: Plan a shoot opens the planner directly, as before.

@@ -183,6 +183,94 @@ try {
       readoutOk(m, 'the spot in the middle')
     }
     await page.screenshot({ path: join(OUT, `wind-map-${label}.png`) })
+    /*
+     * THE DAY BAR (Batch SIMPLE-3, Section 5b; board Wind_Bar_8): day tabs under one day of 24 bars.
+     * The tabs exist and name a top wind or "calm"; a tap changes the day (and the header's day);
+     * a drag across the bars changes the header's time; the handle is a finger's 44 px; the arrows
+     * are the day's every third hour; a pull past the edge moves a day.
+     */
+    const DAYBAR = `(() => {
+      const bar = document.querySelector('[data-wind-timebar] [data-day-bar]')
+      if (!bar) return null
+      const box = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height } }
+      return {
+        tabs: [...bar.querySelectorAll('[data-day-tab]')].map((t) => ({ k: t.dataset.dayTab, text: t.textContent.trim(), on: t.getAttribute('aria-selected') === 'true', h: Math.round(t.getBoundingClientRect().height) })),
+        when: document.querySelector('[data-wind-when]')?.textContent ?? null,
+        value: document.querySelector('[data-bar-value]')?.textContent ?? null,
+        bars: bar.querySelectorAll('.ltl__bar').length,
+        arrows: bar.querySelectorAll('.ltl__arrow').length,
+        plot: box(bar.querySelector('[data-day-plot]')),
+        handle: box(bar.querySelector('[data-timeline-handle]')),
+        track: box(bar.querySelector('[data-timeline-track]')),
+        limit: box(bar.querySelector('[data-drone-limit]')),
+        thumb: box(bar.querySelector('[data-timeline-thumb]')),
+        sheetTop: Math.round(document.querySelector('.sheet')?.getBoundingClientRect().top ?? -1),
+      }
+    })()`
+    const d0 = await ev(DAYBAR)
+    console.log(`  day bar: ${JSON.stringify(d0 === null ? null : { ...d0, plot: undefined, track: undefined, limit: undefined, thumb: undefined })}`)
+    if (d0 === null) fail(`${label}: no day bar on the wind`)
+    else {
+      if (d0.tabs.length < 3 || d0.tabs.filter((t) => t.on).length !== 1) fail(`${label}: the day tabs are ${JSON.stringify(d0.tabs)}`)
+      if (!d0.tabs.every((t) => /^[A-Z][a-z]{2}(calm|max \d+ \w+|—)$/.test(t.text))) fail(`${label}: a day tab does not read "Mon calm" or "Mon max 19 kt": ${JSON.stringify(d0.tabs.map((t) => t.text))}`)
+      if (d0.tabs.some((t) => t.h < 44)) fail(`${label}: a day tab is under 44 px tall`)
+      /* This audit's forecast host is refused (the models answer only), so the hours are unknown: no bars, and the value line says so. With data, one day's 24. */
+      if (d0.bars !== 0 ? d0.bars < 20 || d0.bars > 25 : !/did not say/.test(d0.value ?? '')) fail(`${label}: the bar draws ${d0.bars} hourly bars, not one day's 24`)
+      if (d0.arrows > 8) fail(`${label}: ${d0.arrows} arrows for one day: more than every third hour`)
+      const fit0 = await ev(`(() => { const b = document.querySelector('[data-wind-timebar]')?.getBoundingClientRect(); const dk = document.querySelector('.dock')?.getBoundingClientRect(); return { b: Math.round(b.bottom), dock: dk && dk.height > 0 ? Math.round(dk.top) : null, vh: innerHeight } })()`)
+      console.log(`  day bar fit: ${JSON.stringify(fit0)}`)
+      if (fit0.b > Math.min(fit0.vh, fit0.dock ?? fit0.vh)) fail(`${label}: the day bar runs under the dock or off the screen: ${JSON.stringify(fit0)}`)
+      if (d0.handle === null || d0.handle.w < 44 || d0.handle.h < 44) fail(`${label}: the thumb's handle is ${JSON.stringify(d0.handle)}, under 44 px`)
+      if (d0.limit !== null && d0.thumb !== null && !(d0.limit.r <= d0.thumb.l - 1 || d0.limit.l >= d0.thumb.r + 1)) fail(`${label}: the drone limit's words are under the thumb: ${JSON.stringify({ limit: d0.limit, thumb: d0.thumb })}`)
+      if (!/ kt| mph| km\/h| m\/s|did not say/.test(d0.value ?? '')) fail(`${label}: the header's value line reads ${JSON.stringify(d0.value)}`)
+      /* A tap on the next day's tab changes the day: that tab on, the header's day word follows. */
+      const pick = d0.tabs.find((t) => !t.on)
+      await page.locator(`[data-wind-timebar] [data-day-tab="${pick.k}"]`).tap()
+      await wait(600)
+      const d1 = await ev(DAYBAR)
+      if (d1.tabs.find((t) => t.k === pick.k)?.on !== true) fail(`${label}: tapping the ${pick.text} tab did not select it: ${JSON.stringify(d1.tabs)}`)
+      if (d1.when === d0.when || d1.when.slice(0, 3) !== pick.text.slice(0, 3)) fail(`${label}: after the tap the header says ${JSON.stringify(d1.when)} (was ${JSON.stringify(d0.when)}), not ${pick.text.slice(0, 3)}`)
+      /* A drag across the bars changes the header's time, and nothing else moves (the sheet's top, the day). */
+      const t1 = d1.track
+      const y = (d1.plot.t + d1.plot.b) / 2
+      await page.mouse.move(d1.plot.l + d1.plot.w * 0.1, y)
+      await page.mouse.down()
+      for (let i = 1; i <= 10; i += 1) await page.mouse.move(d1.plot.l + d1.plot.w * (0.1 + 0.07 * i), y + (i % 2 ? 6 : -6))
+      const mid = await ev(DAYBAR)
+      await page.mouse.up()
+      await wait(400)
+      const d2 = await ev(DAYBAR)
+      console.log(`  drag: header ${JSON.stringify(d1.when)} -> ${JSON.stringify(mid.when)} -> ${JSON.stringify(d2.when)}; value ${JSON.stringify(d2.value)}; track ${Math.round(t1.h)} px tall`)
+      if (d2.when === d1.when) fail(`${label}: dragging across the bars left the header at ${JSON.stringify(d2.when)}`)
+      if (d2.sheetTop !== d1.sheetTop) fail(`${label}: the drag moved the sheet (${d1.sheetTop} -> ${d2.sheetTop})`)
+      if (d2.tabs.find((t) => t.on)?.k !== pick.k) fail(`${label}: a drag inside the day changed the day tab`)
+      /* Pulled past the right edge: the next day. */
+      await page.mouse.move(d2.plot.l + d2.plot.w * 0.9, y)
+      await page.mouse.down()
+      for (let i = 1; i <= 6; i += 1) await page.mouse.move(Math.min(389, d2.plot.r + 5 * i), y)
+      await wait(250)
+      await page.mouse.up()
+      await wait(400)
+      const d3 = await ev(DAYBAR)
+      const was = Number(pick.k)
+      if (was + 1 < d0.tabs.length && d3.tabs.find((t) => t.on)?.k !== String(was + 1)) fail(`${label}: pulling past the right edge did not move to the next day: ${JSON.stringify(d3.tabs.map((t) => t.on))}`)
+      /* Back to now for what follows. */
+      await page.locator('[data-wind-timebar] .ltl__when--go').tap({ timeout: 2000 }).catch(() => {})
+      await wait(800)
+    }
+    await page.screenshot({ path: join(OUT, `wind-daybar-${label}.png`) })
+    /* The day bar at the other sizes it must hold (the contact sheets): a short phone and a tall one. */
+    if (label === 'browser') {
+      for (const [vw, vh] of [[390, 664], [412, 915]]) {
+        await page.setViewportSize({ width: vw, height: vh })
+        await wait(900)
+        const fit = await ev(`(() => { const b = document.querySelector('[data-wind-timebar]')?.getBoundingClientRect(); const dk = document.querySelector('.dock')?.getBoundingClientRect(); return b ? { dock: dk && dk.height > 0 ? Math.round(dk.top) : null, b: Math.round(b.bottom), r: Math.round(b.right), l: Math.round(b.left), t: Math.round(b.top) } : null })()`)
+        if (fit === null || fit.r > vw || fit.l < 0 || fit.b > Math.min(vh, fit.dock ?? vh)) fail(`${label}: the day bar does not fit ${vw} x ${vh}: ${JSON.stringify(fit)}`)
+        await page.screenshot({ path: join(OUT, `wind-daybar-${vw}x${vh}.png`) })
+      }
+      await page.setViewportSize({ width: 390, height: 844 })
+      await wait(900)
+    }
     /* The spot 30 px from the right edge: the readout flips to its left and stays on the glass. */
     await ev(`(() => { const mp = window.__probe?.map; if (!mp) return; const w = mp.getContainer().getBoundingClientRect().width; mp.panBy([-(w / 2 - 30), 0], { animate: false }) })()`)
     await wait(1200)

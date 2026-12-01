@@ -19,6 +19,9 @@ import { formatDayHour, formatHour, formatShortClock } from '../core/timezone.ts
 import type { TideExtreme, TideSample } from '../core/tide.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 import { MODEL_CHIPS, type WindModelChip } from '../lib/useWindViewport.ts'
+import { compassPoint } from '../core/field.ts'
+import { WIND_BAR_FIVE_DAY } from '../config/flags.ts'
+import { DayBar } from './DayBar.tsx'
 import '../styles/timeline.css'
 
 /*
@@ -100,6 +103,43 @@ const probing = (): boolean => {
   } catch {
     return false
   }
+}
+
+/** One frame of a drag, counted for scripts/measure-scrub-fps.mjs (only under ?probe=1 or a dev build). */
+function probeFrame(ts: number, last: number) {
+  if (!probing()) return
+  const w = window as unknown as { __scrub?: ScrubProbe; __scrubFrames?: number }
+  const s = (w.__scrub ??= { frames: 0, drags: 0, worstMs: 0 })
+  s.frames += 1
+  w.__scrubFrames = s.frames
+  if (last > 0) s.worstMs = Math.max(s.worstMs, ts - last)
+  performance.mark('scrub-frame')
+}
+function probeDrag() {
+  if (!probing()) return
+  const w = window as unknown as { __scrub?: ScrubProbe }
+  const s = (w.__scrub ??= { frames: 0, drags: 0, worstMs: 0 })
+  s.drags += 1
+}
+
+/*
+ * The header's value line for the hour on the thumb (Batch SIMPLE-3, 5b):
+ * "19 kt NNE · gusts 25" or "40% cloud cover"; the words for an hour the
+ * forecast did not cover, never a zero.
+ */
+function hourValueLine(layer: 'wind' | 'clouds', i: number, wind: WindProps | undefined, percent: readonly (number | null)[] | undefined): string {
+  if (layer === 'clouds') {
+    const v = percent?.[i]
+    return v === null || v === undefined ? 'cloud cover: the forecast did not say' : `${Math.round(v)}% cloud cover`
+  }
+  const h = wind?.hours[i]
+  const unit = wind?.unit ?? 'kt'
+  const speed = windIn(h?.mps ?? null, unit)
+  if (h === undefined || speed === null) return 'wind: the forecast did not say'
+  const dir = h.fromDeg === null || !Number.isFinite(h.fromDeg) ? '' : ` ${compassPoint(h.fromDeg)}`
+  const gust = windIn(h.gustMps, unit)
+  const gustWord = gust === null || Math.round(gust) < Math.round(speed) ? '' : ` · gusts ${Math.round(gust)}`
+  return `${Math.round(speed)} ${windUnitLabel(unit)}${dir}${gustWord}`
 }
 
 /** The strip's plot height, px (timeline.css .ltl__plot). */
@@ -239,6 +279,8 @@ export function LayerTimeline({ layer, span, at, now, timeZone, lat, lon, onAt, 
     return Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)))
   }
 
+  const dayMode = !WIND_BAR_FIVE_DAY && (layer === 'wind' || layer === 'clouds')
+  const hourI = Math.max(0, Math.min(span.hours - 1, Math.floor((at.getTime() - span.from.getTime()) / HOUR_MS)))
   const isNow = Math.abs(at.getTime() - now.getTime()) < HOUR_MS / 2
   const modelLabel = MODEL_CHIPS.find((m) => m.id === wind?.model)?.label ?? 'Blend'
   /* Batch SIMPLE-2, Section 5 (board Wind_Map): the row is play · the time · now · Wind Radar Clouds · ⋯. */
@@ -268,6 +310,14 @@ export function LayerTimeline({ layer, span, at, now, timeZone, lat, lon, onAt, 
         <LayerChips layer={layer} onPick={(p) => (setPlay(false), onPick(p))} wind={wind} />
       </div>
 
+      {dayMode ? (
+        <>
+          <p className="ltl__value num" data-bar-value aria-live="off">
+            {hourValueLine(layer as 'wind' | 'clouds', hourI, wind, percent)}
+          </p>
+          <DayBar layer={layer as 'wind' | 'clouds'} span={span} at={at} timeZone={timeZone} onAt={onAt} onHold={onHold} onTouch={() => setPlay(false)} wind={wind === undefined ? undefined : { hours: wind.hours, unit: wind.unit, limitMps: wind.limitMps }} percent={percent} onFrame={probeFrame} onDragStart={probeDrag} />
+        </>
+      ) : (
       <div
         ref={track}
         className="ltl__track"
@@ -332,7 +382,8 @@ export function LayerTimeline({ layer, span, at, now, timeZone, lat, lon, onAt, 
           {formatHour(at, timeZone)}
         </span>
       </div>
-      <Foot layer={layer} at={at} timeZone={timeZone} wind={wind} tide={tide} />
+      )}
+      {dayMode ? null : <Foot layer={layer} at={at} timeZone={timeZone} wind={wind} tide={tide} />}
     </div>
   )
 }

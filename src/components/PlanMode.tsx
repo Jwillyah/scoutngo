@@ -103,7 +103,7 @@ import { WindPageV2 } from './WindPageV2.tsx'
 import { sunMoonLinesShown } from '../core/mapLines.ts'
 import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
-import { WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
+import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
@@ -215,6 +215,8 @@ const PLAN_PEEK_PX = 187
  */
 const LAYER_PEEK_PX = 207
 const WIND_PEEK_PX = LAYER_PEEK_PX + 16
+/* Batch SIMPLE-3, 5b: the day bar for wind and clouds: the grab 44, the row 44, the value 18, the arrows 16, the bars 52, the hours 20, the tabs 44, gaps and padding 38 (src/styles/timeline.css). */
+const DAY_BAR_PEEK_PX = 276
 /* Batch SIMPLE-2, Section 5: the radar's legend with the bar's chip row over it (44, its padding and the gap; measured standalone). */
 const RADAR_PEEK_PX = PLAN_PEEK_PX + 60
 
@@ -3419,7 +3421,7 @@ export function PlanMode({
 
       <BottomSheet
         /* Room for the time bar: its date line and its strip, measured, not the old one-line scrubber. */
-        peekPx={timelineUp ? (timelineLayer === 'wind' ? WIND_PEEK_PX : LAYER_PEEK_PX) : radarBarUp ? RADAR_PEEK_PX : PLAN_PEEK_PX}
+        peekPx={timelineUp ? (!WIND_BAR_FIVE_DAY && (timelineLayer === 'wind' || timelineLayer === 'clouds') ? DAY_BAR_PEEK_PX : timelineLayer === 'wind' ? WIND_PEEK_PX : LAYER_PEEK_PX) : radarBarUp ? RADAR_PEEK_PX : PLAN_PEEK_PX}
         detent={sheet}
         onDetentChange={setSheet}
         onHeightChange={setSheetHeight}

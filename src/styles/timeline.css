@@ -526,3 +526,139 @@
     padding: 0 5px;
   }
 }
+
+/*
+ * THE DAY BAR (Batch SIMPLE-3, Section 5b; board Wind_Bar_8): the header's
+ * value line, one day of hourly bars, the arrows over them, the day tabs.
+ * Colours are the bar's own tokens (src/styles/tokens.css).
+ */
+.ltl__value {
+  margin: 0;
+  overflow: hidden;
+  color: var(--d-surf);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* The whole strip is the drag area: the arrows, the bars, the hours. */
+.dbar__track {
+  position: relative;
+  touch-action: none;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dbar__track:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+.dbar__arrows {
+  position: relative;
+  height: 16px;
+}
+.dbar__plot {
+  position: relative;
+  height: 52px;
+}
+.dbar__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The limit's words ride its dashed line at the right end, and at the left when the thumb is under them. */
+.dbar__limit {
+  position: absolute;
+  right: 0;
+  color: var(--wind-limit);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 3px rgb(0 0 0 / 0.8);
+}
+.dbar__limit[data-side='left'] {
+  right: auto;
+  left: 0;
+}
+.dbar__thumb {
+  position: absolute;
+  z-index: 2;
+  top: -2px;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--white);
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  will-change: left;
+}
+/* 44 px of handle, a 26 px disc in it: the thumb a thumb can find. */
+.dbar__handle {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--white) 0 13px, transparent 14px);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5));
+}
+.dbar__hours {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+}
+.dbar__hour {
+  position: absolute;
+  top: 1px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 13px;
+  color: var(--glass-ink-2);
+}
+.dbar__tabs {
+  display: flex;
+  gap: 6px;
+}
+.dbar__tab {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--white);
+  font: inherit;
+  line-height: 1.2;
+}
+.dbar__tab--on {
+  background: var(--white);
+  color: var(--sky-ink);
+}
+.dbar__tabday {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.dbar__tabsub {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

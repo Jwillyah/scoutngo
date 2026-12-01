@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { barSpan, KT_PER_MPS, type WindHour } from '../core/layerTimeline.ts'
+import { WIND_BAR_FIVE_DAY } from '../config/flags.ts'
 import { LayerMarker } from './LayerMarker.tsx'
 import { LayerTimeline } from './LayerTimeline.tsx'
 
@@ -46,30 +47,36 @@ describe('the timeline bar, wind', () => {
     /* The menu is closed until ⋯ is tapped: no tide or off in the row. */
     expect(html).not.toContain('data-wind-off')
   })
-  it('a day strip Mon to Fri, a slider, the yellow flag on the thumb', () => {
-    const days = [...html.matchAll(/class="ltl__day"[^>]*>(\w+)</g)].map((m) => m[1])
-    expect(days).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])
+  /* Batch SIMPLE-3, 5b (board Wind_Bar_8): day tabs under one day of 24 hourly bars. */
+  it('day tabs Mon to Fri with each day’s top wind, a slider, a 44 px handle', () => {
+    const tabs = [...html.matchAll(/data-day-tab="(\d)"[^>]*><span class="dbar__tabday">(\w+)<\/span><span class="dbar__tabsub num">([^<]+)</g)].map((m) => `${m[2]} ${m[3]}`)
+    expect(tabs).toEqual(['Mon max 14 kt', 'Tue max 14 kt', 'Wed max 14 kt', 'Thu max 14 kt', 'Fri max 14 kt'])
     expect(html).toContain('role="slider"')
-    expect(html).toMatch(/data-time-flag[^>]*>11 AM</)
+    expect(html).toContain('aria-selected="true" class="dbar__tab dbar__tab--on" data-day-tab="0"')
     expect(html).toContain('data-timeline-thumb')
+    expect(html).toContain('data-timeline-handle')
   })
-  it('arrows every 6 h, bars by band, gust caps, the drone limit, the daily peaks, the legend', () => {
-    expect(html.match(/class="ltl__arrow"/g)?.length).toBe(20)
-    expect(html.match(/class="ltl__bar ltl__bar--b1"/g)?.length).toBe(115)
-    expect(html.match(/class="ltl__bar ltl__bar--b2"/g)?.length).toBe(5)
-    /* No cap where the gust said is under the wind (the 14 kt hours against 13). */
-    expect(html.match(/class="ltl__cap"/g)?.length).toBe(115)
+  it('the header: the time, and under it the hour’s value, direction and gusts', () => {
+    expect(html).toMatch(/data-bar-value[^>]*>8 kt NNW · gusts 13</)
+  })
+  it('one day only: 24 bars, 8 arrows every third hour, caps, the limit at the right end, no flag, no key line', () => {
+    expect(html.match(/class="ltl__arrow"/g)?.length).toBe(8)
+    expect(html.match(/class="ltl__bar ltl__bar--b1"/g)?.length).toBe(23)
+    expect(html.match(/class="ltl__bar ltl__bar--b2"/g)?.length).toBe(1)
+    /* No cap where the gust said (13) is under the wind: the 14 kt hour. */
+    expect(html.match(/class="ltl__cap"/g)?.length).toBe(23)
     expect(html).toContain('class="ltl__limit"')
-    expect(html).toMatch(/data-drone-limit[^>]*>drone limit 23</)
-    /* Batch FIX 2.4: the limit's words at the left end take the first two days' "14" (their boxes would touch it on a 350 px bar); the other three stay. */
-    expect(html.match(/data-wind-peak/g)?.length).toBe(3)
-    expect(html).toContain('arrows = where it blows · bars = wind (kt) · caps = gusts')
+    expect(html).toMatch(/data-drone-limit="true" data-side="right"[^>]*>drone limit 23</)
+    expect(html).not.toContain('data-time-flag')
+    expect(html).not.toContain('data-timeline-legend')
   })
-  it('no limit line without a drone with a rating, and then every day keeps its peak', () => {
+  it('no limit line without a drone with a rating', () => {
     const h = wind(null)
     expect(h).not.toContain('ltl__limit')
     expect(h).not.toContain('drone limit')
-    expect(h.match(/data-wind-peak/g)?.length).toBe(5)
+  })
+  it('the old five-day bar is behind WIND_BAR_FIVE_DAY, off', () => {
+    expect(WIND_BAR_FIVE_DAY).toBe(false)
   })
   it('the colours are tokens, never a literal', () => {
     expect(html).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i)
@@ -106,8 +113,11 @@ describe('the timeline bar, tide', () => {
 describe('the timeline bar, clouds', () => {
   it('the same bar with a % band', () => {
     const html = renderToStaticMarkup(<LayerTimeline layer="clouds" span={span} at={new Date(NOW.getTime() + 3 * 3_600_000)} now={NOW} timeZone={TZ} lat={SPOT.lat} lon={SPOT.lon} onAt={noop} onHold={noop} onPick={noop} percent={Array.from({ length: 120 }, (_, i) => (i % 3 === 0 ? null : 40))} />)
-    expect(html.match(/class="ltl__pct"/g)?.length).toBe(80)
-    expect(html).toContain('bars = cloud cover %')
+    /* One day of it (Tue's hours at 3 of 3 are null, so 16 of 24 on Monday); the value line says the hour. */
+    expect(html.match(/class="ltl__pct"/g)?.length).toBe(16)
+    expect(html).toContain('data-day-bar="clouds"')
+    expect(html).toMatch(/data-bar-value[^>]*>(40% cloud cover|cloud cover: the forecast did not say)</)
+    expect(html).toContain('avg 40%')
     /* Away from now: "now" is a button back to it, 44 px (timeline.css). */
     expect(html).toContain('aria-label="Back to now"')
   })

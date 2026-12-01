@@ -121,7 +121,7 @@ const WIND = `JSON.stringify((() => {
     /* Batch 3D, Section 4.3: the readout's lines as they are drawn, one per line (textContent ran "NNE" into "cross-shore"). */
     readout: read?.innerText ?? null,
     legend: document.querySelector('[data-wind-timebar] [data-timeline-legend]')?.textContent ?? null,
-    bar: bar === null ? null : { inPeek: !!bar.closest('.sheet__peek'), model: bar.dataset.model ?? null, h: Math.round(bar.getBoundingClientRect().height), arrows: bar.querySelectorAll('.ltl__arrow').length, bars: bar.querySelectorAll('.ltl__bar').length, days: [...bar.querySelectorAll('.ltl__day')].map((d) => d.textContent), flag: bar.querySelector('[data-time-flag]')?.textContent ?? null },
+    bar: bar === null ? null : { inPeek: !!bar.closest('.sheet__peek'), model: bar.dataset.model ?? null, h: Math.round(bar.getBoundingClientRect().height), arrows: bar.querySelectorAll('.ltl__arrow').length, bars: bar.querySelectorAll('.ltl__bar').length, tabs: [...bar.querySelectorAll('[data-day-tab]')].map((d) => d.textContent), handle: Math.round(bar.querySelector('[data-timeline-handle]')?.getBoundingClientRect().width ?? 0), value: bar.querySelector('[data-bar-value]')?.textContent ?? null },
     readH: read === null ? 0 : Math.round(read.getBoundingClientRect().height),
     /* Batch FIX, Section 2.3: the readout beside the marker, never on it; the ring's box and the card's. */
     ring: (() => { const e = document.querySelector('[data-layer-marker="wind"] .lmark__ring'); if (!e) return null; const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom] })(),
@@ -254,23 +254,23 @@ try {
       for (const c of w.covers ?? []) fail(`${label}: the readout covers ${JSON.stringify(c)}`)
       if (w.ring !== null && w.card !== null && w.card[0] < w.ring[2] - 0.5 && w.ring[0] < w.card[2] - 0.5 && w.card[1] < w.ring[3] - 0.5 && w.ring[1] < w.card[3] - 0.5) fail(`${label}: the readout ${JSON.stringify(w.card.map(Math.round))} sits on the marker ${JSON.stringify(w.ring.map(Math.round))}`)
       /* Batch FIX 2.4: no label on the wind bar over another ("drone limit 23" over the "11" peak, 17 Nov). The kit has the Air 3S, so the limit is drawn: counted, so an empty bar is not a pass. */
-      const peaks = w.barLabels.filter((l) => !l.limit)
-      if (peaks.length === 0 || !w.barLabels.some((l) => l.limit)) fail(`${label}: the wind bar shows ${peaks.length} peak labels and ${w.barLabels.some((l) => l.limit) ? 'a' : 'no'} drone limit: nothing to check for overlap`)
+      /* Batch SIMPLE-3, 5b: one day of bars has no peak labels (the day tabs say the maxima); the limit's words are the one label, and the thumb must not be on them. */
+      if (!w.barLabels.some((l) => l.limit)) fail(`${label}: the wind bar shows no drone limit: nothing to check`)
       for (const [i, a] of w.barLabels.entries()) for (const b of w.barLabels.slice(i + 1)) if (a.b[0] < b.b[2] - 0.5 && b.b[0] < a.b[2] - 0.5 && a.b[1] < b.b[3] - 0.5 && b.b[1] < a.b[3] - 0.5) fail(`${label}: on the wind bar "${a.t}" overlaps "${b.t}"`)
       console.log(`  wind bar labels: ${w.barLabels.map((l) => l.t).join(' | ')}`)
       if (w.chrome.length !== 1 || !/heading|north/.test(w.chrome[0] ?? '')) fail(`${label}: with wind on, the map still shows ${JSON.stringify(w.chrome)}`)
       if (!w.marker) fail(`${label}: no marker`)
       if (w.cross) fail(`${label}: the old crosshair is still on the map beside the marker`)
-      if (!/arrows = where it blows · bars = wind/.test(w.legend ?? '')) fail(`${label}: the bar's key reads ${JSON.stringify(w.legend)}`)
       if (w.bar === null) fail(`${label}: no wind timeline bar`)
       else {
         if (!w.bar.inPeek) fail(`${label}: the wind timeline bar is not in the time sheet's place`)
         if (w.bar.model !== 'Blend') fail(`${label}: the bar's model reads ${w.bar.model}, not Blend`)
-        /* The row 44, the flag, the arrows, the strip, the ticks, the days and the key: 167 summed from timeline.css (not yet measured in a browser); 190 is the most. */
-        if (w.bar.h > 190) fail(`${label}: the wind bar is ${w.bar.h} px tall, more than 190`)
+        /* SIMPLE-3, 5b: the row 44, the value line 18, the arrows 16, the bars 52, the hours 20, the tabs 48 and the gaps: about 226 summed from timeline.css; 250 is the most. */
+        if (w.bar.h > 250) fail(`${label}: the wind bar is ${w.bar.h} px tall, more than 250`)
         if (w.bar.arrows === 0 || w.bar.bars === 0) fail(`${label}: the wind bar drew ${w.bar.arrows} arrows and ${w.bar.bars} bars`)
-        if (w.bar.days.length !== 5) fail(`${label}: the day strip reads ${JSON.stringify(w.bar.days)}, not five days`)
-        if (!w.bar.flag) fail(`${label}: no time flag on the thumb`)
+        if (w.bar.tabs.length !== 5) fail(`${label}: the day tabs read ${JSON.stringify(w.bar.tabs)}, not five days`)
+        if (w.bar.handle < 44) fail(`${label}: the thumb's handle is ${w.bar.handle} px wide, under 44`)
+        if (!w.bar.value) fail(`${label}: no value line in the bar's header`)
       }
       if (w.pills > 0) fail(`${label}: the sun's line labels are on the map with the wind layer on`)
       console.log(`  wind grid requests for this view: ${gridAsks}; frame rate ${w.fps} fps`)
