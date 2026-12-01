@@ -20,6 +20,12 @@
  * from window.__gpuMemory): its peak over the twenty opens must stay at or
  * under BUDGET_IOS_BYTES (150 MB). The JS heap, where WebKit reports one
  * (performance.memory is Chrome's: absent here, said so), within HEAP_CAP_MIB.
+ *
+ * NOT CLIMBING (Batch SIMPLE-4, Section 0; field 29 Nov: Fly reloaded the app
+ * out of memory). Every open's count, and the ground's canvas memory, are
+ * kept: the last four opens of each kind may not be more than CLIMB_SHARE
+ * over the first four (plus CLIMB_SLACK_MB), which is what a leak across
+ * opens looks like. And no open may show "3D needs more memory".
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,6 +40,10 @@ import { BUDGET_IOS_BYTES, LITE_PX, STEPPED_PX } from '../src/core/lite3d.ts'
 
 const ROUNDS = 10
 const HEAP_CAP_MIB = 400
+const CLIMB_SHARE = 0.25
+const CLIMB_SLACK_MB = 10
+/* Each open's figures, by kind: { gpu: MB by our own count, canvas: the ground's canvas MB }. */
+const seen = { '3D': [], Fly: [] }
 
 guardAudit('3d five')
 const watchdog = startWatchdog('3d five', 900_000)
@@ -72,7 +82,7 @@ try {
   await page.getByRole('button', { name: /^open$/i }).click({ timeout: 3000 }).catch(() => {})
   await goToStage(ev, wait, 'plan')
   await wait(1500)
-  const STATE = `JSON.stringify({ atlas: window.__nearAtlas ?? null, mem: window.__gpuMemory ?? null, renderers: window.__renderers ?? null, loads: window.__loads, card: (document.body.innerText.match(/didn['’]t load|restarted|needs a signal|repeatedly/) ?? [null])[0], heap: performance.memory?.usedJSHeapSize ?? null })`
+  const STATE = `JSON.stringify({ atlas: window.__nearAtlas ?? null, mem: window.__gpuMemory ?? null, renderers: window.__renderers ?? null, loads: window.__loads, card: (document.body.innerText.match(/didn['’]t load|restarted|needs a signal|needs more memory|repeatedly/) ?? [null])[0], heap: performance.memory?.usedJSHeapSize ?? null, canvasMB: window.__clay?.gpu?.().groundCanvasMB ?? null })`
   const look = async (label, n) => {
     await wait(1500)
     const s = JSON.parse(await ev(STATE))
@@ -85,6 +95,7 @@ try {
     else {
       if (s.mem.cap !== BUDGET_IOS_BYTES) fail(`${label} ${n}: the GPU cap is ${s.mem.cap}, not the iPhone's ${BUDGET_IOS_BYTES} (not taken for an iPhone?)`)
       if (s.mem.peak > BUDGET_IOS_BYTES) fail(`${label} ${n}: the 3D view put ${Math.round(s.mem.peak / 1e6)} MB on the GPU by our own count, over ${BUDGET_IOS_BYTES / 1e6}`)
+      seen[label].push({ gpu: s.mem.bytes / 1e6, canvas: s.canvasMB })
     }
     return s
   }
@@ -148,6 +159,25 @@ try {
     /* Back to the 2D map for the next 3D open. */
     await ev(`document.querySelector('button[aria-label="Back to the 2D map"]')?.click()`)
     await wait(1200)
+  }
+  /* Batch SIMPLE-4, Section 0: the figure must not climb from open to open. */
+  const median = (xs) => {
+    const v = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b)
+    return v.length === 0 ? null : v[Math.floor(v.length / 2)]
+  }
+  for (const kind of ['3D', 'Fly']) {
+    const runs = seen[kind]
+    if (runs.length < 8) {
+      fail(`${kind}: only ${runs.length} opens counted, too few to say whether the memory climbs (8 needed)`)
+      continue
+    }
+    for (const key of ['gpu', 'canvas']) {
+      const first = median(runs.slice(0, 4).map((r) => r[key]))
+      const lastFour = median(runs.slice(-4).map((r) => r[key]))
+      console.log(`  ${kind} ${key === 'gpu' ? 'GPU by our own count' : 'ground canvases'}: first four ${first} MB, last four ${lastFour} MB, every open ${JSON.stringify(runs.map((r) => (r[key] === null ? null : Math.round(r[key]))))}`)
+      if (first === null || lastFour === null) fail(`${kind}: no ${key} figure to compare (the view reported none)`)
+      else if (lastFour > first * (1 + CLIMB_SHARE) + CLIMB_SLACK_MB) fail(`${kind}: the ${key} figure climbed from ${first.toFixed(0)} MB (first four opens) to ${lastFour.toFixed(0)} MB (last four)`)
+    }
   }
   if (last !== null) {
     if (last.heap === null) console.log('  JS heap: WebKit does not report one (performance.memory is Chrome only); our own GPU count is the cap')

@@ -92,14 +92,14 @@ export function earnedStepUp(shownMs: number, frames: readonly number[], context
  * default.
  *
  * Batch SIMPLE-1, Section 4 (Jwilly, 18 Nov: "keep 3D and Fly on for testing
- * until they work"): on by default everywhere, iOS included. A failure lands
- * on the 2D map, never in a reload loop: a lost context is rebuilt at most
- * twice (src/core/firstView3d.ts), then "3D didn't load · Back to 2D", and
- * nothing reopens 3D or Fly after a reload (src/lib/errorLog.ts diedIn).
- * `ios` stays in the signature so the rule can differ again without moving.
+ * until they work"): on by default everywhere, iOS included (e45f4a4).
+ *
+ * Batch SIMPLE-4, Section 0 (field 29 Nov, 5:27 PM: Fly reloaded the app out
+ * of memory, then Safari's "A problem repeatedly occurred"): off by default
+ * on iOS again until 3D and Fly each pass 10 opens on a real iPhone
+ * (`iosDefaultOn`, src/config/flags.ts IOS_LABS_3D_DEFAULT_ON); on elsewhere.
+ * Switched on in Settings › Labs, it is on; a failure then lands on the 2D map
+ * and stays there until Try again (src/core/threeDGuard.ts).
  */
 export const LABS_3D_KEY = 'scoutngo.labs3d.v1'
-export const labs3DOn = (ios: boolean, stored: string | null): boolean => {
-  void ios
-  return stored !== 'off'
-}
+export const labs3DOn = (ios: boolean, stored: string | null, iosDefaultOn: boolean): boolean => (stored === 'on' ? true : stored === 'off' ? false : !ios || iosDefaultOn)

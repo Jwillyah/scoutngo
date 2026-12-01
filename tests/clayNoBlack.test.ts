@@ -44,9 +44,9 @@ describe('context lost, and a frame that throws', () => {
     expect(plan).toMatch(/onCrash=\{\(message, stack\) => \{[\s\S]{0,600}setThreeD\(false\)[\s\S]{0,120}kind: 'preflight'[\s\S]{0,80}setScreenFail\(\{ title: `\$\{which\} didn't load`, message \}\)/)
   })
 
-  it('Clay3D rebuilds on restore, or after REBUILD_AFTER_MS, and has an error boundary with Copy error and Try again', () => {
-    expect(CLAY).toMatch(/restored: \(\) => \{[\s\S]{0,200}setBuild\(\(n\) => n \+ 1\)/)
-    expect(CLAY).toMatch(/setTimeout\(\(\) => setBuild\(\(n\) => n \+ 1\), REBUILD_AFTER_MS\)/)
+  it('Clay3D never rebuilds on its own after a lost context (Batch SIMPLE-4, Section 0), and has an error boundary with Copy error and Try again', () => {
+    expect(CLAY).not.toMatch(/REBUILD_AFTER_MS/)
+    expect(CLAY).toMatch(/lost: \(\) => \{[\s\S]{0,300}giveUpForMemory\('context-lost'\)/)
     expect(CLAY).toMatch(/class Clay3DBoundary extends Component/)
     expect(CLAY).toContain("{copied ? 'Copied' : 'Copy error'}")
     expect(CLAY).toContain('Try again')

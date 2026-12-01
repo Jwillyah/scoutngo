@@ -25,6 +25,17 @@ export class GraphicsRefused extends Error {
   }
 }
 
+/**
+ * Batch SIMPLE-4, Section 0: the least this view can be opened with is over
+ * the iPhone's budget (src/core/gpuBudget.ts floorBytes): not opened at all.
+ */
+export class MemoryRefused extends Error {
+  constructor(bytes: number, cap: number) {
+    super(`3D would need at least ${Math.round(bytes / 1e6)} MB by our own count, over the ${Math.round(cap / 1e6)} MB this app allows itself on an iPhone`)
+    this.name = 'MemoryRefused'
+  }
+}
+
 interface Holder {
   renderer: THREE.WebGLRenderer
   owner: symbol | null

@@ -134,3 +134,13 @@ export const DAY_SHEET_FIRST = true
  * land). ON: SIMPLE-2's flat picture (src/components/SkyPicture.tsx) instead.
  */
 export const SKY_PICTURE_FLAT = false
+
+/**
+ * Batch SIMPLE-4, Section 0 (field 29 Nov: Fly reloaded the app out of
+ * memory, then Safari's "A problem repeatedly occurred"): Labs › 3D and Fly
+ * starts OFF on an iPhone or iPad, and on elsewhere. Turn this to true once 3D
+ * and Fly have each passed 10 opens in a row on a real iPhone, written down
+ * in docs/batches/simple4-decisions.md. A choice made on the phone, either
+ * way, wins over it (src/core/lite3d.ts labs3DOn).
+ */
+export const IOS_LABS_3D_DEFAULT_ON = false

@@ -176,7 +176,8 @@ try {
     await goToStage(ev, wait, 'plan')
     await wait(1500)
     looked += 1
-    if (!(await ev(`!!document.querySelector('button[aria-label="Open the 3D clay model"]')`))) fail(`${label}: no 3D button on an iPhone with Labs left alone (on by default, Batch SIMPLE-1, Section 4)`)
+    /* Batch SIMPLE-4, Section 0: off by default on an iPhone until 3D and Fly pass 10 opens on a real one (src/config/flags.ts IOS_LABS_3D_DEFAULT_ON). */
+    if (await ev(`!!document.querySelector('button[aria-label="Open the 3D clay model"]')`)) fail(`${label}: a 3D button on an iPhone with Labs left alone (off by default there, Batch SIMPLE-4, Section 0)`)
     await menuOn(page)
     await wait(800)
     await page.locator('.mrow', { hasText: 'Settings' }).first().click()
@@ -188,7 +189,7 @@ try {
       return { rows, labs: sw === null ? null : sw.getAttribute('aria-checked'), debugH: debug === undefined ? 0 : Math.round(debug.getBoundingClientRect().height) }
     })())`))
     console.log(`  settings rows: ${JSON.stringify(s.rows.slice(-6))}; labs ${s.labs}; Debug row ${s.debugH}px`)
-    if (s.labs !== 'true') fail(`${label}: Labs › 3D and Fly is ${s.labs}, not on by default on an iPhone`)
+    if (s.labs !== 'false') fail(`${label}: Labs › 3D and Fly is ${s.labs}, not off by default on an iPhone`)
     const at = s.rows.indexOf('About')
     if (at < 0 || s.rows[at + 1] !== 'Debug') fail(`${label}: no plain Debug row right under About (${JSON.stringify(s.rows.slice(at, at + 3))})`)
     if (s.debugH < 44) fail(`${label}: the Debug row is ${s.debugH}px, under a 44 px target`)

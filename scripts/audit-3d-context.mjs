@@ -8,10 +8,12 @@
  * WebKit at 390 x 844, the Virginia Beach pier, the 3D view opened.
  *
  *   lost       the WebGL context is taken away (WEBGL_lose_context, what iOS
- *              does under memory pressure): the view says it is rebuilding,
- *              it is not a black canvas
- *   restored   the context comes back: the scene is built again, the
- *              message goes, and the picture is not black
+ *              does under memory pressure): Batch SIMPLE-4, Section 0, the
+ *              view says "3D needs more memory than this phone allows" with
+ *              Back to 2D, and is not a black canvas
+ *   restored   the context comes back: nothing is built on it by itself (it
+ *              was rebuilt, twice at most, until 29 Nov); Back to 2D, then
+ *              the 3D button says so again, and only Try again opens it
  *   the pier   Batch I, Section 6: the Virginia Beach Fishing Pier is drawn
  *              as a deck on pilings (OSM's pier, from the map's tiles)
  *   a throw    a frame that throws: the view closes to the map with "3D
@@ -99,25 +101,43 @@ try {
     process.exit(2)
   }
   await wait(800)
-  const during = await ev(`document.querySelector('.clay__error')?.textContent ?? null`)
+  const builds0 = await ev('window.__clayBuilds ?? 0')
+  const during = await ev(`document.querySelector('[data-clay-memory]')?.textContent ?? document.querySelector('.clay__error')?.textContent ?? null`)
   console.log(`  lost: ${JSON.stringify(during)}`)
-  if (during === null || !/Rebuilding the 3D view/.test(during)) fail(`the context was lost and the view did not say it is rebuilding (${JSON.stringify(during)})`)
+  /* Batch SIMPLE-4, Section 0: let go at once, never "Rebuilding". */
+  if (during === null || !/3D needs more memory than this phone allows/.test(during)) fail(`the context was lost and the view did not say "3D needs more memory than this phone allows" (${JSON.stringify(during)})`)
+  if (!(await ev(`[...document.querySelectorAll('[data-clay-memory] button')].some((b) => b.textContent.trim() === 'Back to 2D')`))) fail('the memory card has no Back to 2D')
+  if (!(await ev(`localStorage.getItem('scoutngo.3dFailed.v1') !== null`))) fail('the failure was not kept on the phone (scoutngo.3dFailed.v1)')
   await page.screenshot({ path: join(OUT, 'lost.png') })
 
-  /* Restored: built again, not black. */
-  const first = await ev(`(() => { const s = window.__clay; window.__clayBefore = s; return true })()`)
-  void first
+  /* Restored: nothing is built on it by itself. */
   await ev(`window.__lose.restoreContext()`)
-  let rebuilt = false
-  for (let i = 0; i < 30 && !rebuilt; i += 1) {
+  await wait(5000)
+  const builds1 = await ev('window.__clayBuilds ?? 0')
+  console.log(`  restored: scene builds ${builds0} before, ${builds1} after 5 s`)
+  if (builds1 !== builds0) fail(`after the context came back the scene was built again by itself (${builds0} to ${builds1} builds)`)
+
+  /* Back to 2D; the 3D button now says so instead of opening, and Try again (a tap) opens it. */
+  await ev(`[...document.querySelectorAll('[data-clay-memory] button')].find((b) => b.textContent.trim() === 'Back to 2D')?.click()`)
+  await wait(800)
+  await ev(`document.querySelector('button[aria-label="Open the 3D clay model"]')?.click()`)
+  await wait(800)
+  const blocked = await ev(`JSON.stringify({ title: document.querySelector('.screenfail__title')?.textContent ?? null, clay: !!document.querySelector('.clay__canvas') })`)
+  console.log(`  the 3D button after: ${blocked}`)
+  const b = JSON.parse(blocked)
+  if (b.title !== '3D needs more memory than this phone allows') fail(`after the failure the 3D button did not say so (${JSON.stringify(b.title)})`)
+  if (b.clay) fail('after the failure the 3D button opened the view without Try again')
+  await ev(`[...document.querySelectorAll('.screenfail button')].find((x) => x.textContent.trim() === 'Try again')?.click()`)
+  let reopened = false
+  for (let i = 0; i < 40 && !reopened; i += 1) {
     await wait(1000)
-    rebuilt = await ev(`window.__clay !== window.__clayBefore && !document.querySelector('.clay__error') && !!document.querySelector('.clay--shown')`)
+    reopened = await ev(`!!window.__clay && !!document.querySelector('.clay--shown') && !document.querySelector('.clay__error')`)
   }
   await wait(2500)
   const after = await canvasLuma(page)
-  console.log(`  restored: rebuilt ${rebuilt}, canvas luminance ${after?.toFixed(1)}`)
-  if (!rebuilt) fail('after the context came back the scene was not built again (or the message stayed)')
-  if (after === null || after < 12) fail(`after the context came back the picture is black (luminance ${after})`)
+  console.log(`  Try again: open ${reopened}, canvas luminance ${after?.toFixed(1)}`)
+  if (!reopened) fail('Try again did not open the 3D view')
+  if (after === null || after < 12) fail(`after Try again the picture is black (luminance ${after})`)
   await page.screenshot({ path: join(OUT, 'restored.png') })
 
   /*
@@ -125,8 +145,16 @@ try {
    * 1): the 3D view closes, the map is back under it, and one line says "3D
    * view restarted"; never a blank or black screen. The 3D button builds it
    * again.
+   *
+   * ONE frame throws, through the scene's own hook (window.__clayThrowNext,
+   * as audit-fly.mjs does). This used to replace render() on the renderer,
+   * but the app has ONE renderer that every 3D open borrows
+   * (src/three/world/sharedRenderer.ts), so the rebuilt view threw on its
+   * first frame and closed too. The old "built again" check passed anyway,
+   * because window.__clay still pointed at that dead scene. Since Batch
+   * SIMPLE-4, Section 0, a closed scene's handle is let go, which exposed it.
    */
-  await ev(`(() => { const s = window.__clay; window.__clayBefore = s; s.renderer.render = () => { throw new Error('test: a frame threw') }; s.setTime(new Date('${AT}')) })()`)
+  await ev(`(() => { const s = window.__clay; window.__clayBefore = s; window.__clayThrowNext = true; s.setTime(new Date('${AT}')) })()`)
   await wait(1500)
   const err = await ev(`JSON.stringify({ toast: document.querySelector('.toast')?.textContent ?? document.querySelector('.screenfail__title')?.textContent ?? null, clay: !!document.querySelector('.clay__canvas'), map: !!document.querySelector('.maplibregl-canvas'), words: document.body.innerText.trim().length })`)
   console.log(`  a throw: ${err}`)
@@ -140,7 +168,8 @@ try {
   let again = false
   for (let i = 0; i < 30 && !again; i += 1) {
     await wait(1000)
-    again = await ev(`!!window.__clay && window.__clay !== window.__clayBefore && !document.querySelector('.clay__error')`)
+    /* The new view must be up and shown, not merely a handle (failure-modes C). */
+    again = await ev(`!!window.__clay && window.__clay !== window.__clayBefore && !!document.querySelector('.clay--shown') && !document.querySelector('.clay__error')`)
   }
   console.log(`  built again: ${again}`)
   if (!again) fail('the 3D button did not build the view again after the crash')

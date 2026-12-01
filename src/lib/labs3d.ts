@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LABS_3D_KEY, labs3DOn } from '../core/lite3d.ts'
+import { IOS_LABS_3D_DEFAULT_ON } from '../config/flags.ts'
 import { onIOS } from './quality3d.ts'
 import { hasWebGL2 } from './webgl.ts'
 
@@ -24,7 +25,7 @@ function stored(): string | null {
 }
 
 /** Whether 3D and Fly are switched on for this phone. */
-export const readLabs3D = (): boolean => labs3DOn(onIOS(), stored())
+export const readLabs3D = (): boolean => labs3DOn(onIOS(), stored(), IOS_LABS_3D_DEFAULT_ON)
 
 /** Whether a 3D view may open now: switched on, and the browser has WebGL 2. */
 export const threeDAllowed = (): boolean => readLabs3D() && hasWebGL2()

@@ -104,6 +104,7 @@ import { useVenueCache } from './lib/useVenueCache.ts'
 import { atPrivacy, closePrivacy } from './lib/privacyRoute.ts'
 import { atCredits, closeCredits } from './lib/creditsRoute.ts'
 import { diedIn } from './lib/errorLog.ts'
+import { BACK_TO_2D, failedWords, MEMORY_TITLE } from './core/threeDGuard.ts'
 import { ScreenBoundary, ScreenFailCard } from './components/ScreenBoundary.tsx'
 import { buildScoutFile, saveScoutFile, scoutFilename, type ReadFile } from './lib/scoutFile.ts'
 import { readShareHash, SHARE_PREFIX } from './lib/planShare.ts'
@@ -2545,7 +2546,8 @@ function App() {
 
       {privacyOpen ? <Suspense fallback={null}><PrivacyPage onClose={closePrivacy} /></Suspense> : null}
       {creditsOpen ? <Suspense fallback={null}><CreditsPage onClose={closeCredits} /></Suspense> : null}
-      {died === null ? null : <ScreenFailCard title={`${died} didn't load`} message="The phone reloaded the app while it was open, most likely out of memory. Back on the map." onBack={() => setDied(null)} />}
+      {/* Batch SIMPLE-4, Section 0: kept on this phone too (src/lib/errorLog.ts diedIn), so 3D and Fly stay shut until a Try again. */}
+      {died === null ? null : <ScreenFailCard title={MEMORY_TITLE} message={`${failedWords({ where: died, why: 'reloaded' })} Back on the 2D map; 3D and Fly stay shut until you try again.`} backLabel={BACK_TO_2D} onBack={() => setDied(null)} />}
       <NewBuildNotice check={newBuild} />
       {/* Batch Polish, Section 1: setup (and its map) mounts when the home is not over it; its state is this component's. */}
       {mode === 'setup' && !briefOpen ? (

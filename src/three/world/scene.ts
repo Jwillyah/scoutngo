@@ -33,9 +33,9 @@ import { NOMINAL_DRAW_HEIGHT } from '../../core/buildingHeight.ts'
 import { pilotShown } from '../../core/pilotFigure.ts'
 import { MAX_3D_DPR } from '../../core/groundAtlas.ts'
 import { earnedStepUp } from '../../core/lite3d.ts'
-import { overBudget } from '../../core/gpuBudget.ts'
+import { budgetStep, floorBytes, overBudget } from '../../core/gpuBudget.ts'
 import { currentQuality, gpuCap, keepQuality, noteMemory } from '../../lib/quality3d.ts'
-import { borrowRenderer, countGpu, disposeTree } from './sharedRenderer.ts'
+import { borrowRenderer, countGpu, disposeTree, MemoryRefused } from './sharedRenderer.ts'
 import { bearingBetween, distanceMeters, type LatLon } from '../../core/geo.ts'
 import { domePoint, skyArc, type SkyArc } from '../../core/sky3d.ts'
 import { getSunPosition } from '../../core/sun.ts'
@@ -47,7 +47,7 @@ import type { Rasters } from '../../lib/lidar/raster.ts'
 import { horizontalFov, previewNote, WATERMARK, type FlightPlay } from '../../lib/preflight/play.ts'
 import { NOMINAL_TREE_HEIGHT, type MappedTree } from '../../lib/trees.ts'
 import type { CinemaInputs, Look } from './inputs.ts'
-import { createGround, type GroundStatus } from './ground.ts'
+import { createGround, ringTileCount, type GroundStatus } from './ground.ts'
 import { createSky } from './sky.ts'
 import { closeDownloads, ESRI_CREDIT, frameAt, heightAt, imagerySourceFor, openDownloads, OSM_CREDIT, pending, setTileCaches, TERRAIN_CREDIT, tileCounts } from './sources.ts'
 import { createWorldLook } from './look.ts'
@@ -132,8 +132,8 @@ export interface ClayScene {
   slabPoints(n: number, halfM: number): { water: number; slab: number; by: Record<string, number> }
   /** Frame times of the last frames drawn, milliseconds, for the report (Section 7). */
   frameTimes(): number[]
-  /** Batch I: told when the GPU context is lost or restored, or a frame throws (Clay3D rebuilds or says why). */
-  onTrouble(hooks: { lost?: () => void; restored?: () => void; error?: (message: string) => void; evicted?: () => void }): void
+  /** Batch I: told when the GPU context is lost or restored, or a frame throws; Batch SIMPLE-4, Section 0: or the count stays over the iPhone's budget (Clay3D stops and says why, never rebuilds on its own). */
+  onTrouble(hooks: { lost?: () => void; restored?: () => void; error?: (message: string) => void; evicted?: () => void; overBudget?: (bytes: number, cap: number) => void }): void
   /** Batch I: the bridges, piers and pilings drawn, for checks. */
   decks(): { bridges: number; piers: number; pilings: number }
   /** Batch I: what is on the GPU, for Debug touch. */
@@ -156,6 +156,14 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
   const frame = frameAt(venue)
   /* Batch FIX, Section 0: lite on an iPhone (src/core/lite3d.ts), and the app's one renderer, borrowed (sharedRenderer.ts). */
   const quality = currentQuality()
+  /*
+   * Batch SIMPLE-4, Section 0: a view whose least (every ring tile, the near
+   * picture, the canvas at pixel ratio 1) is already over the iPhone's budget
+   * is not opened at all: nothing borrowed, nothing built, nothing to free.
+   */
+  const cap = gpuCap()
+  const floor = floorBytes({ ringTiles: ringTileCount(venue), nearPx: quality.nearPx, width: container.clientWidth, height: container.clientHeight })
+  if (overBudget(floor, cap)) throw new MemoryRefused(floor, cap ?? 0)
   setTileCaches(quality.pictureCache, quality.terrainCache)
   /* Batch SIMPLE-1, Section 4: this view's tile requests, every one aborted when it is destroyed (sources.ts). */
   const downloads = openDownloads()
@@ -529,18 +537,27 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
   let lastCount = 0
   let shownAt: number | null = null
   const sinceShown: number[] = []
-  const cap = gpuCap()
+  /* Batch SIMPLE-4, Section 0: over the cap once, shrunk; still over at the next count, stopped (src/core/gpuBudget.ts budgetStep). */
+  let shrunk = false
   const watchBudget = (now: number, ms: number) => {
     if (shownAt !== null) sinceShown.push(ms)
     if (now - lastCount < 2000) return
     lastCount = now
     const { bytes } = countGpu(scene, renderer, quality.shadowPx)
     noteMemory({ bytes, cap, level: quality.level, at: Date.now() })
-    if (overBudget(bytes, cap) && wantScale > 1) {
+    const step = budgetStep(bytes, cap, shrunk)
+    if (step === 'shrink') {
       logTouch(`3D memory ${Math.round(bytes / 1e6)} MB over ${Math.round((cap ?? 0) / 1e6)}: pixel ratio to 1`)
-      wantScale = 1
+      shrunk = true
+      wantScale = Math.min(wantScale, 1)
       ground.dropFine()
       touch()
+    } else if (step === 'stop') {
+      logTouch(`3D memory ${Math.round(bytes / 1e6)} MB still over ${Math.round((cap ?? 0) / 1e6)} after shrinking: stopped`)
+      cancelAnimationFrame(raf)
+      overNow = true
+      trouble.overBudget?.(bytes, cap ?? 0)
+      return
     }
     if (quality.level === 'lite' && shownAt !== null && earnedStepUp(now - shownAt, sinceShown, lost)) {
       logTouch('3D: kept up for 20 s at 30 fps, this phone steps up to the 2048 picture next time')
@@ -548,7 +565,7 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
       shownAt = null
     }
   }
-  const trouble: { lost?: () => void; restored?: () => void; error?: (message: string) => void; evicted?: () => void } = {}
+  const trouble: { lost?: () => void; restored?: () => void; error?: (message: string) => void; evicted?: () => void; overBudget?: (bytes: number, cap: number) => void } = {}
   const onLost = (e: Event) => {
     e.preventDefault()
     lost = true
@@ -563,11 +580,13 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
   renderer.domElement.addEventListener('webglcontextlost', onLost, false)
   renderer.domElement.addEventListener('webglcontextrestored', onRestored, false)
   let manual = false
+  /* Over the budget after shrinking: no more frames (Clay3D lets the scene go). */
+  let overNow = false
   let firstDrawn: () => void = () => {}
   const drawnOnce = new Promise<void>((resolve) => (firstDrawn = resolve))
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop)
-    if (manual || lost) return
+    if (manual || lost || overNow) return
     if (mode === 'orbit') controls.update()
     const animating = continuous > 0 || water.animating() || clouds.animating() || pending.n > 0
     /*
@@ -921,7 +940,7 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
   setSkyShown(true)
 
   /* For checks and debugging: what the scene holds, by name. */
-  ;(window as unknown as { __clayDebug?: () => unknown }).__clayDebug = () => {
+  const clayDebug = () => {
     const names: Record<string, number> = {}
     scene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) names[o.name || o.parent?.name || '?'] = (names[o.name || o.parent?.name || '?'] ?? 0) + 1
@@ -934,6 +953,7 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
     const box = renderer.domElement.getBoundingClientRect()
     return { arcs: arcs.debug(), box: [box.width, box.height], fov: camera.fov, names, water: w.filter((x) => x.name !== 'shore'), camera: camera.position.toArray().map((v) => Math.round(v)), sea: down(venue.lat + 0.004, venue.lon + 0.016), nearSea: down(venue.lat + 0.002, venue.lon + 0.006) }
   }
+  ;(window as unknown as { __clayDebug?: () => unknown }).__clayDebug = clayDebug
   orbit()
   ;(window as unknown as { __clayBuilds?: number }).__clayBuilds = ((window as unknown as { __clayBuilds?: number }).__clayBuilds ?? 0) + 1
 
@@ -963,6 +983,9 @@ export function createClayScene(container: HTMLElement, venue: LatLon, timeZone:
     sun.shadow.map?.dispose()
     sun.shadow.map = null
     borrowed.release()
+    /* Batch SIMPLE-4, Section 0: the debug hook held this whole scene (its geometry arrays, its closures) until the next open. */
+    const w = window as unknown as { __clayDebug?: () => unknown }
+    if (w.__clayDebug === clayDebug) delete w.__clayDebug
   }
 
   return {

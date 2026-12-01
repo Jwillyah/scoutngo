@@ -94,7 +94,16 @@ await send('Emulation.setDeviceMetricsOverride', {
 })
 await ev(`localStorage.clear()`)
 await load(`${APP_ORIGIN}/?calibration=1&probe=1`)
-await ev(`localStorage.setItem('scoutngo.landing.v1','true')`)
+/*
+ * Labs › 3D and Fly on, as the tester who switched it on. This audit drives
+ * the gate's Chrome over CDP, not through scripts/gate/playwright.mjs, so
+ * nothing else turns it on. With touch emulation, Chrome's Macintosh user
+ * agent and 5 touch points read as an iPad (src/core/groundAtlas.ts
+ * isIOSDevice), and since Batch SIMPLE-4, Section 0, Labs is off by default
+ * on iOS. Without this the Drone page has no "Plan the flight", the walk
+ * reads the shoot card, and Preflight is left with no door.
+ */
+await ev(`localStorage.setItem('scoutngo.landing.v1','true'); localStorage.setItem('scoutngo.labs3d.v1','on')`)
 await load(`${APP_ORIGIN}/?calibration=1&probe=1`)
 await wait(6000)
 await goToStage(ev, wait, 'plan')

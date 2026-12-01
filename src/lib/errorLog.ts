@@ -1,4 +1,5 @@
 import { BUILD_ID } from './build.ts'
+import { writeFailed3D } from './threeDGuard.ts'
 
 /*
  * THE LAST 20 ERRORS, ON THIS PHONE ONLY (Batch CORE, Section 2; Jwilly, 16
@@ -116,5 +117,7 @@ export function diedIn(): '3D' | 'Fly' | null {
   }
   atStart = v === '3D' || v === 'Fly' ? v : null
   if (atStart !== null) recordError(atStart, 'The page reloaded while this was open: most likely the phone ran out of memory and iOS reloaded the tab.')
+  /* Batch SIMPLE-4, Section 0: and kept, so neither this start nor the next reload opens 3D or Fly by itself (src/core/threeDGuard.ts). */
+  if (atStart !== null) writeFailed3D(atStart, 'reloaded')
   return atStart
 }

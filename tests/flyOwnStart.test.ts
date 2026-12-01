@@ -65,7 +65,8 @@ describe("Fly's own start", () => {
 
   it('Clay3D: the no-graphics card comes from the gate, ahead of the timer, with only Back; flying is the gate, not `shown`', () => {
     const CLAY = strip(readFileSync('src/components/Clay3D.tsx', 'utf8'))
-    expect(CLAY).toMatch(/const gate = flyGate\(\{ failed, lost: trouble\?\.kind === 'lost' \|\| trouble\?\.kind === 'gave-up', shown, groundRead: /)
+    /* Batch SIMPLE-4, Section 0: a lost context is a failure for memory; the memory card says it, and the gate's card steps aside. */
+    expect(CLAY).toMatch(/const gate = flyGate\(\{ failed, lost: trouble\?\.kind === 'memory', shown, groundRead: /)
     expect(CLAY).toMatch(/const flying = fly !== null && gate\.kind === 'open'/)
     expect(CLAY).not.toMatch(/const flying = fly !== null && shown/)
     const card = CLAY.slice(CLAY.indexOf("gate.kind === 'no-graphics' ? ("), CLAY.indexOf("flyLate === 'late'"))

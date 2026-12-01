@@ -32,6 +32,7 @@ import * as THREE from 'three'
 import type { ImagerySource } from '../../data/imagerySources.ts'
 import { waterMaskFor } from './waterMask.ts'
 import { quality3D, type Quality3D } from '../../core/lite3d.ts'
+import { RING_TILE_PX } from '../../core/gpuBudget.ts'
 import { firstRingCount, firstUseful, nearTileOrder } from '../../core/firstView3d.ts'
 import { currentDownloads, working, frameAt, heightAt, latOf, lonOf, pictureOnly, pictureOrParent, sampleTile, terrainTile, tileX, tileY, TERRAIN_MAX_Z, type Frame } from './sources.ts'
 
@@ -51,6 +52,20 @@ export const FINE_Z = 20
 export const FINE_TILES = 8
 export const FINE_BELOW_M = 160
 export const FINE_RECENTRE_M = 70
+
+/** The tiles a ring at zoom `z` covers, `half` metres each way round the venue. */
+export function ringTiles(venue: { lat: number; lon: number }, z: number, half: number): { x0: number; x1: number; y0: number; y1: number } {
+  const frame = frameAt(venue)
+  const d = half / frame.mLat
+  const dLon = half / frame.mLon
+  return { x0: Math.floor(tileX(venue.lon - dLon, z)), x1: Math.floor(tileX(venue.lon + dLon, z)), y0: Math.floor(tileY(venue.lat + d, z)), y1: Math.floor(tileY(venue.lat - d, z)) }
+}
+
+/** How many mid and far ring tiles the ground draws at a venue (149 at the Virginia Beach pier), for the budget's floor (src/core/gpuBudget.ts). */
+export function ringTileCount(venue: { lat: number; lon: number }): number {
+  const n = (t: ReturnType<typeof ringTiles>) => (t.x1 - t.x0 + 1) * (t.y1 - t.y0 + 1)
+  return n(ringTiles(venue, FAR_Z, FAR_HALF_M)) + n(ringTiles(venue, MID_Z, MID_HALF_M))
+}
 
 /** The fine square's tiles round a point: the first tile's x and y, and its box, at zoom z. */
 export function finePatch(lat: number, lon: number, z: number, n = FINE_TILES): { tx0: number; ty0: number; west: number; east: number; north: number; south: number } {
@@ -272,12 +287,7 @@ export function createGround(venue: { lat: number; lon: number }, source: Imager
 
   /* -------------------------------------------- far and mid, tile by tile */
   const ring = (z: number, half: number, segments: number, drop: number, terrainZ: number, order: number) => {
-    const d = half / frame.mLat
-    const dLon = half / frame.mLon
-    const x0 = Math.floor(tileX(venue.lon - dLon, z))
-    const x1 = Math.floor(tileX(venue.lon + dLon, z))
-    const y0 = Math.floor(tileY(venue.lat + d, z))
-    const y1 = Math.floor(tileY(venue.lat - d, z))
+    const { x0, x1, y0, y1 } = ringTiles(venue, z, half)
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
         const north = latOf(y, z)
@@ -290,9 +300,9 @@ export function createGround(venue: { lat: number; lon: number }, source: Imager
           if (gone()) return
           const pic = await pictureOrParent(x, y, z, z >= 14 ? source : null)
           if (gone()) return
-          const canvas = new OffscreenCanvas(256, 256)
+          const canvas = new OffscreenCanvas(RING_TILE_PX, RING_TILE_PX)
           const ctx = canvas.getContext('2d')
-          if (pic !== null && ctx !== null) ctx.drawImage(pic.image, pic.sx, pic.sy, pic.sw, pic.sh, 0, 0, 256, 256)
+          if (pic !== null && ctx !== null) ctx.drawImage(pic.image, pic.sx, pic.sy, pic.sw, pic.sh, 0, 0, RING_TILE_PX, RING_TILE_PX)
           const tex = new THREE.CanvasTexture(canvas as unknown as HTMLCanvasElement)
           tex.colorSpace = THREE.SRGBColorSpace
           tex.anisotropy = 4

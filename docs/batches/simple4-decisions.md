@@ -28,3 +28,19 @@ The batch is docs/batches/batch-simple4.md. Causes are in docs/batches/simple4-c
   - `3d five`, extended to fail when memory climbs across opens;
   - a new `3d guard` audit, which simulates the out-of-memory reload by restoring the marker iOS would leave.
 - **Before gating S0/S1/S2, one browser dry run on the whole stack** covers the audits the agents wrote or changed and never ran: 3d guard, 3d five, 3d context, menu, planner, airspace, wind, map layers, clean map, home fit, briefing, one number, weather. One ~15 min run catches what would otherwise cost a 20-min gate strike per piece.
+
+## 22:45 — S0 strike 1; S4 goes first
+
+- **S0's gate (21:55–22:32) refused: 8 of 53 audits failed, under load 30–39.** The agents' worktree test runs and ReportCrash overlapped the gate.
+  - Re-run alone on the same built tree: sky fire, overflow, briefing, clean map, best sky and planner passed (0 problems), so those were load. Gesture is a known flake.
+  - **one surface failed again alone**, so it's real: the Drone page's "Plan the flight" opens the shoot card instead of the Preflight card. It passed on 4f6f864, so S0 caused it. That's S0's first strike; the S0 agent is finding the cause.
+  - From now on no agent runs tests while a gate runs.
+- **S4 (words) goes next.** It's built on 4f6f864 alone. The stack's later pieces are rebased onto it once it lands, since their full-file overlays would otherwise undo it.
+- **Pieces from here, to fit the time:**
+  1. S0
+  2. S1 FAA/plan
+  3. S1 freshness
+  4. S2 wind + lines (one commit)
+  5. S2 radar + basemap (one commit)
+  6. S3 moon, moment, 400 ft and sky (one commit)
+  7. S5 sky, cams, labels, week (one commit), if there's time

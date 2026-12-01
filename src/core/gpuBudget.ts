@@ -50,3 +50,28 @@ export function memoryLine(bytes: number, capBytes: number | null): string {
 
 /** Over the cap? Never with no cap. */
 export const overBudget = (bytes: number, capBytes: number | null): boolean => capBytes !== null && bytes > capBytes
+
+/*
+ * THE BUDGET IS A WALL, NOT A HINT (Batch SIMPLE-4, Section 0). Over the cap
+ * the view used to drop its pixel ratio and carry on, whatever the count did
+ * next. Now: over once, it shrinks (pixel ratio 1, the fine square gone);
+ * still over at the next count, it stops, and says so ("3D needs more memory
+ * than this phone allows"). Never over with no cap (not an iPhone).
+ */
+export type BudgetStep = 'ok' | 'shrink' | 'stop'
+export const budgetStep = (bytes: number, capBytes: number | null, shrunk: boolean): BudgetStep => (!overBudget(bytes, capBytes) ? 'ok' : shrunk ? 'stop' : 'shrink')
+
+/** A mid or far ring tile's picture, pixels a side (src/three/world/ground.ts). */
+export const RING_TILE_PX = 256
+
+/**
+ * The least a view can be opened with, by the same count: every ring tile's
+ * picture, the near picture (mipmapped), and the canvas at pixel ratio 1 with
+ * 4x antialiasing. If that is over the cap the view would go over however it
+ * shrank, so it is not opened at all.
+ */
+export function floorBytes(f: { ringTiles: number; nearPx: number; width: number; height: number }): number {
+  const ring = Math.max(0, f.ringTiles) * textureBytes({ width: RING_TILE_PX, height: RING_TILE_PX, mipmaps: true })
+  const near = textureBytes({ width: f.nearPx, height: f.nearPx, mipmaps: true })
+  return ring + near + canvasBytes({ width: f.width, height: f.height, dpr: 1, samples: 4 })
+}

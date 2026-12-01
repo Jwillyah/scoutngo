@@ -22,7 +22,8 @@ describe('3D, Fly, the planner and the map say when they did not load', () => {
   it('a tab iOS reloads in 3D or Fly opens on the map, saying so, never the home', () => {
     const app = readFileSync('src/App.tsx', 'utf8')
     expect(app).toMatch(/useState\(\(\) => died === null && shouldOpenBriefing\(/)
-    expect(app).toMatch(/<ScreenFailCard title=\{`\$\{died\} didn't load`\}/)
+    /* Batch SIMPLE-4, Section 0: the memory card, Back to 2D. */
+    expect(app).toMatch(/<ScreenFailCard title=\{MEMORY_TITLE\}[^>]*backLabel=\{BACK_TO_2D\}/)
   })
   it('Settings › Debug lists the last errors; a row says how many while any are kept; nothing is sent', () => {
     const settings = readFileSync('src/components/SettingsPage.tsx', 'utf8')

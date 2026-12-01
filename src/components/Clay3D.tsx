@@ -1,6 +1,7 @@
 import { CLAY_LOAD_MS, clayStatus, FLY_LOAD_MS, FLY_NO_GRAPHICS, flyGate, type ClayStatus } from '../lib/clayStatus.ts'
 import { recordError } from '../lib/errorLog.ts'
-import { afterContextLoss, MAX_CONTEXT_REBUILDS } from '../core/firstView3d.ts'
+import { BACK_TO_2D, failedWords, MEMORY_TITLE, type Failed3DWhy } from '../core/threeDGuard.ts'
+import { writeFailed3D } from '../lib/threeDGuard.ts'
 import { ScreenFailCard } from './ScreenBoundary.tsx'
 /* The longest the 3D view waits for a kept scan before it builds without one (Batch LIVE, Section 5.2). */
 const SCAN_WAIT_MS = 4000
@@ -67,7 +68,7 @@ interface Clay3DProps {
   pins: readonly Pin[]
   stand: StandRequest | null
   onLeaveStand: () => void
-  /** Batch LIVE, Section 5.2: back to the 2D map, offered when the 3D view has not shown in CLAY_LOAD_MS; Batch SIMPLE-1, Section 4: and after the third lost context. */
+  /** Batch LIVE, Section 5.2: back to the 2D map, offered when the 3D view has not shown in CLAY_LOAD_MS; Batch SIMPLE-4, Section 0: and when it failed for memory. */
   onBack2D?: () => void
   /** A Preflight move to fly (src/lib/preflight/play.ts), or null. */
   flight?: FlightPlay | null
@@ -100,9 +101,6 @@ export const CLAY_NOTE = 'Clay model from map data; real buildings may differ'
  * the 3D view's React tree lands here: the actual message, Copy error and
  * Try again (a fresh build).
  */
-/** Lost and not restored this long: build again anyway, on a new context. */
-export const REBUILD_AFTER_MS = 3000
-
 export class Clay3DBoundary extends Component<{ children: ReactNode; onCrash?: (message: string, stack?: string) => void }, { message: string | null; tick: number }> {
   state = { message: null as string | null, tick: 0 }
   static getDerivedStateFromError(error: unknown) {
@@ -163,11 +161,14 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
   /* Batch 3D, Section 1.3: the scene's first frame is drawn (Fly opens on it, src/lib/clayStatus.ts flyGate). */
   const [drawn, setDrawn] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
-  /* Batch I: the GPU lost (rebuilding), or a frame that threw (the message); a build count to rebuild on. Batch SIMPLE-1, Section 4: or lost once too often (gave up). */
-  const [trouble, setTrouble] = useState<{ kind: 'lost' } | { kind: 'gave-up' } | { kind: 'error'; message: string } | null>(null)
+  /*
+   * Batch I: a frame that threw (the message); a build count to rebuild on
+   * (Compare handing the renderer back). Batch SIMPLE-4, Section 0: or a
+   * failure for memory (a lost context, a refused one, over the budget):
+   * the scene let go, kept on this phone, never rebuilt on its own.
+   */
+  const [trouble, setTrouble] = useState<{ kind: 'memory'; why: Failed3DWhy } | { kind: 'error'; message: string } | null>(null)
   const [build, setBuild] = useState(0)
-  /* Batch SIMPLE-1, Section 4: contexts lost in this open of the view; past MAX_CONTEXT_REBUILDS it stops rebuilding (src/core/firstView3d.ts). */
-  const losses = useRef(0)
   /* The caller's way back, read when a frame throws (the build effect does not re-run for it). */
   const crashRef = useRef(onCrash)
   useEffect(() => {
@@ -228,6 +229,18 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
   const scanYear = scanCtx === 'loading' || scanCtx === null ? null : scanCtx.scan.year
   const scanFlow = useScan(venue, place.buildings?.list ?? EMPTY)
 
+  /*
+   * Batch SIMPLE-4, Section 0: a failure for memory. The scene let go (its
+   * canvas off the page, its GPU memory freed), the failure kept on this
+   * phone so no reload or later tap opens 3D or Fly by itself, and the card.
+   */
+  const giveUpForMemory = (why: Failed3DWhy) => {
+    writeFailed3D(fly !== null ? 'Fly' : '3D', why)
+    scene.current?.destroy()
+    scene.current = null
+    setTrouble({ kind: 'memory', why })
+  }
+
   /* Build the scene once, for this venue (and again when a scan arrives). */
   useEffect(() => {
     if (scanCtx === 'loading') return
@@ -246,37 +259,25 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
         }
         ;(window as unknown as { __clay?: ClayScene }).__clay = made
         /*
-         * LOST, THEN RESTORED: the scene is built again from scratch (its
-         * textures went with the context). Lost and never restored within
-         * REBUILD_AFTER_MS: built again anyway, on a new context.
-         *
-         * AT MOST TWICE (Batch SIMPLE-1, Section 4). It rebuilt every 3 s
-         * with no limit: a phone that takes the memory back takes it again,
-         * and the loop ends in a reload. The third loss in this open stops:
-         * the scene is let go and "3D didn't load · Back to 2D" is said.
+         * LOST: LET GO, NEVER REBUILT ON ITS OWN (Batch SIMPLE-4, Section 0).
+         * iOS takes a context back when it is short of memory; every rebuild
+         * (on restore, or after 3 s; twice since e45f4a4, without limit
+         * before) asked for the same memory again, and on 29 Nov the phone
+         * reloaded the app and Safari said "A problem repeatedly occurred".
+         * Now the first loss lets the scene go, keeps the failure on this
+         * phone, and says "3D needs more memory than this phone allows".
          */
-        let rebuildTimer: ReturnType<typeof setTimeout> | null = null
         made.onTrouble({
           lost: () => {
-            logTouch('3D: WebGL context lost')
-            recordError(fly !== null ? 'Fly' : '3D', 'WebGL context lost: the phone took back the graphics memory')
-            losses.current += 1
-            if (afterContextLoss(losses.current) === 'give-up') {
-              logTouch(`3D: context lost ${losses.current} times, no more rebuilds`)
-              recordError(fly !== null ? 'Fly' : '3D', `WebGL context lost ${losses.current} times in this open: not rebuilt again, Back to 2D offered`)
-              made?.destroy()
-              scene.current = null
-              setTrouble({ kind: 'gave-up' })
-              return
-            }
-            setTrouble({ kind: 'lost' })
-            rebuildTimer = setTimeout(() => setBuild((n) => n + 1), REBUILD_AFTER_MS)
+            logTouch('3D: WebGL context lost, the view let go (not rebuilt)')
+            recordError(fly !== null ? 'Fly' : '3D', 'WebGL context lost: the phone took back the graphics memory; not rebuilt, Back to 2D offered')
+            giveUpForMemory('context-lost')
           },
-          restored: () => {
-            if (losses.current > MAX_CONTEXT_REBUILDS) return
-            logTouch('3D: WebGL context restored')
-            if (rebuildTimer !== null) clearTimeout(rebuildTimer)
-            setBuild((n) => n + 1)
+          /* A context given back after the loss: nothing is built on it by itself. */
+          restored: () => logTouch('3D: WebGL context restored; nothing rebuilt (Batch SIMPLE-4, Section 0)'),
+          overBudget: (bytes, cap) => {
+            recordError(fly !== null ? 'Fly' : '3D', `3D memory ${Math.round(bytes / 1e6)} MB by our own count, still over ${Math.round(cap / 1e6)} after shrinking: stopped, Back to 2D offered`)
+            giveUpForMemory('over-budget')
           },
           /* Batch FIX, Section 0.2: Compare borrowed the app's one renderer; built again once it is handed back. */
           evicted: () => {
@@ -307,12 +308,17 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
         const message = error instanceof Error ? error.message : String(error)
         /* Batch 3D, Section 1.2: why 3D could not start, kept on the phone (a refused context is logged where it is refused). */
         if (!(error instanceof Error && error.name === 'GraphicsRefused')) recordError(fly !== null ? 'Fly' : '3D', `could not start: ${message}`)
-        setFailed(message)
+        /* Batch SIMPLE-4, Section 0: no context, or over the budget before a thing was built: a failure for memory, kept. */
+        if (error instanceof Error && (error.name === 'GraphicsRefused' || error.name === 'MemoryRefused')) giveUpForMemory(error.name === 'MemoryRefused' ? 'over-budget' : 'refused')
+        else setFailed(message)
       })
     return () => {
       cancelled = true
       made?.destroy()
       scene.current = null
+      /* Batch SIMPLE-4, Section 0: the checks' handle let go with the scene, so a closed view's arrays are not kept until the next open. */
+      const w = window as unknown as { __clay?: ClayScene }
+      if (made !== null && w.__clay === made) delete w.__clay
       setShown(false)
       setDrawn(false)
     }
@@ -416,7 +422,7 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
    * Batch 3D, Section 1.3: Fly on its own minimal start, not on the whole 3D view's pictures; no graphics said at once.
    * Batch SIMPLE-1, Section 4: that start is the first useful frame (`shown`: the near square and its first ring), not a first frame of nothing.
    */
-  const gate = flyGate({ failed, lost: trouble?.kind === 'lost' || trouble?.kind === 'gave-up', shown, groundRead: fly !== null && flyGround !== null && flyGround.tick === fly.tick })
+  const gate = flyGate({ failed, lost: trouble?.kind === 'memory', shown, groundRead: fly !== null && flyGround !== null && flyGround.tick === fly.tick })
   const flying = fly !== null && gate.kind === 'open'
   const groundM = flyGround?.m ?? 0
   const surfaceAbsAt = (p: LatLon) => {
@@ -591,7 +597,7 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
   return (
     <div className={`${shown || flying ? 'clay clay--shown' : 'clay clay--waiting'}${flying ? ' clay--flying' : ''}`}>
       <div ref={host} className="clay__canvas" />
-      {(late || !online) && !shown && !flying && failed === null && trouble?.kind !== 'gave-up' ? (
+      {(late || !online) && !shown && !flying && failed === null && trouble?.kind !== 'memory' ? (
         <div className="clay__error" role="alert" data-clay-late>
           {/* Batch CORE, Section 7A.2: with no signal, said at once, not after the 10 s wait. */}
           <p className="clay__errtitle">{online ? <>3D didn&rsquo;t load</> : '3D needs a signal'}</p>
@@ -603,29 +609,22 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
           )}
         </div>
       ) : null}
-      {fly !== null && gate.kind === 'no-graphics' ? (
+      {trouble?.kind === 'memory' ? null : fly !== null && gate.kind === 'no-graphics' ? (
         <ScreenFailCard title={"Fly didn't open"} message={`${FLY_NO_GRAPHICS}. ${gate.why}`} onBack={() => onLanded?.([], null)} />
       ) : (flyLate === 'late' || (!online && fly !== null && !flying)) && fly !== null && !flying ? (
         <ScreenFailCard title={online ? "Fly didn't load" : 'Fly needs a signal'} message={online ? `Not open in ${FLY_LOAD_MS / 1000} s.` : 'The world to fly in comes from the map services.'} onWait={() => setFlyLate('waiting')} onBack={() => onLanded?.([], null)} />
       ) : null}
-      {trouble === null ? null : trouble.kind === 'lost' ? (
-        <div className="clay__error" role="status">
-          <p className="clay__errtitle">Rebuilding the 3D view…</p>
-          <p className="clay__errmsg">The phone took back its graphics memory. Building it again.</p>
+      {trouble === null ? null : trouble.kind === 'memory' ? (
+        /* Batch SIMPLE-4, Section 0: 3D and Fly alike; nothing here rebuilds, and the planner will not reopen it until Try again. */
+        <div className="clay__error" role="alert" data-clay-memory>
+          <p className="clay__errtitle">{MEMORY_TITLE}</p>
+          <p className="clay__errmsg">{failedWords({ where: fly !== null ? 'Fly' : '3D', why: trouble.why })} The 2D map, the sun and the shadows still work.</p>
+          {onBack2D === undefined ? null : (
+            <button type="button" className="btn btn--primary btn--small" onClick={onBack2D}>
+              {BACK_TO_2D}
+            </button>
+          )}
         </div>
-      ) : trouble.kind === 'gave-up' ? (
-        /* Batch SIMPLE-1, Section 4: lost once too often; Fly says it through its own card (the gate's no-graphics). */
-        fly !== null ? null : (
-          <div className="clay__error" role="alert" data-clay-gave-up>
-            <p className="clay__errtitle">3D didn&rsquo;t load</p>
-            <p className="clay__errmsg">The phone took back its graphics memory {MAX_CONTEXT_REBUILDS + 1} times. The 2D map, the sun and the shadows still work.</p>
-            {onBack2D === undefined ? null : (
-              <button type="button" className="btn btn--primary btn--small" onClick={onBack2D}>
-                Back to 2D
-              </button>
-            )}
-          </div>
-        )
       ) : (
         <ClayError message={trouble.message} onRetry={() => setBuild((n) => n + 1)} />
       )}

@@ -93,6 +93,8 @@ export const AUDITS = [
   { name: '3d context', script: 'audit-3d-context.mjs', summary: /3D CONTEXT PROBLEMS/ },
   /* Batch DRONE, Section 2.6, and Batch FIX, Section 0.5: 3D and Fly open ten times each, alternating, as an iPhone; lite, one renderer, under 150 MB by our own count. */
   { name: '3d five', script: 'audit-3d-five.mjs', summary: /3D FIVE PROBLEMS/ },
+  /* Batch SIMPLE-4, Section 0: a failure in 3D or Fly (a kill in Fly, a lost context) stays failed, across reloads, until the user taps Try again. */
+  { name: '3d guard', script: 'audit-3d-guard.mjs', summary: /3D GUARD PROBLEMS/ },
   { name: 'airspace', script: 'audit-airspace.mjs', summary: /AIRSPACE PROBLEMS/ },
   { name: 'call sheet', script: 'audit-callsheet.mjs', summary: /CALL SHEET PROBLEMS/ },
   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },

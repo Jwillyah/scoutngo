@@ -8,7 +8,7 @@ import SETTINGS_SRC from './SettingsPage.tsx?raw'
  * BATCH 3D, SECTION 0 (Jwilly's iPhone 13 Pro Max, iOS 18.7.8, 17 Nov on
  * 62899a6): 3D failed and reloaded the app, Fly never opened, and Settings'
  * "Last errors 20 ›" did nothing when tapped. 3D and Fly go behind Labs (off
- * by default on iOS until Batch SIMPLE-1, Section 4; on everywhere since), Debug is a plain row under About, and Last errors can be
+ * by default on iOS until Batch SIMPLE-1, Section 4, on everywhere then, off on iOS again since Batch SIMPLE-4, Section 0), Debug is a plain row under About, and Last errors can be
  * copied as one paste. The taps themselves are checked in WebKit as an iPhone
  * (scripts/audit-menu.mjs, "labs and debug").
  */
@@ -18,20 +18,23 @@ const store = () => {
 }
 
 describe('Labs › 3D and Fly (testing)', () => {
-  /* Batch SIMPLE-1, Section 4 (Jwilly, 18 Nov): on by default everywhere, iOS included, while 3D and Fly are tested. */
-  it('on by default on iOS and elsewhere; a choice made on the phone wins', () => {
-    expect(labs3DOn(true, null)).toBe(true)
-    expect(labs3DOn(false, null)).toBe(true)
-    expect(labs3DOn(true, 'on')).toBe(true)
-    expect(labs3DOn(false, 'off')).toBe(false)
-    expect(labs3DOn(true, 'off')).toBe(false)
-    expect(labs3DOn(true, 'garbage')).toBe(true)
+  /* Batch SIMPLE-4, Section 0 (field 29 Nov): off by default on iOS until 3D and Fly each pass 10 opens on a real iPhone; on elsewhere. */
+  it('off by default on iOS, on elsewhere; a choice made on the phone wins', () => {
+    expect(labs3DOn(true, null, false)).toBe(false)
+    expect(labs3DOn(false, null, false)).toBe(true)
+    expect(labs3DOn(true, 'on', false)).toBe(true)
+    expect(labs3DOn(false, 'off', false)).toBe(false)
+    expect(labs3DOn(true, 'off', false)).toBe(false)
+    expect(labs3DOn(true, 'garbage', false)).toBe(false)
+    /* The flag, once the phone has passed: on by default on iOS too, and Off still wins. */
+    expect(labs3DOn(true, null, true)).toBe(true)
+    expect(labs3DOn(true, 'off', true)).toBe(false)
   })
 
   it('every way into 3D on the map asks the switch first', () => {
     /* Each place that turned 3D on now goes through no3D(), which says the Labs note when off. */
     expect(PLAN_SRC).not.toMatch(/if \(!hasWebGL2\(\)\) \{\s*setThreeDNote\('3D needs WebGL 2[^']*'\)\s*return\s*\}/)
-    expect(PLAN_SRC.match(/if \(no3D\(\)\) return/g)?.length).toBeGreaterThanOrEqual(4)
+    expect(PLAN_SRC.match(/if \((!threeD && )?no3D\(/g)?.length).toBeGreaterThanOrEqual(5)
     /* The rail's button, Stand here, Map style's 3D and the drone card's Play and Fly are not offered when off. */
     expect(PLAN_SRC).toContain('onThreeD={labs3D || threeD ? toggleThreeD : undefined}')
     expect(PLAN_SRC).toContain('venue === null || !labs3D')

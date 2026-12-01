@@ -178,6 +178,8 @@ import { useNow } from '../lib/useNow.ts'
 import { getPosition, getTimes } from 'suncalc'
 import { hasWebGL2 } from '../lib/webgl.ts'
 import { LABS_OFF_NOTE, useLabs3D } from '../lib/labs3d.ts'
+import { clearFailed3D, readFailed3D } from '../lib/threeDGuard.ts'
+import { BACK_TO_2D, failedWords, MEMORY_TITLE, TRY_AGAIN } from '../core/threeDGuard.ts'
 import { standAtPosition, standForLineUp, type StandRequest } from '../lib/standRequest.ts'
 import { SkyCard } from './SkyCard.tsx'
 import { CAMS, camKind } from '../data/cams.ts'
@@ -743,11 +745,23 @@ export function PlanMode({
   const [threeD, setThreeD] = useState(false)
   const [stand, setStand] = useState<StandRequest | null>(null)
   const [threeDNote, setThreeDNote] = useState<string | null>(null)
-  /* Batch 3D, Section 0.1: 3D and Fly behind Settings › Labs (on by default everywhere since Batch SIMPLE-1, Section 4); every way in asks here first. */
+  /* Batch 3D, Section 0.1: 3D and Fly behind Settings › Labs (off by default on an iPhone again since Batch SIMPLE-4, Section 0); every way in asks here first. */
   const [labs3D] = useLabs3D()
-  const no3D = (): boolean => {
+  /*
+   * Batch SIMPLE-4, Section 0: 3D or Fly failed for memory on this phone (a
+   * lost context, a refused one, over the budget, or the app reloaded while
+   * it was open; src/core/threeDGuard.ts). Every way in says so instead of
+   * opening, and only Try again, a tap, clears it and goes on.
+   */
+  const [memoryCard, setMemoryCard] = useState<{ message: string; retry: (() => void) | null } | null>(null)
+  const no3D = (retry?: () => void): boolean => {
     if (!labs3D) {
       setThreeDNote(LABS_OFF_NOTE)
+      return true
+    }
+    const failed = readFailed3D()
+    if (failed !== null) {
+      setMemoryCard({ message: `${failedWords(failed)} Nothing opens 3D or Fly again by itself.`, retry: retry ?? null })
       return true
     }
     if (!hasWebGL2()) {
@@ -758,7 +772,7 @@ export function PlanMode({
   }
   const toggleThreeD = useCallback(() => {
     /* Closing is always allowed; opening asks. */
-    if (!threeD && no3D()) return
+    if (!threeD && no3D(() => toggleThreeD())) return
     setThreeDNote(null)
     setThreeD((on) => {
       if (on) setStand(null)
@@ -1297,7 +1311,7 @@ export function PlanMode({
   const [pendingFly, setPendingFly] = useState(false)
   const startFly = (record: boolean) => {
     if (venue === null || pf.pilot === null || scrubbedAt === null) return
-    if (no3D()) return
+    if (no3D(() => startFly(record))) return
     const w = windLevels.find((l) => l.heightMeters === 80)
     const sunset = getTimes(scrubbedAt, venue.lat, venue.lon).sunset
     const nd = ndFor({ minutesBeforeSunset: sunset == null ? Number.NaN : (sunset.getTime() - scrubbedAt.getTime()) / 60_000, sky: 'full-sun', mode: 'default', overWater: false })
@@ -1346,7 +1360,7 @@ export function PlanMode({
   const [recordedClip, setRecordedClip] = useState<Blob | null>(null)
   const playFlight = (record: boolean) => {
     if (venue === null || pf.path.length < 2 || scrubbedAt === null) return
-    if (no3D()) return
+    if (no3D(() => playFlight(record))) return
     setRecordNote(record ? 'Rendering frame by frame for a steady 30 fps…' : null)
     setRenderShare(record ? 0 : null)
     setThreeD(true)
@@ -3175,6 +3189,23 @@ export function PlanMode({
       {headingNote === null ? null : <Toast message={headingNote} onDone={dismissHeadingNote} />}
       {crashNote === null ? null : <Toast message={crashNote} onDone={() => setCrashNote(null)} />}
       {screenFail === null ? null : <ScreenFailCard title={screenFail.title} message={screenFail.message} onBack={() => setScreenFail(null)} />}
+      {memoryCard === null ? null : (
+        <ScreenFailCard
+          title={MEMORY_TITLE}
+          message={memoryCard.message}
+          backLabel={BACK_TO_2D}
+          onBack={() => setMemoryCard(null)}
+          waitLabel={TRY_AGAIN}
+          onWait={() => {
+            /* The user's tap, the only thing that clears the failure (Batch SIMPLE-4, Section 0). */
+            const retry = memoryCard.retry
+            clearFailed3D()
+            setMemoryCard(null)
+            logTouch('3D: Try again after a failure for memory (the user tapped)')
+            retry?.()
+          }}
+        />
+      )}
       {moonHint ? <Toast message="Moon: where it rises and sets today." onDone={() => setMoonHint(false)} /> : null}
       {!placing ? null : (
         <p className="tapnote">{placingHint('position', addsAir ? 'air' : 'ground')}</p>

@@ -42,13 +42,7 @@ export function firstUseful(s: { nearBuilt: boolean; firstRingSettled: number; f
 }
 
 /*
- * A LOST CONTEXT, REBUILT AT MOST TWICE (Batch SIMPLE-1, Section 4). Before,
- * every loss was rebuilt after 3 s with no count: if iOS takes the context
- * back for memory, the rebuild asks for the same memory again, a loop that
- * ends in "A problem repeatedly occurred". The third loss in one open gives
- * up: "3D didn't load · Back to 2D".
+ * A LOST CONTEXT is no longer rebuilt at all (Batch SIMPLE-4, Section 0): it
+ * was rebuilt twice here (MAX_CONTEXT_REBUILDS, e45f4a4), and a phone that
+ * takes the memory back takes it again. The rule is src/core/threeDGuard.ts.
  */
-export const MAX_CONTEXT_REBUILDS = 2
-
-/** What to do on a lost context, given how many have been lost in this open, this one included. */
-export const afterContextLoss = (losses: number): 'rebuild' | 'give-up' => (losses <= MAX_CONTEXT_REBUILDS ? 'rebuild' : 'give-up')

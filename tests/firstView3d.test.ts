@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { afterContextLoss, firstRingCount, firstUseful, MAX_CONTEXT_REBUILDS, NEAR_FIRST_RING, nearTileOrder, tileRing } from '../src/core/firstView3d.ts'
+import { firstRingCount, firstUseful, NEAR_FIRST_RING, nearTileOrder, tileRing } from '../src/core/firstView3d.ts'
 import { labs3DOn } from '../src/core/lite3d.ts'
 
 /*
@@ -190,47 +190,37 @@ describe('closing 3D cancels its tile downloads', () => {
   })
 })
 
-describe('a lost context is rebuilt at most twice, then Back to 2D', () => {
-  it('losses 1 and 2 rebuild; the third gives up', () => {
-    expect(MAX_CONTEXT_REBUILDS).toBe(2)
-    expect(afterContextLoss(1)).toBe('rebuild')
-    expect(afterContextLoss(2)).toBe('rebuild')
-    expect(afterContextLoss(3)).toBe('give-up')
-    expect(afterContextLoss(9)).toBe('give-up')
-  })
-
-  it('Clay3D counts the losses, stops before the rebuild timer, lets the scene go, and offers Back to 2D', () => {
+describe('a lost context is never rebuilt on its own (Batch SIMPLE-4, Section 0; it was twice, e45f4a4)', () => {
+  it('Clay3D lets the scene go on the first loss, keeps the failure, and builds nothing on a restore', () => {
     const clay = strip(readFileSync('src/components/Clay3D.tsx', 'utf8'))
-    const lost = clay.slice(clay.indexOf('lost: () => {'), clay.indexOf('restored: () => {'))
-    expect(lost).toMatch(/losses\.current \+= 1\s*if \(afterContextLoss\(losses\.current\) === 'give-up'\) \{/)
-    const giveUp = lost.slice(lost.indexOf("=== 'give-up'"), lost.indexOf('return'))
-    expect(giveUp).toMatch(/made\?\.destroy\(\)/)
-    expect(giveUp).toMatch(/setTrouble\(\{ kind: 'gave-up' \}\)/)
-    expect(giveUp).not.toMatch(/setBuild|setTimeout/)
-    /* The rebuild timer only after the check. */
-    expect(lost.indexOf('afterContextLoss')).toBeLessThan(lost.indexOf('REBUILD_AFTER_MS'))
-    /* A restore after giving up builds nothing. */
-    expect(clay).toMatch(/restored: \(\) => \{\s*if \(losses\.current > MAX_CONTEXT_REBUILDS\) return/)
-    /* The card: "3D didn't load" and a button that goes back to the 2D map. */
-    const at = clay.indexOf("trouble.kind === 'gave-up' ? (")
+    const lost = clay.slice(clay.indexOf('lost: () => {'), clay.indexOf('restored: () =>'))
+    expect(lost).toMatch(/giveUpForMemory\('context-lost'\)/)
+    expect(lost).not.toMatch(/setBuild|setTimeout/)
+    const restored = clay.slice(clay.indexOf('restored: () =>'), clay.indexOf('overBudget: (bytes, cap) =>'))
+    expect(restored).not.toMatch(/setBuild|setTimeout/)
+    expect(clay).not.toMatch(/REBUILD_AFTER_MS|afterContextLoss|MAX_CONTEXT_REBUILDS/)
+    const giveUp = clay.slice(clay.indexOf('const giveUpForMemory = (why: Failed3DWhy) => {'), clay.indexOf('/* Build the scene once'))
+    expect(giveUp).toMatch(/writeFailed3D\(fly !== null \? 'Fly' : '3D', why\)/)
+    expect(giveUp).toMatch(/scene\.current\?\.destroy\(\)/)
+    expect(giveUp).toMatch(/setTrouble\(\{ kind: 'memory', why \}\)/)
+    /* The card: the batch's words and a button that goes back to the 2D map, for 3D and Fly alike. */
+    const at = clay.indexOf("trouble.kind === 'memory' ? (")
     const card = clay.slice(at, clay.indexOf('<ClayError message={trouble.message}', at))
-    expect(card).toMatch(/3D didn&rsquo;t load/)
-    expect(card).toMatch(/onClick=\{onBack2D\}>\s*Back to 2D/)
-    /* Fly gives up through its own no-graphics card, with Back. */
-    expect(clay).toMatch(/lost: trouble\?\.kind === 'lost' \|\| trouble\?\.kind === 'gave-up'/)
+    expect(card).toMatch(/\{MEMORY_TITLE\}/)
+    expect(card).toMatch(/onClick=\{onBack2D\}>\s*\{BACK_TO_2D\}/)
     const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
     expect(plan).toMatch(/onBack2D=\{\(\) => \{[\s\S]{0,400}setThreeD\(false\)/)
   })
 })
 
-describe('Labs on by default, and a failure lands on the 2D map', () => {
-  it('3D and Fly on by default everywhere, iOS included; the Labs switch still turns them off', () => {
-    expect(labs3DOn(true, null)).toBe(true)
-    expect(labs3DOn(false, null)).toBe(true)
-    expect(labs3DOn(true, 'off')).toBe(false)
-    expect(labs3DOn(false, 'off')).toBe(false)
-    expect(labs3DOn(true, 'on')).toBe(true)
-    expect(labs3DOn(true, 'garbage')).toBe(true)
+describe('Labs off by default on iOS, and a failure lands on the 2D map', () => {
+  it('off on iOS and on elsewhere by default; the Labs switch wins either way', () => {
+    expect(labs3DOn(true, null, false)).toBe(false)
+    expect(labs3DOn(false, null, false)).toBe(true)
+    expect(labs3DOn(true, 'off', false)).toBe(false)
+    expect(labs3DOn(false, 'off', false)).toBe(false)
+    expect(labs3DOn(true, 'on', false)).toBe(true)
+    expect(labs3DOn(true, 'garbage', false)).toBe(false)
     expect(readFileSync('src/components/SettingsPage.tsx', 'utf8')).toMatch(/<Toggle on=\{labs3D\} label="3D and Fly \(testing\)" onChange=\{setLabs3D\} \/>/)
   })
 
@@ -243,8 +233,8 @@ describe('Labs on by default, and a failure lands on the 2D map', () => {
     expect(plan).not.toMatch(/(sessionStorage|localStorage)\.getItem\([^)]*(3[dD]|[Ff]ly|screenOpen)/)
     const app = strip(readFileSync('src/App.tsx', 'utf8'))
     expect(app).toMatch(/kind: 'sky',\s*tick: 0,/)
-    /* The marker only names the screen for the "didn't load" card over the map. */
-    expect(app).toMatch(/<ScreenFailCard title=\{`\$\{died\} didn't load`\} message="The phone reloaded the app while it was open, most likely out of memory\. Back on the map\." onBack=\{\(\) => setDied\(null\)\} \/>/)
+    /* The marker names the screen for the memory card over the map (Batch SIMPLE-4, Section 0). */
+    expect(app).toMatch(/<ScreenFailCard title=\{MEMORY_TITLE\} message=\{`\$\{failedWords\(\{ where: died, why: 'reloaded' \}\)\}[^`]*`\} backLabel=\{BACK_TO_2D\} onBack=\{\(\) => setDied\(null\)\} \/>/)
 
     /* And the marker: read once at start-up, then gone, so a second reload is a plain start. */
     const store = () => {
