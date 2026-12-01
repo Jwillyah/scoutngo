@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { NWS_STALE_MS, stationSky } from '../src/lib/skyFireData.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { forgetStationReports, NWS_STALE_MS, stationSky } from '../src/lib/skyFireData.ts'
 
 /*
  * WEATHER.GOV RUNS BEHIND FOR KNTU (Batch CORE, Section 0.1). At 14:47Z on
@@ -20,6 +20,8 @@ const fake = (nwsRaw: string | null, nwsAt: string, metar: string | null) => {
 }
 
 describe('a station report weather.gov holds back', () => {
+  /* Each case is a fresh phone: no report kept from the one before (Batch SIMPLE-4, 3.2: the newest report is kept). */
+  beforeEach(() => forgetStationReports())
   it('older than 75 minutes: the METAR source is asked, and its newer report kept', async () => {
     const { f, asked } = fake('KNTU 161256Z 03008KT 10SM SCT037 08/02 A3043', '2026-11-16T12:56:00+00:00', 'METAR KNTU 161356Z 03010KT 10SM FEW028 BKN035 09/02 A3046')
     const st = await stationSky('KNTU', f, now)

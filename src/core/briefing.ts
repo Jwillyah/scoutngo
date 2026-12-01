@@ -38,6 +38,7 @@ import { underLitWindow } from './underLight.ts'
 import { LAYER_WORD } from './skyColour.ts'
 import { rangeSizeWords } from './surfReads.ts'
 import { rangeEnds } from './surfRange.ts'
+import { staleFastDeck, type LevelWind, type StaleFastDeck } from './deckMotion.ts'
 import type { SurfShape } from './surf.ts'
 import { curveFromExtremes, levelAt, type TideExtreme } from './tide.ts'
 
@@ -101,6 +102,8 @@ export interface CallObs {
   gap?: GapRead | null
   /** The nearest station's report and its time (Batch CORE, Section 1.2: a scattered deck counts too). */
   sky?: { sky: MetarSky; at: Date } | null
+  /** The wind by height over you at an instant (src/lib/skyObsData.ts profile): how fast a reported deck moves on (src/core/deckMotion.ts). Null: not known, no speed assumed. */
+  winds?: ((at: Date) => readonly LevelWind[] | null) | null
 }
 
 /*
@@ -120,7 +123,7 @@ export const OBSERVED_FRESH_MS = 75 * 60_000
 export const GAP_OPEN_SHARE = 0.3
 const OBSERVED_TOP_FT = 20_000
 
-export function observedDeck(obs: CallObs | null, sat: SatRead | null, event: Date, now: Date): { amount: 'SCT' | 'BKN' | 'OVC'; baseFt: number; station: string; line: string } | null {
+export function observedDeck(obs: CallObs | null, sat: SatRead | null, event: Date, now: Date, kind: Kind = 'sunset'): { amount: 'SCT' | 'BKN' | 'OVC'; baseFt: number; station: string; line: string } | null {
   const lead = event.getTime() - now.getTime()
   if (lead > OBSERVED_WITHIN_MS || lead < -20 * 60_000) return null
   const st = obs?.sky ?? null
@@ -132,7 +135,24 @@ export function observedDeck(obs: CallObs | null, sat: SatRead | null, event: Da
     .sort((a, b) => rank[b.amount] - rank[a.amount] || a.baseFt - b.baseFt)[0]
   if (deck === undefined) return null
   const word = deck.amount === 'SCT' ? 'scattered cloud' : deck.amount === 'BKN' ? 'a broken deck' : 'an overcast deck'
-  return { amount: deck.amount, baseFt: deck.baseFt, station: st.sky.station, line: `${st.sky.station} reports ${word} at ${deck.baseFt.toLocaleString('en-US')} ft over you, and the satellite sees the way to the sun ${Math.round(sat.farCold * 100)}% cold` }
+  const line = `${st.sky.station} reports ${word} at ${deck.baseFt.toLocaleString('en-US')} ft over you, and the satellite sees the way to the sun ${Math.round(sat.farCold * 100)}% cold`
+  /*
+   * Batch SIMPLE-4, 3.2: an old report under fast cloud is where the deck was.
+   * Unless the satellite carried to the event still has it over you, it is
+   * no more than scattered cloud for the call (src/core/deckMotion.ts).
+   */
+  const moved = deck.amount === 'SCT' ? null : staleFastDeck({ station: st.sky.station, at: st.at, baseFt: deck.baseFt }, obs?.winds ?? null, sat, kind, event, now)
+  if (moved !== null && moved.gone) return { amount: 'SCT', baseFt: deck.baseFt, station: st.sky.station, line: `${line}; but ${moved.line}` }
+  return { amount: deck.amount, baseFt: deck.baseFt, station: st.sky.station, line }
+}
+
+/** The station's report, old and under fast cloud, with nothing to say its deck is still over you at the event (src/core/deckMotion.ts); null otherwise. */
+function reportMovedOn(obs: CallObs | null, sat: SatRead | null, kind: Kind, event: Date, now: Date): StaleFastDeck | null {
+  const st = obs?.sky ?? null
+  if (st === null) return null
+  const base = st.sky.groups.filter((g) => g.amount === 'BKN' || g.amount === 'OVC' || g.amount === 'SCT').sort((a, b) => a.baseFt - b.baseFt)[0]?.baseFt ?? null
+  const moved = staleFastDeck({ station: st.sky.station, at: st.at, baseFt: base }, obs?.winds ?? null, sat, kind, event, now)
+  return moved !== null && moved.gone ? moved : null
 }
 
 const venueOf = (o: CallObs | null) => o?.venue ?? { lat: 0, lon: 0 }
@@ -155,14 +175,17 @@ export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: D
   const truth = obs?.truth ?? null
   const w0 = v === null ? null : lookWindow(v)
   const timing0 = { colorFrom: w0?.from ?? null, colorTo: w0?.to ?? null, setUp: w0 === null ? null : new Date(w0.from.getTime() - SET_UP_BEFORE_MS), agree: v?.agree ?? 0, of: v?.of ?? 0 }
-  if (near && truth?.measured === true && gap?.state === 'open') {
+  /* Batch SIMPLE-4, 3.2: the same old report under fast cloud does not make the stations' Go (src/core/deckMotion.ts). */
+  const movedOn = reportMovedOn(obs, sat, kind, event, now)
+  const truthStale = movedOn !== null && truth?.station != null && truth.station === obs?.sky?.sky.station
+  if (near && truth?.measured === true && gap?.state === 'open' && !truthStale) {
     /* Section 3: lit from underneath through the gap, so earlier than the colour clock's glow. */
     const u = truth.baseFt === null ? null : underLitWindow(kind, event, truth.baseFt * 0.3048, gap.slotEdgeKm, (t) => getPosition(t, venueOf(obs).lat, venueOf(obs).lon).altitude)
     const timing = u === null ? timing0 : { ...timing0, colorFrom: u.from, colorTo: u.to, peak: u.peak, setUp: new Date(u.from.getTime() - SET_UP_BEFORE_MS) }
     return { ...base, ...timing, by: truth.station, confirmed: true, call: 'Go', why: `Stations see a ${truth.short} over you and the gap toward the sun open.` }
   }
   /* Batch CORE, Section 1.2: an observed deck over you and the way to the sun open beat the models inside T-90. */
-  const seen = gap?.state === 'shut' ? null : observedDeck(obs, sat, event, now)
+  const seen = gap?.state === 'shut' ? null : observedDeck(obs, sat, event, now, kind)
   if (seen !== null) {
     const sunDeg = getPosition(event, venueOf(obs).lat, venueOf(obs).lon).azimuth
     const look = compassPoint(sunDeg)
@@ -203,6 +226,8 @@ export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: D
   /* A high or mid canvas the satellite does not see over you is not confirmed. */
   const satAgrees = sat === null || w?.layer === 'low' || sat.canvas
   const confirmed = near && w !== null && gapHolds && satAgrees
+  /* Batch SIMPLE-4, 3.2: "nothing under the light" from a report the cloud has moved on from is not a confirmation. */
+  if (v.word === 'likely' && confirmed && movedOn !== null && v.station?.station === obs?.sky?.sky.station) return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Not confirmed: ${movedOn.line}.` }
   if (v.word === 'likely' && confirmed) return { ...base, ...timing, by: v.station?.station ?? null, confirmed, call: 'Go', why: `${lit ?? 'The models see a lit layer'}; ${v.station?.station ?? 'the station'} shows nothing under the light${sat !== null && sat.canvas ? '; the satellite sees the high cloud' : ''}.` }
   if (v.word === 'likely' && !satAgrees) return { ...base, ...timing, call: 'Maybe', why: `Likely by the models, but ${sat?.line.replace(/^The /, 'the ') ?? ''}.` }
   if (v.word === 'likely') return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Final call within the hour, from the stations.` }

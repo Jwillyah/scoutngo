@@ -18,6 +18,7 @@ import { decodePng } from './png.ts'
 import { deckTruth, MODEL_MOIST_PCT, moistLayers, parsePirepSky, PIREP_HOURS, rhFromDew, SOUNDING_HOURS, SOUNDING_KM, stationDeck, topFromTemperature, type DeckTruth, type Level } from '../core/layerTruth.ts'
 import { parseMetarSky, type MetarSky } from '../core/metar.ts'
 import type { SatRead } from '../core/goesNowcast.ts'
+import type { LevelWind } from '../core/deckMotion.ts'
 import type { Layer } from '../core/skyColour.ts'
 import { roundCoord } from '../core/skyFire.ts'
 import { RAOB_SITES, type RaobSite } from '../data/raobSites.ts'
@@ -26,6 +27,8 @@ import { nearestHour } from './skyFireData.ts'
 import { FORECAST_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
 
 export const PRESSURE_LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200] as const
+/* The wind at these levels: 500 hPa (high cloud), 700 (a mid deck) and, Batch SIMPLE-4 3.2, 850 (a low deck's, about 5,000 ft). */
+export const WIND_LEVELS = [850, 700, 500] as const
 
 /* ------------------------------------------------------------ the profile */
 
@@ -34,7 +37,7 @@ export function profileUrl(venue: LatLon, date: string): string {
   const params = new URLSearchParams({
     latitude: roundCoord(venue.lat).toFixed(2),
     longitude: roundCoord(venue.lon).toFixed(2),
-    hourly: [...vars, 'temperature_2m', 'wind_speed_500hPa', 'wind_direction_500hPa', 'wind_speed_700hPa', 'wind_direction_700hPa'].join(','),
+    hourly: [...vars, 'temperature_2m', ...WIND_LEVELS.flatMap((p) => [`wind_speed_${p}hPa`, `wind_direction_${p}hPa`])].join(','),
     wind_speed_unit: 'ms',
     start_date: date,
     end_date: date,
@@ -49,6 +52,8 @@ export interface Profile {
   /** The wind at 500 hPa (high cloud) and 700 hPa (a mid deck), m/s and the way it blows FROM. */
   wind500: { mps: number; fromDeg: number } | null
   wind700: { mps: number; fromDeg: number } | null
+  /** Batch SIMPLE-4, 3.2: the wind at each of WIND_LEVELS with that level's height, every hour of the day, for how fast a reported deck moves (src/core/deckMotion.ts). */
+  windsByHour: { at: number; winds: LevelWind[] }[]
 }
 
 /** One hour of Open-Meteo's pressure levels as a profile. Null without the hour. */
@@ -74,7 +79,20 @@ export function parseProfile(payload: unknown, at: Date): Profile | null {
     const fromDeg = v(`wind_direction_${p}hPa`)
     return mps === null || fromDeg === null ? null : { mps, fromDeg }
   }
-  return levels.length < 4 ? null : { levels, airC: v('temperature_2m'), wind500: wind(500), wind700: wind(700) }
+  const num = (k: string, j: number): number | null => {
+    const x = (h?.[k] as unknown[] | undefined)?.[j]
+    return typeof x === 'number' && Number.isFinite(x) ? x : null
+  }
+  const windsByHour = (times as string[]).map((t, j) => ({
+    at: Date.parse(`${t}:00Z`),
+    winds: WIND_LEVELS.flatMap((p): LevelWind[] => {
+      const mps = num(`wind_speed_${p}hPa`, j)
+      const fromDeg = num(`wind_direction_${p}hPa`, j)
+      const heightM = num(`geopotential_height_${p}hPa`, j)
+      return mps === null || fromDeg === null || heightM === null ? [] : [{ heightM, mps, fromDeg }]
+    }),
+  }))
+  return levels.length < 4 ? null : { levels, airC: v('temperature_2m'), wind500: wind(500), wind700: wind(700), windsByHour }
 }
 
 export async function fetchProfile(venue: LatLon, at: Date, fetchImpl: typeof fetch = fetch): Promise<Profile | null> {

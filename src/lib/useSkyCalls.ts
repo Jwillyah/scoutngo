@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import { skyCalls, type SkyCalls } from '../core/skyCall.ts'
+import { holdSkyCalls, type HeldCall } from '../core/skyCallHold.ts'
 import { formatClock } from '../core/timezone.ts'
 import { hourlyAt } from './tideSheetData.ts'
 import type { Briefing } from './useBriefing.ts'
@@ -21,6 +22,9 @@ import { useFogRain } from './useFogRain.ts'
  * beach call dropped for sea fog is dropped on every screen that reads this,
  * the home tile and the Go alert as much as the Sky page.
  */
+/** Every screen's held words, per spot and event (src/core/skyCallHold.ts). */
+const HELD = new Map<string, HeldCall>()
+
 export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, timeZone: string): SkyCalls {
   const minute = Math.floor(now.getTime() / 60_000)
   const online = useOnline()
@@ -35,7 +39,9 @@ export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, ti
     const aloft = wx === null ? null : hourlyAt(wx, 'wind_speed_500hPa', at)
     const aloftFrom = wx === null ? null : hourlyAt(wx, 'wind_direction_500hPa', at)
     const motion = aloft === null || aloftFrom === null ? null : { fromDeg: aloftFrom, mps: aloft }
-    return skyCalls(brief.days, at, venue, station === null || stationAt === null ? null : { sky: station.sky, at: new Date(stationAt) }, cover, motion, (d) => formatClock(d, timeZone), fogAt)
+    const calls = skyCalls(brief.days, at, venue, station === null || stationAt === null ? null : { sky: station.sky, at: new Date(stationAt) }, cover, motion, (d) => formatClock(d, timeZone), fogAt)
+    /* Batch SIMPLE-4, 3.2: the word holds until a new one has stood SKY_CALL_HOLD_MS (src/core/skyCallHold.ts); one store, so every screen holds the same word. */
+    return holdSkyCalls(calls, HELD, `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`, at.getTime())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brief, venue?.lat, venue?.lon, minute, station, stationAt, timeZone, fogAt])
 }

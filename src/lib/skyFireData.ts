@@ -236,7 +236,40 @@ export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch =
  */
 export const NWS_STALE_MS = 75 * 60_000
 
+/*
+ * NEVER AN OLDER REPORT THAN ONE ALREADY SHOWN (Batch SIMPLE-4, 3.2). Two
+ * sources answer here: weather.gov's while it is under NWS_STALE_MS old, else
+ * the newer of it and aviationweather.gov's. Asked every ten minutes before
+ * an event, they can hand back, in turn, 2:56 PM (weather.gov, 74 min
+ * old), 4:12 PM (weather.gov now 84 min old, so the METAR source) and 3:56
+ * PM (weather.gov caught up to its next report): the report goes back in
+ * time. With KNTU's reports of 30 Nov, the sunset call made at 4:18 PM
+ * from the 4:12 PM report (BKN050) is Likely, from the 3:56 PM one (SCT060
+ * BKN220) Possible (tests/skyFastDeck.test.ts).
+ * The newest report each station has
+ * given in the last NEWEST_KEPT_MS is kept, and an older answer never
+ * replaces it.
+ */
+export const NEWEST_KEPT_MS = 3 * 3_600_000
+const newest = new Map<string, StationSky>()
+/** For tests: forget the reports kept. */
+export function forgetStationReports(): void {
+  newest.clear()
+}
+const timeOf = (s: StationSky | null) => (s === null || s.at === '' ? NaN : Date.parse(s.at))
+
 export async function stationSky(id: string, fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<StationSky | null> {
+  const got = await stationSkyAsked(id, fetchImpl, now)
+  const kept = newest.get(id) ?? null
+  const keptAt = timeOf(kept)
+  const keptLive = kept !== null && Number.isFinite(keptAt) && now.getTime() - keptAt <= NEWEST_KEPT_MS && keptAt <= now.getTime() + 10 * 60_000
+  const gotAt = timeOf(got)
+  if (keptLive && (got === null || !Number.isFinite(gotAt) || gotAt < keptAt)) return kept
+  if (got !== null && Number.isFinite(gotAt)) newest.set(id, got)
+  return got
+}
+
+async function stationSkyAsked(id: string, fetchImpl: typeof fetch, now: Date): Promise<StationSky | null> {
   let nws: StationSky | null = null
   try {
     const r = await fetchImpl(`${NWS}/stations/${id}/observations/latest`, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
