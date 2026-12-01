@@ -132,8 +132,8 @@ export function markNearMeSeen(now: number = Date.now()): void {
 export function placesNear(you: { at: LatLon; name: string }, spots: readonly { name: string; at: LatLon }[]): NearPlace[] {
   const all = [{ ...you, m: 0 }, ...spots.map((s) => ({ ...s, m: distanceMeters(you.at, s.at) }))]
   /* A spot within 1 km of you is where you are: one place, its own name. */
-  const merged = all.filter((p, i) => i === 0 || p.m > 1000)
-  const named = merged.map((p, i) => (i === 0 ? { ...p, name: all.find((s, j) => j > 0 && s.m <= 1000)?.name ?? p.name } : p))
+  const merged = all.filter((p, i) => i === 0 || p.m > SAME_PLACE_M)
+  const named = merged.map((p, i) => (i === 0 ? { ...p, name: all.find((s, j) => j > 0 && s.m <= SAME_PLACE_M)?.name ?? p.name } : p))
   return named.filter((p) => p.m <= NEAR_M).sort((a, b) => a.m - b.m).slice(0, NEAR_PLACES)
 }
 
@@ -189,9 +189,20 @@ export function nearStill(items: readonly NearItem[] | null, now: number): NearI
   return left.length === 0 ? null : left
 }
 
-/** Batch 3D, Section 3.4: the items about the place on screen (within BANNER_MI of the map's middle, src/core/awayWords.ts aboutHere) whose event has not ended; null when none is left. */
-export function nearHere(items: readonly NearItem[] | null, now: number, centre: LatLon | null): NearItem[] | null {
-  const left = (items ?? []).filter((i) => aboutHere(i.place.at, centre, i.until, now))
+/*
+ * THE BANNER FOLLOWS THE SPOT (Batch SIMPLE-4, Section 5.9). The map opened
+ * from Sky, the spot where the phone was (Pembroke), and the card said "God
+ * rays · Sandbridge Beach": 3D Section 3.4 (7d8c188) let an item show when its
+ * place was within BANNER_MI (25 mi) of the map's middle, and Sandbridge is
+ * about 12 mi from Pembroke. A banner over the map now speaks only of the
+ * current spot: its place within SAME_PLACE_M of it (the same 1 km at which
+ * placesNear calls a saved spot "where you are").
+ */
+export const SAME_PLACE_M = 1000
+
+/** The items about the current spot (`spot`, the venue) whose event has not ended; null when none is left or there is no spot. */
+export function nearHere(items: readonly NearItem[] | null, now: number, spot: LatLon | null): NearItem[] | null {
+  const left = (items ?? []).filter((i) => aboutHere(i.place.at, spot, i.until, now) && spot !== null && distanceMeters(i.place.at, spot) <= SAME_PLACE_M)
   return left.length === 0 ? null : left
 }
 
@@ -216,4 +227,14 @@ export function mapBanner(o: { layerUp: boolean; hardStatus: boolean; softStatus
   if (o.hardStatus) return 'status'
   if (o.near) return 'near'
   return o.softStatus ? 'status' : 'none'
+}
+
+/*
+ * ONLY OVER THE MAP (Batch SIMPLE-4, Section 5.9). The card is App's and
+ * position: fixed, and it was up whenever the planner was the mode: with the
+ * home or the Sky page drawn over a mounted map, it floated over that page's
+ * own buttons. It shows only when the map is what is on screen.
+ */
+export function nearOnMap(o: { plan: boolean; pageOver: boolean }): boolean {
+  return o.plan && !o.pageOver
 }

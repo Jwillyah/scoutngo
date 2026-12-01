@@ -77,3 +77,12 @@ The batch is docs/batches/batch-simple4.md. Causes are in docs/batches/simple4-c
 - **S3's gate refused (strike 1):** one number found no sky call on home or Sky at any spot or clock, and taps' "tonight's color" never answered. Only the sky part touches that path.
   - S3 is split: moon + moment + 400 ft gate now as one commit.
   - The sky call goes back to its agent and moves to the end of the queue. With the time left it may not land, and if it doesn't it stays uncommitted and is written up.
+
+## 02:50 — S3 parts and S5 in; the sky call gating; the last two pieces share one gate
+
+- **In and pushed:**
+  - 5dd2a06, S3 moon + moment + 400 ft, 02:08, first gate;
+  - 37b21f0, S5 sky taps, cams, labels and week rows, 02:47.
+- **S5's first gate (strike 1)** failed on tap in's new Week check. The rows were right ("Fri · 2–3 ft · Fair · 6 kt cross-offshore"…), but the audit read `textContent`, which runs the day into the size ("Fri2–3 ft"). It now joins the row's leaf texts; tap in passed alone, then the full gate passed.
+- **The sky call** (hold fix in) is gating now.
+- **The last two pieces, S4 leftovers and S3.5/S5.9, share one gate as two commits.** S4 leftovers goes on with `--no-verify`, and S3.5/S5.9's full hook gates the tree that holds both, as the FAA bake did. That saves ~18 min before the 04:35 stop. If the gate refuses, neither is committed.

@@ -19,6 +19,7 @@ import { PLATFORM_FILTERS, type PlatformFilter } from '../core/platformFilter.ts
 import { clampRadius } from '../core/radius.ts'
 import type { ShootKind } from '../core/shootWindow.ts'
 import type { VenueName } from '../core/venueName.ts'
+import { isLiveClaim } from '../core/locatedSpot.ts'
 
 export const LAST_SETUP_KEY = 'scoutngo.lastSetup.v1'
 
@@ -43,7 +44,8 @@ export function reviveLastSetup(raw: unknown): LastSetup | null {
   if (typeof lat !== 'number' || typeof lon !== 'number') return null
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null
   const name =
-    isObj(raw.name) && typeof raw.name.key === 'string' && typeof raw.name.name === 'string' && raw.name.name.trim() !== ''
+    /* Batch SIMPLE-4, 3.5: "Near you" is a claim about where the phone is now, not a name for this coordinate: not revived (src/core/locatedSpot.ts). */
+    isObj(raw.name) && typeof raw.name.key === 'string' && typeof raw.name.name === 'string' && raw.name.name.trim() !== '' && !isLiveClaim(raw.name.name)
       ? { key: raw.name.key, name: raw.name.name }
       : null
   const shootKind = KINDS.includes(raw.shootKind as ShootKind) ? (raw.shootKind as ShootKind) : null

@@ -9,6 +9,9 @@ import { locateOnce, locateWords } from '../lib/locateOnce.ts'
 import { geocodeAsk, PICKER_KNOWN as KNOWN, PICKER_SPOTS as OWN, type GeoAnswer } from '../lib/spotSearchData.ts'
 import { Chip } from './ui.tsx'
 import { distanceWords } from '../core/cloudLayerName.ts'
+import { judgeFix, locatedName } from '../core/locatedSpot.ts'
+import { bundledPlaceName } from '../core/nearestPlace.ts'
+import { bundledPlaces } from '../lib/useBundledPlaceName.ts'
 
 /*
  * WHERE DO YOU SHOOT? (Batch I, Section 1; board "BATCH I · first run").
@@ -66,7 +69,8 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   }, [onClose])
   /* The geocoders' answer, kept with the words it answers: an answer to older words is not shown (E7). */
   const [online, setOnline] = useState<{ text: string; result: GeoAnswer | 'searching' } | null>(null)
-  const [centre, setCentre] = useState<{ at: LatLon; label: string } | null>(around === null ? null : { at: around, label: 'here' })
+  /* `name`: what a located spot is called once picked (Batch SIMPLE-4, 3.5: never "Near you", src/core/locatedSpot.ts). */
+  const [centre, setCentre] = useState<{ at: LatLon; label: string; name?: string } | null>(around === null ? null : { at: around, label: 'here' })
   const [locating, setLocating] = useState<string | null>(null)
   const [chip, setChip] = useState<'all' | Group>('all')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -106,8 +110,19 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
       setLocating(locateWords(r))
       return
     }
+    /* Batch SIMPLE-4, 3.5: a fix the phone itself says is miles out is not a spot (src/core/locatedSpot.ts). */
+    const fix = judgeFix(r.accuracyMeters)
+    if (!fix.ok) {
+      setLocating(fix.words)
+      return
+    }
+    const at = roundToKm(r.at)
+    /* Named for the place it is, from what ships with the app; nothing is asked. */
+    const named = await bundledPlaces()
+      .then(({ spots, towns }) => bundledPlaceName(at, spots, towns))
+      .catch(() => null)
     setLocating(null)
-    setCentre({ at: roundToKm(r.at), label: 'your location' })
+    setCentre({ at, label: 'your location', name: locatedName(at, named) })
   }
 
   const near = centre === null ? [] : nearSpots(centre.at, KNOWN)
@@ -206,9 +221,9 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
             ))}
             {centre.label === 'here' ? null : (
               <li>
-                <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.label === 'your location' ? 'Near you' : centre.label)}>
+                <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.name ?? centre.label)}>
                   <span className="spick__name">{centre.label === 'your location' ? 'Right here' : centre.label}</span>
-                  <span className="spick__sub">{near.length === 0 ? 'no known spots within 25 mi' : 'the place itself'}</span>
+                  <span className="spick__sub">{[centre.name, near.length === 0 ? 'no known spots within 25 mi' : 'the place itself'].filter((x) => x !== undefined).join(' · ')}</span>
                 </button>
               </li>
             )}

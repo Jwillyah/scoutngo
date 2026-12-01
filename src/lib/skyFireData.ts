@@ -12,7 +12,7 @@
 import { OPPOSITE_SAMPLES } from '../core/afterglow.ts'
 import { FIRE_MODELS, oppositePoints, PATH_KM, pathPoints, roundCoord, type FireModel, type Layers, type ModelPath } from '../core/skyFire.ts'
 import { metarTime, parseMetarSky, type MetarSky } from '../core/metar.ts'
-import type { LatLon } from '../core/geo.ts'
+import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { inScrubDays, scrubDays } from '../core/layerTimeline.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { FORECAST_MAX_AGE_MS, SLOW_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
@@ -203,6 +203,38 @@ export interface StationSky {
 
 export type StationVia = 'weather.gov' | 'aviationweather.gov'
 
+/*
+ * NO STATION FROM SOMEWHERE ELSE (Batch SIMPLE-4, Section 3.5). weather.gov's
+ * list for a grid point is the office's stations in its own order, not
+ * nearest-first (live, 30 Nov, 36.84,-76.14: KNTU 10 km listed before KORF
+ * 8 km), and the app took the first ones however far. A station further than
+ * STATION_SKY_KM from the spot is not its station: the screen says "no
+ * station report" rather than another town's sky.
+ */
+export const STATION_SKY_KM = 50
+
+interface StationFeature {
+  properties?: { stationIdentifier?: string }
+  geometry?: { coordinates?: unknown }
+}
+
+/** The list's ids in its order, only those within STATION_SKY_KM; where the answer has no point for one, the bundled list's (src/data/asosStations.ts); unknown is left out. */
+async function stationsWithin(venue: LatLon, rows: readonly StationFeature[]): Promise<string[]> {
+  let bundled: Map<string, LatLon> | null = null
+  const out: string[] = []
+  for (const f of rows) {
+    const id = f.properties?.stationIdentifier as string
+    const c = f.geometry?.coordinates
+    let at: LatLon | null = Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number' ? { lat: c[1], lon: c[0] } : null
+    if (at === null) {
+      bundled ??= new Map((await import('../data/asosStations.ts')).ASOS_STATIONS.map(([sid, , lat, lon]) => [sid, { lat, lon }] as const))
+      at = bundled.get(id) ?? null
+    }
+    if (at !== null && distanceMeters(venue, at) <= STATION_SKY_KM * 1000) out.push(id)
+  }
+  return out
+}
+
 /** The nearest stations' latest skies, nearest first: weather.gov's METAR text, else /api/metar's. */
 export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch = fetch, count = 2, now: Date = new Date()): Promise<StationSky[]> {
   try {
@@ -212,10 +244,8 @@ export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch =
     if (typeof stationsUrl !== 'string' || !stationsUrl.startsWith(`${NWS}/`)) return []
     const list = await fetchImpl(stationsUrl, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (!list.ok) return []
-    const ids = (((await list.json()) as { features?: { properties?: { stationIdentifier?: string } }[] }).features ?? [])
-      .map((f) => f.properties?.stationIdentifier)
-      .filter((id): id is string => typeof id === 'string' && /^[A-Z0-9]{4}$/.test(id))
-      .slice(0, count)
+    const rows = (((await list.json()) as { features?: StationFeature[] }).features ?? []).filter((f) => typeof f.properties?.stationIdentifier === 'string' && /^[A-Z0-9]{4}$/.test(f.properties.stationIdentifier))
+    const ids = (await stationsWithin(venue, rows)).slice(0, count)
     const out: StationSky[] = []
     for (const id of ids) {
       const sky = await stationSky(id, fetchImpl, now)
