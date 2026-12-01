@@ -1,4 +1,5 @@
 import type { LatLon } from '../core/geo.ts'
+import { dayWord, moonPass } from '../core/moonPass.ts'
 import { localDate, moonTimesOnLocalDay } from '../core/moonTimes.ts'
 import { nextPhase } from '../core/moonPhases.ts'
 import { windSide } from '../core/coastFacing.ts'
@@ -73,13 +74,11 @@ export interface FishInput {
 const clock = (at: Date | null, timeZone: string) => (at === null ? '—' : formatShortClock(at, timeZone))
 const word = (e: TideExtreme) => (e.kind === 'high' ? 'High' : 'Low')
 
-/** The moon's line for the hero and its row: the next of today's rise and set, else what happened. */
+/** The moon's line for the hero and its row: the one moon (src/core/moonPass.ts), up -> when it sets, down -> when it rises. */
 export function moonLine(now: Date, venue: LatLon, timeZone: string): { rise: Date | null; set: Date | null; next: string } {
-  const m = moonTimesOnLocalDay(now, venue.lat, venue.lon, timeZone)
-  const later = [m.rise === null ? null : { at: m.rise, w: 'rises' }, m.set === null ? null : { at: m.set, w: 'sets' }]
-    .filter((x): x is { at: Date; w: string } => x !== null && x.at.getTime() > now.getTime())
-    .sort((a, b) => a.at.getTime() - b.at.getTime())[0]
-  const next = later !== undefined ? `${later.w} ${formatShortClock(later.at, timeZone)}` : m.rise === null && m.set === null ? 'no rise or set today' : m.rise !== null ? `rose ${formatShortClock(m.rise, timeZone)}` : `set ${formatShortClock(m.set as Date, timeZone)}`
+  const m = moonPass(now, venue.lat, venue.lon, timeZone)
+  const when = (d: Date) => `${formatShortClock(d, timeZone)}${dayWord(d, now, timeZone)}`
+  const next = m.up ? (m.set === null ? 'up now' : `sets ${when(m.set)}`) : m.rise === null ? 'no rise in reach' : `rises ${when(m.rise)}`
   return { rise: m.rise, set: m.set, next }
 }
 
@@ -113,7 +112,7 @@ export function fishModel(i: FishInput): FishModel {
   return {
     eyebrow: next === null ? 'MOON' : 'NEXT TIDE TURN',
     value: next === null ? `${moonLitPercent(now)}% lit` : `${word(next)} ${formatShortClock(next.at, timeZone)}`,
-    sub: `Moonrise ${clock(moon.rise, timeZone)} · moonset ${clock(moon.set, timeZone)}`,
+    sub: `Moonrise ${clock(moon.rise, timeZone)}${moon.rise === null ? '' : dayWord(moon.rise, now, timeZone)} · moonset ${clock(moon.set, timeZone)}${moon.set === null ? '' : dayWord(moon.set, now, timeZone)}`,
     window: { from, to },
     marks,
     best: null,

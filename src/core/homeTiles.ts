@@ -41,7 +41,7 @@ export function tileOrder(p: Persona | null): TileKind[] {
 
 /* ------------------------------------------------------------ moments */
 
-export type MomentKind = 'sky' | 'glassy' | 'fish' | 'swell' | 'moonrise' | 'rain' | 'fog'
+export type MomentKind = 'warning' | 'sky' | 'glassy' | 'fish' | 'swell' | 'moonrise' | 'rain' | 'fog'
 
 /** Which page the gold card opens. */
 /** 'sky-night': the Sky page opened on its Night tab (the moonrise moment, Batch SIMPLE-2). */
@@ -75,6 +75,8 @@ export const MOMENT_AHEAD_MS: Record<MomentKind, number> = {
   rain: 3_600_000,
   /* Batch SIMPLE-3, Section 1.2: fog now, or a likely window starting within 3 h. */
   fog: 3 * 3_600_000,
+  /* Batch SIMPLE-4, 3.6: an NWS warning counts while it is in force, never ahead. */
+  warning: 0,
 }
 
 /** Which moment wins, per persona; the first that exists is the card. */
@@ -96,6 +98,9 @@ export function pickMoment(found: readonly (Moment | null)[], persona: Persona |
   const rank = MOMENT_RANK[persona ?? 'surf']
   /* Batch SIMPLE-3, Section 0.6: a card whose window has ended is gone, whatever kept it. */
   const have = found.filter((m): m is Moment => m !== null && (now === null || m.until === undefined || m.until.getTime() > now.getTime()))
+  /* Batch SIMPLE-4, 3.6: an NWS warning beats everything, the Supermoon included. Then the persona's order. */
+  const warning = have.filter((m) => m.kind === 'warning').sort((a, b) => a.at.getTime() - b.at.getTime())[0]
+  if (warning !== undefined) return warning
   const always = have.filter((m) => m.always === true).sort((a, b) => a.at.getTime() - b.at.getTime())[0]
   if (always !== undefined) return always
   for (const k of rank) {
@@ -106,6 +111,29 @@ export function pickMoment(found: readonly (Moment | null)[], persona: Persona |
 }
 
 const clock = (d: Date, timeZone: string) => formatClock(d, timeZone).replace(/:00 /, ' ')
+/**
+ * WARNING (Batch SIMPLE-4, 3.6): an NWS warning in force here (the point's
+ * alerts or the marine zone's), said as the NWS names it. Only a Warning:
+ * a Watch, an Advisory or a Statement stays in the alert line above the
+ * card. Never a model's word, never "all clear" when there is none.
+ */
+export function warningMoment(alerts: readonly { event: string; ends: Date | null }[], now: Date, timeZone: string): Moment | null {
+  const live = alerts.filter((a) => /\bwarning$/i.test(a.event.trim()) && (a.ends === null || a.ends.getTime() > now.getTime()))
+  if (live.length === 0) return null
+  /* The one ending last holds the card; an alert with no end stands until the NWS drops it. */
+  const first = live[0]
+  const ends = live.some((a) => a.ends === null) ? null : new Date(Math.max(...live.map((a) => (a.ends as Date).getTime())))
+  const more = live.length > 1 ? ` · +${live.length - 1} more` : ''
+  return {
+    kind: 'warning',
+    at: now,
+    eyebrow: `NWS · ${first.event.trim()}`,
+    line: `${ends === null ? 'In force now' : `In force until ${clock(ends, timeZone)}`}${more}`,
+    target: 'weather',
+    ...(ends === null ? {} : { until: ends }),
+  }
+}
+
 /** "1 h 10 m", "25 m"; under a minute "now" (Batch SIMPLE-3, Section 0.6: never "0 m"). */
 export function leadWords(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000))

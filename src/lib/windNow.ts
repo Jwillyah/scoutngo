@@ -74,6 +74,35 @@ export function droneWindAt(wx: Hourly | null, t: Date, obs: StationObs | null =
   return got === null ? null : { ...got, modelMps, surface }
 }
 
+/*
+ * EVERY HOUR AT 400 FT BY THE SAME RULE (Batch SIMPLE-4, 3.4). droneWindAt
+ * fixed the home's Drone tile, the Drone page's headline and the menu on
+ * 24 Nov (af749e3), but the Drone page's hour bars and height grid still read
+ * the series' raw 120 m and raw 10 m, and the Wind page's "At 400 ft" the
+ * five models' raw 120 m median: in the 23 Nov 11:14 PM run, 8 kt at 400 ft
+ * under an 18 kt headline on both pages. Each hour here is droneWindAt's: the
+ * 10 m leaned to the station (leanHourly, windAt by the hour), 120 m held at
+ * ALOFT_MIN_RATIO of it (src/core/windProfile.ts saneAloft).
+ */
+export interface AloftHour {
+  at: Date
+  /** The wind at 400 ft, m/s: the floored 120 m. */
+  mps: number | null
+  /** The 10 m wind, leaned to the station where its report still weighs. */
+  mps10: number | null
+  /** The same as `mps`, for the height grid's 400 ft row. */
+  mps120: number | null
+}
+export function aloftHours(wx: Hourly | null, obs: StationObs | null = null, now: Date = new Date()): AloftHour[] {
+  const leaned = leanHourly(wx, obs, now)
+  if (leaned === null) return []
+  return leaned.times.map((t, i) => {
+    const mps10 = saneWind(leaned.values.wind_speed_10m?.[i] ?? null)
+    const aloft = saneAloft(mps10, saneWind(leaned.values.wind_speed_120m?.[i] ?? null))?.mps ?? null
+    return { at: new Date(t), mps: aloft, mps10, mps120: aloft }
+  })
+}
+
 /** "9 kt WNW": the speed in the user's unit, and where it is from. */
 export function windWords(w: WindNow | null, unit: WindUnit): string | null {
   if (w === null) return null

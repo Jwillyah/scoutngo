@@ -27,6 +27,7 @@ import { getMoonIllumination, getMoonPosition, getTimes } from 'suncalc'
 import { compassPoint } from './field.ts'
 import { milkyWayNight, type MilkyWayNight } from './milkyWay.ts'
 import { moonPhasesBetween, type MoonPhaseInstant } from './moonPhases.ts'
+import { cardDay } from './moonPass.ts'
 import { localDate, moonTimesOnLocalDay } from './moonTimes.ts'
 import { normalizeBearing } from './sun.ts'
 import { moonFortnight, moonTonight, nextShower, type ShowerNext } from './sunMoonNight.ts'
@@ -147,6 +148,8 @@ export function phaseStrip(now: Date, lat: number, lon: number, timeZone: string
 export interface BigMoonriseMoment {
   kind: 'big-moonrise'
   date: string
+  /** The card's day: "Tue 24" this week, "Wed 23 Dec" beyond (src/core/moonPass.ts cardDay). */
+  day: string
   moonrise: Bearing
   sunset: Date
   /** Positive: the moon rises this many minutes before sunset; negative, after. */
@@ -158,6 +161,8 @@ export interface BigMoonriseMoment {
 export interface MoonsetAtSunriseMoment {
   kind: 'moonset-at-sunrise'
   date: string
+  /** The card's day: "Tue 24" this week, "Wed 23 Dec" beyond (src/core/moonPass.ts cardDay). */
+  day: string
   moonset: Bearing
   sunrise: Date
   /** Positive: the moon sets this many minutes after sunrise; negative, before. */
@@ -200,7 +205,7 @@ export function moonMoments(now: Date, lat: number, lon: number, timeZone: strin
       if (d === null || d.moon.rise === null || d.sunset === null || !ahead(d.moon.rise)) continue
       const lead = Math.round((d.sunset.getTime() - d.moon.rise.getTime()) / MIN)
       if (Math.abs(lead) > BIG_MOONRISE_MINUTES) continue
-      out.push({ kind: 'big-moonrise', date, moonrise: bearing(d.moon.rise, lat, lon), sunset: d.sunset, minutesBeforeSunset: lead, lit: getMoonIllumination(d.moon.rise).fraction, fullMoon: full.at })
+      out.push({ kind: 'big-moonrise', date, day: cardDay(date, today), moonrise: bearing(d.moon.rise, lat, lon), sunset: d.sunset, minutesBeforeSunset: lead, lit: getMoonIllumination(d.moon.rise).fraction, fullMoon: full.at })
     }
   }
 
@@ -210,7 +215,7 @@ export function moonMoments(now: Date, lat: number, lon: number, timeZone: strin
     const after = Math.round((d.moon.set.getTime() - d.sunrise.getTime()) / MIN)
     const lit = getMoonIllumination(d.moon.set).fraction
     if (Math.abs(after) > MOONSET_SUNRISE_MINUTES || lit < MOONSET_MIN_LIT) continue
-    out.push({ kind: 'moonset-at-sunrise', date, moonset: bearing(d.moon.set, lat, lon), sunrise: d.sunrise, minutesAfterSunrise: after, lit })
+    out.push({ kind: 'moonset-at-sunrise', date, day: cardDay(date, today), moonset: bearing(d.moon.set, lat, lon), sunrise: d.sunrise, minutesAfterSunrise: after, lit })
   }
 
   return out.sort((a, b) => momentAt(a).getTime() - momentAt(b).getTime())

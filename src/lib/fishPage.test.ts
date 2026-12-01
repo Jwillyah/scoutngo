@@ -23,7 +23,7 @@ describe('fishModel', () => {
     expect(m.best).toBeNull()
     expect(m.eyebrow).toBe('NEXT TIDE TURN')
     expect(m.value).toBe('Low 5:48p')
-    expect(m.sub).toMatch(/^Moonrise \d{1,2}:\d{2}[ap] · moonset \d{1,2}:\d{2}[ap]$/)
+    expect(m.sub).toMatch(/^Moonrise \d{1,2}:\d{2}[ap]( tomorrow)? · moonset \d{1,2}:\d{2}[ap]( tomorrow)?$/)
   })
   it('marks every turn inside the curve’s window, with the clock the page uses', () => {
     const m = fishModel(base)
@@ -66,7 +66,7 @@ describe('fishModel', () => {
 describe('moonLine', () => {
   it('says the next of rise and set that is still to come', () => {
     const m = moonLine(NOW, VB, NY)
-    expect(m.next).toMatch(/^(rises|sets|rose|set) \d/)
+    expect(m.next).toMatch(/^(rises|sets) \d/)
   })
 })
 

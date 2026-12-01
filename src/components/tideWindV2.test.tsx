@@ -207,3 +207,27 @@ describe('WindHow', () => {
     expect(html.replace(/<[^>]+>/g, ' ')).not.toMatch(BANNED)
   })
 })
+
+/*
+ * Batch SIMPLE-4, 3.4: "At 400 ft" read the models' raw 120 m median, under
+ * the headline's leaned surface wind (23 Nov: 8 kt at 400 ft, 18 kt at the
+ * ground). Now it is the one wind at 400 ft (droneWindAt) when the page has
+ * it, and the median held at 0.9 of the headline when it does not.
+ */
+describe('WindContent: 400 ft is never under 0.9 of the headline', () => {
+  const KT = 0.514444
+  const drone = { name: 'Mini 4 Pro', maxWindMps: 10.7 }
+  const at400 = (html: string) => Number(/data-at400="true">(\d+) kt</.exec(html)?.[1] ?? NaN)
+  it('an 18 kt headline over an 8.8 kt model median: 16 kt at 400 ft, not 9', () => {
+    const html = renderToStaticMarkup(<WindContent now={W_NOW} data={WIND} facing={90} placeName="Sandbridge" timeZone={NY} units={DEFAULT_UNITS} drone={drone} shared={{ mps: 18 * KT, fromDeg: 22, gustMps: 22 * KT }} />)
+    expect(at400(html)).toBe(16)
+  })
+  it('the page’s one wind at 400 ft, when given, is what it says', () => {
+    const html = renderToStaticMarkup(<WindContent now={W_NOW} data={WIND} facing={90} placeName="Sandbridge" timeZone={NY} units={DEFAULT_UNITS} drone={drone} shared={{ mps: 18 * KT, fromDeg: 22, gustMps: null }} aloftMps={17 * KT} />)
+    expect(at400(html)).toBe(17)
+  })
+  it('a light headline leaves the median as it is (9 kt)', () => {
+    const html = renderToStaticMarkup(<WindContent now={W_NOW} data={WIND} facing={90} placeName="Sandbridge" timeZone={NY} units={DEFAULT_UNITS} drone={drone} shared={{ mps: 3 * KT, fromDeg: 290, gustMps: null }} />)
+    expect(at400(html)).toBe(9)
+  })
+})

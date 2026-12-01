@@ -201,6 +201,8 @@ export function MomentIcon({ kind }: { kind: MomentKind }) {
         </>
       ) : kind === 'fog' ? (
         <path d="M5 11h22M3 16h26M6 21h20" className="hmi__line" />
+      ) : kind === 'warning' ? (
+        <path d="M16 4 29 27H3zM16 12v7M16 22.5v1" className="hmi__line" />
       ) : (
         <path d="M5 16c5-6 13-6 18 0-5 6-13 6-18 0zM23 16l5-4v8z" className="hmi__fish" />
       )}

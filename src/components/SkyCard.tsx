@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { getMoonIllumination, getTimes } from 'suncalc'
-import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
+import { getTimes } from 'suncalc'
+import { dayWord, moonPass } from '../core/moonPass.ts'
 import { compassWord } from '../core/compassWords.ts'
 import type { LatLon } from '../core/geo.ts'
 import { rankNights, type MilkyWayNight } from '../core/milkyWay.ts'
@@ -259,16 +259,19 @@ export function SkyCard({ more, venue, timeZone, timeZoneAbbr, at, tab, onJump, 
   } else if (tab === 'preview') {
     body = <SkyPreview venue={venue} timeZone={timeZone} at={at} onJump={onJump} />
   } else if (tab === 'moon') {
-    const ill = getMoonIllumination(at)
-    const times = moonTimesOnLocalDay(at, venue.lat, venue.lon, timeZone)
+    /* The one moon (src/core/moonPass.ts): the same rise and set as the Night page, the map and the Fish tile, each with its day. */
+    const pass = moonPass(at, venue.lat, venue.lon, timeZone)
+    const ill = { fraction: pass.lit, phase: pass.phase }
+    const times = pass
     const ok = (d: unknown): d is Date => d instanceof Date && !Number.isNaN(d.getTime())
+    const day = (d: Date) => dayWord(d, at, timeZone)
     body = (
       <>
         <MoonDisc fraction={ill.fraction} waxing={ill.phase < 0.5} />
         <dl className="skyc__facts skyc__facts--pairs num">
           <div><dt>Lit</dt><dd>{Math.round(ill.fraction * 100)}%, {ill.phase < 0.5 ? 'growing' : 'shrinking'}</dd></div>
-          <div><dt>Moonrise</dt><dd>{ok(times.rise) ? clock(times.rise) : 'not today'}</dd></div>
-          <div><dt>Moonset</dt><dd>{ok(times.set) ? clock(times.set) : 'not today'}</dd></div>
+          <div><dt>Moonrise</dt><dd>{ok(times.rise) ? `${clock(times.rise)}${day(times.rise)}` : '—'}</dd></div>
+          <div><dt>Moonset</dt><dd>{ok(times.set) ? `${clock(times.set)}${day(times.set)}` : '—'}</dd></div>
         </dl>
         {onPlanMoonrise === undefined ? null : (
           <button type="button" className="btn btn--small skyc__moonrise" onClick={onPlanMoonrise}>

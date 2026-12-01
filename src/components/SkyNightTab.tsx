@@ -47,7 +47,8 @@ interface MomentWords {
 
 /** A moment in words: "BIG MOONRISE · TUE 24", "Moonrise 4:38 PM ENE", "11 min before sunset · 100% lit". */
 function momentWords(m: MoonMoment, clock: (d: Date) => string): MomentWords {
-  const when = `${weekday(m.date).toUpperCase()} ${day(m.date)}`
+  /* "WED 23 DEC", not "WED 23": a card a month out names its month (src/core/moonPass.ts cardDay). */
+  const when = m.day.toUpperCase()
   const lit = `${Math.round(m.lit * 100)}% lit`
   if (m.kind === 'big-moonrise') {
     const lead = m.minutesBeforeSunset

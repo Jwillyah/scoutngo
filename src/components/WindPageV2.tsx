@@ -14,7 +14,8 @@ import { coastFacing } from '../lib/coast.ts'
 import { retrying } from '../lib/retrying.ts'
 import { fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
 import { useWeatherEpoch } from '../lib/useWeatherStatus.ts'
-import { calmDirection, isCalm, windAt, windWords, type WindNow } from '../lib/windNow.ts'
+import { calmDirection, droneWindAt, isCalm, windAt, windWords, type WindNow } from '../lib/windNow.ts'
+import { saneAloft } from '../core/windProfile.ts'
 import { useStationObs, type StationNow } from '../lib/useStationObs.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { formatRange, formatWind, windIn, windUnitLabel, type Units } from '../lib/units.ts'
@@ -121,6 +122,8 @@ export function WindPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   /* Batch MAP2, Section 2: leaned toward a station within 15 km that reported in the last hour, as the home. */
   const stationObs = useStationObs(venue)
   const shared = windAt(wx !== null && wx.key === key ? wx.value : null, now, stationObs)
+  /* Batch SIMPLE-4, 3.4: "At 400 ft" is the one wind at 400 ft (droneWindAt), the home's Drone tile's, never under 0.9 of the headline. */
+  const aloft = droneWindAt(wx !== null && wx.key === key ? wx.value : null, now, stationObs, now)
   return (
     <DetailShell id="wind" ground={ground} onBack={onBack} onSwitch={onSwitch} onMap={onMap} how={<WindHow now={now} data={loaded} facing={face} unit={units.wind} lean={stationObs} timeZone={timeZone} />}>
       {onWindMap === undefined ? null : (
@@ -134,7 +137,7 @@ export function WindPageV2({ venue, placeName, timeZone, units, ground, onBack, 
           </button>
         </div>
       )}
-      <WindContent now={now} data={loaded} facing={face} placeName={placeName} timeZone={timeZone} units={units} drone={drone} shared={shared} photo={squareThumbUrl(venue)} near={stationObs} />
+      <WindContent now={now} data={loaded} facing={face} placeName={placeName} timeZone={timeZone} units={units} drone={drone} shared={shared} aloftMps={aloft?.mps ?? null} photo={squareThumbUrl(venue)} near={stationObs} />
     </DetailShell>
   )
 }
@@ -144,7 +147,7 @@ const STRIP_HOURS = 12
 /** One arrow every this many hours across the twelve: six, as on the board. */
 const STRIP_STEP = 2
 
-export function WindContent({ now, data, facing, placeName, timeZone, units, drone, shared = null, photo = null, near = null }: { now: Date; data: WindData | null; facing: FacingState; placeName: string; timeZone: string; units: Units; drone: { name: string; maxWindMps: number | null } | null; shared?: WindNow | null; photo?: string | null; near?: StationNow | null }) {
+export function WindContent({ now, data, facing, placeName, timeZone, units, drone, shared = null, aloftMps = null, photo = null, near = null }: { now: Date; data: WindData | null; facing: FacingState; placeName: string; timeZone: string; units: Units; drone: { name: string; maxWindMps: number | null } | null; shared?: WindNow | null; aloftMps?: number | null; photo?: string | null; near?: StationNow | null }) {
   const unit = units.wind
   const say = (mps: number | null) => {
     const v = windIn(mps, unit)
@@ -197,7 +200,12 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
   })
   const flip = windFlip(hours)
   const shown = hours.filter((_, k) => k % STRIP_STEP === 0)
-  const at400 = models.byLevel['120m'][i]
+  /*
+   * Batch SIMPLE-4, 3.4: the one wind at 400 ft (droneWindAt, the home's). Without the
+   * briefing's series yet, the models' 120 m median under the same floor (saneAloft), so
+   * 400 ft is never under 0.9 of the headline. It read the raw median: 8 kt under 18 kt.
+   */
+  const at400 = aloftMps ?? saneAloft(shared?.mps ?? hour.median, models.byLevel['120m'][i]?.median ?? null)?.mps ?? null
   /* The page's own measured list, only when fresh; the nearest-freshest station first. */
   const listed = data.measured.find((m) => !m.source.startsWith('buoy')) ?? null
   const station = listed !== null && now.getTime() - listed.at.getTime() <= MAX_AGE_MS ? listed : null
@@ -274,8 +282,8 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
         {drone === null ? null : (
           <div className="dwind__tile">
             <p className="dcard__label">At 400 ft</p>
-            <p className="dwind__big">{say(at400?.median ?? null)}</p>
-            {rated !== null && overRated(at400?.median ?? null, rated) ? <p className="dwind__line">over rated {say(rated)}</p> : null}
+            <p className="dwind__big" data-at400>{say(at400)}</p>
+            {rated !== null && overRated(at400, rated) ? <p className="dwind__line">over rated {say(rated)}</p> : null}
           </div>
         )}
         <div className="dwind__tile dwind__tile--near">

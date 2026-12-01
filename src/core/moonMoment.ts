@@ -39,6 +39,7 @@ import { compassPoint } from './field.ts'
 import type { Moment } from './homeTiles.ts'
 import { moonMoments, tonightDate, type Bearing } from './moonNights.ts'
 import { moonPhasesBetween } from './moonPhases.ts'
+import { cardDay } from './moonPass.ts'
 import { localDate, moonTimesOnLocalDay } from './moonTimes.ts'
 import { normalizeBearing } from './sun.ts'
 import { formatClock, wallClock, zonedTimeToUtc } from './timezone.ts'
@@ -146,10 +147,8 @@ export interface MoonHomeMoment extends Moment {
 
 /* The home's own short form ("5 PM"). Rise and set come rounded to the nearest minute from moonTimes.ts. */
 const clock = (d: Date, timeZone: string) => formatClock(d, timeZone).replace(/:00 /, ' ')
-const dayLabel = (at: Date, timeZone: string) => {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', day: 'numeric' }).formatToParts(at)
-  return `${p.find((x) => x.type === 'weekday')?.value ?? ''} ${p.find((x) => x.type === 'day')?.value ?? ''}`
-}
+/* "Tue 24" this week, "Wed 23 Dec" beyond: the Night page's cards' own rule (src/core/moonPass.ts cardDay). */
+const dayLabel = (at: Date, now: Date, timeZone: string) => cardDay(localDate(at, timeZone), localDate(now, timeZone))
 const hourOf = (at: Date, timeZone: string) => wallClock(at, timeZone)?.hour ?? 12
 
 /** "tomorrow", "tonight", "this morning", "up now": the event's day from now, in the spot's zone. */
@@ -185,7 +184,7 @@ function build(c: Candidate, now: Date, lat: number, lon: number, timeZone: stri
   if (now.getTime() < from.getTime() || now.getTime() >= until.getTime()) return null
   const name = c.which === 'supermoon' ? 'Supermoon' : c.which === 'big-moonrise' ? 'Big moonrise' : 'Moonset at sunrise'
   const word = whenWord(c.event.at, now, timeZone, c.rising)
-  const eyebrow = `${name}${word === '' ? '' : ` ${word}`} · ${dayLabel(c.event.at, timeZone)}`
+  const eyebrow = `${name}${word === '' ? '' : ` ${word}`} · ${dayLabel(c.event.at, now, timeZone)}`
   const tail = c.lead === null ? `${Math.round(c.lit * 100)}% lit` : sunWords(c.lead, c.rising ? 'sunset' : 'sunrise')
   const line = !c.rising
     ? `Sets ${clock(c.event.at, timeZone)} ${c.event.compass} · ${tail}`

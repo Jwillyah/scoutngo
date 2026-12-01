@@ -8,7 +8,8 @@ import { getMoonIllumination } from 'suncalc'
  * that is null, said, never a borrowed time from the day before.
  */
 import { getMoonPosition } from 'suncalc'
-import { moonTimesOnLocalDay } from './moonTimes.ts'
+import { moonPass } from './moonPass.ts'
+import { venueTimeZone } from './timezone.ts'
 import type { SunEvent } from './sun.ts'
 import { normalizeBearing } from './sun.ts'
 
@@ -26,8 +27,9 @@ export interface MoonArc {
 const usable = (d: unknown): d is Date => d instanceof Date && !Number.isNaN(d.getTime())
 
 export function getMoonArc(at: Date, lat: number, lon: number): MoonArc {
-  /* The venue's own day, not suncalc's UTC one: see moonTimes.ts. */
-  const times = moonTimesOnLocalDay(at, lat, lon)
+  /* The one moon (src/core/moonPass.ts): the pass the moon is in at `at`, so the
+     map's rays, the time bar and the Sky card name the same rise and set. */
+  const times = moonPass(at, lat, lon, venueTimeZone(lat, lon) ?? 'UTC')
   const event = (when: unknown): SunEvent | null =>
     usable(when) ? { at: when, azimuth: normalizeBearing(getMoonPosition(when, lat, lon).azimuth) } : null
   const now = getMoonPosition(at, lat, lon)

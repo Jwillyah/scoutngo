@@ -4,9 +4,10 @@ import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn, windTag } from '../core/briefing.ts'
 import { sideWords, skyStripLit } from '../core/homeDay.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
-import { cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, type Moment, type TileKind } from '../core/homeTiles.ts'
+import { cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
 import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
-import { localDate, moonTimesOnLocalDay } from '../core/moonTimes.ts'
+import { moonPass } from '../core/moonPass.ts'
+import { localDate } from '../core/moonTimes.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { colorWords } from '../core/homeDay.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
@@ -273,9 +274,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   })()
   const windsLeft = wx === null ? [] : endOfDay.map((t, k) => (k === 0 ? wind : windAt(wx, new Date(t.getTime() + HOUR / 2), obs, now))).filter((w) => w !== null)
   const moonNext = (() => {
-    const both = [moonTimesOnLocalDay(now, venue.lat, venue.lon, timeZone), moonTimesOnLocalDay(new Date(now.getTime() + 86_400_000), venue.lat, venue.lon, timeZone)]
-    const evs = both.flatMap((m) => [...(m.rise === null ? [] : [{ kind: 'rise' as const, at: m.rise.getTime() }]), ...(m.set === null ? [] : [{ kind: 'set' as const, at: m.set.getTime() }])])
-    return evs.filter((e) => e.at > now.getTime() && e.at <= now.getTime() + 12 * HOUR).sort((a, b) => a.at - b.at)[0] ?? null
+    /* The one moon (src/core/moonPass.ts): up, its set; down, its next rise; shown within 12 h. */
+    const p = moonPass(now, venue.lat, venue.lon, timeZone)
+    const e = p.up ? (p.set === null ? null : { kind: 'set' as const, at: p.set.getTime() }) : p.rise === null ? null : { kind: 'rise' as const, at: p.rise.getTime() }
+    return e !== null && e.at > now.getTime() && e.at <= now.getTime() + 12 * HOUR ? e : null
   })()
   const fishPart: FishPart = { run: null, windy: windsLeft.length === 0 ? null : windsLeft.every((w) => (kt(w.mps) ?? 0) >= 10), noWind: wx === null, moon: moonNext }
   const temps = day === null ? [] : Array.from({ length: 24 }, (_, i) => at('temperature_2m', new Date(day.start.getTime() + i * HOUR + HOUR / 2))).filter((x): x is number => x !== null)
@@ -360,9 +362,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
     const f = wShown?.fog ?? null
     const fogM = f == null ? null : fogMoment({ line: f.line, now: { level: f.high ? 'high' : null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
+    /* Batch SIMPLE-4, 3.6: an NWS warning here (the point's or the marine zone's) beats every other card. */
+    const warnM = warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
-    return pickMoment([skyM, clean, swell, moon, rainM, fogM], persona, now)
-  }, [sky, surfShown, wShown, now, timeZone, venue, persona]) // eslint-disable-line react-hooks/exhaustive-deps
+    return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
+  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const order = tileOrder(persona)
 

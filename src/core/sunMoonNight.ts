@@ -22,7 +22,8 @@ import { getMoonIllumination, getMoonPosition, getPosition, getTimes } from 'sun
 import { equatorialToHorizontal, SHOWERS, type Shower } from './celestial.ts'
 import { compassPoint } from './field.ts'
 import { BRIGHT_MOON_FRACTION, hoursMinutes, milkyWayNight, type MilkyWayNight } from './milkyWay.ts'
-import { localDate, moonTimesOnLocalDay } from './moonTimes.ts'
+import { moonEventsBetween, moonPass } from './moonPass.ts'
+import { localDate } from './moonTimes.ts'
 import { pickNight } from './moonrisePlan.ts'
 import { moonTurningPoints } from './skyEvents.ts'
 import { lightMarks } from './skyPage.ts'
@@ -210,19 +211,9 @@ function nextDateOf(date: string, days = 1): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
-/** Every moonrise and moonset between two instants, on the venue's own days, sorted. */
+/** Every moonrise and moonset between two instants, on the venue's own days, sorted (src/core/moonPass.ts). */
 export function moonEvents(from: Date, to: Date, lat: number, lon: number, timeZone: string): MoonEvent[] {
-  const out: MoonEvent[] = []
-  let date = localDate(from, timeZone)
-  const last = localDate(to, timeZone)
-  for (let i = 0; i < 40 && date <= last; i += 1, date = nextDateOf(date)) {
-    const noon = zonedTimeToUtc(date, '12:00', timeZone)
-    if (noon === null) continue
-    const t = moonTimesOnLocalDay(noon, lat, lon, timeZone)
-    if (t.rise !== null) out.push({ kind: 'rise', at: t.rise })
-    if (t.set !== null) out.push({ kind: 'set', at: t.set })
-  }
-  return out.filter((e) => e.at.getTime() >= from.getTime() && e.at.getTime() <= to.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime())
+  return moonEventsBetween(from, to, lat, lon, timeZone)
 }
 
 const moonAz = (at: Date, lat: number, lon: number) => normalizeBearing(getMoonPosition(at, lat, lon).azimuth)
@@ -314,14 +305,12 @@ export interface MoonTonight {
 }
 
 export function moonTonight(now: Date, lat: number, lon: number, timeZone: string): MoonTonight {
-  const ev = moonEvents(new Date(now.getTime() - 30 * HOUR), new Date(now.getTime() + 54 * HOUR), lat, lon, timeZone)
-  const last = [...ev].reverse().find((e) => e.at.getTime() <= now.getTime()) ?? null
-  const up = last !== null ? last.kind === 'rise' : getMoonPosition(now, lat, lon).altitude > 0
-  const riseE = up ? last : (ev.find((e) => e.kind === 'rise' && e.at.getTime() > now.getTime()) ?? null)
-  const from = riseE?.at ?? now
-  const setE = ev.find((e) => e.kind === 'set' && e.at.getTime() > from.getTime()) ?? null
-  const ref = up ? now : from
-  const ill = getMoonIllumination(ref)
+  /* The one moon (Batch SIMPLE-4, 3.1): the rise and set every screen shows. */
+  const pass = moonPass(now, lat, lon, timeZone)
+  const up = pass.up
+  const riseE = pass.rise === null ? null : { kind: 'rise' as const, at: pass.rise }
+  const setE = pass.set === null ? null : { kind: 'set' as const, at: pass.set }
+  const ill = { fraction: pass.lit, phase: pass.phase }
   /* The highest point between rise and set: every 5 minutes, then the minute. */
   let highest: MoonTonight['highest'] = null
   if (riseE !== null) {

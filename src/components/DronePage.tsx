@@ -12,8 +12,8 @@ import { droneTabFor, droneTabs, type DroneTab, type DroneTabAsked } from '../co
 import { AIR_WAIT_MS, preflightRows } from '../core/dronePreflight.ts'
 import { dialRead } from '../core/calmDial.ts'
 import { atMarker, type FaaArea } from '../core/faaLive.ts'
-import { gridLegend, heightGrid, heightHeadline, heightSub, type GridHour } from '../core/droneHeight.ts'
-import { coldMinutes, coldTrim, dayBars, gustAloft, blowsToward, kpRow, kpTime, limitChip, skyRow, visibilityWords, type DayBars, type HourAloft, type KpState } from '../core/droneNow.ts'
+import { gridLegend, heightGrid, heightHeadline, heightSub } from '../core/droneHeight.ts'
+import { coldMinutes, coldTrim, dayBars, gustAloft, blowsToward, kpRow, kpTime, limitChip, skyRow, visibilityWords, type DayBars, type KpState } from '../core/droneNow.ts'
 import { lensAir, lensFog, lensSun, lensSunWords, sunAtHeightWords, sunsetAtHeight } from '../core/dronePlan.ts'
 import { droneWindow, type CalmRead } from '../core/droneWindow.ts'
 import { metresBetween } from '../core/faaLive.ts'
@@ -37,7 +37,8 @@ import { useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
 import { facilityCellAt } from '../lib/uasfm.ts'
-import { calmDirection, droneWindAt, windAt } from '../lib/windNow.ts'
+import { aloftHours, calmDirection, droneWindAt, windAt } from '../lib/windNow.ts'
+import { saneAloft } from '../core/windProfile.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import { DroneAirspace } from './DroneAirspace.tsx'
 import { DroneHeightView } from './DroneHeight.tsx'
@@ -92,12 +93,6 @@ interface DronePageProps {
 const HOUR = 3_600_000
 const isoDay = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 
-/** The forecast's hours at 400 ft and the ground, from the briefing's own series. */
-function hoursFrom(wx: Hourly | null): (HourAloft & GridHour)[] {
-  if (wx === null) return []
-  return wx.times.map((t, i) => ({ at: new Date(t), mps: wx.values.wind_speed_120m?.[i] ?? null, mps10: wx.values.wind_speed_10m?.[i] ?? null, mps120: wx.values.wind_speed_120m?.[i] ?? null }))
-}
-
 export function DronePage({ venue: spot, placeName, timeZone, units, now, drone, tab: startTab, onBack, onMap, onPreflight, onFly, onPlanShoot, onSaveSpot }: DronePageProps) {
   /*
    * ONE POINT FOR THE WHOLE PAGE (Batch FIX, Section 6.1). The Airspace tab's
@@ -144,7 +139,8 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const dir = fromDeg === null ? null : compassPoint(fromDeg)
 
   /* ---------------------------- today's light, or tomorrow's after dusk */
-  const hours = hoursFrom(wx)
+  /* Batch SIMPLE-4, 3.4: every hour by droneWindAt's rule (src/lib/windNow.ts aloftHours), so the bars and the grid never put 400 ft under the ground's leaned wind. */
+  const hours = aloftHours(wx, near, now)
   const lightOf = (dayStart: Date) => {
     const t = getTimes(new Date(dayStart.getTime() + 12 * HOUR), venue.lat, venue.lon)
     /* Polar day or night: suncalc has no dawn or dusk, and there are no bars rather than wrong ones. */
@@ -346,7 +342,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const [logError, setLogError] = useState<string | null>(null)
   const keptHere = kept !== null && metresBetween(kept.place, venue) <= 3000 ? kept : null
   const flightAt = keptHere?.summary.at ?? null
-  const forecastThen = flightAt === null || keptHere === null ? null : windAtFeet(at('wind_speed_10m', flightAt), at('wind_speed_120m', flightAt), Math.min(400, keptHere.summary.maxHeightFt))
+  const forecastThen = flightAt === null || keptHere === null ? null : windAtFeet(at('wind_speed_10m', flightAt), saneAloft(at('wind_speed_10m', flightAt), at('wind_speed_120m', flightAt))?.mps ?? null, Math.min(400, keptHere.summary.maxHeightFt))
   const heightWords = (ft: number) => (units.distance === 'm' ? `${Math.round(ft * 0.3048)} m` : `${Math.round(ft)} ft`)
   const planData = {
     wind: mps400 === null || fromDeg === null ? null : { fromDeg, mps: mps400 },
