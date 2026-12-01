@@ -133,3 +133,14 @@ them never scrubs.
 | tap | nothing | nothing | nothing (the swipe line follows a drag) |
 
 Tilt by hand is the 3D view's alone.
+
+## The home — `src/components/TileHome.tsx`
+
+| | |
+|---|---|
+| one finger, tap a tile | opens its page |
+| one finger, tap the age or Retry under a tile's line | asks every store again (src/lib/freshness.ts `requestRefresh`); the page does not open |
+| one finger, pull down (past 80 px, then release) | asks every store again: "Pull to refresh", "Release to refresh", "Refreshing" |
+| one finger, drag sideways on the weather's hours | scrolls the hours; never starts a pull (the drag is decided on its first 12 px) |
+
+The home never scrolls up and down, so a pull down has no other meaning there.

@@ -33,14 +33,15 @@ import type { TideExtreme } from '../core/tide.ts'
 import { venueToday } from '../core/eventDay.ts'
 import { zonedTimeToUtc } from '../core/timezone.ts'
 import { coastFacing } from './coast.ts'
-import { fetchFirePathsBoth, fetchStationSkies, nearestHour, pathsAt, type FirePaths, type StationSky } from './skyFireData.ts'
+import { fetchFirePathsBoth, fetchStationSkies, firePathsBothUrl, nearestHour, pathsAt, type FirePaths, type StationSky } from './skyFireData.ts'
 import { surfAt } from './surfDay.ts'
-import { fetchBriefWind, fetchMarine, fetchMonthExtremes, hourlyAt, type Hourly } from './tideSheetData.ts'
+import { briefWindUrl, fetchBriefWind, fetchMarine, fetchMonthExtremes, hourlyAt, marineUrl, type Hourly } from './tideSheetData.ts'
 import { useTide } from './useTide.ts'
 import { fetchSatRead } from './goesNowcast.ts'
 import { inNowcast, type SatRead } from '../core/goesNowcast.ts'
-import { useWeatherEpoch } from './useWeatherStatus.ts'
-import { obsDue, useSkyObs } from './useSkyObs.ts'
+import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
+import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
+import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
 
 /** The drone the home and the menu read the wind against: the kit's, the lowest wind rating. */
 export interface BriefingDrone {
@@ -93,6 +94,8 @@ export interface Briefing {
   turns: TideExtreme[]
   /** Batch SIMPLE-3, Section 0: which parts have answered for this spot (or said there is none): the home draws a part only once it has. */
   settled: { sky: boolean; sea: boolean; facing: boolean; tide: boolean }
+  /** Batch SIMPLE-4, Section 1.1: the stores (src/lib/freshness.ts freshKey) each part reads, for the age a tile says. */
+  fresh?: { sea: string[]; sky: string[]; tide: string[] }
 }
 
 const dayIso = (start: string, n: number) => {
@@ -136,7 +139,6 @@ interface BriefInputs {
   tides?: TideExtreme[]
 }
 const inputs = new Map<string, BriefInputs>()
-const asked = new Map<string, number>()
 const inputListeners = new Set<() => void>()
 let inputsVersion = 0
 function putInputs(key: string, patch: Partial<BriefInputs>): void {
@@ -145,13 +147,6 @@ function putInputs(key: string, patch: Partial<BriefInputs>): void {
   inputsVersion += 1
   for (const l of [...inputListeners]) l()
 }
-/** True the first time a part is asked for a spot in this weather epoch: every screen after it reads the one answer. */
-function firstAsk(key: string, part: string, epoch: number): boolean {
-  const k = `${key}|${part}`
-  if (asked.get(k) === epoch) return false
-  asked.set(k, epoch)
-  return true
-}
 const subscribeInputs = (l: () => void) => {
   inputListeners.add(l)
   return () => inputListeners.delete(l)
@@ -159,12 +154,15 @@ const subscribeInputs = (l: () => void) => {
 const inputsNow = () => inputsVersion
 
 /** For tests: the inputs a spot's briefing reads, as one fetch would put them. */
+/** For tests: what a spot's briefing holds now. */
+export function briefInputsHeld(key: string): Readonly<BriefInputs> | undefined {
+  return inputs.get(key)
+}
 export function putBriefInputs(key: string, patch: Partial<BriefInputs>): void {
   putInputs(key, patch)
 }
 export function clearBriefInputs(memoryOnly = false): void {
   inputs.clear()
-  asked.clear()
   sats.clear()
   satsLoaded = false
   inputsVersion += 1
@@ -216,6 +214,133 @@ export function satFor(lat: number, lon: number, event: number): { read: SatRead
 }
 
 /*
+ * THE BRIEFING'S STORES, KEPT FRESH (Batch SIMPLE-4, Section 1.1). Each is
+ * one question, asked by the one rule (src/lib/freshness.ts): on open, on
+ * return to the app, every 10 minutes, after a failure, on Retry. A failed
+ * refresh never puts an empty answer over a good one, and says why; a first
+ * ask that fails is still an answer (the tile says "Didn't load · Retry"),
+ * never a wait for ever. Forecasts are reused for at most STALE_AFTER_MS.
+ * Each returns the stop, for an effect's cleanup; tests drive them directly
+ * (src/lib/alwaysFresh.test.ts).
+ */
+const FRESH = { maxAgeMs: STALE_AFTER_MS, wait: true }
+const oldest = (xs: readonly (number | null | undefined)[]): number | null => {
+  const ok = xs.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+  return ok.length === 0 ? null : Math.min(...ok)
+}
+
+export function watchBriefFire(key: string, at: LatLon, today: string, timeZone: string): () => void {
+  return keepFresh(
+    'brief-fire',
+    key,
+    async (): Promise<Answer> => {
+      const mid = eventsOn(dayIso(today, 1), at, timeZone)
+      if (mid.sunrise === null || mid.sunset === null) {
+        /* No sunrise or sunset to ask about (the polar day or night): answered, nothing to say. */
+        putInputs(key, { fire: { week: { sunrise: null, sunset: null } } })
+        return { ok: true, dataAt: Date.now() }
+      }
+      const first = eventsOn(dayIso(today, 0), at, timeZone)
+      const last = eventsOn(dayIso(today, WEEK_DAYS - 1), at, timeZone)
+      const startIso = (first.sunrise ?? first.sunset ?? new Date(`${today}T12:00:00Z`)).toISOString().slice(0, 10)
+      const endIso = (last.sunset ?? last.sunrise ?? new Date(`${dayIso(today, WEEK_DAYS - 1)}T12:00:00Z`)).toISOString().slice(0, 10)
+      const riseAz = getPosition(mid.sunrise, at.lat, at.lon).azimuth
+      const setAz = getPosition(mid.sunset, at.lat, at.lon).azimuth
+      const url = firePathsBothUrl(at, riseAz, setAz, startIso, endIso)
+      const got = await fetchFirePathsBoth(at, riseAz, setAz, startIso, endIso, FRESH)
+      const have = [got.sunrise, got.sunset].filter((p): p is FirePaths => p !== null)
+      if (have.length === 0) {
+        if (inputs.get(key)?.fire === undefined) putInputs(key, { fire: { week: { sunrise: null, sunset: null } } })
+        return { ok: false, reason: got.reason ?? weatherMiss(url) ?? 'The sky forecast came back empty.' }
+      }
+      putInputs(key, { fire: { week: { sunrise: got.sunrise, sunset: got.sunset } } })
+      const dataAt = oldest(have.map((p) => p.fetchedAt)) ?? Date.now()
+      if (have.some((p) => p.stale === true)) return { ok: false, reason: weatherMiss(url) ?? 'Could not get a newer sky forecast.', dataAt }
+      return { ok: true, dataAt }
+    },
+    { weather: true },
+  )
+}
+
+export function watchBriefSea(key: string, at: LatLon): () => void {
+  return keepFresh(
+    'brief-sea',
+    key,
+    async (): Promise<Answer> => {
+      /*
+       * The forecasts first, the beach's facing after (Batch M, Section 1): the
+       * facing asks the map's sea polygons, which on a slow link took 8 s and
+       * held the kept forecast off the home with it.
+       */
+      const [m, w] = await Promise.all([fetchMarine(at, FRESH).catch(() => null), fetchBriefWind(at, FRESH).catch(() => null)])
+      const had = inputs.get(key)?.sea
+      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null } })
+      if (inputs.get(key)?.facing === undefined) {
+        const f = await coastFacing(at).catch(() => 'unavailable' as const)
+        putInputs(key, { facing: f === 'inland' || f === 'unavailable' ? null : Math.round(f.facing) })
+      }
+      const windAt = weatherFetchedAt(briefWindUrl(at))
+      const seaAt = weatherFetchedAt(marineUrl(at)) ?? (m?.savedAt == null ? null : Date.parse(m.savedAt))
+      const dataAt = oldest([windAt, m === null ? null : seaAt])
+      const windMiss = weatherMiss(briefWindUrl(at))
+      if (w === null) return { ok: false, reason: windMiss ?? "The forecast didn't load.", dataAt }
+      if (windAt !== null && Date.now() - windAt > STALE_AFTER_MS) return { ok: false, reason: windMiss ?? 'Could not get a newer forecast.', dataAt }
+      const seaMiss = weatherMiss(marineUrl(at))
+      if (seaMiss !== null && (seaAt === null || Date.now() - seaAt > STALE_AFTER_MS)) return { ok: false, reason: seaMiss, dataAt }
+      return { ok: true, dataAt: dataAt ?? Date.now() }
+    },
+    { weather: true },
+  )
+}
+
+/** The stations near the next event, in the two hours before it. */
+export function watchBriefStations(key: string, at: LatLon, event: number): () => void {
+  return keepFresh('brief-stations', `${key}@${event}`, async (): Promise<Answer> => {
+    const list = await fetchStationSkies(at)
+    const had = inputs.get(key)?.stations
+    /* fetchStationSkies says [] for a failure and for no station alike: an empty answer never replaces a report. */
+    if (list.length === 0 && had !== undefined && had.length > 0) return { ok: false, reason: 'No station report came back.' }
+    putInputs(key, { stations: list })
+    return { ok: true, dataAt: Date.now() }
+  })
+}
+
+/** The satellite along the sun's line, in the nowcast window; advected by the sea's wind at 500 hPa. */
+export function watchBriefSat(key: string, at: LatLon, event: number): () => void {
+  return keepFresh('brief-sat', `${key}@${event}`, async (): Promise<Answer> => {
+    const seaWind = inputs.get(key)?.sea?.wind ?? null
+    const e = new Date(event)
+    const mps = seaWind === null ? null : hourlyAt(seaWind, 'wind_speed_500hPa', e)
+    const from = seaWind === null ? null : hourlyAt(seaWind, 'wind_direction_500hPa', e)
+    const airC = seaWind === null ? null : hourlyAt(seaWind, 'temperature_2m', e)
+    let read: SatRead | null = null
+    try {
+      read = await fetchSatRead(at, getPosition(e, at.lat, at.lon).azimuth, e, new Date(), mps === null || from === null ? null : { mps, fromDeg: from }, airC)
+    } catch {
+      /* Answered with nothing: the call does not wait on it. */
+      if (satFor(at.lat, at.lon, event) === null) putSatRead(at.lat, at.lon, event, null)
+      return { ok: false, reason: "The satellite didn't load." }
+    }
+    /* A read that saw nothing does not replace one that did. */
+    if (read !== null || satFor(at.lat, at.lon, event) === null) putSatRead(at.lat, at.lon, event, read)
+    return { ok: true, dataAt: Date.now() }
+  })
+}
+
+/** The station's month of highs and lows from `from`. */
+export function watchBriefTides(key: string, stationId: string, from: Date): () => void {
+  return keepFresh('brief-tides', `${key}@${stationId}`, async (): Promise<Answer> => {
+    const m = await fetchMonthExtremes(stationId, from).catch(() => null)
+    if (m === null) {
+      if (inputs.get(key)?.tides === undefined) putInputs(key, { tides: [] })
+      return { ok: false, reason: "The tide table didn't load." }
+    }
+    putInputs(key, { tides: m.value })
+    return { ok: true, dataAt: m.savedAt === null ? Date.now() : Date.parse(m.savedAt) }
+  })
+}
+
+/*
  * SCOPE. 'week' is the briefing: today, tomorrow and the week. 'next' is the
  * menu's cards (Batch H, Section 3): only the next two sunrises or sunsets,
  * the sea and the wind, so opening the menu costs a few questions, most of
@@ -228,49 +353,20 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
   const lat = venue?.lat ?? null
   const lon = venue?.lon ?? null
   const key = lat === null || lon === null ? null : briefKey({ lat, lon }, today)
-  const epoch = useWeatherEpoch()
   const version = useSyncExternalStore(subscribeInputs, inputsNow, inputsNow)
   const got = key === null ? undefined : inputs.get(key)
 
   /*
    * Sky colour: sunrise and sunset, the whole week, in ONE request (Batch M,
    * Section 1: fetchFirePathsBoth). Each line on tomorrow's bearing; the menu
-   * ('next') asks the same question, so it is the same kept answer.
+   * ('next') asks the same question, so it is the same kept answer. Batch
+   * SIMPLE-4, Section 1.1: every store here is kept fresh by the one rule
+   * (src/lib/freshness.ts keepFresh), not asked once per day.
    */
-  useEffect(() => {
-    if (!open || !sky || key === null || lat === null || lon === null || !firstAsk(key, 'fire', epoch)) return
-    const at = { lat, lon }
-    void (async () => {
-      const mid = eventsOn(dayIso(today, 1), at, timeZone)
-      const first = eventsOn(dayIso(today, 0), at, timeZone)
-      const last = eventsOn(dayIso(today, WEEK_DAYS - 1), at, timeZone)
-      const both = { sunrise: null as FirePaths | null, sunset: null as FirePaths | null }
-      if (mid.sunrise !== null && mid.sunset !== null) {
-        const startIso = (first.sunrise ?? first.sunset ?? new Date(`${today}T12:00:00Z`)).toISOString().slice(0, 10)
-        const endIso = (last.sunset ?? last.sunrise ?? new Date(`${dayIso(today, WEEK_DAYS - 1)}T12:00:00Z`)).toISOString().slice(0, 10)
-        Object.assign(both, await fetchFirePathsBoth(at, getPosition(mid.sunrise, lat, lon).azimuth, getPosition(mid.sunset, lat, lon).azimuth, startIso, endIso))
-      }
-      putInputs(key, { fire: { week: both } })
-    })()
-  }, [open, key, lat, lon, today, timeZone, epoch, sky])
+  useEffect(() => (!open || !sky || key === null || lat === null || lon === null ? undefined : watchBriefFire(key, { lat, lon }, today, timeZone)), [open, key, lat, lon, today, timeZone, sky])
 
   /* The sea, the wind, the beach's facing. */
-  useEffect(() => {
-    if (!open || key === null || lat === null || lon === null || !firstAsk(key, 'sea', epoch)) return
-    const at = { lat, lon }
-    /*
-     * The forecasts first, the beach's facing after (Batch M, Section 1): the
-     * facing asks the map's sea polygons, which on a slow link took 8 s and
-     * held the kept forecast off the home with it.
-     */
-    void (async () => {
-      const [m, w] = await Promise.all([fetchMarine(at).catch(() => null), fetchBriefWind(at)])
-      putInputs(key, { sea: { marine: m?.value ?? null, wind: w } })
-      if (inputs.get(key)?.facing !== undefined) return
-      const f = await coastFacing(at).catch(() => 'unavailable' as const)
-      putInputs(key, { facing: f === 'inland' || f === 'unavailable' ? null : Math.round(f.facing) })
-    })()
-  }, [open, key, lat, lon, epoch])
+  useEffect(() => (!open || key === null || lat === null || lon === null ? undefined : watchBriefSea(key, { lat, lon })), [open, key, lat, lon])
 
   /* The stations, only in the two hours before today's or tomorrow's next event (as the Sky fire page). */
   const nextEvent = useMemo(() => {
@@ -280,10 +376,7 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
   }, [lat, lon, today, timeZone, now])
   const soon = nextEvent !== null && nextEvent.getTime() - now.getTime() <= 2 * 3_600_000
   const stationsEvent = soon ? nextEvent.getTime() : null
-  useEffect(() => {
-    if (!open || !sky || stationsEvent === null || key === null || lat === null || lon === null || !firstAsk(key, `stations@${stationsEvent}`, epoch)) return
-    void fetchStationSkies({ lat, lon }).then((list) => putInputs(key, { stations: list }))
-  }, [open, sky, stationsEvent, key, lat, lon, epoch])
+  useEffect(() => (!open || !sky || stationsEvent === null || key === null || lat === null || lon === null ? undefined : watchBriefStations(key, { lat, lon }, stationsEvent)), [open, sky, stationsEvent, key, lat, lon])
 
   /*
    * THE SATELLITE, in the nowcast window only (3 h to 30 min before the next
@@ -294,18 +387,8 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
    */
   const satDue = nextEvent !== null && inNowcast(nextEvent, now)
   const satEvent = satDue ? nextEvent.getTime() : null
-  const seaWind = got?.sea?.wind ?? null
-  useEffect(() => {
-    if (!open || !sky || satEvent === null || key === null || lat === null || lon === null || seaWind === null || !firstAsk(key, `sat@${satEvent}`, epoch)) return
-    const e = new Date(satEvent)
-    const mps = hourlyAt(seaWind, 'wind_speed_500hPa', e)
-    const from = hourlyAt(seaWind, 'wind_direction_500hPa', e)
-    const airC = hourlyAt(seaWind, 'temperature_2m', e)
-    void fetchSatRead({ lat, lon }, getPosition(e, lat, lon).azimuth, e, new Date(), mps === null || from === null ? null : { mps, fromDeg: from }, airC).then((read) => {
-      /* A read that saw nothing does not replace one that did. */
-      if (read !== null || satFor(lat, lon, satEvent) === null) putSatRead(lat, lon, satEvent, read)
-    })
-  }, [open, sky, satEvent, key, lat, lon, seaWind, epoch])
+  const seaReady = got?.sea?.wind != null
+  useEffect(() => (!open || !sky || satEvent === null || key === null || lat === null || lon === null || !seaReady ? undefined : watchBriefSat(key, { lat, lon }, satEvent)), [open, sky, satEvent, key, lat, lon, seaReady])
 
   /* The observations before the next event (Batch J): the deck over you by its real height. */
   const stationList = soon ? (got?.stations ?? null) : null
@@ -317,14 +400,17 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
   const stationId = tide.status === 'ok' ? tide.station.id : null
   const tideNone = tide.status === 'no-station' || tide.status === 'unavailable'
   useEffect(() => {
-    if (!open || key === null || stationId === null || !firstAsk(key, `tides@${stationId}`, epoch)) return
-    const from = zonedTimeToUtc(today, '00:00', timeZone) ?? now
-    void fetchMonthExtremes(stationId, from).then((m) => putInputs(key, { tides: m?.value ?? [] }))
+    if (!open || key === null || stationId === null) return
+    return watchBriefTides(key, stationId, zonedTimeToUtc(today, '00:00', timeZone) ?? now)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, key, stationId, epoch])
+  }, [open, key, stationId])
+
+  /* Batch SIMPLE-4, Section 1.2: observations that failed are answered (the tile says so), not pending for ever; read here so the call below moves when they fail. */
+  const obsKey = lat === null || lon === null ? null : skyObsKey({ lat, lon }, nextEvent, st0?.sky.station ?? null)
+  const obsFailed = skyObsFailed(obsKey)
 
   return useMemo((): Briefing => {
-    if (key === null || lat === null || lon === null) return { status: 'loading', days: [], facing: null, checkedAt: null, wx: null, turns: [], settled: { sky: false, sea: false, facing: false, tide: false } }
+    if (key === null || lat === null || lon === null) return { status: 'loading', days: [], facing: null, checkedAt: null, wx: null, turns: [], settled: { sky: false, sea: false, facing: false, tide: false }, fresh: { sea: [], sky: [], tide: [] } }
     const at = { lat, lon }
     const f = got?.fire ?? null
     const s = got?.sea ?? null
@@ -414,16 +500,30 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
     }
     const times = [f, s].filter((x) => x !== null)
     const fetched = f === null ? [] : [f.week.sunrise, f.week.sunset].map((x) => x?.fetchedAt).filter((t): t is number => typeof t === 'number')
-    const obsPending = obsDue(nextEvent, now) && (obs === null || (soon && got?.stations === undefined))
+    const obsMissing = obs === null && !obsFailed
+    const obsPending = obsDue(nextEvent, now) && (obsMissing || (soon && got?.stations === undefined))
     /* Section 0: whether each part has answered (or said why not), so a screen can wait for a whole answer rather than draw half of one. */
     const settled = {
-      sky: !sky || (f !== null && (!soon || got?.stations !== undefined) && (satEvent === null || satFor(lat, lon, satEvent) !== null) && !obsPending),
+      /* The satellite is asked once the sea's wind is in; a sea that answered with no wind cannot ask it, and does not hold the call. */
+      sky: !sky || (f !== null && (!soon || got?.stations !== undefined) && (satEvent === null || satFor(lat, lon, satEvent) !== null || (s !== null && s.wind === null)) && !obsPending),
       sea: s !== null,
       facing: got?.facing !== undefined,
       tide: ext !== null || tideNone,
     }
-    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), obsPending, wx: s?.wind ?? null, turns: ext ?? [], settled }
+    const fresh = {
+      sea: [freshKey('brief-sea', key)],
+      sky: !sky
+        ? []
+        : [
+            freshKey('brief-fire', key),
+            ...(stationsEvent === null ? [] : [freshKey('brief-stations', `${key}@${stationsEvent}`)]),
+            ...(satEvent === null || s?.wind == null ? [] : [freshKey('brief-sat', `${key}@${satEvent}`)]),
+            ...(obsDue(nextEvent, now) && obsKey !== null ? [freshKey('sky-obs', obsKey)] : []),
+          ],
+      tide: stationId === null ? [] : [freshKey('brief-tides', `${key}@${stationId}`)],
+    }
+    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), obsPending, wx: s?.wind ?? null, turns: ext ?? [], settled, fresh }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, lat, lon, got, version, stationList, satEvent, tideNone, obs, nextEvent, soon, sky, today, timeZone, now, scope])
+  }, [key, lat, lon, got, version, stationList, satEvent, tideNone, obs, nextEvent, soon, sky, today, timeZone, now, scope, stationId, stationsEvent, obsKey, obsFailed])
 }
 

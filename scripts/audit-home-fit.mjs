@@ -107,7 +107,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
     overflowY: getComputedStyle(strip).overflowY,
     touch: getComputedStyle(strip).touchAction,
   }
-  for (const w of home.querySelectorAll('.htile__value, .htile__line, .htile__label, .htile__tag, .hwtile__line, .hwtile__temp, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
+  for (const w of home.querySelectorAll('.htile__value, .htile__line, .htile__age, .htile__label, .htile__tag, .hwtile__line, .hwtile__temp, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
     const st = getComputedStyle(w)
     if (st.display === 'none' || st.visibility === 'hidden') continue
     const r = w.getBoundingClientRect()

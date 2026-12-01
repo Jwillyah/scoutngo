@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { getPosition } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import type { DeckTruth } from '../core/layerTruth.ts'
@@ -10,6 +10,7 @@ import { fetchEchoes, fetchLineSkies, fetchPireps, fetchProfile, fetchSounding, 
 import { GAP_REACH_KM, type GapRead, type LineStation } from '../core/gapWatch.ts'
 import { afdSkyLine, airRead, contrailsLikely, runsLine, type AirRead, type RunPath } from '../core/vivid.ts'
 import { fetchAfd, fetchAir, fetchRecentRain, fetchRuns, type Afd } from './vividData.ts'
+import { keepFresh, type Answer } from './freshness.ts'
 
 /*
  * THE OBSERVATIONS BEFORE A SUNRISE OR SUNSET (Batch J), in one place for
@@ -57,50 +58,91 @@ interface Got {
   afd: Afd | null
 }
 
-/* One fetch per venue and event, shared by every page that asks (Sky fire, its strips, Today). */
-const asked = new Map<string, Promise<Got>>()
-function ask(key: string, venue: LatLon, event: Date, station: string | null): Promise<Got> {
-  let p = asked.get(key)
-  if (p === undefined) {
-    p = (async () => {
-      const azimuthDeg = getPosition(event, venue.lat, venue.lon).azimuth
-      const [profile, line] = await Promise.all([fetchProfile(venue, event), lineStations(venue, azimuthDeg).catch(() => [])])
-      const wind = profile?.wind700 ?? profile?.wind500 ?? null
-      const [sounding, pireps, sat, reports, echoesKm, air, rainMm, runs, afd] = await Promise.all([
-        fetchSounding(venue, event, new Date()),
-        station === null ? Promise.resolve([]) : fetchPireps(station),
-        fetchSatRead(venue, azimuthDeg, event, new Date(), wind, profile?.airC ?? null).catch(() => null),
-        fetchLineSkies(line.slice(0, 12).map((s) => s.id)),
-        fetchEchoes(venue, azimuthDeg, GAP_REACH_KM).catch(() => null),
-        fetchAir(venue, event).catch(() => null),
-        fetchRecentRain(venue, new Date()).catch(() => null),
-        fetchRuns(venue, azimuthDeg, event).catch(() => null),
-        fetchAfd(venue).catch(() => null),
-      ])
-      return { key, profile, sounding, pireps, sat, azimuthDeg, line, reports, echoesKm, air, rainMm, runs, afd }
-    })()
-    if (asked.size > 20) asked.clear()
-    asked.set(key, p)
-  }
-  return p
+/*
+ * One store per venue, event and station, shared by every page that asks (Sky
+ * fire, its strips, Today). Batch SIMPLE-4, Section 1.1: kept fresh by the one
+ * rule (src/lib/freshness.ts) through the window, not one promise for ever: a
+ * promise that failed used to be kept as the answer, so the sky call waited
+ * on observations that would never come. The last answer stays on show while
+ * a new one is asked; a failure with none is said, not waited on.
+ */
+function fetchGot(key: string, venue: LatLon, event: Date, station: string | null): Promise<Got> {
+  return (async () => {
+    const azimuthDeg = getPosition(event, venue.lat, venue.lon).azimuth
+    const [profile, line] = await Promise.all([fetchProfile(venue, event), lineStations(venue, azimuthDeg).catch(() => [])])
+    const wind = profile?.wind700 ?? profile?.wind500 ?? null
+    const [sounding, pireps, sat, reports, echoesKm, air, rainMm, runs, afd] = await Promise.all([
+      fetchSounding(venue, event, new Date()),
+      station === null ? Promise.resolve([]) : fetchPireps(station),
+      fetchSatRead(venue, azimuthDeg, event, new Date(), wind, profile?.airC ?? null).catch(() => null),
+      fetchLineSkies(line.slice(0, 12).map((s) => s.id)),
+      fetchEchoes(venue, azimuthDeg, GAP_REACH_KM).catch(() => null),
+      fetchAir(venue, event).catch(() => null),
+      fetchRecentRain(venue, new Date()).catch(() => null),
+      fetchRuns(venue, azimuthDeg, event).catch(() => null),
+      fetchAfd(venue).catch(() => null),
+    ])
+    return { key, profile, sounding, pireps, sat, azimuthDeg, line, reports, echoesKm, air, rainMm, runs, afd }
+  })()
+}
+
+const gots = new Map<string, Got>()
+const failedKeys = new Set<string>()
+const obsListeners = new Set<() => void>()
+let obsVersion = 0
+const tellObs = () => {
+  obsVersion += 1
+  for (const l of [...obsListeners]) l()
+}
+const onObs = (l: () => void) => {
+  obsListeners.add(l)
+  return () => obsListeners.delete(l)
+}
+const obsNow = () => obsVersion
+
+/** The store's key for a venue's event and station; null with no event. */
+export function skyObsKey(venue: LatLon, event: Date | null, station: string | null): string | null {
+  return event === null ? null : `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}@${event.getTime()}|${station ?? ''}`
+}
+
+/** Asked and failed, with nothing to show: the call does not wait on it (src/lib/useBriefing.ts obsPending). */
+export function skyObsFailed(key: string | null): boolean {
+  return key !== null && failedKeys.has(key) && !gots.has(key)
+}
+
+/** For tests: what the store holds for a key. */
+export function skyObsHeld(key: string): boolean {
+  return gots.has(key)
+}
+
+export function watchSkyObs(key: string, venue: LatLon, event: Date, station: string | null): () => void {
+  return keepFresh('sky-obs', key, async (): Promise<Answer> => {
+    try {
+      const g = await fetchGot(key, venue, event, station)
+      if (gots.size > 20) gots.clear()
+      gots.set(key, g)
+      failedKeys.delete(key)
+      tellObs()
+      return { ok: true, dataAt: Date.now() }
+    } catch {
+      failedKeys.add(key)
+      tellObs()
+      return { ok: false, reason: "The sky observations didn't load." }
+    }
+  })
 }
 
 /** Null outside the window, or while the first answers are out. */
 export function useSkyObs(venue: LatLon | null, event: Date | null, station: { id: string; sky: MetarSky } | null, modelLayer: Layer | null, now: Date): SkyObs | null {
   const due = venue !== null && obsDue(event, now)
-  const key = !due || venue === null || event === null ? null : `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}@${event.getTime()}|${station?.id ?? ''}`
-  const [got, setGot] = useState<Got | null>(null)
+  const key = !due || venue === null ? null : skyObsKey(venue, event, station?.id ?? null)
+  useSyncExternalStore(onObs, obsNow, obsNow)
   useEffect(() => {
     if (key === null || venue === null || event === null) return
-    let live = true
-    void ask(key, venue, event, station?.id ?? null).then((g) => {
-      if (live) setGot(g)
-    })
-    return () => {
-      live = false
-    }
+    return watchSkyObs(key, venue, event, station?.id ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  const got = key === null ? null : (gots.get(key) ?? null)
   return useMemo(() => {
     if (key === null || got === null || got.key !== key) return null
     const truth = truthFrom({ station: station?.sky ?? null, pireps: got.pireps, sounding: got.sounding, profile: got.profile, sat: got.sat, modelLayer })

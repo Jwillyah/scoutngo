@@ -92,9 +92,9 @@ export function splitBoth(payload: unknown): { sunrise: FirePaths | null; sunset
   return { sunrise: parseFirePaths(payload.slice(0, n)), sunset: parseFirePaths(payload.slice(n)) }
 }
 
-export async function fetchFirePathsBoth(from: LatLon, riseAzDeg: number, setAzDeg: number, startDate: string, endDate: string): Promise<{ sunrise: FirePaths | null; sunset: FirePaths | null }> {
-  const got = await weatherJson(firePathsBothUrl(from, riseAzDeg, setAzDeg, startDate, endDate), { maxAgeMs: FORECAST_MAX_AGE_MS, timeoutMs: TIMEOUT_MS * 2 })
-  if (!got.ok) return { sunrise: null, sunset: null }
+export async function fetchFirePathsBoth(from: LatLon, riseAzDeg: number, setAzDeg: number, startDate: string, endDate: string, fresh: { maxAgeMs?: number; wait?: boolean } = {}): Promise<{ sunrise: FirePaths | null; sunset: FirePaths | null; reason?: string }> {
+  const got = await weatherJson(firePathsBothUrl(from, riseAzDeg, setAzDeg, startDate, endDate), { maxAgeMs: fresh.maxAgeMs ?? FORECAST_MAX_AGE_MS, timeoutMs: TIMEOUT_MS * 2, wait: fresh.wait })
+  if (!got.ok) return { sunrise: null, sunset: null, reason: got.reason }
   const both = splitBoth(got.payload)
   const stamp = (p: FirePaths | null) => (p === null ? null : { ...p, fetchedAt: got.fetchedAt, stale: got.stale })
   return { sunrise: stamp(both.sunrise), sunset: stamp(both.sunset) }

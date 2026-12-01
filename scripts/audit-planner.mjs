@@ -439,7 +439,7 @@ try {
 
     /* The drone's 3D flight plan, its card closed, back to 2D. */
     await front()
-    if (await tap(page.locator('.home button', { hasText: /^Drone/ }), "the home's Drone card")) {
+    if (await tap(page.locator('.home [data-tile="drone"]').first(), "the home's Drone card")) {
       await wait(1500)
       /* Plan the flight sits under Preflight (Settings › Labs on: scripts/gate/playwright.mjs). */
       await tap(page.locator('button[role="tab"]', { hasText: /^Preflight$/ }), "the Drone page's Preflight tab")

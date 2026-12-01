@@ -19,10 +19,10 @@ import { readReports, REPORTS_CHANGED } from './fieldReportStore.ts'
 import type { LatLon } from '../core/geo.ts'
 import { latestBuoys, type BuoyReading } from './buoy.ts'
 import { coastFacing } from './coast.ts'
-import { fetchBriefWind, fetchMarine, type Hourly } from './tideSheetData.ts'
-import { retrying } from './retrying.ts'
+import { briefWindUrl, fetchBriefWind, fetchMarine, marineUrl, type Hourly } from './tideSheetData.ts'
 import type { ModelSea } from './waveModels.ts'
-import { useWeatherEpoch } from './useWeatherStatus.ts'
+import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
+import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
 
 export interface SurfSea {
   /** 'loading' until the forecasts have answered (or failed). */
@@ -68,7 +68,6 @@ const EMPTY: SurfSea = {
  * forecasts, the facing and the buoy have all answered (or said why not).
  */
 const seas = new Map<string, SurfSea>()
-const seaAsked = new Map<string, number>()
 const seaListeners = new Set<() => void>()
 let seaVersion = 0
 function putSea(key: string, patch: Partial<SurfSea>): void {
@@ -84,37 +83,36 @@ const seaNowVersion = () => seaVersion
 /** For tests. */
 export function clearSurfSeas(): void {
   seas.clear()
-  seaAsked.clear()
   seaVersion += 1
 }
 export function putSurfSea(spot: LatLon, patch: Partial<SurfSea>): void {
   putSea(`${spot.lat.toFixed(3)},${spot.lon.toFixed(3)}`, patch)
 }
 
-export function useSurfSea(spot: LatLon | null): SurfSea {
-  const lat = spot?.lat ?? null
-  const lon = spot?.lon ?? null
-  const key = lat === null || lon === null ? null : `${lat.toFixed(3)},${lon.toFixed(3)}`
-  const epoch = useWeatherEpoch()
-  const version = useSyncExternalStore(subscribeSea, seaNowVersion, seaNowVersion)
+/** The store's key for a spot, and its freshness key (src/lib/freshness.ts) for the Surf tile's age. */
+export const surfSeaKey = (spot: LatLon): string => `${spot.lat.toFixed(3)},${spot.lon.toFixed(3)}`
+export const surfSeaFresh = (spot: LatLon): string => freshKey('surf-sea', surfSeaKey(spot))
 
-  useEffect(() => {
-    if (key === null || lat === null || lon === null || seaAsked.get(key) === epoch) return
-    seaAsked.set(key, epoch)
-    const at = { lat, lon }
-    const put = (patch: Partial<SurfSea>) => putSea(key, patch)
-    /*
-     * Batch Map A3/A4: asked again (5 s, 20 s, 60 s, and when the network
-     * comes back: src/lib/retrying.ts) until the sea, the wind and the buoy
-     * have all answered. What arrived stays on screen; a later try never
-     * puts an empty answer over a good one. The asking is the spot's, not
-     * the screen's: a screen closing does not stop it.
-     */
-    let facing: number | null | undefined = seas.get(key)?.facingState === 'ok' || seas.get(key)?.facingState === 'inland' ? (seas.get(key)?.facing ?? null) : undefined
-    let gotBuoy = false
-    retrying(async () => {
-      const [m, w] = await Promise.all([fetchMarine(at).catch(() => null), fetchBriefWind(at).catch(() => null)])
+/*
+ * Batch SIMPLE-4, Section 1.1: the spot's sea, kept fresh by the one rule
+ * (src/lib/freshness.ts): on open, on return to the app, every 10 minutes,
+ * 5, 20 and 60 s after a failure, on Retry. Before, it was asked once per
+ * weather epoch and, once every part had answered, never again in the
+ * session (Surf "2 h ago" on 30 Nov). What arrived stays on screen; a later
+ * try never puts an empty answer over a good one. The asking is the spot's,
+ * not the screen's.
+ */
+export function watchSurfSea(key: string, at: LatLon): () => void {
+  return keepFresh(
+    'surf-sea',
+    key,
+    async (): Promise<Answer> => {
+      const put = (patch: Partial<SurfSea>) => putSea(key, patch)
+      const fresh = { maxAgeMs: STALE_AFTER_MS, wait: true }
+      const [m, w] = await Promise.all([fetchMarine(at, fresh).catch(() => null), fetchBriefWind(at, fresh).catch(() => null)])
       put({ status: 'ready', ...(m === null ? {} : { marine: m.value }), ...(w === null ? {} : { wind: w }) })
+      const before = seas.get(key)
+      let facing: number | null | undefined = before?.facingState === 'ok' || before?.facingState === 'inland' ? (before?.facing ?? null) : undefined
       if (facing === undefined) {
         const f = await coastFacing(at).catch(() => 'unavailable' as const)
         if (f !== 'unavailable') facing = f === 'inland' ? null : Math.round(f.facing)
@@ -126,12 +124,29 @@ export function useSurfSea(spot: LatLon | null): SurfSea {
       const all = await latestBuoys(at, facing ?? null).catch(() => null)
       const buoy = all === null ? null : (all[0] ?? null)
       const buoyLost = buoy === null || (buoy.status === 'none' && buoy.reason === "The buoy didn't load.")
-      if (!buoyLost) gotBuoy = true
-      if (!buoyLost || !gotBuoy) put({ buoy, buoys: all ?? [] })
+      /* A lost buoy never replaces one that answered. */
+      if (!buoyLost || !(seas.get(key)?.buoy?.status === 'ok')) put({ buoy, buoys: all ?? [] })
       put({ buoyAsked: true })
-      return m !== null && w !== null && facing !== undefined && !buoyLost
-    })
-  }, [key, lat, lon, epoch])
+      const windAt = weatherFetchedAt(briefWindUrl(at))
+      const seaAt = weatherFetchedAt(marineUrl(at)) ?? (m?.savedAt == null ? null : Date.parse(m.savedAt))
+      const times = [windAt, seaAt].filter((t): t is number => t !== null && Number.isFinite(t))
+      const dataAt = times.length === 0 ? null : Math.min(...times)
+      if (m === null && seas.get(key)?.marine == null) return { ok: false, reason: weatherMiss(marineUrl(at)) ?? "The sea forecast didn't load.", dataAt }
+      if (w === null && seas.get(key)?.wind == null) return { ok: false, reason: weatherMiss(briefWindUrl(at)) ?? "The wind forecast didn't load.", dataAt }
+      if (dataAt !== null && Date.now() - dataAt > STALE_AFTER_MS) return { ok: false, reason: weatherMiss(marineUrl(at)) ?? weatherMiss(briefWindUrl(at)) ?? 'Could not get a newer sea forecast.', dataAt }
+      return { ok: true, dataAt: dataAt ?? Date.now() }
+    },
+    { weather: true },
+  )
+}
+
+export function useSurfSea(spot: LatLon | null): SurfSea {
+  const lat = spot?.lat ?? null
+  const lon = spot?.lon ?? null
+  const key = lat === null || lon === null ? null : surfSeaKey({ lat, lon })
+  const version = useSyncExternalStore(subscribeSea, seaNowVersion, seaNowVersion)
+
+  useEffect(() => (key === null || lat === null || lon === null ? undefined : watchSurfSea(key, { lat, lon })), [key, lat, lon])
 
   /* The spot's factor: your reports here, else the region's; read again when a report is saved. */
   const [reports, setReports] = useState(readReports)

@@ -35,8 +35,14 @@ async function getJson(url: string): Promise<unknown> {
 }
 
 /** Open-Meteo through the shared store (src/lib/weatherStore.ts); a stale answer counts as no answer here, and the saved copy below says its age. */
-async function getWeather(url: string): Promise<unknown> {
-  const got = await weatherJson(url, { maxAgeMs: SLOW_MAX_AGE_MS, timeoutMs: TIMEOUT_MS })
+/** How a store asking on its own refresh clock (src/lib/freshness.ts) asks: a younger answer, and waiting for it. */
+export interface AskFresh {
+  maxAgeMs?: number
+  wait?: boolean
+}
+
+async function getWeather(url: string, fresh: AskFresh = {}): Promise<unknown> {
+  const got = await weatherJson(url, { maxAgeMs: fresh.maxAgeMs ?? SLOW_MAX_AGE_MS, timeoutMs: TIMEOUT_MS, wait: fresh.wait })
   if (!got.ok) {
     if (got.unreachable) reportNetwork(false)
     throw new Error(got.reason)
@@ -64,9 +70,9 @@ class StaleAnswer extends Error {
 }
 
 /** Live, else the copy saved on the phone, else null. */
-async function liveOrSaved<T>(key: string, url: string, parse: (payload: unknown) => T | null): Promise<{ value: T; savedAt: string | null } | null> {
+async function liveOrSaved<T>(key: string, url: string, parse: (payload: unknown) => T | null, fresh: AskFresh = {}): Promise<{ value: T; savedAt: string | null } | null> {
   try {
-    const payload = await (/open-meteo\.com\//.test(url) ? getWeather(url) : getJson(url))
+    const payload = await (/open-meteo\.com\//.test(url) ? getWeather(url, fresh) : getJson(url))
     const value = parse(payload)
     if (value !== null) {
       saveForecast(key, payload)
@@ -170,9 +176,9 @@ export function briefWindUrl(at: LatLon): string {
   return `${WIND_URL}?${params}`
 }
 
-export async function fetchBriefWind(at: LatLon): Promise<Hourly | null> {
+export async function fetchBriefWind(at: LatLon, fresh: AskFresh = {}): Promise<Hourly | null> {
   /* A kept answer, stale or not, is shown while a new one is fetched behind it (Batch M: never a blank home while refreshing). */
-  const got = await weatherJson(briefWindUrl(at), { maxAgeMs: SLOW_MAX_AGE_MS, timeoutMs: TIMEOUT_MS })
+  const got = await weatherJson(briefWindUrl(at), { maxAgeMs: fresh.maxAgeMs ?? SLOW_MAX_AGE_MS, timeoutMs: TIMEOUT_MS, wait: fresh.wait })
   return got.ok ? parseHourly(got.payload, BRIEF_WIND_NAMES) : null
 }
 
@@ -219,10 +225,15 @@ export async function fetchSkyHours(at: LatLon) {
 export const MARINE_NAMES = ['wave_height', 'wave_direction', 'wave_period', 'swell_wave_height', 'swell_wave_direction', 'swell_wave_period', 'swell_wave_peak_period', 'secondary_swell_wave_height', 'secondary_swell_wave_period', 'secondary_swell_wave_direction', 'tertiary_swell_wave_height', 'tertiary_swell_wave_period', 'tertiary_swell_wave_direction', 'wind_wave_height', 'wind_wave_period', 'wind_wave_direction', 'sea_surface_temperature'] as const
 
 /** The sea for the next week. Inland, Open-Meteo answers with nothing in the series: null. */
-export async function fetchMarine(at: LatLon) {
+/** The sea's one request (fetchMarine). */
+export function marineUrl(at: LatLon): string {
   const params = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lon.toFixed(2), hourly: MARINE_NAMES.join(','), forecast_days: '7', timezone: 'GMT' })
-  return liveOrSaved(`marine|${at.lat.toFixed(3)},${at.lon.toFixed(3)}`, `${MARINE_URL}?${params}`, (p) => {
+  return `${MARINE_URL}?${params}`
+}
+
+export async function fetchMarine(at: LatLon, fresh: AskFresh = {}) {
+  return liveOrSaved(`marine|${at.lat.toFixed(3)},${at.lon.toFixed(3)}`, marineUrl(at), (p) => {
     const h = parseHourly(p, MARINE_NAMES)
     return h !== null && h.values.wave_height.some((v) => v !== null) ? h : null
-  })
+  }, fresh)
 }

@@ -27,6 +27,7 @@ import { freshPool, pickStation, reviveChoice, withRemembered, type PickWhy, typ
 import { coastFacing } from './coast.ts'
 import { nearestFresh, nearWind, type NearReading, type NearStation } from './nearWind.ts'
 import { normalizeWind, stationOrder, type Normalized } from '../core/stationWind.ts'
+import { freshKey, keepFresh, REFRESH_EVERY_MS, type Answer } from './freshness.ts'
 
 const KT = 0.514444
 
@@ -157,24 +158,25 @@ async function facingOf(spot: LatLon): Promise<number | null> {
   return f === 'inland' || f === 'unavailable' ? null : f.facing
 }
 
-export const ASK_EVERY_MS = 10 * 60_000
+/** Batch SIMPLE-4, Section 1.1: the one refresh rule's interval (src/lib/freshness.ts), not a timer of its own. */
+export const ASK_EVERY_MS = REFRESH_EVERY_MS
 
 interface Entry {
   spot: LatLon
   value: StationNow | null
   askedAt: number
   asking: boolean
+  /** An ask has come back at least once (a station or none): a refresh on its way does not unsettle the surf. */
+  answered: boolean
   /** The last facing that came back, so a slow coast lookup on a later load does not move the beach. */
   facing: number | null | undefined
   choice: StationChoice | null
   listeners: Set<() => void>
-  timer: ReturnType<typeof setInterval> | null
 }
 
 const entries = new Map<string, Entry>()
 
-async function ask(key: string, e: Entry): Promise<void> {
-  if (e.asking) return
+async function ask(key: string, e: Entry): Promise<Answer> {
   e.asking = true
   e.askedAt = Date.now()
   try {
@@ -184,38 +186,41 @@ async function ask(key: string, e: Entry): Promise<void> {
     const facing = e.facing ?? null
     const got = await nearWind(e.spot, now, fetch, facing !== null).catch(() => null)
     const prev = e.choice ?? readChoice(key)
+    /* A failed load never puts "no station" over a reading that came back. */
+    if (got === null && e.value !== null) return { ok: false, reason: 'The station did not answer.' }
     const out = stationNowFrom(got ?? { stations: [], readings: [] }, facing, now, prev)
     e.choice = out.choice
     if (out.choice !== prev) keepChoice(key, out.choice)
     e.value = out.value
-    for (const l of e.listeners) l()
+    return got === null ? { ok: false, reason: 'The station did not answer.' } : { ok: true, dataAt: Date.now() }
   } finally {
     e.asking = false
+    e.answered = true
+    for (const l of e.listeners) l()
   }
 }
 
 function entryFor(key: string, spot: LatLon): Entry {
   let e = entries.get(key)
   if (e === undefined) {
-    e = { spot, value: null, askedAt: 0, asking: false, facing: undefined, choice: null, listeners: new Set(), timer: null }
+    e = { spot, value: null, askedAt: 0, asking: false, answered: false, facing: undefined, choice: null, listeners: new Set() }
     entries.set(key, e)
   }
   return e
 }
 
-function subscribe(key: string, spot: LatLon, l: () => void): () => void {
+/** The freshness key (src/lib/freshness.ts) of a spot's station, for the tiles that read it. */
+export const stationObsFresh = (spot: LatLon): string => freshKey('station-obs', spotKeyOf(spot))
+
+/** Keep the spot's station fresh while a screen shows it (src/lib/freshness.ts); the stop, for cleanup. */
+export function watchStationObs(spot: LatLon, l: () => void = () => {}): () => void {
+  const key = spotKeyOf(spot)
   const e = entryFor(key, spot)
   e.listeners.add(l)
-  if (e.timer === null) {
-    if (Date.now() - e.askedAt >= ASK_EVERY_MS) void ask(key, e)
-    e.timer = setInterval(() => void ask(key, e), ASK_EVERY_MS)
-  }
+  const stop = keepFresh('station-obs', key, () => ask(key, e))
   return () => {
     e.listeners.delete(l)
-    if (e.listeners.size === 0 && e.timer !== null) {
-      clearInterval(e.timer)
-      e.timer = null
-    }
+    stop()
   }
 }
 
@@ -226,7 +231,7 @@ export function useStationObs(spot: LatLon | null): StationNow | null {
   const key = spot === null ? null : spotKeyOf(spot)
   const lat = spot?.lat ?? 0
   const lon = spot?.lon ?? 0
-  const sub = useCallback((l: () => void) => (key === null ? NOOP : subscribe(key, { lat, lon }, l)), [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sub = useCallback((l: () => void) => (key === null ? NOOP : watchStationObs({ lat, lon }, l)), [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return useSyncExternalStore(
     sub,
     () => (key === null ? null : (entries.get(key)?.value ?? null)),
@@ -238,5 +243,5 @@ export function useStationObs(spot: LatLon | null): StationNow | null {
 export function stationObsAnswered(spot: LatLon | null): boolean {
   if (spot === null) return true
   const e = entries.get(spotKeyOf(spot))
-  return e !== undefined && e.askedAt > 0 && !e.asking
+  return e !== undefined && e.answered
 }

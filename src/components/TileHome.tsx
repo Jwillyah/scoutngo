@@ -1,5 +1,5 @@
 import '../styles/home-tiles.css'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn, windTag } from '../core/briefing.ts'
 import { sideWords, skyStripLit } from '../core/homeDay.ts'
@@ -16,7 +16,9 @@ import { compassPoint } from '../core/field.ts'
 import { wetsuitWords } from '../core/waterTemp.ts'
 import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
-import { agoWords, useHomeParts, type Shown } from '../lib/homeSnapshot.ts'
+import { useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
+import { freshnessOf, requestRefresh, tileSays, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
+import { stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
 import { useOnline } from '../lib/useOnline.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
@@ -305,19 +307,39 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   }
   const st = brief.settled
   const skySettled = st.sky && stationNowAnswered(venue, now, online)
+  /*
+   * Batch SIMPLE-4, Section 1.1: each part's stores, kept fresh by the one rule
+   * (src/lib/freshness.ts), and what they say: fresh, loading, or failed and
+   * why. The part carries its data's own time, so the age a tile says is the
+   * data's, never the draw's.
+   */
+  const clock = Math.max(now.getTime(), useFreshnessClock())
+  const keys = brief.fresh ?? { sea: [], sky: [], tide: [] }
+  const station = stationObsFresh(venue)
+  const freshOf: Record<HomePart, Freshness> = {
+    weather: freshnessOf(keys.sea, clock),
+    sky: freshnessOf(keys.sky, clock),
+    surf: freshnessOf(surf.fresh ?? [], clock),
+    tide: freshnessOf(keys.tide, clock),
+    wind: freshnessOf([...keys.sea, station], clock),
+    fish: freshnessOf([...keys.sea, ...keys.tide], clock),
+    drone: freshnessOf(keys.sea, clock),
+  }
   const shown = useHomeParts(
     `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`,
     {
-      weather: { live: weatherPart, settled: st.sea && fr.settled },
-      sky: { live: skyPart, settled: skySettled, valid: skyLive },
-      surf: { live: surfPart, settled: surf.settled && st.facing },
-      tide: { live: tidePart, settled: st.tide, valid: tideLive },
-      wind: { live: windPart, settled: st.sea && st.facing },
-      fish: { live: fishPart, settled: st.sea },
-      drone: { live: dronePart, settled: st.sea },
+      weather: { live: weatherPart, settled: st.sea && fr.settled, dataAt: freshOf.weather.dataAt },
+      sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt },
+      surf: { live: surfPart, settled: surf.settled && st.facing, dataAt: freshOf.surf.dataAt },
+      tide: { live: tidePart, settled: st.tide, valid: tideLive, dataAt: freshOf.tide.dataAt },
+      wind: { live: windPart, settled: st.sea && st.facing, dataAt: freshOf.wind.dataAt },
+      fish: { live: fishPart, settled: st.sea, dataAt: freshOf.fish.dataAt },
+      drone: { live: dronePart, settled: st.sea, dataAt: freshOf.drone.dataAt },
     },
     now,
   )
+  /* Pull to refresh (Section 1.1): a pull down on the home asks every store again. */
+  const pull = usePull(requestRefresh)
 
   /* ----------------------------------------------------- the moment, from what is shown */
   const sky = shown.sky === null || !skyLive(shown.sky.data, now.getTime()) ? null : shown.sky.data
@@ -345,7 +367,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const order = tileOrder(persona)
 
   return (
-    <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'}>
+    <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'} {...pull.handlers}>
+      {pull.state === null ? null : (
+        <p className="homep__pull" role="status" data-pull={pull.state} style={{ transform: `translate(-50%, ${Math.round(pull.dy)}px)` }}>
+          {pull.state === 'ready' ? 'Release to refresh' : pull.state === 'pulling' ? 'Pull to refresh' : 'Refreshing'}
+        </p>
+      )}
       {live === null || play.inPlay ? null : <LiveSkyDraw sky={live} />}
       <header className="homep__head">
         <button type="button" className="homep__spot home__spot" onClick={onSwitchSpot} disabled={onSwitchSpot === undefined} aria-label={`${placeName}: find a spot`}>
@@ -380,7 +407,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             <Chev />
           </button>
         )}
-        <WeatherTile shown={shown.weather} now={now} timeZone={timeZone} units={units} onOpen={(t) => onOpen('weather', t ?? undefined)} />
+        <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} onOpen={(t) => onOpen('weather', t ?? undefined)} />
         <div className="htiles" data-tiles={order.join(' ')}>
           {order.map((k) => (
             <Tile key={k} kind={k} onOpen={() => onOpen(k)} {...tileOf(k)} />
@@ -401,13 +428,25 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   )
 
   /* ----------------------------------------------------- each tile, from what is shown */
-  function aged(p: Shown<unknown> | null): Seg[] | null {
-    return p !== null && p.aged ? [{ text: agoWords(now.getTime() - p.at) }] : null
+  /** Section 1.1/1.2/1.6: the line under the detail line: nothing, the age, "couldn't refresh · Retry", or "Didn't load · Retry". */
+  function saysOf(k: HomePart, p: Shown<unknown> | null, hasValue: boolean): TileSays {
+    if (p === null && freshOf[k].state !== 'failed') return null
+    return tileSays({ fresh: freshOf[k], shownAt: p?.at ?? null, hasValue, now: clock })
+  }
+  /** The tile's body with what it says about its age, and "Didn't load" in place of a dash when nothing came. */
+  function withSays(k: HomePart, p: Shown<unknown> | null, body: TileBody): TileBody {
+    const says = saysOf(k, p, body.value !== null)
+    return says?.kind === 'missing' ? { ...body, value: { text: "Didn't load" }, line: [{ text: says.reason }], pic: null, says } : { ...body, says }
   }
   function hourWord(ms: number): string {
     return formatShortHour(new Date(ms), timeZone)
   }
   function tileOf(k: TileKind): TileBody {
+    const body = tileBody(k)
+    if (k === 'water' || body.skeleton === true) return body
+    return withSays(k, shown[k], body)
+  }
+  function tileBody(k: TileKind): TileBody {
     const clock = (d: Date) => formatClock(d, timeZone)
     if (k === 'surf') {
       const p = shown.surf
@@ -423,7 +462,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         label: 'Surf',
         tag: tag === '' ? null : tag,
         value: p.data.value,
-        line: aged(p) ?? p.data.line,
+        line: p.data.line,
         pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: hourWord(s0 + span - HOUR) }]} />,
       }
     }
@@ -445,7 +484,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       return {
         label: 'Tide',
         value: next === null ? null : { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
-        line: aged(p) ?? (next === null ? null : [{ text: `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }]),
+        line: next === null ? null : [{ text: `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
         pic: curve.length < 2 ? null : <TidePic curve={curve} now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }} turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))} />,
       }
     }
@@ -456,7 +495,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       return {
         label: 'Wind',
         value: p.data.value,
-        line: aged(p) ?? p.data.line,
+        line: p.data.line,
         pic:
           steps === null ? null : (
             <WindPic
@@ -481,10 +520,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         label: 'Sky',
         value: word === null ? null : { text: word.replace(/^color /, '').replace(/^./, (x) => x.toUpperCase()), shared: { key: 'skycall', value: word } },
         line:
-          aged(p) ??
-          (ev === null || c === null
+          ev === null || c === null
             ? null
-            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }]),
+            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }],
         pic: ev === null || c === null ? null : skyPic(c, ev),
       }
     }
@@ -502,7 +540,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         label: 'Fish',
         /* Section 7.1: the next tide turn (and the moon) until a real computed window exists; "None today" by the Wind tile's own wind. */
         value: storm !== null ? { text: storm.fish } : windy ? { text: 'None today' } : turn === null ? null : { text: `${turn.kind === 'high' ? 'High' : 'Low'} ${short(turn.at)}` },
-        line: aged(p) ?? (windy ? [{ text: 'wind 10 kt+' }] : [{ text: turn === null ? '' : 'tide turn' }, ...(moonWords === null ? [] : [{ text: `${turn === null ? '' : ' · '}${moonWords}` }])].filter((s) => s.text !== '')),
+        line: windy ? [{ text: 'wind 10 kt+' }] : [{ text: turn === null ? '' : 'tide turn' }, ...(moonWords === null ? [] : [{ text: `${turn === null ? '' : ' · '}${moonWords}` }])].filter((s) => s.text !== ''),
         pic:
           p.data.noWind && turn === null ? null : (
             <FishPic
@@ -521,7 +559,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     return {
       label: 'Drone',
       value: p.data.value,
-      line: aged(p) ?? p.data.line,
+      line: p.data.line,
       pic: bars.length === 0 ? null : <BarsPic values={bars} floor={15} tone="drone" limit={lim} limitText={lim === null ? null : `limit ${Math.round(lim)}`} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
     }
   }
@@ -533,6 +571,67 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const set = t.sunset instanceof Date && !Number.isNaN(t.sunset.getTime()) ? t.sunset.getTime() : null
     const nowShare = rise === null || set === null || now.getTime() < rise || now.getTime() > set ? null : (now.getTime() - rise) / (set - rise)
     return <SkyPic nowShare={nowShare} nowText="now" eventShare={c.kind === 'sunset' ? 1 : 0} eventText={short(ev)} lit={skyStripLit(c.call)} band={c.band ?? null} />
+  }
+}
+
+/*
+ * PULL TO REFRESH (Batch SIMPLE-4, Section 1.1). The home never scrolls up and
+ * down, so a pull down on it is free: past PULL_READY_PX it says "Release to
+ * refresh", and a release asks every store again (src/lib/freshness.ts
+ * requestRefresh). A sideways move (the hour strip) or an upward one is left
+ * alone, and a tap never moves far enough to start one.
+ */
+const PULL_START_PX = 12
+const PULL_READY_PX = 80
+type PullState = 'pulling' | 'ready' | 'refreshing'
+function usePull(onRefresh: () => void): { state: PullState | null; dy: number; handlers: Pick<HTMLAttributes<HTMLDivElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'> } {
+  const start = useRef<{ x: number; y: number; on: boolean } | null>(null)
+  const [dy, setDy] = useState(0)
+  const [state, setState] = useState<PullState | null>(null)
+  useEffect(() => {
+    if (state !== 'refreshing') return
+    const t = setTimeout(() => setState(null), 1200)
+    return () => clearTimeout(t)
+  }, [state])
+  const reset = () => {
+    start.current = null
+    setDy(0)
+    setState((s) => (s === 'refreshing' ? s : null))
+  }
+  return {
+    state,
+    dy,
+    handlers: {
+      onTouchStart: (e: ReactTouchEvent<HTMLDivElement>) => {
+        const t = e.touches[0]
+        start.current = e.touches.length === 1 && t !== undefined ? { x: t.clientX, y: t.clientY, on: false } : null
+      },
+      onTouchMove: (e: ReactTouchEvent<HTMLDivElement>) => {
+        const s = start.current
+        const t = e.touches[0]
+        if (s === null || t === undefined) return
+        const down = t.clientY - s.y
+        const side = Math.abs(t.clientX - s.x)
+        if (!s.on) {
+          if (down > PULL_START_PX && down > side * 1.5) s.on = true
+          else {
+            if (side > PULL_START_PX || down < -PULL_START_PX) start.current = null
+            return
+          }
+        }
+        setDy(Math.max(0, Math.min(PULL_READY_PX, down * 0.6)))
+        setState(down >= PULL_READY_PX ? 'ready' : 'pulling')
+      },
+      onTouchEnd: () => {
+        const go = start.current?.on === true && state === 'ready'
+        reset()
+        if (go) {
+          setState('refreshing')
+          onRefresh()
+        }
+      },
+      onTouchCancel: reset,
+    },
   }
 }
 
@@ -561,6 +660,8 @@ interface TileBody {
   skeleton?: boolean
   /** The Water tile reads the water temperature itself (one reading, src/lib/waterTemp.ts). */
   water?: { at: { lat: number; lon: number }; unit: 'F' | 'C' }
+  /** Batch SIMPLE-4, Section 1.1: the age, or a failed refresh, under the detail line (src/lib/freshness.ts tileSays). */
+  says?: TileSays
 }
 
 function Chev() {
@@ -581,9 +682,16 @@ function Skel({ wide = false }: { wide?: boolean }) {
   return <span className={`hskel${wide ? ' hskel--wide' : ''}`} aria-hidden="true" />
 }
 
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, onOpen }: TileBody & { kind: TileKind; onOpen: () => void }) {
+/*
+ * Batch SIMPLE-4, Section 1.1: the tile is a box with one button over all of
+ * it (the tap that opens the page) and, when there is one, the age or Retry
+ * above that: a button cannot hold another button.
+ */
+function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen }: TileBody & { kind: TileKind; onOpen: () => void }) {
+  const named = skeleton ? `${label}: on its way` : [label, tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
   return (
-    <button type="button" className={`htile htile--${kind}`} data-tile={kind} data-loading={skeleton ? '' : undefined} onClick={onOpen} aria-label={skeleton ? `${label}: on its way` : undefined}>
+    <div className={`htile htile--${kind}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
+      <button type="button" className="htile__open" aria-label={named} />
       <span className="htile__head">
         <span className="htile__label">{label}</span>
         {tag === null ? null : <span className="htile__tag">{tag}</span>}
@@ -611,9 +719,32 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
               ))}
             </span>
           )}
+          <Says says={says} />
           <span className="htile__pic">{pic}</span>
         </>
       )}
+    </div>
+  )
+}
+
+/** The age (a tap refreshes), "2 h ago · couldn't refresh · Retry", or Retry under "Didn't load". */
+function Says({ says }: { says: TileSays }) {
+  if (says === null) return null
+  const tap = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation()
+    requestRefresh()
+  }
+  if (says.kind === 'age') {
+    return (
+      <button type="button" className="htile__age" data-age="" onClick={tap} aria-label={`${says.words}: refresh`}>
+        {says.words}
+      </button>
+    )
+  }
+  return (
+    <button type="button" className="htile__age htile__age--failed" data-age={says.kind} onClick={tap} aria-label={`${says.kind === 'failed' ? `${says.words}: ` : ''}${says.reason} Retry`}>
+      {says.kind === 'failed' ? `${says.words} · ` : ''}
+      <span className="htile__retry">Retry</span>
     </button>
   )
 }
@@ -671,7 +802,7 @@ function SunSlotIcon({ rising }: { rising: boolean }) {
   )
 }
 
-function WeatherTile({ shown, now, timeZone, units, onOpen }: { shown: Shown<WeatherPart> | null; now: Date; timeZone: string; units: Units; onOpen: (at: number | null) => void }) {
+function WeatherTile({ shown, says, now, timeZone, units, onOpen }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; onOpen: (at: number | null) => void }) {
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   const w = shown?.data ?? null
   const t = w?.tempC ?? null
@@ -679,7 +810,7 @@ function WeatherTile({ shown, now, timeZone, units, onOpen }: { shown: Shown<Wea
   const slots = stripFrom(w?.strip ?? [], now)
   const rainy = slots.some((s) => s.rainPct !== null)
   const rain = w?.rain ?? null
-  const showRain = rain != null && rain.strip && rain.line !== null && !shown?.aged
+  const showRain = rain != null && rain.strip && rain.line !== null && says === null
   const words = w?.fog?.line ?? w?.cond ?? '—'
   /* Section 2.5: the strip starts at Now each time the home is drawn; a scroll to its end drops the edge's fade and ›. */
   const scroller = useRef<HTMLDivElement | null>(null)
@@ -759,10 +890,15 @@ function WeatherTile({ shown, now, timeZone, units, onOpen }: { shown: Shown<Wea
         </span>
       </div>
       <span className={`hwtile__line${showRain ? ' hwtile__line--rain' : ''}`} data-rain-strip={showRain ? '' : undefined}>
-        {shown === null ? (
+        {says?.kind === 'missing' ? (
+          <>
+            {`Didn't load · ${says.reason} `}
+            <Says says={says} />
+          </>
+        ) : shown === null ? (
           <Skel wide />
-        ) : shown.aged ? (
-          agoWords(now.getTime() - shown.at)
+        ) : says !== null ? (
+          <Says says={says} />
         ) : showRain && rain !== null ? (
           <>
             <RainBars bars={rain.bars} />

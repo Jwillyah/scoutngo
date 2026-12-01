@@ -235,6 +235,7 @@ export function weatherSent(): readonly { at: number; host: string; status: numb
 /** For tests, and for Privacy › Clear this phone. */
 export async function clearWeatherStore(): Promise<void> {
   memory.clear()
+  misses.clear()
   inFlight.clear()
   busy = null
   refusals = 0
@@ -395,7 +396,7 @@ async function send(url: string, fetchImpl: typeof fetch, timeoutMs: number): Pr
  * it lands: weatherEpoch); else asked for and waited on; else why not.
  * Batch M: never a blank screen while a refresh is on its way.
  */
-export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetchImpl?: typeof fetch; timeoutMs?: number }): Promise<WeatherAnswer> {
+export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetchImpl?: typeof fetch; timeoutMs?: number; wait?: boolean }): Promise<WeatherAnswer> {
   const url = roundedWeatherUrl(asked)
   const key = weatherKey(url)
   const now = Date.now()
@@ -406,6 +407,7 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
   }
   const usable = kept !== null && now - kept.fetchedAt <= KEEP_MS ? kept : null
   const fallback = (miss: WeatherMiss): WeatherAnswer => {
+    misses.set(key, miss.reason)
     if (usable === null) return miss
     noteShown(usable.fetchedAt)
     return { ok: true, payload: usable.payload, fetchedAt: usable.fetchedAt, stale: true, kept: true }
@@ -413,7 +415,7 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
   const b = weatherBusy(now)
   if (b !== null) return fallback({ ok: false, unreachable: false, reason: busyWords(b, now) })
   const waiting = inFlight.get(key)
-  if (waiting !== undefined) return usable !== null ? { ok: true, payload: usable.payload, fetchedAt: usable.fetchedAt, stale: true, kept: true, refreshing: true } : waiting
+  if (waiting !== undefined) return usable !== null && opts.wait !== true ? { ok: true, payload: usable.payload, fetchedAt: usable.fetchedAt, stale: true, kept: true, refreshing: true } : waiting
   const go = (async (): Promise<WeatherAnswer> => {
     const host = new URL(url).host
     try {
@@ -442,6 +444,7 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
       refusals = 0
       busy = null
       const fresh = { payload, fetchedAt: Date.now() }
+      misses.delete(key)
       noteShown(fresh.fetchedAt)
       await writeKept(key, fresh)
       /* A refresh behind a kept answer: the screens showing the old one ask again. */
@@ -459,8 +462,22 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
   })()
   inFlight.set(key, go)
   tell()
-  if (usable !== null) return { ok: true, payload: usable.payload, fetchedAt: usable.fetchedAt, stale: true, kept: true, refreshing: true }
+  /* Batch SIMPLE-4, Section 1.1: a store refreshing on its own clock waits for the new answer (it still shows the old one meanwhile). */
+  if (usable !== null && opts.wait !== true) return { ok: true, payload: usable.payload, fetchedAt: usable.fetchedAt, stale: true, kept: true, refreshing: true }
   return go
+}
+
+/*
+ * PROVENANCE FOR THE TILES (Batch SIMPLE-4, Section 1.1): when the answer this
+ * phone holds for a request was fetched, and why the last try for it failed,
+ * so a tile says the data's age and the real reason, never the draw's time.
+ */
+const misses = new Map<string, string>()
+export function weatherFetchedAt(url: string): number | null {
+  return memory.get(weatherKey(roundedWeatherUrl(url)))?.fetchedAt ?? null
+}
+export function weatherMiss(url: string): string | null {
+  return misses.get(weatherKey(roundedWeatherUrl(url))) ?? null
 }
 
 /** "Weather service busy, retrying in 2 min", for the one line over the map. */

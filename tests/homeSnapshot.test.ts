@@ -141,6 +141,15 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
     expect(choosePart(F.A.tide, false, { data: { turns: [{ at: now.getTime() - 60_000, feet: 1, kind: 'low' }] }, at: now.getTime() - 60_000 }, false, now.getTime(), passed)).toBeNull()
   })
 
+  it('Batch SIMPLE-4, Section 1.1: a settled part carries its data’s fetch time, never the time it was drawn (the 6 h forecast that looked fresh)', () => {
+    const t = now.getTime()
+    const sixHours = choosePart(F.B.wind, true, undefined, true, t, undefined, t - 6 * 3_600_000)
+    expect(sixHours?.at).toBe(t - 6 * 3_600_000)
+    expect(sixHours?.aged).toBe(true)
+    /* With no data time given, now, as before. */
+    expect(choosePart(F.B.wind, true, undefined, true, t)?.at).toBe(t)
+  })
+
   it('the home is built on it: every tile from the shown parts, the card from the same shown parts', () => {
     const src = readFileSync('src/components/TileHome.tsx', 'utf8')
     expect(src).toMatch(/const shown = useHomeParts\(/)

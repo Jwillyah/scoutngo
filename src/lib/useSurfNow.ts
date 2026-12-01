@@ -29,9 +29,9 @@ import { keepWatch, takeDailyModelsAsk } from './swellWatchStore.ts'
 import { useFirstLoadSettled } from './firstLoad.ts'
 import { onSkillBook, readSkillBook, skillBookVersion } from './spotSkillStore.ts'
 import { awayFrom, beachName, sameBeach, useSurfBeach, type Beach } from './surfBeach.ts'
-import { seaSettled, useSurfSea, type SurfSea } from './useSurfSea.ts'
+import { seaSettled, surfSeaFresh, useSurfSea, type SurfSea } from './useSurfSea.ts'
 import { fetchWaveModels, type ModelSea } from './waveModels.ts'
-import { stationObsAnswered, useStationObs } from './useStationObs.ts'
+import { stationObsAnswered, stationObsFresh, useStationObs } from './useStationObs.ts'
 import { useCoastCams } from './coastCamsLazy.ts'
 import { leanHourly } from './windNow.ts'
 import { keepWeek } from './weekBiasStore.ts'
@@ -65,6 +65,8 @@ export interface SurfNow {
    * then "2–3 ft" in the same minute).
    */
   settled: boolean
+  /** Batch SIMPLE-4, Section 1.1: the stores the call reads (src/lib/freshness.ts freshKey), for the Surf tile's age. */
+  fresh?: string[]
 }
 
 export interface SurfDay {
@@ -295,5 +297,6 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
     series: read.series,
     watch: read.watch,
     settled: answered,
+    fresh: [...(spot === null ? [] : [surfSeaFresh(spot)]), ...(venue === null ? [] : [stationObsFresh(venue)])],
   }
 }

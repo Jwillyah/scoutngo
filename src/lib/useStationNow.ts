@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import { fetchStationSkies, type StationSky } from './skyFireData.ts'
+import { REFRESH_EVERY_MS } from './freshness.ts'
 
 /*
  * THE STATION IS THE TRUTH NEAR NOW (Batch E, 1 Nov). At the pier at 8:45 AM
@@ -16,8 +17,10 @@ import { fetchStationSkies, type StationSky } from './skyFireData.ts'
  * never offline.
  */
 export const NEAR_MS = 2 * 3_600_000
-const CACHE_MS = 10 * 60_000
-const cache = new Map<string, { at: number; sky: StationSky | null; pending?: Promise<StationSky | null> }>()
+/* Batch SIMPLE-4, Section 1.1: the one refresh rule's interval (src/lib/freshness.ts). */
+const CACHE_MS = REFRESH_EVERY_MS
+/** `answered`: a report (or none) has come back for the place: a refresh on its way does not unsettle the sky call. */
+const cache = new Map<string, { at: number; sky: StationSky | null; pending?: Promise<StationSky | null>; answered?: boolean }>()
 
 export const nearNow = (at: Date | null, now: number): boolean => at !== null && Math.abs(at.getTime() - now) <= NEAR_MS
 
@@ -25,11 +28,15 @@ export async function stationNow(venue: LatLon, now: number, fetchImpl: typeof f
   const key = `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}`
   const hit = cache.get(key)
   if (hit !== undefined && now - hit.at < CACHE_MS) return hit.pending ?? hit.sky
-  const pending = fetchStationSkies(venue, fetchImpl, 1, new Date(now)).then((list) => list[0] ?? null)
-  cache.set(key, { at: now, sky: null, pending })
+  const pending = fetchStationSkies(venue, fetchImpl, 1, new Date(now)).then(
+    (list) => list[0] ?? null,
+    () => null,
+  )
+  /* What was had stays while the new report is asked (Batch SIMPLE-4, Section 1.1: Sky sat at "2 h ago" while a refresh was out). */
+  cache.set(key, { at: now, sky: hit?.sky ?? null, pending, answered: hit?.answered === true || (hit !== undefined && hit.pending === undefined) })
   const sky = await pending
-  cache.set(key, { at: now, sky })
-  return sky
+  cache.set(key, { at: now, sky: sky ?? hit?.sky ?? null, answered: true })
+  return sky ?? hit?.sky ?? null
 }
 
 /** The nearest station's latest sky when `at` is near now and the phone is online; else null. */
@@ -70,5 +77,5 @@ export function useStationNow(venue: LatLon | null, at: Date | null, online: boo
 export function stationNowAnswered(venue: LatLon | null, at: Date, online: boolean, now: number = Date.now()): boolean {
   if (venue === null || !online || !nearNow(at, now)) return true
   const hit = cache.get(`${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}`)
-  return hit !== undefined && hit.pending === undefined
+  return hit !== undefined && (hit.pending === undefined || hit.answered === true)
 }

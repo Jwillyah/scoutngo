@@ -21,6 +21,7 @@
  * say it.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { useRefreshGeneration } from './freshness.ts'
 import type { LatLon } from '../core/geo.ts'
 import { modelSst, parseBuoyWater, parseCoopsWater, parseUsgsWater, pickWater, sitesNear, STATION_KM, RIVER_KM, type WaterReading, type WaterSite } from '../core/waterTemp.ts'
 import { postBuoy } from './buoy.ts'
@@ -227,6 +228,8 @@ export function useWaterTemp(at: LatLon | null): WaterState {
   const key = lat === null || lon === null ? null : waterKeyOf({ lat, lon })
   /* While it is asked, the copy kept on the phone, said as saved. */
   const kept = useMemo(() => (key === null ? null : keptWater(key, new Date())), [key])
+  /* Batch SIMPLE-4, Section 1.1: asked again by the one refresh rule (src/lib/freshness.ts); waterAt answers from what it holds for ASK_EVERY_MS. */
+  const generation = useRefreshGeneration()
   useEffect(() => {
     if (lat === null || lon === null) return
     let live = true
@@ -240,7 +243,7 @@ export function useWaterTemp(at: LatLon | null): WaterState {
       live = false
       clearTimeout(t)
     }
-  }, [lat, lon])
+  }, [lat, lon, generation])
   if (key !== null && state.key === key) return state.s
   return kept === null ? { status: 'loading' } : { status: 'ok', reading: kept, kept: true }
 }

@@ -210,3 +210,27 @@ One entry per bug: what, why, and the commit that brought it in. Evidence is pri
 - With S0's iOS default (3D off), the Drone page draws no "Plan the flight", so the door vanished.
 - The audit's comment ("the gate's browsers have it on") had only been true by accident.
 - The audit now turns Labs on, as the other CDP audits that reach 3D already do.
+
+## S3.5 · "Near you" 80 mi away
+
+- KW96 (Quinton) is 71 mi from Pembroke, and every station the app names is within 15–30 km of the spot. So it was the spot's coordinate that was out there, not the station search.
+- **Cause 1, proven in code.** "Right here" saved the label "Near you" keyed to the coordinate (SpotPicker, 1839cbe, 2 Nov), and lastSetup (8c6d136) brought it back on every open. A claim about where the phone is now stayed on wherever the button was last pressed.
+  - Fix: a located spot is named for the place from the bundled data, or by its coordinate; it's never called "Near you". A restored setup drops that name.
+- **Cause 2, proven in code.** The fix's accuracy was never read.
+  - Fix: a fix worse than ±10 km isn't used as a spot, and the picker says so.
+- **Also:** weather.gov's station list isn't nearest-first (live: KNTU at 10 km listed before KORF at 8 km). Stations farther than 50 km are now dropped.
+- **Not proven:** which cause happened on 24 Nov.
+
+## S5.9 · The map opened from Sky
+
+- **The wrong-spot banner was by design** (7d8c188, 17 Nov): anything within 25 mi of the map's centre showed. Sandbridge is ~12 mi from Pembroke. Now only items at the current spot (within 1 km) show.
+- **The banner floated over the home and Sky pages:** it checked only `mode === 'plan'`. It's now kept off while they're open.
+- **Not proven, not fixed:** the black map (likely the dark page showing before tiles arrive), the empty sheet, and the banner over controls (possible only in landscape or over the layer chip). Each needs a browser repro first.
+
+## S4 leftovers · what was missing
+
+- **Water level.** The app never asked CO-OPS for `water_level`. In storm mode it now does, for the Tide tile's station, and computes observed − predicted: "Water +2 ft above normal · <station> 3:42 PM". It shows only when the observation is fresh and NOAA published the curve.
+- **Peak gust.** The station store held the METARs, but nothing read them for this. The storm card now gives the nearest peak gust (PK WND remark or gust group) with its station and time.
+- **Sky tile in a storm.** `stormTiles().sky` was computed but never read. It now shows a computed clearing, or no colour call.
+- **Moon visible at rise.** The sunset's gap-toward-the-sun code, run along the moon's bearing at moonrise: likely / possible / unlikely / "the forecast did not say".
+- **km on Sky color:** `checkWords` hard-coded km; it now follows the user's unit.

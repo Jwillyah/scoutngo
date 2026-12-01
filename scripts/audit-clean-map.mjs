@@ -128,7 +128,7 @@ try {
   console.log('\n### drone')
   await front()
   /* Batch SIMPLE-1, Section 1: the Drone page's door to the planner is Preflight › Plan a shoot. */
-  if (await tap(page.locator('.home button', { hasText: /^Drone/ }), "the home's Drone card")) {
+  if (await tap(page.locator('.home [data-tile="drone"]').first(), "the home's Drone card")) {
     await wait(1500)
     await tap(page.locator('button[role="tab"]', { hasText: /^Preflight$/ }), "the Drone page's Preflight tab")
     await wait(800)
@@ -145,7 +145,7 @@ try {
    * a raised sheet on the plain map.
    */
   await front()
-  if (await tap(page.locator('.home button', { hasText: /^Drone/ }), "the home's Drone card")) {
+  if (await tap(page.locator('.home [data-tile="drone"]').first(), "the home's Drone card")) {
     await wait(1500)
     if (await ev(`!!document.querySelector('[aria-label="Drone"] button[aria-label="Open the map"]')`)) fail('drone: the tap-in Drone page still has a Map button of its own')
     await tap(page.locator('.tipage__tabs [role="tab"]', { hasText: /^Airspace$/ }), "the Drone page's Airspace tab")

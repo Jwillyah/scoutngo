@@ -9,6 +9,7 @@ import { fetchBriefQuarters, fetchBriefWind, type Hourly } from './tideSheetData
 import { useStationObs, type StationReport } from './useStationObs.ts'
 import { useWaterTemp } from './waterTemp.ts'
 import { useWeatherEpoch } from './useWeatherStatus.ts'
+import { useRefreshGeneration } from './freshness.ts'
 
 /*
  * FOG AND RAIN AT A SPOT, FOR A SCREEN (Batch SIMPLE-3, Sections 1 and 1b).
@@ -111,8 +112,6 @@ function facingOnce(spot: LatLon): Promise<number | null> {
   return p
 }
 
-/** Asked again this often while a screen shows it; the weather store answers from what it holds. */
-const REFRESH_MS = 10 * 60_000
 
 /**
  * The fog and the rain at `spot`; null `spot` asks nothing. `opts.radar` is
@@ -124,6 +123,8 @@ export function useFogRain(spot: LatLon | null, now: Date, timeZone: string, opt
   const lon = spot?.lon ?? null
   const key = lat === null || lon === null ? null : `${lat.toFixed(3)},${lon.toFixed(3)}`
   const epoch = useWeatherEpoch()
+  /* Batch SIMPLE-4, Section 1.1: asked again by the one refresh rule (src/lib/freshness.ts): on return to the app, every 10 min, on Retry. */
+  const generation = useRefreshGeneration()
   const [got, setGot] = useState<{ key: string; wx: Hourly | null; quarters: QuarterIn[] | null; settled: boolean } | null>(null)
   const [seen, setSeen] = useState<{ key: string; facing: number | null } | null>(null)
   const obs = useStationObs(spot)
@@ -141,12 +142,10 @@ export function useFogRain(spot: LatLon | null, now: Date, timeZone: string, opt
       })
     }
     ask()
-    const t = setInterval(ask, REFRESH_MS)
     return () => {
       live = false
-      clearInterval(t)
     }
-  }, [key, lat, lon, epoch])
+  }, [key, lat, lon, epoch, generation])
 
   const given = opts.facing
   useEffect(() => {

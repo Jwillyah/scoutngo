@@ -24,6 +24,7 @@
  * minute ("3 min ago" is more than the map knows).
  */
 import { useEffect, useState } from 'react'
+import { useRefreshGeneration } from './freshness.ts'
 import { decodePng } from './png.ts'
 import { N0Q_PALETTE, n0qDbz } from '../data/n0qPalette.ts'
 import { findCells, flowToward, latLonPixel, nearestEcho, trackCells, type Cell, type Grid, type Scan, type Track } from '../core/stormCells.ts'
@@ -307,6 +308,8 @@ export function useNowcast(venue: LatLon | null, on: boolean): Nowcast | null {
   const [got, setGot] = useState<Nowcast | null>(null)
   const lat = venue?.lat
   const lon = venue?.lon
+  /* Batch SIMPLE-4, Section 1.1: and again on return to the app and on Retry (src/lib/freshness.ts). */
+  const generation = useRefreshGeneration()
   useEffect(() => {
     if (!on || lat === undefined || lon === undefined) return
     let live = true
@@ -322,6 +325,6 @@ export function useNowcast(venue: LatLon | null, on: boolean): Nowcast | null {
       live = false
       clearInterval(t)
     }
-  }, [on, lat, lon])
+  }, [on, lat, lon, generation])
   return got
 }

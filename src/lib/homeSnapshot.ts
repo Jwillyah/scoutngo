@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { agoWords } from './freshness.ts'
 
 /*
  * ONE RESOLVED SNAPSHOT PER SPOT (Batch SIMPLE-3, Section 0.1).
@@ -59,19 +60,24 @@ export interface Shown<T> {
  * else, after the wait, the live value as it is; else nothing (the skeleton).
  * `valid` drops a held value its own clock has ended (a colour that is over,
  * a tide turn that has passed).
+ *
+ * Batch SIMPLE-4, Section 1.1: `dataAt` is when the live value's data was
+ * fetched (src/lib/freshness.ts). A settled part carries that time, not the
+ * time it was drawn: stamping it "now" made a six-hour-old forecast look
+ * fresh while the tiles that had not settled said their age.
  */
-export function choosePart<T>(live: T, settled: boolean, held: Held<T> | undefined, waited: boolean, now: number, valid: (data: T, now: number) => boolean = () => true): Shown<T> | null {
-  if (settled) return { data: live, at: now, aged: false }
+export function choosePart<T>(live: T, settled: boolean, held: Held<T> | undefined, waited: boolean, now: number, valid: (data: T, now: number) => boolean = () => true, dataAt: number | null = null): Shown<T> | null {
+  if (settled) {
+    const at = Math.min(now, dataAt ?? now)
+    return { data: live, at, aged: now - at > AGE_SAY_MS }
+  }
   if (held !== undefined && now - held.at <= SAVED_MAX_MS && valid(held.data, now)) return { data: held.data, at: held.at, aged: now - held.at > AGE_SAY_MS }
   if (waited) return { data: live, at: now, aged: false }
   return null
 }
 
-/** "12 min ago", "2 h ago". */
-export function agoWords(ms: number): string {
-  const min = Math.max(1, Math.round(ms / 60_000))
-  return min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`
-}
+/** "12 min ago", "2 h ago" (src/lib/freshness.ts, the one way it is said). */
+export { agoWords }
 
 /* ------------------------------------------------------------- the store */
 
@@ -131,6 +137,8 @@ export interface PartIn<T> {
   live: T
   settled: boolean
   valid?: (data: T, now: number) => boolean
+  /** When its data was fetched (src/lib/freshness.ts); absent: now. */
+  dataAt?: number | null
 }
 
 /**
@@ -160,13 +168,13 @@ export function useHomeParts<M extends Record<HomePart, unknown>>(spot: string |
   const all = parts as Record<HomePart, PartIn<unknown>>
   for (const k of HOME_PARTS) {
     const p = all[k]
-    out[k] = choosePart(p.live, p.settled, held[k], waited, t, p.valid)
+    out[k] = choosePart(p.live, p.settled, held[k], waited, t, p.valid, p.dataAt ?? null)
   }
   /* What settled is kept, after the draw. */
   const settledKey = HOME_PARTS.map((k) => (all[k].settled ? JSON.stringify(all[k].live) : '-')).join('|')
   useEffect(() => {
     if (spot === null) return
-    for (const k of HOME_PARTS) if (all[k].settled) holdPart(spot, k, all[k].live, Date.now())
+    for (const k of HOME_PARTS) if (all[k].settled) holdPart(spot, k, all[k].live, Math.min(Date.now(), all[k].dataAt ?? Date.now()))
   }, [spot, settledKey]) // eslint-disable-line react-hooks/exhaustive-deps
   return out as { [K in keyof M]: Shown<M[K]> | null }
 }
