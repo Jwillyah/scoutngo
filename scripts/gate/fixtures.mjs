@@ -53,6 +53,39 @@ const IMAGERY = await (async () => {
 const OVERLAY = Buffer.from(await encodePng({ width: 256, height: 256, data: new Uint8ClampedArray(256 * 256 * 4) }))
 
 /*
+ * RAIN THAT MOVES (Batch SIMPLE-4, Section 2.2). Every LibreWXR frame is a
+ * shower on every tile, in the service's scheme 0 (grey = dBZ + 32): a disc,
+ * 40 dBZ at its core falling to 25 at its rim, whose place along the tile
+ * depends on the frame's time, RAIN_STEP_PX further each 10 minutes. So two
+ * frames are two different pictures, and the map layers audit can see Play
+ * change the map; with one clear tile for every frame it could not
+ * (docs/failure-modes.md, C).
+ */
+export const RAIN_STEP_PX = 16
+const RAIN_TILES = new Map()
+export function rainFixtureCentre(time) {
+  return { x: 64 + (Math.floor(time / 600) % 8) * RAIN_STEP_PX, y: 128 }
+}
+async function rainTile(time) {
+  const key = Math.floor(time / 600) % 8
+  if (!RAIN_TILES.has(key)) {
+    const size = 256
+    const data = new Uint8ClampedArray(size * size * 4)
+    const c = rainFixtureCentre(time)
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const r = Math.hypot(x - c.x, y - c.y)
+        if (r > 40) continue
+        const v = Math.round(40 - (r / 40) * 15) + 32
+        data.set([v, v, v, 255], (y * size + x) * 4)
+      }
+    }
+    RAIN_TILES.set(key, Buffer.from(await encodePng({ width: size, height: size, data })))
+  }
+  return RAIN_TILES.get(key)
+}
+
+/*
  * ELEVATION, DRAWN. Terrarium encodes metres as R*256 + G + B/256 - 32768.
  * Zero at the sea, rising inland: a smooth swell of ground west of 78.0° W
  * reaching 120 m by 78.5° W, with a 60 m hill pattern on it, so a terrain
@@ -229,13 +262,19 @@ export async function answer(href) {
   if (host === 'mesonet.agron.iastate.edu' && u.pathname.endsWith('/USCOMP/n0q_0.json')) return json({ meta: { product: 'N0Q', site: 'USCOMP', valid: new Date(Math.floor(FIXTURE_NOW.getTime() / 300_000) * 300_000).toISOString().replace('.000', '') } }, 'radar composite time')
   /* Lightning: no strikes in the fixture's world (a clear map). */
   if (host === 'nowcoast.noaa.gov') return { status: 200, type: 'image/png', body: OVERLAY, fixture: 'no lightning' }
-  /* Batch Map, Section 5: the world's rain (LibreWXR, RainViewer v2 API): frames every 10 minutes to the fixture's now, and clear tiles. */
+  /* Batch Map, Section 5: the world's rain (LibreWXR, RainViewer v2 API): frames every 10 minutes to the fixture's now, then three nowcast frames (Batch SIMPLE-4, Section 2.2). */
   if (host === 'api.librewxr.net' && u.pathname === '/public/weather-maps.json') {
     const now = Math.floor(FIXTURE_NOW.getTime() / 600_000) * 600
     const past = Array.from({ length: 13 }, (_, i) => ({ time: now - (12 - i) * 600, path: `/v2/radar/${now - (12 - i) * 600}` }))
-    return json({ version: '2.0', generated: now, host: 'https://api.librewxr.net', radar: { past, nowcast: [] }, satellite: { infrared: [] } }, 'world rain frames')
+    const nowcast = Array.from({ length: 3 }, (_, i) => ({ time: now + (i + 1) * 600, path: `/v2/radar/${now + (i + 1) * 600}` }))
+    return json({ version: '2.0', generated: now, host: 'https://api.librewxr.net', radar: { past, nowcast }, satellite: { infrared: [] } }, 'world rain frames')
   }
-  if (host === 'api.librewxr.net') return { status: 200, type: 'image/png', body: OVERLAY, fixture: 'no rain' }
+  /* A frame's tile: the moving shower above, at the frame's own time. */
+  if (host === 'api.librewxr.net') {
+    const m = /^\/v2\/radar\/(\d+)\/256\/\d+\/\d+\/\d+\/0\//.exec(u.pathname)
+    if (m !== null) return { status: 200, type: 'image/png', body: await rainTile(Number(m[1])), fixture: 'a shower that moves with the frame' }
+    return { status: 200, type: 'image/png', body: OVERLAY, fixture: 'no rain' }
+  }
   if (host === 'mesonet.agron.iastate.edu' && u.pathname.startsWith('/cache/tile.py')) return { status: 200, type: 'image/png', body: OVERLAY, fixture: 'no radar echoes' }
   /* The hurricane centre: no active storms in the fixture's world. */
   /* The shared model-accuracy file (docs/model-skill.md): not published yet, as on the real site; the phone's own scores are used. */

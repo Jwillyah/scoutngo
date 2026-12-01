@@ -15,10 +15,22 @@
  *
  * The phone sends nothing but which tiles it draws, like any map tile.
  */
+import { N0Q_PALETTE, n0qDbz } from '../data/n0qPalette.ts'
 export const RAIN_HOST = 'https://api.librewxr.net'
 export const RAIN_MAPS = `${RAIN_HOST}/public/weather-maps.json`
-/** The colour scheme (RainViewer's numbering; 2 is its "universal blue", light to extreme), smoothed, no snow colours. */
-export const RAIN_COLOUR = 2
+/*
+ * The colour scheme: RainViewer's 0, the reflectivity itself as grey (dBZ =
+ * value - 32), smoothed, no snow flag. The phone paints it (recolourRain
+ * below) in the same colours as Iowa State's radar and the legend, light rain
+ * nearly clear (Batch SIMPLE-4, Section 2.3). It was 2, "universal blue",
+ * drawn as served under the radar in another palette.
+ *
+ * The formula is read from the live service against its own scheme 2 bands
+ * and Iowa State's composite on the same pixels (scripts/measure-radar-frames.mjs).
+ * MEASURED in measurements/2026-11-30-radar-frames.md: scheme 2's bands are
+ * scheme 0's values 42 to 46, 47 to 51 ... 72 to 75, 5 dB each from 10 dBZ.
+ */
+export const RAIN_COLOUR = 0
 export const RAIN_OPTIONS = '1_0'
 export const RAIN_MAX_ZOOM = 10
 
@@ -49,8 +61,10 @@ export function frameFor(maps: RainMaps, at: Date): RainFrame {
   return all.reduce((a, b) => (Math.abs(b.time - t) < Math.abs(a.time - t) ? b : a))
 }
 
-/** The tile URL the map asks: through the phone's mask (rainMaskProtocol), which fetches it from LibreWXR. */
-export const rainTileUrl = (maps: RainMaps, frame: RainFrame): string => `${maps.host.replace(/^https:\/\//, `${RAIN_PROTOCOL}://`)}${frame.path}/256/{z}/{x}/{y}/${RAIN_COLOUR}/${RAIN_OPTIONS}.png`
+/** A frame's tile template, by its host and path: through the phone's painter (rainMaskProtocol), which fetches it from LibreWXR. */
+export const rainTemplate = (host: string, path: string): string => `${host.replace(/^https:\/\//, `${RAIN_PROTOCOL}://`)}${path}/256/{z}/{x}/{y}/${RAIN_COLOUR}/${RAIN_OPTIONS}.png`
+/** The tile URL the map asks for a frame of the list. */
+export const rainTileUrl = (maps: RainMaps, frame: RainFrame): string => rainTemplate(maps.host, frame.path)
 
 let cached: { at: number; maps: RainMaps | null } | null = null
 /** The frame list, asked at most every 5 minutes. */
@@ -145,50 +159,254 @@ export const ESTIMATE_ALPHA = 0.55
  * every other pair: only where it is raining, and never looking like radar.
  * Returns how many pixels it changed.
  */
-export function softenEstimate(rgba: Uint8ClampedArray, w: number, h: number, radar: readonly { x0: number; y0: number; x1: number; y1: number }[]): number {
+export function softenEstimate(rgba: Uint8ClampedArray, w: number, h: number, radar: readonly { x0: number; y0: number; x1: number; y1: number }[], weight: Float32Array | null = null): number {
   const alpha = new Uint8ClampedArray(w * h)
   for (let k = 0; k < w * h; k += 1) alpha[k] = rgba[k * 4 + 3]
-  const inRadar = (x: number, y: number) => radar.some((r) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1)
+  /* How much of a pixel is the estimate, 0 (radar) to 1: the feathered weight when given, else in or out of the rectangles. */
+  const share = (x: number, y: number) => (weight !== null ? weight[y * w + x] : radar.some((r) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) ? 0 : 1)
   const dry = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h ? false : alpha[y * w + x] === 0
   let changed = 0
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
       const k = y * w + x
-      if (alpha[k] === 0 || inRadar(x, y)) continue
+      const s = share(x, y)
+      if (alpha[k] === 0 || s <= 0) continue
       const edge = dry(x - 1, y) || dry(x + 1, y) || dry(x, y - 1) || dry(x, y + 1)
-      if (edge && ((x + y) >> 1) % 2 === 0) rgba.set([255, 255, 255, 210], k * 4)
-      else rgba[k * 4 + 3] = Math.round(alpha[k] * ESTIMATE_ALPHA)
+      /* The dotted edge only where it is wholly the estimate: never across the feather. */
+      if (s >= 1 && edge && ((x + y) >> 1) % 2 === 0) rgba.set([255, 255, 255, 210], k * 4)
+      else rgba[k * 4 + 3] = Math.round(alpha[k] * (1 - s * (1 - ESTIMATE_ALPHA)))
       changed += 1
     }
   }
   return changed
 }
 
-export const RAIN_PROTOCOL = 'rainw'
-/** The rain tile through the phone: as LibreWXR serves it, the dropped boxes cleared. */
-export async function rainMaskProtocol(params: { url: string }, abort: AbortController): Promise<{ data: ArrayBuffer }> {
-  const real = params.url.replace(`${RAIN_PROTOCOL}://`, 'https://')
-  const r = await fetch(real, { signal: abort.signal })
-  if (!r.ok) throw new Error(`rain tile ${r.status}`)
-  const m = /\/(\d+)\/(\d+)\/(\d+)\/\d+\/[\d_]+\.png$/.exec(real)
-  const cuts = m === null ? [] : droppedPixels(Number(m[1]), Number(m[2]), Number(m[3]))
-  const radar = m === null ? [] : radarPixels(Number(m[1]), Number(m[2]), Number(m[3]))
-  /* All radar, nothing dropped: the tile as served. */
-  const allRadar = radar.some((q) => q.x0 <= 0 && q.y0 <= 0 && q.x1 >= 256 && q.y1 >= 256)
-  if ((cuts.length === 0 && allRadar) || typeof OffscreenCanvas === 'undefined') return { data: await r.arrayBuffer() }
-  const img = await createImageBitmap(await r.blob())
-  const c = new OffscreenCanvas(img.width, img.height)
-  const g = c.getContext('2d')
-  if (g === null) return { data: await r.arrayBuffer() }
-  g.drawImage(img, 0, 0)
-  const k = img.width / 256
-  for (const q of cuts) g.clearRect(q.x0 * k, q.y0 * k, (q.x1 - q.x0) * k, (q.y1 - q.y0) * k)
-  if (!allRadar) {
-    const px = g.getImageData(0, 0, img.width, img.height)
-    softenEstimate(px.data, img.width, img.height, radar.map((q) => ({ x0: q.x0 * k, y0: q.y0 * k, x1: q.x1 * k, y1: q.y1 * k })))
-    g.putImageData(px, 0, 0)
+/*
+ * NO SEAM WHERE RADAR GIVES WAY TO THE ESTIMATE (Batch SIMPLE-4, Section 2.3).
+ * The estimate's softening used to start at the radar box's edge: a rain band
+ * crossing it changed its strength along a ruler-straight line. Now it comes
+ * in over FEATHER_DEG outside the box, by the distance from the nearest box,
+ * so a tile's edge pixels agree with its neighbour's and the line is gone.
+ */
+export const FEATHER_DEG = 1.5
+
+/** How much of each pixel of a tile is the satellite's estimate, 0 (under radar) to 1, row by row. */
+export function estimateWeights(z: number, x: number, y: number, size = 256): Float32Array {
+  const n = 2 ** z
+  const out = new Float32Array(size * size)
+  const lons = new Float64Array(size)
+  for (let i = 0; i < size; i += 1) lons[i] = ((x + (i + 0.5) / size) / n) * 360 - 180
+  for (let j = 0; j < size; j += 1) {
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + (j + 0.5) / size)) / n))) * 180) / Math.PI
+    for (let i = 0; i < size; i += 1) {
+      const lon = lons[i]
+      let d = Infinity
+      for (const b of RADAR_COVER) {
+        const dx = Math.max(b.west - lon, 0, lon - b.east)
+        const dy = Math.max(b.south - lat, 0, lat - b.north)
+        d = Math.min(d, Math.hypot(dx, dy))
+        if (d === 0) break
+      }
+      out[j * size + i] = Math.min(1, d / FEATHER_DEG)
+    }
   }
-  return { data: await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer() }
+  return out
+}
+
+/*
+ * ONE LOOK FOR ALL RAIN (Batch SIMPLE-4, Section 2.3; "like Storm Radar").
+ * Every rain tile, LibreWXR's and Iowa State's alike, is painted on the
+ * phone from its reflectivity: the colour is Iowa State's n0q palette (the
+ * legend's), and the alpha rises with the rain, so the drizzle and ground
+ * clutter that covered the map in pale speckle are nearly clear and the
+ * cores are solid. Display only: no number is read from these pixels.
+ */
+const N0Q_INDEX = new Map(N0Q_PALETTE.map((rgb, i) => [rgb, i]))
+/** Below this nothing is drawn: drizzle, clutter and clear-air echo. */
+export const RAIN_CLEAR_BELOW_DBZ = 12
+/** Light rain (about 1 mm an hour) is this opaque; from RAIN_SOLID_DBZ it is solid. */
+export const RAIN_LIGHT_DBZ = 20
+export const RAIN_LIGHT_ALPHA = 0.35
+export const RAIN_SOLID_DBZ = 35
+
+/** How opaque rain of a reflectivity is drawn, 0 to 1. */
+export function rainAlpha(dbz: number): number {
+  if (!(dbz >= RAIN_CLEAR_BELOW_DBZ)) return 0
+  if (dbz < RAIN_LIGHT_DBZ) return (RAIN_LIGHT_ALPHA * (dbz - RAIN_CLEAR_BELOW_DBZ)) / (RAIN_LIGHT_DBZ - RAIN_CLEAR_BELOW_DBZ)
+  if (dbz < RAIN_SOLID_DBZ) return RAIN_LIGHT_ALPHA + ((1 - RAIN_LIGHT_ALPHA) * (dbz - RAIN_LIGHT_DBZ)) / (RAIN_SOLID_DBZ - RAIN_LIGHT_DBZ)
+  return 1
+}
+
+export type RainSource = 'librewxr' | 'iem'
+
+/** A pixel's reflectivity, or null where the tile says no rain: LibreWXR's scheme 0 grey, or an n0q palette colour. */
+export function rainDbz(source: RainSource, r: number, g: number, b: number, a: number): number | null {
+  if (a === 0) return null
+  if (source === 'librewxr') return (r & 127) - 32
+  const i = N0Q_INDEX.get((r << 16) | (g << 8) | b)
+  return i === undefined || i === 0 ? null : n0qDbz(i)
+}
+
+/** The palette's colour for a reflectivity, as [r, g, b]. */
+export function rainColour(dbz: number): [number, number, number] {
+  const i = Math.max(1, Math.min(N0Q_PALETTE.length - 1, Math.round((dbz + 32.5) * 2)))
+  const c = N0Q_PALETTE[i]
+  return [(c >> 16) & 255, (c >> 8) & 255, c & 255]
+}
+
+/** Paints a tile in place: palette colour, alpha by rainAlpha. Returns how many pixels are drawn. */
+export function recolourRain(rgba: Uint8ClampedArray, source: RainSource): number {
+  let drawn = 0
+  for (let k = 0; k < rgba.length; k += 4) {
+    const dbz = rainDbz(source, rgba[k], rgba[k + 1], rgba[k + 2], rgba[k + 3])
+    const a = dbz === null ? 0 : rainAlpha(dbz)
+    if (a <= 0 || dbz === null) {
+      rgba[k] = rgba[k + 1] = rgba[k + 2] = rgba[k + 3] = 0
+      continue
+    }
+    const [r, g, b] = rainColour(dbz)
+    rgba[k] = r
+    rgba[k + 1] = g
+    rgba[k + 2] = b
+    rgba[k + 3] = Math.round(a * 255)
+    drawn += 1
+  }
+  return drawn
+}
+
+/** Clears pixel rectangles (the dropped sources' boxes) in an RGBA tile `w` wide. */
+export function clearRects(rgba: Uint8ClampedArray, w: number, rects: readonly { x0: number; y0: number; x1: number; y1: number }[]): void {
+  for (const q of rects) for (let y = q.y0; y < q.y1; y += 1) rgba.fill(0, (y * w + q.x0) * 4, (y * w + q.x1) * 4)
+}
+
+export const RAIN_PROTOCOL = 'rainw'
+/** The https address behind a rainw:// one. */
+export const realRainUrl = (url: string): string => url.replace(`${RAIN_PROTOCOL}://`, 'https://')
+/** Iowa State's composite or LibreWXR, by the address. */
+export const rainSourceOf = (url: string): RainSource => (/^(?:https|rainw):\/\/mesonet\.agron\.iastate\.edu\//.test(url) ? 'iem' : 'librewxr')
+/** A rain tile's zoom, column and row, from either service's address. */
+export function rainTileOf(url: string): { z: number; x: number; y: number } | null {
+  const m = /\/(\d+)\/(\d+)\/(\d+)\/\d+\/[\d_]+\.png$/.exec(url) ?? /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(url)
+  return m === null ? null : { z: Number(m[1]), x: Number(m[2]), y: Number(m[3]) }
+}
+
+/*
+ * THE FRAMES IN HAND (Batch SIMPLE-4, Section 2.2). A frame's tiles are
+ * fetched once, kept here as the bytes the service sent (a few KB each), and
+ * painted when the map asks: so the radar's frames are preloaded for the view
+ * before Play, and a frame the map has drawn once comes back with no request.
+ * At most RAIN_CACHE_BYTES; the oldest go first. Bytes, never pictures: 19
+ * frames of 20 decoded tiles would be 100 MB on a phone that has crashed for
+ * memory (Section 0).
+ */
+export const RAIN_CACHE_BYTES = 6 * 1024 * 1024
+const held = new Map<string, ArrayBuffer>()
+let heldBytes = 0
+const asking = new Map<string, Promise<ArrayBuffer>>()
+
+function keep(url: string, body: ArrayBuffer): void {
+  if (held.has(url)) return
+  held.set(url, body)
+  heldBytes += body.byteLength
+  for (const [k, v] of held) {
+    if (heldBytes <= RAIN_CACHE_BYTES) break
+    held.delete(k)
+    heldBytes -= v.byteLength
+  }
+}
+
+/** Whether a tile's bytes are in hand. */
+export const rainHeld = (url: string): boolean => held.has(realRainUrl(url))
+
+/** For tests: forget every tile. */
+export function forgetRainTiles(): void {
+  held.clear()
+  asking.clear()
+  heldBytes = 0
+}
+
+/** A tile's bytes: from hand, or asked once however many want it at the same time. Throws when the service did not send it. */
+export function rainBytes(url: string, fetchImpl: typeof fetch = fetch): Promise<ArrayBuffer> {
+  const real = realRainUrl(url)
+  const got = held.get(real)
+  if (got !== undefined) {
+    /* Most recently used goes to the back of the line. */
+    held.delete(real)
+    held.set(real, got)
+    return Promise.resolve(got)
+  }
+  const pending = asking.get(real)
+  if (pending !== undefined) return pending
+  const ask = (async () => {
+    try {
+      const r = await fetchImpl(real, { signal: AbortSignal.timeout(10_000) })
+      if (!r.ok) throw new Error(`rain tile ${r.status}`)
+      const body = await r.arrayBuffer()
+      keep(real, body)
+      return body
+    } finally {
+      asking.delete(real)
+    }
+  })()
+  asking.set(real, ask)
+  return ask
+}
+
+/** Asks for tiles not in hand, a few at a time; `onSettled` after each, with whether it came. Resolves when all have settled or `signal` stops it. */
+export async function preloadRain(urls: readonly string[], signal: AbortSignal, onSettled: (url: string, ok: boolean) => void = () => {}, fetchImpl: typeof fetch = fetch, lanes = 6): Promise<void> {
+  let next = 0
+  const lane = async () => {
+    while (!signal.aborted && next < urls.length) {
+      const url = urls[next]
+      next += 1
+      const ok = await rainBytes(url, fetchImpl).then(() => true, () => false)
+      if (!signal.aborted) onSettled(url, ok)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(lanes, urls.length) }, lane))
+}
+
+type Surface = { c: OffscreenCanvas | HTMLCanvasElement; g: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D }
+function surface(w: number, h: number): Surface | null {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const c = new OffscreenCanvas(w, h)
+    const g = c.getContext('2d')
+    return g === null ? null : { c, g }
+  }
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d')
+  return g === null ? null : { c, g }
+}
+
+/**
+ * The rain tile through the phone: from hand or the service, painted in the
+ * radar's colours (recolourRain), the dropped sources' boxes cleared, and
+ * outside radar the estimate softened with its feathered edge.
+ */
+export async function rainMaskProtocol(params: { url: string }, abort: AbortController): Promise<{ data: ArrayBuffer | ImageBitmap }> {
+  const real = realRainUrl(params.url)
+  const body = await rainBytes(real)
+  if (abort.signal.aborted) throw new DOMException('cancelled', 'AbortError')
+  const img = await createImageBitmap(new Blob([body]))
+  const s = surface(img.width, img.height)
+  if (s === null) return { data: body }
+  s.g.drawImage(img, 0, 0)
+  const px = s.g.getImageData(0, 0, img.width, img.height)
+  const source = rainSourceOf(real)
+  recolourRain(px.data, source)
+  const t = rainTileOf(real)
+  if (source === 'librewxr' && t !== null) {
+    const k = img.width / 256
+    clearRects(px.data, img.width, droppedPixels(t.z, t.x, t.y).map((q) => ({ x0: q.x0 * k, y0: q.y0 * k, x1: q.x1 * k, y1: q.y1 * k })))
+    const radar = radarPixels(t.z, t.x, t.y)
+    const allRadar = radar.some((q) => q.x0 <= 0 && q.y0 <= 0 && q.x1 >= 256 && q.y1 >= 256)
+    if (!allRadar) softenEstimate(px.data, img.width, img.height, [], estimateWeights(t.z, t.x, t.y, img.width))
+  }
+  s.g.putImageData(px, 0, 0)
+  return { data: await createImageBitmap(s.c) }
 }
 
 /** The world without the radar boxes, as one polygon with holes: where the map hatches. */

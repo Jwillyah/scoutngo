@@ -82,7 +82,7 @@ import { OfflineAreas } from './OfflineAreas.tsx'
 import { VenuePackCard } from './VenuePackCard.tsx'
 import { offlineLine, onPacksChanged, packFor } from '../lib/venuePack.ts'
 import { GUIDE_EVENT } from '../lib/useBestView.ts'
-import { RADAR_EVENT } from '../lib/radarLayer.ts'
+import { RADAR_EVENT, useRadarFrames } from '../lib/radarLayer.ts'
 import { radarValid, upstreamWarnings, useNowcast } from '../lib/stormData.ts'
 import { cellCalls } from '../core/stormCells.ts'
 import { stormOnMap } from '../core/lightning.ts'
@@ -1996,6 +1996,9 @@ export function PlanMode({
   const briefHours = useBriefHours(marker, timelineLayer === 'clouds')
   /* Batch FIX 2.5: radar's bar carries the chance of rain at the spot, the past 2 h and the next 24, from the same briefing answer (no new request). */
   const radarUp = weatherLayer === 'radar' && !threeD
+  /* Batch SIMPLE-4, Section 2.2: the radar's frames, each with its own time, and which of them the map holds for the view (MapView's preload). */
+  const radarFrameList = useRadarFrames(radarUp)
+  const [radarReady, setRadarReady] = useState<boolean[]>([])
   const rainHours = useBriefHours(venue, radarUp)
   const rainStrip = useMemo(() => {
     if (!radarUp || rainHours === null) return null
@@ -2410,7 +2413,7 @@ export function PlanMode({
       credit="Imagery Esri · labels OpenFreeMap"
       about={
         <p className="tiles__prose">
-          Measure draws a line between two points you tap; a long press on the map starts one too. Cones are what each position can actually frame. Buildings &ldquo;None mapped&rdquo; is the map being empty, not the ground. The sun arc is where the sun rises and sets. Shadows are thrown from the marked heights. Radar is Iowa State&rsquo;s national composite; Wind the forecast&rsquo;s wind as streaks; Clouds the GOES satellite and the forecast&rsquo;s low, mid and high cloud. Lightning is NOAA&rsquo;s 15-minute strike maps; Warnings the NWS&rsquo;s polygons. Hazards are what you marked plus what OpenStreetMap has. Labels are place names over the imagery. Airspace draws controlled airspace as white dashes, the FAA grid squares with the most LAANC can approve on each, and restricted areas and national parks in red. Terrain shades the slopes and draws a contour every 10 m (brighter every 50 m), and feeds the horizon and the sun curve; where the ground round the venue rises less than 15 m it reads Flat here and draws nothing.
+          Measure draws a line between two points you tap; a long press on the map starts one too. Cones are what each position can actually frame. Buildings &ldquo;None mapped&rdquo; is the map being empty, not the ground. The sun arc is where the sun rises and sets. Shadows are thrown from the marked heights. Radar is LibreWXR&rsquo;s rain (the national radars, NOAA&rsquo;s in the US, and a satellite estimate where there is none), or Iowa State&rsquo;s national composite when that does not load: the past two hours, then LibreWXR&rsquo;s nowcast, a projection; light rain is drawn faint; Wind the forecast&rsquo;s wind as streaks; Clouds the GOES satellite and the forecast&rsquo;s low, mid and high cloud. Lightning is NOAA&rsquo;s 15-minute strike maps; Warnings the NWS&rsquo;s polygons. Hazards are what you marked plus what OpenStreetMap has. Labels are place names over the imagery. Airspace draws controlled airspace as white dashes, the FAA grid squares with the most LAANC can approve on each, and restricted areas and national parks in red. Terrain shades the slopes and draws a contour every 10 m (brighter every 50 m), and feeds the horizon and the sun curve; where the ground round the venue rises less than 15 m it reads Flat here and draws nothing.
         </p>
       }
     />
@@ -2891,6 +2894,8 @@ export function PlanMode({
             flight={card.kind === 'preflight' ? pf.features : null}
             guide={layerFC === null ? bow : { type: 'FeatureCollection', features: [...(bow?.features ?? []), ...layerFC.features] }}
             radarAt={radarAt}
+            radarFrames={radarUp ? radarFrameList : null}
+            onRadarReady={setRadarReady}
             waterline={waterline !== null && waterline !== 'no-offset' ? { url: waterline.url, coordinates: waterline.coordinates } : null}
             lightmap={lightImage === null ? null : { url: lightImage.url, coordinates: lightImage.coordinates }}
             onHorizon={setHorizonProfile}
@@ -3514,7 +3519,7 @@ export function PlanMode({
                     <LayerChips layer="radar" onPick={onTimelinePick} />
                   </div>
                 </div>
-                <RadarLegend scanAt={radarAt === null ? null : (layerNow?.radar?.scanAt ?? radarAt)} calls={layerCalls} strikes={layerNow?.strikes ?? []} timeZone={venueWindow?.timeZone ?? 'UTC'} rain={rainStrip} />
+                <RadarLegend frames={radarFrameList} ready={radarReady} calls={layerCalls} strikes={layerNow?.strikes ?? []} timeZone={venueWindow?.timeZone ?? 'UTC'} rain={rainStrip} />
               </>
             ) : timelineUp && timelineLayer !== null && venueWindow !== null && scrubbedAt !== null ? (
               /* Batch DRONE, Section 3: the one timeline bar for wind, clouds and tide, docked in the time sheet's place. */

@@ -17343,6 +17343,12 @@ a.about__row * {
 .wlay--peek .rslide__ends {
   display: none;
 }
+/* Batch SIMPLE-4, Section 2.2: the frame's time and what it is, on one line whatever it says, so the peek keeps its height. */
+.wlay--peek .rslide__when {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ------------------------------------------------------------------ THE HOME (Batch M, Section 3) */
 /*

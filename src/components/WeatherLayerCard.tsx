@@ -1,5 +1,5 @@
 import '../styles/wind.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { N0Q_PALETTE } from '../data/n0qPalette.ts'
 import { formatClock } from '../core/timezone.ts'
 import type { CellCall } from '../core/stormCells.ts'
@@ -7,7 +7,7 @@ import type { Strike } from '../core/lightning.ts'
 import type { Alert } from '../lib/stormData.ts'
 import type { Upstream } from '../core/warnUpstream.ts'
 import { compassPoint } from '../core/field.ts'
-import { sliderSteps } from '../lib/radarLayer.ts'
+import { newestIndex, playTick, PLAY_MS, type PlayState, type RadarFrame } from '../core/radarFrames.ts'
 import { percentBand, RAIN_AHEAD_H, RAIN_PAST_H, type BarSpan } from '../core/layerTimeline.ts'
 import { RadarSlider } from './RadarSlider.tsx'
 import type { WeatherLayer } from './FeaturesSheet.tsx'
@@ -46,14 +46,30 @@ export interface RainStrip {
   nowX: number
 }
 
-export function RadarLegend({ scanAt, calls, strikes, timeZone, rain = null }: { scanAt: Date | null; calls: readonly CellCall[]; strikes: readonly Strike[]; timeZone: string; rain?: RainStrip | null }) {
+/*
+ * PLAY RUNS THE FRAMES THE MAP HAS (Batch SIMPLE-4, Section 2.2). `ready` is
+ * the map's word on each frame's tiles for the view (MapView's preload); Play
+ * waits on a frame not yet in hand (src/core/radarFrames.ts playTick), and
+ * the legend says how many are in while they come.
+ */
+export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain = null }: { frames: readonly RadarFrame[] | null; ready?: readonly boolean[]; calls: readonly CellCall[]; strikes: readonly Strike[]; timeZone: string; rain?: RainStrip | null }) {
   const [play, setPlay] = useState(false)
-  const [step, setStep] = useState(sliderSteps().indexOf(0))
+  const [pos, setPos] = useState<PlayState | null>(null)
+  const count = frames?.length ?? 0
+  /* Where the slider is: where it was put, else the newest scan; held to the list as it is refreshed. */
+  const i = frames === null || count === 0 ? -1 : Math.min(count - 1, pos?.i ?? newestIndex(frames))
+  /* No word from the map (no preload, a view too wide): every frame counts as in hand, and Play does not wait. */
+  const inHandList = ready.length === count ? ready : Array.from({ length: count }, () => true)
+  const readyNow = useRef(inHandList)
   useEffect(() => {
-    if (!play) return
-    const t = setInterval(() => setStep((s) => (s + 1) % sliderSteps().length), 700)
+    readyNow.current = inHandList
+  })
+  useEffect(() => {
+    if (!play || count === 0) return
+    const t = setInterval(() => setPos((s) => playTick(s ?? { i: Math.max(0, i), rest: 0 }, readyNow.current)), PLAY_MS)
     return () => clearInterval(t)
-  }, [play])
+  }, [play, count]) // eslint-disable-line react-hooks/exhaustive-deps
+  const inHand = inHandList.filter(Boolean).length
   return (
     <div className="wlay wlay--peek" data-radar-legend>
       {/* Batch Polish 2, Section 1: one labelled bar, light to extreme, the radar's own colours; the dotted edge is where radar ends and the satellite's estimate goes on. */}
@@ -69,12 +85,14 @@ export function RadarLegend({ scanAt, calls, strikes, timeZone, rain = null }: {
         </span>
       </div>
       {rain === null ? null : <RainBand rain={rain} />}
-      {scanAt === null ? (
+      {frames === null ? (
         <p className="wlay__note">Reading the radar…</p>
+      ) : count === 0 ? (
+        <p className="wlay__note" data-radar-frames="0">The radar&rsquo;s frames didn&rsquo;t load.</p>
       ) : (
-        <div className="wlay__time">
+        <div className="wlay__time" data-radar-frames={count} data-radar-ready={inHand}>
           <button type="button" className="wlay__play" aria-label={play ? 'Pause' : 'Play the radar'} aria-pressed={play} onClick={() => setPlay(!play)}>{play ? '❚❚' : '▶'}</button>
-          <RadarSlider scanAt={scanAt} calls={calls} strikes={strikes} timeZone={timeZone} step={step} onStep={(i) => { setPlay(false); setStep(i) }} />
+          <RadarSlider frames={frames} i={i} calls={calls} strikes={strikes} timeZone={timeZone} loading={inHand < count ? `${inHand}/${count} in` : null} onStep={(k) => { setPlay(false); setPos({ i: k, rest: 0 }) }} />
         </div>
       )}
     </div>

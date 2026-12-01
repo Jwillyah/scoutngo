@@ -1,18 +1,18 @@
 /*
- * THE RADAR ON THE MAP, WITH ITS TIME (Batch K, Section 6). The past hour is
- * the radar itself (Iowa State's composite, a frame every 10 minutes); the
- * next 90 minutes are a projection: the tracked cells carried along their
- * motion (src/core/stormCells.ts), drawn as rings and labelled as a
- * projection, never as radar. The Weather tab owns the slider; the map
+ * THE RADAR ON THE MAP, WITH ITS TIME (Batch K, Section 6; Batch SIMPLE-4,
+ * Section 2.2). The frames are src/core/radarFrames.ts: LibreWXR's scans of
+ * the past two hours and its nowcast, or Iowa State's composite every 10
+ * minutes when LibreWXR's list does not load. The tracked cells carried
+ * along their motion (src/core/stormCells.ts) ride over the nowcast as rings
+ * labelled a projection, never as radar. The legend owns the slider; the map
  * listens (PlanMode), as it does for the guide.
  */
-import { RADAR_TILES, RADAR_Z } from './stormData.ts'
+import { useEffect, useState } from 'react'
+import { radarFrames, type RadarFrame } from '../core/radarFrames.ts'
+import { RADAR_TILES, RADAR_Z, radarValid } from './stormData.ts'
+import { fetchRainMaps, RAIN_MAX_ZOOM, RAIN_PROTOCOL, rainTemplate } from './worldRain.ts'
 
 export const RADAR_EVENT = 'scoutngo:radar'
-/* Batch Map, Section 5: the past two hours (board MapChrome), then the projection. */
-export const PAST_MIN = 120
-export const AHEAD_MIN = 90
-export const FRAME_MIN = 10
 
 /** The radar frame to draw, or null to take the radar off the map. */
 export function showRadar(at: Date | null): void {
@@ -20,14 +20,38 @@ export function showRadar(at: Date | null): void {
 }
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:T]/g, '').slice(0, 12)
-/** MapLibre's tile template for one composite time. */
-export const radarTemplate = (at: Date) => `${RADAR_TILES}/ridge::USCOMP-N0Q-${stamp(at)}/{z}/{x}/{y}.png`
-/** The composite is not drawn finer than this; nearer in, MapLibre stretches it. */
-export const RADAR_MAX_ZOOM = RADAR_Z + 3
+/** Iowa State's composite at one time, through the phone's painter (src/lib/worldRain.ts rainMaskProtocol). */
+export const radarTemplate = (at: Date) => `${RADAR_TILES.replace(/^https:\/\//, `${RAIN_PROTOCOL}://`)}/ridge::USCOMP-N0Q-${stamp(at)}/{z}/{x}/{y}.png`
+/** Neither service is drawn finer than this; nearer in, MapLibre stretches it, smoothly (raster-resampling linear). */
+export const RADAR_MAX_ZOOM = Math.min(RADAR_Z + 3, RAIN_MAX_ZOOM)
 
-/** Minutes from the scan, oldest first: -60 … 0 (radar), +10 … +90 (projection). */
-export function sliderSteps(): number[] {
-  const out: number[] = []
-  for (let m = -PAST_MIN; m <= AHEAD_MIN; m += FRAME_MIN) out.push(m)
-  return out
+/** A frame's tile template. */
+export const frameTemplate = (f: RadarFrame): string => (f.src === null ? radarTemplate(f.at) : rainTemplate(f.src.host, f.src.path))
+
+/** One tile of a frame's template, as the address the painter is asked. */
+export const frameTileUrl = (template: string, t: { z: number; x: number; y: number }): string =>
+  template.replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y))
+
+/** How often the frame list is asked again while the radar is on. */
+export const FRAMES_REFRESH_MS = 5 * 60_000
+
+/** The radar's frames while `on`: asked when it comes on and every FRAMES_REFRESH_MS; null until the first answer. */
+export function useRadarFrames(on: boolean): RadarFrame[] | null {
+  const [frames, setFrames] = useState<RadarFrame[] | null>(null)
+  useEffect(() => {
+    if (!on) return
+    let live = true
+    const ask = async () => {
+      const list = await fetchRainMaps()
+      const iem = list === null ? await radarValid() : null
+      if (live) setFrames(radarFrames(list, iem))
+    }
+    void ask()
+    const t = setInterval(() => void ask(), FRAMES_REFRESH_MS)
+    return () => {
+      live = false
+      clearInterval(t)
+    }
+  }, [on])
+  return on ? frames : null
 }

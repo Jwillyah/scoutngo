@@ -13,7 +13,8 @@ import { WindLayerV3 } from './WindLayerV3.tsx'
 import { LayerMarker } from './LayerMarker.tsx'
 import { MapLabels } from './MapLabels.tsx'
 import { BAR_DAYS, daysToReach, prefetchWindow, type WindStrip } from '../core/layerTimeline.ts'
-import { fetchRainMaps, frameFor, RAIN_HOST, RAIN_MAX_ZOOM, RAIN_PROTOCOL, rainMaskProtocol, rainTileUrl } from '../lib/worldRain.ts'
+import { preloadRain, RAIN_PROTOCOL, rainHeld, rainMaskProtocol } from '../lib/worldRain.ts'
+import { nearestFrame, tilesInView, type RadarFrame } from '../core/radarFrames.ts'
 import { fieldAt, useWindViewport, type WindModelChip } from '../lib/useWindViewport.ts'
 import { loadTile, PROTOCOL, viaProtocol } from '../lib/offlineCache.ts'
 import { RAY_SCREEN_FRACTION } from '../lib/rayLength.ts'
@@ -41,7 +42,7 @@ import {
 import { GOES_ATTRIBUTION, goesBandFor, GOES_MAX_TILE_ZOOM } from '../core/goes.ts'
 import { classificationOf } from '../core/lighting.ts'
 import { goesTileUrl } from '../lib/goesLayer.ts'
-import { radarTemplate, RADAR_MAX_ZOOM } from '../lib/radarLayer.ts'
+import { frameTemplate, frameTileUrl, radarTemplate, RADAR_MAX_ZOOM } from '../lib/radarLayer.ts'
 import {
   labelDistances,
   FRAME_VENUE_BELOW_ZOOM,
@@ -84,6 +85,8 @@ import {
   SUN_SOURCE,
 } from '../lib/captureLayers.ts'
 import { markCollection, draftCollection } from '../lib/markLayer.ts'
+import { isOnline, onConnectivity } from '../lib/netState.ts'
+import { browserRetryDeps, ErroredTiles } from '../lib/tileRetry.ts'
 import { cloudForecastCollection } from '../lib/skyLayerSource.ts'
 import type { SkyLayerKind } from '../core/skyLayer.ts'
 import { plateLabels } from '../core/mapLabel.ts'
@@ -172,11 +175,23 @@ const UNDERLAY_LAYER = 'esri-underlay'
 const UNDERLAY_MAX_ZOOM = 10
 /* How long a finer imagery tile takes to fade over the coarser one (see the style). */
 export const IMAGERY_FADE_MS = 300
+/* The rain's layer: its tiles carry their own alpha, light rain faint (src/lib/worldRain.ts rainAlpha), so the layer itself is nearly solid. */
+const RADAR_OPACITY = 0.9
+/*
+ * A DARK, QUIET GROUND UNDER THE RAIN (Batch SIMPLE-4, Section 2.3). While
+ * the radar is on, the satellite imagery is dimmed and greyed, by paint and
+ * not a new layer or a new colour, so the rain reads over it; put back as it
+ * was when the radar goes.
+ */
+const UNDER_RAIN_PAINT = { 'raster-brightness-max': 0.5, 'raster-saturation': -0.6 } as const
+const PLAIN_IMAGERY_PAINT = { 'raster-brightness-max': 1, 'raster-saturation': 0 } as const
 /* 2D shadows start here: at 3 miles out a whole block of them is one dark smear by the pin. */
 export const SHADOWS_MIN_ZOOM = 14
 /* Batch MAP2, Section 3: the plain vector map ("Map" in the Map sheet) is a base layer too. */
 const VECTOR_BASE_LAYERS = ['ofm-bg', 'ofm-landuse', 'ofm-water', 'ofm-roads-casing', 'ofm-roads', 'ofm-buildings'] as const
 const BASE_LAYERS: ReadonlySet<string> = new Set(['esri', UNDERLAY_LAYER, ...VECTOR_BASE_LAYERS])
+/* The sources under them, asked again when a tile fails (Batch SIMPLE-4, Section 2.7). */
+const BASEMAP_SOURCES: ReadonlySet<string> = new Set(['esri', UNDERLAY_LAYER, 'ofm-base'])
 
 /*
  * THE PLAIN MAP'S COLOURS (Batch MAP2, Section 3): OpenFreeMap's vector
@@ -932,6 +947,10 @@ interface MapViewProps {
   guide?: GeoJSON.FeatureCollection | null
   /** The radar frame to draw (Batch K, Section 6), or null for none. */
   radarAt?: Date | null
+  /** The radar's frames (Batch SIMPLE-4, Section 2.2): the one nearest radarAt is drawn, and every one is preloaded for the view. */
+  radarFrames?: readonly RadarFrame[] | null
+  /** Which frames' tiles for the view are in hand, one per frame. */
+  onRadarReady?: (ready: boolean[]) => void
   /* The waterline over the scanned patch, as an image (src/lib/waterline/useWaterline.ts). */
   waterline?: { url: string; coordinates: [[number, number], [number, number], [number, number], [number, number]] } | null
   /* What the map is showing, in full, at the top of the "i" (MapCredits.tsx): the shadow legend's details. */
@@ -1425,6 +1444,8 @@ export function MapView({
   flight = null,
   guide = null,
   radarAt = null,
+  radarFrames = null,
+  onRadarReady,
   waterline = null,
   infoNotes = [],
   lightmap = null,
@@ -2118,15 +2139,17 @@ export function MapView({
       instance.addSource('radar-sat', { type: 'raster', tiles: [goesTileUrl('infrared')], tileSize: 256, maxzoom: GOES_MAX_TILE_ZOOM.infrared, attribution: GOES_ATTRIBUTION })
       instance.addLayer({ id: 'radar-sat', type: 'raster', source: 'radar-sat', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.45 } })
       /*
-       * Batch Map, Section 5: rain over the whole world under the US radar
-       * (src/lib/worldRain.ts, LibreWXR), and the hatching where it is the
-       * satellite estimate, no radar there.
+       * THE RAIN, ONE FIELD (Batch SIMPLE-4, Section 2.3). LibreWXR's rain
+       * over the whole world (src/lib/worldRain.ts: the national radars, the
+       * satellite's estimate where there are none), or Iowa State's composite
+       * when LibreWXR's list does not load: one source at a time, painted on
+       * the phone in one palette, light rain faint, so there is no seam where
+       * one service gave way to the other. It was LibreWXR's own colours
+       * under Iowa State's, both at 0.7, two radars drawn over each other in
+       * the US. Smoothed between pixels: the field, not its grid.
        */
-      /* Batch Polish 2, Section 1: no hatching across the map; the estimate is softer, with a dotted edge, only where it rains (src/lib/worldRain.ts softenEstimate). Smoothed between pixels, both layers. */
-      instance.addSource('rain-world', { type: 'raster', tiles: [`${RAIN_HOST}/none/{z}/{x}/{y}.png`], tileSize: 256, maxzoom: RAIN_MAX_ZOOM, attribution: 'Rain: LibreWXR · CC BY 4.0' })
-      instance.addLayer({ id: 'rain-world', type: 'raster', source: 'rain-world', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.7, 'raster-resampling': 'linear' } })
-      instance.addSource('radar', { type: 'raster', tiles: [radarTemplate(new Date(0))], tileSize: 256, maxzoom: RADAR_MAX_ZOOM, attribution: 'Radar: Iowa Environmental Mesonet' })
-      instance.addLayer({ id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.7, 'raster-resampling': 'linear' } })
+      instance.addSource('radar', { type: 'raster', tiles: [radarTemplate(new Date(0))], tileSize: 256, maxzoom: RADAR_MAX_ZOOM, attribution: 'Rain: LibreWXR · CC BY 4.0; Radar: Iowa Environmental Mesonet' })
+      instance.addLayer({ id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-resampling': 'linear', 'raster-fade-duration': 0 } })
       /* A guide on the ground (a rainbow's bow): white, dashed, over a dark edge. Never red. */
       instance.addSource('guide', { type: 'geojson', data: emptyCollection() })
       instance.addLayer({ id: 'guide-edge', type: 'line', source: 'guide', paint: { 'line-color': readToken('--mark-edge', '#0a0b09', container.current), 'line-width': 5 } })
@@ -3150,37 +3173,91 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guide, ready])
 
-  /* The radar frame. */
+  /* The radar frame: the frame of the list nearest the time asked; Iowa State's composite at that time when there is no list. */
   const radarMs = radarAt?.getTime() ?? null
+  const radarTiles = useMemo(() => {
+    if (radarMs === null) return null
+    if (radarFrames === null) return null
+    const f = nearestFrame(radarFrames, new Date(radarMs))
+    return f === null ? radarTemplate(new Date(radarMs)) : frameTemplate(f)
+  }, [radarMs, radarFrames])
+  const radarTilesShown = useRef<string | null>(null)
   useEffect(() => {
     if (map.current === null || !ready) return
     const m = map.current
     if (m.getLayer('radar') === undefined) return
     const sat = m.getLayer('radar-sat') === undefined ? null : m
-    const world = m.getLayer('rain-world') === undefined ? null : m
-    world?.setLayoutProperty('rain-world', 'visibility', radarMs === null ? 'none' : 'visible')
-    if (radarMs !== null && world !== null) {
-      void fetchRainMaps().then((maps) => {
-        if (maps === null) return
-        const src = world.getSource('rain-world') as (maplibregl.RasterTileSource & { setTiles?: (tiles: string[]) => void }) | undefined
-        src?.setTiles?.([rainTileUrl(maps, frameFor(maps, new Date(radarMs)))])
-      })
+    for (const id of ['esri', UNDERLAY_LAYER]) {
+      if (m.getLayer(id) === undefined) continue
+      const paint = radarMs === null ? PLAIN_IMAGERY_PAINT : UNDER_RAIN_PAINT
+      m.setPaintProperty(id, 'raster-brightness-max', paint['raster-brightness-max'])
+      m.setPaintProperty(id, 'raster-saturation', paint['raster-saturation'])
     }
     if (radarMs === null) {
       m.setLayoutProperty('radar', 'visibility', 'none')
       sat?.setLayoutProperty('radar-sat', 'visibility', 'none')
       return
     }
-    const source = m.getSource('radar') as (maplibregl.RasterTileSource & { setTiles?: (tiles: string[]) => void }) | undefined
-    source?.setTiles?.([radarTemplate(new Date(radarMs))])
-    m.setLayoutProperty('radar', 'visibility', 'visible')
+    /* Only a new frame reloads the tiles: the same one asked again (a re-render, the list refreshed) leaves them be. */
+    if (radarTiles !== null && radarTiles !== radarTilesShown.current) {
+      const source = m.getSource('radar') as (maplibregl.RasterTileSource & { setTiles?: (tiles: string[]) => void }) | undefined
+      source?.setTiles?.([radarTiles])
+      radarTilesShown.current = radarTiles
+    }
+    m.setLayoutProperty('radar', 'visibility', radarTilesShown.current === null ? 'none' : 'visible')
     if (sat !== null) {
       /* No satellite frame of the future: a projected radar frame has the newest cloud under it. */
       const satSource = m.getSource('radar-sat') as (maplibregl.RasterTileSource & { setTiles?: (tiles: string[]) => void }) | undefined
       satSource?.setTiles?.([goesTileUrl('infrared', new Date(Math.min(radarMs, Date.now())))])
       sat.setLayoutProperty('radar-sat', 'visibility', 'visible')
     }
-  }, [radarMs, ready])
+  }, [radarMs, radarTiles, ready])
+
+  /*
+   * EVERY FRAME, PRELOADED FOR THE VIEW (Batch SIMPLE-4, Section 2.2). While
+   * the radar is on, each frame's tiles for what is on screen are asked once
+   * and held (src/lib/worldRain.ts), the newest first, again after each move;
+   * the legend hears which frames are in hand, and Play waits for them. A view
+   * too wide to preload counts every frame in hand: Play then does not wait.
+   */
+  const radarOn = radarMs !== null
+  const latestReady = useRef(onRadarReady)
+  latestReady.current = onRadarReady
+  useEffect(() => {
+    const m = map.current
+    if (m === null || !ready || !radarOn || radarFrames === null || radarFrames.length === 0) return
+    const frames = radarFrames
+    let stop: AbortController | null = null
+    const look = () => {
+      stop?.abort()
+      const mine = new AbortController()
+      stop = mine
+      const b = m.getBounds()
+      const tiles = tilesInView({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, m.getZoom(), RADAR_MAX_ZOOM)
+      const urls = frames.map((f) => (tiles === null ? [] : tiles.map((t) => frameTileUrl(frameTemplate(f), t))))
+      /* A tile the service did not send is settled too: Play does not wait for ever on a frame with a hole in it. */
+      const failed = new Set<string>()
+      const tell = () => latestReady.current?.(urls.map((u) => u.every((x) => rainHeld(x) || failed.has(x))))
+      tell()
+      /* Newest first, then back through the past, then the nowcast: what Play shows first comes first. */
+      const order = frames.map((_, i) => i).sort((a, c) => frames[c].at.getTime() - frames[a].at.getTime())
+      void (async () => {
+        for (const i of order) {
+          if (mine.signal.aborted) return
+          await preloadRain(urls[i], mine.signal, (url, ok) => {
+            if (!ok) failed.add(url)
+          })
+          if (!mine.signal.aborted) tell()
+        }
+      })()
+    }
+    look()
+    m.on('moveend', look)
+    return () => {
+      m.off('moveend', look)
+      stop?.abort()
+    }
+  }, [ready, radarOn, radarFrames])
 
   /* Preflight's path (PlanMode builds the features). */
   useEffect(() => {
@@ -4289,6 +4366,39 @@ export function MapView({
     for (const id of VECTOR_BASE_LAYERS) if (m.getLayer(id) !== undefined) m.setLayoutProperty(id, 'visibility', vectorBase ? 'visible' : 'none')
     for (const id of ['esri', UNDERLAY_LAYER]) if (m.getLayer(id) !== undefined) m.setLayoutProperty(id, 'visibility', vectorBase ? 'none' : 'visible')
   }, [vectorBase, ready])
+
+  /*
+   * A BASEMAP TILE THAT FAILED IS ASKED AGAIN (Batch SIMPLE-4, Section 2.7;
+   * 26 Nov: "basemap seams / a blurry half"). MapLibre never asks for an
+   * errored tile again while it is on screen and draws a coarser one in its
+   * place: a blurred block with hard edges for the rest of the visit. The
+   * imagery, its underlay and the plain map are asked again after a while,
+   * and at once when the network comes back (src/lib/tileRetry.ts).
+   */
+  useEffect(() => {
+    const m = map.current
+    if (m === null || !ready) return
+    const reask = (ids: string[]) => {
+      for (const id of ids) {
+        const source = m.getSource(id) as { tiles?: string[]; setTiles?: (tiles: string[]) => void } | undefined
+        if (source?.tiles !== undefined) source.setTiles?.([...source.tiles])
+      }
+    }
+    const watch = new ErroredTiles(browserRetryDeps(reask, isOnline))
+    const onError = (ev: unknown) => {
+      const id = (ev as { sourceId?: string }).sourceId
+      if (id !== undefined && BASEMAP_SOURCES.has(id)) watch.failed(id)
+    }
+    m.on('error', onError)
+    const off = onConnectivity((online) => {
+      if (online) watch.online()
+    })
+    return () => {
+      m.off('error', onError)
+      off()
+      watch.dispose()
+    }
+  }, [ready])
 
   /* Batch Map, Section 1: the wind over the screen, for the hour on the time bar. */
   const windOn = showSky && skyLayer === 'wind'

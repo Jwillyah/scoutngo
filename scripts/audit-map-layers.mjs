@@ -19,6 +19,15 @@
  *             sheet's place: inside the sheet's peek, no time bar beside it,
  *             fully on screen (above the home indicator standalone), and
  *             still there 5 s later and with the sheet raised.
+ *   frames    (Batch SIMPLE-4, Section 2.2; 30 Nov: "scrub/Play only shows
+ *             the current frame".) With the map zoomed out over the fixture's
+ *             moving shower (scripts/gate/fixtures.mjs rainTile), every frame
+ *             in hand, Play must move the slider to another frame, the radar
+ *             source's tiles must be that frame's, and the pixels on the
+ *             glass must change: screenshots, not the slider's word for it
+ *             (failure-modes.md, C). First it proves there is rain on the
+ *             glass at all (the layer hidden against shown), or it fails as
+ *             "could not look".
  *   features  Closing Features opened the shoot card at full height (the old
  *             Plan sheet). Closing it must leave the map: the sheet at peek,
  *             no card on show, the map canvas over most of the screen.
@@ -29,6 +38,7 @@
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { decodePng } from '../src/lib/png.ts'
 import { chromium, webkit, devices } from './gate/playwright.mjs'
 import { ensureApp, findChrome, goToStage, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
 import { shareLink } from '../src/lib/planShare.ts'
@@ -47,7 +57,7 @@ const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(PIER.lat), St
 const url = await shareLink(`${APP_ORIGIN}/`, { id: 'layers', name: 'Map layers check', savedAt: '2026-10-29T00:00:00Z', venue, kit: { bodyIds: [], lensIds: [], droneIds: ['dji-air-3s'], styleNotes: '' }, positions: [] })
 
 let problems = 0
-const looked = { wind: 0, radar: 0, features: 0 }
+const looked = { wind: 0, radar: 0, frames: 0, features: 0 }
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
   problems += 1
@@ -520,6 +530,76 @@ try {
       if (rc.join(' · ') !== 'Wind · *Radar · Clouds') fail(`${label}: over the radar legend the chips read ${JSON.stringify(rc)}, not Wind · Radar (on) · Clouds`)
     }
     await shot('radar')
+
+    /* RADAR FRAMES: Play changes what is on the glass (Batch SIMPLE-4, Section 2.2). */
+    {
+      /* The map between the top bar and the sheet: the glass, not the legend's words. */
+      const mapShot = async () => {
+        const box = JSON.parse(await ev(`JSON.stringify((() => { const s = document.querySelector('.sheet'); const top = s ? s.getBoundingClientRect().top : innerHeight; return { x: 0, y: 120, width: innerWidth, height: Math.max(40, Math.round(top) - 128) } })())`))
+        return decodePng(new Uint8Array(await page.screenshot({ clip: box })))
+      }
+      const differing = (a, b) => {
+        if (a.width !== b.width || a.height !== b.height) return -1
+        let n = 0
+        for (let k = 0; k < a.data.length; k += 4) if (Math.abs(a.data[k] - b.data[k]) + Math.abs(a.data[k + 1] - b.data[k + 1]) + Math.abs(a.data[k + 2] - b.data[k + 2]) > 36) n += 1
+        return n
+      }
+      /* The real signal: the map idle with its tiles in, not a timer. */
+      const idle = () => ev(`new Promise((r) => { const m = window.__probe?.map; if (!m) return r(false); if (m.loaded() && m.areTilesLoaded()) return r(true); const t = setTimeout(() => r(false), 10000); m.once('idle', () => { clearTimeout(t); r(true) }) })`)
+      const frameNow = () => ev(`document.querySelector('.sheet__peek [data-radar-frame]')?.getAttribute('data-radar-frame') ?? null`)
+      const radarTiles = () => ev(`window.__probe?.map?.getSource('radar')?.tiles?.[0] ?? null`)
+      const framesNow = async () => JSON.parse(await ev(`JSON.stringify((() => { const t = document.querySelector('.sheet__peek [data-radar-frames]'); return t ? { n: Number(t.getAttribute('data-radar-frames')), ready: Number(t.getAttribute('data-radar-ready') ?? -1) } : null })())`))
+      /* Zoomed out round the pier, so the fixture's shower is on screen (its disc sits in each zoom 10 tile). */
+      await ev(`window.__probe?.map?.jumpTo({ zoom: 8 })`)
+      await idle()
+      let fr = null
+      for (let k = 0; k < 30; k += 1) {
+        fr = await framesNow()
+        if (fr !== null && fr.n > 0 && fr.ready === fr.n) break
+        await wait(500)
+      }
+      console.log(`  radar frames: ${JSON.stringify(fr)}`)
+      if (fr === null || !(fr.n > 0)) fail(`${label}: could not look: the radar legend lists no frames (${JSON.stringify(fr)})`)
+      else {
+        if (fr.ready !== fr.n) fail(`${label}: only ${fr.ready} of ${fr.n} radar frames were in hand after 15 s`)
+        await idle()
+        await wait(400)
+        const a = await mapShot()
+        const baseline = differing(a, await mapShot())
+        await ev(`window.__probe.map.setLayoutProperty('radar', 'visibility', 'none')`)
+        await idle()
+        await wait(300)
+        const rainPx = differing(a, await mapShot())
+        await ev(`window.__probe.map.setLayoutProperty('radar', 'visibility', 'visible')`)
+        await idle()
+        await wait(300)
+        const frameA = await frameNow()
+        const tilesA = await radarTiles()
+        const play = page.locator('.sheet__peek .wlay__play').first()
+        await play.click({ timeout: 4000 }).catch(() => fail(`${label}: no Play on the radar's legend`))
+        let frameB = frameA
+        for (let k = 0; k < 20 && frameB === frameA; k += 1) {
+          await wait(200)
+          frameB = await frameNow()
+        }
+        if ((await play.getAttribute('aria-pressed').catch(() => null)) === 'true') await play.click().catch(() => undefined)
+        await idle()
+        await wait(300)
+        const tilesB = await radarTiles()
+        const b = await mapShot()
+        const changed = differing(a, b)
+        await shot('radar-played')
+        looked.frames += 1
+        console.log(`  radar play: frame ${frameA} -> ${frameB}; tiles ${String(tilesA).slice(-40)} -> ${String(tilesB).slice(-40)}; rain on the glass ${rainPx} px, still ${baseline} px, changed ${changed} px`)
+        if (rainPx < 300) fail(`${label}: could not look: the radar layer drew ${rainPx} px on the glass (hidden against shown), so a frame change could not be seen`)
+        else {
+          if (frameB === null || frameB === frameA) fail(`${label}: Play did not move the radar's frame in 4 s (still ${frameA})`)
+          if (tilesB === tilesA) fail(`${label}: Play moved the slider to ${frameB}, but the map's radar tiles are still ${tilesA}`)
+          if (changed <= Math.max(200, baseline * 5)) fail(`${label}: Play moved to ${frameB}, but only ${changed} px of the map changed (${baseline} px between two shots of one frame)`)
+        }
+      }
+    }
+
     await wait(5000)
     await checkRadar('after 5 s')
     /* Raised: the legend is the peek's, so it stays at every height. */
@@ -554,7 +634,7 @@ try {
   for (const b of Object.values(browsers)) await b.close()
 }
 watchdog.stop()
-if (looked.wind === 0 || looked.radar === 0 || looked.features === 0) {
+if (looked.wind === 0 || looked.radar === 0 || looked.frames === 0 || looked.features === 0) {
   console.log(`=== MAP LAYERS AUDIT ABORTED: nothing was looked at ${JSON.stringify(looked)} ===`)
   process.exit(2)
 }
