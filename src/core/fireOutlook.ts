@@ -43,6 +43,7 @@ import { getPosition } from 'suncalc'
 import { afterglowLine, afterglowWindow, facesOpposite, readAfterglow, type AfterglowRead } from './afterglow.ts'
 import type { LatLon } from './geo.ts'
 import { lowestDeck, type MetarSky } from './metar.ts'
+import { KM_PER_MI } from './cloudLayerName.ts'
 import { BLOCKED_AT, CANVAS_MIN, DECK_HEIGHT_M, EARTH_RADIUS_KM, MODEL_LABEL, PATH_KM, type FireModel, type ModelPath } from './skyFire.ts'
 import {
   DEEPEST_MIN_BRIGHTNESS,
@@ -466,15 +467,23 @@ export function lookWindow(v: FireVerdict): { from: Date; to: Date; layer: Layer
   return { from, to, layer: first.layer }
 }
 
-/** The check, said: three short lines for one layer read. */
-export function checkWords(l: LayerRead, name: LayerName = SPLIT_NAME): { canvas: string; gap: string; notBlocked: string } {
+/**
+ * The check, said: three short lines for one layer read. Batch SIMPLE-4,
+ * Section 4.3: distances in the user's unit (`miles`), as every other
+ * distance on the Sky pages (src/core/cloudLayerName.ts KM_PER_MI); the
+ * page said "lit edge 25 km toward the sun" to a phone set to feet and miles.
+ */
+export function checkWords(l: LayerRead, name: LayerName = SPLIT_NAME, miles = false): { canvas: string; gap: string; notBlocked: string } {
   const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x)}%`)
+  const far = (km: number) => (miles ? km / KM_PER_MI : km)
+  const unit = miles ? 'mi' : 'km'
+  const reach = l.reachKm === null ? '—' : `${Math.round(far(l.reachKm))} ${unit}`
   return {
-    canvas: l.canvas ? `${name(l.layer)} ${pct(l.cover)} over you, lit edge ${l.reachKm} km toward the sun` : `${name(l.layer)} ${pct(l.cover)} over you: nothing to light`,
+    canvas: l.canvas ? `${name(l.layer)} ${pct(l.cover)} over you, lit edge ${reach} toward the sun` : `${name(l.layer)} ${pct(l.cover)} over you: nothing to light`,
     gap:
       l.gap === null
         ? 'no glow in this hour'
-        : `${l.gap}: ${Math.round((l.open ?? 0) * 100)}% of the light gets through${l.gapBy === null ? '' : `, ${name(l.gapBy.layer)} ${Math.round(l.gapBy.cover)}% where the ray crosses it, ${Math.round(l.gapBy.fromKm)}–${Math.round(l.gapBy.toKm)} km`}${l.pastPath ? ' (past 400 km not asked)' : ''}${l.openBy === null ? '' : `; ${l.openBy} reports no low cloud: the low gap is open`}`,
+        : `${l.gap}: ${Math.round((l.open ?? 0) * 100)}% of the light gets through${l.gapBy === null ? '' : `, ${name(l.gapBy.layer)} ${Math.round(l.gapBy.cover)}% where the ray crosses it, ${Math.round(far(l.gapBy.fromKm))}–${Math.round(far(l.gapBy.toKm))} ${unit}`}${l.pastPath ? ` (past ${Math.round(far(PATH_KM[PATH_KM.length - 1]))} ${unit} not asked)` : ''}${l.openBy === null ? '' : `; ${l.openBy} reports no low cloud: the low gap is open`}`,
     notBlocked:
       l.hiddenBy !== null
         ? `hidden by the ${name(l.hiddenBy.layer)} over you, ${Math.round(l.hiddenBy.cover)}%`

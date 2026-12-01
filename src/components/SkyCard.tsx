@@ -135,7 +135,7 @@ function MoonDisc({ fraction, waxing }: { fraction: number; waxing: boolean }) {
 }
 
 
-export function SkyCard({ more, venue, timeZone, timeZoneAbbr, at, tab, onJump, target, picking, onPickTarget, events, onPlanMoonrise, onOpenNow, placeName, horizon, onMoonOpen, onViewfinder }: SkyCardProps) {
+export function SkyCard({ more, units, venue, timeZone, timeZoneAbbr, at, tab, onJump, target, picking, onPickTarget, events, onPlanMoonrise, onOpenNow, placeName, horizon, onMoonOpen, onViewfinder }: SkyCardProps) {
   const clock = (d: Date) => `${formatClock(d, timeZone)}`
   const finderProps = { venue, target, picking, onPickTarget, onJump, clock, timeZone }
   const [nowPage, setNowPage] = useState(0)
@@ -255,7 +255,7 @@ export function SkyCard({ more, venue, timeZone, timeZoneAbbr, at, tab, onJump, 
       </>
     )
   } else if (tab === 'fire') {
-    body = <SkyFire venue={venue} timeZone={timeZone} placeName={placeName ?? 'This place'} at={at} target={target} onPickTarget={onPickTarget} onViewfinder={onViewfinder} clock={(k, show) => <SkyPreview venue={venue} timeZone={timeZone} at={at} kind={k} onJump={onJump} show={show} />} />
+    body = <SkyFire venue={venue} miles={units.distance === 'ft'} timeZone={timeZone} placeName={placeName ?? 'This place'} at={at} target={target} onPickTarget={onPickTarget} onViewfinder={onViewfinder} clock={(k, show) => <SkyPreview venue={venue} timeZone={timeZone} at={at} kind={k} onJump={onJump} show={show} />} />
   } else if (tab === 'preview') {
     body = <SkyPreview venue={venue} timeZone={timeZone} at={at} onJump={onJump} />
   } else if (tab === 'moon') {

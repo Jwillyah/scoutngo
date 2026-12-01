@@ -154,6 +154,13 @@ function noaa(u) {
     const t = new Date(FIXTURE_NOW.getTime() - 6 * 60_000).toISOString().slice(0, 16).replace('T', ' ')
     return { metadata: { id: u.searchParams.get('station') ?? '', name: 'fixture', lat: '0', lon: '0' }, data: [{ t, v: '14.5', f: '0,0,0' }] }
   }
+  /* Batch SIMPLE-4, Section 4.1: the tide station's latest measured level (storm mode, src/lib/waterLevel.ts): the fixture's own predicted curve plus 2 ft, at the fixture's now. */
+  if (u.searchParams.get('product') === 'water_level') {
+    const at = Math.floor((FIXTURE_NOW.getTime() - 6 * 60_000) / 360_000) * 360_000
+    const t = new Date(at).toISOString().slice(0, 16).replace('T', ' ')
+    const predicted = 1.8 + 1.6 * Math.cos((2 * Math.PI * (at - Date.UTC(2026, 9, 30, 3))) / (12.42 * 3_600_000))
+    return { metadata: { id: u.searchParams.get('station') ?? '', name: 'fixture', lat: '0', lon: '0' }, data: [{ t, v: (predicted + 2).toFixed(3), s: '0.030', f: '0,0,0,0', q: 'p' }] }
+  }
   const begin = u.searchParams.get('begin_date')
   const end = u.searchParams.get('end_date')
   const t0 = begin ? ymd(begin) : Date.parse(FIXTURE_NOW.toISOString().slice(0, 10))

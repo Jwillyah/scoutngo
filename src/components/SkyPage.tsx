@@ -504,7 +504,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         <>
           <SkyNightMoon night={night} />
           <SkyNightStrip night={night} />
-          <SkyNightMoments night={night} clock={(d) => clock(d)} onPlan={onPlan === undefined ? undefined : (at) => onPlan('sky-night', at)} />
+          <SkyNightMoments night={night} venue={venue} now={realNow} clock={(d) => clock(d)} onPlan={onPlan === undefined ? undefined : (at) => onPlan('sky-night', at)} />
         </>
       ),
       rows: out,

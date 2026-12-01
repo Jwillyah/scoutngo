@@ -1,6 +1,9 @@
 import type { MoonMoment, MoonNightTab } from '../core/moonNights.ts'
 import { MoonDrawing } from './MoonDrawing.tsx'
 import { AT_SUN_MINUTES } from '../core/moonMoment.ts'
+import type { LatLon } from '../core/geo.ts'
+import { moonSeenWords } from '../core/moonVisible.ts'
+import { useMoonSeen } from '../lib/moonVisible.ts'
 
 /*
  * SKY › NIGHT'S PICTURES (Batch SIMPLE-2, Section 4; mockup Sky_Night):
@@ -64,7 +67,18 @@ function momentWords(m: MoonMoment, clock: (d: Date) => string): MomentWords {
 /** At most this many moment cards: the soonest. */
 const MOMENTS_SHOWN = 2
 
-export function SkyNightMoments({ night, clock, onPlan }: { night: MoonNightTab; clock: (d: Date) => string; onPlan?: (at: Date) => void }) {
+/** Batch SIMPLE-4, Section 4.5: a big moonrise's "Moon visible at rise: likely" (src/core/moonVisible.ts); nothing while it is asked. */
+function MoonSeenLine({ venue, rise, azimuth, now }: { venue: LatLon; rise: Date; azimuth: number; now: Date }) {
+  const seen = useMoonSeen(venue, rise, azimuth, now)
+  if (seen === undefined) return null
+  return (
+    <p className="snight__mline" data-moon-seen={seen ?? 'unknown'}>
+      {moonSeenWords(seen)}
+    </p>
+  )
+}
+
+export function SkyNightMoments({ night, clock, onPlan, venue, now }: { night: MoonNightTab; clock: (d: Date) => string; onPlan?: (at: Date) => void; venue?: LatLon; now?: Date }) {
   const shown = night.moments.slice(0, MOMENTS_SHOWN)
   if (shown.length === 0) return null
   return (
@@ -77,6 +91,7 @@ export function SkyNightMoments({ night, clock, onPlan }: { night: MoonNightTab;
               <p className="snight__meyebrow">{w.eyebrow}</p>
               <p className="snight__mtitle">{w.title}</p>
               <p className="snight__mline">{w.line}</p>
+              {m.kind !== 'big-moonrise' || venue === undefined || now === undefined ? null : <MoonSeenLine venue={venue} rise={m.moonrise.at} azimuth={m.moonrise.azimuth} now={now} />}
             </div>
             {onPlan === undefined ? null : (
               <button type="button" className="snight__plan" onClick={() => onPlan(w.at)}>

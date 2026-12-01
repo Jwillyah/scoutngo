@@ -52,13 +52,15 @@ interface SkyFireProps {
   /** The map pin, for "Pick on map" when a photo has no place in it (the truth loop). */
   target?: Pin | null
   onPickTarget?: () => void
+  /** Batch SIMPLE-4, Section 4.3: distances in miles (the user's distance unit is feet); kilometres otherwise. */
+  miles?: boolean
 }
 
 type Kind = 'sunrise' | 'sunset'
 
 const dayMonth = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(d)
 
-export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date(), clock: colourClock, target, onPickTarget, onViewfinder }: SkyFireProps) {
+export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date(), clock: colourClock, target, onPickTarget, onViewfinder, miles = false }: SkyFireProps) {
   const events = useMemo(() => nextEvents(at, venue), [at, venue])
   const firstKind: Kind = events.sunrise !== null && (events.sunset === null || events.sunrise < events.sunset) ? 'sunrise' : 'sunset'
   const [kind, setKind] = useState<Kind>(firstKind)
@@ -408,7 +410,7 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
               <ul className="fire__checks">
                 {checks.map(([label, key, said]) => (
                   <li key={key} className="fire__check">
-                    <span className={`fire__mark fire__mark--${said === 'no' ? 'no' : 'yes'}`}>{label}: {said}.</span> {checkWords(lead, name)[key]}
+                    <span className={`fire__mark fire__mark--${said === 'no' ? 'no' : 'yes'}`}>{label}: {said}.</span> {checkWords(lead, name, miles)[key]}
                   </li>
                 ))}
               </ul>

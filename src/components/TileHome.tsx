@@ -42,6 +42,9 @@ import { groundOf } from '../core/homeDay.ts'
 import { LiveSkyDraw } from './LiveSky.tsx'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormTiles, warningCard } from '../core/stormWords.ts'
+import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
+import { useTide } from '../lib/useTide.ts'
+import { useWaterLevel } from '../lib/waterLevel.ts'
 
 /*
  * THE HOME (Batch SIMPLE-2, Section 2; boards Home_P_Surf, Home_P_Shoot,
@@ -190,6 +193,16 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, ends: a.ends, url: a.url })), ...(marine ?? []).map((a) => ({ event: a.event, ends: a.ends, url: null }))]
   const warn = warningCard(stormAlerts, now, (d) => formatClock(d, timeZone))
   const storm = stormTiles(stormAlerts, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone))
+  /* Batch SIMPLE-4, Section 4.1: in a storm, the water measured against NOAA's prediction at the tide station, and the nearest peak gust, each with its station and time; nothing when not known (src/core/stormFacts.ts). */
+  const stormTide = useTide(warn !== null ? venue : null, now)
+  const tideOk = stormTide.status === 'ok' && stormTide.predictions.curveSource === 'published' ? stormTide : null
+  const level = useWaterLevel(tideOk?.station.id ?? null)
+  const surge = tideOk === null ? null : waterAnomalyFt(level, tideOk.predictions.curve, now)
+  const peak = warn === null ? null : nearestPeakGust(gustSources(obs), now)
+  const stormFacts = [
+    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${tideOk.station.name} ${formatClock(level.at, timeZone)}`,
+    peak === null ? null : peakGustWords(peak, (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`, (d) => formatClock(d, timeZone)),
+  ].filter((x): x is string => x !== null)
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
@@ -394,6 +407,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {warn !== null ? (
         <p className="homep__alert homep__alert--warn" role="status" data-warning-card>
           {warn.url === null ? warn.words : <a href={warn.url} target="_blank" rel="noreferrer">{warn.words} ›</a>}
+          {stormFacts.length === 0 ? null : <span className="homep__facts" data-storm-facts>{stormFacts.join(' · ')}</span>}
         </p>
       ) : alertWords === '' ? null : (
         <p className="homep__alert" role="status">
@@ -515,6 +529,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       }
     }
     if (k === 'sky') {
+      /* Batch SIMPLE-4, Section 4.1: in a storm the Sky tile makes no colour call; it says a clearing only when the app computed one (src/core/stormWords.ts stormTiles). */
+      if (storm !== null) return { label: 'Sky', value: storm.sky === null ? null : { text: storm.sky }, line: [{ text: storm.sky === null ? 'storm · no color call' : 'storm' }], pic: null }
       const p = shown.sky
       if (p === null) return { label: 'Sky', value: null, line: null, pic: null, skeleton: true }
       const c = sky

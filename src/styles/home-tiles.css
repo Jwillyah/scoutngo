@@ -76,6 +76,13 @@
   font-size: var(--text-md);
   font-weight: 700;
 }
+/* Batch SIMPLE-4, Section 4.1: the storm's measured water level and peak gust, under the warning. */
+.homep__facts {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 .homep__body {
   display: flex;
   flex: 1;
