@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { FacilityCell } from './faaGrid.ts'
 import {
+  FURTHER_COORDINATION_LEAD_HOURS,
   ROUTE_LABEL,
   ROUTE_TIMING,
+  earliestStart,
   laancPath,
   laancWhy,
   surfaceClasses,
@@ -42,12 +44,28 @@ describe('the three branches that were asked for', () => {
     expect(path).toMatchObject({ ceilingFeet: 100, altitudeFeet: 200 })
   })
 
-  it('a zero ceiling is the manual route whatever the altitude', () => {
+  it('a zero ceiling with no further-coordination route is the manual route whatever the altitude', () => {
     for (const altitude of [10, 100, 400]) {
-      const path = laancPath(cell({ ceilingFeet: 0 }), altitude)
+      const path = laancPath(cell({ ceilingFeet: 0, routes: ['107-AA'] }), altitude)
       expect(path.route, `at ${altitude}ft`).toBe('manual')
       expect(path.route === 'manual' && path.reason).toBe('ceiling-zero')
     }
+  })
+
+  /* Batch SIMPLE-5, Section 3: the Coach House in Norfolk, Norfolk NAS's 0 ft grid, 107-FC listed: Aloft offers Further Coordination. */
+  it('a zero ceiling where the facility lists 107-FC is further coordination, never auto-approval', () => {
+    for (const altitude of [10, 100, 400]) {
+      const path = laancPath(cell({ ceilingFeet: 0, routes: ['107-AA', '107-FC', '44809-AA'] }), altitude)
+      expect(path.route, `at ${altitude}ft`).toBe('further-coordination')
+    }
+  })
+
+  it('the earliest start: now for auto-approval, now + 72 h for further coordination, none for manual', () => {
+    const now = new Date('2026-12-05T14:00:00Z')
+    expect(earliestStart('auto-approval', now)?.toISOString()).toBe('2026-12-05T14:00:00.000Z')
+    expect(earliestStart('further-coordination', now)?.toISOString()).toBe('2026-12-08T14:00:00.000Z')
+    expect(earliestStart('manual', now)).toBeNull()
+    expect(FURTHER_COORDINATION_LEAD_HOURS).toBe(72)
   })
 
   it('outside coverage is the manual route and carries no ceiling', () => {
@@ -138,6 +156,7 @@ describe('the wording', () => {
 
   it('names the timing of every route without guaranteeing it', () => {
     expect(ROUTE_TIMING['auto-approval']).toContain('minutes')
+    expect(ROUTE_TIMING['further-coordination']).toContain('72 hours')
     expect(ROUTE_TIMING['further-coordination']).toContain('90 days')
     expect(ROUTE_TIMING.manual).toContain('DroneZone')
     expect(ROUTE_LABEL['auto-approval']).toBe('LAANC auto-approval')

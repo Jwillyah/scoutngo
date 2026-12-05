@@ -36,7 +36,7 @@ const drone = (tab: string, extra: Partial<Parameters<typeof TapInPage>[0]> = {}
       tab={tab}
       maxRows={8}
       {...(tab === 'preflight' ? { hero: preflightHeadline(PF), rows: preflightTapRows(PF, () => {}) } : {})}
-      actions={tab === 'preflight' ? [{ label: 'Get LAANC', onClick: () => {}, href: 'https://www.faa.gov/uas/getting_started/laanc', primary: true }, { label: 'Plan a shoot', onClick: () => {} }] : []}
+      actions={tab === 'preflight' ? [{ label: 'Request in an FAA app', onClick: () => {}, href: 'https://www.faa.gov/uas/getting_started/laanc', primary: true }, { label: 'Plan a shoot', onClick: () => {} }] : []}
       {...extra}
     />,
   )
@@ -57,9 +57,9 @@ describe('Drone Preflight on the skeleton', () => {
     expect((h.match(/tipage__row tipage__row--tap/g) ?? []).length).toBe(2)
     expect(h).toMatch(/<button[^>]*tipage__row--tap[^>]*>.*?Airspace.*?›/)
   })
-  it('"Get LAANC ›" is the FAA link in a new tab, "Plan a shoot ›" a button', () => {
+  it('"Request in an FAA app ›" is the FAA link in a new tab, "Plan a shoot ›" a button', () => {
     const h = drone('preflight')
-    expect(h).toMatch(/<a class="tipage__btn tipage__btn--primary" href="https:\/\/www\.faa\.gov\/uas\/getting_started\/laanc" target="_blank" rel="noopener noreferrer">Get LAANC ›/)
+    expect(h).toMatch(/<a class="tipage__btn tipage__btn--primary" href="https:\/\/www\.faa\.gov\/uas\/getting_started\/laanc" target="_blank" rel="noopener noreferrer">Request in an FAA app ›/)
     expect(h).toMatch(/<button type="button" class="tipage__btn">Plan a shoot ›/)
   })
   it('the foot says "Not official FAA · check LAANC"; the Airspace tab has none, and no hero, rows or buttons', () => {

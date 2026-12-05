@@ -53,7 +53,7 @@ describe('By height: a short headline (6.3)', () => {
 })
 
 describe('Airspace: the sheet in two lines (6.4)', () => {
-  const read: AirspaceRead = { cls: 'C', ceilingFt: 100, icao: 'KORF', facility: 'Norfolk Intl', controlled: true, laanc: true, headline: 'Class C · max 100 ft here', row: { big: 'Class C · 100 ft', small: 'KORF' } }
+  const read: AirspaceRead = { cls: 'C', ceilingFt: 100, icao: 'KORF', facility: 'Norfolk Intl', controlled: true, laanc: true, path: { route: 'auto-approval', cell: { ceilingFeet: 100, classes: ['C'], icao: 'KORF', facility: 'Norfolk Intl', routes: ['107-AA', '107-FC'] }, ceilingFeet: 100, altitudeFeet: 100 }, headline: 'Class C · max 100 ft here', row: { big: 'Class C · 100 ft', small: 'KORF' } }
   it('"Norfolk Intl grid · LAANC needed · 0 TFRs here · Remote ID needed"', () => {
     expect(sheetSummary(read, 0, false)).toBe('Norfolk Intl grid · LAANC needed · 0 TFRs here · Remote ID needed')
     expect(sheetSummary(read, 1, true)).toBe('Norfolk Intl grid · LAANC needed · 1 TFR here · In a FRIA')

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { useCoastCams } from './coastCamsLazy.ts'
 import { SURF_SPOTS } from '../data/surfSpots.ts'
@@ -92,6 +93,13 @@ export function beachFor(venue: LatLon | null, picked: Beach | null, name: strin
   if (venue === null) return null
   const named = namedBeach(venue, name)
   if (named !== null) return named
+  /*
+   * Batch SIMPLE-5, addendum B1: the beaches are the US surf cams' list. From
+   * Lisbon "the nearest" was Scarborough, Maine, 3,127 mi away, and the Surf
+   * tile read Maine's sea. Outside the US there is no beach from the list:
+   * the surf is read at the spot itself (Open-Meteo's marine, worldwide).
+   */
+  if (!isUsOnlySourceAvailableAt('cams', venue.lat, venue.lon)) return null
   /* Until the cams' list has loaded, nothing is said rather than a guess (a moment after the first paint). */
   if (cams === null) return null
   const near = nearestBeach(venue, cams)

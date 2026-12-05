@@ -39,6 +39,13 @@ export interface AirspaceShape {
   /** Top of the airspace, in the unit the chart states. */
   upper: number | null
   upperUom: string
+  /**
+   * Floor value and datum as the FAA gives them (Batch SIMPLE-5, Section 3).
+   * 0 and 'SFC' is the surface; 1200 and 'MSL' is a shelf that begins 1,200
+   * ft up. Absent only on a shape made by hand in a test.
+   */
+  lower?: number | null
+  lowerCode?: string
   /** Rings as flat [lon, lat, lon, lat, ...] in degrees. */
   rings: number[][]
   /** minLon, minLat, maxLon, maxLat in degrees. */
@@ -52,6 +59,8 @@ export interface EncodedAirspace {
   name: string
   upper: number | null
   upperUom: string
+  lower?: number | null
+  lowerCode?: string
   bbox: number[]
   rings: string[]
 }
@@ -82,6 +91,7 @@ export function decodeShape(encoded: EncodedAirspace, precision: number): Airspa
     name: encoded.name,
     upper: encoded.upper,
     upperUom: encoded.upperUom,
+    ...(encoded.lower === undefined ? {} : { lower: encoded.lower, lowerCode: encoded.lowerCode ?? '' }),
     rings,
     bbox: [minLon / precision, minLat / precision, maxLon / precision, maxLat / precision],
   }
@@ -116,6 +126,22 @@ function inRing(ring: number[], lon: number, lat: number): boolean {
 }
 
 /**
+ * WHETHER THE SHAPE REACHES THE GROUND (Batch SIMPLE-5, Section 3).
+ *
+ * The extract holds every Class B, C and D shape, shelves included, because
+ * the map draws them. 107.41 attaches to the ones at the surface, and the
+ * test is the same both-halves test the bake applies to Class E: floor 0 AND
+ * datum SFC. Before this, the shelves of Norfolk Intl's Class C (floors 1,200
+ * and 2,000 ft MSL) were read as surface airspace over the Coach House in
+ * Norfolk, and the tile said Class C where the surface class is Norfolk
+ * NAS's Class D.
+ */
+export function atSurface(shape: Pick<AirspaceShape, 'lower' | 'lowerCode'>): boolean {
+  if (shape.lower === undefined) return true
+  return shape.lower === 0 && shape.lowerCode === 'SFC'
+}
+
+/**
  * Every surface-area polygon containing the pin.
  *
  * A LIST, NOT A SINGLE ANSWER, because a pin can sit in more than one at once:
@@ -129,6 +155,7 @@ export function airspaceAt(
   if (!Number.isFinite(at.lat) || !Number.isFinite(at.lon)) return []
   const hits: AirspaceShape[] = []
   for (const shape of shapes) {
+    if (!atSurface(shape)) continue
     /* The bbox rejects almost everything for almost nothing. */
     const [minLon, minLat, maxLon, maxLat] = shape.bbox
     if (at.lon < minLon || at.lon > maxLon || at.lat < minLat || at.lat > maxLat) continue

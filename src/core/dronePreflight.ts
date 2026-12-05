@@ -15,10 +15,12 @@
  */
 import type { AirspaceRead } from './droneAirRead.ts'
 import { coldMinutes, coldTrim, limitRole } from './droneNow.ts'
+import { earliestStart, ROUTE_LABEL } from './laanc.ts'
 import { tfrLine, type TfrRead } from './tfrLine.ts'
+import { OUTSIDE_US_SHORT } from './usOnly.ts'
 
 export type PreflightTone = 'green' | 'amber'
-export type PreflightKey = 'airspace' | 'wind' | 'gusts' | 'battery' | 'sunset' | 'tfr' | 'remoteid' | 'kp'
+export type PreflightKey = 'airspace' | 'laanc' | 'special' | 'wind' | 'gusts' | 'battery' | 'sunset' | 'tfr' | 'remoteid' | 'kp'
 
 export interface PreflightRow {
   key: PreflightKey
@@ -65,6 +67,10 @@ export interface PreflightInput {
   timeZone: string
   /** In a FAA-Recognized Identification Area, or 'unknown' before that layer arrives. */
   fria: boolean | 'unknown'
+  /** Batch SIMPLE-5, addendum B1: the point is outside the US, where no FAA layer answers (src/core/usOnly.ts). */
+  outsideUs?: boolean
+  /** A day and a clock in the venue's zone ("Dec 8, 2:00 PM": src/core/timezone.ts formatDayTime, built on formatClock). */
+  dayClock?: (d: Date) => string
   /** The K index, or null when this phone has none. */
   kp: number | null
   kpWord: (kp: number) => string
@@ -75,13 +81,36 @@ const row = (key: PreflightKey, label: string, tone: PreflightTone, line: string
 export function preflightRows(i: PreflightInput): PreflightRow[] {
   const out: PreflightRow[] = []
 
-  /* Airspace: class, ceiling, and whether LAANC is the way. Only a read point with nothing marked is green. */
-  if (i.air === null) out.push(row('airspace', 'Airspace', 'amber', i.airFailed === true ? AIR_FAILED : 'Still reading the FAA data in the app'))
-  else if (i.air.controlled) {
-    const ceiling = i.air.ceilingFt === null ? 'no grid ceiling here' : `ceiling ${i.air.ceilingFt} ft`
-    out.push(row('airspace', 'Airspace', 'amber', `${i.air.cls === null ? 'Controlled' : `Class ${i.air.cls}`} · ${ceiling} · ${i.air.laanc ? 'LAANC needed' : 'FAA authorization needed'}`))
-  } else if (i.marked === null || i.marked > 0) out.push(row('airspace', 'Airspace', 'amber', i.marked === null ? (i.airFailed === true ? AIR_FAILED : 'Still reading the FAA data in the app') : 'A restricted area, park or wildlife refuge is over this point'))
-  else out.push(row('airspace', 'Airspace', 'green', i.air.ceilingFt === null ? 'No class airspace in the app’s data here' : `No class airspace in the app’s data · grid ${i.air.ceilingFt} ft`))
+  /*
+   * THE FAA'S LAYERS, ONE ROW EACH (Batch SIMPLE-5, Section 3): the class and
+   * the grid ceiling, the LAANC route with the earliest a flight on it could
+   * start, special use (restricted, prohibited, parks, refuges); TFRs below.
+   * Only a read point with nothing on it is green.
+   */
+  const reading = i.airFailed === true ? AIR_FAILED : 'Still reading the FAA data in the app'
+  if (i.outsideUs === true) {
+    const us = `Airspace: ${OUTSIDE_US_SHORT['faa-airspace']} · check your local aviation authority`
+    out.push(row('airspace', 'Airspace', 'amber', us))
+  } else if (i.air === null) {
+    out.push(row('airspace', 'Airspace', 'amber', reading))
+    out.push(row('laanc', 'LAANC', 'amber', reading))
+  } else {
+    const grid = i.air.ceilingFt === null ? 'no grid square here' : `${i.air.ceilingFt} ft grid${i.air.icao === null ? '' : ` · ${i.air.icao}`}`
+    if (i.air.controlled) out.push(row('airspace', 'Airspace', 'amber', `${i.air.cls === null ? 'Controlled' : `Class ${i.air.cls}`} · ${grid}`))
+    else out.push(row('airspace', 'Airspace', 'green', i.air.ceilingFt === null ? 'No class airspace in the app’s data here' : `No class airspace in the app’s data · ${grid}`))
+    if (i.air.controlled) {
+      const p = i.air.path
+      const at = earliestStart(p.route, i.now)
+      const when = at === null ? null : p.route === 'auto-approval' ? 'earliest now' : `earliest ${i.dayClock === undefined ? i.clock(at) : i.dayClock(at)}`
+      const auto = i.air.laanc && p.route === 'auto-approval' ? `Auto approval up to ${i.air.ceilingFt ?? 0} ft` : 'No auto approval'
+      out.push(row('laanc', 'LAANC', 'amber', [auto, p.route === 'auto-approval' ? null : ROUTE_LABEL[p.route], when].filter((x) => x !== null).join(' · ')))
+    } else out.push(row('laanc', 'LAANC', 'green', 'Not needed outside class airspace in the app’s data'))
+  }
+  if (i.outsideUs !== true) {
+    if (i.marked === null) out.push(row('special', 'Special use', 'amber', reading))
+    else if (i.marked > 0) out.push(row('special', 'Special use', 'amber', 'A restricted area, park or wildlife refuge is over this point'))
+    else out.push(row('special', 'Special use', 'green', 'None in the app’s data here'))
+  }
 
   /* Wind at 400 ft against the pilot's limit: the home's own line (limitRole). */
   const lim = i.limitMps
@@ -109,11 +138,13 @@ export function preflightRows(i: PreflightInput): PreflightRow[] {
     else out.push(row('sunset', 'Sunset', left < SUNSET_SOON_MIN ? 'amber' : 'green', `Sunset ${i.clock(i.sunset)} · ${left < 90 ? `${left} min away` : `${Math.floor(left / 60)} h ${left % 60} min away`}${dusk}`))
   }
 
-  /* TFRs: the one line (tfrLine.ts). Green only for a fetch that answered with none within the radius. */
-  out.push(row('tfr', 'TFRs', i.tfr.kind === 'ok' && i.tfr.within === 0 && i.tfr.inside === 0 ? 'green' : 'amber', tfrLine(i.tfr, i.timeZone, i.now)))
+  /* TFRs: the one line (tfrLine.ts). Green only for a fetch that answered with none within the radius. Outside the US there is no FAA TFR feed to read. */
+  if (i.outsideUs !== true) out.push(row('tfr', 'TFRs', i.tfr.kind === 'ok' && i.tfr.within === 0 && i.tfr.inside === 0 ? 'green' : 'amber', tfrLine(i.tfr, i.timeZone, i.now)))
 
-  /* Remote ID: broadcast is required unless the pilot flies inside a FRIA. Never green on an unknown. */
-  if (i.fria === true) out.push(row('remoteid', 'Remote ID', 'green', 'In a FRIA · no broadcast needed'))
+  /* Remote ID: broadcast is required unless the pilot flies inside a FRIA. Never green on an unknown. A US rule: not said outside it. */
+  if (i.outsideUs === true) {
+    /* nothing: 14 CFR 89 is the FAA's */
+  } else if (i.fria === true) out.push(row('remoteid', 'Remote ID', 'green', 'In a FRIA · no broadcast needed'))
   else if (i.fria === false) out.push(row('remoteid', 'Remote ID', 'amber', 'Broadcast needed here'))
   else out.push(row('remoteid', 'Remote ID', 'amber', 'Broadcast needed unless you fly inside a FRIA'))
 

@@ -9,6 +9,7 @@ import {
 } from '../core/tide.ts'
 import { fetchPredictions, fetchStations, type TidePredictions } from './noaa.ts'
 import { coastFacing } from './coast.ts'
+import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 
 /**
  * Tide for the venue, or a plain statement of why there is none.
@@ -86,8 +87,18 @@ export function clearTides(): void {
   tideVersion += 1
 }
 
+/**
+ * Batch SIMPLE-5, addendum B1: NOAA's stations are the US's. Outside it the
+ * answer is this, at once, in words ("Tide: no station data here"), and NOAA
+ * is not asked: never a wait, never the nearest US station an ocean away.
+ */
+export function tideOutsideUs(lat: number, lon: number): TideInfo | null {
+  return isUsOnlySourceAvailableAt('noaa-tide', lat, lon) ? null : { status: 'unavailable', reason: OUTSIDE_US_WORDS['noaa-tide'] }
+}
+
 function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
   if (tides.has(key)) return
+  if (tideOutsideUs(lat, lon) !== null) return
   const setInfo = (info: TideInfo) => putTide(key, info)
   setInfo({ status: 'loading' })
   /* Asked again after a failure (src/lib/retrying.ts): true is finished, false is try again. */
@@ -181,8 +192,8 @@ export function useTide(venue: LatLon | null, shootAt: Date | null): TideInfo {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  if (key === null) return { status: 'idle' }
-  return tides.get(key) ?? { status: 'loading' }
+  if (key === null || lat === null || lon === null) return { status: 'idle' }
+  return tideOutsideUs(lat, lon) ?? tides.get(key) ?? { status: 'loading' }
 }
 
 /** How far a station may be and still be shown at all. Re-exported for the UI. */

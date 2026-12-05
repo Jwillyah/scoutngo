@@ -74,7 +74,7 @@ export interface TapInPageProps {
   maxRows?: number
   /** "More details ›": opens the page's existing detail screen. */
   onMore?: () => void
-  /** `href`: an outside link (Drone's "Get LAANC ›"), opened in a new tab; `onClick` is then not used. */
+  /** `href`: an outside link (Drone's "Request in an FAA app ›"), opened in a new tab; `onClick` is then not used. */
   actions?: readonly { label: string; onClick: () => void; primary?: boolean; href?: string }[]
   /** Under the actions (Drone: the Labs-only "Plan the flight" row). */
   after?: ReactNode

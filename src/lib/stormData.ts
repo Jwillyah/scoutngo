@@ -23,6 +23,7 @@
  * that 15 minutes. So a strike is said as its 15-minute frame, never a
  * minute ("3 min ago" is more than the map knows).
  */
+import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { useEffect, useState } from 'react'
 import { useRefreshGeneration } from './freshness.ts'
 import { decodePng } from './png.ts'
@@ -246,6 +247,8 @@ export function parseAlerts(payload: unknown): Alert[] {
 }
 
 export async function fetchAlerts(venue: LatLon, fetchImpl: typeof fetch = fetch): Promise<Alert[] | null> {
+  /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
+  if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return []
   try {
     const r = await fetchImpl(`${ALERTS_URL}?point=${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (!r.ok) return null
@@ -316,7 +319,7 @@ export function useNowcast(venue: LatLon | null, on: boolean): Nowcast | null {
     const at = { lat, lon }
     const ask = async () => {
       const now = new Date()
-      const [radar, strikes, alerts, hrrr, warnings] = await Promise.all([fetchRadar(at).catch(() => null), fetchStrikes(at, now).catch(() => null), fetchAlerts(at), fetchHrrr(at, now), fetchWarnings()])
+      const [radar, strikes, alerts, hrrr, warnings] = await Promise.all([fetchRadar(at).catch(() => null), fetchStrikes(at, now).catch(() => null), fetchAlerts(at), fetchHrrr(at, now), isUsOnlySourceAvailableAt('nws', at.lat, at.lon) ? fetchWarnings() : Promise.resolve([])])
       if (live) setGot({ radar, hrrr, strikes, alerts, warnings, at: now })
     }
     void ask()

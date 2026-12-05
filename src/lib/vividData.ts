@@ -10,6 +10,7 @@
  *   api.weather.gov           the venue to 2 decimals (its forecast office),
  *                             then that office's latest discussion
  */
+import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { destinationPoint, type LatLon } from '../core/geo.ts'
 import { pathPoints, roundCoord } from '../core/skyFire.ts'
 import type { RunPath } from '../core/vivid.ts'
@@ -114,6 +115,8 @@ export interface Afd {
 
 /** The venue's forecast office's latest Area Forecast Discussion. Null when weather.gov does not answer. */
 export async function fetchAfd(at: LatLon, fetchImpl: typeof fetch = fetch): Promise<Afd | null> {
+  /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
+  if (!isUsOnlySourceAvailableAt('nws', at.lat, at.lon)) return null
   const headers = { accept: 'application/geo+json' }
   try {
     const p = await fetchImpl(`${NWS}/points/${r2(at.lat)},${r2(at.lon)}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })

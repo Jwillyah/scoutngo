@@ -98,6 +98,8 @@ export const AUDITS = [
   /* Batch SIMPLE-4, Section 0: a failure in 3D or Fly (a kill in Fly, a lost context) stays failed, across reloads, until the user taps Try again. */
   { name: '3d guard', script: 'audit-3d-guard.mjs', summary: /3D GUARD PROBLEMS/ },
   { name: 'airspace', script: 'audit-airspace.mjs', summary: /AIRSPACE PROBLEMS/ },
+  /* Batch SIMPLE-5, addendum B1: Lisbon, Bali and Sydney, home and every tile's page: a value or a plain fallback, zero errors, no US-only source asked. */
+  { name: 'abroad', script: 'audit-abroad.mjs', summary: /ABROAD PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   { name: 'call sheet', script: 'audit-callsheet.mjs', summary: /CALL SHEET PROBLEMS/ },
   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },
   { name: 'service worker', script: 'audit-sw-update.mjs', summary: /SERVICE WORKER PROBLEMS/, alone: true, timing: true },

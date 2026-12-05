@@ -32,6 +32,9 @@ import { shareSkyWordNow } from '../lib/skyWordNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
 import { useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
+import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
+import { airspaceBlocker } from '../core/droneAirRead.ts'
+import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
@@ -276,10 +279,19 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const high = aloft?.mps ?? null
   const dTag = drone === null || high === null ? null : droneTag(high, drone.maxWindMps)
   const dSpeed = high === null ? null : `${Math.round(windIn(high, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`
+  /* Batch SIMPLE-5, Section 3: a blocker in the FAA data at the spot leads the tile ("Needs FAA approval · 0 ft zone"); the read is the Drone page's own. */
+  const air = useAirspaceRead(venue)
+  const blocker = airspaceBlocker(air === 'outside-us' ? null : air)
   const dronePart: DronePart = {
-    value: dTag !== null ? { text: dTag } : dSpeed === null ? null : { text: dSpeed },
+    /* "Needs FAA approval" wrapped to two lines at 390 px (ux-rules 4): the tile says "FAA approval" and "needed · 0 ft zone". */
+    value: blocker !== null ? { text: 'FAA approval' } : dTag !== null ? { text: dTag } : dSpeed === null ? null : { text: dSpeed },
     tag: null,
-    line: dSpeed === null ? null : [{ text: `${dSpeed} at 400 ft${drone?.maxWindMps == null ? '' : ` · limit ${Math.round(windIn(drone.maxWindMps, units.wind) ?? 0)}`}` }],
+    line:
+      blocker !== null
+        ? [{ text: `needed · ${blocker.why}` }]
+        : dSpeed === null
+          ? null
+          : [{ text: `${dSpeed} at 400 ft${drone?.maxWindMps == null ? '' : ` · limit ${Math.round(windIn(drone.maxWindMps, units.wind) ?? 0)}`}` }],
     bars: wx === null ? [] : Array.from({ length: 12 }, (_, k) => {
       const t = k === 0 ? now : new Date(Math.floor(now.getTime() / HOUR) * HOUR + k * HOUR)
       const m = k === 0 ? high : (droneWindAt(wx, t, obs, now)?.mps ?? null)
@@ -497,6 +509,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       }
     }
     if (k === 'tide') {
+      /* Batch SIMPLE-5, addendum B1: NOAA's tide stations are the US's; outside it the tile says so, never a skeleton or a lone dash. */
+      if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon)) return { label: 'Tide', value: { text: 'None here' }, line: [{ text: OUTSIDE_US_SHORT['noaa-tide'] }], pic: null }
       const p = shown.tide
       if (p === null) return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
       const turns = p.data.turns.map((x) => ({ at: new Date(x.at), feet: x.feet, kind: x.kind }))

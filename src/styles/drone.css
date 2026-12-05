@@ -885,3 +885,11 @@
 .drpage .drp__labsrow {
   flex: none;
 }
+
+/* Batch SIMPLE-5, addendum B1: the Airspace tab outside the US, one plain line. */
+.drp__abroad {
+  margin: 0;
+  padding: 1rem;
+  font-size: var(--text-base, 1rem);
+  color: var(--glass-ink-2);
+}

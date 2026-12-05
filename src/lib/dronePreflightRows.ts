@@ -14,10 +14,10 @@ import type { TapInRow } from '../components/TapInPage.tsx'
 export type PreflightTarget = 'airspace' | 'wind'
 
 /** The rows that open a tab when tapped. */
-export const PREFLIGHT_OPENS: Partial<Record<PreflightKey, PreflightTarget>> = { airspace: 'airspace', wind: 'wind' }
+export const PREFLIGHT_OPENS: Partial<Record<PreflightKey, PreflightTarget>> = { airspace: 'airspace', laanc: 'airspace', special: 'airspace', wind: 'wind' }
 
 /** The labels the board shows (the core's "Wind at 400 ft" is longer than the row holds). */
-const LABEL: Record<PreflightKey, string> = { airspace: 'Airspace', wind: 'Wind 400 ft', gusts: 'Gusts', battery: 'Battery', sunset: 'Sunset', tfr: 'TFRs', remoteid: 'Remote ID', kp: 'Kp' }
+const LABEL: Record<PreflightKey, string> = { airspace: 'Airspace', laanc: 'LAANC', special: 'Special use', wind: 'Wind 400 ft', gusts: 'Gusts', battery: 'Battery', sunset: 'Sunset', tfr: 'TFRs', remoteid: 'Remote ID', kp: 'Kp' }
 
 export const preflightToCheck = (rows: readonly PreflightRow[]): number => rows.filter((r) => r.tone === 'amber').length
 

@@ -270,7 +270,16 @@ async function bakeAirspace() {
   process.stderr.write('Class Airspace\n')
 
   const shapes = []
-  const fields = ['CLASS', 'LOCAL_TYPE', 'NAME', 'UPPER_VAL', 'UPPER_UOM'].join(',')
+  /*
+   * THE FLOOR IS CARRIED (Batch SIMPLE-5, Section 3). The WHERE above keeps
+   * every B, C and D shape, and 679 of them are shelves that begin 1,200 or
+   * 2,000 ft up (LOWER_CODE MSL): Norfolk Intl's Class C over the Coach House
+   * in Norfolk, whose surface airspace is Norfolk NAS's Class D. Without the
+   * floor the lookup could not tell the shelf from the surface area and
+   * reported Class C there. The shapes stay (the map draws the shelves); the
+   * lookup asks for the surface ones (src/core/airspaceLookup.ts atSurface).
+   */
+  const fields = ['CLASS', 'LOCAL_TYPE', 'NAME', 'UPPER_VAL', 'UPPER_UOM', 'LOWER_VAL', 'LOWER_CODE'].join(',')
 
   for await (const batch of allRows(
     AIRSPACE,
@@ -308,6 +317,8 @@ async function bakeAirspace() {
         name: a.NAME ?? '',
         upper: Number.isFinite(a.UPPER_VAL) ? a.UPPER_VAL : null,
         upperUom: a.UPPER_UOM ?? '',
+        lower: Number.isFinite(a.LOWER_VAL) ? a.LOWER_VAL : null,
+        lowerCode: a.LOWER_CODE ?? '',
         bbox: [
           Math.min(...lons),
           Math.min(...lats),
@@ -388,6 +399,9 @@ export interface BakedAirspace {
   name: string
   upper: number | null
   upperUom: string
+  /** Floor value and datum as the FAA gives them: 0 and SFC is the surface; 1200 and MSL a shelf. */
+  lower: number | null
+  lowerCode: string
   bbox: number[]
   rings: string[]
 }

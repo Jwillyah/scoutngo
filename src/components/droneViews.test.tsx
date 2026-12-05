@@ -214,7 +214,8 @@ describe('the Wind tab and Preflight (Batch SIMPLE-1, Section 1)', () => {
       now: new Date('2026-11-18T14:00:00Z'), sunset: null, dusk: null, clock: () => '', tfr: { kind: 'failed' }, timeZone: 'America/New_York', fria: 'unknown', kp: null, kpWord: () => '',
     })
     const html = renderToStaticMarkup(<DronePreflightView rows={rows} />)
-    expect((html.match(/<li /g) ?? []).length).toBe(8)
+    /* Batch SIMPLE-5, Section 3: ten rows, each FAA layer its own (Airspace, LAANC, Special use, TFRs). */
+    expect((html.match(/<li /g) ?? []).length).toBe(10)
     expect(html).toContain('data-tone="amber"')
     expect(html).not.toContain('data-tone="green"')
     expect(text(html)).toContain('TFRs: couldn’t reach the FAA')

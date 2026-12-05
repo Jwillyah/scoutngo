@@ -10,6 +10,7 @@
  *                    wind-probability text by the NHC's own URL
  * Which storm is within 1000 km is worked out on the phone.
  */
+import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { livePeriod, type MarinePeriodIn } from '../core/marinePeriod.ts'
 import { useEffect, useState } from 'react'
 import { destinationPoint, distanceMeters, type LatLon } from '../core/geo.ts'
@@ -59,6 +60,8 @@ export function coastFor(beach: LatLon, now = Date.now()): Promise<Coast> {
 }
 
 export async function fetchCoast(beach: LatLon, fetchImpl: typeof fetch = fetch, timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<Coast> {
+  /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
+  if (!isUsOnlySourceAvailableAt('nws', beach.lat, beach.lon)) return { rip: null, surf: null, ripWhy: 'the NWS covers the US only', marine: null }
   const at = `${r2(beach.lat)},${r2(beach.lon)}`
   const mar = await nws<Zones>(`/zones?type=marine&point=${at}`, fetchImpl)
   let zone: string | null = null
@@ -156,6 +159,8 @@ export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, 
   const key = `${r2(beach.lat)},${r2(beach.lon)}`
   const k = keptAlerts.get(key)
   if (k !== undefined && now - k.at < 30 * 60_000) return k.list
+  /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
+  if (!isUsOnlySourceAvailableAt('nws', beach.lat, beach.lon)) return Promise.resolve([])
   const list = (async () => {
     const mar = await nws<Zones>(`/zones?type=marine&point=${key}`, fetchImpl)
     if (mar === null) return null

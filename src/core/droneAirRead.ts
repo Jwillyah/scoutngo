@@ -18,6 +18,7 @@
 import type { AirspaceAtPoint } from './airspaceCard.ts'
 import type { FacilityCell } from './faaGrid.ts'
 import { markerHeadline } from './faaLive.ts'
+import { laancPath, type LaancPath } from './laanc.ts'
 
 /** The FAA's page of approved LAANC apps: the app never issues LAANC (Batch SIMPLE-1: the Drone page's Preflight button reads it too). */
 export const LAANC_URL = 'https://www.faa.gov/uas/getting_started/laanc'
@@ -34,6 +35,8 @@ export interface AirspaceRead {
   controlled: boolean
   /** The grid square's facility lists Part 107 LAANC auto-approval (107-AA). */
   laanc: boolean
+  /** The LAANC route at the page's height (src/core/laanc.ts), from the same grid square. */
+  path: LaancPath
   /** The sheet's headline: "Class C · max 100 ft here". */
   headline: string
   /** The Now tab's row: "Class C · 100 ft" and "KORF". */
@@ -52,9 +55,31 @@ export function airspaceRead(here: AirspaceAtPoint, cell: FacilityCell | null): 
     facility: cell?.facility ?? null,
     controlled: classes.length > 0,
     laanc: cell?.routes.includes('107-AA') ?? false,
+    path: laancPath(cell, here.droneFeet),
     headline: markerHeadline(classes, ceilingFt),
     row: { big, small: cell?.icao ?? null },
   }
+}
+
+/**
+ * WHAT STANDS IN THE WAY OF FLYING HERE, IF ANYTHING THE FAA DATA SAYS DOES
+ * (Batch SIMPLE-5, Section 3). The Drone tile leads with it when there is
+ * one: "Needs FAA approval · 0 ft zone". Under class airspace at the surface,
+ * a 0 ft grid, no grid square at all, or a facility with no auto-approval
+ * route each means a request cannot be granted in minutes. Null when none of
+ * them holds; null is not a statement that nothing applies (the Preflight
+ * says what was read), and no word here says safe, clear or legal.
+ */
+export interface AirspaceBlocker {
+  value: 'Needs FAA approval'
+  why: '0 ft zone' | 'no grid here' | 'no auto approval'
+}
+export function airspaceBlocker(read: AirspaceRead | null): AirspaceBlocker | null {
+  if (read === null || !read.controlled) return null
+  if (read.ceilingFt === 0) return { value: 'Needs FAA approval', why: '0 ft zone' }
+  if (read.ceilingFt === null) return { value: 'Needs FAA approval', why: 'no grid here' }
+  if (!read.laanc) return { value: 'Needs FAA approval', why: 'no auto approval' }
+  return null
 }
 
 /**

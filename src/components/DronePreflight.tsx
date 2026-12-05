@@ -4,7 +4,7 @@ import type { PreflightRow } from '../core/dronePreflight.ts'
  * THE DRONE PAGE'S PREFLIGHT TAB (Batch SIMPLE-1, Section 1). Renders only: a
  * checklist, one row per fact, each green or amber with one line. The colours
  * and the words are src/core/dronePreflight.ts's. The buttons are the page
- * foot's ("Get LAANC ›", "Plan a shoot ›"), not this tab's.
+ * foot's ("Request in an FAA app ›", "Plan a shoot ›"), not this tab's.
  *
  * Green and amber are the roles in src/styles/tokens.css (--good, --caution);
  * the word "green" or "amber" is also on the row for a screen reader, so the

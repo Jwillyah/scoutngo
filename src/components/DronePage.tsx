@@ -26,6 +26,7 @@ import { shortPlace } from '../core/spotName.ts'
 import { formatClock, formatDayTime, formatShortClock, formatShortHour, formatSpan } from '../core/timezone.ts'
 import { coordinateLabel } from '../core/venueName.ts'
 import { airspaceAtPoint } from '../lib/airspaceAtPoint.ts'
+import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 import { forgetFlight, keepFlight, readKeptFlight, type KeptFlight } from '../lib/flightLogStore.ts'
 import { describe, recordError, stackOf } from '../lib/errorLog.ts'
 import { faaLayer, type LayerAnswer } from '../lib/faaLiveData.ts'
@@ -61,7 +62,7 @@ import { preflightHeadline, preflightTapRows } from '../lib/dronePreflightRows.t
  *              height by the hour with the calm window as its headline
  *   Airspace   the FAA's layers on a map and what is over the marker
  *   Preflight  a checklist, each row green or amber with one line (src/core/
- *              dronePreflight.ts); "Get LAANC ›" and "Plan a shoot ›"
+ *              dronePreflight.ts); "Request in an FAA app ›" and "Plan a shoot ›"
  *   Plan       behind src/config/flags.ts DRONE_PLAN_TAB, off: turn back by,
  *              sun at 400 ft, sun in the lens, lens and ice, your last flight
  *
@@ -229,6 +230,8 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
     setAirAsks((n) => n + 1)
   }
   const read = here === null ? null : airspaceRead(here, facilityCellAt(venue.lat, venue.lon))
+  /* Batch SIMPLE-5, addendum B1: the FAA's layers cover the US only; outside it the page says so and asks the FAA for nothing. */
+  const usAir = isUsOnlySourceAvailableAt('faa-airspace', venue.lat, venue.lon)
   const ceilingFt = read?.ceilingFt ?? null
   const rated = keptFlightMinutes()
   const tempC = at('temperature_2m', now)
@@ -244,7 +247,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const gps = kpRow(kp, kpWord, kpWhen)
   /* The four rows (Batch FIX, Section 6.2): one line each; Airspace reads the page's one airspace read. */
   const rows: DroneRow[] = [
-    { key: 'airspace', label: 'Airspace', big: read === null ? (airFailed ? "Didn't load" : 'Reading…') : read.row.big, small: read?.row.small ?? null, tone: read?.controlled === true ? 'drone' : undefined, onTap: () => go('airspace') },
+    { key: 'airspace', label: 'Airspace', big: !usAir ? 'US only for now' : read === null ? (airFailed ? "Didn't load" : 'Reading…') : read.row.big, small: !usAir ? 'check your local aviation authority' : (read?.row.small ?? null), tone: read?.controlled === true ? 'drone' : undefined, onTap: () => go('airspace') },
     { key: 'battery', label: 'Battery', big: `~${coldMinutes(rated, tempC)} min`, small: tempC === null ? `${rated} min rated · no temperature` : `${temp(tempC)}${coldTrim(tempC) > 0 ? ' cold' : ''}` },
     { key: 'sky', label: 'Sky', big: sky.big, small: sky.small },
     ...(gps === null ? [] : [{ key: 'gps', label: 'GPS', big: gps.big, small: gps.small }]),
@@ -254,10 +257,10 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   /* The two country-wide FAA layers it needs are asked for when the tab is first seen (the Airspace tab asks for them on its own, and the store answers both from one request). */
   const [pfSeen, setPfSeen] = useState(startAt === 'preflight')
   const todayIsoNow = isoDay(now, timeZone)
-  const tfr = useTfrToday(venue, todayIsoNow, online, pfSeen)
+  const tfr = useTfrToday(venue, todayIsoNow, online, pfSeen && usAir)
   const [friaAns, setFriaAns] = useState<LayerAnswer<FaaArea[]> | null>(null)
   useEffect(() => {
-    if (!pfSeen) return
+    if (!pfSeen || !usAir) return
     let live = true
     void faaLayer('fria', online).then(
       (a) => live && setFriaAns(a),
@@ -266,7 +269,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
     return () => {
       live = false
     }
-  }, [pfSeen, online])
+  }, [pfSeen, online, usAir])
   const friaHere = atMarker({ tfr: null, nsufr: null, heliport: null, sua: null, fria: friaAns?.data ?? null }, venue, todayIsoNow).fria
   const pfLight = today === null ? null : lightOf(today.start)
   const preflight = preflightRows({
@@ -289,6 +292,9 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
     fria: friaHere === 'unknown' ? 'unknown' : friaHere !== null,
     kp: typeof kp === 'string' ? null : kp.kp,
     kpWord,
+    outsideUs: !usAir,
+    /* Batch SIMPLE-5, Section 3: the earliest a LAANC request made now could start, in the venue's clock (formatDayTime, built on formatClock). */
+    dayClock: (d) => formatDayTime(d, timeZone),
   })
 
   /* ------------------------------------------------------------- Now */
@@ -446,7 +452,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   )
   const airspacePage = (
     <section className="drp__page drp__page--airspace drp__airbox" aria-label="Airspace" data-drone-page="airspace" data-no-swipe>
-      <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} airFailed={airFailed} onAirRetry={airRetry} />
+      {usAir ? <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} airFailed={airFailed} onAirRetry={airRetry} /> : <p className="drp__abroad">{OUTSIDE_US_WORDS['faa-airspace']}</p>}
     </section>
   )
 
@@ -472,9 +478,9 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
         initialTab={startAt}
         tab={tab}
         onTab={(t) => pick(t as DroneTab)}
-        maxRows={8}
+        maxRows={10}
         {...(isPf ? { hero: head, rows: preflightTapRows(preflight, (t) => pick(t)) } : {})}
-        actions={isPf ? [{ label: 'Get LAANC', onClick: () => undefined, href: LAANC_URL, primary: true }, { label: 'Plan a shoot', onClick: onPlanShoot }] : []}
+        actions={isPf ? [...(usAir ? [{ label: 'Request in an FAA app', onClick: () => undefined, href: LAANC_URL, primary: true }] : []), { label: 'Plan a shoot', onClick: onPlanShoot }] : []}
         after={
           isPf && labs3D ? (
             /* Batch SIMPLE-1, Section 1 (docs/batches/simple-decisions.md): Fly's door, only while Settings › Labs is on. */
@@ -523,7 +529,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
           <DroneHeightView data={heightData} />
         </section>
         <section className="drp__page drp__page--airspace" aria-label="Airspace" data-drone-page="airspace">
-          {airSeen ? <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} airFailed={airFailed} onAirRetry={airRetry} /> : null}
+          {!usAir ? <p className="drp__abroad">{OUTSIDE_US_WORDS['faa-airspace']}</p> : airSeen ? <DroneAirspace spot={spot} marker={venue} here={here} read={read} onMarker={(at, name) => setPoint({ at, name: name === null ? null : shortPlace(name) })} timeZone={timeZone} now={now} online={online} todayIso={isoDay(now, timeZone)} windWords={mps400 === null ? null : `Wind ${speed(mps400)}${dir === null ? '' : ` from ${dir}`} at 400 ft`} gustWords={gust400 === null ? null : `Gusts ${speed(gust400)} at 400 ft`} sunsetWords={nextSunset === null ? null : clock(nextSunset)} onSaveSpot={onSaveSpot} airFailed={airFailed} onAirRetry={airRetry} /> : null}
         </section>
         <section className="drp__page drp__page--preflight" aria-label="Preflight" data-drone-page="preflight">
           <DronePreflightView rows={preflight} />
@@ -538,9 +544,11 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
       {tab === 'preflight' ? (
         <div className="drp__foot">
           <div className="drp__buttons">
-            <a className="btn btn--primary drp__btn" href={LAANC_URL} target="_blank" rel="noopener noreferrer">
-              Get LAANC ›
-            </a>
+            {usAir ? (
+              <a className="btn btn--primary drp__btn" href={LAANC_URL} target="_blank" rel="noopener noreferrer">
+                Request in an FAA app ›
+              </a>
+            ) : null}
             <button type="button" className="btn drp__btn" onClick={onPlanShoot}>
               Plan a shoot ›
             </button>

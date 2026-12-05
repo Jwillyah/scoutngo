@@ -468,7 +468,7 @@ export function DroneAirspace({ spot, marker: markerAt, onMarker, here, read, ai
         )}
         <div className="drp__sheetbtns">
           <a className="btn btn--primary drp__laanc" href={LAANC_URL} target="_blank" rel="noopener noreferrer">
-            Get LAANC ›
+            Request in an FAA app ›
           </a>
           {onSaveSpot === undefined ? null : (
             <button

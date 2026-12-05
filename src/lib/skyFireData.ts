@@ -9,6 +9,7 @@
  * app's /api/metar, only when weather.gov gives no METAR text: a station id.
  * No key, nothing stored server-side.
  */
+import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { OPPOSITE_SAMPLES } from '../core/afterglow.ts'
 import { FIRE_MODELS, oppositePoints, PATH_KM, pathPoints, roundCoord, type FireModel, type Layers, type ModelPath } from '../core/skyFire.ts'
 import { metarTime, parseMetarSky, type MetarSky } from '../core/metar.ts'
@@ -237,6 +238,8 @@ async function stationsWithin(venue: LatLon, rows: readonly StationFeature[]): P
 
 /** The nearest stations' latest skies, nearest first: weather.gov's METAR text, else /api/metar's. */
 export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch = fetch, count = 2, now: Date = new Date()): Promise<StationSky[]> {
+  /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
+  if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return []
   try {
     const point = await fetchImpl(`${NWS}/points/${roundCoord(venue.lat).toFixed(2)},${roundCoord(venue.lon).toFixed(2)}`, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (!point.ok) return []

@@ -93,8 +93,18 @@ export function laancPath(
 
   const ceilingFeet = cell.ceilingFeet
 
+  /*
+   * A ZERO GRID IS FURTHER COORDINATION WHERE THE FACILITY OFFERS IT (Batch
+   * SIMPLE-5, Section 3). Every altitude is above a 0 ft ceiling, so the
+   * auto-approval route never applies; the further-coordination route does,
+   * as above any other ceiling. This returned the manual DroneZone path for
+   * every zero cell, and at the Coach House in Norfolk (Norfolk NAS, 0 ft,
+   * 107-FC listed) Aloft offers Further Coordination at 72 hours ahead.
+   */
   if (ceilingFeet <= 0) {
-    return { route: 'manual', reason: 'ceiling-zero', cell, ceilingFeet, altitudeFeet: altitude }
+    return has(cell, ROUTE_FURTHER)
+      ? { route: 'further-coordination', cell, ceilingFeet, altitudeFeet: altitude }
+      : { route: 'manual', reason: 'ceiling-zero', cell, ceilingFeet, altitudeFeet: altitude }
   }
 
   if (altitude <= ceilingFeet) {
@@ -119,8 +129,30 @@ export function laancPath(
  */
 export const ROUTE_TIMING: Record<LaancPath['route'], string> = {
   'auto-approval': 'Usually minutes, through a LAANC supplier.',
-  'further-coordination': 'Plan for 90 days. Further Coordination is not a fast path.',
+  'further-coordination': 'At least 72 hours ahead, and up to 90 days ahead. Further Coordination is not a fast path.',
   manual: 'Manual application through FAA DroneZone. Allow well over 90 days.',
+}
+
+/**
+ * HOW FAR AHEAD A REQUEST MUST BE MADE, in hours (Batch SIMPLE-5, Section 3).
+ * LAANC Further Coordination requests are taken at least 72 hours before the
+ * flight and up to 90 days before it (the FAA's LAANC page; Aloft says
+ * "Further Coordination ≥ 72 h" at the Coach House in Norfolk).
+ */
+export const FURTHER_COORDINATION_LEAD_HOURS = 72
+export const FURTHER_COORDINATION_MAX_DAYS = 90
+
+/**
+ * THE EARLIEST A FLIGHT ON THIS ROUTE COULD START, if a request made now were
+ * approved: now for auto-approval, now plus 72 hours for further
+ * coordination. Null for the manual route: the FAA states no lead time the
+ * app could add, and a made-up one would read as a promise. Never a
+ * statement that the request will be approved.
+ */
+export function earliestStart(route: LaancPath['route'], now: Date): Date | null {
+  if (route === 'auto-approval') return new Date(now.getTime())
+  if (route === 'further-coordination') return new Date(now.getTime() + FURTHER_COORDINATION_LEAD_HOURS * 3_600_000)
+  return null
 }
 
 /** The route's name, for a heading. */

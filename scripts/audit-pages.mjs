@@ -231,12 +231,13 @@ try {
     await wait(4000)
     /*
      * Batch SIMPLE-2, Section 4 (board Drone_Preflight): the Drone page is the tap-in skeleton. Tabs Preflight · Wind · Airspace, opening on
-     * Preflight: "N to check", eight green or amber rows, "Get LAANC ›" and "Plan a shoot ›", the foot "Not official FAA · check LAANC".
+     * Preflight: "N to check", ten green or amber rows (Batch SIMPLE-5, Section 3: each FAA layer its own row), "Request in an FAA app ›"
+     * and "Plan a shoot ›", the foot "Not official FAA · check LAANC".
      * Tapping the Airspace row opens the Airspace tab, the Wind row the Wind tab. Wind (the old Now page with By height's grid below it
      * on one scroll) and Airspace keep their SIMPLE-1 content.
      */
     await wait(2500)
-    const PF_LABELS = ['Airspace', 'Wind 400 ft', 'Gusts', 'Battery', 'Sunset', 'TFRs', 'Remote ID', 'Kp']
+    const PF_LABELS = ['Airspace', 'LAANC', 'Special use', 'Wind 400 ft', 'Gusts', 'Battery', 'Sunset', 'TFRs', 'Remote ID', 'Kp']
     const pf = JSON.parse(await ev(`JSON.stringify((() => { const p = document.querySelector('.drpage'); if (!p) return null; const rows = [...p.querySelectorAll('.tipage__rows .tipage__row:not(.tipage__more)')]; return { tabs: [...p.querySelectorAll('.tipage__tabs [role="tab"]')].map((b) => b.textContent), on: p.querySelector('.tipage__tabs [aria-selected="true"]')?.textContent ?? null, head: p.querySelector('.tipage__value')?.textContent ?? null, sub: p.querySelector('.tipage__sub')?.textContent ?? null, labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent), tones: rows.map((r) => r.querySelector('.tipage__dot--good') ? 'green' : r.querySelector('.tipage__dot--caution') ? 'amber' : null), taps: rows.filter((r) => r.tagName === 'BUTTON').map((r) => r.querySelector('.tipage__label')?.textContent), tfr: rows.find((r) => r.querySelector('.tipage__label')?.textContent === 'TFRs')?.innerText ?? null, buttons: [...p.querySelectorAll('.tipage__actions a, .tipage__actions button')].map((b) => b.textContent.trim()), laanc: p.querySelector('.tipage__actions a')?.getAttribute('href') ?? null, safety: p.querySelector('.dpage__safety')?.textContent ?? null, text: p.innerText } })())`))
     console.log(`  Drone: ${JSON.stringify(pf === null ? null : { ...pf, text: undefined })}`)
     if (pf === null) fail(`${label}: the home's Drone card opened no Drone page`)
@@ -247,11 +248,11 @@ try {
       if (pf.labels.join('|') !== PF_LABELS.join('|')) fail(`${label}: the Preflight rows are ${JSON.stringify(pf.labels)}`)
       if (pf.tones.some((t) => t !== 'green' && t !== 'amber')) fail(`${label}: a Preflight row is neither green nor amber: ${JSON.stringify(pf.tones)}`)
       if (pf.tones.filter((t) => t === 'amber').length !== Number.parseInt(pf.head ?? '', 10)) fail(`${label}: "${pf.head}" with ${pf.tones.filter((t) => t === 'amber').length} amber rows`)
-      if (pf.taps.join('|') !== 'Airspace|Wind 400 ft') fail(`${label}: the rows that open a tab are ${JSON.stringify(pf.taps)}, not Airspace and Wind 400 ft`)
+      if (pf.taps.join('|') !== 'Airspace|LAANC|Special use|Wind 400 ft') fail(`${label}: the rows that open a tab are ${JSON.stringify(pf.taps)}, not Airspace, LAANC, Special use and Wind 400 ft`)
       if (!/TFRs/.test(pf.tfr ?? '') || !/other NOTAMs not checked/.test(pf.tfr ?? '')) fail(`${label}: the TFR row reads ${JSON.stringify(pf.tfr)}`)
       if (/TFRs? (are|is) not checked|NOT checked/.test(pf.text)) fail(`${label}: the Drone page still says TFRs are not checked`)
-      if (pf.buttons.join('|') !== 'Get LAANC ›|Plan a shoot ›') fail(`${label}: the Preflight buttons are ${JSON.stringify(pf.buttons)}`)
-      if (!/faa\.gov/.test(pf.laanc ?? '')) fail(`${label}: Get LAANC goes to ${JSON.stringify(pf.laanc)}`)
+      if (pf.buttons.join('|') !== 'Request in an FAA app ›|Plan a shoot ›') fail(`${label}: the Preflight buttons are ${JSON.stringify(pf.buttons)}`)
+      if (!/faa\.gov/.test(pf.laanc ?? '')) fail(`${label}: Request in an FAA app goes to ${JSON.stringify(pf.laanc)}`)
       if (pf.safety !== 'Not official FAA · check LAANC') fail(`${label}: the Drone foot reads ${JSON.stringify(pf.safety)}`)
       if (/\bsafe\b|all clear|clear to fly|\blegal\b/i.test(pf.text)) fail(`${label}: Preflight says safe, clear or legal`)
       await page.screenshot({ path: join(OUT, `drone-${label.replace(/\s/g, '-').toLowerCase()}.png`) })

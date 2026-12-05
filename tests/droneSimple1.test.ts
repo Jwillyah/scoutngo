@@ -110,7 +110,7 @@ describe('the one TFR line', () => {
 })
 
 describe('the Preflight checklist', () => {
-  const read = (over: Partial<AirspaceRead> = {}): AirspaceRead => ({ cls: 'C', ceilingFt: 100, icao: 'KORF', facility: 'Norfolk Intl', controlled: true, laanc: true, headline: '', row: { big: '', small: null }, ...over })
+  const read = (over: Partial<AirspaceRead> = {}): AirspaceRead => ({ cls: 'C', ceilingFt: 100, icao: 'KORF', facility: 'Norfolk Intl', controlled: true, laanc: true, path: { route: 'auto-approval', cell: { ceilingFeet: 100, classes: ['C'], icao: 'KORF', facility: 'Norfolk Intl', routes: ['107-AA', '107-FC'] }, ceilingFeet: 100, altitudeFeet: 100 }, headline: '', row: { big: '', small: null }, ...over })
   const tfrOk = { kind: 'ok', inside: 0, within: 0, radiusMi: 20, at: Date.parse('2026-11-18T14:14:00Z'), kept: false } as const
   const base: PreflightInput = {
     air: read({ controlled: false, cls: null, ceilingFt: null }),
@@ -135,19 +135,36 @@ describe('the Preflight checklist', () => {
   const tone = (i: PreflightInput, key: string) => preflightRows(i).find((r) => r.key === key)?.tone
   const line = (i: PreflightInput, key: string) => preflightRows(i).find((r) => r.key === key)?.line ?? ''
 
-  it('has the eight rows, in order', () => {
-    expect(preflightRows(base).map((r) => r.key)).toEqual(['airspace', 'wind', 'gusts', 'battery', 'sunset', 'tfr', 'remoteid', 'kp'])
+  /* Batch SIMPLE-5, Section 3: each FAA layer its own row (class and grid, LAANC route, special use, TFRs). */
+  it('has the ten rows, in order', () => {
+    expect(preflightRows(base).map((r) => r.key)).toEqual(['airspace', 'laanc', 'special', 'wind', 'gusts', 'battery', 'sunset', 'tfr', 'remoteid', 'kp'])
   })
   it('all green when every fact was read and sits under its line', () => {
-    expect(preflightRows(base).map((r) => r.tone)).toEqual(Array(8).fill('green'))
+    expect(preflightRows(base).map((r) => r.tone)).toEqual(Array(10).fill('green'))
   })
-  it('airspace: class, ceiling and LAANC are amber; unread is amber', () => {
+  it('airspace: class and grid, the LAANC route and special use; controlled, marked and unread are amber', () => {
     expect(tone({ ...base, air: read() }, 'airspace')).toBe('amber')
-    expect(line({ ...base, air: read() }, 'airspace')).toBe('Class C · ceiling 100 ft · LAANC needed')
-    expect(line({ ...base, air: read({ laanc: false }) }, 'airspace')).toContain('FAA authorization needed')
+    expect(line({ ...base, air: read() }, 'airspace')).toBe('Class C · 100 ft grid · KORF')
+    expect(line({ ...base, air: read() }, 'laanc')).toBe('Auto approval up to 100 ft · earliest now')
+    expect(tone({ ...base, air: read() }, 'laanc')).toBe('amber')
+    expect(line({ ...base, air: read({ laanc: false, path: { route: 'manual', reason: 'no-auto-route', cell: { ceilingFeet: 100, classes: ['C'], icao: 'KORF', facility: 'Norfolk Intl', routes: [] }, ceilingFeet: 100, altitudeFeet: 100 } }) }, 'laanc')).toBe('No auto approval · DroneZone application')
     expect(tone({ ...base, air: null }, 'airspace')).toBe('amber')
-    expect(tone({ ...base, marked: 1 }, 'airspace')).toBe('amber')
-    expect(tone({ ...base, marked: null }, 'airspace')).toBe('amber')
+    expect(tone({ ...base, air: null }, 'laanc')).toBe('amber')
+    expect(tone({ ...base, marked: 1 }, 'special')).toBe('amber')
+    expect(tone({ ...base, marked: null }, 'special')).toBe('amber')
+  })
+  /* The Coach House in Norfolk: Norfolk NAS Class D, a 0 ft grid, 107-FC listed: no auto approval, Further Coordination, earliest now + 72 h, said in the venue's clock. */
+  it('a 0 ft grid with Further Coordination says the earliest start, 72 hours on', () => {
+    const coach = read({ cls: 'D', ceilingFt: 0, icao: 'KNGU', facility: 'Norfolk NS (Chambers Fld)', path: { route: 'further-coordination', cell: { ceilingFeet: 0, classes: ['D'], icao: 'KNGU', facility: 'Norfolk NS (Chambers Fld)', routes: ['107-AA', '107-FC', '44809-AA'] }, ceilingFeet: 0, altitudeFeet: 400 } })
+    expect(line({ ...base, air: coach }, 'airspace')).toBe('Class D · 0 ft grid · KNGU')
+    const at = line({ ...base, air: coach, dayClock: (d) => d.toISOString() }, 'laanc')
+    expect(at).toBe(`No auto approval · Further Coordination · earliest ${new Date(NOW.getTime() + 72 * 3_600_000).toISOString()}`)
+  })
+  it('outside the US: one plain airspace line, no TFR, special use or Remote ID rows, never an endless read', () => {
+    const rows = preflightRows({ ...base, air: null, marked: null, outsideUs: true })
+    expect(rows.map((r) => r.key)).toEqual(['airspace', 'wind', 'gusts', 'battery', 'sunset', 'kp'])
+    expect(rows[0].line).toBe('Airspace: US only for now · check your local aviation authority')
+    expect(rows.map((r) => r.line).join(' ')).not.toMatch(/Still reading|\b(safe|clear|legal)\b/i)
   })
   it('wind and gusts against the limit, unknown amber', () => {
     expect(tone({ ...base, mps400: 20 * KT }, 'wind')).toBe('amber')
