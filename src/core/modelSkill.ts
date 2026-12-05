@@ -33,6 +33,8 @@
  * is the lowest and highest corrected model.
  */
 
+import { zoneDateFormatter, zoneHourFormatter } from './timezone.ts'
+
 export const BLEND_MODELS = ['ncep_nbm_conus', 'gfs_hrrr', 'ecmwf_ifs025', 'ecmwf_aifs025_single', 'gfs_global', 'icon_seamless'] as const
 export type ModelId = (typeof BLEND_MODELS)[number]
 export const MODEL_LABEL: Record<ModelId, string> = {
@@ -319,13 +321,13 @@ export interface BlendedHour {
 
 /** The local hour 0-23 of an instant in a zone. */
 export function localHour(at: Date, timeZone: string): number {
-  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(at)) // clock-audit: data, an hour index for the scores, never shown
+  const h = Number(zoneHourFormatter(timeZone).format(at)) // clock-audit: data, an hour index for the scores, never shown
   return Number.isFinite(h) ? h % 24 : at.getUTCHours()
 }
 
 /** The local date "2026-11-03" of an instant in a zone. */
 export function localDate(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+  return zoneDateFormatter(timeZone).format(at)
 }
 
 /**

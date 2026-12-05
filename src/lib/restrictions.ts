@@ -19,6 +19,8 @@ import {
   type SpecialUseArea,
 } from '../core/restrictions.ts'
 
+import { nextPaint } from './tapGuard.ts'
+
 export interface Restrictions {
   specialUse: SpecialUseArea[]
   parks: ParkUnit[]
@@ -30,7 +32,8 @@ export interface Restrictions {
 let loading: Promise<Restrictions> | null = null
 
 export function restrictions(): Promise<Restrictions> {
-  loading ??= Promise.all([import('../data/restrictions.ts'), import('../data/refuges.ts')]).then(([mod, fws]) => ({
+  /* Batch SIMPLE-5, C1: decoded after the page that asked has painted (the Drone page's shell first), not in the same task. */
+  loading ??= Promise.all([import('../data/restrictions.ts'), import('../data/refuges.ts'), nextPaint()]).then(([mod, fws]) => ({
     specialUse: mod.SPECIAL_USE.map((s) => decodeSpecialUse(s, mod.RESTRICTIONS_COORD_PRECISION)).filter(
       (s): s is SpecialUseArea => s !== null,
     ),

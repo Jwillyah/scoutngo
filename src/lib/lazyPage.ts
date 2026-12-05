@@ -47,15 +47,39 @@ const PRELOADS: (() => Promise<unknown>)[] = []
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the same bound as React's own lazy()
 export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>, opts: { preload?: boolean } = {}) {
   let got: Promise<{ default: T }> | null = null
+  let ready: { default: T } | null = null
   const once = () => {
-    got ??= load().catch((e: unknown) => {
-      got = null
-      throw e
-    })
+    got ??= load().then(
+      (m) => {
+        ready = m
+        return m
+      },
+      (e: unknown) => {
+        got = null
+        throw e
+      },
+    )
     return got
   }
   if (opts.preload !== false) PRELOADS.push(once)
-  return lazy(() => orNotLoaded(once))
+  /*
+   * Batch SIMPLE-5, C1 (taps feel frozen): a page whose code is already here
+   * opens in the same render. React's lazy() suspends on a promise even when it
+   * has resolved, shows the fallback (nothing), and then holds the page back
+   * until 300 ms after that fallback (React's fallback throttle): the Weather
+   * page's shell came 350 ms after the tap in WebKit with every frame on time.
+   * A thenable that answers at once is read by lazy() without suspending.
+   */
+  return lazy(() => (ready === null ? orNotLoaded(once) : (settled(ready) as Promise<{ default: T }>)))
+}
+
+/** A thenable that calls back at once: React's lazy() reads it as already resolved. */
+export function settled<T>(value: T): PromiseLike<T> {
+  return {
+    then<A = T, B = never>(onFulfilled?: ((v: T) => A | PromiseLike<A>) | null): PromiseLike<A | B> {
+      return settled(onFulfilled == null ? (value as unknown as A) : (onFulfilled(value) as A))
+    },
+  }
 }
 
 /** Asks for every page's code, one after another; resolves with how many arrived. */

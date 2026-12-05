@@ -1,3 +1,4 @@
+import { zoneDateFormatter } from './timezone.ts'
 /*
  * IS TODAY THE SHOOT DAY, at the venue.
  *
@@ -8,7 +9,7 @@
  */
 export function venueToday(now: Date, timeZone: string): string {
   /* en-CA formats as YYYY-MM-DD, the same shape the date field stores. */
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return zoneDateFormatter(timeZone).format(now)
 }
 
 export function isEventDay(date: string, timeZone: string, now: Date): boolean {

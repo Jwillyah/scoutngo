@@ -901,3 +901,22 @@
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+
+/*
+ * Batch SIMPLE-5, C1 (taps feel frozen): pressed the moment the finger is
+ * down (src/lib/tapGuard.ts marks it), as every button presses (.btn:active).
+ * Small, fast, and gone; under reduced motion only the shade changes.
+ */
+.htile[data-pressed],
+.hwtile[data-pressed],
+.hmoment[data-pressed] {
+  transform: scale(0.975);
+  filter: brightness(1.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .htile[data-pressed],
+  .hwtile[data-pressed],
+  .hmoment[data-pressed] {
+    transform: none;
+  }
+}

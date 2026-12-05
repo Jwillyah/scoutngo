@@ -1,5 +1,6 @@
 import { useBundledPlaceName } from './lib/useBundledPlaceName.ts'
 import { lazyPage, preloadPages } from './lib/lazyPage.ts'
+import { afterPaint, installTilePress, takeTileTap } from './lib/tapGuard.ts'
 import { seaReach } from './lib/coast.ts'
 import { placeKeyOf, resolveReach } from './lib/placeMemory.ts'
 import { showSurf, SURF_COAST_M, useSurfSetting } from './lib/surfSetting.ts'
@@ -110,7 +111,8 @@ import { buildScoutFile, saveScoutFile, scoutFilename, type ReadFile } from './l
 import { readShareHash, SHARE_PREFIX } from './lib/planShare.ts'
 import type { MenuRows, MenuTarget } from './components/Menu.tsx'
 import type { HomeTarget } from './components/Home.tsx'
-import { TileHome, type TileTarget } from './components/TileHome.tsx'
+import { TileHome as TileHomeView, type TileTarget } from './components/TileHome.tsx'
+import { steady } from './lib/steady.tsx'
 import { useFogRain } from './lib/useFogRain.ts'
 import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
 import { spotKey } from './core/spotSkill.ts'
@@ -183,6 +185,10 @@ import { readLastSetup, writeLastSetup, type LastSetup } from './lib/lastSetup.t
 const AFTER_FIRST_RUN_KEY = 'scoutngo.afterFirstRun.v1'
 /* Batch DRONE, Section 6.1: long enough for the first screen's own requests to go first. */
 const PRELOAD_AFTER_MS = 3000
+/* Batch SIMPLE-5, C1: a home tile is drawn pressed the moment a finger is on it. */
+installTilePress()
+/* Batch SIMPLE-5, C1: the home is not rebuilt in the same task as the page opening over it (src/lib/steady.tsx). */
+const TileHome = steady(TileHomeView)
 const Landing = lazyPage(() => import('./components/Landing.tsx').then((m) => ({ default: m.Landing })))
 const NearYou = lazyPage(() => import('./components/NearYou.tsx').then((m) => ({ default: m.NearYou })))
 const ActivityPicker = lazyPage(() => import('./components/ActivityPicker.tsx').then((m) => ({ default: m.ActivityPicker })))
@@ -1836,7 +1842,12 @@ function App() {
    * Surf and Tide are the map's pages, opened from the home (Back is the
    * home, pageFromHome); Wind is the map itself, on the wind layer, now.
    */
+  /* Batch SIMPLE-5, C1: the press painted first, one navigation per tap (src/lib/tapGuard.ts). */
   const tileOpen = (t: TileTarget, at?: number) => {
+    if (!takeTileTap()) return
+    afterPaint(() => tileOpenNow(t, at))
+  }
+  const tileOpenNow = (t: TileTarget, at?: number) => {
     switch (t) {
       case 'weather':
         setWeatherAt(at ?? null)

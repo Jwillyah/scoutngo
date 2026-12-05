@@ -10,7 +10,7 @@
  */
 import { getPosition } from 'suncalc'
 import { BAND_THRESHOLDS } from './sunPath.ts'
-import { zonedTimeToUtc } from './timezone.ts'
+import { zoneDateFormatter, zonedTimeToUtc } from './timezone.ts'
 
 export const SUNRISE_AGREE_MIN = 6
 
@@ -22,7 +22,7 @@ export const SUNRISE_AGREE_MIN = 6
 export function nextSunrise(at: Date, lat: number, lon: number, timeZone: string): Date | null {
   for (let day = 0; day < 3; day += 1) {
     const t = new Date(at.getTime() + day * 86_400_000)
-    const date = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t)
+    const date = zoneDateFormatter(timeZone).format(t)
     const rise = sunriseOn(date, lat, lon, timeZone)
     if (rise !== null && rise.getTime() > at.getTime()) return rise
   }

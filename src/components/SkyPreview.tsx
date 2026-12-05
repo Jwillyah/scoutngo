@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { keptVerdict } from '../lib/keptVerdict.ts'
 import { getPosition } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { nextEvents } from '../core/skyFire.ts'
-import { clockStrips, fireVerdict, leadLayer, WHY_WORDS } from '../core/fireOutlook.ts'
+import { clockStrips, leadLayer, WHY_WORDS } from '../core/fireOutlook.ts'
 import { layerWords } from '../core/layerTruth.ts'
 import { useSkyObs } from '../lib/useSkyObs.ts'
 import {
@@ -207,7 +208,7 @@ export function SkyPreview({ venue, timeZone, at, now = () => new Date(), kind: 
   /* Aerosol from Open-Meteo; when it did not answer, a clean-air 0.1 and the "i" says so. */
   const aod = data === 'loading' ? null : (data.aod ?? null)
   /* ONE SOURCE OF TRUTH (src/core/fireOutlook.ts): the verdict and these strips are the same walk of the light. */
-  const verdict = paths.length === 0 || event === null ? null : fireVerdict(paths, { event, kind, venue, aod, station })
+  const verdict = paths.length === 0 || event === null || data === 'loading' || data.paths === null ? null : keptVerdict(data.paths, nearestHour(event), { event, kind, venue, aod, station })
   const four = event === null ? [] : fourSkies(paths, verdict, event)
   const strips = verdict === null ? [] : clockStrips(verdict)
   const lowBaseM = verdict?.station?.lowBaseM ?? null

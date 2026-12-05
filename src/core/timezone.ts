@@ -65,6 +65,31 @@ function partFormatter(timeZone: string): Intl.DateTimeFormat {
   return made
 }
 
+/*
+ * Batch SIMPLE-5, C1 (taps feel frozen): a formatter is expensive to make and
+ * free to reuse. The Tide page made one per tide turn per day of the month
+ * (1.7 s of main thread at 4x CPU between the tap and the page) and the
+ * Weather page's scoring one per hour scored. Kept per zone; the same output.
+ */
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+/** "2026-11-03" on the zone's calendar (en-CA writes yyyy-mm-dd), one formatter per zone. */
+export function zoneDateFormatter(timeZone: string): Intl.DateTimeFormat {
+  const held = dateFormatters.get(timeZone)
+  if (held !== undefined) return held
+  const made = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  dateFormatters.set(timeZone, made)
+  return made
+}
+const hourFormatters = new Map<string, Intl.DateTimeFormat>()
+/** The zone's hour 0-23 as digits, for data (an hour index), never shown; one formatter per zone. */
+export function zoneHourFormatter(timeZone: string): Intl.DateTimeFormat {
+  const held = hourFormatters.get(timeZone)
+  if (held !== undefined) return held
+  const made = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' })
+  hourFormatters.set(timeZone, made)
+  return made
+}
+
 /**
  * The zone's offset from UTC at a given instant, in milliseconds, positive east.
  *

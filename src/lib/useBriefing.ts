@@ -27,14 +27,15 @@ import { factorHere } from './beachFactorHere.ts'
 import { saneGust, saneSunsetHour, saneWind } from '../core/sanity.ts'
 import { saneAloft } from '../core/windProfile.ts'
 import { wallClock } from '../core/timezone.ts'
-import { fireVerdict, type FireVerdict } from '../core/fireOutlook.ts'
+import type { FireVerdict } from '../core/fireOutlook.ts'
+import { keptVerdict } from './keptVerdict.ts'
 import type { LatLon } from '../core/geo.ts'
 import { surfShape } from '../core/surf.ts'
 import type { TideExtreme } from '../core/tide.ts'
 import { venueToday } from '../core/eventDay.ts'
 import { zonedTimeToUtc } from '../core/timezone.ts'
 import { coastFacing } from './coast.ts'
-import { fetchFirePathsBoth, fetchStationSkies, firePathsBothUrl, nearestHour, pathsAt, type FirePaths, type StationSky } from './skyFireData.ts'
+import { fetchFirePathsBoth, fetchStationSkies, firePathsBothUrl, nearestHour, type FirePaths, type StationSky } from './skyFireData.ts'
 import { surfAt } from './surfDay.ts'
 import { briefWindUrl, fetchBriefWind, fetchMarine, fetchMonthExtremes, hourlyAt, marineUrl, type Hourly } from './tideSheetData.ts'
 import { useTide } from './useTide.ts'
@@ -432,8 +433,8 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
         const e = events[kind]
         if (e === null || f === null) continue
         const data = f.week[kind]
-        const paths = data === null ? [] : pathsAt(data, nearestHour(e))
-        verdicts[kind] = paths.length === 0 ? null : fireVerdict(paths, { event: e, kind, venue: at, station, facing })
+        /* Batch SIMPLE-5, C1: worked once per forecast for every screen (src/lib/keptVerdict.ts). */
+        verdicts[kind] = data === null ? null : keptVerdict(data, nearestHour(e), { event: e, kind, venue: at, station, facing })
         const satHere = satFor(lat, lon, e.getTime())?.read ?? null
         const obsHere = nextEvent !== null && e.getTime() === nextEvent.getTime() ? obs : null
         reads[kind] = eventCall(verdicts[kind], kind, e, now, satHere, { venue: at, truth: obsHere?.truth ?? null, gap: obsHere?.gap ?? null, gapAt: obsHere == null ? null : new Date(obsHere.at), sky: station, winds: obsHere?.profile == null ? null : (t: Date) => windsNear(obsHere.profile?.windsByHour ?? [], t) })

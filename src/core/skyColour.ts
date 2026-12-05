@@ -80,6 +80,31 @@ export interface AirMass {
  * Null when the ray meets the ground: unlit.
  */
 export function airMass(elevationDeg: number, heightM: number): AirMass | null {
+  /*
+   * Batch SIMPLE-5, C1 (taps feel frozen): the same ray is asked for again and
+   * again (every model, the mean path, the afterglow and each screen read the
+   * same minutes), and each walk is thousands of steps. Kept by its exact
+   * inputs, so a repeat is the same answer, never an approximation of it.
+   */
+  const k = `${elevationDeg}|${heightM}`
+  const kept = AIR_MASS_KEPT.get(k)
+  if (kept !== undefined) {
+    airMassAsked.hits += 1
+    return kept
+  }
+  airMassAsked.walks += 1
+  const got = walkAirMass(elevationDeg, heightM)
+  if (AIR_MASS_KEPT.size >= AIR_MASS_KEEP) AIR_MASS_KEPT.clear()
+  AIR_MASS_KEPT.set(k, got)
+  return got
+}
+
+const AIR_MASS_KEEP = 50_000
+const AIR_MASS_KEPT = new Map<string, AirMass | null>()
+/** How many air masses were walked and how many were repeats (tests, the tap audit's evidence). */
+export const airMassAsked = { walks: 0, hits: 0 }
+
+function walkAirMass(elevationDeg: number, heightM: number): AirMass | null {
   if (!lit(elevationDeg, heightM)) return null
   const e = (elevationDeg + refractionDeg(elevationDeg)) * DEG
   const r0 = EARTH_R_M + heightM
@@ -95,7 +120,7 @@ export function airMass(elevationDeg: number, heightM: number): AirMass | null {
     rayleigh += Math.exp(-z / RAYLEIGH_H_M) * step
     aerosol += Math.exp(-z / AEROSOL_H_M) * step
   }
-  return { rayleigh: rayleigh / RAYLEIGH_H_M, aerosol: aerosol / AEROSOL_H_M }
+  return Object.freeze({ rayleigh: rayleigh / RAYLEIGH_H_M, aerosol: aerosol / AEROSOL_H_M })
 }
 
 /** Above this nothing the forecast calls cloud is in the way: the top of the high layer. */

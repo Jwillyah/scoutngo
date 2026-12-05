@@ -1,10 +1,11 @@
 import '../styles/sky.css'
+import { keptVerdict } from '../lib/keptVerdict.ts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getPosition } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { disagreement, layersWords, skyWords } from '../core/metar.ts'
 import { cloudTriple, eventToLog, layersLine, MODEL_LABEL, modelsSplit, nextEvents } from '../core/skyFire.ts'
-import { agreementLine, checkWords, fireVerdict, leadLayer, lookWindow, meanPath, verdictSentence, WHY_WORDS } from '../core/fireOutlook.ts'
+import { agreementLine, checkWords, leadLayer, lookWindow, meanPath, verdictSentence, WHY_WORDS } from '../core/fireOutlook.ts'
 import { FireSideView } from './FireSideView.tsx'
 import { LAYER_WORD, type Layer } from '../core/skyColour.ts'
 import { LOG_FOR_H } from '../core/skyFire.ts'
@@ -107,7 +108,7 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
   const paths = data === 'loading' || data === null || event === null ? [] : pathsAt(data, nearestHour(event))
   const aod = answer === null || answer.key !== askKey ? null : answer.aod
   /* One source of truth: the same walk of the light as the colour clock under it. */
-  const verdict = paths.length === 0 || event === null ? null : fireVerdict(paths, { event, kind, venue, aod, station })
+  const verdict = paths.length === 0 || event === null || data === 'loading' || data === null ? null : keptVerdict(data, nearestHour(event), { event, kind, venue, aod, station })
   const best = paths.find((p) => p.model === 'best_match') ?? paths[0]
   const overhead = best?.samples[0] ?? null
   const split = modelsSplit(paths.filter((p) => p.model !== 'best_match').map((p) => p.samples[0]?.low ?? null))

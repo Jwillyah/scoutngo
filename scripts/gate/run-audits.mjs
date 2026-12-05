@@ -62,6 +62,8 @@ export const AUDITS = [
   { name: 'home fit', script: 'audit-home-fit.mjs', summary: /HOME FIT PROBLEMS/ },
   { name: 'menu', script: 'audit-menu.mjs', summary: /MENU PROBLEMS/ },
   /* Batch SIMPLE-2, Section 2: taps from a fresh install for seven tasks (surf now, tonight's color, can I fly, the tide, plan a shoot, a spot by name, by address), each held to its budget. */
+  /* Batch SIMPLE-5, C1: every home tile pressed < 100 ms and its page shell < 150 ms from the finger, Chromium at 4x CPU and WebKit; a double tap opens one page. Timed: its own lane. */
+  { name: 'tap paint', script: 'audit-tap-paint.mjs', summary: /TAP PAINT PROBLEMS/, pattern: /PROBLEM|ABORTED|\| /, alone: true, timing: true },
   { name: 'taps', script: 'audit-taps.mjs', summary: /TAPS PROBLEMS/, pattern: /PROBLEM|ABORTED|\| / },
   { name: 'clean map', script: 'audit-clean-map.mjs', summary: /CLEAN MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   /* Batch SIMPLE-3, Section 6.2: the map's Near-you banner covers no control, at every size and standalone. */

@@ -20,6 +20,7 @@ import {
   type AuthorizationState,
 } from '../core/airspaceLookup.ts'
 import type { LatLon } from '../core/geo.ts'
+import { nextPaint } from './tapGuard.ts'
 
 let shapes: AirspaceShape[] | null = null
 let loading: Promise<AirspaceShape[]> | null = null
@@ -40,8 +41,9 @@ export async function airspaceShapes(): Promise<AirspaceShape[]> {
    * the app was killed. The same rule as src/lib/lazyPage.ts: forgotten, so
    * the next ask tries again.
    */
-  loading ??= import('../data/airspace.ts').then(
-    (mod) => {
+  /* Batch SIMPLE-5, C1: decoded after the page that asked has painted, not in the same task. */
+  loading ??= Promise.all([import('../data/airspace.ts'), nextPaint()]).then(
+    ([mod]) => {
       shapes = mod.AIRSPACE_SHAPES.map((s) => decodeShape(s, mod.AIRSPACE_COORD_PRECISION))
       return shapes
     },

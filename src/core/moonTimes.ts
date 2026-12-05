@@ -21,7 +21,7 @@
  * measurements/2026-10-25-moonrise-virginia-beach.md.
  */
 import { getMoonTimes } from 'suncalc'
-import { venueTimeZone, zonedTimeToUtc } from './timezone.ts'
+import { venueTimeZone, zoneDateFormatter, zonedTimeToUtc } from './timezone.ts'
 
 export interface LocalMoonTimes {
   rise: Date | null
@@ -36,7 +36,7 @@ const usable = (d: unknown): d is Date => d instanceof Date && !Number.isNaN(d.g
 
 /** yyyy-mm-dd on the zone's calendar at an instant. */
 export function localDate(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+  return zoneDateFormatter(timeZone).format(at)
 }
 
 /** The day after a yyyy-mm-dd, on the calendar, not by adding 24 hours. */
