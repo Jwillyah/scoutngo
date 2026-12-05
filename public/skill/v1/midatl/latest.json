@@ -1,16 +1,16 @@
 {
   "schema": "scoutngo.model-skill/1",
   "region": "midatl",
-  "date": "2026-11-30",
-  "generated": "2026-11-30T20:27:12.239Z",
-  "file": "2026-11-30.json.gz",
-  "bytes": 528665,
-  "rawBytes": 2693111,
-  "sha256": "50246b9a682e68df7948a2c9f587d3bc7fd34a60b5e538bd13d935fa8469fa4f",
+  "date": "2026-12-05",
+  "generated": "2026-12-05T16:29:29.704Z",
+  "file": "2026-12-05.json.gz",
+  "bytes": 527969,
+  "rawBytes": 2692908,
+  "sha256": "1ccb958188d5cd7f231e735856a00c6431eaf2cbefeeb8f41acc153522904ff1",
   "stations": 48,
   "rows": 120024,
   "history": [
-    "2026-11-30.json.gz",
-    "2026-11-29.json.gz"
+    "2026-12-05.json.gz",
+    "2026-11-30.json.gz"
   ]
 }
