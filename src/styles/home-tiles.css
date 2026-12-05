@@ -143,7 +143,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'main strip'
-    'line line';
+    'line line'
+    'rain rain';
   align-items: center;
   column-gap: 8px;
   row-gap: 4px;
@@ -275,8 +276,17 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.hwtile__line--rain {
+/* Batch SIMPLE-5, B5: the one rain line, its own row (bars, when rain is due within 2 h, then the words). Absent, no row. */
+.hwtile__rainnow {
+  grid-area: rain;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   color: var(--white);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.25;
 }
 .hwtile__rainbars {
   flex: none;
@@ -323,6 +333,10 @@
 /* A tint of each tile's own colour over the glass (the boards); the glass is the fill. */
 .htile--surf {
   background-image: linear-gradient(160deg, rgb(95 224 200 / 0.08), transparent 75%);
+}
+/* Batch SIMPLE-5, Section 2: Surf is the wide tile at the foot of the five. */
+.htile--surf {
+  grid-column: 1 / -1;
 }
 .htile--tide,
 .htile--water {
@@ -734,7 +748,7 @@
   top: 0;
   padding: 0 2px;
   border-radius: 3px;
-  background: rgb(20 24 60 / 0.72); /* --d-card-solid */
+  background: rgb(20 24 60 / 0.82); /* --d-card-solid; 0.72 left the sunset tick at 4.5:1 in fog after SIMPLE-5's five tiles */
   color: var(--white);
   white-space: nowrap;
   transform: translateX(-50%);

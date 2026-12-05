@@ -152,3 +152,13 @@ export const IOS_LABS_3D_DEFAULT_ON = false
  * comes back beside the verdict.
  */
 export const SKY_AGREE_BADGE = false
+
+/**
+ * Batch SIMPLE-5, Section 2 (Jwilly, 4 Dec): the home's Fish tile, and the
+ * Water tile the Fish persona swapped in for Drone. OFF: the home is five
+ * tiles in one order for every persona, Weather (wide) · Sky + Drone · Wind +
+ * Tide · Surf (wide) (src/core/homeTiles.ts tileOrder). The tide turn and the
+ * moon are on the Tide page; the tile's code stays in the tree. On, the
+ * six-tile, persona-ordered home comes back.
+ */
+export const HOME_FISH_TILE = false

@@ -16,7 +16,7 @@
 import type { Activity } from './homeDay.ts'
 import { isGlassy, windToBeach } from './coastFacing.ts'
 import { compassPoint } from './field.ts'
-import { formatClock } from './timezone.ts'
+import { formatClock, formatShortHour } from './timezone.ts'
 import { spanWords } from './homeDay.ts'
 import type { BigMoonriseMoment, MoonMoment } from './moonNights.ts'
 import { EVENT_LINGER_MS } from './skyCall.ts'
@@ -28,8 +28,16 @@ const SURF_ORDER: readonly TileKind[] = ['surf', 'tide', 'wind', 'sky', 'fish', 
 const SHOOT_ORDER: readonly TileKind[] = ['sky', 'drone', 'wind', 'tide', 'surf', 'fish']
 const FISH_ORDER: readonly TileKind[] = ['fish', 'tide', 'wind', 'water', 'sky', 'surf']
 
-/** The six tiles, in the persona's order. */
-export function tileOrder(p: Persona | null): TileKind[] {
+/** The five tiles under and beside Weather, one order for every persona (Batch SIMPLE-5, Section 2): Sky + Drone, Wind + Tide, then Surf, the wide one at the foot. */
+export const HOME_ORDER: readonly TileKind[] = ['sky', 'drone', 'wind', 'tide', 'surf']
+
+/**
+ * The tiles, in order. `fishOn` is src/config/flags.ts HOME_FISH_TILE: off
+ * (the default here, and the flag's value), HOME_ORDER for everyone; on, the
+ * old six tiles in the persona's order.
+ */
+export function tileOrder(p: Persona | null, fishOn = false): TileKind[] {
+  if (!fishOn) return [...HOME_ORDER]
   if (p === 'shoot' || p === 'weather') return [...SHOOT_ORDER]
   if (p === 'fish') return [...FISH_ORDER]
   if (p === 'drone') {
@@ -307,4 +315,16 @@ export function fogMoment(f: { line: string | null; now: { level: string | null 
   const next = f.windows.find((x) => x.level === 'high' && x.from.getTime() > now.getTime() && x.from.getTime() - now.getTime() <= MOMENT_AHEAD_MS.fog)
   if (next === undefined) return null
   return { kind: 'fog', at: next.from, eyebrow: `Fog in ${leadWords(next.from.getTime() - now.getTime())}`, line: f.line, target: 'weather', until: next.to }
+}
+
+/**
+ * The Surf tile's clean line (Batch SIMPLE-5, Section 2.4): the one surf
+ * window (src/lib/surfTapIn.ts surfWindow, from the one series Surf Now reads;
+ * the same window cleanMoment says), "clean until 5p" while it is on, "clean
+ * 6a–8a" (the window's own words) while it is still to come. No window, or one
+ * already over: null, and the tile says nothing about clean.
+ */
+export function cleanLine(w: { from: number; to: number; words: string } | null, now: Date, timeZone: string): string | null {
+  if (w === null || w.to <= now.getTime()) return null
+  return w.from <= now.getTime() ? `clean until ${formatShortHour(new Date(w.to), timeZone)}` : `clean ${w.words}`
 }

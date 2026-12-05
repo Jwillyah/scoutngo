@@ -12,7 +12,8 @@
  *             tab and installed), 390 x 664 (a short Safari tab): nothing
  *             scrolled, nothing below the screen or off its side
  *   weather   a temperature, the sky in a word with H and L, the strip's 48 hours
- *   tiles     six, in the Surf order with nothing picked, each a label, a
+ *   tiles     five (Batch SIMPLE-5: Sky · Drone · Wind · Tide · Surf, Surf the
+ *             wide one, no Fish, no Water, the same for every persona), each a label, a
  *             value (or a dash), one line and ›; their pictures live: the
  *             wind's arrows point the way the Wind tile's words say, the
  *             tide is a curve when there is a turn, the sky's art is warm
@@ -22,7 +23,7 @@
  *   first run a bare launch: "Where do you go?" with its box focused, spots
  *             near the location once, one tap to the home; then "What do you
  *             do outside?": ONE tap on Fish picks it, keeps it on the phone
- *             and draws the Fish order with Water, "Fish first"
+ *             and keeps the five tiles, "Fish first"
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -61,9 +62,10 @@ const READ = `JSON.stringify((() => {
   /* Batch SIMPLE-3, Section 2.5: an hour scrolled out of the weather strip is clipped by the strip, not off the side. */
   const side = [...home.querySelectorAll('*')].filter((e) => vis(e) && !e.closest('.lsky') && !e.closest('.hwtile__hours') && (e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().left < r.left - 1)).map(cls).slice(0, 4)
   const scrolls = [home, ...home.querySelectorAll('*')].some((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1)
-  const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev'), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null }))
+  const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null }))
   const w = home.querySelector('.hwtile')
-  return { out, side, scrolls, text: home.innerText, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
+  const tileBox = home.querySelector('.htiles')?.getBoundingClientRect()
+  return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
 })())`
 
 const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
@@ -124,8 +126,15 @@ try {
     if (!/^-?\d+°$/.test(h.temp)) fail(`${label}: the big temperature reads ${JSON.stringify(h.temp)}`)
     if (!/^\S.* · H-?\d+° L-?\d+°$/.test(h.cond.trim()) || /^— /.test(h.cond)) fail(`${label}: no sky word with high and low under the temperature (${JSON.stringify(h.cond)})`)
     if (h.hours !== 48) fail(`${label}: ${h.hours} hours on the Weather tile's strip, not 48 (Batch SIMPLE-3, Section 2.5)`)
-    /* Nothing picked: the Surf order (src/core/homeTiles.ts tileOrder). */
-    if (h.tiles.map((t) => t.kind).join(' ') !== 'surf tide wind sky fish drone') fail(`${label}: the tiles are ${JSON.stringify(h.tiles.map((t) => t.kind))}`)
+    /* The five tiles (src/core/homeTiles.ts HOME_ORDER; Fish is off behind src/config/flags.ts HOME_FISH_TILE): Weather wide above, Sky + Drone, Wind + Tide, Surf wide. */
+    if (h.tiles.map((t) => t.kind).join(' ') !== 'sky drone wind tide surf') fail(`${label}: the tiles are ${JSON.stringify(h.tiles.map((t) => t.kind))}, not sky drone wind tide surf`)
+    if (h.weatherTiles !== 1) fail(`${label}: ${h.weatherTiles} Weather tiles, not 1`)
+    if (h.fishTiles !== 0) fail(`${label}: a Fish or Water tile is on the home (${h.fishTiles})`)
+    const surfT = h.tiles.find((t) => t.kind === 'surf')
+    const halves = h.tiles.filter((t) => t.kind !== 'surf')
+    if (surfT === undefined || surfT.w < h.gridW - 2) fail(`${label}: the Surf tile is ${surfT?.w} px in a ${h.gridW} px grid, not the wide one`)
+    for (const t of halves) if (t.w > h.gridW / 2) fail(`${label}: the ${t.kind} tile is ${t.w} px wide in a ${h.gridW} px grid, not a half`)
+    if (surfT !== undefined) console.log(`  surf tile (wide): "${surfT.value}" · "${surfT.line}"`)
     for (const t of h.tiles) {
       if (t.label.trim() === '' || t.value.trim() === '' || !t.chev) fail(`${label}: the ${t.kind} tile has no label, value or › (${JSON.stringify(t)})`)
     }
@@ -140,6 +149,12 @@ try {
         console.log(`  wind "${wind.value}": first arrow ${wind.arrows[0]}°, the words say it goes ${goes}°`)
         if (off > 12) fail(`${label}: the Wind tile's first arrow points ${wind.arrows[0]}°, its words (${wind.value}) say ${goes}°`)
       }
+    }
+    /* Batch SIMPLE-5, Section 2.3: the Wind tile names the side at a beach, in the five words. */
+    if (from !== null && wind !== undefined) {
+      const words = /\b(offshore|cross-offshore|cross-shore|cross-onshore|onshore)\b/.exec(wind.line ?? '')?.[1] ?? null
+      console.log(`  wind side: ${JSON.stringify(wind.line)} -> ${words}`)
+      if (words === null) fail(`${label}: the Wind tile (${JSON.stringify(wind.line)}) names no side at the pier`)
     }
     const tide = h.tiles.find((t) => t.kind === 'tide')
     if (tide !== undefined && /^(High|Low) /.test(tide.value) && tide.curve !== 'strip') fail(`${label}: the Tide tile says ${tide.value} and draws no curve`)
@@ -196,7 +211,7 @@ try {
       console.log(`  one tap on Fish: kept ${kept}, ${JSON.stringify(after)}`)
       if (kept !== 'fish') fail(`the pick was kept as ${JSON.stringify(kept)}`)
       if (after.open) fail('the picker stayed open after one tap')
-      if (after.tiles !== 'fish tide wind water sky surf') fail(`Fish: the tiles are "${after.tiles}", not Fish · Tide · Wind · Water · Sky · Surf`)
+      if (after.tiles !== 'sky drone wind tide surf') fail(`Fish: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf (Fish is off)`)
       if (after.pill !== 'Fish first') fail(`Fish: the pill reads ${JSON.stringify(after.pill)}`)
       await page.screenshot({ path: join(OUT, `home-fish-first-run.png`) })
     }

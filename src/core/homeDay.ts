@@ -8,7 +8,7 @@
  * "Clear sky" at night only as a description of cloud.
  */
 import type { SurfCall } from './surfCall.ts'
-import type { WindTag } from './briefing.ts'
+import { windTag, type WindTag } from './briefing.ts'
 import { getTimes } from 'suncalc'
 import { formatClock, formatShortHour, wallClock } from './timezone.ts'
 import { surfOn, surfTag, type SurfShape } from './surf.ts'
@@ -291,3 +291,15 @@ export function groundOf(sunDeg: number, code: number | null, storms: boolean): 
 
 /** Batch Beach, Section 6: the Sky card's strip is in colour only for a possible or likely call (Maybe, Go); grey for Unlikely (Skip) and for none. */
 export const skyStripLit = (call: 'Go' | 'Maybe' | 'Skip' | null): boolean => call === 'Go' || call === 'Maybe'
+
+/**
+ * The Wind tile's side (Batch SIMPLE-5, Section 2.3): where the wind blows
+ * from against the way the beach faces (src/core/coastFacing.ts windSide, via
+ * briefing.ts windTag), in the Wind page's own words: "offshore",
+ * "cross-offshore", "cross-shore", "cross-onshore", "onshore". No facing (an
+ * inland spot, or the sea not read yet) or no direction (calm): null, never a guess.
+ */
+export function windSideWords(fromDeg: number | null, facing: number | null): string | null {
+  const tag = windTag(fromDeg, facing)
+  return tag === null ? null : sideWords(tag)
+}

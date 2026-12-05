@@ -14,8 +14,9 @@
  * font at 125%), each with every persona (Surf, Shoot, Fish, Drone, Just
  * weather) and none picked. Checked, as positives (docs/failure-modes.md B, C):
  *
- *   - the parts are there: the spot, the persona pill, the Weather tile, six
- *     tiles in the persona's order (src/core/homeTiles.ts), the dock with
+ *   - the parts are there: the spot, the persona pill, the Weather tile, five
+ *     tiles (Sky Drone Wind Tide Surf, src/core/homeTiles.ts HOME_ORDER), the
+ *     same for every persona, the Surf one wide, the dock with
  *     Map and Menu and nothing else
  *   - nothing scrolls (the home and every box in it)
  *   - every part on screen, inside the safe area, and on top at its own
@@ -50,14 +51,15 @@ const LOOKS = [
   ['home screen 412x915', 'chromium', { width: 412, height: 915 }, { top: 47, bottom: 34 }, 1],
   ['iPhone tab, largest text', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }, 1.25],
 ]
-/* Batch SIMPLE-2, Section 2: the persona, one answer (src/lib/persona.ts); null is "Not now". The order each must draw: */
+/* Batch SIMPLE-5, Section 2: five tiles under the Weather one, the same for every persona (Fish is off: src/config/flags.ts HOME_FISH_TILE). The persona is one answer (src/lib/persona.ts), null is "Not now"; the order each must draw: */
+const FIVE = 'sky drone wind tide surf'
 const PICKS = [
-  ['Surf', 'surf', 'surf tide wind sky fish drone'],
-  ['Shoot', 'shoot', 'sky drone wind tide surf fish'],
-  ['Fish', 'fish', 'fish tide wind water sky surf'],
-  ['Drone', 'drone', 'surf drone tide wind sky fish'],
-  ['Just weather', 'weather', 'sky drone wind tide surf fish'],
-  ['not picked', null, 'surf tide wind sky fish drone'],
+  ['Surf', 'surf', FIVE],
+  ['Shoot', 'shoot', FIVE],
+  ['Fish', 'fish', FIVE],
+  ['Drone', 'drone', FIVE],
+  ['Just weather', 'weather', FIVE],
+  ['not picked', null, FIVE],
 ]
 /* Two clocks on 2 Nov in the fixtures' week: mid-morning, and 3 PM with the sunset coming (a moment card more likely). */
 const CLOCKS = ['2026-11-02T15:30:00Z', '2026-11-02T20:00:00Z']
@@ -82,7 +84,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   const page = document.scrollingElement
   if (page && page.scrollHeight > page.clientHeight + 1) scrolls.push('the page ' + page.scrollHeight + '/' + page.clientHeight)
   const parts = [...home.querySelectorAll('.homep__spot, .homep__pill, .hmoment, .hwtile, .htile, .homep__dock button')]
-  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length }
+  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length }
   for (const e of parts) {
     const r = e.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) { out.below.push(cls(e) + ' has no size'); continue }
@@ -107,7 +109,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
     overflowY: getComputedStyle(strip).overflowY,
     touch: getComputedStyle(strip).touchAction,
   }
-  for (const w of home.querySelectorAll('.htile__value, .htile__line, .htile__age, .htile__label, .htile__tag, .hwtile__line, .hwtile__temp, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
+  for (const w of home.querySelectorAll('.htile__value, .htile__line, .htile__age, .htile__label, .htile__tag, .hwtile__line, .hwtile__rainline, .hwtile__temp, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
     const st = getComputedStyle(w)
     if (st.display === 'none' || st.visibility === 'hidden') continue
     const r = w.getBoundingClientRect()
@@ -195,6 +197,8 @@ try {
         console.log(`  ${name}: ${m.tiles}${m.moment === null ? '' : ` · moment "${m.moment.replace(/›$/, '').trim()}"`}${m.scrolls.length === 0 ? ', no scroll' : `, SCROLLS ${m.scrolls.join(', ')}`}`)
         if (m.tiles !== order) fail(`${name}: the tiles are "${m.tiles}", not "${order}"`)
         if (m.weather !== 1) fail(`${name}: ${m.weather} Weather tiles, not 1`)
+        if (m.surfW < m.gridW - 2 || m.gridW === 0) fail(`${name}: the Surf tile is ${m.surfW} px in a ${m.gridW} px grid, not the wide one`)
+        if (m.rainLine !== null && /\bclear\b|\bsafe\b/i.test(m.rainLine)) fail(`${name}: the rain line says clear or safe: ${m.rainLine}`)
         if (JSON.stringify(m.dock) !== JSON.stringify(['Open the map', 'Menu'])) fail(`${name}: the dock is ${JSON.stringify(m.dock)}, not Map and Menu alone`)
         if (m.pill === null || m.pill.trim() === '') fail(`${name}: no persona pill`)
         for (const x of m.scrolls) fail(`${name}: ${x} scrolls`)

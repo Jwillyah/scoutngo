@@ -6,20 +6,20 @@ import { moonMoments } from '../src/core/moonNights.ts'
 const TZ = 'America/New_York'
 const at = (iso: string) => new Date(iso)
 
-describe('tile order per persona', () => {
+describe('tile order per persona, the six-tile home behind HOME_FISH_TILE (on)', () => {
   it('Surf, Shoot and Fish as the boards draw them', () => {
-    expect(tileOrder('surf')).toEqual(['surf', 'tide', 'wind', 'sky', 'fish', 'drone'])
-    expect(tileOrder('shoot')).toEqual(['sky', 'drone', 'wind', 'tide', 'surf', 'fish'])
-    expect(tileOrder('fish')).toEqual(['fish', 'tide', 'wind', 'water', 'sky', 'surf'])
+    expect(tileOrder('surf', true)).toEqual(['surf', 'tide', 'wind', 'sky', 'fish', 'drone'])
+    expect(tileOrder('shoot', true)).toEqual(['sky', 'drone', 'wind', 'tide', 'surf', 'fish'])
+    expect(tileOrder('fish', true)).toEqual(['fish', 'tide', 'wind', 'water', 'sky', 'surf'])
   })
   it('Drone is the Surf order with Drone second; Just weather is the Shoot order; not asked is Surf', () => {
-    expect(tileOrder('drone')).toEqual(['surf', 'drone', 'tide', 'wind', 'sky', 'fish'])
-    expect(tileOrder('weather')).toEqual(tileOrder('shoot'))
-    expect(tileOrder(null)).toEqual(tileOrder('surf'))
+    expect(tileOrder('drone', true)).toEqual(['surf', 'drone', 'tide', 'wind', 'sky', 'fish'])
+    expect(tileOrder('weather', true)).toEqual(tileOrder('shoot', true))
+    expect(tileOrder(null, true)).toEqual(tileOrder('surf', true))
   })
   it('six tiles each, every one once; Fish swaps Drone for Water', () => {
     for (const p of ['surf', 'shoot', 'fish', 'drone', 'weather', null] as const) {
-      const o = tileOrder(p)
+      const o = tileOrder(p, true)
       expect(o).toHaveLength(6)
       expect(new Set(o).size).toBe(6)
       expect(o.includes('water')).toBe(p === 'fish')

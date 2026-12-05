@@ -1,10 +1,12 @@
 import '../styles/home-tiles.css'
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
-import { droneTag, kt, surfOn, windTag } from '../core/briefing.ts'
-import { sideWords, skyStripLit } from '../core/homeDay.ts'
+import { droneTag, kt, surfOn } from '../core/briefing.ts'
+import { skyStripLit, windSideWords } from '../core/homeDay.ts'
+import { HOME_FISH_TILE } from '../config/flags.ts'
+import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
-import { cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
 import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
@@ -160,7 +162,9 @@ interface WeatherPart {
   /** Batch SIMPLE-3, Section 1.2: the fog's one line, and what the moment card needs of it. */
   fog?: { line: string; high: boolean; windows: { from: number; to: number; level: string }[] } | null
   /** Batch SIMPLE-3, Section 1b: the rain now (src/lib/useFogRain.ts), its line and its two hours of bars when it is now or due. */
-  rain?: { state: string; startsAt: number | null; intensity: Intensity | null; line: string | null; strip: boolean; bars: { from: number; mm: number | null }[] } | null
+  rain?: { state: string; startsAt: number | null; intensity: Intensity | null; line: string | null; strip: boolean; bars: { from: number; mm: number | null }[]; endsAt?: number | null; endsBy?: boolean } | null
+  /** Batch SIMPLE-5, B5: the forecast's hourly rain for the next 7 h (each hour's end, mm), for the one rain line's dry reach past the nowcast's 2 h. */
+  rainHours?: RainHour[] | null
 }
 
 /** A sky call still worth showing: its colour is not over (src/core/skyCall.ts colourOver). */
@@ -252,11 +256,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.lookDeg, dayIndex: call.dayIndex, band }
   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
   const said = windWords(wind, units.wind)
-  const side = wind?.fromDeg == null ? null : windTag(wind.fromDeg, brief.facing)
+  /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
+  const side = windSideWords(wind?.fromDeg ?? null, brief.facing)
   const windPart: WindPart = {
     value: said === null ? null : { text: said, shared: { key: 'wind' } },
     tag: null,
-    line: [{ text: [gustWords(wind, units.wind), side === null ? null : sideWords(side)].filter((x) => x !== null).join(' · ') }].filter((x) => x.text !== ''),
+    line: [{ text: [gustWords(wind, units.wind), side].filter((x) => x !== null).join(' · ') }].filter((x) => x.text !== ''),
     /* Home_Visual: now and every 2 h, each with its speed. The same windAt, leaned to the station, as the words. */
     steps: wx === null ? null : [0, 2, 4, 6, 8].map((h) => {
       const w = h === 0 ? wind : windAt(wx, new Date(now.getTime() + h * HOUR), obs, now)
@@ -318,7 +323,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     rain:
       rain === null
         ? null
-        : { state: rain.state, startsAt: rain.startsAt?.getTime() ?? null, intensity: rain.intensity, line: fr.rainLine, strip: rainStripShown(rain, now), bars: rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })) },
+        : { state: rain.state, startsAt: rain.startsAt?.getTime() ?? null, intensity: rain.intensity, line: fr.rainLine, strip: rainStripShown(rain, now), bars: rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })), endsAt: rain.endsAt?.getTime() ?? null, endsBy: rain.endsBy },
+    rainHours: wx === null ? null : Array.from({ length: 7 }, (_, k) => { const end = Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR; return { at: end, mm: at('precipitation', new Date(end)) } }),
   }
   const st = brief.settled
   const skySettled = st.sky && stationNowAnswered(venue, now, online)
@@ -381,7 +387,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
   }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const order = tileOrder(persona)
+  const order = tileOrder(persona, HOME_FISH_TILE)
 
   return (
     <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'} {...pull.handlers}>
@@ -476,11 +482,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const w = p.data.window
       const win = w === null || w.to <= s0 || w.from >= s0 + span ? null : { from: share(Math.max(w.from, now.getTime())), to: share(w.to), text: `clean → ${hourWord(w.to)}` }
       const tag = [p.data.tag, p.data.far ?? null].filter((x) => x !== null).join(' · ')
+      /* Batch SIMPLE-5, Section 2.4: size (the value), quality (the tag) and "clean until 5p": the one window, from the one series Surf Now reads. */
+      const clean = cleanLine(w, now, timeZone)
+      const rest = p.data.line ?? []
       return {
         label: 'Surf',
         tag: tag === '' ? null : tag,
         value: p.data.value,
-        line: p.data.line,
+        line: clean === null ? p.data.line : [{ text: clean }, ...rest.map((x, i) => (i === 0 ? { ...x, text: ` · ${x.text}` } : x))],
         pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: hourWord(s0 + span - HOUR) }]} />,
       }
     }
@@ -830,6 +839,8 @@ function WeatherTile({ shown, says, now, timeZone, units, onOpen }: { shown: Sho
   const slots = stripFrom(w?.strip ?? [], now)
   const rainy = slots.some((s) => s.rainPct !== null)
   const rain = w?.rain ?? null
+  /* Batch SIMPLE-5, B5: the one rain line, from the nowcast (src/core/homeRainLine.ts); text only here, the tap is wired by the Weather map's agent through data-weather-map. */
+  const rainSays = says === null && shown !== null ? rainLine(rain, w?.rainHours, now, timeZone) : null
   const showRain = rain != null && rain.strip && rain.line !== null && says === null
   const words = w?.fog?.line ?? w?.cond ?? '—'
   /* Section 2.5: the strip starts at Now each time the home is drawn; a scroll to its end drops the edge's fade and ›. */
@@ -909,7 +920,7 @@ function WeatherTile({ shown, says, now, timeZone, units, onOpen }: { shown: Sho
           ›
         </span>
       </div>
-      <span className={`hwtile__line${showRain ? ' hwtile__line--rain' : ''}`} data-rain-strip={showRain ? '' : undefined}>
+      <span className="hwtile__line">
         {says?.kind === 'missing' ? (
           <>
             {`Didn't load · ${says.reason} `}
@@ -919,15 +930,16 @@ function WeatherTile({ shown, says, now, timeZone, units, onOpen }: { shown: Sho
           <Skel wide />
         ) : says !== null ? (
           <Says says={says} />
-        ) : showRain && rain !== null ? (
-          <>
-            <RainBars bars={rain.bars} />
-            <span className="hwtile__rainline">{rain.line}</span>
-          </>
         ) : (
           `${words} · H${deg(w?.hiC ?? null)} L${deg(w?.loC ?? null)}`
         )}
       </span>
+      {rainSays === null ? null : (
+        <span className="hwtile__rainnow" data-weather-map="radar" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined}>
+          {showRain && rain !== null ? <RainBars bars={rain.bars} /> : null}
+          <span className="hwtile__rainline">{rainSays.text}</span>
+        </span>
+      )}
     </div>
   )
 }

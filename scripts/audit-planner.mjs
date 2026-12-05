@@ -356,7 +356,8 @@ try {
     await onMap('home, Escape')
 
     /* Batch SIMPLE-2, Sections 2 and 3: the pages are the home's tiles (the menu has no cards); Back is the home, and off the home is the map. */
-    for (const tile of ['weather', 'drone', 'sky', 'fish']) {
+    /* SIMPLE-5, Section 2: Fish is off the home (HOME_FISH_TILE). Wind opens the wind view, walked on its own below. */
+    for (const tile of ['weather', 'drone', 'sky']) {
       await front()
       if (await tap(page.locator(`.home [data-tile="${tile}"]`), `the home's ${tile} tile`)) {
         await wait(1200)

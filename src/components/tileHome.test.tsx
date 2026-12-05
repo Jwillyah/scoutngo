@@ -11,11 +11,10 @@ const html = (persona: Persona | null) =>
 const tiles = (h: string) => [...h.matchAll(/data-tile="([a-z]+)"/g)].map((m) => m[1])
 
 describe('the tile home', () => {
-  it('the weather, then six tiles in the persona’s order', () => {
-    expect(tiles(html('surf'))).toEqual(['weather', 'surf', 'tide', 'wind', 'sky', 'fish', 'drone'])
-    expect(tiles(html('fish'))).toEqual(['weather', 'fish', 'tide', 'wind', 'water', 'sky', 'surf'])
-    expect(tiles(html('shoot'))).toEqual(['weather', 'sky', 'drone', 'wind', 'tide', 'surf', 'fish'])
-    expect(tiles(html('drone'))).toEqual(['weather', 'surf', 'drone', 'tide', 'wind', 'sky', 'fish'])
+  it('the weather, then five tiles, the same for every persona; no Fish, no Water (Batch SIMPLE-5, Section 2)', () => {
+    for (const p of ['surf', 'fish', 'shoot', 'drone', 'weather', null] as const) {
+      expect(tiles(html(p))).toEqual(['weather', 'sky', 'drone', 'wind', 'tide', 'surf'])
+    }
   })
   it('the spot ⌄ and the persona pill up top; the dock is Map and ☰, nothing else', () => {
     const h = html('surf')
