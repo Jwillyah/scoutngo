@@ -1,12 +1,17 @@
 /*
  * SEARCH v2's GEOCODERS (Batch Map, Section 2). Only the typed words go out
- * (the region words left out, src/core/spotSearch.ts parseQuery): no
- * position, no bias. More rows than are shown (20 from each), US only, and
+ * (the region words left out, src/core/spotSearch.ts parseQuery). The only
+ * position is the centre of a TOWN THE PERSON TYPED ("Virginia Beach", from
+ * the table in src/core/placeQuery.ts, 2 decimals): never the venue and never
+ * the map. More rows than are shown (20 from each), US only, and
  * OpenStreetMap's own class and type kept, so the phone can group them
  * (beaches, towns, businesses) and sort them by distance itself.
  */
 import { msUntilNominatim, markNominatim, NOMINATIM_URL, PHOTON_URL } from './search.ts'
-import { sameHouse, type Address, type GeoAsk, type GeoRow } from '../core/spotSearch.ts'
+import { missing, sameHouse, type Address, type GeoAsk, type GeoRow } from '../core/spotSearch.ts'
+import { askText, parsePlaceQuery, type PlaceQuery } from '../core/placeQuery.ts'
+import { biasBox } from '../core/geocode.ts'
+import type { LatLon } from '../core/geo.ts'
 import { distanceMeters } from '../core/geo.ts'
 import { spotKind, type KnownSpot } from '../core/knownSpots.ts'
 import { COAST_CAMS } from '../data/coastCams.ts'
@@ -78,7 +83,62 @@ async function askNominatim<T>(params: Record<string, string>, parse: (b: unknow
   return ask(`${NOMINATIM_URL}?${new URLSearchParams({ format: 'json', limit: String(ROWS_ASKED), countrycodes: 'us', ...params })}`, parse, signal)
 }
 
-export const photonUrlFor = (text: string): string => `${PHOTON_URL}?${new URLSearchParams({ q: text, limit: String(ROWS_ASKED) })}`
+/** `bias`: a town the person typed, to 2 decimals. Absent: no position at all. */
+export const photonUrlFor = (text: string, bias?: LatLon | null): string => {
+  const params = new URLSearchParams({ q: text, limit: String(ROWS_ASKED) })
+  if (bias !== undefined && bias !== null) {
+    params.set('lat', bias.lat.toFixed(2))
+    params.set('lon', bias.lon.toFixed(2))
+  }
+  return `${PHOTON_URL}?${params}`
+}
+
+/** How far round a typed town to prefer, metres: a bias, not a filter (bounded=0), so a place outside is still found. */
+export const TOWN_BIAS_METERS = 20_000
+const nominatimBias = (bias: LatLon | null | undefined): Record<string, string> => {
+  if (bias === undefined || bias === null) return {}
+  const [w, so, e, n] = biasBox(bias, TOWN_BIAS_METERS).map((v) => v.toFixed(2))
+  return { viewbox: `${w},${so},${e},${n}`, bounded: '0' }
+}
+
+/** A row that is the place typed: a named place (not a road) holding every word of the name, a typo allowed. */
+export const isTheName = (nameWords: readonly string[], r: GeoRow): boolean => r.osmKey !== 'highway' && nameWords.length > 0 && missing(nameWords, r.name) === 0
+
+/*
+ * A PLACE BY NAME, THE WAY A PERSON TYPES IT (SIMPLE-5, S4/B4). The name with
+ * its town ("Zekes Virginia Beach"), biased to the town typed. Photon and
+ * Nominatim first on the first spelling; if neither row is the name, the other
+ * spellings ("Zeke's", "Zeke", then the category put back) go to Photon one at
+ * a time, and last a second Nominatim question with the second spelling.
+ * Nominatim keeps its one-a-second clock (src/lib/search.ts).
+ */
+export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal): Promise<GeoAnswer> {
+  const stopped = () => signal?.aborted === true
+  const variants = pq.variants.length > 0 ? pq.variants : [pq.raw]
+  const text0 = askText(pq, variants[0])
+  const [a, b] = await Promise.all([askNominatim({ q: text0, ...nominatimBias(pq.bias) }, nominatimRows, signal), ask(photonUrlFor(text0, pq.bias), photonRows, signal)])
+  if (stopped()) return { status: 'aborted' }
+  let answered = a !== null || b !== null
+  const rows: GeoRow[] = [...(a ?? []), ...(b ?? [])]
+  for (const v of variants.slice(1)) {
+    if (rows.some((r) => isTheName(pq.nameWords, r))) break
+    const more = await ask(photonUrlFor(askText(pq, v), pq.bias), photonRows, signal)
+    if (stopped()) return { status: 'aborted' }
+    if (more !== null) {
+      answered = true
+      rows.push(...more)
+    }
+  }
+  if (variants.length > 1 && !rows.some((r) => isTheName(pq.nameWords, r))) {
+    const more = await askNominatim({ q: askText(pq, variants[1]), ...nominatimBias(pq.bias) }, nominatimRows, signal)
+    if (stopped()) return { status: 'aborted' }
+    if (more !== null) {
+      answered = true
+      rows.push(...more)
+    }
+  }
+  return answered ? { status: 'ok', rows, addresses: [] } : { status: 'failed' }
+}
 
 export async function geocodeWords(text: string, signal?: AbortSignal): Promise<GeoAnswer> {
   if (text.trim() === '') return { status: 'ok', rows: [], addresses: [] }
@@ -136,6 +196,56 @@ export function nominatimHouses(payload: unknown): House[] {
   })
 }
 
+/*
+ * THE CENSUS GEOCODER, for a house OpenStreetMap does not have (SIMPLE-5, S4).
+ * It sends no CORS header, so the page asks this app's own function
+ * (api/census.ts, POST, the address in the body, logs nothing), which asks the
+ * Census. ASKED SECOND, after Photon and Nominatim: where OpenStreetMap has the
+ * house its point is the building, where the Census interpolates along the
+ * street (194 m off the county's own point at 2401 Courthouse Dr,
+ * measurements/2026-11-18-search-address.md); where OpenStreetMap does not, the
+ * Census is what finds it.
+ */
+const titleCase = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(Nw|Ne|Sw|Se)\b/g, (m) => m.toUpperCase())
+
+export function censusRows(payload: unknown, address: Address): GeoRow[] {
+  const matches = (payload as { status?: unknown; matches?: unknown } | null)?.matches
+  if (!Array.isArray(matches)) return []
+  const out: GeoRow[] = []
+  for (const m of matches as { matched?: unknown; lat?: unknown; lon?: unknown }[]) {
+    const lat = Number(m.lat)
+    const lon = Number(m.lon)
+    if (typeof m.matched !== 'string' || !Number.isFinite(lat) || !Number.isFinite(lon)) continue
+    const [line, ...rest] = m.matched.split(',').map((x) => x.trim())
+    const house = /^(\d+[A-Za-z]?)\s+(.+)$/.exec(line ?? '')
+    if (house === null || !sameHouse(address, house[1], house[2])) continue
+    const where = rest.filter((x) => !/^\d{5}/.test(x)).map((x, i) => (i === 0 ? titleCase(x) : x)).join(', ')
+    out.push({ id: `c${lat.toFixed(5)},${lon.toFixed(5)}`, name: titleCase(line), where, at: { lat, lon }, osmKey: '', osmValue: '' })
+  }
+  return out
+}
+
+/** "425 E Pinner St, Suffolk, VA": the line and the town the Census wants, or null when it was told neither a state nor a zip (it needs one). */
+export function censusAddress(address: Address): string | null {
+  const place = parsePlaceQuery(address.town)
+  const town = place.town === null ? address.town : `${place.town.name}, ${place.town.state}`
+  const hasState = place.state !== null || /\b[A-Za-z]{2}\b\s*\d{0,5}\s*$/.test(address.town) || /\b\d{5}\b/.test(address.town)
+  return town === '' || !hasState ? null : `${address.line}, ${town}`
+}
+
+async function askCensus(address: Address, signal?: AbortSignal): Promise<GeoRow[] | null> {
+  const line = censusAddress(address)
+  if (line === null) return null
+  try {
+    const r = await fetch('/api/census', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: line }) })
+    if (!r.ok) return null
+    const body = (await r.json()) as { status?: unknown }
+    return body.status === 'ok' ? censusRows(body, address) : null
+  } catch {
+    return null
+  }
+}
+
 /** `words`: what the search by words would send (parseQuery's geocoderText), asked when no house matches. */
 export async function geocodeAddress(address: Address, words: string, signal?: AbortSignal): Promise<GeoAnswer> {
   let answered = false
@@ -156,6 +266,10 @@ export async function geocodeAddress(address: Address, words: string, signal?: A
     if (stopped()) return { status: 'aborted' }
     if (osm.length > 0) return { status: 'ok', rows: [], addresses: osm }
   }
+  /* Neither OpenStreetMap gazetteer has the house: the Census geocoder, through this app's function. */
+  const census = (await askCensus(address, signal)) ?? []
+  if (stopped()) return { status: 'aborted' }
+  if (census.length > 0) return { status: 'ok', rows: [], addresses: census }
   /* No house by that number: the words, as any other search. */
   const byWords = await geocodeWords(words, signal)
   return byWords.status === 'failed' && answered ? { status: 'ok', rows: [], addresses: [] } : byWords
@@ -163,5 +277,5 @@ export async function geocodeAddress(address: Address, words: string, signal?: A
 
 /** The spot picker's question, asked (src/core/spotSearch.ts geoAsk). */
 export function geocodeAsk(a: GeoAsk, signal?: AbortSignal): Promise<GeoAnswer> {
-  return a.kind === 'address' ? geocodeAddress(a.address, a.text, signal) : geocodeWords(a.text, signal)
+  return a.kind === 'address' ? geocodeAddress(a.address, a.text, signal) : geocodePlace(a.place, signal)
 }

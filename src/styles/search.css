@@ -75,3 +75,25 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
+
+/* SIMPLE-5, S4: nothing found: paste a maps link, or drop a pin. */
+.spick__none {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.spick__link {
+  min-height: 48px;
+  font-size: 16px;
+}
+.spick__linked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-glass);
+  background: var(--glass);
+  text-align: left;
+}

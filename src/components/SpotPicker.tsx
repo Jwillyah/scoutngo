@@ -2,7 +2,8 @@ import '../styles/search.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { nearSpots, roundToKm } from '../core/knownSpots.ts'
 import type { LatLon } from '../core/geo.ts'
-import { askKey, geoAsk, GROUP_TITLE, localPool, ownSpots, parseQuery, rankResults, type Group, type Result } from '../core/spotSearch.ts'
+import { askKey, geoAsk, GROUP_TITLE, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
+import { mapsLinkWords, parseMapsLink } from '../core/mapsLink.ts'
 import type { SpotIn } from '../core/bestSky.ts'
 import { keptOsmSpots } from '../lib/bestSkyOsm.ts'
 import { locateOnce, locateWords } from '../lib/locateOnce.ts'
@@ -12,6 +13,7 @@ import { distanceWords } from '../core/cloudLayerName.ts'
 import { judgeFix, locatedName } from '../core/locatedSpot.ts'
 import { bundledPlaceName } from '../core/nearestPlace.ts'
 import { bundledPlaces } from '../lib/useBundledPlaceName.ts'
+import { PINNED_PLACEHOLDER } from '../lib/search.ts'
 
 /*
  * WHERE DO YOU SHOOT? (Batch I, Section 1; board "BATCH I · first run").
@@ -42,9 +44,11 @@ interface SpotPickerProps {
   initialQuery?: string
   onPick: (at: LatLon, label: string) => void
   onClose?: () => void
+  /** "Drop a pin on the map" when nothing is found: opens the map where a long press drops one. Absent: the button is not shown. */
+  onDropPin?: () => void
 }
 
-export function SpotPicker({ title, saved, around, initialQuery = '', onPick, onClose }: SpotPickerProps) {
+export function SpotPicker({ title, saved, around, initialQuery = '', onPick, onClose, onDropPin }: SpotPickerProps) {
   const [query, setQuery] = useState(initialQuery)
   /* Batch 3D, Section 2: the map's spots already kept on this phone, read once, searched by name; nothing is asked. */
   const [osm, setOsm] = useState<SpotIn[]>([])
@@ -74,6 +78,9 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   const [locating, setLocating] = useState<string | null>(null)
   const [chip, setChip] = useState<'all' | Group>('all')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /* When nothing is found: a pasted maps link, read on the phone (src/core/mapsLink.ts); nothing is sent or opened. */
+  const [link, setLink] = useState('')
+  const linked = useMemo(() => parseMapsLink(link), [link])
 
   /* Under three letters there is nothing to search: no list, derived rather than kept. */
   const searching = query.trim().length >= 3
@@ -93,11 +100,11 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
     const ctl = new AbortController()
     timer.current = setTimeout(() => {
       setOnline({ text, result: 'searching' })
-      /* Only the typed words go out: no location, no bias (src/lib/spotSearchData.ts). */
+      /* Only the typed words go out, with the centre of a town if one was typed: never the venue or the map (src/lib/spotSearchData.ts). */
       void geocodeAsk(asked, ctl.signal).then((result) => {
         if (result.status !== 'aborted') setOnline({ text, result })
       })
-    }, 450)
+    }, 300)
     return () => ctl.abort()
     // `asked` is a new object on every keystroke; `key` is the question, and the same question is not asked twice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,11 +135,15 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   const near = centre === null ? [] : nearSpots(centre.at, KNOWN)
   const answer = searching && online !== null && online.text === key ? online.result : null
   const got = answer !== null && answer !== 'searching' && answer.status === 'ok' ? answer : null
-  const results: Result[] = searching ? rankResults(q, own, got?.rows ?? [], from, got?.addresses ?? []) : []
+  const results: Result[] = searching ? rankResults(asked === null ? q : rowQuery(q, asked.place), own, got?.rows ?? [], from, got?.addresses ?? []) : []
   const shown = results.filter((r) => chip === 'all' || r.group === chip)
   const groups = (['address', 'spot', 'beach', 'town', 'place', 'business'] as const).map((g) => ({ g, list: shown.filter((r) => r.group === g).slice(0, g === 'spot' ? 6 : 4) })).filter((x) => x.list.length > 0)
   const firstRun = !searching && centre === null && saved.length === 0 && query === ''
   const stillLooking = searching && (answer === null || answer === 'searching')
+  const lookedAndNone = searching && !stillLooking && results.length === 0 && (answer === null || answer === 'searching' || answer.status === 'ok')
+  const couldNotLook = answer !== null && answer !== 'searching' && answer.status === 'failed' && results.length === 0
+  /* Either way the paste-a-link way in stays: it needs no signal. */
+  const nothingFound = lookedAndNone || couldNotLook
 
   return (
     /* Batch DRONE, Section 6.6: the first run (nothing searched, saved or near): the block sits in the middle, not over an empty two-thirds. No "nearest" spots: with no location there is no nearest. */
@@ -190,7 +201,7 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
                   </span>
                   <span className="spick__text">
                     <span className="spick__name">{r.name}</span>
-                    <span className="spick__sub">{[r.where, r.note].filter((x) => x !== null && x !== '').join(' · ')}</span>
+                    <span className="spick__sub">{[r.type, r.where, r.note].filter((x) => x !== null && x !== undefined && x !== '').join(' · ')}</span>
                   </span>
                   <span className="spick__far">{miles(r.km)}</span>
                 </button>
@@ -200,8 +211,32 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
         </section>
       ))}
       {stillLooking && results.length === 0 ? <p className="spick__note">Searching…</p> : null}
-      {answer !== null && answer !== 'searching' && answer.status === 'failed' && results.length === 0 ? <p className="spick__note">The place search did not answer: no signal, or the service is busy.</p> : null}
-      {searching && !stillLooking && results.length === 0 && (answer === null || answer === 'searching' || answer.status === 'ok') ? <p className="spick__note">Nothing found by that name.</p> : null}
+      {nothingFound ? (
+        <div className="spick__none">
+          <p className="spick__note">{lookedAndNone ? 'Nothing found by that name.' : 'The place search did not answer: no signal, or the service is busy.'}</p>
+          <label className="spick__label" htmlFor="spick-link">
+            Paste a Google or Apple Maps link
+          </label>
+          <input id="spick-link" className="spick__search spick__link" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="maps.google.com/…" value={link} onChange={(e) => setLink(e.target.value)} />
+          {linked.status === 'ok' ? (
+            <button type="button" className="spick__row spick__linked" onClick={() => onPick(linked.at, linked.label ?? PINNED_PLACEHOLDER)}>
+              <span className="spick__name">{linked.label ?? 'The place in that link'}</span>
+              <span className="spick__sub">
+                {linked.at.lat.toFixed(4)}, {linked.at.lon.toFixed(4)} · read from the link, nothing was sent
+              </span>
+            </button>
+          ) : link.trim() === '' ? null : (
+            <p className="spick__note" role="status">
+              {mapsLinkWords(linked)}
+            </p>
+          )}
+          {onDropPin === undefined ? null : (
+            <button type="button" className="spick__locate" onClick={onDropPin}>
+              Drop a pin on the map
+            </button>
+          )}
+        </div>
+      ) : null}
       {searching ? <p className="spick__foot">Only the words you type are sent. Your own and our spots are found on your phone first. Businesses show when their name matches.</p> : null}
 
       {centre === null ? null : (

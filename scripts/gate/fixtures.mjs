@@ -256,6 +256,8 @@ export async function answer(href) {
     return json([], 'Nominatim fixture')
   }
   if (host === 'photon.komoot.io') return json({ type: 'FeatureCollection', features: [] }, 'Photon fixture')
+  /* SIMPLE-5, S4: the Census geocoder, through /api/census: no match, so the search falls on to the words. */
+  if (host === 'geocoding.geo.census.gov') return json({ result: { input: {}, addressMatches: [] } }, 'Census geocoder fixture')
   if (host === 'api.weather.gov') return { status: 503, type: 'application/json', body: Buffer.from('{}'), fixture: 'NWS unavailable' }
   if (host === 'www.ndbc.noaa.gov' && u.pathname.endsWith('.spec')) return text(NDBC_SPEC, 'text/plain', 'NDBC spectral summary')
   if (host === 'www.ndbc.noaa.gov') return text(NDBC_TEXT, 'text/plain', 'NDBC buoy text')

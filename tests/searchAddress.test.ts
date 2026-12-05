@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { distanceMeters } from '../src/core/geo.ts'
 import { addressParts, geoAsk, parseQuery, rankResults, sameHouse, type GeoRow } from '../src/core/spotSearch.ts'
+import { parsePlaceQuery } from '../src/core/placeQuery.ts'
 import { markNominatim } from '../src/lib/search.ts'
 import { geocodeAddress } from '../src/lib/spotSearchData.ts'
 import { insidePolygons, replayFetch, runPicker, type AddressFixture } from './searchAddressRun.ts'
@@ -95,10 +96,18 @@ describe('addresses: the right house first', () => {
         const url = new URL(u)
         looked += 1
         expect(['photon.komoot.io', 'nominatim.openstreetmap.org']).toContain(url.hostname)
-        for (const p of ['lat', 'lon', 'viewbox', 'bounded', 'bbox', 'location_bias_scale', 'zoom']) expect(url.searchParams.has(p), `${p} in ${u}`).toBe(false)
+        for (const p of ['bbox', 'location_bias_scale', 'zoom']) expect(url.searchParams.has(p), `${p} in ${u}`).toBe(false)
+        /* SIMPLE-5: a position goes only when a TOWN WAS TYPED, and it is that town's table centre to 2 decimals: never the venue or the map. */
+        const town = parsePlaceQuery(c.query).town
+        const positioned = ['lat', 'lon', 'viewbox', 'bounded'].filter((p) => url.searchParams.has(p))
+        if (town === null) expect(positioned, `a position in ${u}`).toEqual([])
+        if (url.searchParams.has('lat')) {
+          expect(url.searchParams.get('lat')).toBe(town!.at.lat.toFixed(2))
+          expect(url.searchParams.get('lon')).toBe(town!.at.lon.toFixed(2))
+        }
         const q = url.searchParams.get('q') ?? ''
-        /* Every word sent was typed (case and punctuation aside). */
-        const typed = new Set(c.query.toLowerCase().split(/[^a-z0-9']+/))
+        /* Every word sent was typed (case and punctuation aside), or the state of the town that was. */
+        const typed = new Set([...c.query.toLowerCase().split(/[^a-z0-9']+/), ...(town === null ? [] : [town.state.toLowerCase()])])
         for (const w of q.toLowerCase().split(/[^a-z0-9']+/).filter((x) => x !== '')) expect(typed.has(w), `"${w}" in ${u}`).toBe(true)
       }
     }
@@ -119,8 +128,8 @@ describe('place names: inside the place first', () => {
 
 describe('what is an address', () => {
   it('a house number and a street, a name before it dropped for the second try', () => {
-    expect(addressParts('Pub, 425 E Pinner St, Suffolk, VA 23434')).toEqual({ full: 'Pub, 425 E Pinner St, Suffolk, VA 23434', bare: '425 E Pinner St, Suffolk, VA 23434', number: '425', street: ['pinner'] })
-    expect(addressParts('425  E Pinner St ,Suffolk')).toEqual({ full: '425 E Pinner St, Suffolk', bare: null, number: '425', street: ['pinner'] })
+    expect(addressParts('Pub, 425 E Pinner St, Suffolk, VA 23434')).toEqual({ full: 'Pub, 425 E Pinner St, Suffolk, VA 23434', bare: '425 E Pinner St, Suffolk, VA 23434', number: '425', street: ['pinner'], line: '425 E Pinner St', town: 'Suffolk, VA 23434' })
+    expect(addressParts('425  E Pinner St ,Suffolk')).toEqual({ full: '425 E Pinner St, Suffolk', bare: null, number: '425', street: ['pinner'], line: '425 E Pinner St', town: 'Suffolk' })
     expect(addressParts('102 N 3rd St')?.street).toEqual(['3rd'])
     expect(addressParts('2 Mile Beach, NC')?.number).toBe('2')
   })
@@ -139,8 +148,8 @@ describe('what is an address', () => {
 
   it('a spot of ours that matches keeps the search by words', () => {
     expect(geoAsk('425 E Pinner St, Suffolk', false)?.kind).toBe('address')
-    expect(geoAsk('425 E Pinner St, Suffolk', true)).toEqual({ kind: 'words', text: '425 e pinner st suffolk' })
-    expect(geoAsk('wrightsville beach', false)).toEqual({ kind: 'words', text: 'wrightsville beach' })
+    expect(geoAsk('425 E Pinner St, Suffolk', true)).toMatchObject({ kind: 'words', text: '425 e pinner st suffolk' })
+    expect(geoAsk('wrightsville beach', false)).toMatchObject({ kind: 'words', text: 'wrightsville beach' })
   })
 })
 

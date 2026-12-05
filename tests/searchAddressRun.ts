@@ -8,7 +8,7 @@
  * saved answers and by scripts/measure-search-address.mjs to record them.
  */
 import { distanceMeters, type LatLon } from '../src/core/geo.ts'
-import { geoAsk, localPool, ownSpots, parseQuery, rankResults, type Result } from '../src/core/spotSearch.ts'
+import { geoAsk, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Result } from '../src/core/spotSearch.ts'
 import { geocodeAsk, PICKER_SPOTS } from '../src/lib/spotSearchData.ts'
 
 export interface PickerRun {
@@ -26,7 +26,7 @@ export async function runPicker(raw: string): Promise<PickerRun> {
   if (a === null) return { results: rankResults(q, own, [], null), asked: null, status: 'not asked' }
   const answer = await geocodeAsk(a)
   const ok = answer.status === 'ok' ? answer : null
-  return { results: rankResults(q, own, ok?.rows ?? [], null, ok?.addresses ?? []), asked: a.kind, status: answer.status }
+  return { results: rankResults(rowQuery(q, a.place), own, ok?.rows ?? [], null, ok?.addresses ?? []), asked: a.kind, status: answer.status }
 }
 
 /** An ArcGIS polygon: rings of [lon, lat], even-odd. */
@@ -78,6 +78,12 @@ export function replayFetch(cases: readonly AddressCase[], asked: string[] = [])
   return (async (input: RequestInfo | URL) => {
     const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     asked.push(href)
+    /* SIMPLE-5: a town typed adds its centre (lat, lon, viewbox) to the question. The 18 Nov answers were saved without it; the answer to the bare question stands in (tests/searchPlaces.test.ts holds answers recorded WITH it). */
+    if (!all.has(href)) {
+      const u = new URL(href)
+      for (const p of ['lat', 'lon', 'viewbox', 'bounded']) u.searchParams.delete(p)
+      if (all.has(u.href)) return new Response(JSON.stringify(all.get(u.href)), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
     if (!all.has(href)) throw new TypeError(`no saved answer for ${href}`)
     return new Response(JSON.stringify(all.get(href)), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }) as typeof fetch

@@ -21,6 +21,7 @@ import { STARTER_SPOTS } from '../data/bestSkySpots.ts'
 import { EXTRA_SPOTS, STARTER_ALIASES } from '../data/searchSpots.ts'
 import type { SpotIn } from './bestSky.ts'
 import { findLocal, type Candidate } from './spotFind.ts'
+import { parsePlaceQuery, typeLabel, type PlaceQuery } from './placeQuery.ts'
 
 const ORDINAL: Record<string, string> = { first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th' }
 const SAME: Record<string, string> = { street: 'st', avenue: 'ave', road: 'rd', drive: 'dr', north: 'n', south: 's', east: 'e', west: 'w', beach: 'beach', saint: 'st', mount: 'mt', point: 'pt', fishing: 'fishing' }
@@ -113,6 +114,8 @@ export interface Result {
   group: Group
   /** "faces ESE", "pier", or null. */
   note: string | null
+  /** What kind of place a geocoder's row is ("Restaurant", "Beach"), or null when it says nothing. Not set for our own spots. */
+  type?: string | null
   /** From the current spot, km; null with none. */
   km: number | null
 }
@@ -150,6 +153,17 @@ export function ownSpots(q: Query, from: LatLon | null, spots: readonly SurfSpot
   return findLocal(q.geocoderText, pool, from).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, km: f.km }))
 }
 
+/**
+ * The query as a geocoder's ROWS are held against it: the name's words, with
+ * the town and the category words ("restaurant") left out (src/core/placeQuery.ts).
+ * "Zekes restaurant Virginia beach" is "zekes": the row "Zeke's" holds it, and
+ * a row "holds" every word of "zekes restaurant" only if the name says "restaurant".
+ */
+export function rowQuery(q: Query, place: PlaceQuery): Query {
+  const w = words(place.nameWords.join(' ')).filter((x) => !FILLER.has(x))
+  return { ...q, words: w.length > 0 ? w : q.words, business: q.business || place.categories.length > 0 }
+}
+
 /** A geocoder's row, with OpenStreetMap's own class and type. */
 export interface GeoRow {
   id: string
@@ -181,7 +195,7 @@ export function groupOf(r: Pick<GeoRow, 'osmKey' | 'osmValue' | 'name'>): Group 
 export function rankResults(q: Query, own: readonly Result[], rows: readonly GeoRow[], from: LatLon | null, addresses: readonly GeoRow[] = []): Result[] {
   const km = (at: LatLon) => (from === null ? null : distanceMeters(from, at) / 1000)
   /* The geocoder's own order, the house it matched first: the whole address was typed, so no word or region filter. */
-  const fromAddresses: Result[] = addresses.map((r) => ({ id: r.id, name: r.name, where: r.where, at: r.at, group: 'address' as const, note: null, km: km(r.at) }))
+  const fromAddresses: Result[] = addresses.map((r) => ({ id: r.id, name: r.name, where: r.where, at: r.at, group: 'address' as const, note: null, type: 'Address', km: km(r.at) }))
   const fromRows: Result[] = []
   for (const r of rows) {
     if (q.region !== null && !inBox(r.at, q.region.box)) continue
@@ -197,7 +211,7 @@ export function rankResults(q: Query, own: readonly Result[], rows: readonly Geo
     if (own.some((o) => distanceMeters(o.at, r.at) < 300 || sameName(o)) || fromRows.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
     /* The address's own building, said again by the other gazetteer: once. */
     if (fromAddresses.some((o) => distanceMeters(o.at, r.at) < 50)) continue
-    fromRows.push({ id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, km: km(r.at) })
+    fromRows.push({ id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) })
   }
   const order: Group[] = ['spot', 'beach', 'town', 'place', 'business']
   const near = (a: Result, b: Result) => (a.km ?? 0) - (b.km ?? 0)
@@ -231,6 +245,10 @@ export interface Address {
   number: string
   /** The street's own words, its direction and kind left out: ["pinner"]. */
   street: string[]
+  /** The house and street alone, as typed: "425 E Pinner St". */
+  line: string
+  /** What was typed after the street (town, state, zip), commas between; "" when nothing. */
+  town: string
 }
 
 const STREET_KIND = new Set(['st', 'ave', 'rd', 'dr', 'blvd', 'boulevard', 'ln', 'lane', 'ct', 'court', 'pl', 'place', 'way', 'hwy', 'highway', 'pkwy', 'parkway', 'cir', 'circle', 'ter', 'terrace', 'trl', 'trail', 'n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'])
@@ -239,23 +257,64 @@ const HOUSE = /^(\d+[a-z]?)\s+(.*[a-z].*)$/i
 /** The street words two spellings share: "E Pinner St" and "East Pinner Street" are both ["pinner"]. */
 export const streetWords = (s: string): string[] => words(s).filter((w) => !STREET_KIND.has(w))
 
+/** Words that end a street's name ("Atlantic Ave", "Shore Drive"): where the town starts when no comma says so. Not directions. */
+const STREET_END = new Set(['st', 'street', 'ave', 'avenue', 'av', 'rd', 'road', 'dr', 'drive', 'blvd', 'boulevard', 'ln', 'lane', 'ct', 'court', 'pl', 'place', 'way', 'hwy', 'highway', 'pkwy', 'parkway', 'cir', 'circle', 'ter', 'terrace', 'trl', 'trail', 'sq', 'square', 'loop', 'pike', 'run', 'walk'])
+const DIRECTION = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west'])
+
+/**
+ * "2237 Pacific Ave Va Beach" is a street and a town with no comma between
+ * them: the street ends at its kind word (never at the first word, "1 Court
+ * St"), what follows is the town. Before this the town's words were counted as
+ * the street's ("pacific", "va", "beach"), so a house on any street with
+ * "beach" in it matched as the street asked for (docs causes: s4).
+ */
+function splitStreetLine(text: string): { street: string; rest: string } {
+  const ws = text.split(' ')
+  for (let k = 1; k < ws.length; k += 1) {
+    const w = ws[k].toLowerCase().replace(/\./g, '')
+    if (!STREET_END.has(w) || ws.slice(0, k).every((x) => DIRECTION.has(x.toLowerCase().replace(/\./g, '')))) continue
+    return { street: ws.slice(0, k + 1).join(' '), rest: ws.slice(k + 1).join(' ') }
+  }
+  return { street: text, rest: '' }
+}
+
 export function addressParts(raw: string): Address | null {
   const parts = raw.split(',').map((p) => p.replace(/\s+/g, ' ').trim()).filter((p) => p !== '')
   const i = parts.findIndex((p) => HOUSE.test(p))
   const m = i < 0 ? null : HOUSE.exec(parts[i])
   if (m === null) return null
-  const street = streetWords(m[2])
+  /* A town said after the street with no comma: split it off, so the street's words are the street's. */
+  const split = splitStreetLine(m[2])
+  const street = streetWords(split.street)
   /* A number, then a street with a word of its own and its kind ("425 E Pinner St"), or a town after a comma: "7 Eleven" and "17th Street Park" are not addresses. */
-  const kind = words(m[2]).some((w) => STREET_KIND.has(w) && w.length > 1)
+  const kind = words(split.street).some((w) => STREET_KIND.has(w) && w.length > 1)
   if (street.length === 0 || (!kind && i === parts.length - 1)) return null
-  return { full: parts.join(', '), bare: i === 0 ? null : parts.slice(i).join(', '), number: m[1].toLowerCase(), street }
+  const line = `${m[1]} ${split.street}`
+  const tail = [...(split.rest === '' ? [] : [split.rest]), ...parts.slice(i + 1)]
+  const full = [...parts.slice(0, i), line, ...tail].join(', ')
+  return { full, bare: i === 0 ? null : [line, ...tail].join(', '), number: m[1].toLowerCase(), street, line, town: tail.join(', ') }
 }
 
-/** Is a geocoder's house this address: the same number, and a street word in common. */
+/** A street's kind, one spelling: "Avenue" and "Ave" are "ave". Null when the text names none. */
+const KIND: Record<string, string> = { street: 'st', avenue: 'ave', av: 'ave', road: 'rd', drive: 'dr', boulevard: 'blvd', lane: 'ln', court: 'ct', place: 'pl', parkway: 'pkwy', highway: 'hwy', circle: 'cir', terrace: 'ter', trail: 'trl', square: 'sq' }
+export function streetKind(street: string): string | null {
+  const last = street.toLowerCase().replace(/[.,]/g, '').split(' ').filter((w) => STREET_END.has(w)).pop()
+  return last === undefined ? null : (KIND[last] ?? last)
+}
+
+/**
+ * Is a geocoder's house this address: the same number, every word of the typed
+ * street in the geocoder's street (a typo or a short form allowed), and not a
+ * different kind of street. "1200 Atlantic Ave" is not "1200 Atlantic Shores
+ * Drive": one shared word was enough until 5 Dec (docs causes: s4).
+ */
 export function sameHouse(a: Address, number: string, street: string): boolean {
   if (number.trim().toLowerCase() !== a.number) return false
   const got = streetWords(street)
-  return a.street.some((w) => got.includes(w))
+  const typedKind = streetKind(a.line)
+  const gotKind = streetKind(street)
+  if (typedKind !== null && gotKind !== null && typedKind !== gotKind) return false
+  return a.street.every((w) => got.some((g) => wordMatches(w, g, true)))
 }
 
 /**
@@ -264,15 +323,16 @@ export function sameHouse(a: Address, number: string, street: string): boolean {
  * otherwise (the region left out, as before). Only the typed words, never a
  * position.
  */
-export type GeoAsk = { kind: 'address'; address: Address; text: string } | { kind: 'words'; text: string }
+export type GeoAsk = { kind: 'address'; address: Address; text: string; place: PlaceQuery } | { kind: 'words'; text: string; place: PlaceQuery }
 
 export function geoAsk(raw: string, localMatched: boolean): GeoAsk | null {
   /* `text`, the words search (region left out), is also the address's fallback when no house matches. */
   const text = parseQuery(raw).geocoderText
   const address = localMatched ? null : addressParts(raw)
-  if (address !== null) return { kind: 'address', address, text }
-  return text === '' ? null : { kind: 'words', text }
+  const place = parsePlaceQuery(raw)
+  if (address !== null) return { kind: 'address', address, text, place }
+  return text === '' ? null : { kind: 'words', text, place }
 }
 
 /** One key per question: an answer to another question is not shown (E7). */
-export const askKey = (a: GeoAsk): string => (a.kind === 'address' ? `address:${a.address.full}` : a.text)
+export const askKey = (a: GeoAsk): string => (a.kind === 'address' ? `address:${a.address.full}` : `words:${a.place.raw.toLowerCase()}`)

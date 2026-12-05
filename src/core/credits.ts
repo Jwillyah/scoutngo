@@ -253,6 +253,18 @@ export const CREDITS: readonly Credit[] = [
     link: 'https://www.mapbox.com/legal/tos',
   },
   {
+    name: 'US Census Geocoder',
+    hosts: ['this app (/api/census)'],
+    use: 'Search, for a typed street address the map data has no house for (SIMPLE-5, S4)',
+    license: 'US Government work (public domain)',
+    attribution: null,
+    key: 'No',
+    rate: 'Not stated for single lookups',
+    status: 'check',
+    note: 'Confirm the Census Bureau states no limit or terms for single-address lookups from a server.',
+    link: 'https://geocoding.geo.census.gov/geocoder/',
+  },
+  {
     name: 'Google Street View',
     hosts: [],
     use: 'The ground picture at a planned spot (this app’s /api/streetview)',

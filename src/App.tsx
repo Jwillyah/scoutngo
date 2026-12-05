@@ -1588,7 +1588,13 @@ function App() {
    * iPhone a focus made outside a tap may not raise the keyboard (a check
    * for the phone); the box is focused either way.
    */
-  const spotPickerUp = (landingSeen && centre === null && bareLaunch) || spotPickOpen
+  /* "Drop a pin on the map" from the search's empty state: the first run's search steps aside for the map, where a long press drops the pin (SIMPLE-5, S4). */
+  const [pinDropWanted, setPinDropWanted] = useState(false)
+  const firstRunSearch = landingSeen && centre === null && bareLaunch && !pinDropWanted
+  useEffect(() => {
+    if (centre !== null && pinDropWanted) setPinDropWanted(false) // oxlint-disable-line react/set-state-in-effect -- the flag ends when the place exists
+  }, [centre, pinDropWanted])
+  const spotPickerUp = firstRunSearch || spotPickOpen
   useEffect(() => {
     if (!spotPickerUp) return
     let tries = 0
@@ -2966,7 +2972,7 @@ function App() {
       ) : null}
 
       {/* FIRST RUN, NO SETUP (Batch I, Section 1): no spot yet, so "Where do you go?" (Batch M), over everything. */}
-      {(landingSeen && centre === null && bareLaunch) || spotPickOpen ? (
+      {firstRunSearch || spotPickOpen ? (
         <Suspense fallback={null}>
         <SpotPicker
           title={centre === null ? 'Where do you go?' : 'Find a spot'}
@@ -2977,6 +2983,12 @@ function App() {
           around={centre}
           onPick={chooseSpot}
           onClose={centre === null ? undefined : () => setSpotPickOpen(false)}
+          onDropPin={() => {
+            setPinDropWanted(true)
+            setSpotPick(null)
+            setBriefOpen(false)
+            openPlanner('first-pin')
+          }}
         />
         </Suspense>
       ) : null}
