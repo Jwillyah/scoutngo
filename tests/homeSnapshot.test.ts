@@ -37,7 +37,7 @@ function drawn(shown: Record<HomePart, Shown<unknown> | null>) {
     return d?.value?.text ?? '—'
   }
   const sky = shown.sky?.data as { kind: 'sunset'; event: number; call: 'Go' | 'Maybe'; from: number | null; to: number | null; lookDeg: number } | null | undefined
-  const card = sky == null ? null : skyMoment({ ...sky, event: new Date(sky.event), from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to) }, now, TZ)
+  const card = sky == null ? null : skyMoment({ ...sky, sunDeg: sky.lookDeg, event: new Date(sky.event), from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to) }, now, TZ)
   const pics = HOME_PARTS.filter((k) => ((shown[k]?.data as { bars?: unknown[] } | null)?.bars?.length ?? 0) > 0)
   return { tiles: Object.fromEntries(HOME_PARTS.map((k) => [k, tile(k)])), card: card?.eyebrow ?? null, pics }
 }
@@ -87,7 +87,8 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
     const a = drawn(Object.fromEntries(HOME_PARTS.map((k) => [k, { data: F.A[k], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>)
     const b = drawn(Object.fromEntries(HOME_PARTS.map((k) => [k, { data: F.B[k], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>)
     expect([a.tiles.sky, a.tiles.surf, a.tiles.tide, a.card]).toEqual(['color possible', '1–2 ft', '—', null])
-    expect([b.tiles.sky, b.tiles.surf, b.tiles.tide, b.card]).toEqual(['color likely', '2–3 ft', 'high 2026-11-24T01:58:00.000Z', 'Color on now'])
+    /* Batch SIMPLE-5, A1.3: the recorded state B carries no gap toward the sun seen (it predates the rule), so the card says the window, not "Color on now". */
+    expect([b.tiles.sky, b.tiles.surf, b.tiles.tide, b.card]).toEqual(['color likely', '2–3 ft', 'high 2026-11-24T01:58:00.000Z', 'Sunset window now'])
   })
 
   it('the first open on a phone with nothing kept: each part is a skeleton until its inputs are in, then B; never A, never a dash on the way', () => {
@@ -99,7 +100,7 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
       expect(f.tiles.surf).not.toBe('1–2 ft')
       expect(f.tiles.tide).not.toBe('—')
     }
-    expect(frames.at(-1)?.card).toBe('Color on now')
+    expect(frames.at(-1)?.card).toBe('Sunset window now')
   })
 
   it('ten reloads, the parts arriving in a different order each time: identical tiles on every frame of every one', () => {
@@ -112,7 +113,7 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
     const [only] = [...seen].map((s) => JSON.parse(s))
     expect(only.tiles.sky).toBe('color likely')
     expect(only.tiles.surf).toBe('2–3 ft')
-    expect(only.card).toBe('Color on now')
+    expect(only.card).toBe('Sunset window now')
   })
 
   it('a picture once drawn stays drawn through every later frame', () => {

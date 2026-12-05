@@ -288,6 +288,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || deck === null ? '' : ` · deck moving ${moving}`}`,
         subData: { 'data-now-head': '' },
       },
+      /* Batch SIMPLE-5, C2: the conditions first, then the cams in a row; no cam is the hero. */
+      rowsFirst: true,
       children: <NowCams cams={cams} miles={miles} showRoad={showRoad} onShowRoad={() => setShowRoad((s) => !s)} />,
       rows: out,
       ...(onDetail === undefined ? {} : { onMore: () => onDetail('fire') }),
@@ -335,7 +337,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const c = calls[kind]
     const { event, read, doubt, verdict, sun, lead, fog } = c
     const az = sun === null ? null : sun.azimuth
-    const look = read?.lookDeg ?? az
+    /* Batch SIMPLE-5, A2: where to look is the sun at the event, always. */
+    const look = az
     const pink = az !== null && verdict?.afterglow != null && (verdict.afterglow.sky.fires || verdict.afterglow.sky.belt) ? compassPoint(az + 180) : null
     const word = kind === 'sunset' ? 'Sunset' : 'Sunrise'
     const peak = read?.peak ?? null
@@ -393,7 +396,16 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const sub =
       event === null
         ? 'No sunrise or sunset ahead in the forecast'
-        : [peak !== null ? `Peak ${clock(peak)}` : `${word} ${clock(event)}`, look === null ? null : `look ${compassPoint(look)}`, pink === null ? null : `pink ${pink} ${kind === 'sunset' ? 'after' : 'before'}`, fogWords].filter((x) => x !== null).join(' · ')
+        : [peak !== null ? `Peak ${clock(peak)}` : `${word} ${clock(event)}`, look === null ? null : `look ${compassPoint(look)}`, pink === null ? null : `pink ${pink} behind you`, fogWords].filter((x) => x !== null).join(' · ')
+    /*
+     * Batch SIMPLE-5, C2: answer first. The word, the time and where to look (the hero), the colour, golden and blue
+     * rows, then ONE plain why line: the fog's drop, else the gap the call was refused on, else the station's doubt,
+     * else the picture's own sentence. Then the picture.
+     */
+    const gapWhy = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
+    const whyText = fog?.line ?? gapWhy ?? doubt?.line ?? scene?.sentence ?? plainReason(read?.why ?? null) ?? (brief.status === 'loading' ? 'Reading the forecast…' : 'The forecast did not say.')
+    const whyLine = /[.…]$/.test(whyText) ? whyText : `${whyText}.`
+    const whyFrom = fog?.line != null ? 'fog' : gapWhy !== null ? 'gap' : doubt !== null ? 'doubt' : 'scene'
     const label = scene === null ? 'No sun position for this event' : `The sky toward the ${kind}: ${scene.layers.map((l) => `${l.label}${l.lit ? ', lit' : ''}`).join('; ') || 'no cloud to light'}${scene.fog === null ? '' : '; fog on the horizon'}, the sun ${scene.sun.label}`
     return {
       hero: {
@@ -404,16 +416,13 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       },
       children: (
         <div className="spage__callwhy">
-          {fog?.line == null ? null : (
-            <p className="spage__fogline" data-fog-line>
-              {fog.line}
-            </p>
-          )}
-          {doubt === null ? null : <p className="spage__doubt" data-doubt>{doubt.line}</p>}
-          {SKY_PICTURE_FLAT ? <p className="spage__why">{plainReason(read?.why ?? null) ?? (brief.status === 'loading' ? 'Reading the forecast…' : 'The forecast did not say.')}</p> : null}
+          <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
+            {whyLine}
+          </p>
         </div>
       ),
-      chart: SKY_PICTURE_FLAT ? <SkyPicture pic={pic} label={`The sky toward the ${kind}: ${pic?.deck?.label ?? 'no deck to light'}`} /> : <SkyScene scene={scene} label={label} />,
+      rowsFirst: true,
+      chart: SKY_PICTURE_FLAT ? <SkyPicture pic={pic} label={`The sky toward the ${kind}: ${pic?.deck?.label ?? 'no deck to light'}`} /> : <SkyScene scene={scene} label={label} caption={false} />,
       rows: kind === 'sunset' ? [golden, colour, blue, fogRow ?? moonRow] : [blue, colour, golden, fogRow ?? moonRow],
       onMore: () => setMoreOpen((o) => !o),
       actions,
@@ -524,35 +533,20 @@ function NowCams({ cams, miles, showRoad, onShowRoad }: { cams: SkyNowCams | nul
   const big = cams.big
   return (
     <section className="snow" aria-label="Sky cams">
-      {big === null ? (
+      {/*
+       * Batch SIMPLE-5, C2: the cams in a row under the call, the one facing the sun first; none is the hero.
+       * Batch SIMPLE-3, Section 3.7: every cam is a link out to its owner's page; nothing of it is fetched, shown or kept here.
+       */}
+      {big === null && cams.strip.length === 0 ? (
         <p className="tipage__card snow__none">No sky cam within {distanceWords(CAM_MAX_KM, miles)}.</p>
       ) : (
-        /*
-         * Batch SIMPLE-3, Section 3.7: a still only where the owner allows it in the app (cams.json embed); today none
-         * does (docs/batches/simple2-decisions.md), so every big card is a link out, said plainly: the owner's page
-         * opens in the browser. Nothing of the cam is fetched, shown or kept here.
-         */
-        <a className="tipage__card snow__big snow__big--out" href={big.cam.url} target="_blank" rel="noopener noreferrer" data-embed={String(big.cam.embed)} data-cam={big.cam.id}>
-          <span className="snow__chip">
-            {big.cam.name}
-            {big.cam.facing === null ? '' : ` · faces ${compassPoint(big.cam.facing)}`}
-          </span>
-          <span className="snow__why">{cams.bigWhy === null ? '' : WHY_WORD[cams.bigWhy]}</span>
-          <span className="snow__meta">
-            {camKind(big.cam)} · {big.cam.operator} · {dist(big.km)}
-          </span>
-          <span className="snow__out">
-            <b>Live on {big.cam.operator}&rsquo;s site · link out ↗</b>
-          </span>
-        </a>
-      )}
-      {cams.strip.length === 0 ? null : (
         <ul className="snow__strip">
-          {cams.strip.map((x) => (
+          {[...(big === null ? [] : [big]), ...cams.strip].map((x, i) => (
             <li key={x.cam.id}>
-              <a className="snow__small" href={x.cam.url} target="_blank" rel="noopener noreferrer" data-embed={String(x.cam.embed)}>
+              <a className="snow__small" href={x.cam.url} target="_blank" rel="noopener noreferrer" data-embed={String(x.cam.embed)} {...(i === 0 && big !== null ? { 'data-cam': x.cam.id } : {})}>
                 <b>{x.cam.name}</b>
                 <span>
+                  {i === 0 && big !== null && cams.bigWhy !== null ? `${WHY_WORD[cams.bigWhy]} · ` : ''}
                   {camKind(x.cam).replace(' cam', '')} · {x.cam.facing === null ? dist(x.km) : compassPoint(x.cam.facing)} ↗
                 </span>
               </a>

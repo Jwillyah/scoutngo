@@ -15,11 +15,12 @@
  * always replaces "no word yet" at once). Kept per spot
  * and event, so every screen reads the same held word (src/lib/useSkyCalls.ts).
  */
+import { gapConfirmed } from './briefing.ts'
 import type { SkyCallFull, SkyCalls } from './skyCall.ts'
 
 export const SKY_CALL_HOLD_MS = 10 * 60_000
 
-type Shown = Pick<SkyCallFull, 'read' | 'call' | 'word' | 'from' | 'to' | 'lookDeg' | 'doubt' | 'fog'>
+type Shown = Pick<SkyCallFull, 'read' | 'call' | 'word' | 'from' | 'to' | 'doubt' | 'fog'>
 
 export interface HeldCall {
   shown: Shown
@@ -27,7 +28,7 @@ export interface HeldCall {
   pending: { call: SkyCallFull['call']; since: number } | null
 }
 
-const shownOf = (c: SkyCallFull): Shown => ({ read: c.read, call: c.call, word: c.word, from: c.from, to: c.to, lookDeg: c.lookDeg, doubt: c.doubt, fog: c.fog })
+const shownOf = (c: SkyCallFull): Shown => ({ read: c.read, call: c.call, word: c.word, from: c.from, to: c.to, doubt: c.doubt, fog: c.fog })
 
 /**
  * One event's held call at `nowMs`, from the last state and the call computed now. Pure: the same inputs give the same state.
@@ -41,9 +42,25 @@ const shownOf = (c: SkyCallFull): Shown => ({ read: c.read, call: c.call, word: 
  */
 export function holdCall(prev: HeldCall | undefined, fresh: SkyCallFull, nowMs: number): HeldCall {
   if (prev === undefined || prev.shown.call === null || fresh.call === prev.shown.call) return { shown: shownOf(fresh), pending: null }
+  if (lateUpgrade(prev.shown.call, fresh, nowMs)) return { shown: prev.shown, pending: null }
   const since = prev.pending !== null && prev.pending.call === fresh.call ? prev.pending.since : nowMs
   if (nowMs - since >= SKY_CALL_HOLD_MS) return { shown: shownOf(fresh), pending: null }
   return { shown: prev.shown, pending: { call: fresh.call, since } }
+}
+
+/*
+ * NO LATE UPGRADES (Batch SIMPLE-5, A1.2; 4 Dec). Possible never becomes
+ * Likely inside LATE_UPGRADE_MS of the event unless the gap toward the sun
+ * was seen open in the last 30 min (src/core/briefing.ts gapConfirmed). On
+ * 4 Dec the call went Possible to Likely about 4:45 PM, two minutes before a
+ * sunset that never lit.
+ */
+export const LATE_UPGRADE_MS = 60 * 60_000
+
+function lateUpgrade(shown: SkyCallFull['call'], fresh: SkyCallFull, nowMs: number): boolean {
+  if (shown !== 'Maybe' || fresh.call !== 'Go') return false
+  if (fresh.event.getTime() - nowMs > LATE_UPGRADE_MS) return false
+  return !gapConfirmed(fresh.read?.gapAt, new Date(nowMs), fresh.event)
 }
 
 /** `calls` with each event's word held, `store` updated. `place` names the spot ("36.851,-75.980"). */

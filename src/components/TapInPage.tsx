@@ -80,11 +80,13 @@ export interface TapInPageProps {
   after?: ReactNode
   /** Content under the hero for a tabbed page: a function of the open tab; plain children for a page without tabs. */
   children?: ReactNode | ((tab: string) => ReactNode)
+  /** The rows right under the hero, before the children and the chart: an answer-first page (Batch SIMPLE-5, C2: the Sky event tabs). */
+  rowsFirst?: boolean
 }
 
 const warned = new Set<string>()
 
-export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children }: TapInPageProps) {
+export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, rowsFirst = false }: TapInPageProps) {
   const [own, setTab] = useState<string>(openTab(tabs, initialTab))
   const tab = controlled ?? own
   const go = (id: string) => {
@@ -102,6 +104,39 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
     if (next !== null) go(next)
   }
   const sub = spot === '' ? when : `${spot} · ${when}`
+  const rowsCard = shown.length === 0 && onMore === undefined ? null : (
+    <section className="tipage__card tipage__rows">
+      {shown.map((r) => {
+        const body = (
+          <>
+            {r.dot === undefined ? null : <span className={`tipage__dot tipage__dot--${r.dot}`} aria-hidden="true" />}
+            <span className="tipage__label">{r.label}</span>
+            <span className="tipage__val">
+              <b {...(r.shared === undefined ? {} : { 'data-shared': r.shared })}>{r.value}</b>
+              {r.detail === undefined ? null : <span className="tipage__detail"> {r.detail}</span>}
+              {r.onClick === undefined ? null : <span aria-hidden="true"> ›</span>}
+            </span>
+          </>
+        )
+        return r.onClick === undefined ? (
+          <div key={r.label} className="tipage__row">
+            {body}
+          </div>
+        ) : (
+          <button key={r.label} type="button" className="tipage__row tipage__row--tap" onClick={r.onClick}>
+            {body}
+          </button>
+        )
+      })}
+      {onMore === undefined ? null : (
+        <button type="button" className="tipage__row tipage__row--tap tipage__more" onClick={onMore}>
+          <span className="tipage__morelabel">More details</span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+    </section>
+  )
+
   return (
     <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety}>
       <div
@@ -143,40 +178,10 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
             )}
           </div>
         )}
+        {rowsFirst ? rowsCard : null}
         {typeof children === 'function' ? children(tab) : children}
         {chart === undefined ? null : <section className="tipage__card tipage__chart">{chart}</section>}
-        {shown.length === 0 && onMore === undefined ? null : (
-          <section className="tipage__card tipage__rows">
-            {shown.map((r) => {
-              const body = (
-                <>
-                  {r.dot === undefined ? null : <span className={`tipage__dot tipage__dot--${r.dot}`} aria-hidden="true" />}
-                  <span className="tipage__label">{r.label}</span>
-                  <span className="tipage__val">
-                    <b {...(r.shared === undefined ? {} : { 'data-shared': r.shared })}>{r.value}</b>
-                    {r.detail === undefined ? null : <span className="tipage__detail"> {r.detail}</span>}
-                    {r.onClick === undefined ? null : <span aria-hidden="true"> ›</span>}
-                  </span>
-                </>
-              )
-              return r.onClick === undefined ? (
-                <div key={r.label} className="tipage__row">
-                  {body}
-                </div>
-              ) : (
-                <button key={r.label} type="button" className="tipage__row tipage__row--tap" onClick={r.onClick}>
-                  {body}
-                </button>
-              )
-            })}
-            {onMore === undefined ? null : (
-              <button type="button" className="tipage__row tipage__row--tap tipage__more" onClick={onMore}>
-                <span className="tipage__morelabel">More details</span>
-                <span aria-hidden="true">›</span>
-              </button>
-            )}
-          </section>
-        )}
+        {rowsFirst ? null : rowsCard}
         {actions.length === 0 ? null : (
           <div className="tipage__actions">
             {actions.map((a) => {

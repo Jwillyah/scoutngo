@@ -31,14 +31,14 @@ describe('tile order per persona, the six-tile home behind HOME_FISH_TILE (on)',
 describe('the moment', () => {
   const now = at('2026-11-19T19:30:00Z') /* 2:30 PM EST */
   const sunset = at('2026-11-19T21:52:00Z')
-  const sky = skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: at('2026-11-19T21:40:00Z'), lookDeg: 245 }, now, TZ)
+  const sky = skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: at('2026-11-19T21:40:00Z'), sunDeg: 245 }, now, TZ)
   const surf: Moment = { kind: 'glassy', at: at('2026-11-20T11:00:00Z'), eyebrow: 'Glassy', line: '1–2 ft', target: 'surf' }
 
   it('Sky only for a Likely call (Go) within 3 h', () => {
     expect(sky?.line).toBe('Sunset color likely 4:52 PM · look WSW')
     expect(sky?.eyebrow).toBe('Coming up · 2 h 22 m')
-    expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, lookDeg: 245 }, now, TZ)).toBeNull()
-    expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: null, lookDeg: 245 }, at('2026-11-19T18:00:00Z'), TZ)).toBeNull()
+    expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, sunDeg: 245 }, now, TZ)).toBeNull()
+    expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: null, sunDeg: 245 }, at('2026-11-19T18:00:00Z'), TZ)).toBeNull()
     expect(skyMoment(null, now, TZ)).toBeNull()
   })
   it('the persona decides which wins; nothing worth it is no card', () => {

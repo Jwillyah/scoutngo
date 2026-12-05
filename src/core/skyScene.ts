@@ -156,6 +156,7 @@ export function scenePuffs(cover: number | null, index: number): ScenePuff[] {
 }
 
 const NAME_WORD: Record<Layer, string> = { high: 'the high cloud', mid: 'the mid deck', low: 'the low deck' }
+const LEVEL_WORD: Record<Layer, string> = { high: 'High', mid: 'Mid', low: 'Low' }
 const listWords = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 /**
@@ -175,14 +176,18 @@ export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog
     if (s.gap === 'open') parts[0] += ' through a gap toward the sun'
     else if (s.gap === 'partial') parts[0] += ' through a part gap toward the sun'
   } else if (dark.length > 0) {
-    parts.push(`${listWords(dark.map((l) => NAME_WORD[l.name])).replace(/^./, (c) => c.toUpperCase())} ${dark.length === 1 ? 'is' : 'are'} there, but the call does not see ${dark.length === 1 ? 'it' : 'them'} lit${s.gap === 'closed' ? ': no gap toward the sun' : ''}`)
+    /* Batch SIMPLE-5, C2: plain words, "Clouds at all 3 levels · no gap toward the sun expected". */
+    const levels = new Set(dark.map((l) => l.name)).size
+    const where = levels === 3 ? 'Clouds at all 3 levels' : levels === 2 ? 'Clouds at 2 levels' : `${LEVEL_WORD[dark[0].name]} cloud`
+    parts.push(`${where} · ${s.gap === 'open' || s.gap === 'partial' ? 'not expected to light' : 'no gap toward the sun expected'}`)
   } else if (s.call !== null) {
     parts.push('No cloud to light')
   }
   if (fogHigh) parts.push(`fog sits low${s.facingDeg === null ? '' : ' on the water'}, so the sun ${s.kind === 'sunrise' ? 'comes up' : 'goes down'} soft`)
   if (parts.length === 0) return 'The forecast did not say.'
   const sentence = parts.join('; ')
-  return `${sentence.replace(/^./, (c) => c.toUpperCase())}.`
+  /* A "·" line reads as a line, not a sentence: no full stop after it alone. */
+  return `${sentence.replace(/^./, (c) => c.toUpperCase())}${parts.length === 1 && sentence.includes(' · ') ? '' : '.'}`
 }
 
 export function skyScene(s: SkySceneIn): SkySceneOut | null {

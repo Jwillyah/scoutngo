@@ -14,6 +14,7 @@
  *               words ever go to a geocoder
  *   typos       one letter off in a word of four or more, two in eight or more
  */
+import { compassPoint } from './field.ts'
 import { distanceMeters, type LatLon } from './geo.ts'
 import { REGIONS, SURF_SPOTS, type SurfSpot } from '../data/surfSpots.ts'
 import { STARTER_SPOTS } from '../data/bestSkySpots.ts'
@@ -116,8 +117,7 @@ export interface Result {
   km: number | null
 }
 
-const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
-const faces = (deg: number) => `faces ${COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]}`
+const faces = (deg: number) => `faces ${compassPoint(deg)}`
 
 /** A surf spot as the fuzzy match reads it (Batch 3D, Section 2). */
 export function surfCandidate(s: SurfSpot): Candidate {

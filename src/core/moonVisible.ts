@@ -38,7 +38,15 @@ export function moonSeenAtRise(paths: readonly ModelPath[]): MoonSeen | null {
   return t.open >= GAP_OPEN ? 'likely' : t.open >= GAP_PARTIAL ? 'possible' : 'unlikely'
 }
 
-/** "Moon visible at rise: likely", "… the forecast did not say". */
-export function moonSeenWords(s: MoonSeen | null): string {
+/** Past this many days the cloud forecast is not asked (Batch SIMPLE-5, C2). */
+export const CLOUD_FORECAST_DAYS = 7
+
+/**
+ * "Moon visible at rise: likely", "… the forecast did not say". A moonrise
+ * more than CLOUD_FORECAST_DAYS out with no read says why there is none:
+ * "Too far out for a cloud forecast" (Batch SIMPLE-5, C2).
+ */
+export function moonSeenWords(s: MoonSeen | null, rise: Date | null = null, now: Date | null = null): string {
+  if (s === null && rise !== null && now !== null && rise.getTime() - now.getTime() > CLOUD_FORECAST_DAYS * 86_400_000) return 'Too far out for a cloud forecast'
   return `Moon visible at rise: ${s ?? 'the forecast did not say'}`
 }

@@ -13,12 +13,11 @@
 import { moonGoAlert, type MoonHomeMoment } from './moonMoment.ts'
 import type { RainNow } from './rainNow.ts'
 import { colourOver, type SkyCall } from './skyCall.ts'
+import { compassPoint } from './field.ts'
 import { formatClock } from './timezone.ts'
 
 export const GO_ALERT_WITHIN_MS = 45 * 60_000
 
-const POINTS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'] as const
-const point16 = (deg: number) => POINTS16[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]
 
 /** The event's key, so an alert is said once. */
 export const goAlertKey = (c: SkyCall): string => `${c.kind}-${c.event.getTime()}`
@@ -50,7 +49,7 @@ export function goAlertDue(c: SkyCall | null, now: Date, sent: readonly string[]
   if (from.getTime() - now.getTime() > GO_ALERT_WITHIN_MS) return null
   if (now.getTime() >= to.getTime()) return null
   if (sent.includes(goAlertKey(c))) return null
-  return `Go now · color likely · ${formatClock(from, timeZone)}–${formatClock(to, timeZone)} · look ${point16(c.lookDeg)}`
+  return `Go now · color likely · ${formatClock(from, timeZone)}–${formatClock(to, timeZone)} · look ${compassPoint(c.sunDeg)}`
 }
 
 /* ------------------------------------------------------------ rain and moon */

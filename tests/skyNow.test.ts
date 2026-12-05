@@ -64,7 +64,9 @@ describe('the station over the models (1.2): 12 Nov 9:40 AM', () => {
   })
   it('the Sky page shows it under the call, and Now is its first tab', () => {
     const page = readFileSync('src/components/SkyPage.tsx', 'utf8')
-    expect(page).toMatch(/data-doubt>\{doubt\.line\}/)
+    /* Batch SIMPLE-5, C2: the doubt is the page's one why line when it is the reason. */
+    expect(page).toMatch(/doubt\?\.line \?\? scene\?\.sentence/)
+    expect(page).toMatch(/whyFrom === 'doubt' \? \{ 'data-doubt': '' \}/)
     /* Batch SIMPLE-3, Section 3.1: fixed tabs Now · Sunrise · Sunset · Night, Now first. */
     expect(page).toMatch(/\(\['now', 'sunrise', 'sunset', 'night'\] as const\)\.map\(\(id\) => \(\{ id, label: SKY_TAB_LABEL\[id\] \}\)\)/)
   })

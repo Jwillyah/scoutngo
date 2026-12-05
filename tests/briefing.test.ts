@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { bestOfWeek, certainty, colorTag, dayCall, droneTag, eventCall, lightSteps, surfLine, surfTag, tideDay, windLevel, windTag } from '../src/core/briefing.ts'
 import { fireVerdict, type FireContext } from '../src/core/fireOutlook.ts'
+import { satRead } from '../src/core/goesNowcast.ts'
 import { parseMetarSky } from '../src/core/metar.ts'
 import { formatClock } from '../src/core/timezone.ts'
 import { parseFirePaths, pathsAt } from '../src/lib/skyFireData.ts'
@@ -34,13 +35,26 @@ function verdictOn(date: string, withStation: boolean) {
 
 const LOG: Record<string, 'fired' | 'nothing'> = { '2026-10-29': 'fired', '2026-11-02': 'fired', '2026-10-30': 'nothing', '2026-10-11': 'nothing' }
 
+/* The satellite's line toward the sun that morning (tests/data/goes-<date>.json): since Batch SIMPLE-5, A1, a Go needs the gap toward the sun seen open. */
+const satOn = (date: string) => {
+  const g = JSON.parse(readFileSync(`tests/data/goes-${date}.json`, 'utf8')) as { samples: { km: number; c: number | null }[]; frame: string; airC: number | null }
+  return satRead(g.samples, new Date(g.frame), g.airC)
+}
+/*
+ * 2 Nov fired under a sheet of cirrus: infrared reads the whole line cold (94% of 100-400 km), so no gap toward
+ * the sun can be computed from it and the call is Possible, not Likely. The cost of A1.1, said, not hidden:
+ * a Possible on a day that fired, against Likely on 4 Dec and 30 Nov under grey.
+ */
+const AT_40: Record<string, 'Go' | 'Maybe' | 'Skip'> = { '2026-10-29': 'Go', '2026-11-02': 'Maybe', '2026-10-30': 'Skip', '2026-10-11': 'Skip' }
+
 describe('the accuracy bar: every logged morning, replayed', () => {
   for (const [date, outcome] of Object.entries(LOG)) {
-    it(`${date} (${outcome}): 40 minutes out with the station, a hit`, () => {
+    it(`${date} (${outcome}): 40 minutes out with the station and the satellite`, () => {
       const { event, verdict } = verdictOn(date, true)
-      const read = eventCall(verdict, 'sunrise', event, new Date(event.getTime() - 40 * 60_000))
-      if (outcome === 'fired') expect(read.call).toBe('Go')
-      else expect(read.call).toBe('Skip')
+      const read = eventCall(verdict, 'sunrise', event, new Date(event.getTime() - 40 * 60_000), satOn(date), { venue: PIER })
+      expect(read.call).toBe(AT_40[date])
+      /* Without any read toward the sun, never a Go. */
+      expect(eventCall(verdict, 'sunrise', event, new Date(event.getTime() - 40 * 60_000)).call).not.toBe('Go')
     })
     it(`${date}: a day out, no Go without the nowcast`, () => {
       const { event, verdict } = verdictOn(date, false)
@@ -77,8 +91,8 @@ describe('the parts', () => {
   })
 
   it('the day takes its better event; the week its best', () => {
-    const { event, verdict } = verdictOn('2026-11-02', true)
-    const go = eventCall(verdict, 'sunrise', event, new Date(event.getTime() - 40 * 60_000))
+    const { event, verdict } = verdictOn('2026-10-29', true)
+    const go = eventCall(verdict, 'sunrise', event, new Date(event.getTime() - 40 * 60_000), satOn('2026-10-29'), { venue: PIER })
     const skip = eventCall(verdictOn('2026-10-11', true).verdict, 'sunset', new Date(event.getTime() + 11 * 3_600_000), event)
     expect(dayCall([skip, go])?.call).toBe('Go')
     expect(bestOfWeek([skip, go])?.event).toEqual(event)

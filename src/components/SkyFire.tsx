@@ -118,7 +118,7 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
   const obs = useSkyObs(venue, event, stations?.[0] === undefined ? null : { id: stations[0].sky.station, sky: stations[0].sky }, lead?.layer ?? null, realNow)
   const name = (l: Layer) => layerWords(l, obs?.truth ?? null, LAYER_WORD)
   /* Within the hour, a reported deck and an open gap are the call, and time the colour from under (Batch J, Sections 2-3): the same as Today. */
-  const seen = obs === null || event === null || verdict === null ? null : eventCall(verdict, kind, event, realNow, null, { venue, truth: obs.truth, gap: obs.gap })
+  const seen = obs === null || event === null || verdict === null ? null : eventCall(verdict, kind, event, realNow, null, { venue, truth: obs.truth, gap: obs.gap, gapAt: new Date(obs.at) })
   const byStations = seen !== null && seen.call === 'Go' && seen.peak != null
   /* Batch QA, Section 0: the call, as the home, the menu and the Sky page say it (src/core/briefing.ts eventCall, the words colorWords'), never the models' own word beside it. */
   /*

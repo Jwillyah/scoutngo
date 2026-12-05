@@ -40,10 +40,14 @@ export interface SkyObs {
   vivid: Vivid
   sat: SatRead | null
   profile: Profile | null
+  /** When these were read, ms: the gap's age for the sky call (Batch SIMPLE-5, A1). */
+  at: number
 }
 
 interface Got {
   key: string
+  /** When the answers came back, ms. */
+  at: number
   profile: Profile | null
   sounding: Awaited<ReturnType<typeof fetchSounding>>
   pireps: string[]
@@ -82,7 +86,7 @@ function fetchGot(key: string, venue: LatLon, event: Date, station: string | nul
       fetchRuns(venue, azimuthDeg, event).catch(() => null),
       fetchAfd(venue).catch(() => null),
     ])
-    return { key, profile, sounding, pireps, sat, azimuthDeg, line, reports, echoesKm, air, rainMm, runs, afd }
+    return { key, at: Date.now(), profile, sounding, pireps, sat, azimuthDeg, line, reports, echoesKm, air, rainMm, runs, afd }
   })()
 }
 
@@ -153,6 +157,6 @@ export function useSkyObs(venue: LatLon | null, event: Date | null, station: { i
       contrails: got.profile !== null && contrailsLikely(got.profile.levels),
       afd: got.afd === null ? null : { office: got.afd.office, issued: got.afd.issued, line: afdSkyLine(got.afd.text) },
     }
-    return { truth, gap, vivid, sat: got.sat, profile: got.profile }
+    return { truth, gap, vivid, sat: got.sat, profile: got.profile, at: got.at }
   }, [key, got, station, modelLayer])
 }

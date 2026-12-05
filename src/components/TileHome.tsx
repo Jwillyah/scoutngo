@@ -119,7 +119,10 @@ interface SkyPart {
   call: 'Go' | 'Maybe' | 'Skip' | null
   from: number | null
   to: number | null
+  /** The sun's azimuth at the event: where to look (Batch SIMPLE-5, A2). Kept under its old name so a saved snapshot still reads. */
   lookDeg: number
+  /** When the gap toward the sun was last seen open (src/core/briefing.ts gapConfirmed); null or absent: not seen. */
+  gapAt?: number | null
   dayIndex: number
   /** "overcast now · clears 4p" (src/core/homeWeather.ts cloudBandWords). */
   band?: string | null
@@ -253,7 +256,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const t = new Date(Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR)
     return { at: t, pct: at('cloud_cover', new Date(t.getTime() + HOUR / 2)) }
   }), timeZone)
-  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.lookDeg, dayIndex: call.dayIndex, band }
+  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band }
   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
@@ -376,7 +379,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const swell = coast ? swellMoment(fun === null || fun === 'now' ? fun : new Date(fun), null, now, timeZone) : null
     /* Batch SIMPLE-3, Section 2b: the moon's one moment (Supermoon, Big moonrise, Moonset at sunrise; src/core/moonMoment.ts). */
     const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
-    const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), lookDeg: sky.lookDeg }, now, timeZone)
+    const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt) }, now, timeZone)
     const r = wShown?.rain ?? null
     const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
     const f = wShown?.fog ?? null

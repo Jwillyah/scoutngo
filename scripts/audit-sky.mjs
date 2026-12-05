@@ -10,7 +10,7 @@
  * nearest station (KNTU) reports a broken deck at 5,500 ft twelve minutes
  * before; the models are the gate's fake Open-Meteo.
  *
- *   opens     on Now at 10:30 AM (src/core/skyTabs.ts skyOpenTab)
+ *   opens     on Sunset at 10:30 AM, the next event (src/core/skyTabs.ts skyOpenTab)
  *   tabs      Now · Sunrise · Sunset · Night (fixed, Batch SIMPLE-3 S3.1; the day in the eyebrow), each a tap
  *   Now       the cams: a big card and links, every one a link out to its
  *             owner (target _blank, noopener), no <img>, <video> or <iframe>
@@ -218,14 +218,14 @@ try {
       await ctx.close()
       continue
     }
-    /* The rule: 10:30 AM, between sunrise + 30 min and sunset - 90 min, is Now. */
+    /* The rule (Batch SIMPLE-5, C2): the next event's tab; at 10:30 AM that is the sunset. */
     const day = getTimes(new Date('2026-11-19T17:00:00Z'), SPOT.lat, SPOT.lon)
     console.log(`  sunrise ${day.sunrise.toISOString()} sunset ${day.sunset.toISOString()}; opened on ${JSON.stringify(l.tabs.find((t) => t.on)?.t)}`)
     if (l.tabs.map((t) => t.t).join('|') !== 'Now|Sunrise|Sunset|Night') fail(`${look.key}: the tabs read ${JSON.stringify(l.tabs.map((t) => t.t))}`)
-    if (l.tabs[0]?.on !== true) fail(`${look.key}: at 10:30 AM the Sky page opened on ${JSON.stringify(l.tabs.find((t) => t.on)?.t)}, not Now`)
+    if (l.tabs[2]?.on !== true) fail(`${look.key}: at 10:30 AM the Sky page opened on ${JSON.stringify(l.tabs.find((t) => t.on)?.t)}, not Sunset (the next event)`)
 
     for (const tab of TABS) {
-      if (tab.id !== 'now') {
+      {
         await page.locator('.tipage.spage .tipage__tabs [role="tab"]', { hasText: tab.pill }).first().tap({ timeout: 4000 }).catch(() => fail(`${look.key}: no ${tab.id} tab to tap`))
       }
       let t = null

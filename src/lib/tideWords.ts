@@ -2,6 +2,7 @@
  * THE TIDE SHEET'S WORDS: one plain sentence a ten-year-old gets, then the
  * numbers. Computed values only; nothing here is guessed.
  */
+import { compassPoint } from '../core/field.ts'
 import { isGlassy, windToBeach, type WindToBeach } from '../core/coastFacing.ts'
 import type { TideDirection } from '../core/tide.ts'
 
@@ -14,8 +15,8 @@ export function motionWords(direction: TideDirection, feetPerHour: number | null
 export const metresToFeet = (m: number): number => m * 3.28084
 export const celsiusToF = (c: number): number => (c * 9) / 5 + 32
 
-const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
-export const compass = (deg: number): string => COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]
+/* The app's one compass table (src/core/field.ts). */
+export const compass = (deg: number): string => compassPoint(deg)
 
 export interface GlassRead {
   glassy: boolean

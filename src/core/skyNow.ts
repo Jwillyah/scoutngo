@@ -28,6 +28,7 @@ import type { CallRead } from './briefing.ts'
 import type { FireVerdict } from './fireOutlook.ts'
 import type { CloudGroup, MetarSky } from './metar.ts'
 import { skyCell } from './statStrip.ts'
+import { compassPoint8 } from './field.ts'
 
 export const NOW_AFTER_SUNRISE_MIN = 30
 export const NOW_BEFORE_SUNSET_MIN = 90
@@ -137,8 +138,7 @@ export interface StationDoubt {
  */
 export const FAST_DECK_KT = 20
 export const MOVING_STALE_MS = 30 * 60_000
-const POINTS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
-const point8 = (deg: number) => POINTS8[Math.round((((deg % 360) + 360) % 360) / 45) % 8]
+const point8 = compassPoint8
 
 /** A deck the station reports now that the models' mean clears by the event; null when they agree or the report is stale. */
 export function stationDoubt(

@@ -45,16 +45,14 @@ describe('1.2 observed cloud beats the models inside T-90', () => {
       const { read } = replay('2026-11-15', min)
       expect(read.call, `T-${min}`).toBe('Go')
       expect(read.why).toMatch(/^Observed over the models: KNTU reports a broken deck at 6,[05]00 ft over you/)
-      expect(read.lookDeg).toBeGreaterThan(236)
-      expect(read.lookDeg).toBeLessThan(259)
+      expect(read.why).not.toMatch(/look E/)
     }
   })
   it('14 Nov (good toward WSW): Possible or better at T-60 and T-30, toward WSW, not the afterglow ENE', () => {
     for (const min of [60, 30]) {
       const { read } = replay('2026-11-14', min)
       expect(['Go', 'Maybe'], `T-${min}`).toContain(read.call)
-      expect(read.lookDeg).toBeGreaterThan(236)
-      expect(read.lookDeg).toBeLessThan(259)
+      expect(read.why).not.toMatch(/look E|behind you/)
     }
   })
   it('T-3 h is outside the window: the models\' call, as before', () => {
@@ -83,13 +81,22 @@ describe('1.1 and 1.3 one sky call, held until the colour is over', () => {
     expect(readFileSync('src/components/TileHome.tsx', 'utf8')).toMatch(/const calls = useSkyCalls\(brief, venue, now, timeZone\)/)
     expect(readFileSync('src/components/SkyPage.tsx', 'utf8')).not.toMatch(/nextEvent\(/)
   })
+  /*
+   * Batch SIMPLE-5, A1.3: "Color now" needs the gap toward the sun seen within 30 min of the sunset. The replay's
+   * last satellite frame is 4:20 PM, 35 min before it; on the phone the gap watch reads until the sunset
+   * (src/lib/useSkyObs.ts), so the read carries a gap seen at 4:45 here.
+   */
+  const seen = { ...read, gapAt: new Date('2026-11-15T21:45:00Z') }
+  const daysSeen: SkyDayIn[] = [{ ...days[0], reads: { sunrise: null, sunset: seen } }, days[1]]
   it('the pill and the call agree on the event and the word at 4:59 PM', () => {
     const at459 = new Date('2026-11-15T21:59:00Z')
-    const c = skyCallNow(days, at459, venue)!
+    const c = skyCallNow(daysSeen, at459, venue)!
     expect(colorNowLine([c.read], at459, venue, TZ)).toBe('Color now · sunset 4:55 PM · look WSW')
+    /* The replay's own read, its gap last seen 35 min before the sunset: the window, not "Color now". */
+    expect(colorNowLine([skyCallNow(days, at459, venue)!.read], at459, venue, TZ)).toBe('Sunset window now · color not confirmed · look WSW')
   })
   it('during the colour the Now headline is the event: "whole sky · look WSW then overhead" under the reported deck', () => {
-    const c = skyCallNow(days, new Date('2026-11-15T21:59:00Z'), venue)!
+    const c = skyCallNow(daysSeen, new Date('2026-11-15T21:59:00Z'), venue)!
     expect(colourNowWords(c, new Date('2026-11-15T21:59:00Z'), true)).toBe('whole sky · look WSW then overhead')
     expect(colourNowWords(c, new Date('2026-11-15T21:59:00Z'), false)).toBe('look WSW')
     expect(colourNowWords(c, new Date('2026-11-15T20:00:00Z'), true)).toBeNull()

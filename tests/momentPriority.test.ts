@@ -55,7 +55,7 @@ describe('an NWS warning beats everything', () => {
 
 describe('then the persona’s order', () => {
   it('Shoot: a Likely sky beats fish, the moon’s non-Supermoon cards, surf, rain and fog', () => {
-    const sky = skyMoment({ kind: 'sunset', event: new Date('2026-11-24T21:52:00Z'), call: 'Go', from: null, lookDeg: 245 }, NOW, TZ)
+    const sky = skyMoment({ kind: 'sunset', event: new Date('2026-11-24T21:52:00Z'), call: 'Go', from: null, sunDeg: 245 }, NOW, TZ)
     expect(sky).not.toBeNull()
     expect(pickMoment([card('fish'), card('moonrise'), card('glassy'), card('rain'), card('fog'), card('swell'), sky], 'shoot', NOW)?.kind).toBe('sky')
   })

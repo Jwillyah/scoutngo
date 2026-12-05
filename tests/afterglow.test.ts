@@ -68,7 +68,7 @@ describe('12 Nov sunset, replayed', () => {
     const v = fireVerdict(pathsAt(parseFirePaths(fx.payload)!, fx.hour), { event, kind: 'sunset', venue: PIER, facing: truth.place.facingDeg })
     expect(v?.word).not.toBe('unlikely')
     expect(v?.afterglow?.counts).toBe(true)
-    expect(afterglowWords(v, clock)).toBe('Pink on the clouds over the ocean, 4:56 PM–5:11 PM · look ENE')
+    expect(afterglowWords(v, clock)).toBe('Pink on the clouds over the ocean to the ENE (behind you), 4:56 PM–5:11 PM')
   })
   it('as it was called, 30 min before: Maybe, all five models see the pink; without the opposite sky the words would not say it', () => {
     const event = getTimes(new Date('2026-11-12T12:00:00Z'), PIER.lat, PIER.lon).sunset as Date
@@ -88,11 +88,13 @@ describe('12 Nov sunset, replayed', () => {
 })
 
 describe('the home says where to look', () => {
-  it('"Color now" looks at the opposite sky when that is the color', async () => {
+  /* Batch SIMPLE-5, A2 (4 Dec "look ENE" at a WSW sunset): "look" is the sun's azimuth, always; the opposite sky's pink is said in plain words, never as the look. */
+  it('an opposite-sky Possible still looks at the sun, and its why says the pink is behind you', async () => {
     const { colorNowLine } = await import('../src/core/colorNow.ts')
     const event = new Date('2026-11-12T21:56:37Z')
-    const read = { kind: 'sunset' as const, event, call: 'Maybe' as const, why: '', confirmed: false, colorFrom: event, colorTo: event, setUp: null, agree: 2, of: 5, lookDeg: 68 }
-    expect(colorNowLine([read], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toBe('Color now · sunset 4:56 PM · look ENE')
-    expect(colorNowLine([{ ...read, lookDeg: null }], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toMatch(/look WSW$/)
+    const read = { kind: 'sunset' as const, event, call: 'Maybe' as const, why: '', confirmed: false, colorFrom: event, colorTo: event, setUp: null, agree: 2, of: 5 }
+    expect(colorNowLine([read], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toBe('Sunset window now · color unlikely · look WSW')
+    const seen = { ...read, call: 'Go' as const, gapAt: new Date(event.getTime() - 5 * 60_000) }
+    expect(colorNowLine([seen], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toBe('Color now · sunset 4:56 PM · look WSW')
   })
 })

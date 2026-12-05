@@ -103,6 +103,8 @@ export interface GapRead {
   slotEdgeKm: number | null
   /** "WSW". */
   toward: string
+  /** The line's azimuth, degrees: the sun's at the event (Batch SIMPLE-5, A1 checks a Go's gap is toward the sun). */
+  azimuthDeg?: number
   stations: GapStation[]
   stationsSay: GapState | null
   satSays: GapState | null
@@ -170,5 +172,5 @@ export function gapRead(g: GapIn): GapRead {
   const evidence = [...names, ...(names.length === 0 && satWord !== null ? [satWord] : []), ...(showers ? ['showers in the gap'] : [])]
   const line = state === null ? `Gap to the ${toward}: no station or satellite can say` : `Gap to the ${toward}: ${state === 'partly' ? 'partly open' : state}${evidence.length === 0 ? '' : ` · ${evidence.join(', ')}`}`
   const slotEdgeKm = sat.says === 'open' ? sat.edgeKm : edgeKm
-  return { state, edgeKm, slotEdgeKm, toward, stations, stationsSay: st.says, satSays: sat.says, satEdgeKm: sat.edgeKm, showers, line }
+  return { state, edgeKm, slotEdgeKm, toward, azimuthDeg: g.azimuthDeg, stations, stationsSay: st.says, satSays: sat.says, satEdgeKm: sat.edgeKm, showers, line }
 }

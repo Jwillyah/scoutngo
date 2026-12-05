@@ -33,7 +33,7 @@ import { lookWindow, type FireVerdict } from './fireOutlook.ts'
 import type { SatRead } from './goesNowcast.ts'
 import { layerWords, type DeckTruth } from './layerTruth.ts'
 import type { MetarSky } from './metar.ts'
-import type { GapRead } from './gapWatch.ts'
+import { fromSatellite, type GapRead } from './gapWatch.ts'
 import { underLitWindow } from './underLight.ts'
 import { LAYER_WORD } from './skyColour.ts'
 import { rangeSizeWords } from './surfReads.ts'
@@ -74,8 +74,14 @@ export interface CallRead {
   gapLine?: string | null
   /** The best spot near when it beats here (Batch BEST SKY, Section 6): "Lynnhaven Inlet 6 mi NW". */
   bestNear?: string | null
-  /** Where to look, degrees, when it is not the sun's way (the opposite sky's pink, Batch NOW, Section 0). */
-  lookDeg?: number | null
+  /**
+   * When the gap toward the sun was last seen open (Batch SIMPLE-5, A1): the
+   * stations and satellite along the sun's line (src/core/gapWatch.ts), else
+   * the satellite's own line. Null: not seen open. There is no "look"
+   * field: where to look is the sun's azimuth at the event, always (A2), so
+   * no call can carry another direction there.
+   */
+  gapAt?: Date | null
   /** Models agreeing that it fires, for the week's certainty dots. */
   agree: number
   of: number
@@ -104,6 +110,64 @@ export interface CallObs {
   sky?: { sky: MetarSky; at: Date } | null
   /** The wind by height over you at an instant (src/lib/skyObsData.ts profile): how fast a reported deck moves on (src/core/deckMotion.ts). Null: not known, no speed assumed. */
   winds?: ((at: Date) => readonly LevelWind[] | null) | null
+  /** When `gap` was read. Left out: read now (a test, or a caller handing what it has this minute). */
+  gapAt?: Date | null
+}
+
+/*
+ * A GAP TOWARD THE SUN (Batch SIMPLE-5, A1; 4 Dec sunset near Norfolk). The
+ * app went Possible to Likely and then "Color on now" under a solid mid and
+ * low deck to the WSW and overhead, moving fast, with the only clearing to
+ * the ENE, behind the viewer. No colour. The same miss as 30 Nov.
+ *
+ *   LIKELY NEEDS IT. A Go needs low-angle clearing computed toward the sun:
+ *   the gap read along the sun's line (stations and satellite, within
+ *   GAP_TOWARD_SUN_DEG of the sun's azimuth at the event), else the
+ *   satellite's own line, carried to the event, saying open, read no more
+ *   than GAP_CONFIRMED_MS ago. Clearing on the opposite side never counts:
+ *   the opposite sky's pink is a Maybe at most.
+ *
+ * Code, never a model: the azimuth is suncalc's, the gap is gapWatch's.
+ */
+export const GAP_TOWARD_SUN_DEG = 30
+export const GAP_CONFIRMED_MS = 30 * 60_000
+
+export interface SunGap {
+  /** Seen open toward the sun. */
+  open: boolean
+  /** When it was read; null when nothing could say. */
+  at: Date | null
+  /** "Gap to the WSW: shut · ...", or why nothing could say. */
+  line: string
+}
+
+const apart = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540) % 360) - 180)
+
+/** The gap toward the sun at the event, from what was read (src/core/gapWatch.ts). */
+export function gapTowardSun(obs: CallObs | null, sat: SatRead | null, sunAzDeg: number | null, now: Date): SunGap {
+  const g = obs?.gap ?? null
+  /* No venue given (a replay with the satellite alone): the satellite's line is the sun's by construction, but no compass word is made up. */
+  const toward = sunAzDeg === null ? 'toward the sun' : `to the ${compassPoint(sunAzDeg)}`
+  if (g !== null && g.state !== null && sunAzDeg !== null && (g.azimuthDeg == null || apart(g.azimuthDeg, sunAzDeg) <= GAP_TOWARD_SUN_DEG)) {
+    return { open: g.state === 'open', at: obs?.gapAt ?? now, line: g.line }
+  }
+  if (sat !== null) {
+    const s = fromSatellite(sat.samples, sat.groundC)
+    if (s.says !== null) return { open: s.says === 'open', at: sat.at, line: `Gap ${toward}: ${s.says === 'open' ? `open · satellite clear past ${Math.round(s.edgeKm ?? 0)} km` : 'shut · satellite cloud to the end'}` }
+  }
+  return { open: false, at: null, line: `Gap ${toward}: no station or satellite can say` }
+}
+
+/**
+ * Seen open toward the sun within GAP_CONFIRMED_MS of `now`; once the event
+ * has passed, within GAP_CONFIRMED_MS before it, because the observations
+ * stop at the event (src/lib/useSkyObs.ts OBS_AFTER_MS) and the gap that
+ * matters is the one the sun set through.
+ */
+export function gapConfirmed(gapAt: Date | null | undefined, now: Date, event: Date): boolean {
+  if (gapAt == null) return false
+  const anchor = Math.min(now.getTime(), event.getTime())
+  return anchor - gapAt.getTime() <= GAP_CONFIRMED_MS && gapAt.getTime() <= now.getTime() + 10 * 60_000
 }
 
 /*
@@ -158,6 +222,19 @@ function reportMovedOn(obs: CallObs | null, sat: SatRead | null, kind: Kind, eve
 const venueOf = (o: CallObs | null) => o?.venue ?? { lat: 0, lon: 0 }
 
 export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat: SatRead | null = null, obs: CallObs | null = null): CallRead {
+  const r = rawCall(v, kind, event, now, sat, obs)
+  const sun = obs?.venue == null ? null : getPosition(event, obs.venue.lat, obs.venue.lon).azimuth
+  const g = gapTowardSun(obs, sat, sun, now)
+  const seen = g.open && gapConfirmed(g.at, now, event) ? g.at : null
+  if (r.call !== 'Go') return { ...r, gapAt: seen }
+  /* A1.1: no Go without the gap toward the sun seen open at the call. */
+  /* The Go's own why, without its promise of light ("Lit from underneath, look WSW."), which the gap has just taken back. */
+  const facts = r.why.replace(/ Lit from underneath, look [A-Z]+\.$/, '')
+  if (seen === null) return { ...r, call: 'Maybe', confirmed: false, gapAt: null, why: `Not Likely: ${g.open ? `${g.line}, but not read in the last ${GAP_CONFIRMED_MS / 60_000} min` : g.line}. ${facts}` }
+  return { ...r, gapAt: seen }
+}
+
+function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat: SatRead | null, obs: CallObs | null): CallRead {
   const base = { kind, event, confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 0, of: 0, gapLine: obs?.gap?.state == null ? null : obs.gap.line }
   const near = Math.abs(event.getTime() - now.getTime()) <= CONFIRM_WITHIN_MS
   if (sat !== null && sat.blocked) return { ...base, agree: v?.agree ?? 0, of: v?.of ?? 0, call: 'Skip', why: `${sat.line}.` }
@@ -189,8 +266,8 @@ export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: D
   if (seen !== null) {
     const sunDeg = getPosition(event, venueOf(obs).lat, venueOf(obs).lon).azimuth
     const look = compassPoint(sunDeg)
-    if (seen.amount !== 'SCT') return { ...base, ...timing0, by: seen.station, confirmed: true, lookDeg: sunDeg, call: 'Go', why: `Observed over the models: ${seen.line}. Lit from underneath, look ${look}.` }
-    if (v === null || v.word === 'unlikely' || (v.word === 'possible' && v.afterglow?.counts === true && lookWindow(v) === null)) return { ...base, ...timing0, by: seen.station, lookDeg: sunDeg, call: 'Maybe', why: `Observed over the models: ${seen.line}. Possible, look ${look}.` }
+    if (seen.amount !== 'SCT') return { ...base, ...timing0, by: seen.station, confirmed: true, call: 'Go', why: `Observed over the models: ${seen.line}. Lit from underneath, look ${look}.` }
+    if (v === null || v.word === 'unlikely' || (v.word === 'possible' && v.afterglow?.counts === true && lookWindow(v) === null)) return { ...base, ...timing0, by: seen.station, call: 'Maybe', why: `Observed over the models: ${seen.line}. Possible, look ${look}.` }
   }
   if (near && truth?.measured === true && gap?.state === 'shut') {
     return { ...base, ...timing0, by: truth.station, call: 'Skip', why: `A ${truth.words} over you, and the gap toward the sun shut: the light cannot get under it.` }
@@ -214,12 +291,18 @@ export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: D
   const lit = top !== undefined && top.agree > 0 ? `${top.agree} of ${top.of} models see lit ${layerWords(top.layer, obs?.truth ?? null, LAYER_WORD)}` : null
   const timing = { colorFrom: w?.from ?? null, colorTo: w?.to ?? null, setUp: w === null ? null : new Date(w.from.getTime() - SET_UP_BEFORE_MS), agree: v.agree, of: v.of }
   if (v.word === 'unlikely') return { ...base, ...timing, call: 'Skip', why: `${v.line.replace(/^Color unlikely: /, '').replace(/^./, (c) => c.toUpperCase())}.` }
-  /* Possible by the opposite sky alone (Batch NOW, Section 0): its own minutes, from the sunset (to the sunrise). */
+  /*
+   * Possible by the opposite sky alone (Batch NOW, Section 0): its own
+   * minutes, from the sunset (to the sunrise). Batch SIMPLE-5, A2: said in
+   * plain words, "to the ENE (behind you)"; never a "look" of its own. On
+   * 4 Dec this branch's anti-solar bearing was the call's look, and the
+   * home said "sunset 4:47p · look ENE", the opposite side of the sky.
+   */
   const glow = v.afterglow
   if (w === null && glow?.counts === true) {
-    const look = compassPoint(antiSolar(glow.sunAzDeg))
-    const at = glow.overWater ? 'over the ocean' : `to the ${look}`
-    return { ...base, ...timing, colorFrom: glow.window.from, colorTo: glow.window.to, setUp: new Date(glow.window.from.getTime() - SET_UP_BEFORE_MS), lookDeg: antiSolar(glow.sunAzDeg), call: 'Maybe', why: `Possible: pink on the clouds ${at} ${kind === 'sunset' ? 'after the sunset' : 'before the sunrise'}, look ${look} (${glow.agree} of ${glow.of} models).` }
+    const behind = compassPoint(antiSolar(glow.sunAzDeg))
+    const at = glow.overWater ? `over the ocean to the ${behind} (behind you)` : `to the ${behind} (behind you)`
+    return { ...base, ...timing, colorFrom: glow.window.from, colorTo: glow.window.to, setUp: new Date(glow.window.from.getTime() - SET_UP_BEFORE_MS), call: 'Maybe', why: `Possible: pink on the clouds ${at} ${kind === 'sunset' ? 'after the sunset' : 'before the sunrise'} (${glow.agree} of ${glow.of} models).` }
   }
   const st = v.station
   const gapHolds = st === null ? false : w?.layer === 'low' ? st.lowBaseM === null || st.lowBaseM >= LOW_LID_M : st.lowOverhead < OVERCAST_PCT

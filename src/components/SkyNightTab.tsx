@@ -73,7 +73,7 @@ function MoonSeenLine({ venue, rise, azimuth, now }: { venue: LatLon; rise: Date
   if (seen === undefined) return null
   return (
     <p className="snight__mline" data-moon-seen={seen ?? 'unknown'}>
-      {moonSeenWords(seen)}
+      {moonSeenWords(seen, rise, now)}
     </p>
   )
 }

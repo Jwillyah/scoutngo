@@ -89,7 +89,10 @@ describe('the tone and the one sentence', () => {
     expect(skyScene({ ...base, kind: 'sunset', sunAzDeg: 242, fog: null, gap: null })!.sentence).toBe('The mid deck and the high cloud are lit from under.')
   })
   it('nothing lit, nothing known: says so, never a promise', () => {
-    expect(skyScene({ ...base, call: 'Skip', fog: null, gap: 'closed', layers: [{ layer: 'low', baseFt: 2500, cover: 95, lit: false, measured: true, by: 'KNTU' }] })!.sentence).toBe('The low deck is there, but the call does not see it lit: no gap toward the sun.')
+    expect(skyScene({ ...base, call: 'Skip', fog: null, gap: 'closed', layers: [{ layer: 'low', baseFt: 2500, cover: 95, lit: false, measured: true, by: 'KNTU' }] })!.sentence).toBe('Low cloud · no gap toward the sun expected')
+    /* Batch SIMPLE-5, C2: the words Jwilly asked for, for the three layers dark. */
+    const three = (['low', 'mid', 'high'] as const).map((layer, i) => ({ layer, baseFt: [2500, 9000, 25000][i], cover: 90, lit: false, measured: true, by: null }))
+    expect(skyScene({ ...base, call: 'Skip', fog: null, gap: null, layers: three })!.sentence).toBe('Clouds at all 3 levels · no gap toward the sun expected')
     expect(skyScene({ ...base, call: null, fog: null, layers: [] })!.sentence).toBe('The forecast did not say.')
     expect(skyScene({ ...base, call: 'Skip', fog: null, layers: [] })!.sentence).toBe('No cloud to light.')
   })

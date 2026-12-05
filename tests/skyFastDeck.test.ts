@@ -98,10 +98,13 @@ describe('30 Nov: an old report under fast cloud does not hold up Likely', () =>
     for (const s of ['T-90', 'T-60', 'T-30']) expect(d.sat(s)?.overCold, s).toBe(0)
   })
 
-  it('before: Likely from the 2:56 PM report until it was 75 min old (T-38)', () => {
-    for (const [min, stage] of [[80, 'T-90'], [60, 'T-60'], [45, 'T-60'], [40, 'T-30']] as const) {
+  it('before: Likely from the 2:56 PM report until it was 75 min old (T-38), while the satellite saw the way to the sun open', () => {
+    for (const [min, stage] of [[80, 'T-90'], [60, 'T-60'], [45, 'T-60']] as const) {
       expect(d.call(min, held, d.sat(stage), false).call, `T-${min}`).toBe('Go')
     }
+    /* Batch SIMPLE-5, A1.1: the 4:10 PM frame has cloud to the end of the line toward the sun, so no Likely from T-40 by any rule. */
+    expect(d.call(40, held, d.sat('T-30'), false).call).toBe('Maybe')
+    expect(d.call(40, held, d.sat('T-30'), false).why).toMatch(/^Not Likely: Gap to the \w+: shut · satellite cloud to the end\./)
   })
 
   it('after: Possible once the report is over 45 min old, and the why says how far the deck has gone', () => {
@@ -121,8 +124,8 @@ describe('30 Nov: an old report under fast cloud does not hold up Likely', () =>
     expect(new Date(d.event.getTime() - 80 * 60_000).getTime() - held.at.getTime()).toBeLessThanOrEqual(FAST_DECK_FRESH_MS)
   })
 
-  it('at 4:18 PM the 4:12 PM report (BKN050) makes Likely and the 3:56 PM one (SCT060 BKN220) Possible: a report that steps back in time swings the call', () => {
-    expect(d.call(30, d.report('21:12'), d.sat('T-30'), true).call).toBe('Go')
+  it('at 4:18 PM neither report makes Likely now: the satellite\'s line toward the sun is cloud to the end (Batch SIMPLE-5, A1.1; before it, the 4:12 PM report made Likely and the 3:56 PM one Possible)', () => {
+    expect(d.call(30, d.report('21:12'), d.sat('T-30'), true).call).toBe('Maybe')
     expect(d.call(30, d.report('20:56'), d.sat('T-30'), true).call).toBe('Maybe')
   })
 })
@@ -134,8 +137,7 @@ describe('14 and 15 Nov stay as the field saw them', () => {
       const now = new Date(d.event.getTime() - min * 60_000)
       const r = d.call(min, latest(d, now), d.sat(stage), true)
       expect(['Go', 'Maybe'], `T-${min}`).toContain(r.call)
-      expect(r.lookDeg ?? 0).toBeGreaterThan(236)
-      expect(r.lookDeg ?? 0).toBeLessThan(259)
+      expect(r.why).not.toMatch(/look E|behind you/)
     }
   })
 

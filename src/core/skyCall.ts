@@ -15,7 +15,8 @@
  * (tests/skyCall.test.ts holds them to it).
  */
 import { getPosition } from 'suncalc'
-import type { CallRead } from './briefing.ts'
+import { gapConfirmed, type CallRead } from './briefing.ts'
+import { compassPoint } from './field.ts'
 import type { FireVerdict } from './fireOutlook.ts'
 import { colorWords } from './homeDay.ts'
 import type { MetarSky } from './metar.ts'
@@ -42,9 +43,8 @@ export interface SkyCall {
   /** The colour's window, when the call has one. */
   from: Date | null
   to: Date | null
-  /** Where the sun is at the event, and where the call says to look (the pink's way when that is the colour). */
+  /** Where the sun is at the event: where to look, always (Batch SIMPLE-5, A2). */
   sunDeg: number
-  lookDeg: number
   /** Which day of `days` it is on. */
   dayIndex: number
 }
@@ -68,7 +68,7 @@ export function skyCallNow(days: readonly SkyDayIn[], now: Date, venue: { lat: n
       if (colourOver(event, read).getTime() <= now.getTime()) continue
       if (best !== null && best.event.getTime() <= event.getTime()) continue
       const sunDeg = getPosition(event, venue.lat, venue.lon).azimuth
-      best = { kind, event, read, call: read?.call ?? null, word: colorWords(read?.call ?? null), from: read?.colorFrom ?? null, to: read?.colorTo ?? null, sunDeg, lookDeg: read?.lookDeg ?? sunDeg, dayIndex }
+      best = { kind, event, read, call: read?.call ?? null, word: colorWords(read?.call ?? null), from: read?.colorFrom ?? null, to: read?.colorTo ?? null, sunDeg, dayIndex }
     }
   })
   return best
@@ -80,8 +80,6 @@ export function colourLive(c: SkyCall, now: Date): boolean {
   return now.getTime() >= from.getTime() && now.getTime() <= colourOver(c.event, c.read).getTime()
 }
 
-const POINTS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'] as const
-const point16 = (deg: number) => POINTS16[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]
 
 /**
  * The Now headline's line while the colour is on (Batch CORE, Section 1.3):
@@ -90,8 +88,9 @@ const point16 = (deg: number) => POINTS16[Math.round((((deg % 360) + 360) % 360)
  * Maybe or a Go.
  */
 export function colourNowWords(c: SkyCall | null, now: Date, deckOverhead: boolean): string | null {
-  if (c === null || (c.call !== 'Go' && c.call !== 'Maybe') || !colourLive(c, now)) return null
-  const look = point16(c.lookDeg)
+  /* Batch SIMPLE-5, A1.3: colour on now only for a Likely with the gap toward the sun seen in the last 30 min. */
+  if (c === null || c.call !== 'Go' || !gapConfirmed(c.read?.gapAt, now, c.event) || !colourLive(c, now)) return null
+  const look = compassPoint(c.sunDeg)
   return deckOverhead ? `whole sky · look ${look} then overhead` : `look ${look}`
 }
 

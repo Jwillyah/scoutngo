@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-04",
+  "event": "sunset",
+  "place": {
+    "where": "near Norfolk, VA",
+    "note": "No exact coordinate kept. Tests use Norfolk (36.85, -76.29), the batch's point. The phone said sunset 4:47 PM, which is suncalc's sunset about 0.3 deg of longitude east of this point (Virginia Beach 36.85, -75.98 sets at 4:47:18 PM); at Norfolk it is 4:48:32 PM."
+  },
+  "truth": {
+    "sky": "a solid mid and low deck to the WSW and overhead, moving fast; the only clearing to the ENE, behind the viewer",
+    "color": "none; straight to grey blue hour",
+    "photos": "Jwilly's 4:26 PM and 5:01 PM sets",
+    "call": "Unlikely"
+  },
+  "appSaid": {
+    "at1602": { "call": "Possible", "tile": "sunset 4:47p · look ENE" },
+    "at1624": { "call": "Possible", "tile": "sunset 4:47p · look ENE", "skyAge": "3 h ago" },
+    "at1645": { "call": "Likely", "note": "about when it flipped, from Jwilly's account" },
+    "at1701": { "call": "Likely", "banner": "COLOR ON NOW · Sunset color likely 4:47 PM · look WSW", "skyNow": "deck moving ENE · 38 kt aloft" }
+  },
+  "inputs": {
+    "recorded": false,
+    "obsGap": "At the flip the gap watch had no read (the Sky observations had not loaded: Sky said 3 h ago at 4:24). A shut gap read would have stopped the old rule (briefing.ts skips the observed deck under a shut gap).",
+    "note": "No inputs were recorded that evening. These are built from what the batch describes (docs/batches/batch-simple5-addendum.md, A1) so the rules can be held to it: a deck over you and along the sun's line to the WSW, fast wind aloft from the WSW, and the only open sky on the opposite side. The station ids on the line are the ASOS sites near it; their reports are constructed, not archived.",
+    "airC": 12,
+    "windAloft": { "fromDeg": 250, "kt": 38 },
+    "korf": {
+      "early": { "at": "2026-12-04T18:51:00Z", "metar": "KORF 041851Z 25016G24KT 10SM BKN040 OVC070 14/04 A2990" },
+      "late": { "at": "2026-12-04T20:51:00Z", "metar": "KORF 042051Z 25018G27KT 10SM BKN035 OVC060 12/04 A2992" }
+    },
+    "lineTowardSun": {
+      "azimuthNote": "the sun's azimuth at the sunset, computed, about 242 deg",
+      "stations": [
+        { "id": "KFKN", "name": "Franklin", "alongKm": 65, "offKm": 6, "metar": "KFKN 042055Z 24014KT 10SM OVC045 12/03 A2991" },
+        { "id": "KEMV", "name": "Emporia", "alongKm": 140, "offKm": 12, "metar": "KEMV 042055Z 24012KT 10SM BKN050 OVC080 11/02 A2993" },
+        { "id": "KAVC", "name": "South Hill", "alongKm": 185, "offKm": 9, "metar": "KAVC 042055Z 25010KT 10SM OVC055 10/02 A2994" }
+      ],
+      "satColdKm": [0, 10, 20, 30, 120, 150, 180, 200, 280, 290, 300],
+      "satColdC": -8,
+      "satWarmC": 3,
+      "satNote": "infrared: the mid deck reads cold where it is, the low deck reads near the ground's temperature (infrared does not see it as cloud). 7 of 31 samples from 100-400 km cold: 'farCold' 0.23, under the old observed-deck rule's 0.3; the gap watch reads the line to 300 km, and the deck runs to its end."
+    },
+    "oppositeSide": { "azimuthDeg": 62, "stations": [{ "id": "KNTU", "name": "Oceana", "alongKm": 25, "offKm": 4, "metar": "KNTU 042056Z 25015KT 10SM FEW050 12/04 A2992" }] }
+  },
+  "shouldSay": {
+    "look": "WSW, at every time (the sun's azimuth at the sunset)",
+    "call": "Possible at most: no gap toward the sun",
+    "at1701": "no 'Color on now'; never 'likely 4:47 PM' once 4:47 has passed"
+  }
+}

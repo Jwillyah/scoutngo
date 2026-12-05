@@ -26,29 +26,24 @@ describe('the day the rule reads', () => {
   })
 })
 
+/* Batch SIMPLE-5, C2: the next event's tab, never Now, never Night. */
 describe('the tab the Sky page opens on', () => {
-  it('Night through the small hours, until 90 minutes before sunrise', () => {
-    expect(open('2026-11-19T06:00:00Z')).toBe('night') // 1:00 AM
-    expect(open('2026-11-19T10:15:00Z')).toBe('night') // 5:15 AM
-  })
-  it('the morning from 90 minutes before sunrise to 30 after', () => {
+  it('the sunrise through the small hours, until 30 min after it', () => {
     expect(MORNING_LEAD_MIN).toBe(90)
+    expect(open('2026-11-19T06:00:00Z')).toBe('sunrise') // 1:00 AM
     expect(open('2026-11-19T10:18:00Z')).toBe('sunrise') // 5:18 AM
     expect(open('2026-11-19T12:16:00Z')).toBe('sunrise') // 7:16 AM
   })
-  it('Now in the day’s middle', () => {
-    expect(open('2026-11-19T12:18:00Z')).toBe('now') // 7:18 AM
-    expect(open('2026-11-19T15:30:00Z')).toBe('now') // 10:30 AM
-    expect(open('2026-11-19T20:21:00Z')).toBe('now') // 3:21 PM
-  })
-  it('Tonight from 90 minutes before sunset to civil dusk', () => {
+  it('the sunset from 30 min after sunrise to civil dusk, the day’s middle included', () => {
+    expect(open('2026-11-19T12:18:00Z')).toBe('sunset') // 7:18 AM
+    expect(open('2026-11-19T15:30:00Z')).toBe('sunset') // 10:30 AM
     expect(open('2026-11-19T20:24:00Z')).toBe('sunset') // 3:24 PM
     expect(open('2026-11-19T21:52:00Z')).toBe('sunset') // sunset
     expect(open('2026-11-19T22:19:00Z')).toBe('sunset') // 5:19 PM
   })
-  it('Night after civil dusk', () => {
-    expect(open('2026-11-19T22:21:00Z')).toBe('night') // 5:21 PM
-    expect(open('2026-11-20T04:00:00Z')).toBe('night') // 11:00 PM
+  it('tomorrow’s sunrise after civil dusk', () => {
+    expect(open('2026-11-19T22:21:00Z')).toBe('sunrise') // 5:21 PM
+    expect(open('2026-11-20T04:00:00Z')).toBe('sunrise') // 11:00 PM
   })
   it('Now on a day with no sunrise or sunset: nothing to lead up to', () => {
     expect(skyOpenTab(at('2026-12-19T12:00:00Z'), skyDayTimes(at('2026-12-19T12:00:00Z'), 78.2, 15.6, 'Arctic/Longyearbyen'))).toBe('now')
@@ -59,7 +54,7 @@ describe('the tab the Sky page opens on', () => {
       const tab = skyOpenTab(new Date(t), day)
       if (seen[seen.length - 1] !== tab) seen.push(tab)
     }
-    expect(seen).toEqual(['night', 'sunrise', 'now', 'sunset', 'night'])
+    expect(seen).toEqual(['sunrise', 'sunset', 'sunrise'])
   })
 })
 

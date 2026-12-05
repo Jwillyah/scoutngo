@@ -52,19 +52,24 @@ describe('what the satellite saw', () => {
 
 describe('the nowcast in the call, 40 minutes out', () => {
   const at = (e: Date) => new Date(e.getTime() - 40 * 60_000)
-  it('the four mornings: 29 Oct and 2 Nov Go, 30 Oct and 11 Oct Skip', () => {
-    for (const [date, want] of [['2026-10-29', 'Go'], ['2026-11-02', 'Go'], ['2026-10-30', 'Skip'], ['2026-10-11', 'Skip']] as const) {
+  /*
+   * Batch SIMPLE-5, A1.1: a Go needs the gap toward the sun seen open. 2 Nov fired under a sheet of cirrus that
+   * infrared reads cold the whole way (94% of 100-400 km), so no gap can be computed from it: Possible. The cost
+   * of the rule, kept in sight here rather than hidden (tests/briefing.test.ts says the same).
+   */
+  it('the four mornings: 29 Oct Go, 2 Nov Possible (cirrus to the end of the line), 30 Oct and 11 Oct Skip', () => {
+    for (const [date, want] of [['2026-10-29', 'Go'], ['2026-11-02', 'Maybe'], ['2026-10-30', 'Skip'], ['2026-10-11', 'Skip']] as const) {
       const { event, verdict } = morning(date)
       expect(eventCall(verdict, 'sunrise', event, at(event), sat(date)).call, date).toBe(want)
     }
   })
 
-  it('2 Nov as the phone saw it, the models saying "a lid": the nowcast makes it a Go', () => {
+  it('2 Nov as the phone saw it, the models saying "a lid": the nowcast sees the canvas, but with no gap toward the sun computed it is Possible, not Likely', () => {
     const { event, ctx } = morning('2026-11-02')
     const lid = { word: 'unlikely' as const, line: 'Fire unlikely: a lid of cloud', agree: 0, of: 5, perLayer: [], models: [], sky: { layers: [] }, why: 'lid' as const, station: { station: 'KORF', at: ctx.station?.at ?? event, lowOverhead: 0, lowBaseM: null, lowClear: true } }
     const read = eventCall(lid as unknown as Parameters<typeof eventCall>[0], 'sunrise', event, at(event), sat('2026-11-02'))
-    expect(read.call).toBe('Go')
-    expect(read.why).toMatch(/^Nowcast over the models: the satellite sees high or mid cloud over you/)
+    expect(read.call).toBe('Maybe')
+    expect(read.why).toMatch(/^Not Likely: Gap toward the sun: shut · satellite cloud to the end\. Nowcast over the models: the satellite sees high or mid cloud over you/)
   })
 
   it('a day out the satellite is not asked, and the window is 3 h to 30 min', () => {

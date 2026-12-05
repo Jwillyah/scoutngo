@@ -196,10 +196,15 @@ try {
        */
       const TABS = `[...document.querySelectorAll('.tipage.spage .tipage__tabs [role="tab"]')]`
       const READ = `JSON.stringify({ seg: ${TABS}.map((b) => ({ t: b.textContent, on: b.getAttribute('aria-selected') === 'true' })), value: document.querySelector('.tipage.spage .tipage__value')?.textContent ?? null, sub: document.querySelector('.tipage.spage .tipage__sub')?.textContent ?? null, rows: [...document.querySelectorAll('.tipage.spage .tipage__row')].map((r) => (r.querySelector('.tipage__label') ?? r.querySelector('.tipage__morelabel'))?.textContent + ' ' + (r.querySelector('.tipage__val')?.textContent ?? '').trim()), picture: !!document.querySelector('.tipage.spage svg[data-sky-picture], .tipage.spage .skypic__none'), why: document.querySelector('.tipage.spage .spage__why')?.textContent ?? null, buttons: [...document.querySelectorAll('.tipage.spage .tipage__btn')].map((b) => b.textContent) })`
+      /* Batch SIMPLE-5, C2: the page opens on the next event's tab (at 10:30 AM, Sunset); Now is a tap away. */
+      const opened = JSON.parse(await ev(READ))
+      if (opened.seg.map((x) => x.t).join('|') !== 'Now|Sunrise|Sunset|Night') fail(`${label}: the Sky page's tabs read ${JSON.stringify(opened.seg)}`)
+      if (opened.seg[2]?.on !== true) fail(`${label}: the Sky page did not open on Sunset, the next event, at 10:30 AM (${JSON.stringify(opened.seg)})`)
+      await ev(`${TABS}[0]?.click()`)
+      await wait(800)
       const nowTab = JSON.parse(await ev(READ))
       console.log(`  Now: ${JSON.stringify(nowTab)}`)
-      if (nowTab.seg.map((x) => x.t).join('|') !== 'Now|Sunrise|Sunset|Night') fail(`${label}: the Sky page's tabs read ${JSON.stringify(nowTab.seg)}`)
-      if (nowTab.seg[0]?.on !== true) fail(`${label}: the Sky page did not open on Now at 10:30 AM (${JSON.stringify(nowTab.seg)})`)
+      if (nowTab.seg[0]?.on !== true) fail(`${label}: Now did not open (${JSON.stringify(nowTab.seg)})`)
       if (!/^(Fog [^·]+ · )?(Textured clouds now|Light rays now|Iridescence now|A halo now|Color now|Afterglow now|Nothing special now)/.test(nowTab.sub ?? '')) fail(`${label}: Now's line reads ${JSON.stringify(nowTab.sub)}`)
       if (!/^Clouds /.test(nowTab.rows[0] ?? '') || /^Clouds\s*$/.test(nowTab.rows[0] ?? '')) fail(`${label}: Now does not say the clouds (${JSON.stringify(nowTab.rows[0])})`)
       if (!nowTab.rows.some((r) => /^Next (Sunset|Sunrise) \d+:\d\d [AP]M ?(Color (likely|possible|unlikely)|No call yet)/.test(r))) fail(`${label}: Now's Next row reads ${JSON.stringify(nowTab.rows)}`)

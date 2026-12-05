@@ -18,10 +18,19 @@
  * The morning's lead is the evening's (90 minutes) so the two calls get the
  * same warning. A day with no sunrise or sunset (polar) opens on Now: there is
  * no event to lead up to and nothing here can say it is dark.
+ *
+ * Batch SIMPLE-5, C2: the page opens on the NEXT event's tab, never Now and
+ * never Night: Sunrise until 30 min after it, Sunset until civil dusk, then
+ * tomorrow's Sunrise. Now and Night are one tap away (the home's Moon tile
+ * still opens on Night).
+ *
+ *   until sunrise + NOW_AFTER_SUNRISE_MIN   sunrise
+ *   until civil dusk                        sunset
+ *   after civil dusk                        sunrise (tomorrow's)
  */
 import { getTimes } from 'suncalc'
 import { localDate } from './moonTimes.ts'
-import { NOW_AFTER_SUNRISE_MIN, NOW_BEFORE_SUNSET_MIN, opensOnNow } from './skyNow.ts'
+import { NOW_AFTER_SUNRISE_MIN, NOW_BEFORE_SUNSET_MIN } from './skyNow.ts'
 import { zonedTimeToUtc } from './timezone.ts'
 
 export type SkyTabId = 'now' | 'sunrise' | 'sunset' | 'night'
@@ -58,11 +67,9 @@ export function skyOpenTab(now: Date, day: SkyDayTimes): SkyTabId {
   const { sunrise, sunset, dusk } = day
   if (sunrise === null || sunset === null) return 'now'
   const t = now.getTime()
-  if (t < sunrise.getTime() - MORNING_LEAD_MIN * MIN) return 'night'
   if (t < sunrise.getTime() + NOW_AFTER_SUNRISE_MIN * MIN) return 'sunrise'
-  if (opensOnNow(now, sunrise, sunset)) return 'now'
   if (dusk === null || t < dusk.getTime()) return 'sunset'
-  return 'night'
+  return 'sunrise'
 }
 
 /**

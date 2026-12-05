@@ -9,7 +9,8 @@ import { eventOf, VB } from './bestSkyReplay.ts'
 const event = eventOf('2026-11-11', 'sunset').at
 describe('the best spot named', () => {
   it('"Color now · sunset 4:56 · look W · best Lynnhaven Inlet 9 mi NW"', () => {
-    const read = { kind: 'sunset' as const, event, call: 'Maybe' as const, why: '', confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 2, of: 5 }
+    /* Batch SIMPLE-5, A1.3: "Color now" is a Likely with the gap toward the sun seen in the last 30 min. */
+    const read = { kind: 'sunset' as const, event, call: 'Go' as const, why: '', confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 3, of: 5, gapAt: new Date(event.getTime() - 15 * 60_000) }
     expect(colorNowLine([read], new Date(event.getTime() - 5 * 60_000), VB, 'America/New_York', 'Lynnhaven Inlet 9 mi NW')).toMatch(/^Color now · sunset 4:5\d PM · look \w+ · best Lynnhaven Inlet 9 mi NW$/)
     expect(colorNowLine([read], new Date(event.getTime() - 10 * 60_000), VB, 'America/New_York')).not.toContain('best')
   })

@@ -401,7 +401,7 @@ function verdictAfterglow(paths: readonly ModelPath[], models: readonly ModelRea
   return { sky, agree, of: named.length, best, counts: agree >= 2 || best, window: afterglowWindow(ctx.kind, ctx.event), sunAzDeg, overWater: facesOpposite(ctx.facing, sunAzDeg) }
 }
 
-/** "Pink on the clouds over the ocean, 4:57 PM–5:12 PM · look ENE", when it counts; the Belt of Venus when the opposite sky is clear and the light gets in. */
+/** "Pink on the clouds over the ocean to the ENE (behind you), 4:57 PM–5:12 PM", when it counts; the Belt of Venus when the opposite sky is clear and the light gets in. */
 export function afterglowWords(v: FireVerdict | null, clock: (d: Date) => string): string | null {
   const g = v?.afterglow ?? null
   if (g === null) return null

@@ -85,8 +85,9 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
 
   it('the race, as it was: the satellite is asked only from 3 h to 30 min before the event, so a later mount could not have it', () => {
     expect(inNowcast(event, new Date(event.getTime() - 35 * 60_000))).toBe(true)
-    expect(inNowcast(event, new Date(event.getTime() + 15 * 60_000))).toBe(false)
-    const at510 = new Date(event.getTime() + 15 * 60_000)
+    expect(inNowcast(event, new Date(event.getTime() - 8 * 60_000))).toBe(false)
+    /* Batch SIMPLE-5, A1: a Likely needs the gap toward the sun seen within 30 min (of the sunset, once past); the T-30 frame is 35 min before it, so the mount is at T-8, past the satellite's window. */
+    const at510 = new Date(event.getTime() - 8 * 60_000)
     const station = stationAt(at510)
     const v = fireVerdict(paths, { event, kind: 'sunset', venue, station })
     /* The two inputs two mounts held at the same minute gave two calls: shape A, two sources for one fact. */
@@ -97,7 +98,8 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
   it('a mount at 4:20 PM keeps the read for the spot; a mount at 5:10 PM reads the same one: all five say "color likely", and the card says it is on now', () => {
     /* 4:20 PM: in the window, one screen asks and puts it for every screen. */
     putSatRead(venue.lat, venue.lon, event.getTime(), sat)
-    const at510 = new Date(event.getTime() + 15 * 60_000)
+    /* Batch SIMPLE-5, A1: a Likely needs the gap toward the sun seen within 30 min (of the sunset, once past); the T-30 frame is 35 min before it, so the mount is at T-8, past the satellite's window. */
+    const at510 = new Date(event.getTime() - 8 * 60_000)
     const c = callsAt(at510)
     const r = readers(c, at510)
     expect(new Set(Object.values(r))).toEqual(new Set(['color likely']))
@@ -105,7 +107,8 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
   })
 
   it('and after a reload at 5:10 PM (nothing in memory, the phone kept the read): the same call', () => {
-    const at510 = new Date(event.getTime() + 15 * 60_000)
+    /* Batch SIMPLE-5, A1: a Likely needs the gap toward the sun seen within 30 min (of the sunset, once past); the T-30 frame is 35 min before it, so the mount is at T-8, past the satellite's window. */
+    const at510 = new Date(event.getTime() - 8 * 60_000)
     /* The phone's clock that evening: the kept read is a day's, not forever. */
     vi.useFakeTimers({ now: at510, toFake: ['Date'] })
     putSatRead(venue.lat, venue.lon, event.getTime(), sat)

@@ -96,14 +96,15 @@ export function readAfterglow(a: AfterglowIn): AfterglowRead {
 }
 
 /**
- * "Pink on the clouds over the ocean, 4:57 PM–5:12 PM · look ENE", or "Belt
- * of Venus ENE, …". `overWater`: the opposite sky is over water from here.
+ * "Pink on the clouds over the ocean to the ENE (behind you), 4:57 PM–5:12
+ * PM", or "Belt of Venus ENE, …". `overWater`: the opposite sky is over water
+ * from here. Batch SIMPLE-5, A2: never "look ENE"; "look" is the sun's way.
  * `span` writes the window (the page's clock).
  */
 export function afterglowLine(r: AfterglowRead, sunAzDeg: number, overWater: boolean, window: { from: Date; to: Date }, span: (from: Date, to: Date) => string): string | null {
-  const look = compassPoint(antiSolar(sunAzDeg))
-  if (r.fires) return `Pink on the clouds ${overWater ? 'over the ocean' : `to the ${look}`}, ${span(window.from, window.to)} · look ${look}`
-  if (r.belt) return `Belt of Venus ${look}, ${span(window.from, window.to)}`
+  const behind = compassPoint(antiSolar(sunAzDeg))
+  if (r.fires) return `Pink on the clouds ${overWater ? 'over the ocean ' : ''}to the ${behind} (behind you), ${span(window.from, window.to)}`
+  if (r.belt) return `Belt of Venus ${behind}, ${span(window.from, window.to)}`
   return null
 }
 

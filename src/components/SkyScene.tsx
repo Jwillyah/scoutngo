@@ -13,7 +13,8 @@ const W = 330
 const H = 190
 const FOOT = 22
 
-export function SkyScene({ scene, label }: { scene: SkySceneOut | null; label: string }) {
+/** `caption`: false when the page says the one why line itself (the Sky page, Batch SIMPLE-5 C2). */
+export function SkyScene({ scene, label, caption = true }: { scene: SkySceneOut | null; label: string; caption?: boolean }) {
   if (scene === null) return <p className="skypic__none">No sun position for this event, so nothing to draw.</p>
   const y = (v: number) => v * (H - FOOT)
   const x = (v: number) => v * W
@@ -78,9 +79,11 @@ export function SkyScene({ scene, label }: { scene: SkySceneOut | null; label: s
           </text>
         ))}
       </svg>
-      <figcaption className="scene__why spage__why" data-scene-sentence>
-        {scene.sentence}
-      </figcaption>
+      {caption ? (
+        <figcaption className="scene__why spage__why" data-scene-sentence>
+          {scene.sentence}
+        </figcaption>
+      ) : null}
     </figure>
   )
 }

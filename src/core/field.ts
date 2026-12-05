@@ -32,6 +32,11 @@ export function compassPoint(bearing: number): string {
   return COMPASS_POINTS[Math.round(normalizeBearing(bearing) / 22.5) % 16]
 }
 
+/** The 8 point name, from the same table (every other point of the 16): for a coarse "deck moving SE". */
+export function compassPoint8(bearing: number): string {
+  return COMPASS_POINTS[(Math.round(normalizeBearing(bearing) / 45) % 8) * 2]
+}
+
 export interface WalkTo {
   /** Compass bearing from where you are standing to the position. */
   bearing: number

@@ -22,7 +22,6 @@ const full = (call: CallRead['call'], why = call ?? 'none'): SkyCallFull => ({
   from: null,
   to: null,
   sunDeg: 245,
-  lookDeg: 245,
   dayIndex: 0,
   verdict: null,
   doubt: null,

@@ -436,7 +436,7 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
         verdicts[kind] = paths.length === 0 ? null : fireVerdict(paths, { event: e, kind, venue: at, station, facing })
         const satHere = satFor(lat, lon, e.getTime())?.read ?? null
         const obsHere = nextEvent !== null && e.getTime() === nextEvent.getTime() ? obs : null
-        reads[kind] = eventCall(verdicts[kind], kind, e, now, satHere, { venue: at, truth: obsHere?.truth ?? null, gap: obsHere?.gap ?? null, sky: station, winds: obsHere?.profile == null ? null : (t: Date) => windsNear(obsHere.profile?.windsByHour ?? [], t) })
+        reads[kind] = eventCall(verdicts[kind], kind, e, now, satHere, { venue: at, truth: obsHere?.truth ?? null, gap: obsHere?.gap ?? null, gapAt: obsHere == null ? null : new Date(obsHere.at), sky: station, winds: obsHere?.profile == null ? null : (t: Date) => windsNear(obsHere.profile?.windsByHour ?? [], t) })
       }
       const left = KINDS.map((k) => reads[k]).filter((r): r is CallRead => r !== null && (n > 0 || r.event.getTime() > now.getTime() - 30 * 60_000))
       const call = dayCall(left)

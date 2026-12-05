@@ -23,18 +23,25 @@ const sunset = getTimes(new Date('2026-11-14T17:00:00Z'), VB.lat, VB.lon).sunset
 const read = (call: CallRead['call']): CallRead => ({ kind: 'sunset', event: sunset, call, why: '', confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 3, of: 5 })
 
 describe('the pill says "Color now" only when it is', () => {
-  it('at 4:39 PM: "Color from 4:49 PM · look WSW + ENE", not "Color now"', () => {
-    expect(colorNowLine([null, read('Maybe')], now, VB, TZ)).toBe(truth.shouldSay.pillAt1639)
+  /*
+   * The field's words that evening were "look WSW + ENE" (truth.shouldSay.pillAt1639). Batch SIMPLE-5, A2 (4 Dec):
+   * "look" is the sun's way only; the pink's side is said in plain words, behind you. The look is the same WSW.
+   */
+  it('at 4:39 PM: "Color from 4:49 PM · look WSW · pink ENE (behind you)", not "Color now"', () => {
+    expect(truth.shouldSay.pillAt1639).toBe('Color from 4:49 PM · look WSW + ENE')
+    expect(colorNowLine([null, read('Maybe')], now, VB, TZ)).toBe('Color from 4:49 PM · look WSW · pink ENE (behind you)')
   })
   it('the call\'s own colour window wins: the start every other surface says', () => {
     const r = { ...read('Maybe'), colorFrom: new Date(sunset.getTime() - 11 * 60_000) }
-    expect(colorNowLine([r], now, VB, TZ)).toBe('Color from 4:44 PM · look WSW + ENE')
-    expect(colorNowLine([r], new Date(sunset.getTime() - 11 * 60_000), VB, TZ)).toMatch(/^Color now/)
+    expect(colorNowLine([r], now, VB, TZ)).toBe('Color from 4:44 PM · look WSW · pink ENE (behind you)')
+    expect(colorNowLine([r], new Date(sunset.getTime() - 11 * 60_000), VB, TZ)).toMatch(/^Sunset window now/)
+    expect(colorNowLine([{ ...r, call: 'Go', gapAt: now }], new Date(sunset.getTime() - 11 * 60_000), VB, TZ)).toMatch(/^Color now/)
   })
-  it('from the colour window\'s start to 20 min after the sunset, "Color now"', () => {
-    expect(colorNowLine([read('Go')], new Date(sunset.getTime() - SUNSET_NOW_BEFORE_MS), VB, TZ)).toMatch(/^Color now · sunset 4:5\d PM · look /)
-    expect(colorNowLine([read('Go')], new Date(sunset.getTime() + 20 * 60_000), VB, TZ)).toMatch(/^Color now/)
-    expect(colorNowLine([read('Go')], new Date(sunset.getTime() + 21 * 60_000), VB, TZ)).toBeNull()
+  it('from the colour window\'s start to 20 min after the sunset, "Color now" (a Likely with the gap toward the sun seen, Batch SIMPLE-5 A1.3)', () => {
+    const go = { ...read('Go'), gapAt: new Date(sunset.getTime() - 10 * 60_000) }
+    expect(colorNowLine([go], new Date(sunset.getTime() - SUNSET_NOW_BEFORE_MS), VB, TZ)).toMatch(/^Color now · sunset 4:5\d PM · look /)
+    expect(colorNowLine([go], new Date(sunset.getTime() + 20 * 60_000), VB, TZ)).toMatch(/^Color now/)
+    expect(colorNowLine([go], new Date(sunset.getTime() + 21 * 60_000), VB, TZ)).toBeNull()
   })
 })
 

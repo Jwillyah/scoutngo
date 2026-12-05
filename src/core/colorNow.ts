@@ -8,7 +8,8 @@
  * at the event. Code decides; no model.
  */
 import { getPosition } from 'suncalc'
-import type { CallRead } from './briefing.ts'
+import { gapConfirmed, type CallRead } from './briefing.ts'
+import { compassPoint, compassPoint8 } from './field.ts'
 import { formatClock } from './timezone.ts'
 
 export const COLOR_NOW_BEFORE_MS = 30 * 60_000
@@ -21,10 +22,23 @@ export const COLOR_NOW_AFTER_MS = 20 * 60_000
  */
 export const SUNSET_NOW_BEFORE_MS = 6 * 60_000
 
-const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
-const POINTS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'] as const
-export const compass16 = (deg: number): (typeof POINTS16)[number] => POINTS16[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16]
-export const compass8 = (deg: number): (typeof POINTS)[number] => POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8]
+/* One compass table for the app (src/core/field.ts); these names stay for their readers. */
+export const compass16 = compassPoint
+export const compass8 = compassPoint8
+
+/** "Sunset window now": the colour's minutes, said without claiming colour (Batch SIMPLE-5, A1.3). */
+export const windowNow = (kind: 'sunrise' | 'sunset'): string => `${kind === 'sunset' ? 'Sunset' : 'Sunrise'} window now`
+
+/**
+ * What is known in the window when "Color now" can't be said: the gap toward
+ * the sun seen in the last 30 min but the call short of Likely, "color
+ * possible"; seen open once but not since, "color not confirmed" (an old read
+ * is not a shut gap); never seen open, "color unlikely".
+ */
+export function windowWord(r: { call: CallRead['call']; event: Date; gapAt?: Date | null }, now: Date): string {
+  if (gapConfirmed(r.gapAt, now, r.event)) return r.call === 'Go' ? 'color likely' : 'color possible'
+  return r.gapAt != null ? 'color not confirmed' : 'color unlikely'
+}
 
 /** `best`: the best spot near, when it beats here (Batch BEST SKY, Section 6): "Lynnhaven 6 mi NW". */
 export function colorNowLine(reads: readonly (CallRead | null)[], now: Date, venue: { lat: number; lon: number }, timeZone: string, best: string | null = null): string | null {
@@ -40,10 +54,16 @@ export function colorNowLine(reads: readonly (CallRead | null)[], now: Date, ven
   if (live.kind === 'sunset' && now.getTime() < start.getTime()) {
     const sun = getPosition(live.event, venue.lat, venue.lon).azimuth
     const from = formatClock(start, timeZone)
-    return `Color from ${from} · look ${compass16(sun)} + ${compass16(sun + 180)}${best === null ? '' : ` · best ${best}`}`
+    /* Batch SIMPLE-5, A2: "look" is the sun's way only; the opposite sky's pink is said in plain words. */
+    return `Color from ${from} · look ${compass16(sun)} · pink ${compass16(sun + 180)} (behind you)${best === null ? '' : ` · best ${best}`}`
   }
-  /* The opposite sky's pink looks away from the sun (Batch NOW, Section 0). */
-  const look = live.lookDeg ?? getPosition(live.event, venue.lat, venue.lon).azimuth
-  /* Batch CORE, Section 1.1: 16 points, as the sky call and the Sky page say it (247° is WSW everywhere, not SW here). */
-  return `Color now · ${live.kind} ${clock} · look ${compass16(look)}${best === null ? '' : ` · best ${best}`}`
+  /* Batch SIMPLE-5, A2: where to look is the sun's azimuth at the event, always. Batch CORE, Section 1.1: 16 points (247° is WSW everywhere). */
+  const look = compass16(getPosition(live.event, venue.lat, venue.lon).azimuth)
+  /*
+   * Batch SIMPLE-5, A1.3: colour on now can't be measured. "Color now" only
+   * for a Likely whose gap toward the sun was seen open in the last 30 min;
+   * otherwise the window is said, and what is known about it.
+   */
+  if (live.call === 'Go' && gapConfirmed(live.gapAt, now, live.event)) return `Color now · ${live.kind} ${clock} · look ${look}${best === null ? '' : ` · best ${best}`}`
+  return `${windowNow(live.kind)} · ${windowWord(live, now)} · look ${look}`
 }

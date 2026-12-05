@@ -30,6 +30,11 @@ describe('moon visible at rise', () => {
     expect(moonSeenAtRise([])).toBeNull()
     expect(moonSeenAtRise([path({ low: null, mid: null })])).toBeNull()
     expect(moonSeenWords(null)).toBe('Moon visible at rise: the forecast did not say')
+    /* Batch SIMPLE-5, C2: more than 7 days out, say why there is no read. */
+    const now = new Date('2026-12-05T12:00:00Z')
+    expect(moonSeenWords(null, new Date(now.getTime() + 8 * 86_400_000), now)).toBe('Too far out for a cloud forecast')
+    expect(moonSeenWords(null, new Date(now.getTime() + 6 * 86_400_000), now)).toBe('Moon visible at rise: the forecast did not say')
+    expect(moonSeenWords('likely', new Date(now.getTime() + 8 * 86_400_000), now)).toBe('Moon visible at rise: likely')
   })
   it('asks the Sky fire question on the moon\'s bearing, and reads the gate fixture\'s answer', async () => {
     await clearWeatherStore()
