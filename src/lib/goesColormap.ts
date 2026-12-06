@@ -52,7 +52,8 @@ export async function fetchGoesLegend(
   }
 
   try {
-    const response = await fetchImpl(url)
+    /* Batch SIMPLE-5, Section 0.5: 8 s; with none, a legend that never answered held the Sky part unsettled. */
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(8_000) })
     if (!response.ok) {
       /* Not cached: a 503 now does not mean there is no table tomorrow. */
       return { status: 'unavailable', reason: `GIBS returned HTTP ${response.status}.` }

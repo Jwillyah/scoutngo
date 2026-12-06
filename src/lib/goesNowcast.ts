@@ -8,6 +8,7 @@
  * Nothing else. The tiles' pixels are read here, never through a canvas
  * (src/lib/png.ts), against GIBS's own colour table.
  */
+import { TIMEOUT_MS } from './forecast.ts'
 import { advectKm, satKms, satRead, type SatRead, type SatSample } from '../core/goesNowcast.ts'
 import { destinationPoint, type LatLon } from '../core/geo.ts'
 import { GOES_LAYER, GOES_MATRIX_SET } from '../core/goes.ts'
@@ -75,7 +76,8 @@ export async function satSamples(venue: LatLon, azimuthDeg: number, frame: Date,
     if (got === undefined) {
       got = (async () => {
         try {
-          const r = await fetchImpl(satTileUrl(frame, x, y))
+          /* Batch SIMPLE-5, Section 0.5: a tile with no timeout held the Sky part unsettled (simple5-causes.md S0.7). */
+          const r = await fetchImpl(satTileUrl(frame, x, y), { signal: AbortSignal.timeout(TIMEOUT_MS) })
           if (!r.ok) return null
           const px = await decodePng(new Uint8Array(await r.arrayBuffer()))
           return { data: px.data, width: px.width }
@@ -132,7 +134,8 @@ export async function satAtPoints(points: readonly LatLon[], frame: Date, fetchI
     if (got === undefined) {
       got = (async () => {
         try {
-          const r = await fetchImpl(satTileUrl(frame, x, y))
+          /* Batch SIMPLE-5, Section 0.5: a tile with no timeout held the Sky part unsettled (simple5-causes.md S0.7). */
+          const r = await fetchImpl(satTileUrl(frame, x, y), { signal: AbortSignal.timeout(TIMEOUT_MS) })
           if (!r.ok) return null
           const px = await decodePng(new Uint8Array(await r.arrayBuffer()))
           return { data: px.data, width: px.width }

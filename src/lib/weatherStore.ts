@@ -78,7 +78,8 @@ export const MIN_REUSE_MS = 10 * 60_000
 export const DIRECT_HOLD_MS = 60_000
 /** An answer older than this is not kept even as a stale stand-in. */
 export const KEEP_MS = 3 * 86_400_000
-const TIMEOUT_MS = 10_000
+/* Batch SIMPLE-5, Section 0.5: 8 s a request (src/lib/freshness.ts FETCH_TIMEOUT_MS; not imported: that module reads this one). */
+const TIMEOUT_MS = 8_000
 const DB = 'scoutngo-weather'
 const STORE = 'answers'
 
@@ -215,6 +216,22 @@ export function edgeUrl(url: string, at: Date, base: string): string {
   return `${base}?om=${u.host}${u.pathname}${q}&hr=${hr}`
 }
 
+/*
+ * A PERSON ASKED (Batch SIMPLE-5, Section 0.8: pull to refresh, Retry): one
+ * honest attempt now, whatever the back-off. The refusal count stays, so a
+ * second refusal backs off longer than the first.
+ */
+/** When a person last asked (forgiveBusy): for PERSON_WINDOW_MS after, answers are reused only under MIN_REUSE_MS, whatever the caller's age. */
+let personAt = -Infinity
+export const PERSON_WINDOW_MS = 10_000
+export function forgiveBusy(): void {
+  personAt = Date.now()
+  busy = null
+  directHeldUntil = 0
+  if (wake !== null) clearTimeout(wake)
+  wake = null
+}
+
 export function weatherBusy(now: number = Date.now()): Busy | null {
   return busy !== null && busy.until > now ? busy : null
 }
@@ -312,9 +329,19 @@ async function writeKept(key: string, kept: Kept): Promise<void> {
 
 /* ------------------------------------------------------------------ asking */
 
-function refused(daily: boolean, now: number) {
+/** A Retry-After header in ms: seconds, or an HTTP date; null when absent or unreadable. */
+export function retryAfterMs(header: string | null, now: number = Date.now()): number | null {
+  if (header === null || header.trim() === '') return null
+  const secs = Number(header)
+  if (Number.isFinite(secs)) return Math.max(0, secs * 1000)
+  const at = Date.parse(header)
+  return Number.isFinite(at) ? Math.max(0, at - now) : null
+}
+
+function refused(daily: boolean, now: number, afterMs: number | null = null) {
   refusals += 1
-  busy = { until: now + jittered(backoffMs(refusals, daily)), why: daily ? 'daily' : 'busy' }
+  /* Batch SIMPLE-5, Section 0.5: the service's own Retry-After is honoured when it gives one (it knows its limit); else the doubling back-off. */
+  busy = { until: now + (afterMs !== null && !daily ? afterMs : jittered(backoffMs(refusals, daily))), why: daily ? 'daily' : 'busy' }
   if (wake !== null) clearTimeout(wake)
   wake = setTimeout(() => {
     wake = null
@@ -401,7 +428,9 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
   const key = weatherKey(url)
   const now = Date.now()
   const kept = await readKept(key)
-  if (kept !== null && now - kept.fetchedAt <= Math.max(opts.maxAgeMs, MIN_REUSE_MS)) {
+  /* Batch SIMPLE-5, Section 0.4: a pull or a Retry asks the network for anything older than MIN_REUSE_MS (Sky's 20-point lines included). */
+  const reuse = now - personAt < PERSON_WINDOW_MS ? MIN_REUSE_MS : Math.max(opts.maxAgeMs, MIN_REUSE_MS)
+  if (kept !== null && now - kept.fetchedAt <= reuse) {
     noteShown(kept.fetchedAt)
     return { ok: true, payload: kept.payload, fetchedAt: kept.fetchedAt, stale: false, kept: true }
   }
@@ -436,7 +465,7 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
          * every request back.
          */
         if (via === 'direct' && edge !== null && !edgeMissing) return fallback({ ok: false, unreachable: false, reason: 'Open-Meteo refused this phone; asking through the cache next.' })
-        refused(/daily/i.test(body), Date.now())
+        refused(/daily/i.test(body), Date.now(), retryAfterMs(r.headers.get('retry-after')))
         return fallback({ ok: false, unreachable: false, reason: busyWords(busy as Busy, Date.now()) })
       }
       if (!r.ok) return fallback({ ok: false, unreachable: false, reason: `The weather service answered HTTP ${r.status}.` })

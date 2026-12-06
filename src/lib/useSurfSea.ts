@@ -102,6 +102,7 @@ export const surfSeaFresh = (spot: LatLon): string => freshKey('surf-sea', surfS
  * try never puts an empty answer over a good one. The asking is the spot's,
  * not the screen's.
  */
+const FACING_WAIT_MS = 8_000
 export function watchSurfSea(key: string, at: LatLon): () => void {
   return keepFresh(
     'surf-sea',
@@ -114,7 +115,8 @@ export function watchSurfSea(key: string, at: LatLon): () => void {
       const before = seas.get(key)
       let facing: number | null | undefined = before?.facingState === 'ok' || before?.facingState === 'inland' ? (before?.facing ?? null) : undefined
       if (facing === undefined) {
-        const f = await coastFacing(at).catch(() => 'unavailable' as const)
+        /* Batch SIMPLE-5, Section 0: at most FACING_WAIT_MS, so a slow map lookup cannot hold the sea's answer past the engine's deadline; asked again next time. */
+        const f = await Promise.race([coastFacing(at).catch(() => 'unavailable' as const), new Promise<'unavailable'>((r) => setTimeout(() => r('unavailable'), FACING_WAIT_MS))])
         if (f !== 'unavailable') facing = f === 'inland' ? null : Math.round(f.facing)
         put({
           facing: facing ?? null,

@@ -151,9 +151,34 @@ export function coverWord(pct: number): string {
  * Null without the cover now.
  */
 export function cloudBandWords(nowPct: number | null, later: readonly { at: Date; pct: number | null }[], timeZone: string): string | null {
+  return cloudBand(nowPct, later, timeZone)?.words ?? null
+}
+
+/**
+ * The band with the time its turn names (Batch SIMPLE-5, Section 0.9): a held
+ * band is shown against now (bandNow), so "clears 2p" is never said at 4:24.
+ */
+export function cloudBand(nowPct: number | null, later: readonly { at: Date; pct: number | null }[], timeZone: string): { words: string; head: string; turnAt: number | null } | null {
   if (nowPct === null || !Number.isFinite(nowPct)) return null
   const head = `${coverWord(nowPct)} now`
   const turn = nowPct >= 60 ? later.find((h) => h.pct !== null && h.pct < 40) : nowPct < 40 ? later.find((h) => h.pct !== null && h.pct >= 70) : undefined
-  if (turn === undefined) return head
-  return `${head} · ${nowPct >= 60 ? 'clears' : 'clouds'} ${formatShortHour(turn.at, timeZone)}`
+  if (turn === undefined) return { words: head, head, turnAt: null }
+  return { words: `${head} · ${nowPct >= 60 ? 'clears' : 'clouds'} ${formatShortHour(turn.at, timeZone)}`, head, turnAt: turn.at.getTime() }
+}
+
+/**
+ * A band as it may be said NOW: its turn only while that time is still to come,
+ * and nothing when it was worked out (`madeAt`) over BAND_NOW_MS ago.
+ * `turnAt` undefined is a band kept by an older build with no time beside it: its
+ * head only, since whether its time has passed cannot be known.
+ */
+export const BAND_NOW_MS = 30 * 60_000
+export function bandNow(band: string | null | undefined, turnAt: number | null | undefined, now: number, madeAt: number = now): string | null {
+  if (band == null) return null
+  /* "overcast now" worked out more than BAND_NOW_MS ago is not now: nothing, rather than an old "now". */
+  if (now - madeAt > BAND_NOW_MS) return null
+  const head = band.split(' · ')[0]
+  if (turnAt === null) return band
+  if (turnAt === undefined || turnAt <= now) return head
+  return band
 }

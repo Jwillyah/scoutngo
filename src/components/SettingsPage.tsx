@@ -19,6 +19,7 @@ import { SURF_OPTIONS, useSurfSetting } from '../lib/surfSetting.ts'
 import { useTouchDebug } from '../lib/touchDebug.ts'
 import { debugMemoryLine } from '../lib/quality3d.ts'
 import { clearErrors, ERROR_LOG_MAX, onErrors, readErrors, type LoggedError } from '../lib/errorLog.ts'
+import { clearFailedFetches, failedFetchLine, FETCH_LOG_MAX, onFailedFetches, readFailedFetches } from '../lib/fetchLog.ts'
 import { errorReport } from '../core/errorReport.ts'
 import { copyText, gpuFacts } from '../lib/gpuInfo.ts'
 import { BUILD_ID } from '../lib/build.ts'
@@ -480,6 +481,36 @@ function LastErrors({ zone }: { zone: string }) {
   )
 }
 
+/*
+ * Batch SIMPLE-5, Section 0.8: the requests that failed, kept on this phone
+ * (src/lib/fetchLog.ts): when, the endpoint (decimals masked, no query), the
+ * HTTP status or the error, and whether the phone said it was online.
+ */
+function FailedRequests({ zone }: { zone: string }) {
+  const [list, setList] = useState(readFailedFetches)
+  useEffect(() => onFailedFetches(() => setList(readFailedFetches())), [])
+  return (
+    <div className="set2__errors" aria-label="Requests that failed" data-failed-requests={list.length}>
+      <p className="set2__note">Requests that failed · kept on this phone only · {list.length} of {FETCH_LOG_MAX}</p>
+      <ul className="set2__log set2__errlog">
+        {list.length === 0 ? <li>None kept</li> : null}
+        {[...list].reverse().map((e, i) => (
+          <li key={i} className="set2__errmsg">
+            {failedFetchLine(e, (d) => `${d.toLocaleDateString('en-US', { timeZone: zone, month: 'short', day: 'numeric' })} ${formatClock(d, zone)}`)}
+          </li>
+        ))}
+      </ul>
+      {list.length === 0 ? null : (
+        <div className="set2__erracts">
+          <button type="button" className="btn btn--small" onClick={clearFailedFetches}>
+            Clear the requests
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function DebugPage(props: Props & { onBack: () => void }) {
   const [debugTouch, setDebugTouch] = useTouchDebug()
   const attempts = useLocateAttempts()
@@ -488,6 +519,7 @@ function DebugPage(props: Props & { onBack: () => void }) {
     <Page title="Debug" className="setpage set2" back onClose={props.onBack}>
     <section className="set2__sec set__debug" aria-label="Debug">
       <LastErrors zone={zone} />
+      <FailedRequests zone={zone} />
       <div className="set2__card">
         <Row label="Touch log" sub="A box over the map; nothing is sent." end={<Toggle on={debugTouch} label="Touch log" onChange={setDebugTouch} />} />
         {/* Batch FIX, Section 0.3: what the 3D view put on the GPU at its last count, by the app's own count (src/core/gpuBudget.ts). */}

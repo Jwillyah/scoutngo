@@ -212,6 +212,13 @@ function usgsIv(u) {
   return { value: { timeSeries: sites.map((id) => ({ sourceInfo: { siteName: 'FIXTURE GAUGE', siteCode: [{ value: id }] }, variable: { noDataValue: -999999 }, values: [{ value: [{ value: '14.0', dateTime: at }] }] })) } }
 }
 
+/** NWS hourly periods: 59 °F, 10 mph NNE, 20% rain, dew point 5 °C, every hour for a week from the hour of `from`. */
+export function nwsHourlyFixture(from) {
+  const t0 = Math.floor(from.getTime() / 3_600_000) * 3_600_000
+  const periods = Array.from({ length: 168 }, (_, i) => ({ number: i + 1, startTime: new Date(t0 + i * 3_600_000).toISOString().replace('.000Z', '+00:00'), endTime: new Date(t0 + (i + 1) * 3_600_000).toISOString().replace('.000Z', '+00:00'), temperature: 59, temperatureUnit: 'F', windSpeed: '10 mph', windDirection: 'NNE', probabilityOfPrecipitation: { unitCode: 'wmoUnit:percent', value: 20 }, dewpoint: { unitCode: 'wmoUnit:degC', value: 5 }, shortForecast: 'Partly Cloudy' }))
+  return { properties: { periods } }
+}
+
 const json = (value, fixture) => ({ status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(value)), fixture })
 const text = (value, type, fixture) => ({ status: 200, type, body: Buffer.from(value), fixture })
 
@@ -258,6 +265,8 @@ export async function answer(href) {
   if (host === 'photon.komoot.io') return json({ type: 'FeatureCollection', features: [] }, 'Photon fixture')
   /* SIMPLE-5, S4: the Census geocoder, through /api/census: no match, so the search falls on to the words. */
   if (host === 'geocoding.geo.census.gov') return json({ result: { input: {}, addressMatches: [] } }, 'Census geocoder fixture')
+  /* Batch SIMPLE-5, Section 0.5: the NWS hourly forecast (the US fallback when Open-Meteo fails), a week from the fixture's day. Its /points lookup stays 503 here, as every other NWS path: an audit that wants the fallback answers /points itself (scripts/audit-refresh.mjs). */
+  if (host === 'api.weather.gov' && /^\/gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast\/hourly$/.test(u.pathname)) return json(nwsHourlyFixture(FIXTURE_NOW), 'NWS hourly forecast')
   if (host === 'api.weather.gov') return { status: 503, type: 'application/json', body: Buffer.from('{}'), fixture: 'NWS unavailable' }
   if (host === 'www.ndbc.noaa.gov' && u.pathname.endsWith('.spec')) return text(NDBC_SPEC, 'text/plain', 'NDBC spectral summary')
   if (host === 'www.ndbc.noaa.gov') return text(NDBC_TEXT, 'text/plain', 'NDBC buoy text')

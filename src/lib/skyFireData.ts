@@ -94,7 +94,8 @@ export function splitBoth(payload: unknown): { sunrise: FirePaths | null; sunset
 }
 
 export async function fetchFirePathsBoth(from: LatLon, riseAzDeg: number, setAzDeg: number, startDate: string, endDate: string, fresh: { maxAgeMs?: number; wait?: boolean } = {}): Promise<{ sunrise: FirePaths | null; sunset: FirePaths | null; reason?: string }> {
-  const got = await weatherJson(firePathsBothUrl(from, riseAzDeg, setAzDeg, startDate, endDate), { maxAgeMs: fresh.maxAgeMs ?? FORECAST_MAX_AGE_MS, timeoutMs: TIMEOUT_MS * 2, wait: fresh.wait })
+  /* Batch SIMPLE-5, Section 0.5: 8 s, retried by the engine (src/lib/freshness.ts), not one 16 s wait. */
+  const got = await weatherJson(firePathsBothUrl(from, riseAzDeg, setAzDeg, startDate, endDate), { maxAgeMs: fresh.maxAgeMs ?? FORECAST_MAX_AGE_MS, timeoutMs: TIMEOUT_MS, wait: fresh.wait })
   if (!got.ok) return { sunrise: null, sunset: null, reason: got.reason }
   const both = splitBoth(got.payload)
   const stamp = (p: FirePaths | null) => (p === null ? null : { ...p, fetchedAt: got.fetchedAt, stale: got.stale })

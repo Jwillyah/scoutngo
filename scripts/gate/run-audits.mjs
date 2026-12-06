@@ -102,6 +102,8 @@ export const AUDITS = [
   { name: 'abroad', script: 'audit-abroad.mjs', summary: /ABROAD PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   { name: 'call sheet', script: 'audit-callsheet.mjs', summary: /CALL SHEET PROBLEMS/ },
   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },
+  /* Batch SIMPLE-5, Section 0.10: the one refresh engine in WebKit: a 2 h return fresh in 10 s, a 429, a drop mid-fetch, offline and back, slow 3G, a persisted pageshow, Sky on pull, one failure line. */
+  { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/ },
   { name: 'service worker', script: 'audit-sw-update.mjs', summary: /SERVICE WORKER PROBLEMS/, alone: true, timing: true },
 ]
 

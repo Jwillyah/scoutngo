@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import { formatClock } from '../core/timezone.ts'
+import { lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
+
+/*
+ * THE ONE LINE ABOUT THE DATA (Batch SIMPLE-5, Section 0.8), at the top of
+ * the home, from the one refresh engine (src/lib/freshness.ts engineView):
+ *
+ *   refreshing  a thin progress line along the top edge; no words, no layout
+ *   failed      "Couldn't refresh · showing 4:02 PM · Retry" (Retry asks
+ *               every source again), once, for the whole home: tiles never
+ *               say it themselves
+ *   offline     "Offline · saved at 4:02 PM"; when the connection comes back
+ *               every source is asked again, with no tap
+ *
+ * "showing 4:02 PM" is the time the oldest source that failed last answered;
+ * with no answer ever, the line says nothing about a time it does not know.
+ */
+export function RefreshLine({ online, timeZone }: { online: boolean; timeZone: string }) {
+  const view = useEngineView()
+  const was = useRef(online)
+  /* Back online (the app's own check, src/lib/connectivity.ts, not only the browser's event): everything is asked again. */
+  useEffect(() => {
+    if (online && !was.current) requestRefresh()
+    was.current = online
+  }, [online])
+  const says = lineSays(view, online, (d) => formatClock(d, timeZone))
+  return (
+    <>
+      <span className="homep__progress" data-refreshing={says.kind === 'refreshing' ? '' : undefined} data-engine={view.state} data-oldest-at={view.oldestAt ?? undefined} aria-hidden="true" />
+      {says.kind === 'failed' || says.kind === 'offline' ? (
+        <p className="homep__alert homep__status" role="status" data-refresh-line={says.kind} title={view.reasons.join(' · ')}>
+          <span className="homep__statuswords">{says.words}</span>
+          {says.kind === 'failed' ? (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className="homep__retry"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  requestRefresh()
+                }}
+              >
+                Retry
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+    </>
+  )
+}

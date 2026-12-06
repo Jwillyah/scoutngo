@@ -7,6 +7,8 @@
  * date shows the last few (NetDebug in Home.tsx), so a screenshot on
  * cellular says which request failed and how.
  */
+import { noteFailedFetch } from './fetchLog.ts'
+
 export interface NetEntry {
   at: number
   host: string
@@ -53,9 +55,14 @@ export function watchNet(): void {
     try {
       const r = await real(input, init)
       noteNet({ at: Date.now(), ...where, status: r.status, ms: Math.round(performance.now() - t0) })
+      /* Batch SIMPLE-5, Section 0.8: a failed request is kept on the phone for Last errors (src/lib/fetchLog.ts). */
+      /* Not the connectivity check, which is answered 400 on purpose (src/lib/connectivity.ts PROBE_URL). */
+      if (r.status >= 400 && !/\/api\/forecast$/.test(url)) noteFailedFetch({ at: Date.now(), ...where, status: r.status, online: navigator.onLine })
       return r
     } catch (error) {
-      noteNet({ at: Date.now(), ...where, status: error instanceof Error ? error.name : 'error', ms: Math.round(performance.now() - t0) })
+      const status = error instanceof Error ? error.name : 'error'
+      noteNet({ at: Date.now(), ...where, status, ms: Math.round(performance.now() - t0) })
+      noteFailedFetch({ at: Date.now(), ...where, status, online: navigator.onLine })
       throw error
     }
   }

@@ -158,7 +158,7 @@ describe('every tile store refreshes (Batch SIMPLE-4, Section 1.1)', () => {
     })
   }
 
-  it('a failed refresh keeps what was had and says "2 h ago · couldn\'t refresh · Retry" on the tile, the detail line still there (Sections 1.1, 1.6)', async () => {
+  it('a failed refresh keeps what was had; the tiles keep their values and numbers and say nothing; ONE line at the top says "Couldn\'t refresh · showing <time> · Retry" (Batch SIMPLE-5, Section 0.8)', async () => {
     const p = page()
     const stopSea = watchBriefSea(bkey, AT)
     await settle()
@@ -169,13 +169,16 @@ describe('every tile store refreshes (Batch SIMPLE-4, Section 1.1)', () => {
     failing.add('marine')
     p.back()
     await settle()
+    /* Retrying (1 s, 3 s, 9 s): refreshing, not failed. */
+    expect(freshnessOf([freshKey('brief-sea', bkey)], Date.now()).state).toBe('loading')
+    await vi.advanceTimersByTimeAsync(15_000)
     const f = freshnessOf([freshKey('brief-sea', bkey)], Date.now())
     expect(f).toEqual({ state: 'failed', dataAt: T0, reason: 'Could not reach the weather service.' })
     /* What was had stays: never an empty answer over a good one. */
     expect(briefInputsHeld(bkey)?.sea?.wind).not.toBeNull()
-    expect(tileSays({ fresh: f, shownAt: f.dataAt, hasValue: true, now: Date.now() })).toEqual({ kind: 'failed', words: "2 h ago · couldn't refresh", reason: 'Could not reach the weather service.' })
+    expect(tileSays({ fresh: f, hasValue: true })).toBeNull()
 
-    /* The tile as drawn, from these stores. */
+    /* The home as drawn, from these stores. */
     const html = renderToStaticMarkup(
       createElement(TileHome, { venue: AT, placeName: 'Sandbridge', timeZone: TZ, units: { wind: 'kt', distance: 'ft', clock: 12, temperature: 'F' }, drone: null, now: new Date(), persona: 'drone', onClose: () => {}, onOpenMap: () => {}, onMenu: () => {}, onPersona: () => {}, onOpen: () => {} }),
     )
@@ -184,23 +187,25 @@ describe('every tile store refreshes (Batch SIMPLE-4, Section 1.1)', () => {
       return html.slice(i, html.indexOf('data-tile=', i + 12))
     }
     const wind = tile('wind')
-    expect(wind).toContain('data-says="failed"')
-    expect(wind).toContain('2 h ago · couldn&#x27;t refresh')
-    expect(wind).toContain('>Retry<')
-    /* Section 1.6: the value and the detail line stay; the age is under them, not in place of them. */
+    expect(wind).not.toContain('data-says')
+    expect(wind).not.toMatch(/couldn|Retry|ago/)
     expect(wind).toMatch(/class="htile__value"><span data-shared="wind"[^>]*>[^<]+</)
-    expect(wind).toMatch(/class="htile__line">[^<]*gust|class="htile__line">[^<]+</)
+    /* A3: the numbers under the wind arrows are drawn. */
+    expect(wind).toMatch(/class="hpic__arrowkt num">\d+</)
+    expect(html.match(/couldn&#x27;t refresh/gi)?.length ?? 0, 'once, at the top').toBe(1)
+    expect(html).toMatch(/data-refresh-line="failed"[^>]*><span class="homep__statuswords">Couldn&#x27;t refresh · showing 1:30 PM<\/span> · <button[^>]*>Retry<\/button>/)
     stopSea()
   })
 
-  it("a store that never answers says Didn't load, with the reason, and Retry asks again (Section 1.2)", async () => {
+  it("a store that never answers says Didn't load, with the reason, once its retries are spent (Section 1.2)", async () => {
     page()
     failing.add('noaa')
     const stop = watchBriefTides(bkey, '8639208', new Date(T0 - 14 * H))
     await settle()
+    await vi.advanceTimersByTimeAsync(15_000)
     const f = freshnessOf([freshKey('brief-tides', `${bkey}@8639208`)], Date.now())
     expect(f.state).toBe('failed')
-    expect(tileSays({ fresh: f, shownAt: null, hasValue: false, now: Date.now() })).toEqual({ kind: 'missing', reason: "The tide table didn't load." })
+    expect(tileSays({ fresh: f, hasValue: false })).toEqual({ kind: 'missing', reason: "The tide table didn't load." })
     /* The answer is "none came", so the tile is not a skeleton for ever. */
     expect(briefInputsHeld(bkey)?.tides).toEqual([])
     stop()

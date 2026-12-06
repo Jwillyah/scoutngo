@@ -1,62 +1,101 @@
 import { useSyncExternalStore } from 'react'
-import { retryDelay } from './retrying.ts'
-import { onWeatherChange, weatherEpoch } from './weatherStore.ts'
+import { forgiveBusy, onWeatherChange, weatherBusy, weatherEpoch } from './weatherStore.ts'
 
 /*
- * ALWAYS FRESH: ONE REFRESH RULE FOR EVERY STORE THE HOME READS (Batch
- * SIMPLE-4, Section 1.1).
+ * THE ONE REFRESH ENGINE (Batch SIMPLE-5, Section 0; it replaces the per-tile
+ * rule SIMPLE-4 put here in 098741a).
  *
- * WHY. 29 Nov 5:25 PM every home tile said "6 h ago"; 30 Nov 3:45 PM Sky and
- * Surf sat at "2 h ago" while the other tiles looked fresh. Since 38491e2
- * (24 Nov) each store asked once per spot and day and weather epoch
- * (useBriefing firstAsk, useSurfSea seaAsked, useSkyObs's promise per event),
- * so nothing asked again in a session but a new day or the end of a 429
- * back-off; a failed answer was kept as the answer; and the tiles that looked
- * fresh were stamped with the time they were drawn, not the time their data
- * arrived (homeSnapshot choosePart). docs/batches/simple4-causes.md.
+ * WHY. 4 Dec on Wi-Fi: every tile "3 h ago · couldn't refresh · Retry" at
+ * 4:09; Sky held "3 h ago · overcast now · clears 2p" at 4:24; at 5:01 Wind,
+ * Tide and Fish "1 min ago · couldn't refresh" and the Wind tile had lost the
+ * numbers under its arrows. The causes, each printed, are in
+ * docs/batches/simple5-causes.md (S0):
+ *   - an ask out over 10 s was said as failed while its request was alive;
+ *   - three retries (5, 20, 60 s) then nothing until the 10-minute tick, so a
+ *     refusal or a blip on return left every tile failed for minutes;
+ *   - an ask that never settled held its source "asking" for 45 s at a time,
+ *     and the Sky part unsettled (a satellite tile had no timeout);
+ *   - the tide table, answered from the phone's copy, said "ok" with old data
+ *     and was then called failed with no retry;
+ *   - a tile over a store with no data yet was stamped "now".
  *
- * THE RULE. A store registers its question with keepFresh(id, spot, ask)
- * while a screen shows it. The question is asked:
- *   - on open (a store's first screen), unless it was asked under OPEN_GAP_MS ago and answered;
- *   - on return to the app (visibilitychange to visible, pageshow, online);
- *   - every REFRESH_EVERY_MS while the app is in front (a minute's check, so a
- *     phone that slept asks on its first minute back rather than ten later);
- *   - when the weather store's back-off ends (opts.weather);
- *   - after a failure, at 5 s, 20 s and 60 s (src/lib/retrying.ts retryDelay);
- *   - and when asked to (requestRefresh: pull to refresh, the age, Retry).
- * Forecast answers through the weather store are reused for STALE_AFTER_MS at
- * most, so data older than that goes to the network on the next ask.
+ * WHAT IT IS. One store of SOURCES. A source is one question a screen needs
+ * answered (the forecast for a spot, its sea, the sky lines, the tide table,
+ * the station now, the observations before an event). Hooks register their
+ * source with keepFresh while a screen shows it; nothing else decides when a
+ * question is asked. Each source has its own last-good time and its own
+ * status. Tiles read the sources; they never fetch.
  *
- * WHAT IT KNOWS, for the tiles: per store and spot, when it was last asked,
- * when the data it holds was fetched (dataAt: the data's own time, not the
- * draw's), and why the last ask failed. partFreshness turns that into the
- * one thing a tile says: nothing (fresh), its age while loading (at most
- * LOADING_SHOW_MS), or "2 h ago · couldn't refresh · Retry".
+ * WHEN EVERY SOURCE ON SHOW IS ASKED:
+ *   - on open (a source's first screen), unless asked under OPEN_GAP_MS ago and answered;
+ *   - on return: visibilitychange to visible, pageshow (persisted or not), focus;
+ *   - when the network comes back (online);
+ *   - every REFRESH_EVERY_MS while the app is in front;
+ *   - on a tap on the home when what it shows is older than TAP_STALE_MS (nudgeFresh);
+ *   - on pull to refresh and the one Retry (requestRefresh): every source, Sky's too;
+ *   - when the weather service's back-off ends (opts.weather).
  *
- * Nothing leaves the phone from here: it only decides when the stores ask
+ * RELIABLE ASKING:
+ *   - every request has FETCH_TIMEOUT_MS (8 s) with an AbortController
+ *     (src/lib/weatherStore.ts and the fetchers);
+ *   - and every ask has ASK_DEADLINE_MS as a whole: one that has not settled
+ *     by then is a failed attempt, so nothing can hold a source for ever;
+ *   - a failed attempt is retried after 1 s, 3 s, 9 s (RETRY_BACKOFF_MS), or
+ *     later when the service said when (Retry-After, a 429's back-off);
+ *   - a source is FAILED only when those retries are spent: until then it is
+ *     refreshing. After that, any trigger above asks again.
+ *   - two asks of one source are never out at once (in-flight dedupe; the
+ *     weather store also dedupes identical requests across sources).
+ *
+ * DATA THAT DOES NOT GO STALE. A 'steady' source (the tide predictions:
+ * NOAA publishes them a month ahead, src/lib/useBriefing.ts watchBriefTides)
+ * is never called failed while it holds data; it asks the network only when
+ * its kept table runs short. Sun, moon and twilight are computed on the
+ * phone and are not sources at all.
+ *
+ * WHAT THE SCREEN SAYS (engineView): refreshing (a thin line at the top), or
+ * ONE line "Couldn't refresh · showing 4:02 PM · Retry", or offline "Offline
+ * · saved at 4:02 PM". Tiles say nothing about age; a tile with no value at
+ * all says "Didn't load" and why (tileSays).
+ *
+ * Nothing leaves the phone from here: it only decides when the sources ask
  * the questions they already ask.
  */
 
 export const REFRESH_EVERY_MS = 10 * 60_000
+/** A forecast older than this is not fresh: a refresh is due, and one that answers older than this has failed. */
 export const STALE_AFTER_MS = 30 * 60_000
-/** A refresh slower than this is a failed refresh, as the tiles say it. */
-export const LOADING_SHOW_MS = 10_000
-/** A store asked this recently, and answered, is not asked again because a screen opened. */
+/** The timeout of one request (src/lib/weatherStore.ts and the fetchers use it). */
+export const FETCH_TIMEOUT_MS = 8_000
+/** An ask (a source's whole question, several requests) not settled by then is a failed attempt. */
+export const ASK_DEADLINE_MS = 30_000
+/** After a failed attempt: 1 s, 3 s, 9 s, then failed until the next trigger. */
+export const RETRY_BACKOFF_MS: readonly number[] = [1_000, 3_000, 9_000]
+/** A source asked this recently, and answered, is not asked again because a screen opened. */
 export const OPEN_GAP_MS = 60_000
-/** visibilitychange and pageshow on one return are one return. */
+/** visibilitychange, pageshow and focus on one return are one return. */
 export const RETURN_GAP_MS = 2_000
-/** An ask with no answer after this is given up: the next trigger asks again. */
-export const ASK_GIVE_UP_MS = 45_000
+/** A tap on the home asks again when what it shows is older than this. */
+export const TAP_STALE_MS = 10 * 60_000
+/** The longest a 429's Retry-After is waited before the next attempt (the weather store's back-off holds requests past it anyway). */
+const RETRY_AFTER_CAP_MS = 5 * 60_000
 const TICK_MS = 60_000
 
-export type Answer = { ok: true; dataAt: number } | { ok: false; reason: string; dataAt?: number | null }
+export type Answer = { ok: true; dataAt: number } | { ok: false; reason: string; dataAt?: number | null; retryAfterMs?: number | null }
+
+export type SourceStatus = 'idle' | 'refreshing' | 'ok' | 'failed'
 
 export interface Track {
   askedAt: number | null
-  /** The fetch time of the data the store holds; null before any. */
+  /** The fetch time of the data the source holds (its last-good time); null before any. */
   dataAt: number | null
   asking: boolean
+  /** Why the last attempt failed; null after an answer. */
   failed: string | null
+  /** 'failed' only once the retries are spent. */
+  status: SourceStatus
+  /** A steady source (tide predictions): never said failed while it holds data. */
+  steady: boolean
 }
 
 interface Source extends Track {
@@ -68,7 +107,7 @@ interface Source extends Track {
   token: number
   failures: number
   retry: ReturnType<typeof setTimeout> | null
-  slow: ReturnType<typeof setTimeout> | null
+  deadline: ReturnType<typeof setTimeout> | null
 }
 
 const sources = new Map<string, Source>()
@@ -82,7 +121,7 @@ let seenEpoch = 0
 
 export const freshKey = (id: string, spot: string): string => `${id}|${spot}`
 
-/** When anything last changed: the tiles' clock between the minute's ticks (a refresh turns failed at LOADING_SHOW_MS by a change here). */
+/** When anything last changed: the tiles' clock between the minute's ticks. */
 let changedAt = 0
 const tell = () => {
   changedAt = Date.now()
@@ -90,20 +129,18 @@ const tell = () => {
   for (const l of [...listeners]) l()
 }
 
-/** For the tiles: a number that moves whenever any store's freshness does. */
 export function onFreshness(l: () => void): () => void {
   listeners.add(l)
   return () => listeners.delete(l)
 }
 export const freshnessVersion = (): number => version
 export const refreshGeneration = (): number => generation
-
 export const freshnessChangedAt = (): number => changedAt
 /** Redraws on every change; returns when the last one was, ms. */
 export function useFreshnessClock(): number {
   return useSyncExternalStore(onFreshness, freshnessChangedAt, freshnessChangedAt)
 }
-/** For a store kept in a screen's own state: changes on every refresh, for an effect's dependencies. */
+/** For a store kept in a screen's own state (the fog, the storm, the water): changes on every refresh, for an effect's dependencies. */
 export function useRefreshGeneration(): number {
   return useSyncExternalStore(onFreshness, refreshGeneration, refreshGeneration)
 }
@@ -112,21 +149,57 @@ function visible(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden'
 }
 
-function run(s: Source): void {
-  const now = Date.now()
-  if (s.asking && s.askedAt !== null && now - s.askedAt < ASK_GIVE_UP_MS) return
+function clearTimers(s: Source): void {
   if (s.retry !== null) clearTimeout(s.retry)
+  if (s.deadline !== null) clearTimeout(s.deadline)
   s.retry = null
+  s.deadline = null
+}
+
+/** A failed attempt: retried on the back-off (or when the service said), or failed once the retries are spent. */
+function attemptFailed(s: Source, reason: string, retryAfterMs: number | null): void {
+  s.asking = false
+  s.failed = reason
+  s.failures += 1
+  const step = RETRY_BACKOFF_MS[s.failures - 1] ?? null
+  const busy = s.weather ? weatherBusy() : null
+  const wait = Math.max(retryAfterMs ?? 0, busy === null ? 0 : busy.until - Date.now())
+  if (step === null || s.users === 0) {
+    s.status = 'failed'
+    return
+  }
+  const delay = Math.max(step, Math.min(RETRY_AFTER_CAP_MS, wait))
+  /*
+   * The service said to wait longer than the whole back-off (a 429's
+   * Retry-After, the weather store's refusal back-off of a minute or more):
+   * that is a failed refresh NOW, said at once, and asked again when it may be.
+   */
+  s.status = delay > RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1] ? 'failed' : 'refreshing'
+  s.retry = setTimeout(() => {
+    s.retry = null
+    if (s.users > 0) run(s, false)
+  }, delay)
+}
+
+function run(s: Source, fresh: boolean): void {
+  /* One ask of a source at a time: a trigger while it is out is that ask's. */
+  if (s.asking) return
+  clearTimers(s)
+  /* A new round (a trigger, not a retry) gets the whole back-off again. */
+  if (fresh) s.failures = 0
   s.token += 1
   const token = s.token
   s.asking = true
-  s.askedAt = now
-  if (s.slow !== null) clearTimeout(s.slow)
-  /* At LOADING_SHOW_MS a refresh still out is said as failed: one redraw then. */
-  s.slow = setTimeout(() => {
-    s.slow = null
-    if (s.token === token && s.asking) tell()
-  }, LOADING_SHOW_MS + 1)
+  s.askedAt = Date.now()
+  s.status = 'refreshing'
+  s.deadline = setTimeout(() => {
+    s.deadline = null
+    if (s.token !== token || !s.asking) return
+    /* The ask is abandoned: a late answer is ignored, the next attempt is a new ask. */
+    s.token += 1
+    attemptFailed(s, `No answer in ${Math.round(ASK_DEADLINE_MS / 1000)} s.`, null)
+    tell()
+  }, ASK_DEADLINE_MS)
   tell()
   let p: Promise<Answer>
   try {
@@ -139,34 +212,31 @@ function run(s: Source): void {
     (error: unknown): Answer => ({ ok: false, reason: error instanceof Error && error.message !== '' ? error.message : 'Something went wrong asking.' }),
   ).then((a) => {
     if (s.token !== token) return
-    s.asking = false
-    if (s.slow !== null) clearTimeout(s.slow)
-    s.slow = null
+    if (s.deadline !== null) clearTimeout(s.deadline)
+    s.deadline = null
     if (a.ok) {
-      s.dataAt = a.dataAt
-      s.failed = null
-      s.failures = 0
-    } else {
-      if (a.dataAt != null) s.dataAt = a.dataAt
-      s.failed = a.reason
-      s.failures += 1
-      const delay = retryDelay(s.failures)
-      if (delay !== null && s.users > 0) {
-        s.retry = setTimeout(() => {
-          s.retry = null
-          if (s.users > 0) run(s)
-        }, delay)
+      s.dataAt = Math.max(s.dataAt ?? 0, a.dataAt)
+      /* An answer older than a forecast may be is no refresh (a kept copy came back): retried like a failure. Steady data is not held to it. */
+      if (!s.steady && Date.now() - a.dataAt > STALE_AFTER_MS) attemptFailed(s, 'Nothing newer came back.', null)
+      else {
+        s.asking = false
+        s.failed = null
+        s.failures = 0
+        s.status = 'ok'
       }
+    } else {
+      if (a.dataAt != null) s.dataAt = Math.max(s.dataAt ?? 0, a.dataAt)
+      attemptFailed(s, a.reason, a.retryAfterMs ?? null)
     }
     tell()
   })
 }
 
-/** Every store a screen shows, asked again now. */
+/** Every source a screen shows, asked again now. */
 function bump(): void {
   generation += 1
   lastBump = Date.now()
-  for (const s of sources.values()) if (s.users > 0) run(s)
+  for (const s of sources.values()) if (s.users > 0) run(s, true)
   tell()
 }
 
@@ -182,51 +252,57 @@ function install(): void {
   if (installed !== null) return
   lastBump = Date.now()
   seenEpoch = weatherEpoch()
-  const onVisibility = () => back()
-  const onShow = () => back()
+  const onReturn = () => back()
   const tick = setInterval(() => {
     if (visible() && Date.now() - lastBump >= REFRESH_EVERY_MS) bump()
+    /* The tiles' clock moves on the minute even with no new data (Section 0.9). */
+    tell()
   }, TICK_MS)
   const offWeather = onWeatherChange(() => {
     const e = weatherEpoch()
     if (e === seenEpoch) return
     seenEpoch = e
-    for (const s of sources.values()) if (s.users > 0 && s.weather) run(s)
+    /* The back-off ended: the weather sources that are not out now ask again, with the whole back-off. */
+    for (const s of sources.values()) if (s.users > 0 && s.weather && !s.asking && s.status !== 'ok') run(s, true)
   })
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onReturn)
   if (typeof window !== 'undefined') {
-    window.addEventListener('pageshow', onShow)
-    window.addEventListener('online', onShow)
+    window.addEventListener('pageshow', onReturn)
+    window.addEventListener('focus', onReturn)
+    window.addEventListener('online', onReturn)
   }
   installed = () => {
     clearInterval(tick)
     offWeather()
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onReturn)
     if (typeof window !== 'undefined') {
-      window.removeEventListener('pageshow', onShow)
-      window.removeEventListener('online', onShow)
+      window.removeEventListener('pageshow', onReturn)
+      window.removeEventListener('focus', onReturn)
+      window.removeEventListener('online', onReturn)
     }
   }
 }
 
 /**
- * Keep a store's question fresh while a screen shows it; returns the stop, for an effect's cleanup. `id` names the
- * store, `spot` everything that makes it a different question (a place, a day, an event). The latest `ask` is the
- * one asked. `opts.weather`: asked again when the weather store's back-off ends too.
+ * Keep a source fresh while a screen shows it; returns the stop, for an effect's cleanup. `id` names the source,
+ * `spot` everything that makes it a different question (a place, a day, an event). The latest `ask` is the one
+ * asked. `opts.weather`: asked again when the weather store's back-off ends, and its retries wait for it.
+ * `opts.steady`: data that does not go stale (tide predictions): never said failed while it holds some.
  */
-export function keepFresh(id: string, spot: string, ask: () => Promise<Answer>, opts: { weather?: boolean } = {}): () => void {
+export function keepFresh(id: string, spot: string, ask: () => Promise<Answer>, opts: { weather?: boolean; steady?: boolean } = {}): () => void {
   install()
   const k = freshKey(id, spot)
   let s = sources.get(k)
   if (s === undefined) {
-    s = { id, spot, ask, users: 0, weather: opts.weather === true, token: 0, failures: 0, retry: null, slow: null, askedAt: null, dataAt: null, asking: false, failed: null }
+    s = { id, spot, ask, users: 0, weather: opts.weather === true, steady: opts.steady === true, token: 0, failures: 0, retry: null, deadline: null, askedAt: null, dataAt: null, asking: false, failed: null, status: 'idle' }
     sources.set(k, s)
   }
   s.ask = ask
   s.weather ||= opts.weather === true
+  s.steady ||= opts.steady === true
   s.users += 1
   const src = s
-  if (src.users === 1 && (src.askedAt === null || src.failed !== null || Date.now() - src.askedAt >= OPEN_GAP_MS)) run(src)
+  if (src.users === 1 && (src.askedAt === null || src.status === 'failed' || src.failed !== null || Date.now() - src.askedAt >= OPEN_GAP_MS)) run(src, true)
   let stopped = false
   return () => {
     if (stopped) return
@@ -235,42 +311,49 @@ export function keepFresh(id: string, spot: string, ask: () => Promise<Answer>, 
     if (src.users === 0 && src.retry !== null) {
       clearTimeout(src.retry)
       src.retry = null
+      if (!src.asking && src.status === 'refreshing') src.status = src.failed === null ? 'ok' : 'failed'
     }
   }
 }
 
-/** Pull to refresh, a tap on the age, Retry: every store on show, asked now. */
+/** Pull to refresh and the one Retry: every source on show, Sky's too, asked now. */
 export function requestRefresh(): void {
+  /* A person asked: one attempt now, past any back-off (the refusal count stays). */
+  forgiveBusy()
   bump()
+}
+
+/** A tap on the home: when what it shows is older than TAP_STALE_MS (or a source has nothing), everything is asked again. */
+export function nudgeFresh(now: number = Date.now()): boolean {
+  const on = [...sources.values()].filter((s) => s.users > 0 && !s.steady)
+  if (on.length === 0 || on.some((s) => s.asking)) return false
+  const stale = on.some((s) => s.dataAt === null || now - s.dataAt > TAP_STALE_MS)
+  /* A tap is a person asking: as pull and Retry (requestRefresh), one attempt past any back-off. */
+  if (stale) requestRefresh()
+  return stale
 }
 
 export function freshTrack(key: string): Track | null {
   const s = sources.get(key)
-  return s === undefined ? null : { askedAt: s.askedAt, dataAt: s.dataAt, asking: s.asking, failed: s.failed }
+  return s === undefined ? null : { askedAt: s.askedAt, dataAt: s.dataAt, asking: s.asking, failed: s.failed, status: s.status, steady: s.steady }
 }
 
 export type Freshness = { state: 'fresh'; dataAt: number | null } | { state: 'loading'; dataAt: number | null } | { state: 'failed'; dataAt: number | null; reason: string }
 
 /**
- * THE ONE THING A TILE SAYS ABOUT ITS AGE, pure (src/lib/freshness.test.ts). Over the stores a tile reads:
- * any still out under LOADING_SHOW_MS: loading; out longer, or the last ask failed: failed, with the reason;
- * answered but the data older than STALE_AFTER_MS: failed (nothing newer came); else fresh. dataAt is the
- * oldest of the stores' data, null while any has none. No store: fresh (the tile has no age to say).
+ * WHAT A PART'S SOURCES SAY, pure. Any source with its retries spent and nothing to show for it
+ * (or a forecast's): failed, with the reason; any out or retrying: loading; else fresh. dataAt is the
+ * OLDEST last-good time of the sources that have one (a source with none yet does not make the part
+ * "now": that stamped 3 h old data "1 min ago", S0 cause 4). No source: fresh.
  */
-export function partFreshness(tracks: readonly (Track | null)[], now: number): Freshness {
+export function partFreshness(tracks: readonly (Track | null)[], _now: number): Freshness {
   const ts = tracks.filter((t): t is Track => t !== null)
   if (ts.length === 0) return { state: 'fresh', dataAt: null }
-  const dataAt = ts.some((t) => t.dataAt === null) ? null : Math.min(...ts.map((t) => t.dataAt as number))
-  const out = ts.filter((t) => t.asking && t.askedAt !== null)
-  if (out.length > 0) {
-    const since = Math.min(...out.map((t) => t.askedAt as number))
-    if (now - since <= LOADING_SHOW_MS) return { state: 'loading', dataAt }
-    return { state: 'failed', dataAt, reason: 'No answer in 10 s.' }
-  }
-  const failed = ts.find((t) => t.failed !== null)
-  if (failed !== undefined) return { state: 'failed', dataAt, reason: failed.failed as string }
-  if (ts.some((t) => t.askedAt === null)) return { state: 'loading', dataAt }
-  if (dataAt !== null && now - dataAt > STALE_AFTER_MS) return { state: 'failed', dataAt, reason: 'Nothing newer came back.' }
+  const times = ts.map((t) => t.dataAt).filter((x): x is number => x !== null)
+  const dataAt = times.length === 0 ? null : Math.min(...times)
+  const failed = ts.find((t) => t.status === 'failed' && !(t.steady && t.dataAt !== null))
+  if (failed !== undefined) return { state: 'failed', dataAt, reason: failed.failed ?? "Couldn't refresh." }
+  if (ts.some((t) => t.status === 'refreshing' || t.status === 'idle')) return { state: 'loading', dataAt }
   return { state: 'fresh', dataAt }
 }
 
@@ -278,47 +361,95 @@ export function freshnessOf(keys: readonly string[], now: number): Freshness {
   return partFreshness(keys.map(freshTrack), now)
 }
 
+/*
+ * THE ONE LINE AT THE TOP (Section 0.8), pure over the sources on show
+ * (src/components/RefreshLine.tsx draws it):
+ *   - 'refreshing': a source is out or waiting for its retry; a thin line;
+ *   - 'failed': a source spent its retries; "Couldn't refresh · showing 4:02 PM · Retry",
+ *     the time the oldest such source last answered (null: it never did);
+ *   - 'ok': nothing.
+ * A steady source holding data never fails the line. Offline is the caller's (src/lib/useOnline.ts).
+ */
+export interface EngineView {
+  state: 'ok' | 'refreshing' | 'failed'
+  /** The oldest last-good time among the failed sources, else among all; null when none has answered. */
+  shownAt: number | null
+  /** Each failed source's reason, for Settings › Debug and the line's label. */
+  reasons: string[]
+  /** The oldest last-good time of the sources that go stale (not the steady ones); null while any has none. For the refresh audit: every source fresh means this is after the return. */
+  oldestAt?: number | null
+}
+
+export function viewOf(tracks: readonly Track[]): EngineView {
+  const stale = tracks.filter((t) => !t.steady)
+  const oldestAt = stale.length === 0 || stale.some((t) => t.dataAt === null) ? null : Math.min(...stale.map((t) => t.dataAt as number))
+  return { ...viewCore(tracks), oldestAt }
+}
+function viewCore(tracks: readonly Track[]): EngineView {
+  const counted = tracks.filter((t) => !(t.steady && t.dataAt !== null && t.status === 'failed'))
+  const failed = counted.filter((t) => t.status === 'failed')
+  const oldest = (ts: readonly Track[]) => {
+    const xs = ts.map((t) => t.dataAt).filter((x): x is number => x !== null)
+    return xs.length === 0 ? null : Math.min(...xs)
+  }
+  if (failed.length > 0) return { state: 'failed', shownAt: oldest(failed), reasons: [...new Set(failed.map((t) => t.failed ?? "Couldn't refresh."))] }
+  const refreshing = counted.some((t) => t.status === 'refreshing')
+  return { state: refreshing ? 'refreshing' : 'ok', shownAt: oldest(tracks), reasons: [] }
+}
+
+export function engineView(): EngineView {
+  return viewOf([...sources.values()].filter((s) => s.users > 0).map((s) => freshTrack(freshKey(s.id, s.spot)) as Track))
+}
+
+export type LineSays = { kind: 'none' } | { kind: 'refreshing' } | { kind: 'failed'; words: string } | { kind: 'offline'; words: string }
+
+/** The one line's words (src/components/RefreshLine.tsx), pure: offline first, then a spent refresh; a time only when one is known. */
+export function lineSays(view: EngineView, online: boolean, clock: (d: Date) => string): LineSays {
+  if (!online) return { kind: 'offline', words: view.shownAt === null ? 'Offline' : `Offline · saved at ${clock(new Date(view.shownAt))}` }
+  if (view.state === 'failed') return { kind: 'failed', words: view.shownAt === null ? "Couldn't refresh" : `Couldn't refresh · showing ${clock(new Date(view.shownAt))}` }
+  if (view.state === 'refreshing') return { kind: 'refreshing' }
+  return { kind: 'none' }
+}
+
+let viewCache: { v: number; view: EngineView } | null = null
+const viewNow = (): EngineView => {
+  if (viewCache === null || viewCache.v !== version) viewCache = { v: version, view: engineView() }
+  return viewCache.view
+}
+/** The one line's state, redrawn on every change. */
+export function useEngineView(): EngineView {
+  return useSyncExternalStore(onFreshness, viewNow, viewNow)
+}
+
 /** For tests and Privacy › Clear this phone. */
 export function resetFreshness(): void {
-  for (const s of sources.values()) {
-    if (s.retry !== null) clearTimeout(s.retry)
-    if (s.slow !== null) clearTimeout(s.slow)
-  }
+  for (const s of sources.values()) clearTimers(s)
   sources.clear()
   installed?.()
   installed = null
   generation = 0
   lastBump = 0
   lastReturn = 0
+  viewCache = null
   tell()
 }
 
 /*
- * WHAT A TILE SAYS UNDER ITS DETAIL LINE (Batch SIMPLE-4, Sections 1.1, 1.2,
- * 1.6), pure (src/lib/freshness.test.ts). The detail line always stays; this
- * is the one extra line, or nothing:
- *   - nothing while the stores are fresh;
- *   - the age ("2 h ago", a tap refreshes) while a refresh is out (at most
- *     LOADING_SHOW_MS) and what is shown is older than STALE_AFTER_MS;
- *   - "2 h ago · couldn't refresh" and Retry after a failed refresh;
- *   - "Didn't load" and Retry, with the reason, when there is no value at all.
- * `shownAt` is when what is on the tile was fetched (or, kept from an earlier
- * open, resolved); null with nothing on show.
+ * WHAT A TILE SAYS ABOUT ITS DATA (Section 0.8), pure: nothing, ever, while
+ * it has a value (no age on tiles, no per-tile Retry: the one line at the top
+ * says it); "Didn't load" and the reason only when it has no value at all and
+ * its sources have spent their retries.
  */
-export type TileSays = { kind: 'age'; words: string } | { kind: 'failed'; words: string; reason: string } | { kind: 'missing'; reason: string } | null
+export type TileSays = { kind: 'missing'; reason: string } | null
 
-/** "12 min ago", "2 h ago". */
+/** "12 min ago", "2 h ago" (the saved snapshot's words, src/lib/homeSnapshot.ts). */
 export function agoWords(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60_000))
   return min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`
 }
 
-export function tileSays(input: { fresh: Freshness; shownAt: number | null; hasValue: boolean; now: number }): TileSays {
-  const { fresh, shownAt, hasValue, now } = input
-  if (fresh.state === 'failed') {
-    if (!hasValue || shownAt === null) return { kind: 'missing', reason: fresh.reason }
-    return { kind: 'failed', words: `${agoWords(now - shownAt)} · couldn't refresh`, reason: fresh.reason }
-  }
-  if (hasValue && shownAt !== null && now - shownAt > STALE_AFTER_MS) return { kind: 'age', words: agoWords(now - shownAt) }
+export function tileSays(input: { fresh: Freshness; hasValue: boolean }): TileSays {
+  const { fresh, hasValue } = input
+  if (fresh.state === 'failed' && !hasValue) return { kind: 'missing', reason: fresh.reason }
   return null
 }

@@ -16,7 +16,8 @@ export const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine'
 export const WIND_URL = 'https://api.open-meteo.com/v1/forecast'
 export const WIND_DAYS = 16
 export const MONTH_DAYS = 31
-const TIMEOUT_MS = 12_000
+/* Batch SIMPLE-5, Section 0.5: 8 s a request (src/lib/freshness.ts FETCH_TIMEOUT_MS). */
+const TIMEOUT_MS = 8_000
 
 async function getJson(url: string): Promise<unknown> {
   const controller = new AbortController()

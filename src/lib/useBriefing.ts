@@ -39,6 +39,7 @@ import { fetchFirePathsBoth, fetchStationSkies, firePathsBothUrl, nearestHour, t
 import { surfAt } from './surfDay.ts'
 import { briefWindUrl, fetchBriefWind, fetchMarine, fetchMonthExtremes, hourlyAt, marineUrl, type Hourly } from './tideSheetData.ts'
 import { useTide } from './useTide.ts'
+import { fetchNwsHourly } from './nwsHourly.ts'
 import { fetchSatRead } from './goesNowcast.ts'
 import { inNowcast, type SatRead } from '../core/goesNowcast.ts'
 import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
@@ -165,6 +166,7 @@ export function putBriefInputs(key: string, patch: Partial<BriefInputs>): void {
 }
 export function clearBriefInputs(memoryOnly = false): void {
   inputs.clear()
+  tideAsked.clear()
   sats.clear()
   satsLoaded = false
   inputsVersion += 1
@@ -226,6 +228,8 @@ export function satFor(lat: number, lon: number, event: number): { read: SatRead
  * (src/lib/alwaysFresh.test.ts).
  */
 const FRESH = { maxAgeMs: STALE_AFTER_MS, wait: true }
+/** An Open-Meteo copy older than this, with Open-Meteo failing, gives way to the NWS hourly forecast (US only). */
+export const NWS_AFTER_MS = 3 * 3_600_000
 const oldest = (xs: readonly (number | null | undefined)[]): number | null => {
   const ok = xs.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
   return ok.length === 0 ? null : Math.min(...ok)
@@ -264,6 +268,7 @@ export function watchBriefFire(key: string, at: LatLon, today: string, timeZone:
   )
 }
 
+const facingAsked = new Set<string>()
 export function watchBriefSea(key: string, at: LatLon): () => void {
   return keepFresh(
     'brief-sea',
@@ -274,17 +279,37 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
        * facing asks the map's sea polygons, which on a slow link took 8 s and
        * held the kept forecast off the home with it.
        */
-      const [m, w] = await Promise.all([fetchMarine(at, FRESH).catch(() => null), fetchBriefWind(at, FRESH).catch(() => null)])
+      const [m, omWind] = await Promise.all([fetchMarine(at, FRESH).catch(() => null), fetchBriefWind(at, FRESH).catch(() => null)])
+      /*
+       * Batch SIMPLE-5, Section 0.5: Open-Meteo failed (no answer, or only a copy
+       * over NWS_AFTER_MS old): the NWS hourly forecast, in the US. It says less
+       * (no cloud by layer, no gusts, no weather code: those stay null, said as
+       * "the forecast did not say"), so a younger Open-Meteo copy is kept over it.
+       */
+      const omAt = weatherFetchedAt(briefWindUrl(at))
+      const omOut = omWind === null || omAt === null || Date.now() - omAt > NWS_AFTER_MS
+      const nws = omOut ? await fetchNwsHourly(at).catch(() => null) : null
+      const w = nws ?? omWind
+      const nwsAt = nws === null ? null : Date.now()
       const had = inputs.get(key)?.sea
       putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null } })
-      if (inputs.get(key)?.facing === undefined) {
-        const f = await coastFacing(at).catch(() => 'unavailable' as const)
-        putInputs(key, { facing: f === 'inland' || f === 'unavailable' ? null : Math.round(f.facing) })
+      /*
+       * Batch SIMPLE-5, Section 0: the beach's facing is asked beside the
+       * forecast, not inside its answer: it reads the map's sea polygons, which
+       * can take as long as they like on a slow link, and held the forecast
+       * source past its deadline (a forecast that had arrived, said failed).
+       */
+      if (inputs.get(key)?.facing === undefined && !facingAsked.has(key)) {
+        facingAsked.add(key)
+        void coastFacing(at)
+          .catch(() => 'unavailable' as const)
+          .then((f) => putInputs(key, { facing: f === 'inland' || f === 'unavailable' ? null : Math.round(f.facing) }))
+          .finally(() => facingAsked.delete(key))
       }
-      const windAt = weatherFetchedAt(briefWindUrl(at))
+      const windAt = nwsAt ?? weatherFetchedAt(briefWindUrl(at))
       const seaAt = weatherFetchedAt(marineUrl(at)) ?? (m?.savedAt == null ? null : Date.parse(m.savedAt))
       const dataAt = oldest([windAt, m === null ? null : seaAt])
-      const windMiss = weatherMiss(briefWindUrl(at))
+      const windMiss = nwsAt === null ? weatherMiss(briefWindUrl(at)) : null
       if (w === null) return { ok: false, reason: windMiss ?? "The forecast didn't load.", dataAt }
       if (windAt !== null && Date.now() - windAt > STALE_AFTER_MS) return { ok: false, reason: windMiss ?? 'Could not get a newer forecast.', dataAt }
       const seaMiss = weatherMiss(marineUrl(at))
@@ -329,17 +354,40 @@ export function watchBriefSat(key: string, at: LatLon, event: number): () => voi
   })
 }
 
-/** The station's month of highs and lows from `from`. */
+/*
+ * The station's month of highs and lows from `from` (Batch SIMPLE-5, Section
+ * 0.6): tide predictions do not go stale. NOAA publishes them ahead; one ask
+ * brings MONTH_DAYS (src/lib/tideSheetData.ts), kept on the phone. So this is
+ * a steady source: never said failed while it holds a table, and it asks the
+ * network only when the table it holds runs short (under TIDE_AHEAD_MS left)
+ * or is from an earlier day's ask than TIDE_REASK_MS. A copy saved on the
+ * phone answers when NOAA does not.
+ */
+export const TIDE_AHEAD_MS = 7 * 86_400_000
+export const TIDE_REASK_MS = 12 * 3_600_000
+const tideAsked = new Map<string, number>()
 export function watchBriefTides(key: string, stationId: string, from: Date): () => void {
-  return keepFresh('brief-tides', `${key}@${stationId}`, async (): Promise<Answer> => {
-    const m = await fetchMonthExtremes(stationId, from).catch(() => null)
-    if (m === null) {
-      if (inputs.get(key)?.tides === undefined) putInputs(key, { tides: [] })
-      return { ok: false, reason: "The tide table didn't load." }
-    }
-    putInputs(key, { tides: m.value })
-    return { ok: true, dataAt: m.savedAt === null ? Date.now() : Date.parse(m.savedAt) }
-  })
+  const k = `${key}@${stationId}`
+  return keepFresh(
+    'brief-tides',
+    k,
+    async (): Promise<Answer> => {
+      const had = inputs.get(key)?.tides
+      const asked = tideAsked.get(k)
+      const last = had === undefined || had.length === 0 ? null : had[had.length - 1].at.getTime()
+      if (asked !== undefined && last !== null && last - Date.now() >= TIDE_AHEAD_MS && Date.now() - asked < TIDE_REASK_MS) return { ok: true, dataAt: asked }
+      const m = await fetchMonthExtremes(stationId, from).catch(() => null)
+      if (m === null) {
+        if (had === undefined) putInputs(key, { tides: [] })
+        return { ok: false, reason: "The tide table didn't load." }
+      }
+      putInputs(key, { tides: m.value })
+      const at = m.savedAt === null ? Date.now() : Date.parse(m.savedAt)
+      tideAsked.set(k, at)
+      return { ok: true, dataAt: at }
+    },
+    { steady: true },
+  )
 }
 
 /*

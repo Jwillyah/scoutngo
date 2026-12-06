@@ -1,6 +1,6 @@
 import { getTimes } from 'suncalc'
 import { describe, expect, it } from 'vitest'
-import { cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_HOURS, STRIP_WAIT_SLOTS, weatherStrip } from '../src/core/homeWeather.ts'
+import { bandNow, cloudBand, cloudBandWords, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_HOURS, STRIP_WAIT_SLOTS, weatherStrip } from '../src/core/homeWeather.ts'
 import { fogMoment, MOMENT_RANK, pickMoment, rainMoment } from '../src/core/homeTiles.ts'
 import { moonHomeMoment } from '../src/core/moonMoment.ts'
 import type { RainNow } from '../src/core/rainNow.ts'
@@ -154,5 +154,28 @@ describe('the strip is never empty', () => {
     expect(src).toMatch(/const state = stripState\(shown === null, slots\.length\)/)
     expect(src).toMatch(/data-strip-state=\{state\}/)
     expect(src).toMatch(/state === 'loading'[\s\S]{0,120}STRIP_WAIT_SLOTS/)
+  })
+})
+
+/*
+ * BATCH SIMPLE-5, SECTION 0.9: 4 Dec 4:24 PM the Sky tile said "overcast now ·
+ * clears 2p". A band is said against now: its turn only while still to come,
+ * and nothing when it was worked out over 30 min ago.
+ */
+describe('the cloud band, said against now', () => {
+  const tz = 'America/New_York'
+  const t = (iso: string) => Date.parse(iso)
+  it('"clears 2p" made at 1:05 PM: said at 1:30, its turn dropped at 2:10, gone when it is 3 h old', () => {
+    const later = [{ at: new Date('2026-12-04T19:00:00Z'), pct: 20 }]
+    const b = cloudBand(90, later, tz)
+    expect(b).toEqual({ words: 'overcast now · clears 2p', head: 'overcast now', turnAt: t('2026-12-04T19:00:00Z') })
+    const made = t('2026-12-04T18:05:00Z')
+    expect(bandNow(b?.words, b?.turnAt, t('2026-12-04T18:30:00Z'), made)).toBe('overcast now · clears 2p')
+    expect(bandNow(b?.words, b?.turnAt, t('2026-12-04T19:10:00Z'), t('2026-12-04T19:00:00Z'))).toBe('overcast now')
+    expect(bandNow(b?.words, b?.turnAt, t('2026-12-04T21:24:00Z'), made)).toBeNull()
+  })
+  it('a band kept by an older build, with no time beside it: its head only', () => {
+    expect(bandNow('overcast now · clears 2p', undefined, t('2026-12-04T21:24:00Z'), t('2026-12-04T21:20:00Z'))).toBe('overcast now')
+    expect(cloudBandWords(90, [], tz)).toBe('overcast now')
   })
 })
