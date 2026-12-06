@@ -988,3 +988,40 @@
     transform: none;
   }
 }
+
+/*
+ * Addendum A4: the saved forecast, offline (src/core/offlineForecast.ts).
+ * From 24 h its values are dimmed; the tide (its month of predictions) is not
+ * a forecast and keeps its colour. From 72 h the forecast folds behind one
+ * tap, with the sun and the moon (computed on the phone) above it.
+ */
+.homep[data-aged] .hwtile,
+.homep[data-aged] .htile:not([data-tile='tide']) {
+  opacity: 0.55;
+}
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--d-edge);
+  border-radius: 24px;
+  background-color: var(--d-card);
+  color: var(--white);
+}
+.hold__sun {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.hold__btn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--d-edge);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+  font-weight: 700;
+}

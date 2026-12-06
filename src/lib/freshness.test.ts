@@ -308,7 +308,7 @@ describe('what the screen says', () => {
     const clock = (d: Date) => d.toISOString().slice(11, 16)
     expect(lineSays({ state: 'failed', shownAt: Date.parse('2026-12-04T21:02:00Z'), reasons: [] }, true, clock)).toEqual({ kind: 'failed', words: "Couldn't refresh · showing 21:02" })
     expect(lineSays({ state: 'failed', shownAt: null, reasons: [] }, true, clock)).toEqual({ kind: 'failed', words: "Couldn't refresh" })
-    expect(lineSays({ state: 'ok', shownAt: Date.parse('2026-12-04T21:02:00Z'), reasons: [] }, false, clock)).toEqual({ kind: 'offline', words: 'Offline · saved at 21:02' })
+    expect(lineSays({ state: 'ok', shownAt: Date.parse('2026-12-04T21:02:00Z'), reasons: [] }, false, clock)).toEqual({ kind: 'offline', words: 'Offline · forecast from 21:02 · may have changed' })
     expect(lineSays({ state: 'refreshing', shownAt: null, reasons: [] }, true, clock)).toEqual({ kind: 'refreshing' })
     expect(lineSays({ state: 'ok', shownAt: null, reasons: [] }, true, clock)).toEqual({ kind: 'none' })
   })

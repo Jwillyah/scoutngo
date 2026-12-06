@@ -20,7 +20,8 @@ import { wetsuitWords } from '../core/waterTemp.ts'
 import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
 import { useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
-import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
+import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
+import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
 import { RefreshLine } from './RefreshLine.tsx'
 import { stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
@@ -407,9 +408,19 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const order = tileOrder(persona, HOME_FISH_TILE)
+  /*
+   * Addendum A4: offline, the saved forecast fades with age (src/core/offlineForecast.ts): dimmed
+   * from 24 h; from 72 h only what the phone computes is up front (the sun, the moon, the tide) and
+   * the saved forecast is behind a tap. The age is the oldest source's last answer, the time the
+   * one line says.
+   */
+  const savedAt = useEngineView().shownAt
+  const age = forecastAge(savedAt, now, online)
+  const [showOld, setShowOld] = useState(false)
+  const held = age === 'old' && !showOld && savedAt !== null
 
   return (
-    <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'} {...pull.handlers} onClickCapture={() => void nudgeFresh()}>
+    <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'} data-aged={age === 'fresh' ? undefined : age} {...pull.handlers} onClickCapture={() => void nudgeFresh()}>
       {pull.state === null ? null : (
         <p className="homep__pull" role="status" data-pull={pull.state} style={{ transform: `translate(-50%, ${Math.round(pull.dy)}px)` }}>
           {pull.state === 'ready' ? 'Release to refresh' : pull.state === 'pulling' ? 'Pull to refresh' : 'Refreshing'}
@@ -430,7 +441,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         </button>
       </header>
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
-      <RefreshLine online={online} timeZone={timeZone} />
+      <RefreshLine online={online} timeZone={timeZone} now={now} />
       {warn !== null ? (
         <p className="homep__alert homep__alert--warn" role="status" data-warning-card>
           {warn.url === null ? warn.words : <a href={warn.url} target="_blank" rel="noreferrer">{warn.words} ›</a>}
@@ -452,9 +463,18 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             <Chev />
           </button>
         )}
-        <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
+        {held ? (
+          <div className="hold" data-old-forecast>
+            <p className="hold__sun">{sunMoonWords(venue, now, timeZone)}</p>
+            <button type="button" className="hold__btn" onClick={() => setShowOld(true)}>
+              {oldForecastWords(savedAt, now)} ›
+            </button>
+          </div>
+        ) : (
+          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
+        )}
         <div className="htiles" data-tiles={order.join(' ')}>
-          {order.map((k) => (
+          {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
             <Tile key={k} kind={k} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? { words: 'clouds map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
           ))}
         </div>
@@ -859,7 +879,7 @@ function SunSlotIcon({ rising }: { rising: boolean }) {
   )
 }
 
-function WeatherTile({ shown, says, now, timeZone, units, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; onOpen: (at: number | null) => void; onRadar?: () => void }) {
+function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; onOpen: (at: number | null) => void; onRadar?: () => void }) {
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   const w = shown?.data ?? null
   const t = w?.tempC ?? null
@@ -868,8 +888,11 @@ function WeatherTile({ shown, says, now, timeZone, units, onOpen, onRadar }: { s
   const rainy = slots.some((s) => s.rainPct !== null)
   const rain = w?.rain ?? null
   /* Batch SIMPLE-5, B5: the one rain line, from the nowcast (src/core/homeRainLine.ts); text only here, the tap is wired by the Weather map's agent through data-weather-map. */
-  const rainSays = says === null && shown !== null ? rainLine(rain, w?.rainHours, now, timeZone) : null
-  const showRain = rain != null && rain.strip && rain.line !== null && says === null
+  /* Addendum A4: offline, a saved nowcast is said only inside its window (an hour past the saved time, src/core/offlineForecast.ts nowcastValid); after that the radar needs a connection. */
+  const nowcastOk = rain != null && nowcastValid(savedAt, now, online)
+  const rainLineNow = says === null && shown !== null && nowcastOk ? rainLine(rain, w?.rainHours, now, timeZone) : null
+  const rainSays: { kind: string; text: string } | null = rainLineNow ?? (says === null && shown !== null && !online && rain != null && !nowcastOk ? { kind: 'needs-connection', text: 'Radar needs a connection' } : null)
+  const showRain = rain != null && nowcastOk && rain.strip && rain.line !== null && says === null
   const words = w?.fog?.line ?? w?.cond ?? '—'
   /* Section 2.5: the strip starts at Now each time the home is drawn; a scroll to its end drops the edge's fade and ›. */
   const scroller = useRef<HTMLDivElement | null>(null)

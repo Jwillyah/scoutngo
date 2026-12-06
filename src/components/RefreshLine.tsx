@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { savedTimeWords } from '../core/offlineForecast.ts'
 import { formatClock } from '../core/timezone.ts'
 import { lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
 
@@ -10,13 +11,13 @@ import { lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
  *   failed      "Couldn't refresh · showing 4:02 PM · Retry" (Retry asks
  *               every source again), once, for the whole home: tiles never
  *               say it themselves
- *   offline     "Offline · saved at 4:02 PM"; when the connection comes back
+ *   offline     "Offline · forecast from 4:02 PM · may have changed" (A4); when the connection comes back
  *               every source is asked again, with no tap
  *
  * "showing 4:02 PM" is the time the oldest source that failed last answered;
  * with no answer ever, the line says nothing about a time it does not know.
  */
-export function RefreshLine({ online, timeZone }: { online: boolean; timeZone: string }) {
+export function RefreshLine({ online, timeZone, now }: { online: boolean; timeZone: string; now: Date }) {
   const view = useEngineView()
   const was = useRef(online)
   /* Back online (the app's own check, src/lib/connectivity.ts, not only the browser's event): everything is asked again. */
@@ -24,7 +25,7 @@ export function RefreshLine({ online, timeZone }: { online: boolean; timeZone: s
     if (online && !was.current) requestRefresh()
     was.current = online
   }, [online])
-  const says = lineSays(view, online, (d) => formatClock(d, timeZone))
+  const says = lineSays(view, online, (d) => formatClock(d, timeZone), (d) => savedTimeWords(d.getTime(), now, timeZone))
   return (
     <>
       <span className="homep__progress" data-refreshing={says.kind === 'refreshing' ? '' : undefined} data-engine={view.state} data-oldest-at={view.oldestAt ?? undefined} aria-hidden="true" />

@@ -55,7 +55,7 @@ import { forgiveBusy, onWeatherChange, weatherBusy, weatherEpoch } from './weath
  *
  * WHAT THE SCREEN SAYS (engineView): refreshing (a thin line at the top), or
  * ONE line "Couldn't refresh · showing 4:02 PM · Retry", or offline "Offline
- * · saved at 4:02 PM". Tiles say nothing about age; a tile with no value at
+ * · forecast from 4:02 PM · may have changed" (A4). Tiles say nothing about age; a tile with no value at
  * all says "Didn't load" and why (tileSays).
  *
  * Nothing leaves the phone from here: it only decides when the sources ask
@@ -404,8 +404,9 @@ export function engineView(): EngineView {
 export type LineSays = { kind: 'none' } | { kind: 'refreshing' } | { kind: 'failed'; words: string } | { kind: 'offline'; words: string }
 
 /** The one line's words (src/components/RefreshLine.tsx), pure: offline first, then a spent refresh; a time only when one is known. */
-export function lineSays(view: EngineView, online: boolean, clock: (d: Date) => string): LineSays {
-  if (!online) return { kind: 'offline', words: view.shownAt === null ? 'Offline' : `Offline · saved at ${clock(new Date(view.shownAt))}` }
+export function lineSays(view: EngineView, online: boolean, clock: (d: Date) => string, savedWhen: (d: Date) => string = clock): LineSays {
+  /* Addendum A4: what the home shows offline is the saved forecast, said as one (src/core/offlineForecast.ts offlineLine; savedWhen adds the day when it is not today). */
+  if (!online) return { kind: 'offline', words: view.shownAt === null ? 'Offline' : `Offline · forecast from ${savedWhen(new Date(view.shownAt))} · may have changed` }
   if (view.state === 'failed') return { kind: 'failed', words: view.shownAt === null ? "Couldn't refresh" : `Couldn't refresh · showing ${clock(new Date(view.shownAt))}` }
   if (view.state === 'refreshing') return { kind: 'refreshing' }
   return { kind: 'none' }

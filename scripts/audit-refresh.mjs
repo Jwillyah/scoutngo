@@ -23,7 +23,7 @@
  *             and never "couldn't refresh" on a tile
  *   drop      the network drops mid-fetch on return (every request held 1 s,
  *             then reset, for 6 s): fresh within 30 s, tides included
- *   offline   offline: ONE line "Offline · saved at …"; back online: fresh
+ *   offline   offline: ONE line "Offline · forecast from … · may have changed" (A4); back online: fresh
  *             again by itself, no tap
  *   slow3g    every answer 3 s late: fresh, never failed on the way
  *   pull      a pull down on the home asks Sky's sources too (its 20-point
@@ -262,8 +262,8 @@ const CASES = {
     const off = await read(c.page)
     looked += 1
     console.log(`  offline: line ${JSON.stringify(off.line)}`)
-    if (off.lineKind !== 'offline') fail(`offline: no "Offline · saved at" line (line ${JSON.stringify(off.line)})`)
-    else if (!/^Offline · saved at \d{1,2}:\d{2} [AP]M$/.test(off.line ?? '')) fail(`offline: the line says "${off.line}", not "Offline · saved at <time>"`)
+    if (off.lineKind !== 'offline') fail(`offline: no "Offline · forecast from" line (line ${JSON.stringify(off.line)})`)
+    else if (!/^Offline · forecast from (\w{3} )?\d{1,2}:\d{2} [AP]M · may have changed$/.test(off.line ?? '')) fail(`offline: the line says "${off.line}", not "Offline · forecast from <time> · may have changed"`)
     if (off.lines !== 1 && off.lineKind === 'offline') fail(`offline: ${off.lines} lines, not one`)
     tilesClean('offline', off)
     await c.page.screenshot({ path: join(OUT, 'refresh-offline.png') })
@@ -276,6 +276,74 @@ const CASES = {
     c.net.offline = false
     await c.page.evaluate(() => window.dispatchEvent(new Event('online')))
     await freshWithin('back online, no tap', c, back, 15_000)
+    await c.ctx.close()
+  },
+  /*
+   * Addendum A4: airplane mode at +1 h, +30 h and +4 days after the last answer. The line says
+   * what the saved forecast is from; from 24 h the forecast is dimmed; from 72 h only the sun, the
+   * moon and the tide are up front and the forecast is behind one tap. A saved nowcast is never said
+   * past its hour: the rain line, if any, says the radar needs a connection.
+   */
+  async offlineAged() {
+    const c = await open('offline aged')
+    if (c === null) return
+    const saved = (await read(c.page)).oldestAt
+    if (saved === null) {
+      fail('offline aged: no saved time to age')
+      await c.ctx.close()
+      return
+    }
+    c.net.offline = true
+    await c.ctx.setOffline(true)
+    for (let i = 0; i < 8; i += 1) {
+      await c.forward(10_000)
+      await c.page.waitForTimeout(400)
+      if ((await read(c.page)).lineKind === 'offline') break
+    }
+    const look = async (h) => {
+      const now = await c.page.evaluate(() => Date.now())
+      /* Five minutes past the mark: the line's own time is the oldest FAILED source's, which can be seconds after the oldest source's read here. */
+      const to = saved + h * H + 5 * 60_000
+      if (to > now) await c.forward(to - now)
+      await c.page.waitForTimeout(1500)
+      return JSON.parse(await c.page.evaluate(`JSON.stringify({
+        aged: document.querySelector('.homep')?.dataset.aged ?? null,
+        line: document.querySelector('[data-refresh-line]')?.textContent?.trim() ?? null,
+        old: document.querySelector('[data-old-forecast] .hold__btn')?.textContent?.trim() ?? null,
+        sun: document.querySelector('[data-old-forecast] .hold__sun')?.textContent?.trim() ?? null,
+        weather: !!document.querySelector('.home [data-tile="weather"]'),
+        tide: !!document.querySelector('.home [data-tile="tide"]'),
+        wind: !!document.querySelector('.home [data-tile="wind"]'),
+        rain: [...document.querySelectorAll('[data-rain-line]')].map((e) => e.dataset.rainLine + ':' + e.textContent.trim()),
+      })`))
+    }
+    const lineOk = (r) => /^Offline · forecast from (\w{3} )?\d{1,2}:\d{2} [AP]M · may have changed$/.test(r.line ?? '')
+    const r1 = await look(1)
+    looked += 1
+    console.log(`  offline +1 h: ${JSON.stringify(r1)}`)
+    if (!lineOk(r1)) fail(`offline +1 h: the line says ${JSON.stringify(r1.line)}`)
+    if (r1.aged !== null) fail(`offline +1 h: the forecast is ${r1.aged}, not as it is`)
+    const r2 = await look(2)
+    for (const x of r2.rain) if (!x.startsWith('needs-connection:')) fail(`offline +2 h: a saved nowcast said as live: ${x}`)
+    const r30 = await look(30)
+    looked += 1
+    console.log(`  offline +30 h: ${JSON.stringify(r30)}`)
+    if (!lineOk(r30) || !/forecast from \w{3} /.test(r30.line ?? '')) fail(`offline +30 h: the line says ${JSON.stringify(r30.line)}, not the saved day and time`)
+    if (r30.aged !== 'dim') fail(`offline +30 h: the forecast is ${r30.aged ?? 'as it is'}, not dimmed`)
+    if (!r30.weather || !r30.wind) fail('offline +30 h: the forecast tiles are gone (dimmed, not hidden, until 72 h)')
+    const r96 = await look(96)
+    looked += 1
+    console.log(`  offline +4 days: ${JSON.stringify(r96)}`)
+    if (r96.aged !== 'old') fail(`offline +4 days: the forecast is ${r96.aged ?? 'as it is'}, not old`)
+    if (r96.old !== 'Old forecast · 4 days ›') fail(`offline +4 days: the fold says ${JSON.stringify(r96.old)}`)
+    if (r96.sun === null || !/^Sunrise .* · sunset .* · moon \d+%$/.test(r96.sun)) fail(`offline +4 days: no sun and moon up front (${JSON.stringify(r96.sun)})`)
+    if (!r96.tide) fail('offline +4 days: no tide up front')
+    if (r96.weather || r96.wind) fail('offline +4 days: the saved forecast is up front, not behind a tap')
+    await c.page.screenshot({ path: join(OUT, 'refresh-offline-4days.png') })
+    await c.page.locator('[data-old-forecast] .hold__btn').click({ timeout: 4000 }).catch(() => fail('offline +4 days: no tap to the saved forecast'))
+    await c.page.waitForTimeout(800)
+    const shown = await c.page.evaluate(() => !!document.querySelector('.home [data-tile="weather"]') && !!document.querySelector('.home [data-tile="wind"]'))
+    if (!shown) fail('offline +4 days: the tap did not show the saved forecast')
     await c.ctx.close()
   },
   async slow3g() {
