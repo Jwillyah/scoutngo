@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { groundOf } from '../core/homeDay.ts'
+import { fogWords } from '../core/fogRisk.ts'
 import { freshSky, skyCondition } from '../core/skyWord.ts'
 import { cloudWords, localDate } from '../core/modelSkill.ts'
 import type { MetarSky } from '../core/metar.ts'
@@ -315,7 +316,7 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
     return {
       eyebrow: whenWords(hourAt),
       value: tc === null ? '—' : `${deg(tc)}${c === null ? '' : ` ${c.word}`}`,
-      sub: [fog?.level === 'high' ? 'Fog likely' : null, h === null || h.rain.chance === null ? null : `rain ${Math.round(h.rain.chance * 100)}%`, w === null ? null : `wind ${w}`].filter((x) => x !== null).join(' · ') || 'the forecast did not say more',
+      sub: [/* Addendum 6, G8: through src/core/fogRisk.ts fogWords: "Fog now" only when seen. */ fog?.level === 'high' ? fogWords(fog) : null, h === null || h.rain.chance === null ? null : `rain ${Math.round(h.rain.chance * 100)}%`, w === null ? null : `wind ${w}`].filter((x) => x !== null).join(' · ') || 'the forecast did not say more',
       shared: undefined,
       subData: { 'data-weather-at': String(hourAt) },
     }

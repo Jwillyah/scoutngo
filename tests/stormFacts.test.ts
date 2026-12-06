@@ -111,7 +111,9 @@ describe('the home in a storm (src/components/TileHome.tsx)', () => {
   it('says the measured facts under the warning card, only with a warning in force and a published curve', () => {
     expect(src).toContain("useTide(warn !== null ? venue : null, now)")
     expect(src).toContain("curveSource === 'published'")
-    expect(src).toContain('data-storm-facts')
+    /* Addendum 6, G5: the facts are the one alert strip's second row (src/components/AlertStrip.tsx). */
+    expect(src).toContain('facts={warn === null || stormFacts.length === 0 ? null')
+    expect(readFileSync('src/components/AlertStrip.tsx', 'utf8')).toContain('data-storm-facts')
   })
   it('the Sky tile makes no colour call in a storm: only the computed clearing', () => {
     const sky = src.slice(src.indexOf("if (k === 'sky') {"))

@@ -1,5 +1,6 @@
 import '../styles/sky.css'
 import { colourNowWords } from '../core/skyCall.ts'
+import { fogSay, fogWords as fogWords_ } from '../core/fogRisk.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
@@ -382,7 +383,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
           }
     /* Batch SIMPLE-3, Section 1.2: the fog at the event, when there is any to say, takes the Moon row's place (mockup Sky_Sunrise2). */
     const fogHigh = fog !== null && (fog.hour.level === 'high' || fog.hour.level === 'moderate')
-    const fogRow: TapInRow | null = !fogHigh || fog === null ? null : { label: 'Fog', value: `${fog.hour.level === 'high' ? 'Likely' : 'Possible'}${fog.hour.coastal && fog.hour.kind === 'sea' ? ', on the water' : ''}`, /* A visibility only when it confirms the fog (2 mi or under): an inland airport's 10 mi says nothing of a bank on the beach (src/core/fogRisk.ts). */ detail: fog.hour.visMi === null || fog.hour.visMi > 2 ? undefined : `vis ${fog.hour.visMi >= 1 ? Math.round(fog.hour.visMi * 10) / 10 : 'under 1'} mi` }
+    const fogRow: TapInRow | null = !fogHigh || fog === null ? null : { label: 'Fog', value: `${fogSay(fog.hour) === 'now' ? 'Now' : 'Possible'}${fog.hour.coastal && fog.hour.kind === 'sea' ? ', on the water' : ''}`, /* A visibility only when it confirms the fog (2 mi or under): an inland airport's 10 mi says nothing of a bank on the beach (src/core/fogRisk.ts). */ detail: fog.hour.visMi === null || fog.hour.visMi > 2 ? undefined : `vis ${fog.hour.visMi >= 1 ? Math.round(fog.hour.visMi * 10) / 10 : 'under 1'} mi` }
     const golden: TapInRow = { label: 'Golden', value: span('golden'), detail: 'soft light' }
     /* The colour span is the afterglow, sunset to −4° (src/core/sunBand.ts): its peak when the call has one, else which side of the event it is. */
     const colour: TapInRow = { label: 'Color', value: span('color'), detail: peak !== null ? `peak ${clock(peak)}` : kind === 'sunset' ? 'after sunset' : 'before sunrise' }
@@ -392,7 +393,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       ...(onBestSky === undefined ? [] : [{ label: 'Best spot near me', onClick: onBestSky, primary: true }]),
       ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', onClick: onViewfinder }]),
     ]
-    const fogWords = fog === null || !fogHigh ? null : fog.line !== null ? 'fog on the beach' : fog.hour.coastal && fog.hour.kind === 'sea' ? 'fog low on the water' : 'fog'
+    /* Addendum 6, G8: "fog on the beach" only when seen (src/core/fogRisk.ts fogWords); a forecast at the event is possible. */
+    const fogWords = fog === null || !fogHigh ? null : (fogWords_(fog.hour) ?? 'Fog possible').toLowerCase()
     const sub =
       event === null
         ? 'No sunrise or sunset ahead in the forecast'

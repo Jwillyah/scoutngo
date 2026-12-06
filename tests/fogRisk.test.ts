@@ -72,15 +72,18 @@ describe('the rules', () => {
 describe('the line and the windows', () => {
   const h = (iso: string, level: FogHour['level'], kind: FogHour['kind'] = level === 'low' ? null : 'radiation'): FogHour => ({ at: new Date(iso), level, kind, reasons: [], visMi: null, coastal: false })
   const night = ['2026-11-25T09:00:00Z', '2026-11-25T10:00:00Z', '2026-11-25T11:00:00Z', '2026-11-25T12:00:00Z', '2026-11-25T13:00:00Z']
-  it('"Fog likely 5–9 AM": the run of high hours, to the end of the last', () => {
+  /* Addendum 6, G8: a forecast is never more than possible; "Fog now" only when seen (src/core/fogRisk.ts fogSay). Before, a high run ahead read "Fog likely 4–9 AM". */
+  it('"Fog possible 4–9 AM": the run of high hours ahead, to the end of the last', () => {
     const ahead = [h('2026-11-25T08:00:00Z', 'low'), ...night.map((t) => h(t, 'high')), h('2026-11-25T14:00:00Z', 'low')]
     expect(fogWindows(ahead)).toHaveLength(1)
-    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), ahead, TZ)).toBe('Fog likely 4–9 AM')
+    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), ahead, TZ)).toBe('Fog possible 4–9 AM')
   })
-  it('"Fog possible …" for a moderate run, "Fog now", "Fog on the beach", and nothing to say', () => {
+  it('"Fog possible …" for a moderate run, "Fog now" and "Fog on the beach" only when seen, and nothing to say', () => {
     expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), night.map((t) => h(t, 'moderate')), TZ)).toBe('Fog possible 4–9 AM')
-    expect(fogPhrase(h('2026-11-25T10:00:00Z', 'high'), [], TZ)).toBe('Fog now')
-    expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high', 'sea'), coastal: true }, [], TZ)).toBe('Fog on the beach')
+    expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high'), observed: true }, [], TZ)).toBe('Fog now')
+    expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high', 'sea'), coastal: true, observed: true }, [], TZ)).toBe('Fog on the beach')
+    expect(fogPhrase(h('2026-11-25T10:00:00Z', 'high'), [], TZ)).toBe('Fog possible now')
+    expect(fogPhrase(h('2026-11-25T10:00:00Z', 'high'), night.slice(1).map((t) => h(t, 'high')), TZ)).toBe('Fog possible until 9 AM')
     expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), night.map((t) => h(t, 'low')), TZ)).toBeNull()
   })
 })
@@ -102,7 +105,8 @@ describe('21 Nov, 6:30-7:30 AM: fog and a good sunrise', () => {
       const f = fogAt(fogSpot(BEACH, now), now)
       expect(f.kind, iso).toBe('radiation')
       expect(f.level === 'high' || f.level === 'moderate', iso).toBe(true)
-      expect(fogLine(fogSpot(BEACH, now), now, TZ).line, iso).toMatch(/^Fog (now|possible now)$/)
+      /* Addendum 6, G8: KNTU read 8 mi (MIFG, shallow): no visibility of 2 mi or under, so possible, not now. */
+      expect(fogLine(fogSpot(BEACH, now), now, TZ).line, iso).toMatch(/^Fog possible (now|until \d+ AM)$/)
     }
     const seen = new Date('2026-11-21T12:00:00Z')
     expect(fogAt(fogSpot(BEACH, seen), seen).reasons.join(' ')).toMatch(/KNTU 8 mi MIFG/)
@@ -132,12 +136,18 @@ describe('23 Nov, 11 AM: the morning fog, then haze', () => {
 
 describe('23 Nov, 4:20-4:55 PM: sea fog on the beach, colour inland', () => {
   const sunset = getTimes(new Date('2026-11-23T17:00:00Z'), BEACH.lat, BEACH.lon).sunset as Date
-  it('the beach says "Fog on the beach" through the half hour: dew 62 °F over 59 °F water, a light onshore wind', () => {
+  /*
+   * Addendum 6, G8 (decision, g5): this bank was real, but no station saw it
+   * (KNTU 10 mi, the model 9.3): with no visibility of 2 mi or under the app
+   * may only say it is possible. Before: "Fog on the beach".
+   */
+  it('the beach says fog possible through the half hour: dew 62 °F over 59 °F water, a light onshore wind, nothing seen', () => {
     for (let m = 20; m <= 55; m += 5) {
       const now = new Date(Date.parse('2026-11-23T21:00:00Z') + m * 60_000)
       const got = fogLine(fogSpot(BEACH, now), now, TZ)
       expect(got.now.kind, now.toISOString()).toBe('sea')
-      expect(got.line, now.toISOString()).toBe('Fog on the beach')
+      expect(got.now.observed, now.toISOString()).toBe(false)
+      expect(got.line, now.toISOString()).toMatch(/^Fog possible (now|until \d+ PM)$/)
     }
   })
   it('inland has no fog then', () => {
@@ -151,7 +161,7 @@ describe('23 Nov, 4:20-4:55 PM: sea fog on the beach, colour inland', () => {
     expect(beach.call.word).toBe('color possible')
     /* The call and its read say the same thing (docs/failure-modes.md, A). */
     expect(beach.call.read?.call).toBe('Maybe')
-    expect(beach.call.read?.why).toMatch(/^Fog on the beach at the sunset/)
+    expect(beach.call.read?.why).toMatch(/^Fog possible on the beach at the sunset/)
     expect(beach.line).toBe(ABOVE_FOG_LINE)
     expect(fogSkyCall(callAt('sunset', sunset, 'Maybe'), fogSpot(BEACH, sunset)).call.call).toBe('Skip')
     const inland = fogSkyCall(callAt('sunset', sunset, 'Go'), fogSpot(INLAND, sunset))

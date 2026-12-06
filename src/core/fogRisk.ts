@@ -151,6 +151,20 @@ export interface FogHour {
    * wind over STORM_WIND_KT; absent or null otherwise.
    */
   lowVis?: string | null
+  /**
+   * Addendum 6, G8: a station within NEAR_KM measured a visibility of
+   * CONFIRM_VIS_MI or under (not rain alone) in the hour before `at`
+   * (OBS_MAX_AGE_MS). Only this lets the app say "Fog now". Absent: false.
+   */
+  observed?: boolean
+  /**
+   * Addendum 6, G8: full sun (the sun EARLY_SUN_DEG or more up, no broken or
+   * overcast deck: a station's sky, else the model's low and mid layers under
+   * FULL_SUN_CLOUD_PCT) and the air warming more than WARMING_F_PER_H in the
+   * last hour (a station's two reports, else the model's hours). True: fog is
+   * not said to be here now. Null where it could not be read.
+   */
+  burning?: boolean | null
 }
 
 /*
@@ -173,6 +187,47 @@ export const STORM_WIND_KT = SEA_WIND_KT
 export const MODERATE_RAIN_MM = 2.5
 export const LOW_VIS_RAIN = 'Low visibility · heavy rain'
 export const LOW_VIS_WIND = 'Low visibility'
+
+/*
+ * "FOG NOW" NEEDS AN EYE ON IT (Addendum 6, G8). 6 Dec 2026, 9:17 AM, the
+ * home said "FOG NOW · Fog on the beach" at Virginia Beach under a sunny,
+ * warming sky. Replayed on the feeds of the morning (scratch causes/g5.md):
+ * every station within 15 mi read 9-10 mi, and the line came from the
+ * model's own visibility for 9 AM (800 m) counted as "seen" by the confirm
+ * step, with the sea fog rule (KNTU's dew 56 °F at the water's 57 less 1)
+ * naming it "on the beach". A forecast is not an observation. So:
+ *
+ *   now        level high AND observed (a station within NEAR_KM measured
+ *              CONFIRM_VIS_MI or under in the last OBS_MAX_AGE_MS) AND not
+ *              burning (full sun with the air warming over WARMING_F_PER_H)
+ *   possible   any other high or moderate hour: the rules, the model's
+ *              visibility, a far-off report, an hour ahead
+ *
+ * fogSay is the one place that decides it; fogWords, fogPhrase, the home's
+ * strip, the Sky page and the sky call's why all read it.
+ */
+/** An observation counts this long. */
+export const OBS_MAX_AGE_MS = 60 * 60_000
+/** Full sun: the low and the mid layer each under this, per cent, when no station says the sky. */
+export const FULL_SUN_CLOUD_PCT = 25
+/** Warming faster than this, °F an hour, under full sun: fog is burning off, not "now". */
+export const WARMING_F_PER_H = 2
+
+export type FogSay = 'now' | 'possible' | null
+
+/** What may be said of the fog in one hour: 'now' only on an observation, never under a burning sun; 'possible' for any other high or moderate hour; null for none or unknown. */
+export function fogSay(h: FogHour | null | undefined): FogSay {
+  if (h == null || h.lowVis != null) return null
+  if (h.level === 'high' && h.observed === true && h.burning !== true) return 'now'
+  return h.level === 'high' || h.level === 'moderate' ? 'possible' : null
+}
+
+/** The fog's words for one hour: "Fog on the beach" (seen, sea fog at a beach), "Fog now", "Fog possible"; null when there is none to say. */
+export function fogWords(h: FogHour | null | undefined): string | null {
+  const say = fogSay(h)
+  if (say === 'now') return h?.coastal === true && h.kind === 'sea' ? 'Fog on the beach' : 'Fog now'
+  return say === 'possible' ? 'Fog possible' : null
+}
 
 /* ------------------------------------------------------------- stations */
 
@@ -319,14 +374,43 @@ export function fogAt(spot: FogSpot, t: Date): FogHour {
       reasons.push(`visibility ${visWords(Math.min(...judges.map((s) => s.visMi as number)))} or more`)
     }
   }
+  /* Addendum 6, G8: an eye on it in the last hour, and a burning sun. */
+  const observed = near.some((s) => t.getTime() - s.at.getTime() <= OBS_MAX_AGE_MS && s.visMi !== null && s.visMi <= CONFIRM_VIS_MI && (!reportsWet(s) || reportsMist(s)))
+  const burning = burningAt(spot, t, near, air, m)
+  if (burning === true && level === 'high') reasons.push('full sun, the air warming over ' + WARMING_F_PER_H + ' °F an hour')
   /* Batch SIMPLE-4, Section 4.1: no fog in a storm (see STORM_WIND_KT). */
   const heavyRain = near.some(reportsHeavyWet) || (m?.precipMm ?? 0) >= MODERATE_RAIN_MM
   const stormWind = windKt !== null && windKt > STORM_WIND_KT
   if (heavyRain || stormWind) {
     const low = visMi !== null && visMi <= CONFIRM_VIS_MI
-    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? 'moderate or heavy rain' : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null }
+    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? 'moderate or heavy rain' : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null, observed: false, burning }
   }
-  return { at: t, level, kind: level === 'low' || level === null ? null : kind, reasons, visMi, coastal }
+  return { at: t, level, kind: level === 'low' || level === null ? null : kind, reasons, visMi, coastal, observed, burning }
+}
+
+/** °F an hour: a station's newest report against its own 40-90 min before, else the model's hour against the one before. Null when neither. */
+function warmingAt(spot: FogSpot, t: Date, air: FogStation | null): number | null {
+  if (air !== null && air.tempC !== null) {
+    const prev = spot.stations
+      .filter((s) => s.id === air.id && s.tempC !== null && air.at.getTime() - s.at.getTime() >= 40 * 60_000 && air.at.getTime() - s.at.getTime() <= 90 * 60_000)
+      .sort((a, b) => b.at.getTime() - a.at.getTime())[0]
+    if (prev !== undefined) return (cToF(air.tempC) - cToF(prev.tempC as number)) / ((air.at.getTime() - prev.at.getTime()) / 3_600_000)
+  }
+  const a = modelAt(spot.hours, t)
+  const b = modelAt(spot.hours, new Date(t.getTime() - 3_600_000))
+  if (a === null || b === null || a === b || a.tempC === null || b.tempC === null) return null
+  return (cToF(a.tempC) - cToF(b.tempC)) / ((a.at.getTime() - b.at.getTime()) / 3_600_000)
+}
+
+/** Full sun and the air warming over WARMING_F_PER_H (see FogHour.burning). */
+function burningAt(spot: FogSpot, t: Date, near: readonly FogStation[], air: FogStation | null, m: FogModelHour | null): boolean | null {
+  if (getPosition(t, spot.lat, spot.lon).altitude < EARLY_SUN_DEG) return false
+  const st = near.find((s) => s.sky != null) ?? null
+  const sunny = st?.sky != null ? !st.sky.groups.some((g) => DECK.has(g.amount)) : m === null || m.lowCloudPct === null || m.midCloudPct === null ? null : m.lowCloudPct < FULL_SUN_CLOUD_PCT && m.midCloudPct < FULL_SUN_CLOUD_PCT
+  if (sunny === false) return false
+  const rate = warmingAt(spot, t, air)
+  if (rate !== null && rate <= WARMING_F_PER_H) return false
+  return sunny === null || rate === null ? null : true
 }
 
 /** Every forecast hour of the spot (or the times asked). */
@@ -373,23 +457,26 @@ export function fogWindows(hours: readonly FogHour[], min: FogLevel = 'high'): F
 export const PHRASE_AHEAD_MS = 24 * 3_600_000
 
 /**
- * The one short line: "Fog on the beach" (sea fog now at a coastal spot),
- * "Fog now", "Fog possible now", then what is ahead: "Fog likely 5–9 AM" (a
- * high window), "Fog possible 5–9 AM" (a moderate one); null when there is
- * none to say.
+ * The one short line (Addendum 6, G8: through fogSay): "Fog on the beach" /
+ * "Fog now" only when seen (fogSay 'now'); "Fog possible until 11 AM" while
+ * the rules or the model say fog now and its run goes on, "Fog possible now"
+ * when it is that hour alone; then what is ahead, "Fog possible 5–9 AM" (the
+ * first high run, else the first moderate one: a forecast is never more than
+ * possible); null when there is none to say.
  */
 export function fogPhrase(now: FogHour | null, ahead: readonly FogHour[], timeZone: string): string | null {
   if (now?.lowVis != null) return now.lowVis
-  if (now !== null && now.level === 'high') return now.coastal && now.kind === 'sea' ? 'Fog on the beach' : 'Fog now'
-  if (now !== null && now.level === 'moderate') return 'Fog possible now'
+  const say = fogSay(now)
+  if (say === 'now') return fogWords(now)
   const t = now?.at.getTime() ?? ahead[0]?.at.getTime() ?? 0
   const soon = ahead.filter((h) => h.at.getTime() > t && h.at.getTime() <= t + PHRASE_AHEAD_MS)
+  if (say === 'possible' && now !== null) {
+    const run = fogWindows([now, ...soon], 'moderate')[0]
+    return run !== undefined && run.from.getTime() === now.at.getTime() && run.to.getTime() - now.at.getTime() > 3_600_000 ? `Fog possible until ${formatHour(run.to, timeZone)}` : 'Fog possible now'
+  }
   const span = (w: FogWindow) => formatSpan(formatHour(w.from, timeZone), formatHour(w.to, timeZone))
-  const likely = fogWindows(soon, 'high')[0]
-  if (likely !== undefined) return `Fog likely ${span(likely)}`
-  const possible = fogWindows(soon, 'moderate')[0]
-  if (possible !== undefined) return `Fog possible ${span(possible)}`
-  return null
+  const w = fogWindows(soon, 'high')[0] ?? fogWindows(soon, 'moderate')[0]
+  return w === undefined ? null : `Fog possible ${span(w)}`
 }
 
 /** fogPhrase for a spot at `now`: the fog now and the hours of the next day. */
@@ -431,7 +518,8 @@ export function fogSkyCallAt(call: SkyCall, fog: FogHour): FogSkyCall {
   const drops = fog.coastal && fog.level === 'high' && fog.kind !== 'radiation' && (call.call === 'Go' || call.call === 'Maybe')
   if (!drops || call.call === null) return { call, dropped: false, fog, line: null }
   const next = DOWN[call.call]
-  const why = `Fog on the beach at the ${call.kind}: ${fog.reasons.join(', ')}.`
+  /* Addendum 6, G8: "Fog on the beach" only when seen (fogSay); at an event ahead it is possible. */
+  const why = `${fogSay(fog) === 'now' ? 'Fog on the beach' : 'Fog possible on the beach'} at the ${call.kind}: ${fog.reasons.join(', ')}.`
   const read = call.read === null ? null : { ...call.read, call: next, why: `${why} ${call.read.why}` }
   return { call: { ...call, call: next, word: colorWords(next), read }, dropped: true, fog, line: ABOVE_FOG_LINE }
 }

@@ -77,6 +77,182 @@
   font-weight: 700;
 }
 /*
+ * Addendum 6, G5: the ONE alert strip (src/components/AlertStrip.tsx). One
+ * button, at most two one-line rows; the edge says the most serious row:
+ * the hazard red only for a Warning in force, the amber of "starting soon"
+ * for advisories, watches and anything still to come, the glass edge for fog.
+ * Each row carries its own small mark in its own tone.
+ */
+.homep__strip {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.homep__strip[data-tone='amber'] {
+  border-color: var(--time-flag);
+  background: var(--d-card);
+}
+.homep__strip[data-tone='fog'] {
+  border-color: var(--d-edge);
+  background: var(--d-card);
+}
+.homep__stripline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.homep__stripline::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--grey-1);
+  content: '';
+}
+.homep__stripline[data-tone='warn']::before {
+  background: var(--hazard);
+}
+.homep__stripline[data-tone='amber']::before {
+  background: var(--time-flag);
+}
+.homep__stripline.homep__facts::before {
+  content: none;
+}
+/* The name gives way before the window (flex-shrink 20 to 1): the time is the point. */
+.homep__striphead,
+.homep__stripwhen {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.homep__striphead {
+  flex: 0 20 auto;
+  min-width: 4em;
+}
+.homep__stripwhen {
+  flex: 0 1 auto;
+}
+.homep__stripline .homep__stripmore {
+  margin-left: auto;
+}
+.homep__stripmore {
+  flex: none;
+  color: var(--grey-1);
+  font-size: var(--text-sm);
+}
+.homep__strip .homep__facts {
+  display: block;
+  margin-top: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The NWS's own text, a tap away: a sheet over the home, its own scroll. */
+.halerts {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(0 0 0 / 0.45);
+}
+.halerts__card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 80%;
+  padding: 12px 16px calc(16px + var(--safe-bottom, 0px));
+  border: 1px solid var(--d-edge);
+  border-radius: var(--radius-glass) var(--radius-glass) 0 0;
+  background: var(--sky-sheet);
+  color: var(--white);
+}
+.halerts__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.halerts__title {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.halerts__done {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--d-edge);
+  border-radius: 999px;
+  background: var(--d-card);
+  color: var(--white);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.halerts__list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.halerts__item {
+  padding-block: 10px;
+  border-top: 1px solid var(--d-edge);
+}
+.halerts__item[data-tone='warn'] .halerts__event {
+  color: var(--white);
+  text-decoration: underline var(--hazard) 2px;
+}
+.halerts__event {
+  margin: 0 0 6px;
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.halerts__headline,
+.halerts__text,
+.halerts__by {
+  margin: 0 0 6px;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+.halerts__text {
+  white-space: pre-line;
+}
+.halerts__by {
+  color: var(--grey-1);
+}
+.halerts__by a {
+  color: var(--white);
+}
+.halerts__fog {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--d-edge);
+  border-radius: 999px;
+  background: var(--d-card);
+  color: var(--white);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+/*
  * Batch SIMPLE-5, Section 0.8: the one line about the data
  * (src/components/RefreshLine.tsx). Not a hazard: chrome edges, never the
  * hazard red. The progress line is drawn over the top edge and takes no room.

@@ -225,6 +225,8 @@ export interface Alert {
   description: string
   severity: string
   ends: Date | null
+  /** Addendum 6, G5: when it starts, the NWS's onset (else its effective time); null when it gave neither. */
+  onset?: Date | null
   sender: string
   /** The alert on weather.gov, for its full text. */
   url: string | null
@@ -242,7 +244,9 @@ export function parseAlerts(payload: unknown): Alert[] {
     const p = f.properties ?? {}
     if (s(p.event) === '') return []
     const end = s(p.ends) || s(p.expires)
-    return [{ event: s(p.event), headline: s(p.headline), description: s(p.description).trim(), severity: s(p.severity), ends: end === '' ? null : new Date(end), sender: s(p.senderName), url: typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null, polygon: (f.geometry as { type?: unknown } | null)?.type === 'Polygon' ? (f.geometry as GeoJSON.Polygon) : null, motion: parseMotion(((p.parameters as Record<string, unknown> | undefined)?.eventMotionDescription as unknown[] | undefined)?.[0] as string | undefined) }]
+    const start = s(p.onset) || s(p.effective)
+    const onset = start === '' ? null : new Date(start)
+    return [{ event: s(p.event), headline: s(p.headline), description: s(p.description).trim(), severity: s(p.severity), ends: end === '' ? null : new Date(end), onset: onset !== null && Number.isFinite(onset.getTime()) ? onset : null, sender: s(p.senderName), url: typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null, polygon: (f.geometry as { type?: unknown } | null)?.type === 'Polygon' ? (f.geometry as GeoJSON.Polygon) : null, motion: parseMotion(((p.parameters as Record<string, unknown> | undefined)?.eventMotionDescription as unknown[] | undefined)?.[0] as string | undefined) }]
   })
 }
 

@@ -17,6 +17,7 @@ import type { Activity } from './homeDay.ts'
 import { isGlassy, windToBeach } from './coastFacing.ts'
 import { compassPoint } from './field.ts'
 import { formatClock, formatShortHour } from './timezone.ts'
+import type { FogSay } from './fogRisk.ts'
 import { spanWords } from './homeDay.ts'
 import type { BigMoonriseMoment, MoonMoment } from './moonNights.ts'
 import { EVENT_LINGER_MS } from './skyCall.ts'
@@ -318,19 +319,23 @@ export function rainMoment(r: { state: string; startsAt: Date | null; intensity:
 }
 
 /**
- * FOG (Batch SIMPLE-3, Section 1.2): high fog now, or a likely window
- * starting within 3 h (src/core/fogRisk.ts fogLine), said in the fog's own
- * phrase. Moderate fog stays a line on the weather tile, not a card.
+ * FOG (Batch SIMPLE-3, Section 1.2): fog now, or a window starting within
+ * 3 h (src/core/fogRisk.ts fogLine), said in the fog's own phrase. Addendum
+ * 6, G8: "Fog now" only when src/core/fogRisk.ts fogSay says 'now' (an
+ * observation in the last hour, no burning sun); a window ahead is only
+ * "possible". Fog possible now stays a line, not a card. On the home the fog
+ * is the alert strip's line now (src/core/alertStrip.ts), and this card is
+ * off (src/config/flags.ts HOME_FOG_MOMENT).
  */
-export function fogMoment(f: { line: string | null; now: { level: string | null }; windows: readonly { from: Date; to: Date; level: string }[] } | null, now: Date): Moment | null {
+export function fogMoment(f: { line: string | null; now: { say: FogSay }; windows: readonly { from: Date; to: Date; level: string }[] } | null, now: Date): Moment | null {
   if (f === null || f.line === null) return null
-  if (f.now.level === 'high') {
+  if (f.now.say === 'now') {
     const w = f.windows.find((x) => x.from.getTime() <= now.getTime() + 3_600_000)
     return { kind: 'fog', at: now, eyebrow: 'Fog now', line: f.line, target: 'weather', until: w?.to ?? new Date(now.getTime() + 3_600_000) }
   }
   const next = f.windows.find((x) => x.level === 'high' && x.from.getTime() > now.getTime() && x.from.getTime() - now.getTime() <= MOMENT_AHEAD_MS.fog)
   if (next === undefined) return null
-  return { kind: 'fog', at: next.from, eyebrow: `Fog in ${leadWords(next.from.getTime() - now.getTime())}`, line: f.line, target: 'weather', until: next.to }
+  return { kind: 'fog', at: next.from, eyebrow: `Fog possible in ${leadWords(next.from.getTime() - now.getTime())}`, line: f.line, target: 'weather', until: next.to }
 }
 
 /**

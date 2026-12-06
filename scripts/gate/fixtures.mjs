@@ -219,6 +219,29 @@ export function nwsHourlyFixture(from) {
   return { properties: { periods } }
 }
 
+/*
+ * Addendum 6, G5: an NWS alert answer with a FUTURE onset, the shape the
+ * alerts API sends (a point's /alerts/active?point= and a marine zone's
+ * /alerts/active/zone/ANZ656 alike): a Small Craft Advisory starting
+ * `onsetH` hours after `now` and ending `endsH` after it, as 6 Dec 2026 had
+ * one. NOT served by answer(): every NWS path stays 503 in the gate, so no
+ * other audit changes; the home fit audit routes it in its alert looks.
+ */
+export function nwsAlertFixture(now, { event = 'Small Craft Advisory', onsetH = 10, endsH = 45 } = {}) {
+  const iso = (h) => new Date(now.getTime() + h * 3_600_000).toISOString().replace('.000Z', '+00:00')
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        id: 'https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.fixture.001.1',
+        type: 'Feature',
+        geometry: null,
+        properties: { event, onset: iso(onsetH), effective: iso(-3), ends: iso(endsH), expires: iso(9), severity: 'Minor', headline: `${event} issued by NWS Fixture Office`, description: '* WHAT...North winds 15 to 20 kt with gusts up to 25 kt and seas 3 to 5 ft.\n\n* WHERE...Coastal waters (fixture).', senderName: 'NWS Fixture Office' },
+      },
+    ],
+  }
+}
+
 const json = (value, fixture) => ({ status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(value)), fixture })
 const text = (value, type, fixture) => ({ status: 200, type, body: Buffer.from(value), fixture })
 

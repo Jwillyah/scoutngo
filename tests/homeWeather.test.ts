@@ -107,11 +107,11 @@ describe('the rain and fog moments', () => {
     expect(rainMoment({ state: 'raining', startsAt: null, intensity: 'light' }, NOW, TZ)).toBeNull()
     expect(rainMoment({ state: 'starting', startsAt: new Date(NOW.getTime() + 90 * 60_000), intensity: 'light' }, NOW, TZ)).toBeNull()
   })
-  it('fog: high now says the fog\'s own line; a likely window within 3 h; moderate is no card', () => {
+  it('fog: seen now says the fog\'s own line; a window within 3 h is only possible; possible now is no card (Addendum 6, G8: fogSay decides)', () => {
     const w = { from: new Date(NOW.getTime() + 2 * 3_600_000), to: new Date(NOW.getTime() + 5 * 3_600_000), level: 'high' }
-    expect(fogMoment({ line: 'Fog on the beach', now: { level: 'high' }, windows: [] }, NOW)?.line).toBe('Fog on the beach')
-    expect(fogMoment({ line: 'Fog likely 4–7 PM', now: { level: 'low' }, windows: [w] }, NOW)?.eyebrow).toBe('Fog in 2 h')
-    expect(fogMoment({ line: 'Fog possible now', now: { level: 'moderate' }, windows: [] }, NOW)).toBeNull()
+    expect(fogMoment({ line: 'Fog on the beach', now: { say: 'now' }, windows: [] }, NOW)).toMatchObject({ eyebrow: 'Fog now', line: 'Fog on the beach' })
+    expect(fogMoment({ line: 'Fog possible 4–7 PM', now: { say: null }, windows: [w] }, NOW)?.eyebrow).toBe('Fog possible in 2 h')
+    expect(fogMoment({ line: 'Fog possible until 4 PM', now: { say: 'possible' }, windows: [] }, NOW)).toBeNull()
   })
 })
 

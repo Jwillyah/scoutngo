@@ -28,6 +28,11 @@
  *     six whole slots of one width, scrolls sideways and not up and down;
  *     once per look, a sideways wheel moves it and it lands on an hour, and
  *     a tap on an hour opens the Weather page at that hour
+ *   - Addendum 6, G5: with an NWS advisory that starts later and fog
+ *     possible (both from fixtures, routed in the audit), at 390 x 844 tab
+ *     and home screen: one alert strip of at most two lines, the advisory
+ *     with its window in amber, the fog in it and no fog card, the tiles
+ *     above the fold, and a tap opens the NWS text
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -69,6 +74,8 @@ let looked = 0
 let moments = 0
 let strips = 0
 let taps = 0
+/* Addendum 6, G5: the advisory + fog looks read. */
+let alertLooks = 0
 const swiped = new Set()
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
@@ -244,6 +251,118 @@ try {
       }
     }
   }
+
+  /*
+   * Addendum 6, G5: AN ADVISORY AND FOG, AND THE TILES STILL ON THE FIRST
+   * SCREEN. 6 Dec 2026 a red "Small Craft Advisory" bar and a fog card pushed
+   * the tiles off it. Here the NWS answers a Small Craft Advisory that starts
+   * later (scripts/gate/fixtures.mjs nwsAlertFixture, a future onset; the
+   * point's and the marine zone's) and the forecast's visibility is 500 m
+   * every hour (the fixture's own answer, the visibility changed, the wind
+   * eased under the storm rule's 12 kt): fog possible now. At 390 x 844, tab
+   * and home screen: ONE strip, at most two lines, the advisory with its
+   * window ("starts … → …") in amber (never the hazard red), the fog in the
+   * same strip and no fog card; every check above still holds (nothing
+   * below the screen, covered, cut or scrolling), and the first row of tiles
+   * starts above the fold. A tap opens the NWS text; Done closes it.
+   */
+  const { answer, nwsAlertFixture } = await import('./gate/fixtures.mjs')
+  const ALERT_LOOKS = [
+    ['iPhone tab 390x844, advisory + fog', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
+    ['iPhone home screen 390x844, advisory + fog', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
+    ['iPhone tab with bars 390x664, advisory + fog', { width: 390, height: 664 }, { top: 0, bottom: 0 }],
+  ]
+  for (const [name, viewport, insets] of ALERT_LOOKS) {
+    browsers.webkit ??= await webkit.launch()
+    const clock = CLOCKS[0]
+    const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport, serviceWorkers: 'block' })
+    await ctx.addInitScript(([spot, top, bottom]) => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+      try {
+        localStorage.setItem('scoutngo.landing.v1', 'true')
+        localStorage.setItem('scoutngo.nearMe.v1', 'off')
+        localStorage.setItem('scoutngo.persona.v1', 'surf')
+        if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+      } catch {
+        /* about:blank */
+      }
+      const add = () => {
+        const s = document.createElement('style')
+        s.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
+        document.head.appendChild(s)
+      }
+      if (document.head) add()
+      else document.addEventListener('DOMContentLoaded', add)
+    }, [SPOT, insets.top, insets.bottom])
+    /* Answered here, before the proxy: nothing leaves the machine. */
+    await ctx.route(/^https:\/\/api\.weather\.gov\/alerts\/active(\?point=|\/zone\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify(nwsAlertFixture(new Date(clock))) }))
+    await ctx.route(/^https:\/\/api\.weather\.gov\/zones\?type=marine/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: [{ properties: { id: 'ANZ656' } }] }) }))
+    await ctx.route(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*minutely_15=/, async (r) => {
+      const a = await answer(r.request().url())
+      const body = JSON.parse(Buffer.from(a.body).toString('utf8'))
+      const h = body.hourly ?? {}
+      if (Array.isArray(h.visibility)) h.visibility = h.visibility.map(() => 500)
+      if (Array.isArray(h.wind_speed_10m)) h.wind_speed_10m = h.wind_speed_10m.map((x) => Math.min(x ?? 0, 3))
+      if (Array.isArray(h.precipitation)) h.precipitation = h.precipitation.map(() => 0)
+      await r.fulfill({ status: a.status, contentType: 'application/json', body: JSON.stringify(body) })
+    })
+    const page = await ctx.newPage()
+    await page.clock.install({ time: new Date(clock) })
+    await page.clock.resume()
+    await page.goto(`${APP_ORIGIN}/`)
+    /* Wait for both lines: the advisory and the fog. */
+    const STRIP = `JSON.stringify((() => {
+      const s = document.querySelector('.home [data-alert-strip]')
+      if (!s) return null
+      const r = s.getBoundingClientRect()
+      const tiles = [...document.querySelectorAll('.home .htile')].map((t) => t.getBoundingClientRect())
+      return { lines: [...s.querySelectorAll('.homep__stripline')].map((l) => [...l.children].map((c) => c.textContent.trim()).join(' ')), tone: s.dataset.tone, border: getComputedStyle(s).borderTopColor, top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), firstTileTop: tiles.length === 0 ? null : Math.round(Math.min(...tiles.map((t) => t.top))), lastTileBottom: tiles.length === 0 ? null : Math.round(Math.max(...tiles.map((t) => t.bottom))), fogCard: document.querySelector('.home .hmoment[data-moment="fog"]') !== null, inner: innerHeight, whenCut: [...s.querySelectorAll('.homep__stripwhen, .homep__stripline[data-kind="fog"] .homep__striphead')].filter((w) => w.scrollWidth > w.clientWidth + 1).map((w) => w.textContent.trim()) }
+    })())`
+    let s = null
+    const t0 = Date.now()
+    while (Date.now() - t0 < 25_000) {
+      s = JSON.parse(await page.evaluate(STRIP))
+      if (s !== null && s.lines.some((l) => /^Small Craft Advisory/.test(l)) && s.lines.some((l) => /^Fog/.test(l))) break
+      await page.waitForTimeout(250)
+    }
+    await page.waitForTimeout(2000)
+    s = JSON.parse(await page.evaluate(STRIP))
+    const m = JSON.parse(await page.evaluate(MEASURE(insets.top, insets.bottom)))
+    watchdog.note(name)
+    console.log(`  ${name}: strip ${s === null ? 'MISSING' : `${s.height} px, ${s.tone}, ${JSON.stringify(s.lines)}; tiles ${s.firstTileTop}-${s.lastTileBottom} of ${s.inner}`}`)
+    if (s === null) fail(`${name}: no alert strip with the advisory on the home`)
+    else {
+      alertLooks += 1
+      if (s.lines.length > 2) fail(`${name}: the strip has ${s.lines.length} lines, more than 2`)
+      if (!s.lines.some((l) => /^Small Craft Advisory · starts .+ → .+/.test(l))) fail(`${name}: no advisory line with its window ("starts … → …"): ${JSON.stringify(s.lines)}`)
+      if (!s.lines.some((l) => /^Fog possible/.test(l))) fail(`${name}: the fog is not in the strip as possible (the model alone): ${JSON.stringify(s.lines)}`)
+      if (s.lines.some((l) => /^Fog (now|on the beach)/.test(l))) fail(`${name}: the strip says fog now on the model alone`)
+      if (s.tone !== 'amber') fail(`${name}: an upcoming advisory's strip is ${s.tone}, not amber`)
+      if (/255,\s*59,\s*48/.test(s.border)) fail(`${name}: an upcoming advisory wears the hazard red (${s.border})`)
+      if (s.fogCard) fail(`${name}: a fog card besides the strip (one strip, no second card)`)
+      if (s.firstTileTop === null || s.firstTileTop >= s.inner - insets.bottom - 60) fail(`${name}: the tiles do not start above the fold (first tile top ${s.firstTileTop} of ${s.inner})`)
+      for (const w of s.whenCut) fail(`${name}: a window on the strip is cut (the name must give way first): ${w}`)
+      if (s.height > 64) fail(`${name}: the strip is ${s.height} px tall, more than two lines`)
+    }
+    for (const x of m.scrolls ?? []) fail(`${name}: ${x} scrolls`)
+    for (const x of m.below ?? []) fail(`${name}: below the screen's foot: ${x}`)
+    for (const x of m.unsafe ?? []) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)
+    for (const x of m.covered ?? []) fail(`${name}: covered: ${x}`)
+    for (const x of m.cut ?? []) fail(`${name}: words cut: ${x}`)
+    await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) })
+    if (s !== null) {
+      await page.locator('.home [data-alert-strip]').click({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(600)
+      const sheet = await page.evaluate(`document.querySelector('[data-alert-sheet]')?.innerText ?? null`)
+      if (sheet === null || !/WHAT\.\.\.North winds/.test(sheet)) fail(`${name}: a tap on the strip did not open the NWS text (${sheet === null ? 'no sheet' : sheet.slice(0, 60)})`)
+      else console.log(`    tap: the NWS text opened (${sheet.length} chars)`)
+      await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-sheet.png`) })
+      await page.locator('[data-alert-sheet] .halerts__done').click({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(400)
+      if ((await page.evaluate(`document.querySelector('[data-alert-sheet]') !== null`)) === true) fail(`${name}: Done did not close the alert sheet`)
+    }
+    await ctx.close()
+  }
 } finally {
   for (const b of Object.values(browsers)) await b.close()
 }
@@ -252,10 +371,14 @@ if (looked === 0) {
   console.log('\n=== HOME FIT AUDIT ABORTED: looked at nothing ===')
   process.exit(2)
 }
+if (alertLooks === 0) {
+  console.log('\n=== HOME FIT AUDIT ABORTED: no advisory + fog look read its alert strip ===')
+  process.exit(2)
+}
 if (strips === 0 || taps === 0) {
   console.log(`\n=== HOME FIT AUDIT ABORTED: ${strips} strips read, ${taps} taps opened the Weather page at an hour ===`)
   process.exit(2)
 }
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps) ===`)
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

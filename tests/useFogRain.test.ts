@@ -57,11 +57,11 @@ describe('the assembly', () => {
 })
 
 describe('the three field moments', () => {
-  it('23 Nov 4:30 PM: "Fog on the beach" at the beach, no fog line inland; the Day sheet marks the 4 PM hour high at the beach only', () => {
+  it('23 Nov 4:30 PM: fog possible at the beach (nothing within 15 mi saw it: Addendum 6, G8), no fog line inland; the Day sheet marks the 4 PM hour high at the beach only', () => {
     const now = new Date('2026-11-23T21:30:00Z')
     const beach = fogRainFrom(input(BEACH, now))
     const inland = fogRainFrom(input(INLAND, now))
-    expect(beach.fog?.line).toBe('Fog on the beach')
+    expect(beach.fog?.line).toMatch(/^Fog possible (now|until \d+ PM)$/)
     expect(inland.fog?.now.level).toBe('low')
     expect(beach.fogHigh(new Date('2026-11-23T21:00:00Z'))).toBe(true)
     expect(inland.fogHigh(new Date('2026-11-23T21:00:00Z'))).toBe(false)

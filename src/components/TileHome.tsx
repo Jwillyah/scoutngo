@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNo
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windSideWords } from '../core/homeDay.ts'
-import { HOME_FISH_TILE } from '../config/flags.ts'
+import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_WARNING_MOMENT } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -23,6 +23,9 @@ import { useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
 import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
 import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
 import { RefreshLine } from './RefreshLine.tsx'
+import { AlertStrip } from './AlertStrip.tsx'
+import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
+import { fogSay, type FogSay } from '../core/fogRisk.ts'
 import { stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
 import { useOnline } from '../lib/useOnline.ts'
@@ -171,7 +174,7 @@ interface WeatherPart {
   /** Batch SIMPLE-3, Section 2.5: the next 48 hours (src/core/homeWeather.ts weatherStrip). */
   strip?: StripSlot[] | null
   /** Batch SIMPLE-3, Section 1.2: the fog's one line, and what the moment card needs of it. */
-  fog?: { line: string; high: boolean; windows: { from: number; to: number; level: string }[] } | null
+  fog?: { line: string; high: boolean; windows: { from: number; to: number; level: string }[]; say?: FogSay; strip?: string | null } | null
   /** Batch SIMPLE-3, Section 1b: the rain now (src/lib/useFogRain.ts), its line and its two hours of bars when it is now or due. */
   rain?: { state: string; startsAt: number | null; intensity: Intensity | null; line: string | null; strip: boolean; bars: { from: number; mm: number | null }[]; endsAt?: number | null; endsBy?: boolean } | null
   /** Batch SIMPLE-5, B5: the forecast's hourly rain for the next 7 h (each hour's end, mm), for the one rain line's dry reach past the nowcast's 2 h. */
@@ -203,7 +206,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* The NWS alerts at the spot, and the marine zone's at a beach: said as the NWS names them, one line, only when there is one. */
   const play = useStormPlay(venue, timeZone, units, true)
   const marine = useMarineAlerts(brief.facing !== null ? venue : null)
-  const alertWords = [...new Set([...(play.now?.alerts ?? []).map((a) => a.event), ...(marine ?? []).map((a) => a.event)])].slice(0, 2).join(' · ')
+  /* Addendum 6, G5: the point's and the marine zone's alerts, each with the NWS's own window and text, for the one strip (src/core/alertStrip.ts). */
+  const stripAlerts: StripAlertIn[] = [
+    ...(play.now?.alerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description, sender: a.sender })),
+    ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url ?? null, headline: a.headline, description: a.description, sender: a.sender })),
+  ]
   /* Batch SIMPLE-4, Section 4.1: a storm warning in force is the card, in plain words, with its text a tap away; the tiles speak for the storm (src/core/stormWords.ts). */
   const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, ends: a.ends, url: a.url })), ...(marine ?? []).map((a) => ({ event: a.event, ends: a.ends, url: null }))]
   const warn = warningCard(stormAlerts, now, (d) => formatClock(d, timeZone))
@@ -339,7 +346,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               return { icon: c?.icon ?? null, tC: at('temperature_2m', t), rainPct: at('precipitation_probability', t) }
             },
           }),
-    fog: fog === null || fog.line === null ? null : { line: fog.line, high: fog.now.level === 'high', windows: fog.windows.map((w) => ({ from: w.from.getTime(), to: w.to.getTime(), level: w.level })) },
+    fog: fog === null || fog.line === null ? null : { line: fog.line, high: fog.now.level === 'high', windows: fog.windows.map((w) => ({ from: w.from.getTime(), to: w.to.getTime(), level: w.level })), say: fogSay(fog.now), strip: fogStripLine(fog, now) },
     rain:
       rain === null
         ? null
@@ -400,9 +407,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const r = wShown?.rain ?? null
     const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
     const f = wShown?.fog ?? null
-    const fogM = f == null ? null : fogMoment({ line: f.line, now: { level: f.high ? 'high' : null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
+    /* Addendum 6, G5: the fog and a warning are the alert strip's lines, not cards (src/config/flags.ts HOME_FOG_MOMENT, HOME_WARNING_MOMENT). */
+    const fogM = !HOME_FOG_MOMENT || f == null ? null : fogMoment({ line: f.line, now: { say: f.say ?? null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
     /* Batch SIMPLE-4, 3.6: an NWS warning here (the point's or the marine zone's) beats every other card. */
-    const warnM = warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
+    const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
     return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
   }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -418,6 +426,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const age = forecastAge(savedAt, now, online)
   const [showOld, setShowOld] = useState(false)
   const held = age === 'old' && !showOld && savedAt !== null
+  const stripFog = shown.weather?.data.fog?.strip ?? null
+  const strip = alertStrip(stripAlerts, stripFog === null ? null : { words: stripFog, now: shown.weather?.data.fog?.say === 'now' }, now, timeZone)
 
   return (
     <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'} data-aged={age === 'fresh' ? undefined : age} {...pull.handlers} onClickCapture={() => void nudgeFresh()}>
@@ -442,16 +452,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       </header>
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
       <RefreshLine online={online} timeZone={timeZone} now={now} />
-      {warn !== null ? (
-        <p className="homep__alert homep__alert--warn" role="status" data-warning-card>
-          {warn.url === null ? warn.words : <a href={warn.url} target="_blank" rel="noreferrer">{warn.words} ›</a>}
-          {stormFacts.length === 0 ? null : <span className="homep__facts" data-storm-facts>{stormFacts.join(' · ')}</span>}
-        </p>
-      ) : alertWords === '' ? null : (
-        <p className="homep__alert" role="status">
-          {alertWords}
-        </p>
-      )}
+      {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
+      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />
       <main className="homep__body">
         {moment === null ? null : (
           <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.target)}>
@@ -893,7 +895,8 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
   const rainLineNow = says === null && shown !== null && nowcastOk ? rainLine(rain, w?.rainHours, now, timeZone) : null
   const rainSays: { kind: string; text: string } | null = rainLineNow ?? (says === null && shown !== null && !online && rain != null && !nowcastOk ? { kind: 'needs-connection', text: 'Radar needs a connection' } : null)
   const showRain = rain != null && nowcastOk && rain.strip && rain.line !== null && says === null
-  const words = w?.fog?.line ?? w?.cond ?? '—'
+  /* Addendum 6, G5: fog on the alert strip is said there once; the tile says the sky. */
+  const words = (w?.fog?.strip != null ? null : w?.fog?.line) ?? w?.cond ?? '—'
   /* Section 2.5: the strip starts at Now each time the home is drawn; a scroll to its end drops the edge's fade and ›. */
   const scroller = useRef<HTMLDivElement | null>(null)
   const [atEnd, setAtEnd] = useState(false)

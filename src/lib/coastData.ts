@@ -153,7 +153,14 @@ export interface MarineAlert {
   event: string
   ends: Date | null
   zone: string
+  /** Addendum 6, G5: the NWS's onset (else effective), and its text for the home's alert sheet; absent or null when it gave none. */
+  onset?: Date | null
+  url?: string | null
+  headline?: string
+  description?: string
+  sender?: string
 }
+type MarineFeature = { id?: unknown; properties?: { event?: string; ends?: string | null; expires?: string | null; onset?: string | null; effective?: string | null; headline?: string | null; description?: string | null; senderName?: string | null } }
 const keptAlerts = new Map<string, { at: number; list: Promise<MarineAlert[] | null> }>()
 export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<MarineAlert[] | null> {
   const key = `${r2(beach.lat)},${r2(beach.lon)}`
@@ -166,7 +173,7 @@ export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, 
     if (mar === null) return null
     const zone = mar.features?.[0]?.properties?.id ?? null
     if (zone === null || !/^[A-Z]{3}\d{3}$/.test(zone)) return []
-    const got = await nws<{ features?: { properties?: { event?: string; ends?: string | null; expires?: string | null } }[] }>(`/alerts/active/zone/${zone}`, fetchImpl)
+    const got = await nws<{ features?: MarineFeature[] }>(`/alerts/active/zone/${zone}`, fetchImpl)
     if (got === null) return null
     return parseMarineAlerts(got, zone)
   })()
@@ -174,13 +181,16 @@ export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, 
   return list
 }
 
-export function parseMarineAlerts(got: { features?: { properties?: { event?: string; ends?: string | null; expires?: string | null } }[] }, zone: string): MarineAlert[] {
+export function parseMarineAlerts(got: { features?: MarineFeature[] }, zone: string): MarineAlert[] {
+  const when = (x: string | null | undefined) => {
+    const d = typeof x === 'string' && x !== '' ? new Date(x) : null
+    return d !== null && Number.isFinite(d.getTime()) ? d : null
+  }
   return (got.features ?? []).flatMap((f) => {
     const p = f.properties
     if (typeof p?.event !== 'string' || p.event === '') return []
-    const end = p.ends ?? p.expires ?? null
-    const ends = end === null ? null : new Date(end)
-    return [{ event: p.event, ends: ends !== null && Number.isFinite(ends.getTime()) ? ends : null, zone }]
+    const url = typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null
+    return [{ event: p.event, ends: when(p.ends) ?? when(p.expires), zone, onset: when(p.onset) ?? when(p.effective), url, headline: p.headline ?? '', description: (p.description ?? '').trim(), sender: p.senderName ?? '' }]
   })
 }
 

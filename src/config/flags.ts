@@ -162,3 +162,19 @@ export const SKY_AGREE_BADGE = false
  * six-tile, persona-ordered home comes back.
  */
 export const HOME_FISH_TILE = false
+
+/**
+ * Addendum 6, G5: the home's fog moment card ("FOG NOW · Fog on the beach",
+ * src/core/homeTiles.ts fogMoment). OFF: the fog is a line of the home's one
+ * alert strip (src/core/alertStrip.ts), not a second card. On, the card comes
+ * back (still through src/core/fogRisk.ts fogSay) and the strip keeps its line.
+ */
+export const HOME_FOG_MOMENT = false
+
+/**
+ * Addendum 6, G5: the home's NWS warning moment card (Batch SIMPLE-4, 3.6,
+ * src/core/homeTiles.ts warningMoment). OFF: a warning in force is the alert
+ * strip's red line, with its window and its text a tap away; the card said
+ * the same thing a second time. On, the card comes back above the tiles.
+ */
+export const HOME_WARNING_MOMENT = false
