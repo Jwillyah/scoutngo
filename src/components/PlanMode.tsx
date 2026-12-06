@@ -136,6 +136,7 @@ import { Page } from './Page.tsx'
 import { BUILDINGS_MIN_ZOOM } from '../lib/mapConstants.ts'
 import type { MapHandle } from './MapView.tsx'
 import { mapBack, type MapFrom } from '../lib/mapBack.ts'
+import { mapDoor } from '../core/mapDoor.ts'
 import { buildingsToGeoJson, fetchBuildings, type Building } from '../lib/buildings.ts'
 import { shadowMap } from '../core/shadowMap.ts'
 import { shadowCollection, shadowPaintFor } from '../lib/shadowLayer.ts'
@@ -2044,9 +2045,16 @@ export function PlanMode({
   const windViewOn = windView !== null && !threeD && (weatherLayer === 'wind' || weatherLayer === 'radar' || weatherLayer === 'clouds')
   const leaveWind = () => {
     setWindView(null)
-    setPage(null)
     allLayersOff()
     setMarkerAt(null)
+    /* Addendum 4, E3: opened from a Surf · Tide · Wind · Buoys page's map, Back is that page again (src/lib/mapBack.ts). */
+    const to = mapBack(mapFrom)
+    setMapFrom(null)
+    if (to.kind === 'page') {
+      setPage(to.page)
+      return
+    }
+    setPage(null)
     onHome?.()
   }
   /* The time a drag began, while it lasts: the map holds its frames for it (no refetch while scrubbing). */
@@ -2834,7 +2842,7 @@ export function PlanMode({
       case 'sky':
         return (
           /* Batch Flow, Section 2: not a sheet over the map any more: a page of its own, Sky color in full or the sun, moon and night. */
-          <PageShell kind="mpage" title={skyTab === 'fire' ? 'Sky color' : 'Sun, moon, night'} sub={`${venueNameLine} · now`} ground="night" onBack={home} onMap={home} how={null}>
+          <PageShell kind="mpage" title={skyTab === 'fire' ? 'Sky color' : 'Sun, moon, night'} sub={`${venueNameLine} · now`} ground="night" onBack={home} onMap={() => { const door = mapDoor(skyTab === 'fire' ? 'sky-fire' : 'sky-night'); if (door === 'planner') home(); else openWeatherMap(door) }} how={null}>
             {venue === null || venueWindow === null || scrubbedAt === null ? (
               <SkyPanel
                 venue={venue}
@@ -3214,9 +3222,12 @@ export function PlanMode({
           },
           onSwitch: (id: DetailId) => setPage(id === 'tide' ? 'tides' : id),
           /* Batch Beach, Section 5: the map's Back returns to this page (Wind Data → Map → Back → Wind Data). */
+          /* Addendum 4, E3: the Weather map on its layer for the page (src/core/mapDoor.ts), never the planner map. */
           onMap: () => {
+            const door = mapDoor(page)
             setMapFrom(page)
-            setPage(null)
+            if (door === 'planner') setPage(null)
+            else openWeatherMap(door)
           },
           /* Batch Flow, Section 6: the Wind page's Map: the map's moving wind, at the spot. */
           onWindMap: () => {

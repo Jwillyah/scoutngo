@@ -33,6 +33,10 @@
  * opens the bar on this minute and it stays there.
  * Then: Wind → Radar → Clouds on the bar keeps the same map (its data-map-id),
  * and Back (the browser's) leaves for the home with the address put back.
+ * And the pages' map icons (addendum 4, E3: Sky color and the Surf tabs
+ * opened the old planner map, satellite and its layer sheet): Tide and Surf's
+ * detail pages open the Weather map on Wind and Back is the page again; Sky
+ * color opens it on Clouds; the Weather page on Radar (src/core/mapDoor.ts).
  *
  * At 390 × 844 tab and home screen, 390 × 664 (WebKit) and 412 × 915
  * (Chromium). Screenshots of every look are the contact sheet's frames.
@@ -304,6 +308,83 @@ try {
     }
     await ctx.close()
   }
+  /*
+   * E3 (addendum 4): each page's map icon opens the Weather map on the page's
+   * layer, never the planner map (satellite, the planner's layer sheet).
+   */
+  {
+    const DOORS = [
+      ['tide page', ['.htile[data-tile="tide"] .htile__open', '.tipage__more'], '.dpage--tide', 'wind'],
+      ['surf page', ['.htile[data-tile="surf"] .htile__open', '.tipage__more'], '.dpage--surf', 'wind'],
+      ['sky color', ['.home [data-tile="sky"]', 'NOW_TAB', '.tipage__more'], '.mpage', 'clouds'],
+      ['weather page', ['.home [data-tile="weather"] .hwtile__temp', '.tipage__more'], '.wpage', 'radar'],
+    ]
+    for (const [door, taps, shell, want] of DOORS) {
+      const name = `tab 390x844, ${door} map icon`
+      watchdog.note(name)
+      const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+      await ctx.addInitScript((spot) => {
+        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+        try {
+          localStorage.setItem('scoutngo.landing.v1', 'true')
+          localStorage.setItem('scoutngo.nearMe.v1', 'off')
+          localStorage.setItem('scoutngo.persona.v1', 'shoot')
+          if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+        } catch {
+          /* about:blank */
+        }
+      }, SPOT)
+      const page = await ctx.newPage()
+      try {
+        await page.clock.install({ time: new Date(CLOCK) })
+        await page.clock.resume()
+        await page.goto(`${APP_ORIGIN}/`)
+        await page.waitForSelector('.home.homep', { timeout: 20_000 })
+        await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
+        for (const tap of taps) {
+          if (tap === 'NOW_TAB') {
+            await page.locator('[role="tab"]', { hasText: /^Now/ }).first().click({ timeout: 4000 }).catch(() => undefined)
+            await page.waitForTimeout(400)
+            continue
+          }
+          const el = page.locator(tap).filter({ visible: true }).first()
+          await el.waitFor({ timeout: 20_000 })
+          await el.scrollIntoViewIfNeeded()
+          await el.click()
+          await page.waitForTimeout(600)
+        }
+        const icon = page.locator(`${shell} .ppage__map`).filter({ visible: true }).first()
+        await icon.waitFor({ timeout: 20_000 })
+        await page.screenshot({ path: join(OUT, `tab-390x844-${door.replace(/\W+/g, '-')}.png`) })
+        await icon.click()
+        let s = null
+        for (let i = 0; i < 40; i += 1) {
+          await page.waitForTimeout(250)
+          s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+          if (s.layer === want && s.chipOn === want && s.zoom !== null) break
+        }
+        await page.waitForTimeout(2000)
+        s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+        const planner = await page.evaluate(() => [...document.querySelectorAll('.feat3')].some((e) => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0 && st.visibility !== 'hidden' && e.closest('[inert]') === null }))
+        looked.doors = (looked.doors ?? 0) + 1
+        console.log(`    ${name}: ${s.url} · layer ${s.layer} · chip "${s.chip}" · imagery ${s.imagery} · planner sheet ${planner}`)
+        if (!new RegExp(`[?&]layer=${want}(&|$)`).test(s.url)) fail(`${name}: the address is "${s.url}", not the Weather map on ${want}`)
+        if (s.layer !== want || s.chipOn !== want) fail(`${name}: the map's layer is ${s.layer} (chip ${s.chipOn}), not ${want}`)
+        if (s.imagery) fail(`${name}: satellite imagery: the planner map, not the Weather map`)
+        if (planner) fail(`${name}: the planner's layer sheet is open`)
+        await page.screenshot({ path: join(OUT, `tab-390x844-${door.replace(/\W+/g, '-')}-map.png`) })
+        if (shell.startsWith('.dpage')) {
+          /* Back is the page the icon was on. */
+          await page.goBack()
+          const back = await page.locator(shell).first().waitFor({ timeout: 8000 }).then(() => true, () => false)
+          if (!back) fail(`${name}: Back did not bring ${shell} back (${await page.evaluate(() => location.search)})`)
+        }
+      } catch (error) {
+        fail(`${name}: could not look: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+      }
+      await ctx.close()
+    }
+  }
 } catch (error) {
   fail(`ABORTED: ${error instanceof Error ? error.message : String(error)}`)
 } finally {
@@ -313,6 +394,7 @@ try {
 console.log(`\nlooked at: ${looked.entries} ways in, ${looked.switches} layer switches, ${looked.backs} Backs, ${looked.labels} labels, ${looked.legends} legends`)
 /* Could not look is not a pass (failure-modes.md B). */
 if ((looked.mornings ?? 0) < 2) fail('the morning opening (G7) was not looked at')
+if ((looked.doors ?? 0) < 4) fail(`only ${looked.doors ?? 0} of 4 pages' map icons were looked at (E3)`)
 if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries} of ${LOOKS.length * ENTRIES.length} ways in were looked at`)
 if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
 if (looked.legends === 0) fail('no radar legend was looked at')

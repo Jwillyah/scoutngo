@@ -43,7 +43,7 @@ export function RadarStrip({ venue, radar, timeZone, dist, onOpen, short = false
       <span className="rstrip__text">
         <span className="rstrip__live num">{radar === null ? 'radar' : `live · ${formatClock(radar.scanAt, timeZone)}`}</span>
         <span className="rstrip__line">{line}</span>
-        <span className="rstrip__open">Open on the map ›</span>
+        <span className="rstrip__open">map ›</span>
       </span>
     </button>
   )

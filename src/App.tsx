@@ -115,11 +115,12 @@ import type { HomeTarget } from './components/Home.tsx'
 import { TileHome as TileHomeView, type TileTarget } from './components/TileHome.tsx'
 import { steady } from './lib/steady.tsx'
 import { LAST_LAYER_KEY, parseLastLayer, type WeatherMapLayer } from './core/weatherMapRoute.ts'
+import { mapDoor } from './core/mapDoor.ts'
 import { useFogRain } from './lib/useFogRain.ts'
 import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
 import { spotKey } from './core/spotSkill.ts'
 import { readPersona, usePersona } from './lib/persona.ts'
-import { OPEN_RADAR_EVENT, OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
+import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
 import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
 import { homeCardsShown } from './core/homeCards.ts'
 import { viewfinderPreset } from './core/viewfinderPreset.ts'
@@ -3300,16 +3301,15 @@ function App() {
             setWeatherOpen(false)
             setWeatherAt(null)
           }}
+          /* Addendum 4, E3: the Weather page's map is the Weather map on Radar (src/core/mapDoor.ts), never the planner map. */
           onMap={() => {
             setWeatherOpen(false)
-            setBriefOpen(false)
-            setMode('plan')
+            const door = mapDoor('weather')
+            if (door !== 'planner') openWeatherMap(door)
           }}
-          onRadar={(scanAt) => {
-            window.dispatchEvent(new CustomEvent(OPEN_RADAR_EVENT, { detail: scanAt }))
+          onRadar={() => {
             setWeatherOpen(false)
-            setBriefOpen(false)
-            setMode('plan')
+            openWeatherMap('radar')
           }}
         />
         </Suspense>
