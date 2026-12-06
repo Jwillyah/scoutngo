@@ -490,3 +490,71 @@ Evidence (5 Dec): GET with Origin header -> HTTP 200, "Vary: Origin", no Access-
 
 ## html had no overscroll-behavior (only body)
 - Chrome reads the root's value; added html{overscroll-behavior:none} in base.css.
+## Run 2 (Sat 5 Dec evening)
+
+### Wind tile: no offshore word at 6 kt WNW, Virginia Beach (phone, 2:49 PM)
+- Deployed then: 9e30ccd (GitHub deployments: 19:22Z), which includes 373dff2. The word code was live.
+- What: the side needs the beach's facing (brief.facing). src/lib/useBriefing.ts kept coastFacing's
+  'unavailable' (map tiles did not come) as null = "no beach", and only asks while facing is undefined:
+  one missed map read blinded the Wind tile for the session. useSurfSea re-asks on 'unavailable', so Surf
+  could still read its beach.
+- Introduced: the facing ask in watchBriefSea (Batch M, Section 1), kept through 373dff2 and b9f1bf1.
+- Not proven on the phone (its spot isn't known; an inland spot, over 1.5 km from the sea, also gives no
+  word, by design). Test: tests/windSideFacing.test.ts fails on the old code, passes on the fix.
+
+### Surf: "clean 3p–5p" while the wind stays light offshore all evening
+- What: the window is daylight only (src/lib/surfTapIn.ts surfRuns, Batch SIMPLE-3 0.3). Sunset at the
+  oceanfront on 5 Dec is 4:48 PM, so the 5:30 hour, still clean with surf, fell out in the dark: 5p is
+  sunset, not the end of clean.
+- Fix: a run whose next hour is clean with surf in the dark says "until dark" / "3p–dark".
+- Test: tests/surfUntilDark.test.ts; the 23 Nov fixture now reads "10a–dark".
+
+### Gate: "one surface · preflight has no door", intermittent since 9e30ccd
+- Probed: the walk clicked Drone's "Plan the flight" 417 ms after the tile tap; C1's tap hold
+  (src/lib/tapGuard.ts HOLD_MS 600) dropped it as the same tap. The same click 1 s later opened the card;
+  clicks at 606 and 609 ms opened it. Introduced by 9e30ccd (C1). Fix in the audit helper (homeTile waits
+  650 ms), test tests/tileHoldWalk.test.ts.
+
+### Weather map: "Plan, 3D view: div.page__body 667 px in 358 px" (overflow audit)
+- Probed: at the 3D check the address was /settings and the Settings page was open under the 3D view; the
+  667 px element was Settings' rows, not the map.
+- Why: the home's Map opened the Weather map (the last layer used), which pushed /settings?layer=wind onto
+  a /settings path left in the address; opening 3D made the route "no layer", so PlanMode popped the map's
+  entry (history.back()), landing on /settings, which App opened as Settings.
+- Introduced: the Weather map branch (routeLayer read windViewOn, which is false in 3D).
+- Fix: the address stays while 3D is over the map. The overflow audit now fails on a changed address or a
+  Settings page under 3D (fails on the old code with exactly these, passes on the fix).
+
+### Weather map: first paint "1.1 s"
+- The measurement waited for isStyleLoaded(): every source's tiles in, GOES imagery included. That is the
+  settled map, not the first paint (failure mode C). First frame with the dark ground: median 588 ms;
+  the vector basemap 956 ms (measurements/2026-12-06-weather-map-speed.md).
+- MapLibre prewarm() was tried and dropped: no measurable change (the module had not arrived before the
+  tap, and with it 9 s early the time was the same).
+
+### Weather map: Clouds → Wind 305–319 ms (budget 300)
+- Profiled: one ~260 ms task; the wind strip found each hour by walking every grid point's every hour
+  (src/core/markerWind.ts fieldFromSeries). Halving search (nearestTimeIndex): median 245 ms.
+
+### Weather map gate strike 1: pages 20, briefing 10
+- The Map button opens the last layer used (decided, B5), so the pages audit's plain-map checks (place
+  pill, Cloud chip) met the Weather map; the briefing audit wanted .htile__chev where Wind/Sky now carry
+  the "map ›" hint. Both audits now follow the decided behaviour.
+
+### Android strike 1 (this run, quiet load): Weather map Back broken by the system Back guard
+- The guard entry (same address) was pushed over the Weather map's own ?layer= entry, so Back popped the
+  guard and the map stayed with its layer in the address (weather map audit 32, android 3 + abort).
+- Introduced: s6and's src/lib/systemBack.ts meeting the Weather map's history entry (both new).
+- Fix: the guard only at the app's first entry; a pop of the app's own entry presses nothing under it.
+- The earlier strike (load ~95) had different failures (timeouts); at quiet load reachability, one surface,
+  planner, pages and gesture all passed.
+
+### Find a spot: "the X can't be tapped, stuck until app kill" (S5.1; SIMPLE-4 S1.4)
+- The picker (.spick) is one fixed scroller and its title row with the × was inside it, not pinned: with
+  a long list scrolled, the × sat at -65 px, off the glass. The audit had always passed because a
+  Playwright locator click scrolls its target into view; a finger doesn't (failure mode C).
+- Proven: the new check (list filled, scrolled to its end, × hit-tested and tapped at its own place)
+  fails on the old CSS with "its top at -65 px" and the picker left up.
+- Introduced: the picker's layout from Batch Map Section 2 (search v2); not pinned since.
+- Not proven: that this is the phone's case (the iOS keyboard was the other candidate). Back lag: not
+  diagnosed.

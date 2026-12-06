@@ -147,3 +147,35 @@ The batch is docs/batches/batch-simple5.md plus docs/batches/batch-simple5-adden
   - **s6and (Android, splash), 2 commits on 80ea5de.** Strike 1, cause not proven.
 - **Not started:** A4 (offline forecast), S5 leftovers 1–4.
 - **Docs written but not committed** (past the stop): this log, simple5-causes.md, the S6 docs (launch checklist, test guide, tester invite).
+
+## Run 2 · Sat 5 Dec 20:41 → Sun 6 Dec (hard stop 02:41)
+Asked: commit the run docs; then one at a time, each gate under a 45-min limit with nothing else running:
+S0, the Weather map, Android, then A4 and S5 1–4 if time allows; check the 2:49 PM phone screenshot.
+- **Gate limit:** every gate ran under a 45-min watchdog ($S/gate45.sh) that kills the hook's whole
+  process tree and resets main. None needed it: the longest gate was 18 min. Load stayed under 20
+  during gates (the gate's own six-at-a-time audits).
+- **S0 landed first try** (b9f1bf1). LIVE refresh smoke afterwards against the real feeds: 0 problems, 10 looks.
+- **2:49 PM checks** (8d22a90). Production at 2:49 PM was 9e30ccd (GitHub deployments), which holds
+  373dff2. Wind word: the facing kept as "no beach" after one missed map read; fixed. Surf "3p–5p": sunset
+  ended it; now "until dark". Strike 1 was the gate's "one surface" (preflight has no door), proven to be
+  the audit racing C1's 600 ms tap hold; the audit waits the hold out. Landed on the second gate.
+- **Weather map** (28c50a3). The overflow failure proven and fixed (3D over the map popped the map's
+  address onto a stale /settings). First paint: the measurement timed the settled map; re-measured as the
+  first frame with the dark ground, 588 ms. The switch to Wind was 305–319 ms; profiled and fixed, 245 ms.
+  Strike 1: the pages and briefing audits had not followed Map = last layer and the "map ›" hint; fixed
+  in the audits. Landed on the second gate.
+- **Android + splash** (f73a3eb). At quiet load the old failures (reachability, one surface, planner,
+  gesture) all passed. A new one: the system Back guard broke the Weather map's Back (strike 1, proven);
+  fixed in systemBack.ts. Landed first gate after the fix.
+- **A4** (80ce498): label with the saved time and day, dim from 24 h, the forecast behind a tap from 72 h
+  with the sun, moon and tide up front, radar "needs a connection" past its hour. Unit tests at +1 h,
+  +12 h, +30 h, +4 days and a WebKit "offline aged" case in the refresh audit.
+  Decision: the saved nowcast is dated by the saved forecast's time (the oldest source's), because its
+  bars are cut against now and cannot date it.
+- **S5.1** (Find a spot ×, 5e09bd6): proven in the browser and fixed (the × row pinned). Gates: strike 1
+  was mine (100vh, refused by the viewport-units audit); then gesture and offline each failed in a gate
+  and passed alone (known flakes, batch rule); landed on the fourth gate at 02:05. Back lag not diagnosed.
+  Cosmetic leftover: on the Android looks a sliver of the search field's outline shows above the pinned
+  title when scrolled.
+- **Not done:** S5 items 2–4 (saved spots, Weather page as one page, warm home gradient).
+- `SCOUTNGO_SKIP_AUDITS` was never used. No `--no-verify` on code.

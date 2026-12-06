@@ -85,19 +85,16 @@ Pass: In both, nothing important sits under the status bar or the home bar, no b
 Automated by: standalone (audit-standalone.mjs), safari tab (audit-safari-tab.mjs), overflow (audit-overflow.mjs), label collision (audit-labels.mjs), clean map (audit-clean-map.mjs).
 
 ## 16. Refresh: open after 2 hours (SIMPLE-5)
-**Waits for SIMPLE-5 Section 0 (the refresh engine), not on main yet (5 Dec).** Until it lands, run the Do steps and note what you see; the Pass words describe the engine's build.
 Do: Open the app on Wi-Fi and note the times. Lock the phone for 2 hours or more. Open the app from the icon. Don't touch anything for 10 seconds.
 Pass: The saved values show at once, a thin line runs at the top while it refreshes, and within 10 seconds every tile is fresh: no "x h ago" on any tile, the hour strip's Now is this hour, and no phrase has a time already gone ("clears 2p" at 4 PM is a fail). Sun, moon and tide never say "couldn't refresh". If a refresh fails there is ONE line at the top, "Couldn't refresh · showing 4:02 PM · Retry", and no Retry on the tiles.
 Automated by: the refresh audit (scripts/audit-refresh.mjs), which lands with Section 0. Not automated on a phone that iOS suspended.
 
 ## 17. Refresh: open after airplane mode (SIMPLE-5)
-**Waits for SIMPLE-5 Section 0 (the refresh engine), not on main yet (5 Dec).** Until it lands, run the Do steps and note what you see; the Pass words describe the engine's build.
 Do: Open the app. Turn airplane mode on, force-quit, open the app: note the top line. Turn airplane mode off and wait 30 seconds without touching anything.
-Pass: Offline there is ONE line, "Offline · saved at <time>", and the saved values. When the signal returns the app refreshes on its own and the line goes away.
+Pass: Offline there is ONE line, "Offline · forecast from <time> · may have changed", and the saved values (dimmed after 24 h; after 72 h only the sun, moon and tide up front, the rest behind "Old forecast · N days ›"). When the signal returns the app refreshes on its own and the line goes away.
 Automated by: offline (audit-offline.mjs). The phone's own network change is not automated.
 
 ## 18. Refresh: pull on the home (SIMPLE-5)
-**Waits for SIMPLE-5 Section 0 (the refresh engine), not on main yet (5 Dec).** Until it lands, run the Do steps and note what you see; the Pass words describe the engine's build.
 Do: On the home, pull down once. Then open each tile's page and come back.
 Pass: Every tile refreshes on one pull, Sky included (on 4 Dec Sky stayed "3 h ago" after a pull). Settings › Debug › Last errors lists any failed request with its endpoint, status, time and online state.
 Automated by: the refresh audit (scripts/audit-refresh.mjs), which lands with Section 0.
