@@ -74,7 +74,7 @@ const LABEL_ROOM = 22
 const AXIS_ROOM = 16
 const CHAR_PX = 6.6
 
-export function SurfBars({ bars, from, to, now, timeZone, runs: lit = null }: { bars: ReturnType<typeof surfBars>['bars']; from: Date; to: Date; now: Date; timeZone: string; runs?: readonly { from: Date; to: Date }[] | null }) {
+export function SurfBars({ bars, from, to, now, timeZone, runs: lit = null }: { bars: ReturnType<typeof surfBars>['bars']; from: Date; to: Date; now: Date; timeZone: string; runs?: readonly { from: Date; to: Date; dark?: boolean }[] | null }) {
   const span = to.getTime() - from.getTime()
   const x = (t: number) => ((t - from.getTime()) / span) * W
   const slot = W / BARS_HOURS
@@ -89,7 +89,7 @@ export function SurfBars({ bars, from, to, now, timeZone, runs: lit = null }: { 
       {runs.map((r, k) => {
         const x0 = Math.max(0, x(r.from.getTime()))
         const x1 = Math.min(W, x(r.to.getTime()))
-        const words = `clean ${formatShortHour(r.from, timeZone)}–${formatShortHour(r.to, timeZone)}`
+        const words = `clean ${formatShortHour(r.from, timeZone)}–${'dark' in r && r.dark === true ? 'dark' : formatShortHour(r.to, timeZone)}`
         /* The words may be wider than a short stretch: centred on it, kept inside the picture, and left out when the stretch before already wrote over that spot. */
         const half = (words.length * CHAR_PX) / 2
         const mid = Math.min(W - half, Math.max(half, (x0 + x1) / 2))

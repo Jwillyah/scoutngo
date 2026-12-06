@@ -303,7 +303,16 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
         facingAsked.add(key)
         void coastFacing(at)
           .catch(() => 'unavailable' as const)
-          .then((f) => putInputs(key, { facing: f === 'inland' || f === 'unavailable' ? null : Math.round(f.facing) }))
+          /*
+           * Phone, 5 Dec 2:49 PM: no offshore word on the Wind tile at 6 kt WNW in
+           * Virginia Beach. 'unavailable' (the map tiles did not come) was kept as
+           * null, "no beach", for the rest of the session: never asked again. Only
+           * 'inland' is an answer; 'unavailable' leaves the facing unasked, so the
+           * next refresh asks again (src/lib/useSurfSea.ts already did).
+           */
+          .then((f) => {
+            if (f !== 'unavailable') putInputs(key, { facing: f === 'inland' ? null : Math.round(f.facing) })
+          })
           .finally(() => facingAsked.delete(key))
       }
       const windAt = nwsAt ?? weatherFetchedAt(briefWindUrl(at))

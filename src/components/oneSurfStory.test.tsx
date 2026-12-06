@@ -60,8 +60,9 @@ describe('one surf story: the home card, the Surf tile, the chart\'s lit stretch
   })
   const words = w === null ? 'none' : stretchWords(w, now, TZ)
 
-  it('one window: clean from 10 AM to the last daylight hour, never into the dark', () => {
-    expect(words).toBe('10a–5p')
+  it('one window: clean from 10 AM to the last daylight hour, never into the dark; sunset ends it, so it says "dark" (5 Dec)', () => {
+    expect(formatShortHour(w!.to, TZ)).toBe('5p')
+    expect(words).toBe('10a–dark')
   })
 
   it('the chart lights that stretch and says it in the same words', () => {
@@ -77,14 +78,14 @@ describe('one surf story: the home card, the Surf tile, the chart\'s lit stretch
     if (w === null) return
     const hour = windowHour(series, w, now)
     const tile = callOf(series.find((h) => h.at.getTime() === Date.parse('2026-11-23T16:30:00Z')) ?? null, 0)?.words
-    const card = cleanMoment({ from: w.from, to: w.to, words, size: callOf(hour, 0)?.words ?? null }, now, TZ)
-    expect(card?.eyebrow).toBe(`Clean now · until ${formatShortHour(w.to, TZ) === '5p' ? '5 PM' : '?'}`)
+    const card = cleanMoment({ from: w.from, to: w.to, words, size: callOf(hour, 0)?.words ?? null, dark: w.dark }, now, TZ)
+    expect(card?.eyebrow).toBe('Clean now · until dark')
     expect(card?.line).toBe(tile)
     expect(card?.until?.getTime()).toBe(w.to.getTime())
-    /* Later, before it starts: "Clean · 10a–5p", the Best row's words. */
+    /* Later, before it starts: "Clean · 10a–dark", the Best row's words. */
     const early = new Date('2026-11-23T12:00:00Z')
     const w2 = surfWindow(series, early, daylight)
-    expect(cleanMoment(w2 === null ? null : { from: w2.from, to: w2.to, words: stretchWords(w2, early, TZ), size: null }, early, TZ)?.eyebrow).toBe('Clean · 10a–5p')
+    expect(cleanMoment(w2 === null ? null : { from: w2.from, to: w2.to, words: stretchWords(w2, early, TZ), size: null }, early, TZ)?.eyebrow).toBe('Clean · 10a–dark')
   })
 
   it('the card ends with its window', () => {

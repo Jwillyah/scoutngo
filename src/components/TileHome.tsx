@@ -136,7 +136,7 @@ interface SkyPart {
 interface SurfPart extends TileData {
   bars: { v: number | null; on: boolean; at?: number }[]
   /** The one surf window (src/lib/surfTapIn.ts surfWindow), and the call's words for its first hour. */
-  window: { from: number; to: number; words: string; size: string | null } | null
+  window: { from: number; to: number; words: string; size: string | null; dark: boolean } | null
   fun: number | 'now' | null
   coast: boolean
   /** The beach read when the spot is not on one: its distance goes in the pill, so the line never wraps (Section 2.3). */
@@ -250,7 +250,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     line: [{ text: (surf.away !== null ? `at ${shortBeach(surf.away.name)}` : surfLine(surf.sea, surf.now, now)) ?? '' }].filter((x) => x.text !== ''),
     far: surf.away?.far ?? null,
     bars: surf.series.filter((h) => h.at.getTime() + HOUR / 2 > now.getTime()).slice(0, 12).map((h) => ({ v: h.centerFt, on: surfOn(h.tag), at: h.at.getTime() })),
-    window: surfWin === null ? null : { from: surfWin.from.getTime(), to: surfWin.to.getTime(), words: stretchWords(surfWin, now, timeZone), size: callOf(winHour, 0)?.words ?? null },
+    window: surfWin === null ? null : { from: surfWin.from.getTime(), to: surfWin.to.getTime(), words: stretchWords(surfWin, now, timeZone), size: callOf(winHour, 0)?.words ?? null, dark: surfWin.dark === true },
     fun: (() => {
       const f = firstFun(surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: surfOn(h.tag) })), now)
       return f === null || f === 'now' ? f : f.getTime()
@@ -389,7 +389,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const moment = useMemo<Moment | null>(() => {
     const coast = surfShown?.coast === true
     const w = surfShown?.window ?? null
-    const clean = coast && w !== null ? cleanMoment({ from: new Date(w.from), to: new Date(w.to), words: w.words, size: w.size }, now, timeZone) : null
+    const clean = coast && w !== null ? cleanMoment({ from: new Date(w.from), to: new Date(w.to), words: w.words, size: w.size, dark: w.dark }, now, timeZone) : null
     const fun = surfShown?.fun ?? null
     const swell = coast ? swellMoment(fun === null || fun === 'now' ? fun : new Date(fun), null, now, timeZone) : null
     /* Batch SIMPLE-3, Section 2b: the moon's one moment (Supermoon, Big moonrise, Moonset at sunrise; src/core/moonMoment.ts). */
@@ -500,7 +500,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const span = Math.max(1, bars.length) * HOUR
       const share = (t: number) => (t - s0) / span
       const w = p.data.window
-      const win = w === null || w.to <= s0 || w.from >= s0 + span ? null : { from: share(Math.max(w.from, now.getTime())), to: share(w.to), text: `clean → ${hourWord(w.to)}` }
+      const win = w === null || w.to <= s0 || w.from >= s0 + span ? null : { from: share(Math.max(w.from, now.getTime())), to: share(w.to), text: `clean → ${w.dark ? 'dark' : hourWord(w.to)}` }
       const tag = [p.data.tag, p.data.far ?? null].filter((x) => x !== null).join(' · ')
       /* Batch SIMPLE-5, Section 2.4: size (the value), quality (the tag) and "clean until 5p": the one window, from the one series Surf Now reads. */
       const clean = cleanLine(w, now, timeZone)

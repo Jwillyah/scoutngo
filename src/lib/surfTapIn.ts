@@ -51,6 +51,8 @@ export interface BestStretch {
   from: Date
   to: Date
   peakFt: number
+  /** The stretch ends because the sun goes down, not the surf: the hour after it is still clean, with surf, in the dark (said "until dark"). */
+  dark?: boolean
 }
 
 /**
@@ -81,14 +83,20 @@ export function bestStretch(series: readonly RangeHour[], now: Date): BestStretc
  * window is the first of them not yet over. The home's moment, the Surf
  * page's lit stretches and its Best row all say these, in these words.
  */
-export function surfRuns(series: readonly RangeHour[], daylight: (t: Date) => boolean): { from: Date; to: Date; peakFt: number }[] {
+export function surfRuns(series: readonly RangeHour[], daylight: (t: Date) => boolean): { from: Date; to: Date; peakFt: number; dark: boolean }[] {
   const hours = [...series].sort((a, b) => a.at.getTime() - b.at.getTime())
-  const ok = (h: RangeHour) => h.clean && h.centerFt >= BEST_MIN_FT && daylight(h.at)
-  return cleanRuns(hours.map((h) => ({ at: h.at.getTime() - HOUR / 2, clean: ok(h) }))).map((r) => ({
-    from: new Date(r.from),
-    to: new Date(r.to),
-    peakFt: Math.max(...hours.filter((h) => h.at.getTime() >= r.from && h.at.getTime() < r.to).map((h) => h.centerFt)),
-  }))
+  const surfable = (h: RangeHour) => h.clean && h.centerFt >= BEST_MIN_FT
+  const ok = (h: RangeHour) => surfable(h) && daylight(h.at)
+  return cleanRuns(hours.map((h) => ({ at: h.at.getTime() - HOUR / 2, clean: ok(h) }))).map((r) => {
+    /* Batch SIMPLE-5 (5 Dec, 2:49 PM): "clean 3p–5p" with light offshore wind all evening; 5p was sunset, not the end of clean. */
+    const next = hours.find((h) => h.at.getTime() - HOUR / 2 === r.to)
+    return {
+      from: new Date(r.from),
+      to: new Date(r.to),
+      peakFt: Math.max(...hours.filter((h) => h.at.getTime() >= r.from && h.at.getTime() < r.to).map((h) => h.centerFt)),
+      dark: next !== undefined && surfable(next) && !daylight(next.at),
+    }
+  })
 }
 
 /** Daylight at a spot: the sun's centre above -0.8° (the home's own test). */
@@ -119,7 +127,7 @@ export function dayWord(at: Date, now: Date, timeZone: string): string {
 /** "6a–8a" (and " tmrw") for a stretch. */
 export function stretchWords(s: BestStretch, now: Date, timeZone: string): string {
   const day = dayWord(s.from, now, timeZone)
-  return `${formatShortHour(s.from, timeZone)}–${formatShortHour(s.to, timeZone)}${day === '' ? '' : ` ${day}`}`
+  return `${formatShortHour(s.from, timeZone)}–${s.dark === true ? 'dark' : formatShortHour(s.to, timeZone)}${day === '' ? '' : ` ${day}`}`
 }
 
 /** The wind's direction near now: the station's report when fresh, else the forecast (the same blend rangeHourAt reads). Null when neither said. */

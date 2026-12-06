@@ -796,12 +796,25 @@ export async function goHome(ev, wait) {
 }
 
 /** The home's tile (src/components/TileHome.tsx data-tile: weather, surf, tide, wind, sky, fish, drone, water), tapped from the home. */
+/** src/lib/tapGuard.ts HOLD_MS (600), and a little over. */
+export const TILE_HOLD_MS = 650
+
 export async function homeTile(ev, wait, kind) {
   const at = await goHome(ev, wait)
   if (at !== 'home') return at
   for (let i = 0; i < 20; i += 1) {
     const r = await ev(`(() => { const t = document.querySelector('.home [data-tile="${kind}"]'); if (!t) return 'none'; t.click(); return 'ok' })()`)
-    if (r === 'ok') return 'ok'
+    /*
+     * A tile's tap holds the next HOLD_MS (src/lib/tapGuard.ts, Batch SIMPLE-5 C1):
+     * a click inside it is the same tap and opens nothing. The surface walk
+     * clicked Drone's "Plan the flight" 417 ms after the tile (5 Dec, one surface:
+     * "preflight has no door"); the same click a second later opened the card.
+     * The walk waits the hold out, as a person's next tap does.
+     */
+    if (r === 'ok') {
+      await wait(TILE_HOLD_MS)
+      return 'ok'
+    }
     await wait(250)
   }
   return `no ${kind} tile on the home`

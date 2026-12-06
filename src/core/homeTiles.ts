@@ -199,14 +199,14 @@ export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'G
  * over the briefing's wind on the home (23 Nov 11:07 AM: "1–3 ft until 5 PM"
  * on the card, "clean 10a–11p" on the chart, "11a–11p" on the Best row).
  */
-export function cleanMoment(w: { from: Date; to: Date; words: string; size: string | null } | null, now: Date, timeZone: string): Moment | null {
+export function cleanMoment(w: { from: Date; to: Date; words: string; size: string | null; dark?: boolean } | null, now: Date, timeZone: string): Moment | null {
   if (w === null || w.to.getTime() <= now.getTime()) return null
   if (w.from.getTime() - now.getTime() > MOMENT_AHEAD_MS.glassy) return null
   const on = w.from.getTime() <= now.getTime()
   return {
     kind: 'glassy',
     at: on ? now : w.from,
-    eyebrow: on ? `Clean now · until ${clock(w.to, timeZone)}` : `Clean · ${w.words}`,
+    eyebrow: on ? `Clean now · until ${w.dark === true ? 'dark' : clock(w.to, timeZone)}` : `Clean · ${w.words}`,
     line: w.size ?? 'clean water',
     target: 'surf',
     until: w.to,
@@ -337,10 +337,11 @@ export function fogMoment(f: { line: string | null; now: { level: string | null 
  * The Surf tile's clean line (Batch SIMPLE-5, Section 2.4): the one surf
  * window (src/lib/surfTapIn.ts surfWindow, from the one series Surf Now reads;
  * the same window cleanMoment says), "clean until 5p" while it is on, "clean
- * 6a–8a" (the window's own words) while it is still to come. No window, or one
+ * 6a–8a" (the window's own words) while it is still to come; "until dark" /
+ * "3p–dark" when sunset, not the surf, ends it. No window, or one
  * already over: null, and the tile says nothing about clean.
  */
-export function cleanLine(w: { from: number; to: number; words: string } | null, now: Date, timeZone: string): string | null {
+export function cleanLine(w: { from: number; to: number; words: string; dark?: boolean } | null, now: Date, timeZone: string): string | null {
   if (w === null || w.to <= now.getTime()) return null
-  return w.from <= now.getTime() ? `clean until ${formatShortHour(new Date(w.to), timeZone)}` : `clean ${w.words}`
+  return w.from <= now.getTime() ? `clean until ${w.dark === true ? 'dark' : formatShortHour(new Date(w.to), timeZone)}` : `clean ${w.words}`
 }
