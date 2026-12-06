@@ -1,6 +1,6 @@
-# Launch checklist (iPhone)
+# Launch checklist (iPhone, and Android from SIMPLE-5)
 
-Fifteen checks, run by hand on the real iPhone, from the home-screen icon unless it says Safari tab. Each has what to do and what a pass looks like. "Automated by" names the browser audit (scripts/audit-*.mjs, listed in scripts/gate/run-audits.mjs) that covers part of it in a fake-network desktop browser. No audit has run on a real iPhone, so every item here still needs your hands.
+Twenty checks, run by hand on the real iPhone, from the home-screen icon unless it says Safari tab. Each has what to do and what a pass looks like. "Automated by" names the browser audit (scripts/audit-*.mjs, listed in scripts/gate/run-audits.mjs) that covers part of it in a fake-network desktop browser. No audit has run on a real iPhone, so every item here still needs your hands.
 
 Write "pass" or "fail + screenshot" next to each. Any fail stops the launch.
 
@@ -8,8 +8,8 @@ Write "pass" or "fail + screenshot" next to each. Any fail stops the launch.
 
 ## 1. Cold open
 Do: Force-quit the app. Open it from the home-screen icon.
-Pass: The home shows within a few seconds. The spot name, the weather strip and six tiles are there. No blank screen, no error card, no spinner stuck for more than 10 seconds. The home does not scroll.
-Automated by: home fit (audit-home-fit.mjs) for the layout; service worker (audit-sw-update.mjs) for a cold launch. The real-phone speed is not automated.
+Pass: The home shows within a few seconds. The spot name, the Weather tile and five tiles (Sky + Drone, Wind + Tide, Surf wide) are there. Tap any tile: it looks pressed at once and its page follows within about a beat, never a frozen screen; tapping twice opens one page. No blank screen, no error card, no spinner stuck for more than 10 seconds. The home does not scroll.
+Automated by: home fit (audit-home-fit.mjs) and briefing (audit-briefing.mjs) for the layout; tap paint (audit-tap-paint.mjs) for tap → page at 4× CPU; service worker (audit-sw-update.mjs) for a cold launch. The real-phone speed is not automated.
 
 ## 2. Open after 6 hours
 Do: Open the app, note the time on the weather strip, leave the phone locked for 6 hours or more (overnight is fine), then open the app.
@@ -83,3 +83,31 @@ Automated by: day sheet (audit-day-sheet.mjs) covers the page and the picture di
 Do: Run checks 1, 9 and 12 once in a Safari tab and once from the home-screen icon.
 Pass: In both, nothing important sits under the status bar or the home bar, no button is out of reach, and no label covers a control. The Safari tab bars do not hide the bottom buttons.
 Automated by: standalone (audit-standalone.mjs), safari tab (audit-safari-tab.mjs), overflow (audit-overflow.mjs), label collision (audit-labels.mjs), clean map (audit-clean-map.mjs).
+
+## 16. Refresh: open after 2 hours (SIMPLE-5)
+**Waits for SIMPLE-5 Section 0 (the refresh engine), not on main yet (5 Dec).** Until it lands, run the Do steps and note what you see; the Pass words describe the engine's build.
+Do: Open the app on Wi-Fi and note the times. Lock the phone for 2 hours or more. Open the app from the icon. Don't touch anything for 10 seconds.
+Pass: The saved values show at once, a thin line runs at the top while it refreshes, and within 10 seconds every tile is fresh: no "x h ago" on any tile, the hour strip's Now is this hour, and no phrase has a time already gone ("clears 2p" at 4 PM is a fail). Sun, moon and tide never say "couldn't refresh". If a refresh fails there is ONE line at the top, "Couldn't refresh · showing 4:02 PM · Retry", and no Retry on the tiles.
+Automated by: the refresh audit (scripts/audit-refresh.mjs), which lands with Section 0. Not automated on a phone that iOS suspended.
+
+## 17. Refresh: open after airplane mode (SIMPLE-5)
+**Waits for SIMPLE-5 Section 0 (the refresh engine), not on main yet (5 Dec).** Until it lands, run the Do steps and note what you see; the Pass words describe the engine's build.
+Do: Open the app. Turn airplane mode on, force-quit, open the app: note the top line. Turn airplane mode off and wait 30 seconds without touching anything.
+Pass: Offline there is ONE line, "Offline · saved at <time>", and the saved values. When the signal returns the app refreshes on its own and the line goes away.
+Automated by: offline (audit-offline.mjs). The phone's own network change is not automated.
+
+## 18. Refresh: pull on the home (SIMPLE-5)
+**Waits for SIMPLE-5 Section 0 (the refresh engine), not on main yet (5 Dec).** Until it lands, run the Do steps and note what you see; the Pass words describe the engine's build.
+Do: On the home, pull down once. Then open each tile's page and come back.
+Pass: Every tile refreshes on one pull, Sky included (on 4 Dec Sky stayed "3 h ago" after a pull). Settings › Debug › Last errors lists any failed request with its endpoint, status, time and online state.
+Automated by: the refresh audit (scripts/audit-refresh.mjs), which lands with Section 0.
+
+## 19. Sky "look" at sunset (SIMPLE-5)
+Do: An hour before sunset, read the Sky tile and the Sky page's Sunset tab. Stand where you can see the sun go down.
+Pass: "look" names the direction the sun sets (about WSW in December in Virginia), never the opposite side. Colour on the other side is in words, "pink ENE (behind you)". "Color on now" shows only when the call is Likely and the gap toward the sun was seen in the last 30 minutes; otherwise "Sunset window now · color unlikely". After sunset the time reads "Sunset was …", never as if it's coming.
+Automated by: sky page (audit-sky.mjs), one number; the 4 Dec Norfolk case is a unit test (tests/skyMiss1204.test.ts). The real sky is yours.
+
+## 20. Search a business and paste a link (SIMPLE-5)
+Do: Find a spot: type "Zekes restaurant Virginia beach". Then type a street address with no commas. Then paste a Google Maps link to any place (long form, from Share › Copy link opened in a browser).
+Pass: Zeke's is found with its type and town. The address lands on the right street. The pasted link moves the app to that place, and nothing but the search query leaves the phone. A short maps.app.goo.gl link says it can't be read here.
+Automated by: unit tests on recorded answers (tests/searchPlaces.test.ts: 24 of 30 measured, the bar of 27 not met; five local restaurants are not in OpenStreetMap). The live run is scripts/measure-search-places.mjs.
