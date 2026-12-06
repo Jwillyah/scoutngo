@@ -18229,7 +18229,8 @@ a.about__row * {
   gap: 8px;
   padding: 0 16px;
 }
-.dpage__back {
+.dpage__back,
+.ppage__map {
   width: 44px;
   height: 44px;
   flex: none;
@@ -18240,7 +18241,8 @@ a.about__row * {
   background: rgb(255 255 255 / 0.16);
   color: #fff;
 }
-.dpage__back svg {
+.dpage__back svg,
+.ppage__map svg {
   width: 20px;
   height: 20px;
   fill: none;

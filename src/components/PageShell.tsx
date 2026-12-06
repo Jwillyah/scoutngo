@@ -119,8 +119,9 @@ export function PageShell({ kind, title, sub, ground, onBack, how, foot, inner, 
 
 /** The round Map button, top right on every page (Batch Flow, Section 2; boards D_Sky, D_Drone, D_Wind). */
 export function MapButton({ onMap }: { onMap: () => void }) {
+  /* SIMPLE-6 Section 0: its own class, never the Back's (dpage__back): the phone's system Back and the audits pressed the last .dpage__back on screen, which was this button (src/lib/systemBack.ts; src/components/mapButtonNotBack.test.tsx). */
   return (
-    <button type="button" className="dpage__back ppage__map" aria-label="Open the map" onClick={onMap}>
+    <button type="button" className="ppage__map" aria-label="Open the map" onClick={onMap}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9 4l-6 2.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4zM9 4v13M15 6.5v13" />
       </svg>
