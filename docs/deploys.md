@@ -14,7 +14,7 @@ unpushed commit says *"Nothing deployed contains this code."*
 The deployed document carries the id in a meta tag:
 
 ```
-curl -s https://scoutngo.vercel.app/ | grep scoutngo-build
+curl -sL https://scoutngo.com/ | grep scoutngo-build
 <meta name="scoutngo-build" content="06206f1" />
 ```
 
