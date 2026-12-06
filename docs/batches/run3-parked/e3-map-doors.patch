@@ -1,0 +1,290 @@
+diff --git a/scripts/audit-weather-map.mjs b/scripts/audit-weather-map.mjs
+index cba0015..94401e6 100644
+--- a/scripts/audit-weather-map.mjs
++++ b/scripts/audit-weather-map.mjs
+@@ -33,6 +33,10 @@
+  * opens the bar on this minute and it stays there.
+  * Then: Wind → Radar → Clouds on the bar keeps the same map (its data-map-id),
+  * and Back (the browser's) leaves for the home with the address put back.
++ * And the pages' map icons (addendum 4, E3: Sky color and the Surf tabs
++ * opened the old planner map, satellite and its layer sheet): Tide and Surf's
++ * detail pages open the Weather map on Wind and Back is the page again; Sky
++ * color opens it on Clouds; the Weather page on Radar (src/core/mapDoor.ts).
+  *
+  * At 390 × 844 tab and home screen, 390 × 664 (WebKit) and 412 × 915
+  * (Chromium). Screenshots of every look are the contact sheet's frames.
+@@ -304,6 +308,83 @@ try {
+     }
+     await ctx.close()
+   }
++  /*
++   * E3 (addendum 4): each page's map icon opens the Weather map on the page's
++   * layer, never the planner map (satellite, the planner's layer sheet).
++   */
++  {
++    const DOORS = [
++      ['tide page', ['.htile[data-tile="tide"] .htile__open', '.tipage__more'], '.dpage--tide', 'wind'],
++      ['surf page', ['.htile[data-tile="surf"] .htile__open', '.tipage__more'], '.dpage--surf', 'wind'],
++      ['sky color', ['.home [data-tile="sky"]', 'NOW_TAB', '.tipage__more'], '.mpage', 'clouds'],
++      ['weather page', ['.home [data-tile="weather"] .hwtile__temp', '.tipage__more'], '.wpage', 'radar'],
++    ]
++    for (const [door, taps, shell, want] of DOORS) {
++      const name = `tab 390x844, ${door} map icon`
++      watchdog.note(name)
++      const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
++      await ctx.addInitScript((spot) => {
++        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
++        try {
++          localStorage.setItem('scoutngo.landing.v1', 'true')
++          localStorage.setItem('scoutngo.nearMe.v1', 'off')
++          localStorage.setItem('scoutngo.persona.v1', 'shoot')
++          if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
++        } catch {
++          /* about:blank */
++        }
++      }, SPOT)
++      const page = await ctx.newPage()
++      try {
++        await page.clock.install({ time: new Date(CLOCK) })
++        await page.clock.resume()
++        await page.goto(`${APP_ORIGIN}/`)
++        await page.waitForSelector('.home.homep', { timeout: 20_000 })
++        await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
++        for (const tap of taps) {
++          if (tap === 'NOW_TAB') {
++            await page.locator('[role="tab"]', { hasText: /^Now/ }).first().click({ timeout: 4000 }).catch(() => undefined)
++            await page.waitForTimeout(400)
++            continue
++          }
++          const el = page.locator(tap).filter({ visible: true }).first()
++          await el.waitFor({ timeout: 20_000 })
++          await el.scrollIntoViewIfNeeded()
++          await el.click()
++          await page.waitForTimeout(600)
++        }
++        const icon = page.locator(`${shell} .ppage__map`).filter({ visible: true }).first()
++        await icon.waitFor({ timeout: 20_000 })
++        await page.screenshot({ path: join(OUT, `tab-390x844-${door.replace(/\W+/g, '-')}.png`) })
++        await icon.click()
++        let s = null
++        for (let i = 0; i < 40; i += 1) {
++          await page.waitForTimeout(250)
++          s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
++          if (s.layer === want && s.chipOn === want && s.zoom !== null) break
++        }
++        await page.waitForTimeout(2000)
++        s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
++        const planner = await page.evaluate(() => [...document.querySelectorAll('.feat3')].some((e) => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0 && st.visibility !== 'hidden' && e.closest('[inert]') === null }))
++        looked.doors = (looked.doors ?? 0) + 1
++        console.log(`    ${name}: ${s.url} · layer ${s.layer} · chip "${s.chip}" · imagery ${s.imagery} · planner sheet ${planner}`)
++        if (!new RegExp(`[?&]layer=${want}(&|$)`).test(s.url)) fail(`${name}: the address is "${s.url}", not the Weather map on ${want}`)
++        if (s.layer !== want || s.chipOn !== want) fail(`${name}: the map's layer is ${s.layer} (chip ${s.chipOn}), not ${want}`)
++        if (s.imagery) fail(`${name}: satellite imagery: the planner map, not the Weather map`)
++        if (planner) fail(`${name}: the planner's layer sheet is open`)
++        await page.screenshot({ path: join(OUT, `tab-390x844-${door.replace(/\W+/g, '-')}-map.png`) })
++        if (shell.startsWith('.dpage')) {
++          /* Back is the page the icon was on. */
++          await page.goBack()
++          const back = await page.locator(shell).first().waitFor({ timeout: 8000 }).then(() => true, () => false)
++          if (!back) fail(`${name}: Back did not bring ${shell} back (${await page.evaluate(() => location.search)})`)
++        }
++      } catch (error) {
++        fail(`${name}: could not look: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
++      }
++      await ctx.close()
++    }
++  }
+ } catch (error) {
+   fail(`ABORTED: ${error instanceof Error ? error.message : String(error)}`)
+ } finally {
+@@ -313,6 +394,7 @@ try {
+ console.log(`\nlooked at: ${looked.entries} ways in, ${looked.switches} layer switches, ${looked.backs} Backs, ${looked.labels} labels, ${looked.legends} legends`)
+ /* Could not look is not a pass (failure-modes.md B). */
+ if ((looked.mornings ?? 0) < 2) fail('the morning opening (G7) was not looked at')
++if ((looked.doors ?? 0) < 4) fail(`only ${looked.doors ?? 0} of 4 pages' map icons were looked at (E3)`)
+ if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries} of ${LOOKS.length * ENTRIES.length} ways in were looked at`)
+ if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
+ if (looked.legends === 0) fail('no radar legend was looked at')
+diff --git a/src/App.tsx b/src/App.tsx
+index a2e273f..72a0aef 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -115,11 +115,12 @@ import type { HomeTarget } from './components/Home.tsx'
+ import { TileHome as TileHomeView, type TileTarget } from './components/TileHome.tsx'
+ import { steady } from './lib/steady.tsx'
+ import { LAST_LAYER_KEY, parseLastLayer, type WeatherMapLayer } from './core/weatherMapRoute.ts'
++import { mapDoor } from './core/mapDoor.ts'
+ import { useFogRain } from './lib/useFogRain.ts'
+ import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
+ import { spotKey } from './core/spotSkill.ts'
+ import { readPersona, usePersona } from './lib/persona.ts'
+-import { OPEN_RADAR_EVENT, OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
++import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
+ import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
+ import { homeCardsShown } from './core/homeCards.ts'
+ import { viewfinderPreset } from './core/viewfinderPreset.ts'
+@@ -3262,16 +3263,15 @@ function App() {
+             setWeatherOpen(false)
+             setWeatherAt(null)
+           }}
++          /* Addendum 4, E3: the Weather page's map is the Weather map on Radar (src/core/mapDoor.ts), never the planner map. */
+           onMap={() => {
+             setWeatherOpen(false)
+-            setBriefOpen(false)
+-            setMode('plan')
++            const door = mapDoor('weather')
++            if (door !== 'planner') openWeatherMap(door)
+           }}
+-          onRadar={(scanAt) => {
+-            window.dispatchEvent(new CustomEvent(OPEN_RADAR_EVENT, { detail: scanAt }))
++          onRadar={() => {
+             setWeatherOpen(false)
+-            setBriefOpen(false)
+-            setMode('plan')
++            openWeatherMap('radar')
+           }}
+         />
+         </Suspense>
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 69adafc..e972292 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -136,6 +136,7 @@ import { Page } from './Page.tsx'
+ import { BUILDINGS_MIN_ZOOM } from '../lib/mapConstants.ts'
+ import type { MapHandle } from './MapView.tsx'
+ import { mapBack, type MapFrom } from '../lib/mapBack.ts'
++import { mapDoor } from '../core/mapDoor.ts'
+ import { buildingsToGeoJson, fetchBuildings, type Building } from '../lib/buildings.ts'
+ import { shadowMap } from '../core/shadowMap.ts'
+ import { shadowCollection, shadowPaintFor } from '../lib/shadowLayer.ts'
+@@ -2017,9 +2018,16 @@ export function PlanMode({
+   const windViewOn = windView !== null && !threeD && (weatherLayer === 'wind' || weatherLayer === 'radar' || weatherLayer === 'clouds')
+   const leaveWind = () => {
+     setWindView(null)
+-    setPage(null)
+     allLayersOff()
+     setMarkerAt(null)
++    /* Addendum 4, E3: opened from a Surf · Tide · Wind · Buoys page's map, Back is that page again (src/lib/mapBack.ts). */
++    const to = mapBack(mapFrom)
++    setMapFrom(null)
++    if (to.kind === 'page') {
++      setPage(to.page)
++      return
++    }
++    setPage(null)
+     onHome?.()
+   }
+   /* The time a drag began, while it lasts: the map holds its frames for it (no refetch while scrubbing). */
+@@ -2807,7 +2815,7 @@ export function PlanMode({
+       case 'sky':
+         return (
+           /* Batch Flow, Section 2: not a sheet over the map any more: a page of its own, Sky color in full or the sun, moon and night. */
+-          <PageShell kind="mpage" title={skyTab === 'fire' ? 'Sky color' : 'Sun, moon, night'} sub={`${venueNameLine} · now`} ground="night" onBack={home} onMap={home} how={null}>
++          <PageShell kind="mpage" title={skyTab === 'fire' ? 'Sky color' : 'Sun, moon, night'} sub={`${venueNameLine} · now`} ground="night" onBack={home} onMap={() => { const door = mapDoor(skyTab === 'fire' ? 'sky-fire' : 'sky-night'); if (door === 'planner') home(); else openWeatherMap(door) }} how={null}>
+             {venue === null || venueWindow === null || scrubbedAt === null ? (
+               <SkyPanel
+                 venue={venue}
+@@ -3187,9 +3195,12 @@ export function PlanMode({
+           },
+           onSwitch: (id: DetailId) => setPage(id === 'tide' ? 'tides' : id),
+           /* Batch Beach, Section 5: the map's Back returns to this page (Wind Data → Map → Back → Wind Data). */
++          /* Addendum 4, E3: the Weather map on its layer for the page (src/core/mapDoor.ts), never the planner map. */
+           onMap: () => {
++            const door = mapDoor(page)
+             setMapFrom(page)
+-            setPage(null)
++            if (door === 'planner') setPage(null)
++            else openWeatherMap(door)
+           },
+           /* Batch Flow, Section 6: the Wind page's Map: the map's moving wind, at the spot. */
+           onWindMap: () => {
+diff --git a/src/components/RadarStrip.tsx b/src/components/RadarStrip.tsx
+index ef3d36c..7d77ef0 100644
+--- a/src/components/RadarStrip.tsx
++++ b/src/components/RadarStrip.tsx
+@@ -43,7 +43,7 @@ export function RadarStrip({ venue, radar, timeZone, dist, onOpen, short = false
+       <span className="rstrip__text">
+         <span className="rstrip__live num">{radar === null ? 'radar' : `live · ${formatClock(radar.scanAt, timeZone)}`}</span>
+         <span className="rstrip__line">{line}</span>
+-        <span className="rstrip__open">Open on the map ›</span>
++        <span className="rstrip__open">map ›</span>
+       </span>
+     </button>
+   )
+diff --git a/src/core/mapDoor.test.ts b/src/core/mapDoor.test.ts
+new file mode 100644
+index 0000000..545ab25
+--- /dev/null
++++ b/src/core/mapDoor.test.ts
+@@ -0,0 +1,32 @@
++import { describe, expect, it } from 'vitest'
++import { mapDoor, type MapDoorPage } from './mapDoor.ts'
++import { WEATHER_MAP_LAYERS } from './weatherMapRoute.ts'
++
++/*
++ * Addendum 4, E3: the map icon on Sky color and the Surf tabs opened the old
++ * planner map. Each page's map control: the Weather map on the layer that
++ * fits the page; the planner only for the Drone page and the sun-and-moon page.
++ */
++describe("a page's map control opens the right map", () => {
++  it('Surf, Tide, Wind and Buoys: the Weather map on Wind', () => {
++    for (const p of ['surf', 'tides', 'wind', 'buoys'] as const) expect(mapDoor(p)).toBe('wind')
++  })
++  it('Sky color: the Weather map on Clouds', () => {
++    expect(mapDoor('sky-fire')).toBe('clouds')
++  })
++  it("the Weather page (its rain): the Weather map on Radar", () => {
++    expect(mapDoor('weather')).toBe('radar')
++  })
++  it('Drone and Sun, moon, night keep the planner map (its sun and moon lines)', () => {
++    expect(mapDoor('drone')).toBe('planner')
++    expect(mapDoor('sky-night')).toBe('planner')
++  })
++  it('every Weather-map answer is one of its layers, and none is Fish', () => {
++    const pages: MapDoorPage[] = ['surf', 'tides', 'wind', 'buoys', 'sky-fire', 'sky-night', 'weather', 'drone']
++    for (const p of pages) {
++      const d = mapDoor(p)
++      if (d !== 'planner') expect(WEATHER_MAP_LAYERS).toContain(d)
++    }
++    expect(WEATHER_MAP_LAYERS.map(String)).not.toContain('fish')
++  })
++})
+diff --git a/src/core/mapDoor.ts b/src/core/mapDoor.ts
+new file mode 100644
+index 0000000..202c454
+--- /dev/null
++++ b/src/core/mapDoor.ts
+@@ -0,0 +1,33 @@
++/*
++ * WHICH MAP A PAGE'S MAP CONTROL OPENS (Batch SIMPLE-5, addendum 4, E3: 6 Dec,
++ * the map icon on Sky color and the Surf tabs opened the old planner map:
++ * satellite, the Shadow/Sun lines, the planner's layer sheet). A page about
++ * the weather opens the Weather map (src/core/weatherMapRoute.ts, ?layer=…)
++ * on the layer that fits it; the planner map stays for planning a shoot and
++ * the Drone page.
++ *
++ * Tide: the Weather map has no tide layer (Wind | Radar | Clouds). The Tide
++ * page is one of the Surf · Tide · Wind · Buoys tabs, and its map is the same
++ * one theirs is: Wind, the thing that turns a tide's water good or bad.
++ */
++import type { WeatherMapLayer } from './weatherMapRoute.ts'
++
++export type MapDoorPage = 'surf' | 'tides' | 'wind' | 'buoys' | 'sky-fire' | 'sky-night' | 'weather' | 'drone'
++
++/** The Weather map's layer for a page's map control, or 'planner' for the planner map. */
++export function mapDoor(page: MapDoorPage): WeatherMapLayer | 'planner' {
++  switch (page) {
++    case 'surf':
++    case 'tides':
++    case 'wind':
++    case 'buoys':
++      return 'wind'
++    case 'sky-fire':
++      return 'clouds'
++    case 'weather':
++      return 'radar'
++    case 'sky-night':
++    case 'drone':
++      return 'planner'
++  }
++}

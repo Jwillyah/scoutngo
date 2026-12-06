@@ -1,0 +1,1472 @@
+diff --git a/scripts/audit-briefing.mjs b/scripts/audit-briefing.mjs
+index 254a155..4051486 100644
+--- a/scripts/audit-briefing.mjs
++++ b/scripts/audit-briefing.mjs
+@@ -22,8 +22,9 @@
+  *   words     never "safe", never "clear to", never a red ground
+  *   first run a bare launch: "Where do you go?" with its box focused, spots
+  *             near the location once, one tap to the home; then "What do you
+- *             do outside?": ONE tap on Fish picks it, keeps it on the phone
+- *             and keeps the five tiles, "Fish first"
++ *             do outside?": the four without Fish (off behind HOME_FISH_TILE,
++ *             addendum 6, G3); ONE tap on Drone picks it, keeps it on the
++ *             phone and keeps the five tiles, "Drone first"
+  */
+ import { mkdirSync } from 'node:fs'
+ import { tmpdir } from 'node:os'
+@@ -242,18 +243,19 @@ try {
+       const choices = await ev(`[...document.querySelectorAll('.actpick--persona [data-persona]')].map((b) => b.dataset.persona).join(' ')`)
+       console.log(`  then: ${question} (${choices})`)
+       if (question !== 'What do you do outside?') fail(`no "What do you do outside?" after the first spot (${JSON.stringify(question)})`)
+-      if (choices !== 'surf shoot fish drone weather') fail(`the choices are "${choices}", not Surf · Shoot · Fish · Drone · Just weather`)
++      /* Batch SIMPLE-5, addendum 6, G3: Fish is off (src/config/flags.ts HOME_FISH_TILE), here too. */
++      if (choices !== 'surf shoot drone weather') fail(`the choices are "${choices}", not Surf · Shoot · Drone · Just weather`)
+       /* ONE tap: no Continue. */
+-      await page.locator('.actpick--persona [data-persona="fish"]').click().catch(() => fail('no Fish choice'))
++      await page.locator('.actpick--persona [data-persona="drone"]').click().catch(() => fail('no Drone choice'))
+       await wait(1500)
+       const kept = await ev(`localStorage.getItem('scoutngo.persona.v1')`)
+       const after = JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home .htile')].map((t) => t.dataset.tile).join(' '), pill: document.querySelector('.home .homep__pill')?.textContent ?? null, open: !!document.querySelector('.actpick--sheet') })`))
+-      console.log(`  one tap on Fish: kept ${kept}, ${JSON.stringify(after)}`)
+-      if (kept !== 'fish') fail(`the pick was kept as ${JSON.stringify(kept)}`)
++      console.log(`  one tap on Drone: kept ${kept}, ${JSON.stringify(after)}`)
++      if (kept !== 'drone') fail(`the pick was kept as ${JSON.stringify(kept)}`)
+       if (after.open) fail('the picker stayed open after one tap')
+-      if (after.tiles !== 'sky drone wind tide surf') fail(`Fish: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf (Fish is off)`)
+-      if (after.pill !== 'Fish first') fail(`Fish: the pill reads ${JSON.stringify(after.pill)}`)
+-      await page.screenshot({ path: join(OUT, `home-fish-first-run.png`) })
++      if (after.tiles !== 'sky drone wind tide surf') fail(`Drone: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf`)
++      if (after.pill !== 'Drone first') fail(`Drone: the pill reads ${JSON.stringify(after.pill)}`)
++      await page.screenshot({ path: join(OUT, `home-drone-first-run.png`) })
+     }
+     await ctx.close()
+     watchdog.note(label)
+diff --git a/scripts/audit-pages.mjs b/scripts/audit-pages.mjs
+index 1a29dc1..05b0007 100644
+--- a/scripts/audit-pages.mjs
++++ b/scripts/audit-pages.mjs
+@@ -28,6 +28,12 @@
+  *             Sky and Weather opened from the home: each lands where it
+  *             came from, never on the spot search
+  *
++ *   Settings  Batch SIMPLE-5, addendum 6, G2 and G3 (WebKit, an iPhone 13
++ *             tab): every way out of Settings, from the home and from the
++ *             map, lands where it was opened from and never on the planner;
++ *             and on a phone that picked Fish before it was turned off, no
++ *             screen shows the word Fish (the block at the end says which)
++ *
+  * Nothing on a page says safe or clear (rule 28; ux-rules 12), except the
+  * station's own "below 12,000 ft" cloud report, which is about cloud.
+  */
+@@ -36,14 +42,14 @@ import { tmpdir } from 'node:os'
+ import { join } from 'node:path'
+ import { chromium, webkit, devices } from './gate/playwright.mjs'
+ import { ensureApp, findChrome, goToStage, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+-import { goHome } from './preflight.mjs'
++import { goHome, TILE_HOLD_MS } from './preflight.mjs'
+ 
+ import { shareLink } from '../src/lib/planShare.ts'
+ import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
+ import { placeKey } from '../src/core/venueName.ts'
+ 
+ guardAudit('pages')
+-const watchdog = startWatchdog('pages', 600_000)
++const watchdog = startWatchdog('pages', 900_000)
+ const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'pages')
+ mkdirSync(OUT, { recursive: true })
+ 
+@@ -76,7 +82,8 @@ const LOOKS = [
+ ]
+ const browsers = {}
+ try {
+-  for (const [label, engine, viewport, insets] of LOOKS) {
++  /* SCOUTNGO_PAGES_SETTINGS_ONLY=1: only the Settings exits and Fish block at the end, for working on it (the gate runs it all). */
++  for (const [label, engine, viewport, insets] of process.env.SCOUTNGO_PAGES_SETTINGS_ONLY === '1' ? [] : LOOKS) {
+     console.log(`\n### ${label}`)
+     browsers[engine] ??= engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: findChrome() })
+     const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport })
+@@ -384,6 +391,312 @@ try {
+     await ctx.close()
+     watchdog.note(label)
+   }
++
++  /*
++   * ------------------------------------------------ Settings' exits, and Fish
++   *
++   * Batch SIMPLE-5, addendum 6 (field, 6 Dec, a first open on scoutngo.com):
++   *
++   * G2  Settings › Kit › Done landed on the planner ("Drag the pin to the
++   *     exact spot · Next"). Every way out of Settings, opened from the home
++   *     and from the map: its Back, the phone's Back, Camera + lenses › Done,
++   *     Drone › Done, More › Back, Debug › Back, About › Back (and the phone's
++   *     Back on About), What leaves my phone's and Data & credits' close,
++   *     from the home's ☰ and from the /settings address (the map's top bar
++   *     has no ☰). Each lands where Settings was opened from (the home; from
++   *     the address, the home or the map under it; a sub-page or a drawer
++   *     lands on Settings, and Settings' Back then on the origin), with no
++   *     planner on screen: no Setup wizard, no shoot card, no "Drag the pin".
++   *     Identified positively (docs/failure-modes.md C): the home is .home
++   *     with its tiles; the map is the shell's plan with no home, no page and
++   *     its canvas over 60% of the screen. Then Menu › Saved spots (the other
++   *     drawer, a planner door until 6 Dec) and Menu › About, from the home.
++   *
++   * G3  Fish still showed in "What do you do outside?" and Settings › What I
++   *     do. This phone picked Fish before it was turned off (persona fish
++   *     stored): the home, the persona picker, the menu, Settings and More,
++   *     Layers and its More, the Weather map's bar and its More, and the
++   *     Weather, Sky, Drone, Surf and Tide pages must have no visible word
++   *     "Fish" (the U.S. Fish and Wildlife Service, an agency's name on the
++   *     airspace card, excepted). The home's pill must read "Pick yours".
++   *
++   * WebKit as an iPhone 13 in a tab. Counted: too few exits or screens looked
++   * at is a failure to look.
++   */
++  {
++    const label = 'Settings exits and Fish'
++    console.log(`\n### ${label} (WebKit, iPhone 13 tab)`)
++    browsers.webkit ??= await webkit.launch()
++    /* SCOUTNGO_PAGES_SETTINGS_LOOK=390x664:47:34 (width x height : safe top : safe bottom) draws this block at another size, for the contact sheets (g2-sheet-*.png). */
++    const [lw, lh, lt, lb] = (process.env.SCOUTNGO_PAGES_SETTINGS_LOOK ?? '390x844:0:0').split(/[x:]/).map(Number)
++    const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: lw, height: lh } })
++    await ctx.addInitScript(([top, bottom]) => {
++      const add = () => {
++        const st = document.createElement('style')
++        st.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
++        document.head.appendChild(st)
++      }
++      if (document.head) add()
++      else document.addEventListener('DOMContentLoaded', add)
++    }, [lt || 0, lb || 0])
++    await ctx.addInitScript((at) => {
++      try {
++        if (sessionStorage.getItem('audit.g2') === null) {
++          sessionStorage.setItem('audit.g2', '1')
++          localStorage.setItem('scoutngo.landing.v1', 'true')
++          localStorage.setItem('scoutngo.nearMe.v1', 'off')
++          /* Picked before Fish was turned off. */
++          localStorage.setItem('scoutngo.persona.v1', 'fish')
++          localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify({ at, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }))
++        }
++      } catch {
++        /* about:blank */
++      }
++      /* A person, not a driver: the home opens on a bare front door (src/lib/briefingOpen.ts). */
++      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
++    }, PIER)
++    const page = await ctx.newPage()
++    await page.clock.install({ time: new Date('2026-12-06T14:17:00Z') })
++    await page.clock.resume()
++    const wait = (ms) => page.waitForTimeout(ms)
++    const ev = (x) => page.evaluate(x)
++    const shotOf = (name) => page.screenshot({ path: join(OUT, `g2-${name.replace(/\W+/g, '-').slice(0, 60)}.png`) }).catch(() => {})
++    let couldNot = 0
++    const tap = async (locator, what) => {
++      try {
++        await locator.first().click({ timeout: 6000 })
++        return true
++      } catch {
++        fail(`${label}: could not tap ${what}`)
++        couldNot += 1
++        await shotOf(`could-not-${what}`)
++        return false
++      }
++    }
++    const SCREEN = `JSON.stringify((() => {
++      const vis = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden' }
++      const area = (e) => { const r = e.getBoundingClientRect(); return (Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))) / (innerWidth * innerHeight) }
++      const canvases = [...document.querySelectorAll('canvas.maplibregl-canvas')].filter(vis)
++      return {
++        path: location.pathname,
++        home: vis(document.querySelector('.home')) && !!document.querySelector('.home [data-tile]'),
++        settings: vis(document.querySelector('.page.setpage')),
++        settingsTitle: document.querySelector('.page.setpage .page__title')?.textContent ?? null,
++        page: [...document.querySelectorAll('.page')].filter(vis).map((p) => p.getAttribute('aria-label')),
++        drawer: vis(document.querySelector('.drawer')),
++        shell: document.querySelector('.shell')?.className.match(/shell--([a-z]+)/)?.[1] ?? null,
++        mapShare: Math.round(canvases.reduce((a, c) => Math.max(a, area(c)), 0) * 100) / 100,
++        setup: vis(document.querySelector('.mode-setup')),
++        shootCard: vis(document.querySelector('.shootc')),
++        dragPin: /Drag the pin/.test(document.body.innerText),
++      }
++    })())`
++    const screen = async () => JSON.parse(await ev(SCREEN))
++    const settle = async (want) => {
++      let s = await screen()
++      for (let i = 0; i < 20 && !want(s); i += 1) {
++        await wait(250)
++        s = await screen()
++      }
++      return s
++    }
++    const isMap = (s) => s.shell === 'plan' && !s.home && s.page.length === 0 && !s.drawer && s.mapShare > 0.6
++    const isSettings = (s) => s.settings && s.settingsTitle === 'Settings' && !s.drawer
++    const noPlanner = (step, s) => {
++      if (s.setup || s.shootCard || s.dragPin) {
++        fail(`${label}: ${step}: the planner is on screen (${JSON.stringify(s)})`)
++        return false
++      }
++      return true
++    }
++
++    /* Fish: what a person can read on the screen on top, and what a screen reader says there. */
++    let fishLooked = 0
++    const noFish = async (where) => {
++      await wait(600)
++      const found = JSON.parse(await ev(`JSON.stringify((() => {
++        const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]') }
++        const said = [...document.querySelectorAll('[aria-label]')].filter(vis).map((e) => e.getAttribute('aria-label'))
++        const text = document.body.innerText + '\\n' + said.join('\\n')
++        const hits = text.split('\\n').filter((l) => /\\bfish\\b/i.test(l.replace(/Fish and Wildlife/g, '')))
++        return { chars: document.body.innerText.length, hits }
++      })())`))
++      fishLooked += 1
++      console.log(`  Fish on ${where}: ${found.hits.length === 0 ? 'none' : JSON.stringify(found.hits)} (${found.chars} characters read)`)
++      if (found.chars < 40) fail(`${label}: ${where}: only ${found.chars} characters on screen, nothing to read for Fish`)
++      for (const h of found.hits) fail(`${label}: ${where} shows "${h.trim().slice(0, 80)}"`)
++      if (found.hits.length > 0) await shotOf(`fish-${where}`)
++    }
++
++    const front = async () => {
++      await page.goto(`${APP_ORIGIN}/`)
++      for (let i = 0; i < 50; i += 1) {
++        if (await ev(`!!document.querySelector('.home button[aria-label="Menu"]')`)) break
++        await wait(400)
++      }
++      await wait(800)
++    }
++    const openSettings = async (from) => {
++      if (from === '/settings address') {
++        /* A link to /settings (src/lib/menu.ts): the app takes the address and opens Settings itself. */
++        await page.goto(`${APP_ORIGIN}/settings`)
++        await wait(2500)
++      } else {
++        await front()
++        if (!(await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button'))) return false
++        await wait(500)
++        if (!(await tap(page.locator('.mrow[data-menu="settings"]'), 'Menu › Settings'))) return false
++      }
++      const s = await settle(isSettings)
++      if (!isSettings(s)) {
++        fail(`${label}: from the ${from}, Menu › Settings opened no Settings (${JSON.stringify(s)})`)
++        couldNot += 1
++        return false
++      }
++      return true
++    }
++    const settingsBack = () => tap(page.locator('.page.setpage .page__back:visible'), "Settings' Back")
++    const row = (name) => page.locator('.page.setpage .set2__row--tap', { hasText: name })
++    /* Each exit: what it does, and whether it leaves Settings up (then Settings' Back is the way out). */
++    const EXITS = [
++      ["Settings' Back", false, () => settingsBack()],
++      ['the phone Back', false, async () => (await page.goBack().catch(() => null), true)],
++      ['Camera + lenses › Done', true, async () => (await shotOf('sheet-settings'), await tap(row('Camera + lenses'), 'Settings › Camera + lenses')) && (await settle((s) => s.drawer), await shotOf('sheet-kit-over-settings'), true) && tap(page.locator('.drawer__close:visible'), "the Kit drawer's Done")],
++      ['Drone › Done', true, async () => (await tap(page.locator('.setpage section[aria-label="My gear"] .set2__row--tap', { hasText: /Drone/i }), 'Settings › My gear › Drone')) && (await settle((s) => s.drawer)) && tap(page.locator('.drawer__close:visible'), "the Kit drawer's Done")],
++      ['More › Back', true, async () => (await tap(row('More'), 'Settings › More')) && (await wait(600), tap(page.locator('.page.setpage .page__back:visible'), "More's Back"))],
++      ['Debug › Back', true, async () => (await tap(row('Debug'), 'Settings › Debug')) && (await wait(600), tap(page.locator('.page.setpage .page__back:visible'), "Debug's Back"))],
++      ['About › Back', true, async () => (await tap(row('About'), 'Settings › About')) && (await wait(800), tap(page.locator('.page.aboutpage .page__back:visible'), "About's Back"))],
++      ['About › the phone Back', true, async () => (await tap(row('About'), 'Settings › About')) && (await wait(800), await page.goBack().catch(() => null), true)],
++      ['What leaves my phone › Close', true, async () => (await tap(row('What leaves my phone'), 'Settings › What leaves my phone')) && (await wait(800), tap(page.locator('.page.privacy .page__close:visible, .page.privacy .page__back:visible'), 'Privacy’s close'))],
++      ['Data & credits › Close', true, async () => (await tap(row('Data & credits'), 'Settings › Data & credits')) && (await wait(800), tap(page.locator('.page.credits .page__close:visible, .page.credits .page__back:visible'), 'Credits’ close'))],
++    ]
++    let exits = 0
++    for (const from of ['home', '/settings address']) {
++      const atOrigin = (s) => (from === 'home' ? s.home : s.home || isMap(s))
++      for (const [exit, stays, go] of EXITS) {
++        const step = `from the ${from}: Settings › ${exit}`
++        if (!(await openSettings(from))) continue
++        if (!(await go())) continue
++        if (stays) {
++          const s = await settle(isSettings)
++          console.log(`  ${step}: ${JSON.stringify(s)}`)
++          if (!noPlanner(step, s)) continue
++          if (!isSettings(s) || s.path !== '/settings') {
++            await shotOf(step)
++            fail(`${label}: ${step}: not back on Settings (${JSON.stringify(s)})`)
++            continue
++          }
++          if (!(await settingsBack())) continue
++        }
++        const s = await settle(atOrigin)
++        exits += 1
++        console.log(`  ${step}${stays ? ', then Back' : ''}: ${JSON.stringify(s)}`)
++        if (!noPlanner(step, s)) {
++          await shotOf(step)
++          continue
++        }
++        if (!atOrigin(s) || s.settings) {
++          await shotOf(step)
++          fail(`${label}: ${step}: not on the ${from} it was opened from (${JSON.stringify(s)})`)
++        }
++      }
++    }
++    console.log(`  Settings exits: ${exits} walked`)
++
++    /* Menu › Saved spots from the home: the drawer over the home, Done the home again. Menu › About: its Back is the home. */
++    await front()
++    if ((await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) && (await wait(500), await tap(page.locator('.mrow[data-menu="saved"]'), 'Menu › Saved spots'))) {
++      const open = await settle((s) => s.drawer)
++      if (!open.drawer) fail(`${label}: Menu › Saved spots opened no drawer (${JSON.stringify(open)})`)
++      noPlanner('Menu › Saved spots', open)
++      if (await tap(page.locator('.drawer__close:visible'), "the Saved drawer's Done")) {
++        const s = await settle((x) => x.home)
++        exits += 1
++        console.log(`  home › Menu › Saved spots › Done: ${JSON.stringify(s)}`)
++        if (noPlanner('home › Menu › Saved spots › Done', s) && !s.home) fail(`${label}: home › Menu › Saved spots › Done: not the home (${JSON.stringify(s)})`)
++      }
++    }
++    await front()
++    if ((await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) && (await wait(500), await tap(page.locator('.mrow[data-menu="about"]'), 'Menu › About'))) {
++      await wait(1000)
++      if (await tap(page.locator('.page.aboutpage .page__back:visible'), "About's Back")) {
++        const s = await settle((x) => x.home)
++        exits += 1
++        console.log(`  home › Menu › About › Back: ${JSON.stringify(s)}`)
++        if (noPlanner('home › Menu › About › Back', s) && !s.home) fail(`${label}: home › Menu › About › Back: not the home (${JSON.stringify(s)})`)
++      }
++    }
++    if (exits < EXITS.length * 2 + 2) fail(`${label}: only ${exits} of ${EXITS.length * 2 + 2} exits were walked`)
++
++    /* ---- G3: no Fish, on a phone that picked Fish. */
++    await front()
++    const pill = await ev(`document.querySelector('.home [data-persona-pill]')?.textContent?.trim() ?? null`)
++    console.log(`  the home's pill, Fish picked before: ${JSON.stringify(pill)}`)
++    await shotOf('sheet-home-fish-picked-before')
++    if (pill !== 'Pick yours') fail(`${label}: a phone that picked Fish shows the pill ${JSON.stringify(pill)}, not "Pick yours"`)
++    await noFish('the home')
++    if (await tap(page.locator('.home [data-persona-pill]'), "the home's persona pill")) {
++      await wait(800)
++      const opts = await ev(`[...document.querySelectorAll('.actpick--persona [data-persona]')].map((b) => b.getAttribute('data-persona')).join(',')`)
++      console.log(`  "What do you do outside?": ${opts}`)
++      if (opts !== 'surf,shoot,drone,weather') fail(`${label}: "What do you do outside?" offers ${JSON.stringify(opts)}, not the four without Fish`)
++      await noFish('"What do you do outside?"')
++      await shotOf('sheet-what-do-you-do')
++      await tap(page.locator('.actpick__later'), 'Not now')
++      await wait(600)
++    }
++    if (await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) {
++      await noFish('the menu')
++      if (await tap(page.locator('.mrow[data-menu="settings"]'), 'Menu › Settings')) {
++        await settle(isSettings)
++        await noFish('Settings')
++        const what = await ev(`document.querySelectorAll('.setpage section[aria-label="What I do"] .set2__row').length`)
++        if (what !== 4) fail(`${label}: Settings › What I do has ${what} rows, not the four without Fish`)
++        if (await tap(row('More'), 'Settings › More')) {
++          await noFish('Settings › More')
++          await tap(page.locator('.page.setpage .page__back:visible'), "More's Back")
++        }
++        await settingsBack()
++      }
++    }
++    for (const tile of ['weather', 'sky', 'drone', 'surf', 'tide']) {
++      await front()
++      await wait(TILE_HOLD_MS)
++      if (!(await tap(page.locator(`.home [data-tile="${tile}"]`), `the home's ${tile} tile`))) continue
++      await wait(3000)
++      await noFish(`the ${tile} page`)
++    }
++    /* The Wind tile: the Weather map, its bar and the bar's More. */
++    await front()
++    await wait(TILE_HOLD_MS)
++    if (await tap(page.locator('.home [data-tile="wind"]'), "the home's Wind tile")) {
++      await wait(3000)
++      await noFish("the Weather map's bar")
++      if (await tap(page.locator('.ltl__more'), "the bar's More")) {
++        await noFish("the Weather map bar's More")
++        await page.keyboard.press('Escape')
++        await wait(400)
++        if ((await page.locator('[data-layer-pick="off"]:visible').count()) > 0) await page.locator('[data-layer-pick="off"]:visible').first().click()
++        else if (await tap(page.locator('.ltl__more'), "the bar's More")) await tap(page.locator('[data-layer-pick="off"]'), 'Off')
++        await wait(1200)
++      }
++    }
++    /* The map's Layers, and its More. */
++    if (await tap(page.locator('button[aria-label="Features"]:visible'), 'the Layers button')) {
++      await wait(900)
++      await noFish('Layers')
++      if (await tap(page.locator('.sheet .feat3__row--more'), 'Layers › More')) {
++        await wait(700)
++        await noFish('Layers › More')
++      }
++    }
++    console.log(`  Fish: ${fishLooked} screens read`)
++    if (fishLooked < 14) fail(`${label}: only ${fishLooked} screens were read for Fish (want 14)`)
++    if (couldNot > 0) console.log(`  ${couldNot} taps could not be made`)
++    looked += 1
++    await ctx.close()
++    watchdog.note(label)
++  }
+ } finally {
+   for (const b of Object.values(browsers)) await b.close()
+ }
+diff --git a/scripts/audit-taps.mjs b/scripts/audit-taps.mjs
+index ba6f7c7..0bebe1b 100644
+--- a/scripts/audit-taps.mjs
++++ b/scripts/audit-taps.mjs
+@@ -73,7 +73,7 @@ const TASKS = [
+   },
+   {
+     name: 'the tide',
+-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), persona('fish', 'Fish'), { tap: '.home [data-tile="tide"]', what: 'the Tide tile' }],
++    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), /* Fish is off (HOME_FISH_TILE, addendum 6 G3): the tide from Just weather, the same taps. */ persona('weather', 'Just weather'), { tap: '.home [data-tile="tide"]', what: 'the Tide tile' }],
+     answer: value('tide'),
+     page: `document.querySelector('.tipage--tide .tipage__value')?.textContent ?? null`,
+     budget: [3, 4],
+diff --git a/src/App.tsx b/src/App.tsx
+index 7c135f4..74ccbe7 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -128,6 +128,7 @@ import { retrying } from './lib/retrying.ts'
+ import { planForNow } from './lib/planForNow.ts'
+ import { useNow } from './lib/useNow.ts'
+ import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
++import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
+ import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
+ import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_OLD, PLANNER_EXTRA_DOORS } from './config/flags.ts'
+ import { placeOf, shownGroups, usePlaceGroups } from './lib/placeGroups.ts'
+@@ -206,6 +207,8 @@ const PlanMode = lazyPage(() => import('./components/PlanMode.tsx').then((m) =>
+ const FieldMode = lazyPage(() => import('./components/FieldMode.tsx').then((m) => ({ default: m.FieldMode })))
+ const NowScreen = lazyPage(() => import('./components/NowScreen.tsx').then((m) => ({ default: m.NowScreen })))
+ const SetupMode = lazyPage(() => import('./components/SetupMode.tsx').then((m) => ({ default: m.SetupMode })))
++/* Batch SIMPLE-5, addendum 6, G2: Kit and Saved over whatever is on screen, not the planner's (src/lib/settingsNav.ts). */
++const KitSavedDrawer = lazyPage(() => import('./components/KitSavedDrawer.tsx').then((m) => ({ default: m.KitSavedDrawer })))
+ const PrivacyPage = lazyPage(() => import('./components/PrivacyPage.tsx').then((m) => ({ default: m.PrivacyPage })))
+ const CreditsPage = lazyPage(() => import('./components/CreditsPage.tsx').then((m) => ({ default: m.CreditsPage })))
+ const Viewfinder = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.Viewfinder })))
+@@ -1643,6 +1646,8 @@ function App() {
+       window.removeEventListener('pageshow', wake)
+     }
+   }, [briefOpen, weatherOpen, skyOpen, droneOpen, fishOpen])
++  /* Batch SIMPLE-5, addendum 6, G2: Menu › Kit or Saved, Settings › Camera + lenses or Drone: the drawer over the screen. */
++  const [gearDrawer, setGearDrawer] = useState<DrawerKind | null>(null)
+   const [drawerRequest, setDrawerRequest] = useState<{ drawer: 'kit' | 'saved'; tick: number }>({
+     drawer: 'kit',
+     tick: 0,
+@@ -1751,8 +1756,8 @@ function App() {
+         return
+       case 'kit':
+       case 'saved':
+-        openPlanner(item === 'kit' ? 'menu-kit' : 'menu-saved')
+-        setDrawerRequest((r) => ({ drawer: item, tick: r.tick + 1 }))
++        /* Batch SIMPLE-5, addendum 6, G2: a drawer over the screen (Settings, the home, the map), never the planner; Done is that screen again. */
++        setGearDrawer(menuDrawer(item))
+         return
+     }
+   }
+@@ -1761,7 +1766,8 @@ function App() {
+    * its most useful page.
+    */
+   const onMenuTarget = (target: MenuTarget) => {
+-    setPageFromHome(false)
++    /* Batch SIMPLE-5, addendum 6, G2: Settings and About opened with the home up go back to it (src/lib/settingsNav.ts). */
++    setPageFromHome(returnsHome(target, briefOpen))
+     /* Batch Pages, Section 3: the Sky page opens over whatever is there, the home included. */
+     if (target === 'sky') {
+       setSkyOpen(true)
+@@ -1780,8 +1786,8 @@ function App() {
+       setReportOpen(true)
+       return
+     }
+-    /* The menu opened over the home: what it opens is under the home, so the home steps aside. */
+-    if (target !== 'today') setBriefOpen(false)
++    /* The menu opened over the home: what it opens is under the home, so the home steps aside (not for Kit and Saved, drawn over it). */
++    if (!keepsHome(target)) setBriefOpen(false)
+     switch (target) {
+       case 'today':
+         setBriefOpen(true)
+@@ -2608,6 +2614,38 @@ function App() {
+       {/* Batch SIMPLE-4, Section 0: kept on this phone too (src/lib/errorLog.ts diedIn), so 3D and Fly stay shut until a Try again. */}
+       {died === null ? null : <ScreenFailCard title={MEMORY_TITLE} message={`${failedWords({ where: died, why: 'reloaded' })} Back on the 2D map; 3D and Fly stay shut until you try again.`} backLabel={BACK_TO_2D} onBack={() => setDied(null)} />}
+       <NewBuildNotice check={newBuild} />
++      {gearDrawer === null ? null : (
++        <Suspense fallback={null}>
++          <KitSavedDrawer
++            drawer={gearDrawer}
++            over
++            onDone={() => setGearDrawer(null)}
++            kit={{ value: kit, onChange: onKitChange, kit: kitProfile, onKitChange: setKitProfile, shelved, onShelve, note: kitNote }}
++            saved={{
++              spots,
++              onSave: saveSpot,
++              onLoad: loadSpot,
++              onDelete: (id) => setSpots(spots.filter((spot) => spot.id !== id)),
++              onImport: (incoming) => setSpots(mergeSpots(spots, incoming)),
++              suggestedName: shortVenueLabel(venueNameState, venue.latitude, venue.longitude, nearbyName),
++              canSave: centre !== null,
++              currentPlan,
++            }}
++            onOpenExposure={() => {
++              setGearDrawer(null)
++              /* Exposure takes Settings' place; its close is the map, as from the planner's drawer. */
++              setPageFromHome(false)
++              setBriefOpen(false)
++              setMode('plan')
++              setCardRequest((r) => ({ kind: 'exposure', tick: r.tick + 1 }))
++            }}
++            onOpenViewfinder={() => {
++              setGearDrawer(null)
++              setViewfinderOpen(true)
++            }}
++          />
++        </Suspense>
++      )}
+       {/* Batch Polish, Section 1: setup (and its map) mounts when the home is not over it; its state is this component's. */}
+       {mode === 'setup' && !briefOpen ? (
+         <div className="mode-setup">
+diff --git a/src/components/ActivityPicker.tsx b/src/components/ActivityPicker.tsx
+index 04e02f3..93991fa 100644
+--- a/src/components/ActivityPicker.tsx
++++ b/src/components/ActivityPicker.tsx
+@@ -1,8 +1,8 @@
+ import { useState } from 'react'
+-import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
+-import { ACTIVITY_LINES, ACTIVITY_WORDS } from '../lib/activities.ts'
++import type { Activity } from '../core/homeDay.ts'
++import { activitiesShown, ACTIVITY_LINES, ACTIVITY_WORDS } from '../lib/activities.ts'
+ import { ActivityIcon } from './ActivityIcon.tsx'
+-import { PERSONAS, PERSONA_LINES, PERSONA_WORDS, type Persona } from '../lib/persona.ts'
++import { personasShown, PERSONA_LINES, PERSONA_WORDS, type Persona } from '../lib/persona.ts'
+ 
+ /*
+  * "WHAT DO YOU DO OUTSIDE?" (Batch M, Section 2; board "HOME 8 Nov ·
+@@ -30,7 +30,7 @@ export function ActivityPicker({ variant, value, onDone, onLater }: ActivityPick
+   }
+   const list = (
+     <ul className="actpick__list" role="group" aria-label="What do you do outside?">
+-      {ACTIVITIES.map((a) => {
++      {activitiesShown().map((a) => {
+         const on = picked.includes(a)
+         return (
+           <li key={a}>
+@@ -98,7 +98,7 @@ export function PersonaPicker({ value, onPick, onLater }: { value: Persona | nul
+         <h2 className="actpick__title">What do you do outside?</h2>
+         <p className="actpick__sub">One tap. Your home leads with it. Change it anytime in Settings.</p>
+         <ul className="actpick__list" role="group" aria-label="What do you do outside?">
+-          {PERSONAS.map((p) => (
++          {personasShown().map((p) => (
+             <li key={p}>
+               <button type="button" className={`actpick__opt${value === p ? ' actpick__opt--on' : ''}`} aria-pressed={value === p} data-persona={p} onClick={() => onPick(p)}>
+                 <span className={`actpick__tile actpick__tile--${p}`}>
+diff --git a/src/components/KitSavedDrawer.tsx b/src/components/KitSavedDrawer.tsx
+new file mode 100644
+index 0000000..49c65ef
+--- /dev/null
++++ b/src/components/KitSavedDrawer.tsx
+@@ -0,0 +1,64 @@
++import type { ComponentProps } from 'react'
++import { createPortal } from 'react-dom'
++import { KitProfile } from './KitProfile.tsx'
++import { SavedLists } from './SavedLists.tsx'
++import { SpotsPanel } from './SpotsPanel.tsx'
++
++/*
++ * KIT AND SAVED, ONE DRAWER (Batch SIMPLE-5, addendum 6, G2).
++ *
++ * The drawer used to live inside the planner's Setup screen only, so Menu ›
++ * Kit, Settings › Camera + lenses and Settings › Drone opened the planner to
++ * show it, and its Done closed the drawer onto the wizard ("Drag the pin to
++ * the exact spot · Next"). Now the same drawer opens over whatever is on
++ * screen (App) as well as inside setup (its kit chips' Edit), and Done closes
++ * it onto that screen. `over`: drawn above the pages (Settings is a page).
++ */
++import type { DrawerKind } from '../lib/settingsNav.ts'
++
++export interface KitSavedDrawerProps {
++  drawer: DrawerKind
++  onDone: () => void
++  over?: boolean
++  kit: ComponentProps<typeof KitProfile>
++  saved: ComponentProps<typeof SpotsPanel>
++  onOpenExposure: () => void
++  onOpenViewfinder?: () => void
++}
++
++/* Portalled to the body: no scroller behind it to compete for a drag. */
++export function KitSavedDrawer({ drawer, onDone, over = false, kit, saved, onOpenExposure, onOpenViewfinder }: KitSavedDrawerProps) {
++  return createPortal(
++    <div className={`drawer${over ? ' drawer--over' : ''}`} data-drawer={drawer}>
++      <div className="drawer__head">
++        <span className="drawer__title">{drawer === 'kit' ? 'Kit and style' : 'Saved'}</span>
++        <button type="button" className="drawer__close" onClick={onDone}>
++          Done
++        </button>
++      </div>
++      <div className="drawer__body">
++        {drawer === 'kit' ? (
++          <>
++            <div className="drawer__pad">
++              <button type="button" className="btn btn--small" onClick={onOpenExposure}>
++                Try your settings on a photo
++              </button>
++              {onOpenViewfinder === undefined ? null : (
++                <button type="button" className="btn btn--small" onClick={onOpenViewfinder}>
++                  Viewfinder
++                </button>
++              )}
++            </div>
++            <KitProfile {...kit} />
++          </>
++        ) : (
++          <>
++            <SpotsPanel {...saved} />
++            <SavedLists />
++          </>
++        )}
++      </div>
++    </div>,
++    document.body,
++  )
++}
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index b4913f4..385ad62 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -200,6 +200,7 @@ import { TerrainLightPage } from './TerrainLightPage.tsx'
+ import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
+ import { FLAT_M } from '../core/contours.ts'
+ import { SettingsPage } from './SettingsPage.tsx'
++import { routedPageAt } from '../lib/settingsNav.ts'
+ import { PhaseRule } from './PhaseRule.tsx'
+ import { shadowKeyLine, shadowKeyNotes } from '../lib/shadowKey.ts'
+ import { useTouchDebug } from '../lib/touchDebug.ts'
+@@ -975,15 +976,41 @@ export function PlanMode({
+     if (page !== 'settings' && page !== 'about') return
+     const route = `/${page}`
+     if (window.location.pathname !== route) window.history.pushState({ page }, '', route + window.location.search + window.location.hash)
++    /*
++     * Batch SIMPLE-5, addendum 6, G2: the address says which page is up (About's
++     * Back from Settings is Settings again), and leaving both is where they were
++     * opened from: the home when the menu opened them over it (App's onPageBack).
++     */
+     const onPop = () => {
+-      if (window.location.pathname !== route) setPage(null)
++      if (window.location.pathname === route) return
++      const at = routedPageAt(window.location.pathname)
++      setPage(at)
++      if (at === null) pageBack.current?.()
+     }
+     window.addEventListener('popstate', onPop)
+     return () => window.removeEventListener('popstate', onPop)
+   }, [page])
++  const pageBack = useRef(onPageBack)
++  useEffect(() => {
++    pageBack.current = onPageBack
++  }, [onPageBack])
++  /*
++   * A routed page replaced by one without an address (Settings › Camera + lenses ›
++   * "Try your settings on a photo" opens Exposure in its place) takes its address
++   * with it: a /settings left behind was Settings again under the next Back.
++   */
++  const routedBefore = useRef<'settings' | 'about' | null>(null)
++  useEffect(() => {
++    const was = routedBefore.current
++    routedBefore.current = page === 'settings' || page === 'about' ? page : null
++    if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash)
++  }, [page])
+   const closeRoutedPage = () => {
+-    if (window.location.pathname === '/settings' || window.location.pathname === '/about') window.history.back()
+-    else setPage(null)
++    if (routedPageAt(window.location.pathname) !== null) window.history.back()
++    else {
++      setPage(null)
++      onPageBack?.()
++    }
+   }
+   /* Sky › Calendar, a page of its own (CalendarPage.tsx). ?calendar=1 opens it, for the overflow audit. */
+   const [calFilters, setCalFilters] = useState<CalCat[]>([])
+diff --git a/src/components/SettingsPage.tsx b/src/components/SettingsPage.tsx
+index 9c38cf6..6aff515 100644
+--- a/src/components/SettingsPage.tsx
++++ b/src/components/SettingsPage.tsx
+@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
+ import { NUMERALS_NOTE } from '../core/numerals.ts'
+ import type { Drone } from '../core/kit.ts'
+ import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
+-import { ACTIVITY_LINES, ACTIVITY_WORDS, useActivities } from '../lib/activities.ts'
+-import { PERSONAS, PERSONA_LINES, PERSONA_WORDS, usePersona } from '../lib/persona.ts'
++import { activitiesShown, ACTIVITY_LINES, ACTIVITY_WORDS, useActivities } from '../lib/activities.ts'
++import { personasShown, PERSONA_LINES, PERSONA_WORDS, usePersona } from '../lib/persona.ts'
+ import { ACTIVITY_MULTI } from '../config/flags.ts'
+ import { versionLine, type BuildCheck } from '../lib/build.ts'
+ import { readHome, writeHome, type Home } from '../lib/home.ts'
+@@ -152,7 +152,7 @@ function WhatIDo() {
+   }
+   return (
+     <>
+-      {ACTIVITIES.map((a) => (
++      {activitiesShown().map((a) => (
+         <Row
+           key={a}
+           label={ACTIVITY_WORDS[a]}
+@@ -179,7 +179,8 @@ function MyPersona() {
+   const [persona, setPersona] = usePersona()
+   return (
+     <>
+-      {PERSONAS.map((p) => (
++      {/* Batch SIMPLE-5, addendum 6, G3: Fish only with its flag on (src/lib/persona.ts personasShown). */}
++      {personasShown().map((p) => (
+         <Row
+           key={p}
+           label={PERSONA_WORDS[p]}
+diff --git a/src/components/SetupMode.tsx b/src/components/SetupMode.tsx
+index 7e564bf..fc5314f 100644
+--- a/src/components/SetupMode.tsx
++++ b/src/components/SetupMode.tsx
+@@ -1,7 +1,5 @@
+ import { nowWindow } from '../core/nowWindow.ts'
+-import { SavedLists } from './SavedLists.tsx'
+ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+-import { createPortal } from 'react-dom'
+ import { destinationPoint, type LatLon } from '../core/geo.ts'
+ import type { KitProfile as KitProfileType } from '../core/kit.ts'
+ import { pickableKit, type KitSelection } from '../lib/kitSelection.ts'
+@@ -10,14 +8,13 @@ import { SHOOT_KIND_LABEL, type ShootKind } from '../core/shootWindow.ts'
+ import type { Spot } from '../lib/spots.ts'
+ import type { VenueDraft, VenueErrors } from '../lib/venue.ts'
+ import { KitChips } from './KitChips.tsx'
+-import { KitProfile } from './KitProfile.tsx'
++import { KitSavedDrawer } from './KitSavedDrawer.tsx'
+ import type { MapHandle } from './MapView.tsx'
+ 
+ /* Batch Polish, Section 1, step 3: MapLibre is its own download, asked for when the map first mounts. */
+ const MapView = lazy(() => import('./MapView.tsx').then((m) => ({ default: m.MapView })))
+ import { ReachSlider } from './ReachSlider.tsx'
+ import { SearchField } from './SearchField.tsx'
+-import { SpotsPanel } from './SpotsPanel.tsx'
+ import type { ResolvedName } from '../core/venueName.ts'
+ import type { Units } from '../lib/units.ts'
+ import { VenuePlate } from './VenuePlate.tsx'
+@@ -254,43 +251,18 @@ export function SetupMode({
+     return () => root.classList.remove('is-drawer-open')
+   }, [drawer])
+ 
+-  /* Portalled to the body: no scroller behind it to compete for a drag. */
++  /* Batch SIMPLE-5, addendum 6, G2: the one Kit and Saved drawer (src/components/KitSavedDrawer.tsx), here for the kit chips' Edit. */
+   const drawerPanel =
+-    drawer === 'none'
+-      ? null
+-      : createPortal(
+-          <div className="drawer">
+-            <div className="drawer__head">
+-              <span className="drawer__title">{drawer === 'kit' ? 'Kit and style' : 'Saved'}</span>
+-              <button type="button" className="drawer__close" onClick={() => setDrawer('none')}>
+-                Done
+-              </button>
+-            </div>
+-            <div className="drawer__body">
+-              {drawer === 'kit' ? (
+-                <>
+-                  <div className="drawer__pad">
+-                    <button type="button" className="btn btn--small" onClick={onOpenExposure}>
+-                      Try your settings on a photo
+-                    </button>
+-                    {onOpenViewfinder === undefined ? null : (
+-                      <button type="button" className="btn btn--small" onClick={onOpenViewfinder}>
+-                        Viewfinder
+-                      </button>
+-                    )}
+-                  </div>
+-                  <KitProfile value={kit} onChange={onKit} kit={kitProfile} onKitChange={onKitProfile} shelved={shelved} onShelve={onShelve} note={kitNote} />
+-                </>
+-              ) : (
+-                <>
+-                  <SpotsPanel spots={spots} onSave={onSaveSpot} onLoad={onLoadSpot} onDelete={onDeleteSpot} onImport={onImportSpots} suggestedName={suggestedName} canSave={canSave} currentPlan={currentPlan} />
+-                  <SavedLists />
+-                </>
+-              )}
+-            </div>
+-          </div>,
+-          document.body,
+-        )
++    drawer === 'none' ? null : (
++      <KitSavedDrawer
++        drawer={drawer}
++        onDone={() => setDrawer('none')}
++        kit={{ value: kit, onChange: onKit, kit: kitProfile, onKitChange: onKitProfile, shelved, onShelve, note: kitNote }}
++        saved={{ spots, onSave: onSaveSpot, onLoad: onLoadSpot, onDelete: onDeleteSpot, onImport: onImportSpots, suggestedName, canSave, currentPlan }}
++        onOpenExposure={onOpenExposure}
++        onOpenViewfinder={onOpenViewfinder}
++      />
++    )
+ 
+   const next = (s: Step) => () => setStep(s)
+   const dots = (
+diff --git a/src/components/fishHidden.test.tsx b/src/components/fishHidden.test.tsx
+new file mode 100644
+index 0000000..d847ba2
+--- /dev/null
++++ b/src/components/fishHidden.test.tsx
+@@ -0,0 +1,182 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import ACTIVITY_PICKER_SRC from './ActivityPicker.tsx?raw'
++import SETTINGS_SRC from './SettingsPage.tsx?raw'
++import MENU_SRC from './Menu.tsx?raw'
++import FEATURES_SRC from './FeaturesSheet.tsx?raw'
++import TIMELINE_SRC from './LayerTimeline.tsx?raw'
++import TOPBAR_SRC from './TopBar.tsx?raw'
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++import { HOME_FISH_TILE } from '../config/flags.ts'
++import { DEFAULT_UNITS } from '../lib/units.ts'
++import type { BuildCheck } from '../lib/build.ts'
++import { activitiesShown } from '../lib/activities.ts'
++import { PERSONA_KEY, PERSONAS, personasShown, readPersona, shownPersona, writePersona } from '../lib/persona.ts'
++import { ACTIVITIES } from '../core/homeDay.ts'
++import { barSpan, KT_PER_MPS, type WindHour } from '../core/layerTimeline.ts'
++import { ActivityPicker, PersonaPicker } from './ActivityPicker.tsx'
++import { FeaturesSheet } from './FeaturesSheet.tsx'
++import { LayerMenu, LayerTimeline } from './LayerTimeline.tsx'
++import { TileHome } from './TileHome.tsx'
++
++/*
++ * FISH RENDERS NOWHERE WITH ITS FLAG OFF (Batch SIMPLE-5, addendum 6, G3).
++ *
++ * Field, 6 Dec 9:16 (first open on scoutngo.com): Fish was still in the first
++ * run's "What do you do outside?" and in Settings › What I do, two days after
++ * Section 2 turned it off. 373dff2 put the home's tile behind HOME_FISH_TILE
++ * and nothing else. Here every screen that lists what you do, and the map's
++ * layer lists, are drawn as the app draws them, and their TEXT (tags and
++ * class names stripped, so a CSS hook named fish is not a false alarm, and an
++ * aria-label is read too) must not hold the word.
++ *
++ * scripts/audit-pages.mjs walks the same screens in WebKit and looks at what
++ * is on the glass.
++ */
++vi.mock('./Page.tsx', () => ({ Page: ({ children }: { children: unknown }) => children }))
++const { SettingsPage } = await import('./SettingsPage.tsx')
++
++/** What a person can read: text nodes and the labels a screen reader says. */
++function words(html: string): string {
++  const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]).join(' ')
++  return `${html.replace(/<[^>]*>/g, ' ')} ${labels}`.replace(/&#x27;|&amp;/g, ' ')
++}
++const FISH = /\bfish\b/i
++
++const noop = () => {}
++let store: Record<string, string> = {}
++beforeEach(() => {
++  store = {}
++  vi.stubGlobal('localStorage', { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v), removeItem: (k: string) => void delete store[k] })
++})
++afterEach(() => vi.unstubAllGlobals())
++
++const settings = () =>
++  renderToStaticMarkup(
++    <SettingsPage
++      units={DEFAULT_UNITS}
++      onUnits={noop}
++      showNumbers={false}
++      onShowNumbers={noop}
++      venue={{ lat: 36.84, lon: -75.97, name: 'Virginia Beach' }}
++      place="coast"
++      drone={null}
++      showTerrain={false}
++      onShowTerrain={noop}
++      showLabels
++      onShowLabels={noop}
++      newBuild={{ status: 'unknown' } as BuildCheck}
++      onHow={noop}
++      onAbout={noop}
++      onShowHome={noop}
++      onKit={noop}
++      onExport={noop}
++      onClose={noop}
++    />,
++  )
++
++const home = () =>
++  renderToStaticMarkup(
++    <TileHome venue={{ lat: 36.84, lon: -75.97 }} placeName="Virginia Beach" timeZone="America/New_York" units={DEFAULT_UNITS} drone={null} now={new Date('2026-12-06T14:17:00Z')} persona={readPersona()} onClose={noop} onOpenMap={noop} onMenu={noop} onSwitchSpot={noop} onPersona={noop} onOpen={noop} />,
++  )
++
++const TZ = 'America/New_York'
++const NOW = new Date('2026-12-06T14:17:00Z')
++const span = barSpan(NOW, TZ)
++const hours: WindHour[] = Array.from({ length: span.hours }, () => ({ mps: 8 / KT_PER_MPS, gustMps: 13 / KT_PER_MPS, fromDeg: 200 }))
++const layers = () =>
++  [
++    renderToStaticMarkup(
++      <FeaturesSheet
++        weather="off"
++        onWeather={noop}
++        rows={[]}
++        moreRows={[]}
++        links={[]}
++        base="satellite"
++        onBase={noop}
++        baseNote={null}
++        tools={[]}
++        credit="Imagery Esri · labels OpenFreeMap"
++      />,
++    ),
++    renderToStaticMarkup(<LayerMenu layer="wind" wind={{ levelFt: 0, onLevel: noop, model: 'blend', onModel: noop }} onPick={noop} onClose={noop} />),
++    renderToStaticMarkup(<LayerMenu layer="clouds" onPick={noop} onClose={noop} />),
++    renderToStaticMarkup(
++      <LayerTimeline layer="wind" span={span} at={NOW} now={NOW} timeZone={TZ} lat={36.84} lon={-75.97} onAt={noop} onHold={noop} onPick={noop} wind={{ hours, unit: 'kt', limitMps: null, levelFt: 0, onLevel: noop, model: 'blend', onModel: noop }} />,
++    ),
++  ].join('\n')
++
++describe('Fish, off behind HOME_FISH_TILE, renders nowhere', () => {
++  it('the flag is off in this build', () => {
++    expect(HOME_FISH_TILE).toBe(false)
++  })
++
++  it('the check can see Fish: with it in a list, the word is found (not a check that cannot fail)', () => {
++    expect(FISH.test(words(renderToStaticMarkup(<span>{'Fish'}</span>)))).toBe(true)
++    expect(FISH.test(words('<button aria-label="Fish first: change"></button>'))).toBe(true)
++    expect(FISH.test(words('<span class="set2__tile--fish"></span>'))).toBe(false)
++    /* Behind the flag, not deleted: on, both lists have it again. */
++    expect(personasShown(true)).toContain('fish')
++    expect(activitiesShown(true)).toContain('fish')
++  })
++
++  it('the first run\'s "What do you do outside?": the other four, no Fish', () => {
++    const html = renderToStaticMarkup(<PersonaPicker value={null} onPick={noop} onLater={noop} />)
++    expect(html).toContain('What do you do outside?')
++    expect([...html.matchAll(/data-persona="([a-z]+)"/g)].map((m) => m[1])).toEqual(['surf', 'shoot', 'drone', 'weather'])
++    expect(words(html)).not.toMatch(FISH)
++  })
++
++  it('Batch M\'s multi-pick (behind ACTIVITY_MULTI), as a sheet and inline: no Fish or boat', () => {
++    for (const variant of ['sheet', 'inline'] as const) {
++      const html = renderToStaticMarkup(<ActivityPicker variant={variant} value={[...ACTIVITIES]} onDone={noop} onLater={noop} />)
++      expect(html.match(/actpick__opt/g)?.length).toBeGreaterThanOrEqual(4)
++      expect(words(html)).not.toMatch(FISH)
++    }
++  })
++
++  it('Settings › What I do: four rows, no Fish', () => {
++    const html = settings()
++    const what = html.slice(html.indexOf('>What I do<'), html.indexOf('>My spot<'))
++    expect(what.match(/set2__row--tap/g)?.length).toBe(4)
++    expect(words(html)).not.toMatch(FISH)
++  })
++
++  it('the map\'s layer lists: Layers, its weather row, the bar\'s More and the bar itself', () => {
++    const html = layers()
++    expect(html).toContain('Rain')
++    expect(words(html)).not.toMatch(FISH)
++  })
++
++  it('a phone that picked Fish lands on "not answered yet": the home says "Pick yours", the stored pick kept', () => {
++    writePersona('fish')
++    expect(store[PERSONA_KEY]).toBe('fish')
++    expect(readPersona()).toBeNull()
++    const html = home()
++    expect(html).toContain('data-persona="none"')
++    expect(html).toContain('Pick yours')
++    expect(words(html)).not.toMatch(FISH)
++    /* Settings for the same phone: nothing ticked, still no Fish. */
++    const set = settings()
++    expect(set).not.toContain('data-persona-on')
++    expect(words(set)).not.toMatch(FISH)
++  })
++
++  it('every other persona is shown as picked, unchanged', () => {
++    for (const p of PERSONAS) expect(shownPersona(p)).toBe(p === 'fish' ? null : p)
++    for (const p of ['surf', 'shoot', 'drone', 'weather'] as const) {
++      writePersona(p)
++      expect(readPersona()).toBe(p)
++      expect(words(home())).not.toMatch(FISH)
++    }
++  })
++
++  it('the pickers, Settings, the menu and the layer lists write no "Fish" of their own: the names come from the lists filtered above', () => {
++    const files = { ActivityPicker: ACTIVITY_PICKER_SRC, SettingsPage: SETTINGS_SRC, Menu: MENU_SRC, FeaturesSheet: FEATURES_SRC, LayerTimeline: TIMELINE_SRC, TopBar: TOPBAR_SRC }
++    for (const [f, raw] of Object.entries(files)) {
++      const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
++      expect(src.length).toBeGreaterThan(500)
++      expect(src, f).not.toMatch(/['"`>][^'"`<]*\bFish\b/)
++    }
++  })
++})
+diff --git a/src/components/settingsSheet.test.tsx b/src/components/settingsSheet.test.tsx
+index 2650694..5a77de6 100644
+--- a/src/components/settingsSheet.test.tsx
++++ b/src/components/settingsSheet.test.tsx
+@@ -44,11 +44,13 @@ describe('Settings, a page of its own (30 Oct)', () => {
+   })
+ 
+   /* Batch SIMPLE-2, Section 2: one persona; a row is a tap that makes it first (src/lib/persona.ts), not five switches. */
+-  it('what I do: the five, each a coloured tile and a tap that makes it first, no emoji', () => {
++  /* Batch SIMPLE-5, addendum 6, G3: Fish is off behind HOME_FISH_TILE, so four (tests/fishHidden.test.tsx). */
++  it('what I do: the four, each a coloured tile and a tap that makes it first, no emoji', () => {
+     const html = page()
+-    for (const a of ['surf', 'shoot', 'drone', 'fish', 'weather']) expect(html).toContain(`set2__tile--${a}`)
++    for (const a of ['surf', 'shoot', 'drone', 'weather']) expect(html).toContain(`set2__tile--${a}`)
++    expect(html).not.toContain('set2__tile--fish')
+     const what = html.slice(html.indexOf('>What I do<'), html.indexOf('>My spot<'))
+-    expect(what.match(/<button[^>]*set2__row--tap/g)?.length).toBe(5)
++    expect(what.match(/<button[^>]*set2__row--tap/g)?.length).toBe(4)
+     expect(what).not.toContain('role="switch"')
+     expect(html.match(/role="switch"/g)?.length).toBeGreaterThanOrEqual(2)
+     expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index c08a4ad..425b50a 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -160,6 +160,12 @@ export const SKY_AGREE_BADGE = false
+  * Tide · Surf (wide) (src/core/homeTiles.ts tileOrder). The tide turn and the
+  * moon are on the Tide page; the tile's code stays in the tree. On, the
+  * six-tile, persona-ordered home comes back.
++ *
++ * Addendum 6, G3 (6 Dec): this is the Fish flag for the whole app, not just
++ * the tile. Off, Fish is also out of "What do you do outside?" and Settings ›
++ * What I do (src/lib/persona.ts personasShown, src/lib/activities.ts
++ * activitiesShown), and a stored Fish persona reads as not yet answered.
++ * src/components/fishHidden.test.tsx and scripts/audit-pages.mjs hold it.
+  */
+ export const HOME_FISH_TILE = false
+ 
+diff --git a/src/lib/activities.ts b/src/lib/activities.ts
+index 29562d8..c9f2b6e 100644
+--- a/src/lib/activities.ts
++++ b/src/lib/activities.ts
+@@ -10,6 +10,12 @@
+ import { useCallback, useSyncExternalStore } from 'react'
+ import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
+ import { readPersona, subscribePersona, writePersona } from './persona.ts'
++import { HOME_FISH_TILE } from '../config/flags.ts'
++
++/** The choices the multi-pick offers: Fish only with its flag on (Batch SIMPLE-5, addendum 6, G3; src/lib/persona.ts personasShown). */
++export function activitiesShown(fishOn: boolean = HOME_FISH_TILE): readonly Activity[] {
++  return fishOn ? ACTIVITIES : ACTIVITIES.filter((a) => a !== 'fish')
++}
+ 
+ export const ACTIVITIES_KEY = 'scoutngo.activities.v1'
+ 
+diff --git a/src/lib/persona.ts b/src/lib/persona.ts
+index c66b3e0..2e40f10 100644
+--- a/src/lib/persona.ts
++++ b/src/lib/persona.ts
+@@ -17,10 +17,30 @@
+  */
+ import { useCallback, useSyncExternalStore } from 'react'
+ import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
++import { HOME_FISH_TILE } from '../config/flags.ts'
+ 
+ export type Persona = Activity
+ export const PERSONAS: readonly Persona[] = ['surf', 'shoot', 'fish', 'drone', 'weather']
+ 
++/*
++ * FISH IS OFF, EVERYWHERE (Batch SIMPLE-5, addendum 6, G3). Section 2 hid the
++ * home's Fish tile behind HOME_FISH_TILE (src/config/flags.ts) and left Fish
++ * in "What do you do outside?" and Settings › What I do. With the flag off
++ * the pickers offer the other four, and a phone that picked Fish before
++ * reads as not yet answered (null): the home's pill says "Pick yours", the
++ * tiles are the one order every persona gets, and the question comes back
++ * with the next spot picked. What is stored is left as it is, so the flag
++ * turned on brings Fish back as it was picked.
++ */
++export function personasShown(fishOn: boolean = HOME_FISH_TILE): readonly Persona[] {
++  return fishOn ? PERSONAS : PERSONAS.filter((p) => p !== 'fish')
++}
++
++/** A persona as the app may show it: one the flag hides is not answered yet. */
++export function shownPersona(p: Persona | null, fishOn: boolean = HOME_FISH_TILE): Persona | null {
++  return p !== null && personasShown(fishOn).includes(p) ? p : null
++}
++
+ export const PERSONA_KEY = 'scoutngo.persona.v1'
+ /** Batch M's list, read for the migration only. */
+ export const LEGACY_ACTIVITIES_KEY = 'scoutngo.activities.v1'
+@@ -50,11 +70,11 @@ export function personaFromLegacy(raw: string | null): Persona | null {
+ 
+ /** The persona on this phone: the stored one, else Batch M's first pick, else null (never asked). */
+ export function readPersona(): Persona | null {
+-  if (memory !== undefined) return memory
++  if (memory !== undefined) return shownPersona(memory)
+   try {
+     const own = revivePersona(localStorage.getItem(PERSONA_KEY))
+-    if (own !== null) return own
+-    return personaFromLegacy(localStorage.getItem(LEGACY_ACTIVITIES_KEY))
++    if (own !== null) return shownPersona(own)
++    return shownPersona(personaFromLegacy(localStorage.getItem(LEGACY_ACTIVITIES_KEY)))
+   } catch {
+     return null
+   }
+diff --git a/src/lib/planner.ts b/src/lib/planner.ts
+index 8182af7..4c2f1ff 100644
+--- a/src/lib/planner.ts
++++ b/src/lib/planner.ts
+@@ -28,7 +28,8 @@ import type { Mode } from './mode.ts'
+ /**
+  * Where the tap was. The first three are the batch's doors (Menu › Plan a
+  * shoot, Drone Preflight's "Plan a shoot ›", Sky Night's "Plan ›"); Kit and
+- * Saved are Menu rows whose drawers live in setup; first-pin is a pin set in
++ * Saved were Menu rows whose drawers lived in setup (shut since 6 Dec: the
++ * drawer opens over the screen, src/lib/settingsNav.ts); first-pin is a pin set in
+  * the first run's setup (App keepFirstRun), so the wizard carries on. The rest are SIMPLE-1's
+  * extra doors, shut behind PLANNER_EXTRA_DOORS.
+  */
+@@ -44,9 +45,14 @@ export type PlannerDoor =
+   | 'viewfinder-set-up'
+ 
+ /** The doors the batch keeps open: Menu and the explicit Plan buttons. */
+-export const PLANNER_DOORS: readonly PlannerDoor[] = ['menu', 'drone-preflight', 'sky-night', 'menu-kit', 'menu-saved', 'first-pin']
+-/** SIMPLE-1's other doors, shut unless the flag is on. */
+-export const EXTRA_DOORS: readonly PlannerDoor[] = ['features-tool', 'now-plan-here', 'viewfinder-set-up']
++export const PLANNER_DOORS: readonly PlannerDoor[] = ['menu', 'drone-preflight', 'sky-night', 'first-pin']
++/**
++ * SIMPLE-1's other doors, shut unless the flag is on. Menu › Kit and Saved
++ * joined them on 6 Dec (Batch SIMPLE-5, addendum 6, G2): their drawer opens
++ * over the screen now (src/lib/settingsNav.ts), and the planner they opened
++ * was what Settings › Kit › Done landed on.
++ */
++export const EXTRA_DOORS: readonly PlannerDoor[] = ['features-tool', 'now-plan-here', 'viewfinder-set-up', 'menu-kit', 'menu-saved']
+ 
+ export interface PlannerAsk {
+   readonly door: PlannerDoor
+diff --git a/src/lib/settingsNav.ts b/src/lib/settingsNav.ts
+new file mode 100644
+index 0000000..9081db3
+--- /dev/null
++++ b/src/lib/settingsNav.ts
+@@ -0,0 +1,45 @@
++/*
++ * SETTINGS GOES BACK WHERE IT CAME FROM (Batch SIMPLE-5, addendum 6, G2).
++ *
++ * Field, 6 Dec: Settings › Kit › Done landed on the planner ("Drag the pin to
++ * the exact spot · Next"). Kit and Saved were drawers of the planner's Setup
++ * screen, so Menu › Kit and Settings › Camera + lenses / Drone asked for the
++ * planner (askPlanner('menu-kit')) to show them, and Done closed the drawer
++ * onto the wizard underneath. And Settings itself, opened from the home's ☰,
++ * closed onto the map, not the home.
++ *
++ * The rules, here once and used by App and PlanMode:
++ *   - Kit and Saved are a drawer over whatever is on screen (App), never a
++ *     planner door; Done closes the drawer and nothing else.
++ *   - Settings and About remember whether the home was up when the menu
++ *     opened them, and leaving them (Back, the phone's Back) brings it back.
++ *   - The routed pages' addresses say which page is up: Back from About
++ *     opened in Settings is Settings again.
++ * The planner opens from Plan a shoot (the Day sheet's Add positions) and
++ * the Drone and Sky pages' Plan buttons only (src/lib/planner.ts).
++ */
++/** The drawers: Kit and Saved (src/components/KitSavedDrawer.tsx). */
++export type DrawerKind = 'kit' | 'saved'
++
++/** The menu's items that are a drawer over the screen, and which drawer. */
++export function menuDrawer(item: string): DrawerKind | null {
++  return item === 'kit' || item === 'saved' ? item : null
++}
++
++/** Menu targets that leave the home up under them: the home itself, and the drawers that draw over it. */
++export function keepsHome(target: string): boolean {
++  return target === 'today' || menuDrawer(target) !== null
++}
++
++/** The pages with an address of their own, which remember where they were opened from. */
++export type RoutedPage = 'settings' | 'about'
++
++/** Whether leaving this target goes back to the home: Settings or About, opened with the home up. */
++export function returnsHome(target: string, homeUp: boolean): boolean {
++  return homeUp && (target === 'settings' || target === 'about')
++}
++
++/** The routed page an address shows, or null: the page is left. */
++export function routedPageAt(pathname: string): RoutedPage | null {
++  return pathname === '/settings' ? 'settings' : pathname === '/about' ? 'about' : null
++}
+diff --git a/src/lib/systemBack.ts b/src/lib/systemBack.ts
+index 892ac58..cff5dd8 100644
+--- a/src/lib/systemBack.ts
++++ b/src/lib/systemBack.ts
+@@ -114,6 +114,8 @@ export function installSystemBack(env: BackEnv): { remove: () => void; log: Back
+  * and already answers; none is new.
+  */
+ export const BACK_CONTROLS = [
++  /* Batch SIMPLE-5, addendum 6, G2: the Kit and Saved drawer, over everything: its Done. */
++  '.drawer__close',
+   '.menu__x',
+   '.spick__x',
+   '.now__close',
+diff --git a/src/styles/app.css b/src/styles/app.css
+index fa7448d..7fcc023 100644
+--- a/src/styles/app.css
++++ b/src/styles/app.css
+@@ -680,6 +680,11 @@
+   overflow: hidden;
+ }
+ 
++/* Batch SIMPLE-5, addendum 6, G2: opened over the home or a page (Settings › Kit), not inside setup: above the pages (.page is 75) and the menu. */
++.drawer--over {
++  z-index: 80;
++}
++
+ 
+ /*
+  * A STATED height, not a measured one, because the body's height is computed
+diff --git a/tests/persona.test.ts b/tests/persona.test.ts
+index ede6e5a..74ed6ec 100644
+--- a/tests/persona.test.ts
++++ b/tests/persona.test.ts
+@@ -15,11 +15,18 @@ describe('the persona store', () => {
+     expect(readActivities()).toBeNull()
+   })
+   it('a pick is kept under scoutngo.* and read back', () => {
++    writePersona('drone')
++    expect(store[PERSONA_KEY]).toBe('drone')
++    expect(PERSONA_KEY.startsWith('scoutngo.')).toBe(true)
++    expect(readPersona()).toBe('drone')
++    expect(readActivities()).toEqual(['drone'])
++  })
++  /* Batch SIMPLE-5, addendum 6, G3: Fish is off (HOME_FISH_TILE); a phone that picked it reads as not answered, and what it stored is kept. */
++  it('a stored Fish reads as not yet answered while Fish is off, and stays stored', () => {
+     writePersona('fish')
+     expect(store[PERSONA_KEY]).toBe('fish')
+-    expect(PERSONA_KEY.startsWith('scoutngo.')).toBe(true)
+-    expect(readPersona()).toBe('fish')
+-    expect(readActivities()).toEqual(['fish'])
++    expect(readPersona()).toBeNull()
++    expect(readActivities()).toBeNull()
+   })
+   it('migrates Batch M’s list: its first pick leads, and the list is never written', () => {
+     store[LEGACY_ACTIVITIES_KEY] = JSON.stringify(['shoot', 'drone', 'surf'])
+diff --git a/tests/settingsExits.test.ts b/tests/settingsExits.test.ts
+new file mode 100644
+index 0000000..d49252d
+--- /dev/null
++++ b/tests/settingsExits.test.ts
+@@ -0,0 +1,243 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { askPlanner, doorOpen, MAP, plannerOnMap, setupFor, shownMode, type View } from '../src/lib/planner.ts'
++import { keepsHome, menuDrawer, returnsHome, routedPageAt, type DrawerKind } from '../src/lib/settingsNav.ts'
++import { BACK_CONTROLS } from '../src/lib/systemBack.ts'
++
++/*
++ * EVERY WAY OUT OF SETTINGS, NEVER THE PLANNER (Batch SIMPLE-5, addendum 6, G2).
++ *
++ * Field, 6 Dec 9:16: Settings › Kit › Done landed on the planner ("Drag the
++ * pin to the exact spot · Next"). Settings' Camera + lenses and Drone rows
++ * called onEditKit, which was onMenuPick('kit'), which was
++ * openPlanner('menu-kit'): the Kit drawer lived in the planner's Setup
++ * screen, and its Done closed the drawer onto the wizard (3a3969b, 1 Nov,
++ * wired Settings' Kit row to that door; ae3b692, 20 Nov, kept it as a door).
++ * And Settings opened from the home's ☰ closed onto the map, not the home.
++ *
++ * There is no DOM in these tests, so the walk below is App's and PlanMode's
++ * navigation, step for step, built on the functions they call
++ * (src/lib/planner.ts, src/lib/settingsNav.ts); the last block pins each step
++ * to the line in the source that does it, so the walk cannot drift from the
++ * app. scripts/audit-pages.mjs walks the same exits in WebKit.
++ */
++
++type Page = 'settings' | 'about' | null
++interface Nav {
++  view: View
++  home: boolean
++  /** PlanMode's routed page, and Settings' own sub-page. */
++  page: Page
++  sub: 'main' | 'more' | 'debug'
++  drawer: DrawerKind | null
++  /** Privacy or Credits over Settings (App, their own routes). */
++  overlay: 'privacy' | 'credits' | null
++  /** App's pageFromHome. */
++  fromHome: boolean
++  /** The history stack's addresses, the last one current. */
++  path: string[]
++}
++
++const top = (n: Nav) => n.path[n.path.length - 1]
++const plannerUp = (n: Nav) => shownMode(n.view, true) === 'setup' || plannerOnMap(n.view)
++
++/* App's onMenuTarget for the rows that matter here, then onMenuPick. */
++function menu(n: Nav, target: 'settings' | 'about' | 'kit' | 'saved'): Nav {
++  const next = { ...n, fromHome: returnsHome(target, n.home), home: keepsHome(target) ? n.home : false }
++  const drawer = menuDrawer(target)
++  if (drawer !== null) return { ...next, drawer }
++  /* setMode('plan') and the card request: PlanMode setPage(target), whose effect pushes the route. */
++  return routed({ ...next, view: MAP }, target === 'about' ? 'about' : 'settings')
++}
++/* PlanMode's routed-page effect: push the address unless it is already there. */
++function routed(n: Nav, page: 'settings' | 'about'): Nav {
++  const route = `/${page}`
++  return { ...n, page, sub: 'main', path: top(n) === route ? n.path : [...n.path, route] }
++}
++/* history.back(), and PlanMode's popstate listener for the page up. */
++function historyBack(n: Nav): Nav {
++  const path = n.path.slice(0, -1)
++  const after = { ...n, path, overlay: null }
++  if (n.overlay !== null) return after
++  if (n.page === null) return after
++  if (top(after) === `/${n.page}`) return after
++  const at = routedPageAt(top(after))
++  const left = { ...after, page: at, sub: 'main' as const }
++  /* At null: onPageBack (App), the home again when the menu opened it over the home. */
++  return at === null && left.fromHome ? { ...left, fromHome: false, home: true } : left
++}
++/* PlanMode closeRoutedPage: Settings' and About's back arrow. */
++function closeRouted(n: Nav): Nav {
++  if (routedPageAt(top(n)) !== null) return historyBack(n)
++  const left = { ...n, page: null }
++  return left.fromHome ? { ...left, fromHome: false, home: true } : left
++}
++/* Settings' Camera + lenses and Drone rows: onKit, which is App's onEditKit, onMenuPick('kit') (not the menu's onMenuTarget). */
++function kitRow(n: Nav): Nav {
++  const open = { ...n, drawer: menuDrawer('kit') }
++  expect(open.drawer).toBe('kit')
++  expect(plannerUp(open)).toBe(false)
++  return open
++}
++/* Each exit, as a person makes it. */
++const EXITS: Record<string, (n: Nav) => Nav> = {
++  "Settings' Back": closeRouted,
++  'the phone Back': historyBack,
++  'Camera + lenses › Done': (n) => ({ ...kitRow(n), drawer: null }),
++  'Drone › Done': (n) => ({ ...kitRow(n), drawer: null }),
++  /* The phone's Back on the drawer presses its Done (src/lib/systemBack.ts BACK_CONTROLS). */
++  'Camera + lenses › the phone Back': (n) => ({ ...kitRow(n), drawer: null }),
++  'More › Back': (n) => ({ ...n, sub: 'main' }),
++  'More › the phone Back': (n) => historyBack({ ...n, sub: 'more' }),
++  'Debug › Back': (n) => ({ ...n, sub: 'main' }),
++  'About › Back': (n) => closeRouted(routed(n, 'about')),
++  'About › the phone Back': (n) => historyBack(routed(n, 'about')),
++  'What leaves my phone › close': (n) => historyBack({ ...n, overlay: 'privacy', path: [...n.path, '/privacy'] }),
++  'Data & credits › close': (n) => historyBack({ ...n, overlay: 'credits', path: [...n.path, '/credits'] }),
++}
++/* Exits that leave Settings up (a sub-page or a drawer closed onto it); the rest leave Settings. */
++const STAYS = new Set(['Camera + lenses › Done', 'Drone › Done', 'Camera + lenses › the phone Back', 'More › Back', 'Debug › Back', 'About › Back', 'About › the phone Back', 'What leaves my phone › close', 'Data & credits › close'])
++
++const START = {
++  home: { view: MAP, home: true, page: null, sub: 'main', drawer: null, overlay: null, fromHome: false, path: ['/'] } satisfies Nav,
++  map: { view: MAP, home: false, page: null, sub: 'main', drawer: null, overlay: null, fromHome: false, path: ['/'] } satisfies Nav,
++}
++
++describe('every way out of Settings: where it was opened from, never the planner', () => {
++  for (const [from, start] of Object.entries(START)) {
++    for (const [exit, go] of Object.entries(EXITS)) {
++      it(`from the ${from}: ☰ › Settings › ${exit}`, () => {
++        const inSettings = menu(start, 'settings')
++        expect(inSettings.page).toBe('settings')
++        expect(inSettings.home).toBe(false)
++        const after = go(inSettings)
++        expect(plannerUp(after), 'the planner is on screen').toBe(false)
++        expect(after.drawer).toBeNull()
++        if (STAYS.has(exit)) {
++          expect(after.page).toBe('settings')
++          expect(top(after)).toBe('/settings')
++          /* And then out of Settings itself, by its Back: where it came from. */
++          const out = closeRouted(after)
++          expect(plannerUp(out)).toBe(false)
++          expect(out.page).toBeNull()
++          expect(out.home).toBe(from === 'home')
++          expect(top(out)).toBe('/')
++        } else {
++          expect(after.page).toBeNull()
++          expect(after.home).toBe(from === 'home')
++          expect(top(after)).toBe('/')
++        }
++      })
++    }
++  }
++
++  /* A page: a map card's "Add your key" opens Settings in PlanMode (setPage('settings')), not from the menu. */
++  for (const [exit, go] of Object.entries(EXITS)) {
++    it(`from a page (the call sheet's key button): Settings › ${exit}`, () => {
++      const inSettings = routed(START.map, 'settings')
++      const after = go(inSettings)
++      expect(plannerUp(after)).toBe(false)
++      expect(after.home).toBe(false)
++      expect(after.page).toBe(STAYS.has(exit) ? 'settings' : null)
++    })
++  }
++
++  it('Menu › Kit and Saved: the drawer over the home, and Done is the home again', () => {
++    for (const t of ['kit', 'saved'] as const) {
++      const open = menu(START.home, t)
++      expect(open.drawer).toBe(t)
++      expect(open.home).toBe(true)
++      const done = { ...open, drawer: null }
++      expect(done.home).toBe(true)
++      expect(plannerUp(done)).toBe(false)
++    }
++  })
++
++  it('the walk can see a planner: the old Kit door put the Setup wizard on screen (not a check that cannot fail)', () => {
++    /* Before 6 Dec: onMenuPick('kit') was openPlanner('menu-kit'), and Done closed only the drawer. */
++    const old = setupFor(askPlanner('menu-kit', true), MAP)
++    expect(plannerUp({ ...START.home, view: old })).toBe(true)
++  })
++})
++
++describe('the walk is the app: each step is the line that does it', () => {
++  const app = readFileSync('src/App.tsx', 'utf8')
++  const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
++  const settings = readFileSync('src/components/SettingsPage.tsx', 'utf8')
++  const caseOf = (src: string, from: string, to: string) => {
++    const at = src.indexOf(from)
++    expect(at, from).toBeGreaterThan(-1)
++    return src.slice(at, src.indexOf(to, at))
++  }
++
++  it('Menu › Kit and Saved are the drawer, not a planner door; their doors are shut', () => {
++    const kit = caseOf(app, "      case 'kit':\n      case 'saved':", '    }\n  }')
++    expect(kit).toContain('setGearDrawer(menuDrawer(item))')
++    expect(kit).not.toContain('openPlanner')
++    expect(app).not.toMatch(/openPlanner\('menu-(kit|saved)'\)/)
++    expect(doorOpen('menu-kit')).toBe(false)
++    expect(doorOpen('menu-saved')).toBe(false)
++  })
++
++  it("the drawer's Done closes the drawer and nothing else", () => {
++    const drawer = caseOf(app, '<KitSavedDrawer', '/>')
++    expect(drawer).toContain('onDone={() => setGearDrawer(null)}')
++    expect(BACK_CONTROLS[0]).toBe('.drawer__close')
++  })
++
++  it('the menu keeps the home under the drawers and remembers it for Settings and About', () => {
++    const target = caseOf(app, 'const onMenuTarget = (target: MenuTarget) => {', '  /* Batch QA, Section 1')
++    expect(target).toContain('setPageFromHome(returnsHome(target, briefOpen))')
++    expect(target).toContain('if (!keepsHome(target)) setBriefOpen(false)')
++    const back = caseOf(app, 'onPageBack={() => {', '}}')
++    expect(back).toContain('if (!pageFromHome) return')
++    expect(back).toContain('setBriefOpen(true)')
++  })
++
++  it("Settings' Kit and Drone rows are the menu's Kit; its Back and About's are closeRoutedPage", () => {
++    expect(app).toContain("onEditKit={() => onMenuPick('kit')}")
++    const page = caseOf(plan, '<SettingsPage', '/>')
++    expect(page).toContain('onKit={onEditKit}')
++    expect(page).toContain('onClose={closeRoutedPage}')
++    expect(page).toContain("onAbout={() => setPage('about')}")
++    expect(plan).toContain('<Page title="About" className="aboutpage" back onClose={closeRoutedPage}>')
++    expect(settings).toMatch(/<Row label="Camera \+ lenses"[^\n]*onClick=\{props\.onKit\}/)
++    expect(settings).toMatch(/<Row label="Drone"[^\n]*onClick=\{props\.onKit\}/)
++    expect(settings).toContain('<MorePage {...props} onBack={() => setMore(false)} />')
++    expect(settings).toContain('<DebugPage {...props} onBack={() => setDebug(false)} />')
++  })
++
++  it('the routed pages close by their address, and leaving both is onPageBack', () => {
++    const effect = caseOf(plan, 'const onPop = () => {', "window.addEventListener('popstate', onPop)")
++    expect(effect).toContain('const at = routedPageAt(window.location.pathname)')
++    expect(effect).toContain('setPage(at)')
++    expect(effect).toContain('if (at === null) pageBack.current?.()')
++    const close = caseOf(plan, 'const closeRoutedPage = () => {', '\n  }\n')
++    expect(close).toContain('if (routedPageAt(window.location.pathname) !== null) window.history.back()')
++    expect(close).toContain('onPageBack?.()')
++  })
++
++  /* Found by scripts/audit-overflow.mjs, 6 Dec: Settings › Camera + lenses › "Try your settings on a photo" left /settings behind Exposure. */
++  it('a routed page replaced by a page with no address takes its address with it; the drawer\'s Exposure is not from the home', () => {
++    expect(plan).toContain("if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash)")
++    const exposure = caseOf(app, 'onOpenExposure={() => {\n              setGearDrawer(null)', '}}')
++    expect(exposure).toContain('setPageFromHome(false)')
++    expect(exposure).toContain("kind: 'exposure'")
++  })
++
++  it('the pure rules', () => {
++    expect(menuDrawer('kit')).toBe('kit')
++    expect(menuDrawer('saved')).toBe('saved')
++    expect(menuDrawer('settings')).toBeNull()
++    expect(keepsHome('today') && keepsHome('kit') && keepsHome('saved')).toBe(true)
++    expect(keepsHome('settings')).toBe(false)
++    expect(returnsHome('settings', true)).toBe(true)
++    expect(returnsHome('about', true)).toBe(true)
++    expect(returnsHome('settings', false)).toBe(false)
++    expect(returnsHome('surf', true)).toBe(false)
++    expect(routedPageAt('/settings')).toBe('settings')
++    expect(routedPageAt('/about')).toBe('about')
++    expect(routedPageAt('/')).toBeNull()
++    expect(routedPageAt('/privacy')).toBeNull()
++  })
++})
