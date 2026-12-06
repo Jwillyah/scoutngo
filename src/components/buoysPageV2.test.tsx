@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { beachFactorAt } from '../core/beachFactor.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
-import { nearestBuoys, type BuoyReading } from '../lib/buoy.ts'
+import { nearestBuoys, type OkBuoyReading } from '../lib/buoy.ts'
 import { travelWords } from '../lib/buoyPageWords.ts'
 import type { Hourly } from '../lib/tideSheetData.ts'
 import { DEFAULT_UNITS } from '../lib/units.ts'
@@ -16,6 +16,8 @@ import { BuoysBody, BuoysHow } from './BuoysPageV2.tsx'
  */
 const PIER = { lat: 36.8436, lon: -75.9713 }
 const TZ = 'America/New_York'
+/* The page's clock: 34 min after 44099's newest line. */
+const NOW = new Date('2026-11-02T17:30:00Z')
 const UNITS = { ...DEFAULT_UNITS, clock: 12 as const }
 
 /* The newest line of each file in tests/data/ndbc-2026-11-02/<id>.txt: time, WVHT, DPD, MWD. */
@@ -25,9 +27,9 @@ const LATEST: Record<string, { at: string; waveM: number; periodS: number; fromD
   '44056': { at: '2026-11-02T16:00:00Z', waveM: 0.9, periodS: 9, fromDeg: 90 },
 }
 
-const readings: BuoyReading[] = nearestBuoys(PIER, 3, 100).map((buoy) => {
+const readings: OkBuoyReading[] = nearestBuoys(PIER, 3, 100).map((buoy) => {
   const r = LATEST[buoy.id]
-  return { status: 'ok', buoy, at: new Date(r.at), waveM: r.waveM, periodS: r.periodS, fromDeg: r.fromDeg, split: null }
+  return { status: 'ok' as const, buoy, at: new Date(r.at), waveM: r.waveM, periodS: r.periodS, fromDeg: r.fromDeg, split: null }
 })
 
 const marine = (waveM: number): Hourly => {
@@ -37,7 +39,7 @@ const marine = (waveM: number): Hourly => {
 }
 
 const html = (props: Partial<Parameters<typeof BuoysBody>[0]> = {}) =>
-  renderToStaticMarkup(<BuoysBody venue={PIER} placeName="Sandbridge" timeZone={TZ} units={UNITS} buoys={readings} marine={marine(0.7)} marineFailed={false} {...props} />)
+  renderToStaticMarkup(<BuoysBody venue={PIER} placeName="Sandbridge" timeZone={TZ} units={UNITS} board={{ kind: 'data', readings }} now={NOW} marine={marine(0.7)} marineFailed={false} {...props} />)
 const render = (props: Partial<Parameters<typeof BuoysBody>[0]> = {}) => html(props).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 const NEVER = /\b(safe|clear|all clear|no hazard)/i
@@ -49,7 +51,7 @@ describe('the Buoys page v2', () => {
 
   it('the list: each buoy and its time; a travel time only for Cape Henry (Duck’s waves head west, past the pier)', () => {
     const text = render()
-    expect(text).toContain('Cape Henry 44099 2.3 ft · 8 s · from ESE · 11:56 AM')
+    expect(text).toContain('Cape Henry 44099 2.3 ft · 8 s · from ESE water — · 11:56 AM, 34 min ago')
     expect(text).toContain('44100')
     expect(text).toContain('44056')
     expect(text.match(/to reach you/g)?.length).toBe(1)
@@ -83,7 +85,7 @@ describe('the Buoys page v2', () => {
   })
 
   it('one buoy→beach number: the faces line is buoyFaceFt at the beach facing, the Surf page’s own function', () => {
-    const b = readings[0] as Extract<BuoyReading, { status: 'ok' }>
+    const b = readings[0]
     const ft = buoyFaceFt({ waveM: b.waveM, periodS: b.periodS, fromDeg: b.fromDeg }, 80, beachFactorAt(PIER))
     expect(ft).not.toBeNull()
     expect(render({ facing: 80 })).toContain(`${b.buoy.id} as faces at this beach ≈ ${(ft as number).toFixed(1)} ft`)
@@ -93,10 +95,32 @@ describe('the Buoys page v2', () => {
   })
 
   it('no buoy: a dash and the reason, no number', () => {
-    const text = render({ buoys: [{ status: 'none', reason: 'No NDBC buoy within 150 km on this water.' }] })
+    const text = render({ board: { kind: 'none', reason: 'No NDBC buoy within 150 km on this water.' } })
     expect(text).toContain('—')
     expect(text).toContain('No NDBC buoy within 150 km')
     expect(text).not.toMatch(/\d ft/)
+  })
+
+  it('SIMPLE-5 F2: one state at a time; loading, "Buoys didn’t answer · Retry", never with another', () => {
+    const loading = render({ board: { kind: 'loading' } })
+    expect(loading).toContain('Asking the nearest buoys…')
+    expect(loading).not.toMatch(/No buoy|didn’t answer|—/)
+    const h = html({ board: { kind: 'timeout' }, onRetry: () => {} })
+    expect(h).toContain('data-buoy-state="timeout"')
+    expect(h).toContain('data-buoy-retry')
+    const timeout = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(timeout).toContain('Buoys didn’t answer · Retry')
+    expect(timeout).not.toContain('Asking')
+    expect(render({ board: { kind: 'none', reason: 'Buoy 44099 reports no waves lately.' } })).not.toContain('Asking')
+    expect(html().match(/data-buoy-state=/g)?.length).toBe(1)
+  })
+
+  it('SIMPLE-5 F2: every value named; what the buoy did not send is a dash, never a zero; the water with its own age', () => {
+    const r0 = { ...readings[0], periodS: null, fromDeg: null, water: { at: new Date('2026-11-02T14:56:00Z'), c: 14.1 } }
+    const text = render({ board: { kind: 'data', readings: [r0, ...readings.slice(1)] } })
+    expect(text).toContain('2.3 ft · period — · from —')
+    expect(text).toContain('water 57°F (3 h ago) · 11:56 AM, 34 min ago')
+    expect(text).not.toMatch(/\b0 s\b|from N\b/)
   })
 
   it('metres when asked', () => {

@@ -16,10 +16,11 @@ import { KT_PER_MPS } from '../core/windViewport.ts'
 import { seaNow, sideWord, surfNowFrom } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
 import type { TideInfo } from '../lib/useTide.ts'
-import { useBuoyPage } from '../lib/useBuoyPage.ts'
+import { useBuoyPage, type BuoyPageData } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
+import { boardReadings, boardWords } from '../lib/buoyPageWords.ts'
 import { CamBig, CamList } from './SurfCams.tsx'
 import { WeekBars } from './SurfWeekBars.tsx'
 import { TapInPage, type TapInRow } from './TapInPage.tsx'
@@ -123,11 +124,10 @@ export function SurfBars({ bars, from, to, now, timeZone, runs: lit = null }: { 
   )
 }
 
-function BuoysTab({ venue, placeName, timeZone, units }: { venue: LatLon; placeName: string; timeZone: string; units: Units }) {
-  const data = useBuoyPage(venue)
+function BuoysTab({ venue, placeName, timeZone, units, data }: { venue: LatLon; placeName: string; timeZone: string; units: Units; data: BuoyPageData }) {
   return (
     <section className="tipage__card tipage__chart" data-surf-buoys>
-      <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} buoys={data.buoys} marine={data.marine} marineFailed={data.marineFailed} facing={data.facing} />
+      <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={data.board} onRetry={data.retry} marine={data.marine} marineFailed={data.marineFailed} facing={data.facing} />
     </section>
   )
 }
@@ -138,6 +138,7 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   const read = useMemo(() => surfNowFrom(sea, stats, now, timeZone, station), [sea, stats, now, timeZone, station])
   const water = useWaterTemp(spot)
   const cams = useSurfCams(venue, tab === 'cams')
+  const buoyPage = useBuoyPage(venue, tab === 'buoys')
   const head = read.now
   const call = read.week[0]?.call ?? null
   const hero = surfHero(call, head, head === null ? null : sideWord(head), windFromNow(sea, now, station), units)
@@ -195,11 +196,12 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
         sub: cams.list === null ? 'Looking for cams near you…' : shown === null ? 'No surf cam within 30 mi' : camLine(shown.cam, miles),
       }
     if (tab === 'buoys') {
-      const b = sea.buoy?.status === 'ok' ? sea.buoy : null
+      /* SIMPLE-5 F2: the heading reads the body's own board, so the two can never say different things. */
+      const b = boardReadings(buoyPage.board)[0] ?? null
       return {
         eyebrow: 'BUOYS · NDBC',
         value: b === null ? '—' : `${metresToFeet(b.waveM).toFixed(1)} ft`,
-        sub: b === null ? (sea.buoy === null ? 'Asking the nearest buoy…' : 'No buoy reading') : `${b.buoy.id}${b.periodS === null ? '' : ` · ${Math.round(b.periodS)} s`} · ${formatShortClock(b.at, timeZone)}`,
+        sub: b === null ? (boardWords(buoyPage.board) ?? '') : `${b.buoy.id}${b.periodS === null ? '' : ` · ${Math.round(b.periodS)} s`} · ${formatShortClock(b.at, timeZone)}`,
       }
     }
     return noForecast ? { eyebrow: 'NOW', value: '—', sub: why } : { eyebrow: hero.eyebrow, value: hero.value, sub: hero.sub, ...(hero.shared === null ? {} : { shared: { key: 'surf', value: hero.shared } }) }
@@ -251,7 +253,7 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
             )}
           </>
         ) : t === 'buoys' ? (
-          <BuoysTab venue={venue} placeName={placeName} timeZone={timeZone} units={units} />
+          <BuoysTab venue={venue} placeName={placeName} timeZone={timeZone} units={units} data={buoyPage} />
         ) : null
       }
     </TapInPage>

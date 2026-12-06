@@ -14,6 +14,13 @@
  * ===========================================================================
  */
 const REALTIME = 'https://www.ndbc.noaa.gov/data/realtime2'
+/*
+ * SIMPLE-5 addendum 5, F2: the NDBC fetch had no time limit (a stall held the
+ * function past the phone's 8 s) and identified as "node". Now NDBC_TIMEOUT_MS,
+ * under the phone's own limit, and the project's identification, nothing else.
+ */
+export const NDBC_TIMEOUT_MS = 6_000
+const NDBC_INIT = (): RequestInit => ({ headers: { 'user-agent': 'ScoutNGo (+https://github.com/Jwillyah/scoutngo)' }, signal: AbortSignal.timeout(NDBC_TIMEOUT_MS) })
 
 const value = (s: string | undefined): number | null => {
   if (s === undefined || s === 'MM') return null
@@ -135,7 +142,7 @@ export async function POST(request: Request): Promise<Response> {
   const station = typeof body.station === 'string' ? body.station.toUpperCase() : ''
   if (!/^[A-Z0-9]{5}$/.test(station)) return Response.json({ status: 'error', message: 'Expected a five-character NDBC station.' }, { status: 400 })
   try {
-    const [response, specResponse] = await Promise.all([fetch(`${REALTIME}/${station}.txt`), fetch(`${REALTIME}/${station}.spec`).catch(() => null)])
+    const [response, specResponse] = await Promise.all([fetch(`${REALTIME}/${station}.txt`, NDBC_INIT()), fetch(`${REALTIME}/${station}.spec`, NDBC_INIT()).catch(() => null)])
     if (!response.ok) return Response.json({ status: 'unavailable', message: `NDBC answered HTTP ${response.status}.` })
     const text = await response.text()
     const latest = parseRealtime(text)

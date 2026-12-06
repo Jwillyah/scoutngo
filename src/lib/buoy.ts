@@ -7,7 +7,8 @@
  * venue never leaves the phone for this.
  */
 import { NDBC_BUOYS } from '../data/ndbc.ts'
-import { bearingBetween, distanceMeters, type LatLon } from '../core/geo.ts'
+import { nearestSites, type BuoyAnswer, type BuoySite } from '../core/buoyBoard.ts'
+import type { LatLon } from '../core/geo.ts'
 import { reportNetwork } from './netState.ts'
 
 export const BUOY_ENDPOINT = '/api/buoy'
@@ -24,25 +25,11 @@ export const BUOY_WITHIN_KM = 150
 export const SAME_WATER_DEG = 90
 export const BUOYS_SHOWN = 3
 
-export interface BuoyPick {
-  id: string
-  name: string
-  at: LatLon
-  km: number
-}
+export type BuoyPick = BuoySite
 
-const apart = (a: number, b: number) => {
-  const d = Math.abs((((a - b) % 360) + 360) % 360)
-  return Math.min(d, 360 - d)
-}
-
-/** The nearest buoys facing the same water; with no facing known, the nearest. */
+/** The nearest buoys facing the same water; with no facing known, the nearest (the arithmetic: src/core/buoyBoard.ts). */
 export function nearestBuoys(venue: LatLon, count = BUOYS_SHOWN, facingDeg: number | null = null): BuoyPick[] {
-  return NDBC_BUOYS.map(([id, lat, lon, name]) => ({ id, name, at: { lat, lon }, km: distanceMeters(venue, { lat, lon }) / 1000 }))
-    .filter((b) => b.km <= BUOY_WITHIN_KM)
-    .filter((b) => facingDeg === null || apart(bearingBetween(venue, b.at), facingDeg) <= SAME_WATER_DEG)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, count)
+  return nearestSites(NDBC_BUOYS, venue, count, facingDeg, BUOY_WITHIN_KM, SAME_WATER_DEG)
 }
 
 /** The swell and the wind waves apart, from the buoy's .spec file (api/buoy.ts). Null fields were missing there. */
@@ -56,7 +43,17 @@ export interface BuoySplit {
 }
 
 export type BuoyReading =
-  | { status: 'ok'; buoy: BuoyPick; at: Date; waveM: number; periodS: number | null; fromDeg: number | null; split: BuoySplit | null }
+  | {
+      status: 'ok'
+      buoy: BuoyPick
+      at: Date
+      waveM: number
+      periodS: number | null
+      fromDeg: number | null
+      split: BuoySplit | null
+      /** The water's temperature from the same file, with its own time (SIMPLE-5 F2); null where the buoy has no sensor or it read MM. */
+      water?: { at: Date; c: number } | null
+    }
   | { status: 'none'; reason: string }
 
 interface BuoyBody {
@@ -66,6 +63,7 @@ interface BuoyBody {
   periodS?: number | null
   fromDeg?: number | null
   spec?: (BuoySplit & { at?: string }) | null
+  water?: { at?: string; c?: number } | null
 }
 
 /*
@@ -77,33 +75,64 @@ interface BuoyBody {
 export const BUOY_TIMEOUT_MS = 8000
 export const BUOY_RETRY_MS = [2000, 6000] as const
 
-/** POST to /api/buoy with a time limit, again on no answer (an HTTP answer is not retried). */
-export async function postBuoy(station: string, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), fetchImpl: typeof fetch = fetch): Promise<Response> {
+/** POST to /api/buoy with a time limit, again on no answer (an HTTP answer is not retried). `tries` 1 asks once. */
+export async function postBuoy(
+  station: string,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  fetchImpl: typeof fetch = fetch,
+  tries: number = BUOY_RETRY_MS.length + 1,
+): Promise<Response> {
   for (let i = 0; ; i += 1) {
     try {
       return await fetchImpl(BUOY_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ station }), signal: AbortSignal.timeout(BUOY_TIMEOUT_MS) })
     } catch (error) {
       const after = BUOY_RETRY_MS[i]
-      if (after === undefined) throw error
+      if (after === undefined || i + 1 >= tries) throw error
       await wait(after)
     }
   }
+}
+
+export type OkBuoyReading = Extract<BuoyReading, { status: 'ok' }>
+
+/** /api/buoy's JSON as a reading, or why there is none. The water and the swell split only where the buoy sent them. */
+export function readBuoyBody(buoy: BuoyPick, body: BuoyBody): BuoyReading {
+  if (body.status === 'ok' && typeof body.waveM === 'number' && typeof body.at === 'string') {
+    const sp = body.spec ?? null
+    const split =
+      sp === null || (sp.swellM == null && sp.windWaveM == null)
+        ? null
+        : { swellM: sp.swellM ?? null, swellS: sp.swellS ?? null, swellFrom: sp.swellFrom ?? null, windWaveM: sp.windWaveM ?? null, windWaveS: sp.windWaveS ?? null, windWaveFrom: sp.windWaveFrom ?? null }
+    const w = body.water ?? null
+    const water = w !== null && typeof w.c === 'number' && Number.isFinite(w.c) && typeof w.at === 'string' ? { at: new Date(w.at), c: w.c } : null
+    return { status: 'ok', buoy, at: new Date(body.at), waveM: body.waveM, periodS: body.periodS ?? null, fromDeg: body.fromDeg ?? null, split, water }
+  }
+  return { status: 'none', reason: `Buoy ${buoy.id} reports no waves lately.` }
 }
 
 async function askBuoy(buoy: BuoyPick): Promise<BuoyReading | 'unreachable'> {
   try {
     const response = await postBuoy(buoy.id)
     reportNetwork(true)
-    const body = (await response.json()) as BuoyBody
-    if (body.status === 'ok' && typeof body.waveM === 'number' && typeof body.at === 'string') {
-      const sp = body.spec ?? null
-      const split =
-        sp === null || (sp.swellM == null && sp.windWaveM == null)
-          ? null
-          : { swellM: sp.swellM ?? null, swellS: sp.swellS ?? null, swellFrom: sp.swellFrom ?? null, windWaveM: sp.windWaveM ?? null, windWaveS: sp.windWaveS ?? null, windWaveFrom: sp.windWaveFrom ?? null }
-      return { status: 'ok', buoy, at: new Date(body.at), waveM: body.waveM, periodS: body.periodS ?? null, fromDeg: body.fromDeg ?? null, split }
-    }
-    return { status: 'none', reason: `Buoy ${buoy.id} reports no waves lately.` }
+    return readBuoyBody(buoy, (await response.json()) as BuoyBody)
+  } catch {
+    reportNetwork(false)
+    return 'unreachable'
+  }
+}
+
+/*
+ * THE BUOYS PANEL'S ASK (SIMPLE-5 addendum 5, F2): once, with BUOY_TIMEOUT_MS,
+ * no retries behind the screen's back. The panel (src/core/buoyBoard.ts)
+ * says "Buoys didn't answer · Retry" after BUOY_ANSWER_MS instead.
+ */
+export async function askBuoyOnce(buoy: BuoyPick, fetchImpl: typeof fetch = fetch): Promise<BuoyAnswer<OkBuoyReading>> {
+  try {
+    const response = await postBuoy(buoy.id, undefined, fetchImpl, 1)
+    reportNetwork(true)
+    if (!response.ok) return 'unreachable'
+    const r = readBuoyBody(buoy, (await response.json()) as BuoyBody)
+    return r.status === 'ok' ? { ok: r } : { none: r.reason }
   } catch {
     reportNetwork(false)
     return 'unreachable'

@@ -10,9 +10,9 @@ import { feetToMeters } from '../core/reachScale.ts'
 import { AIMED_TOLERANCE_DEG, FORECAST_TOLERANCE_FRACTION, FORECAST_TOLERANCE_M, G, versusForecast } from '../core/swellTravel.ts'
 import { fitView, inView, viewTiles } from '../core/tileView.ts'
 import { formatClock } from '../core/timezone.ts'
-import type { BuoyReading } from '../lib/buoy.ts'
+import type { BuoyBoard } from '../core/buoyBoard.ts'
 import { BUOY_WITHIN_KM, BUOYS_SHOWN, SAME_WATER_DEG } from '../lib/buoy.ts'
-import { buoyRows, headlineRow, shortBuoyName, travelWords, waveHeight, type BuoyRow, type OkBuoy } from '../lib/buoyPageWords.ts'
+import { boardReadings, boardWords, buoyRows, headlineRow, readingLine, readingWhen, shortBuoyName, travelWords, waveHeight, type BuoyRow, type OkBuoy } from '../lib/buoyPageWords.ts'
 import { buoySplit } from '../lib/buoyWords.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { IMAGERY_TEMPLATE } from '../lib/offlineSources.ts'
@@ -36,7 +36,10 @@ import { DCard, DetailShell } from './DetailShell.tsx'
  *              travel time to the spot, only when its waves are headed for the
  *              spot (src/core/swellTravel.ts)
  *
- * Only what the buoys sent: a missing period or direction is left out, never filled.
+ * Only what the buoys sent: a missing period, direction or water temperature
+ * is a dash, never filled or zero (SIMPLE-5 F2). The panel has one state at a
+ * time (src/core/buoyBoard.ts): asking, the readings, why none, or "Buoys
+ * didn’t answer · Retry" after 8 s.
  */
 
 export interface BuoysPageV2Props {
@@ -54,8 +57,8 @@ export interface BuoysPageV2Props {
 export function BuoysPageV2({ venue, placeName, timeZone, units, ground, onBack, onSwitch, onMap }: BuoysPageV2Props) {
   const data = useBuoyPage(venue)
   return (
-    <DetailShell id="buoys" ground={ground} onBack={onBack} onSwitch={onSwitch} onMap={onMap} how={<BuoysHow venue={venue} buoys={data.buoys} units={units} />}>
-      <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} buoys={data.buoys} marine={data.marine} marineFailed={data.marineFailed} facing={data.facing} />
+    <DetailShell id="buoys" ground={ground} onBack={onBack} onSwitch={onSwitch} onMap={onMap} how={<BuoysHow venue={venue} buoys={boardReadings(data.board)} units={units} />}>
+      <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={data.board} onRetry={data.retry} marine={data.marine} marineFailed={data.marineFailed} facing={data.facing} />
     </DetailShell>
   )
 }
@@ -67,32 +70,36 @@ interface BodyProps {
   placeName: string
   timeZone: string
   units: Units
-  buoys: BuoyReading[] | null
+  /** The panel's one state (src/core/buoyBoard.ts, src/lib/useBuoyPage.ts). */
+  board: BuoyBoard<OkBuoy>
+  onRetry?: () => void
   marine: Hourly | 'inland' | null
   marineFailed: boolean
   /** The beach's facing (src/lib/useBuoyPage.ts); null while asking or not known. */
   facing?: number | null
+  now?: Date
 }
 
-export function BuoysBody({ venue, placeName, timeZone, units, buoys, marine, marineFailed, facing = null }: BodyProps) {
-  const rows = buoyRows(buoys, venue)
+export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, marine, marineFailed, facing = null, now = new Date() }: BodyProps) {
+  const rows = buoyRows(boardReadings(board), venue)
   const near = <p className="dhead__line dbuoy__near">{placeName === '' ? 'Near the spot' : `Near ${placeName}`}</p>
-  if (buoys === null) {
-    return (
-      <div className="dbuoy__head">
-        {near}
-        <p className="dhead__line">Asking the nearest buoys…</p>
-      </div>
-    )
-  }
   const top = headlineRow(rows)
-  if (top === null) {
-    const first = buoys[0]
+  if (board.kind !== 'data' || top === null) {
     return (
-      <div className="dbuoy__head">
+      <div className="dbuoy__head" data-buoy-state={board.kind}>
         {near}
-        <p className="dhead__big">—</p>
-        <p className="dhead__line">{first?.status === 'none' ? first.reason : 'No buoy reading.'}</p>
+        {board.kind === 'loading' ? null : <p className="dhead__big">—</p>}
+        <p className="dhead__line">
+          {boardWords(board)}
+          {board.kind === 'timeout' && onRetry !== undefined ? (
+            <>
+              {' · '}
+              <button type="button" className="btn btn--small" data-buoy-retry onClick={onRetry}>
+                Retry
+              </button>
+            </>
+          ) : null}
+        </p>
       </div>
     )
   }
@@ -102,7 +109,7 @@ export function BuoysBody({ venue, placeName, timeZone, units, buoys, marine, ma
   const faceHere = out ? buoyFaceFt(top.b, facing, factorHere(venue)) : null
   return (
     <>
-      <div className="dbuoy__head">
+      <div className="dbuoy__head" data-buoy-state="data">
         {near}
         {out ? (
           <>
@@ -130,8 +137,11 @@ export function BuoysBody({ venue, placeName, timeZone, units, buoys, marine, ma
                 <span className="dbuoy__name">
                   <b>{shortBuoyName(b)}</b> <span className="dbuoy__dim">{b.buoy.id}</span>
                 </span>
-                <span className="dbuoy__read">
-                  {[waveHeight(b.waveM, units), b.periodS === null ? null : `${Math.round(b.periodS)} s`, b.fromDeg === null ? null : `from ${compass(b.fromDeg)}`, formatClock(b.at, timeZone, units.clock)].filter((x) => x !== null).join(' · ')}
+                <span className="dbuoy__read" data-buoy-read>
+                  {readingLine(b, units)}
+                </span>
+                <span className="dbuoy__parts" data-buoy-when>
+                  {readingWhen(b, units, timeZone, now)}
                 </span>
                 {/* Batch MAP2, Section 1: the parts its .spec file reports (swell, wind waves), never invented. */}
                 {buoyParts(b.split).length === 0 ? null : (
@@ -274,7 +284,7 @@ function BuoyMap({ venue, rows, units }: { venue: LatLon; rows: BuoyRow[]; units
 
 /* ------------------------------------------------------------------ how */
 
-export function BuoysHow({ venue, buoys, units }: { venue: LatLon; buoys: BuoyReading[] | null; units: Units }) {
+export function BuoysHow({ venue, buoys, units }: { venue: LatLon; buoys: OkBuoy[] | null; units: Units }) {
   const rows = buoyRows(buoys, venue)
   return (
     <>

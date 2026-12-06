@@ -158,6 +158,23 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
       await wait(2500)
       const bu = await ev(`({ body: !!document.querySelector('.tipage--surf [data-surf-buoys] .dbuoy__head'), eyebrow: document.querySelector('.tipage--surf .tipage__eyebrow')?.textContent })`)
       if (!bu.body || !/^BUOYS/.test(bu.eyebrow ?? '')) fail(`Buoys tab: ${JSON.stringify(bu)}`)
+      /*
+       * SIMPLE-5 F2 (6 Dec: "No buoy reading" over "Asking the nearest buoys…"). This audit answers /api/buoy
+       * with a 503 (audit-tapin.mjs), so the panel must say exactly one thing within 8 s: "Buoys didn't answer"
+       * and a Retry, the heading the same words, never "Asking" or "No buoy reading" beside it.
+       * The readings themselves: tests/buoyBoard.test.ts and src/components/buoysPageV2.test.tsx.
+       */
+      const buoyState = () => ev(`({ states: [...document.querySelectorAll('.tipage--surf [data-buoy-state]')].map((e) => e.getAttribute('data-buoy-state')), page: document.querySelector('.tipage--surf')?.innerText ?? '', retry: !!document.querySelector('.tipage--surf [data-buoy-retry]') })`)
+      let bs = await buoyState()
+      for (let i = 0; i < 16 && bs.states[0] === 'loading'; i += 1) {
+        await wait(500)
+        bs = await buoyState()
+      }
+      if (bs.states.length !== 1) fail(`Buoys tab: ${bs.states.length} buoy states on screen (${bs.states.join(', ')})`)
+      else if (bs.states[0] !== 'timeout' || !bs.retry) fail(`Buoys tab: /api/buoy answers 503 here, yet the panel is "${bs.states[0]}"${bs.retry ? '' : ' with no Retry'}: ${bs.page.slice(0, 200)}`)
+      const sayings = ['Asking the nearest buoy', 'No buoy reading'].filter((w) => bs.page.includes(w))
+      if (sayings.length > 0) fail(`Buoys tab: "Buoys didn’t answer" and also "${sayings.join('", "')}"`)
+      if ((bs.page.match(/Buoys didn’t answer/g) ?? []).length !== 2) fail(`Buoys tab: the heading and the body do not both say "Buoys didn’t answer": ${bs.page.slice(0, 200)}`)
       await shot('surf-buoys')
       /* Swiping is the tab change too: back to Now, then More details. */
       await tap('.tipage--surf button[role="tab"]:has-text("Now")')
