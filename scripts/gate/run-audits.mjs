@@ -107,6 +107,8 @@ export const AUDITS = [
   /* Batch SIMPLE-5, Section 0.10: the one refresh engine in WebKit: a 2 h return fresh in 10 s, a 429, a drop mid-fetch, offline and back, slow 3G, a persisted pageshow, Sky on pull, one failure line. */
   { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/ },
   { name: 'service worker', script: 'audit-sw-update.mjs', summary: /SERVICE WORKER PROBLEMS/, alone: true, timing: true },
+  /* Batch SIMPLE-5, B2: Android Chrome (a Pixel 7): the manifest installs with no errors, each tile opens and the system Back closes it, the pull does not reload. */
+  { name: 'android', script: 'audit-android.mjs', summary: /ANDROID PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
 ]
 
 const only = process.argv.slice(2)

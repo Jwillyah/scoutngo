@@ -106,3 +106,13 @@ only when you pinch in.
 | Home › Weather tile's rain line ("map ›") | Radar, at now |
 | Home › Sky tile's "clouds map ›" (the tile itself is the Sky page) | Clouds |
 | Home › Map | the last layer used (kept on the phone), or the plain map |
+
+## The system Back on Android (Batch SIMPLE-5, B2)
+
+Pages and sheets that are state, not addresses, used to let Android's Back
+leave the app. `src/lib/systemBack.ts` now presses the on-screen Back of the
+screen on top (sheets and the Menu first, pages next, the map's "Back to the
+home" last); from the home itself Back leaves. Gate: `android`
+(scripts/audit-android.mjs), logic in tests/systemBack.test.ts. When a new page
+or sheet is added, its Back or close button must be in `BACK_CONTROLS`, or the
+system Back will skip it.

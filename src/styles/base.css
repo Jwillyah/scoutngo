@@ -16,6 +16,11 @@ body,
   height: 100%;
 }
 
+/* Batch SIMPLE-5, B2: Chrome's own pull-to-refresh and edge glow belong to the document's scroller, which here never scrolls; the home's own pull (usePull) is the only pull. `html` as well as `body`: Chrome reads the root's value. */
+html {
+  overscroll-behavior: none;
+}
+
 /* The map is full bleed. Nothing scrolls at the document level; the bottom
    sheet does its own scrolling. */
 body {

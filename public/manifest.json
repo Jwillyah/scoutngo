@@ -2,12 +2,15 @@
   "name": "ScoutNGo",
   "short_name": "ScoutNGo",
   "description": "Camera positions, lenses and lighting for a venue you have never visited.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#161a4a",
-  "theme_color": "#161a4a",
+  "lang": "en-US",
+  "categories": ["weather", "photo", "navigation"],
+  "background_color": "#1c2a5e",
+  "theme_color": "#1c2a5e",
   "icons": [
     {
       "src": "/icons/icon-192.png",
