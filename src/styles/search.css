@@ -115,3 +115,29 @@
   /* The top of the sheet's own sky, so the row reads as the sheet. */
   background: var(--sky-sheet) top / 100% 100dvh no-repeat;
 }
+
+/*
+ * SIMPLE-5 addendum 6, G4: "Where do you go?" in the home's own type: the
+ * title as the home's spot name, the section words as a tile's label, the
+ * live line in the glass ink.
+ */
+.spick__title {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.spick__label {
+  font-size: var(--text-label);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.spick__live {
+  color: var(--white);
+  font-weight: 700;
+}
+.spick__empty {
+  padding: 12px 14px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-glass);
+  background: var(--glass);
+}

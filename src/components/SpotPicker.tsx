@@ -1,19 +1,22 @@
 import '../styles/search.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { nearSpots, roundToKm } from '../core/knownSpots.ts'
+import { NEAREST_PICKS, nearSpots, roundToKm, savedByDistance } from '../core/knownSpots.ts'
 import type { LatLon } from '../core/geo.ts'
-import { askKey, geoAsk, GROUP_TITLE, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
+import { askKey, geoAsk, GROUP_TITLE, inChip, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
 import { mapsLinkWords, parseMapsLink } from '../core/mapsLink.ts'
 import type { SpotIn } from '../core/bestSky.ts'
 import { keptOsmSpots } from '../lib/bestSkyOsm.ts'
 import { locateOnce, locateWords } from '../lib/locateOnce.ts'
-import { geocodeAsk, PICKER_KNOWN as KNOWN, PICKER_SPOTS as OWN, type GeoAnswer } from '../lib/spotSearchData.ts'
+import { geocodeAsk, PICKER_SPOTS as OWN, type GeoAnswer } from '../lib/spotSearchData.ts'
 import { Chip } from './ui.tsx'
 import { distanceWords } from '../core/cloudLayerName.ts'
 import { judgeFix, locatedName } from '../core/locatedSpot.ts'
 import { bundledPlaceName } from '../core/nearestPlace.ts'
 import { bundledPlaces } from '../lib/useBundledPlaceName.ts'
 import { PINNED_PLACEHOLDER } from '../lib/search.ts'
+import { PICKER_FIRST_MIDSCREEN, PICKER_TABS, PICKER_TRY_CHIPS } from '../config/flags.ts'
+import { spotLiveLine } from '../core/spotLiveLine.ts'
+import { heldHomeLine } from '../lib/homeLine.ts'
 
 /*
  * WHERE DO YOU SHOOT? (Batch I, Section 1; board "BATCH I · first run").
@@ -33,6 +36,10 @@ const CHIPS: readonly { id: 'all' | Group; label: string }[] = [
 ]
 /* Batch SIMPLE-3, Section 3.3: in miles (the app's default), through src/core/cloudLayerName.ts; "here" within a mile. */
 const miles = (km: number | null) => (km === null ? '' : km < 1.6 ? 'here' : distanceWords(km, true))
+/* G4: the app's own spots for "nearest": the surf spots and the cams' beaches and piers, one row a place (src/lib/spotSearchData.ts). */
+const CURATED = OWN.map((s) => ({ id: s.id, name: s.name, at: s.at, facing: s.facing, state: s.state }))
+/* G4: the US coast, for towns when no location was given: every spot the app knows is on it. */
+const COAST = OWN.map((s) => s.at)
 
 interface SpotPickerProps {
   title: string
@@ -132,13 +139,18 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
     setCentre({ at, label: 'your location', name: locatedName(at, named) })
   }
 
-  const near = centre === null ? [] : nearSpots(centre.at, KNOWN)
+  /* G4: the six nearest of the app's own spots (src/core/knownSpots.ts), not the cams alone. */
+  const near = centre === null ? [] : nearSpots(centre.at, CURATED, NEAREST_PICKS)
+  const yours = savedByDistance(centre?.at ?? null, saved)
+  /* G4: one live line, only from what the home already holds for its own spot (src/core/spotLiveLine.ts); otherwise none. */
+  const held = heldHomeLine()
+  const live = (at: LatLon) => spotLiveLine(at, held, Date.now())
   const answer = searching && online !== null && online.text === key ? online.result : null
   const got = answer !== null && answer !== 'searching' && answer.status === 'ok' ? answer : null
-  const results: Result[] = searching ? rankResults(asked === null ? q : rowQuery(q, asked.place), own, got?.rows ?? [], from, got?.addresses ?? []) : []
-  const shown = results.filter((r) => chip === 'all' || r.group === chip)
+  const results: Result[] = searching ? rankResults(asked === null ? q : rowQuery(q, asked.place), own, got?.rows ?? [], from, got?.addresses ?? [], COAST) : []
+  const shown = results.filter((r) => !PICKER_TABS || inChip(r, chip))
   const groups = (['address', 'spot', 'beach', 'town', 'place', 'business'] as const).map((g) => ({ g, list: shown.filter((r) => r.group === g).slice(0, g === 'spot' ? 6 : 4) })).filter((x) => x.list.length > 0)
-  const firstRun = !searching && centre === null && saved.length === 0 && query === ''
+  const firstRun = PICKER_FIRST_MIDSCREEN && !searching && centre === null && saved.length === 0 && query === ''
   const stillLooking = searching && (answer === null || answer === 'searching')
   const lookedAndNone = searching && !stillLooking && results.length === 0 && (answer === null || answer === 'searching' || answer.status === 'ok')
   const couldNotLook = answer !== null && answer !== 'searching' && answer.status === 'failed' && results.length === 0
@@ -162,7 +174,7 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
       </button>
       {locating === null ? null : <p className="spick__note">{locating}</p>}
       {/* Batch CORE, Section 6.5: the empty first page gets a start: a word in the search, the cursor after it for the town. */}
-      {searching || centre !== null || saved.length > 0 || query !== '' ? null : (
+      {!PICKER_TRY_CHIPS || searching || centre !== null || saved.length > 0 || query !== '' ? null : (
         <div className="spick__chips spick__try" role="group" aria-label="Try">
           <span className="spick__tryword">Try</span>
           {(['Beach', 'Park', 'Lake'] as const).map((w) => (
@@ -180,7 +192,7 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
         </div>
       )}
 
-      {!searching ? null : (
+      {!PICKER_TABS || !searching ? null : (
         <div className="spick__chips" role="group" aria-label="Show">
           {CHIPS.map((c) => (
             <Chip key={c.id} on={chip === c.id} onClick={() => setChip(c.id)}>
@@ -243,17 +255,25 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
         <>
           <p className="spick__label">Spots near {centre.label}</p>
           <ul className="spick__list" aria-label="Spots">
-            {near.map((s) => (
-              <li key={s.spot.id}>
-                <button type="button" className="spick__row" onClick={() => onPick(s.spot.at, s.spot.name)}>
-                  <span className="spick__name">{s.spot.name}</span>
-                  <span className="spick__sub">
-                    {s.kind} · {miles(s.km)}
-                    {s.facingWord === null ? '' : ` · ${s.facingWord}`}
-                  </span>
-                </button>
-              </li>
-            ))}
+            {near.map((s) => {
+              const line = live(s.spot.at)
+              return (
+                <li key={s.spot.id}>
+                  <button type="button" className="spick__row" onClick={() => onPick(s.spot.at, s.spot.name)}>
+                    <span className="spick__name">{s.spot.name}</span>
+                    <span className="spick__sub">
+                      {s.kind} · {miles(s.km)}
+                      {s.facingWord === null ? '' : ` · ${s.facingWord}`}
+                    </span>
+                    {line === null ? null : (
+                      <span className="spick__sub spick__live" data-live-line="">
+                        {line}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )
+            })}
             {centre.label === 'here' ? null : (
               <li>
                 <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.name ?? centre.label)}>
@@ -266,18 +286,34 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
         </>
       )}
 
-      {saved.length === 0 ? null : (
+      {/* G4: Your spots, always there until typing: nearest first with a location, each with its distance and live line; empty, what to do. */}
+      {searching && yours.length === 0 ? null : (
         <>
           <p className="spick__label">Your spots</p>
-          <ul className="spick__list" aria-label="Your spots">
-            {saved.slice(0, 5).map((s) => (
-              <li key={s.id}>
-                <button type="button" className="spick__row" onClick={() => onPick(s.at, s.name)}>
-                  <span className="spick__name">{s.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {yours.length === 0 ? (
+            <p className="spick__note spick__empty" data-empty="your-spots">
+              {centre === null ? 'No spots kept yet. Search a beach or town above, or use your location once for the spots near you.' : 'No spots kept yet.'}
+            </p>
+          ) : (
+            <ul className="spick__list" aria-label="Your spots">
+              {yours.slice(0, 5).map(({ spot: s, km }) => {
+                const line = live(s.at)
+                return (
+                  <li key={s.id}>
+                    <button type="button" className="spick__row" onClick={() => onPick(s.at, s.name)}>
+                      <span className="spick__name">{s.name}</span>
+                      {km === null ? null : <span className="spick__sub">{miles(km)}</span>}
+                      {line === null ? null : (
+                        <span className="spick__sub spick__live" data-live-line="">
+                          {line}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </>
       )}
       <p className="spick__foot">Kept on this phone only. Forecasts are asked for the spot rounded to about 0.7 mi.</p>

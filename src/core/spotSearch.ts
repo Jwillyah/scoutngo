@@ -20,7 +20,7 @@ import { REGIONS, SURF_SPOTS, type SurfSpot } from '../data/surfSpots.ts'
 import { STARTER_SPOTS } from '../data/bestSkySpots.ts'
 import { EXTRA_SPOTS, STARTER_ALIASES } from '../data/searchSpots.ts'
 import type { SpotIn } from './bestSky.ts'
-import { findLocal, type Candidate } from './spotFind.ts'
+import { findLocal, type Candidate, type Found } from './spotFind.ts'
 import { parsePlaceQuery, typeLabel, type PlaceQuery } from './placeQuery.ts'
 
 const ORDINAL: Record<string, string> = { first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th' }
@@ -150,8 +150,53 @@ export function localPool(saved: readonly { id: string; name: string; at: LatLon
 export function ownSpots(q: Query, from: LatLon | null, spots: readonly SurfSpot[] = SURF_SPOTS, extra: readonly Candidate[] = []): Result[] {
   if (q.words.length === 0) return []
   const pool = [...extra, ...spots.map(surfCandidate)].filter((c) => q.region === null || inBox(c.at, q.region.box))
-  return findLocal(q.geocoderText, pool, from).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, km: f.km }))
+  return pickerOrder(findLocal(q.geocoderText, pool, from)).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, km: f.km }))
 }
+
+/*
+ * THE PICKER'S ORDER (SIMPLE-5, addendum 6, G4). 6 Dec, a fresh install,
+ * "beach" typed: every spot with Beach in its name matched on the same rung,
+ * and the tie went to the alphabet, so "Atlantic Beach, NC" led the list for
+ * a person at Virginia Beach. Within one rung of the match: nearest first
+ * when a location was given (once, on the phone); with none, the app's own
+ * hand-made spots (src/data/surfSpots.ts, the starter list) before the cams'
+ * and the map's, then findLocal's own order. A better match still comes first.
+ */
+const HAND_MADE = new Set<string>([...SURF_SPOTS.map((s) => s.id), ...STARTER_SPOTS.map((s) => s.id)])
+const handRank = (f: Found): number => (f.candidate.source === 'saved' ? 0 : HAND_MADE.has(f.candidate.id) ? 1 : f.candidate.source === 'osm' ? 3 : 2)
+export function pickerOrder(found: readonly Found[]): Found[] {
+  return found
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => Math.floor(a.f.score) - Math.floor(b.f.score) || (a.f.km !== null && b.f.km !== null ? a.f.km - b.f.km : handRank(a.f) - handRank(b.f)) || a.i - b.i)
+    .map((x) => x.f)
+}
+
+/*
+ * ONE WORD THAT ONLY SAYS A KIND OF PLACE (G4): "Beach, North Dakota" is a
+ * town literally named Beach, and it was the first answer to "beach". A
+ * geocoder's row whose whole name is one such word is hidden unless nothing
+ * else matched.
+ */
+const GENERIC = new Set(['beach', 'beaches', 'park', 'lake', 'pier', 'bay', 'island', 'pt', 'harbor', 'harbour', 'inlet', 'river', 'creek', 'pond', 'shore', 'ocean', 'sea', 'sound', 'cove', 'marina', 'landing', 'dock', 'jetty', 'spring', 'springs', 'falls', 'mountain', 'hill', 'hills', 'valley', 'forest', 'woods', 'city', 'town', 'village', 'surf'])
+export const genericOneWord = (name: string): boolean => {
+  const w = words(name)
+  return w.length === 1 && GENERIC.has(w[0])
+}
+
+/** How far a place is from the nearest of `coast`, km; Infinity with none. The US-coast bias when no location was given. */
+export function coastKm(at: LatLon, coast: readonly LatLon[]): number {
+  let best = Infinity
+  for (const c of coast) best = Math.min(best, distanceMeters(at, c) / 1000)
+  return best
+}
+
+/*
+ * THE FILTER TABS (All · Spots · Beaches · Towns), behind PICKER_TABS in the
+ * picker. "beach" showed an empty Beaches tab: our own spots, beaches every
+ * one, sat in Spots and the tab only looked at OpenStreetMap's beach rows. A
+ * spot of ours is a beach for the tab.
+ */
+export const inChip = (r: Pick<Result, 'group'>, chip: 'all' | Group): boolean => chip === 'all' || r.group === chip || (chip === 'beach' && r.group === 'spot')
 
 /**
  * The query as a geocoder's ROWS are held against it: the name's words, with
@@ -192,11 +237,13 @@ export function groupOf(r: Pick<GeoRow, 'osmKey' | 'osmValue' | 'name'>): Group 
  * business-like query, each group nearest first, duplicates of our own spots
  * (within 300 m) dropped.
  */
-export function rankResults(q: Query, own: readonly Result[], rows: readonly GeoRow[], from: LatLon | null, addresses: readonly GeoRow[] = []): Result[] {
+export function rankResults(q: Query, own: readonly Result[], rows: readonly GeoRow[], from: LatLon | null, addresses: readonly GeoRow[] = [], coast: readonly LatLon[] = []): Result[] {
   const km = (at: LatLon) => (from === null ? null : distanceMeters(from, at) / 1000)
   /* The geocoder's own order, the house it matched first: the whole address was typed, so no word or region filter. */
   const fromAddresses: Result[] = addresses.map((r) => ({ id: r.id, name: r.name, where: r.where, at: r.at, group: 'address' as const, note: null, type: 'Address', km: km(r.at) }))
   const fromRows: Result[] = []
+  /* G4: rows named only "Beach", "Park": kept aside, shown only when nothing else matched. */
+  const generic: Result[] = []
   for (const r of rows) {
     if (q.region !== null && !inBox(r.at, q.region.box)) continue
     let group = groupOf(r)
@@ -211,12 +258,16 @@ export function rankResults(q: Query, own: readonly Result[], rows: readonly Geo
     if (own.some((o) => distanceMeters(o.at, r.at) < 300 || sameName(o)) || fromRows.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
     /* The address's own building, said again by the other gazetteer: once. */
     if (fromAddresses.some((o) => distanceMeters(o.at, r.at) < 50)) continue
-    fromRows.push({ id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) })
+    if (generic.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
+    ;(genericOneWord(r.name) ? generic : fromRows).push({ id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) })
   }
   const order: Group[] = ['spot', 'beach', 'town', 'place', 'business']
-  const near = (a: Result, b: Result) => (a.km ?? 0) - (b.km ?? 0)
+  /* G4: nearest the location given once when there is one; with none, nearest the US coast (`coast`, the app's coastal spots); the geocoder's order with neither. */
+  const far = (r: Result) => (r.km !== null ? r.km : coast.length > 0 ? coastKm(r.at, coast) : 0)
+  const near = (a: Result, b: Result) => far(a) - far(b)
+  const kept = fromAddresses.length === 0 && own.length === 0 && fromRows.length === 0 ? generic : fromRows
   /* Our own spots keep the match's order (best first); the map's rows go nearest first after them. */
-  return [...fromAddresses, ...order.flatMap((g) => [...own.filter((r) => r.group === g), ...fromRows.filter((r) => r.group === g).sort(near)])]
+  return [...fromAddresses, ...order.flatMap((g) => [...own.filter((r) => r.group === g), ...kept.filter((r) => r.group === g).sort(near)])]
 }
 
 export const GROUP_TITLE: Record<Exclude<Group, 'other'>, string> = { address: 'Addresses', spot: 'Spots', beach: 'Beach accesses', town: 'Towns', place: 'Places', business: 'Businesses' }

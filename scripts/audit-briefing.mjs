@@ -189,11 +189,50 @@ try {
       console.log(`  first run: ${asked}, the search box ${focused ? 'focused' : 'NOT focused'}`)
       if (asked !== 'Where do you go?') fail(`a bare first launch did not ask where you go (${JSON.stringify(asked)})`)
       if (!focused) fail('the first run\'s search box is not focused: typing would need a tap on it first')
+      /*
+       * SIMPLE-5 addendum 6, G4: with no location the page is the title, the search, "Use my
+       * location once" and the Your spots empty state, and nothing else until typing: no Try
+       * chips, no tabs, no spot rows. Asserted on what IS there (the empty state on the glass,
+       * in order under the button), not only on what is not.
+       */
+      const bare = JSON.parse(await ev(`JSON.stringify((() => {
+        const p = document.querySelector('.spick'); if (!p) return { none: true }
+        const y = (s) => { const e = p.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? Math.round(r.top) : null }
+        return { title: y('.spick__title'), search: y('.spick__search'), locate: y('.spick__locate'), empty: y('[data-empty="your-spots"]'), emptyText: p.querySelector('[data-empty="your-spots"]')?.textContent ?? null, rows: p.querySelectorAll('.spick__row').length, chips: p.querySelectorAll('.spick__chips').length, vh: innerHeight }
+      })())`))
+      console.log(`  first run, no location: ${JSON.stringify(bare)}`)
+      if (bare.none) fail('no picker on the first run to check')
+      else {
+        if (bare.empty === null) fail('the first run shows no "Your spots" empty state')
+        if (!(bare.title < bare.search && bare.search < bare.locate && bare.locate < bare.empty)) fail(`the first run is not title, search, "Use my location once", Your spots, in that order (${JSON.stringify(bare)})`)
+        if (bare.rows !== 0 || bare.chips !== 0) fail(`the first run shows ${bare.rows} rows and ${bare.chips} chip rows before anything is typed (Try chips / tabs / a list)`)
+        /* "The top half is empty": the block starts at the top, not mid-screen. */
+        if (bare.title > bare.vh * 0.25) fail(`the first run's title sits at ${bare.title} px of ${bare.vh}: the top of the page is empty`)
+      }
+      /* G4: "beach" typed with no location: our spots lead, a town named only "Beach" is hidden, no tabs. Photon's answer is the gate's fixture (scripts/gate/fixtures.mjs), Beach ND first as on 6 Dec. */
+      await page.locator('.spick__search').fill('beach').catch(() => {})
+      await wait(2500)
+      const typed = JSON.parse(await ev(`JSON.stringify({ groups: [...document.querySelectorAll('.spick__group')].map((g) => g.getAttribute('aria-label')), names: [...document.querySelectorAll('.spick__group .spick__name')].map((e) => e.textContent), tabs: document.querySelectorAll('.spick [aria-label="Show"]').length })`))
+      console.log(`  "beach", no location: ${JSON.stringify(typed)}`)
+      if (typed.groups.length === 0) fail('"beach" found nothing to check on the first run')
+      else {
+        if (typed.groups[0] !== 'Spots') fail(`"beach": the first group is ${typed.groups[0]}, not our Spots`)
+        if (typed.names.includes('Beach')) fail('"beach": a town named only "Beach" is shown while our spots matched')
+        if (!typed.names.includes('Pine Beach')) fail('"beach": the geocoder\'s towns were not shown at all, so the hiding was not checked against a real answer')
+        if (typed.tabs !== 0) fail('"beach": the filter tabs are back')
+      }
+      await page.locator('.spick__search').fill('').catch(() => {})
+      await wait(500)
       await page.getByRole('button', { name: 'Use my location once' }).click().catch(() => {})
       await wait(2500)
       const rows = await ev(`[...document.querySelectorAll('.spick__row .spick__name')].map((e) => e.textContent)`)
       console.log(`  spots near: ${JSON.stringify(rows)}`)
       if (!Array.isArray(rows) || rows.length === 0) fail('no known spots offered near the location')
+      /* G4: the six nearest of our spots, each with its distance (the sub line ends "· N mi" or "· here" before any facing). */
+      const nearRows = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.spick [aria-label="Spots"] .spick__row')].filter((b) => !/^Right here/.test(b.querySelector('.spick__name')?.textContent ?? '')).map((b) => b.querySelector('.spick__sub')?.textContent ?? ''))`))
+      console.log(`  the nearest: ${nearRows.length}, ${JSON.stringify(nearRows)}`)
+      if (nearRows.length !== 6) fail(`with a location near Virginia Beach the picker offers ${nearRows.length} of our spots, not the six nearest`)
+      if (!nearRows.every((s) => /· (\d+(\.\d)? mi|here)\b/.test(s))) fail(`a nearest spot has no distance: ${JSON.stringify(nearRows)}`)
       await page.locator('.spick__row').first().click().catch(() => {})
       await wait(5000)
       const opened = await ev(`document.querySelector('.home .homep__spotname')?.textContent ?? null`)

@@ -178,3 +178,27 @@ export const HOME_FOG_MOMENT = false
  * the same thing a second time. On, the card comes back above the tiles.
  */
 export const HOME_WARNING_MOMENT = false
+
+/**
+ * SIMPLE-5 addendum 6, G4: "Try Beach · Park · Lake" on the empty first page
+ * of "Where do you go?" (Batch CORE, Section 6.5). OFF: the page is the
+ * title, the search, "Use my location once" and Your spots; a chip that types
+ * "beach " led straight to "Beach, North Dakota". On, the chips come back.
+ */
+export const PICKER_TRY_CHIPS = false
+
+/**
+ * SIMPLE-5 addendum 6, G4: the picker's All · Spots · Beaches · Towns tabs.
+ * OFF: every answer already sits under its group's heading (Spots, Beach
+ * accesses, Towns…), at most 6 and 4 a group, on one scroll; a tab only hid
+ * rows, never found more, and took a row above the answers. On, they come
+ * back, and Beaches holds our own spots too (src/core/spotSearch.ts inChip).
+ */
+export const PICKER_TABS = false
+
+/**
+ * SIMPLE-5 addendum 6, G4 ("the top half is empty"): the first run's title,
+ * search and Try chips sat mid-screen (Batch DRONE, Section 6.6). OFF: they
+ * start at the top like every page. On, the mid-screen block comes back.
+ */
+export const PICKER_FIRST_MIDSCREEN = false

@@ -47,6 +47,7 @@ import { useStormPlay } from '../lib/useStormPlay.ts'
 import { callOf, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
+import { keepHomeLine } from '../lib/homeLine.ts'
 import { BarsPic, FishPic, MomentIcon, SkyPic, TidePic, WindPic, type Tick } from './HomePics.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { LiveSkyDraw } from './LiveSky.tsx'
@@ -276,6 +277,13 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
   const side = windSideWords(wind?.fromDeg ?? null, brief.facing)
+  /* SIMPLE-5 addendum 6, G4: these same words, held for the spot picker's live line under this spot (src/core/spotLiveLine.ts); settled only, nothing asked. */
+  const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm === null ? (surfCall?.words ?? null) : null
+  const lineQuality = lineSurf === null ? null : (surfCall?.quality ?? null)
+  const lineWind = !(brief.settled.sea && brief.settled.facing) || wind === null ? null : windIn(wind.mps, units.wind) === null ? null : said === 'Calm' ? 'Calm' : `${Math.round(windIn(wind.mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`
+  useEffect(() => {
+    keepHomeLine(lineSurf === null && lineWind === null ? null : { at: { lat: venue.lat, lon: venue.lon }, when: now.getTime(), surf: lineSurf, quality: lineQuality, wind: lineWind, side })
+  }, [venue.lat, venue.lon, lineSurf, lineQuality, lineWind, side]) // eslint-disable-line react-hooks/exhaustive-deps
   const windPart: WindPart = {
     value: said === null ? null : { text: said, shared: { key: 'wind' } },
     tag: null,

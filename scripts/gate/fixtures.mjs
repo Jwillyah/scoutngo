@@ -285,6 +285,15 @@ export async function answer(href) {
     if (u.pathname.startsWith('/reverse')) return json({ display_name: 'Fixture Place, Virginia Beach, Virginia', name: 'Fixture Place', address: { city: 'Virginia Beach', state: 'Virginia', country_code: 'us' } }, 'Nominatim fixture')
     return json([], 'Nominatim fixture')
   }
+  /*
+   * SIMPLE-5 addendum 6, G4: "beach" answered as Photon answered it on 6 Dec, a town named only
+   * "Beach" (North Dakota) first, then towns with Beach in their names, so the picker's hiding and
+   * coast order are checked against a real-shaped answer (scripts/audit-briefing.mjs). Anything else: none.
+   */
+  if (host === 'photon.komoot.io' && (u.searchParams.get('q') ?? '').trim().toLowerCase() === 'beach') {
+    const rows = [['Beach', 'North Dakota', 46.918, -104.005, 'city'], ['Beach Lake', 'Pennsylvania', 41.6, -75.15, 'village'], ['Pine Beach', 'New Jersey', 39.936, -74.17, 'town']]
+    return json({ type: 'FeatureCollection', features: rows.map(([name, state, lat, lon, v], i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { name, osm_key: 'place', osm_value: v, osm_type: 'N', osm_id: 900 + i, state, countrycode: 'US' } })) }, 'Photon "beach" fixture')
+  }
   if (host === 'photon.komoot.io') return json({ type: 'FeatureCollection', features: [] }, 'Photon fixture')
   /* SIMPLE-5, S4: the Census geocoder, through /api/census: no match, so the search falls on to the words. */
   if (host === 'geocoding.geo.census.gov') return json({ result: { input: {}, addressMatches: [] } }, 'Census geocoder fixture')

@@ -42,6 +42,18 @@ export function nearSpots(at: LatLon, spots: readonly KnownSpot[], n = NEAR_SPOT
     .map((s) => ({ ...s, kind: spotKind(s.spot.name), facingWord: s.spot.facing === null ? null : `faces ${compassWord(s.spot.facing)}` }))
 }
 
+/*
+ * "WHERE DO YOU GO?" WITH A LOCATION (SIMPLE-5, addendum 6, G4): the six
+ * nearest of the app's own spots, and your saved ones nearest first, each
+ * with its distance, computed here.
+ */
+export const NEAREST_PICKS = 6
+
+export function savedByDistance<T extends { at: LatLon }>(at: LatLon | null, saved: readonly T[]): { spot: T; km: number | null }[] {
+  const rows = saved.map((spot) => ({ spot, km: at === null ? null : distanceMeters(at, spot.at) / 1000 }))
+  return at === null ? rows : rows.sort((a, b) => (a.km ?? 0) - (b.km ?? 0))
+}
+
 /** "Use my location once": rounded to 2 decimals, about a kilometre, before it is kept. */
 export const roundToKm = (at: LatLon): LatLon => ({ lat: Math.round(at.lat * 100) / 100, lon: Math.round(at.lon * 100) / 100 })
 
