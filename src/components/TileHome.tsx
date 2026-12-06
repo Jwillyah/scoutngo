@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNo
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windSideWords } from '../core/homeDay.ts'
-import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_WARNING_MOMENT } from '../config/flags.ts'
+import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_REFRESHING_PILL, HOME_WARNING_MOMENT } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -28,7 +28,7 @@ import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.
 import { fogSay, type FogSay } from '../core/fogRisk.ts'
 import { stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
-import { useOnline } from '../lib/useOnline.ts'
+import { useHomeOnline } from '../lib/useOnline.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
@@ -195,7 +195,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   useGoAlert(call, now, timeZone)
   const obs = useStationObs(venue)
   const surf = useSurfNow(venue, now, timeZone, units.distance === 'ft', placeName, obs, 'daily')
-  const online = useOnline()
+  /* Addendum 5, F1: offline only when the phone says so AND the app's own check failed (src/lib/useOnline.ts useHomeOnline). */
+  const online = useHomeOnline()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -710,7 +711,8 @@ function usePull(onRefresh: () => void): { state: PullState | null; dy: number; 
         const go = start.current?.on === true && start.current.ready
         reset()
         if (go) {
-          setState('refreshing')
+          /* Addendum 5, F1 + E5: one refresh indicator, the thin line at the top (RefreshLine); the pill's "Refreshing" is behind HOME_PULL_REFRESHING_PILL. */
+          if (HOME_PULL_REFRESHING_PILL) setState('refreshing')
           onRefresh()
         }
       },

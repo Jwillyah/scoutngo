@@ -35,6 +35,29 @@
  */
 export const PROBE_URL = '/api/forecast'
 export const PROBE_METHOD = 'GET'
+/*
+ * A REDIRECT IS AN ANSWER (Addendum 5, F1, 6 Dec 8:59 AM: "Offline · forecast
+ * from 8:53 AM" on Wi-Fi). Since 6 Dec scoutngo.vercel.app and
+ * www.scoutngo.com 308 to scoutngo.com. A phone still running the app on an
+ * old address asks its own /api/forecast, gets the 308, and a fetch that
+ * follows it crosses to another origin that sends no CORS header: the fetch
+ * rejects exactly as a dead network does, three times, and the app said
+ * Offline over working Wi-Fi. Not followed, the redirect resolves (an
+ * opaque redirect, status 0), and an answer is the network working.
+ * docs/batches/simple5-causes.md (F1) has the code path; src/components/offlineWords.test.tsx holds it.
+ */
+export const PROBE_REDIRECT: RequestRedirect = 'manual'
+
+/**
+ * WHAT THE HOME CALLS OFFLINE (Addendum 5, F1): the phone saying it has no
+ * network AND the app's own check failing. Either one alone is not offline:
+ * navigator.onLine was false on working 5G (8 Nov), and the check failed on
+ * working Wi-Fi (6 Dec). With the phone online, a refresh that fails is
+ * "Couldn't refresh · showing 8:53 · Retry" (src/lib/freshness.ts lineSays).
+ */
+export function offlineForSure(checkFailed: boolean, deviceOnline: boolean): boolean {
+  return checkFailed && !deviceOnline
+}
 /** Long enough for a HEAD on a slow 4G link (562 ms round trip) many times over. */
 export const PROBE_TIMEOUT_MS = 6000
 /*
@@ -137,7 +160,7 @@ export function createConnectivity(deps: ConnectivityDeps = browserDeps()): Conn
     const controller = new AbortController()
     const stop = deps.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
     void deps
-      .fetch(PROBE_URL, { method: PROBE_METHOD, cache: 'no-store', signal: controller.signal })
+      .fetch(PROBE_URL, { method: PROBE_METHOD, cache: 'no-store', redirect: PROBE_REDIRECT, signal: controller.signal })
       /* Any answer at all is the network working: a 404 came back over it. */
       .then(
         () => true,

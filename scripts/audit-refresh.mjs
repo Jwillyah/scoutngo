@@ -31,6 +31,15 @@
  *   failed    Open-Meteo refusing throughout: ONE line "Couldn't refresh ·
  *             showing 4:02 PM · Retry", no tile says it, the values and the
  *             Wind numbers stay
+ *   wifi      Addendum 5, F1 (6 Dec 8:59, on Wi-Fi: "Offline · forecast from
+ *             8:53 AM" and a "Refreshing" pill at once). The phone online and
+ *             the app's own check failing (/api/ refused; navigator.onLine
+ *             true). With Open-Meteo refusing too: ONE line "Couldn't
+ *             refresh · showing 4:0x PM · Retry", never "Offline", no pill;
+ *             Retry with Open-Meteo back is fresh.
+ *   line      Addendum E5: the thin line is 2 px, not seen before 400 ms of a
+ *             refresh, fades out when it ends; under reduced motion it holds
+ *             still (no fade, no sweep). Sampled in the page every 25 ms.
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,9 +69,9 @@ const fail = (why) => {
 const browser = await webkit.launch()
 
 /** One case: a fresh phone with the spot saved, the home open at 4:02 PM, settled. */
-async function open(name) {
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
-  const net = { offline: false, pageNow: START.getTime(), om: [], refuseOm: 0, refuseAll: false, retryAfter: null, delayMs: 0, resetUntil: 0, sky: 0, obs: 0, other: 0 }
+async function open(name, opts = {}) {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...(opts.reducedMotion ? { reducedMotion: 'reduce' } : {}) })
+  const net = { offline: false, pageNow: START.getTime(), om: [], refuseOm: 0, refuseAll: false, retryAfter: null, delayMs: 0, resetUntil: 0, sky: 0, obs: 0, other: 0, api: 'pass', apiAsked: 0 }
   await ctx.addInitScript(([spot]) => {
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
     let hidden = false
@@ -91,6 +100,12 @@ async function open(name) {
     /* Playwright's offline does not stop a request a route answers: the routes below would answer Open-Meteo with the phone offline. */
     if (net.offline) return r.abort('internetdisconnected')
     if (net.resetUntil > Date.now()) return r.abort('connectionreset')
+    const u = new URL(r.request().url())
+    /* F1: the app's own /api/ refused (the check failing) while the phone is online. */
+    if (u.origin === new URL(APP_ORIGIN).origin && u.pathname.startsWith('/api/') && net.api === 'refuse') {
+      net.apiAsked += 1
+      return r.abort('failed')
+    }
     return r.fallback()
   })
   await ctx.route(OPEN_METEO, async (r) => {
@@ -156,6 +171,7 @@ const read = (page) =>
       line: document.querySelector('[data-refresh-line]')?.textContent ?? null,
       lineKind: document.querySelector('[data-refresh-line]')?.getAttribute('data-refresh-line') ?? null,
       lines: document.querySelectorAll('[data-refresh-line]').length,
+      pill: document.querySelector('.homep__pull')?.textContent ?? null,
       tiles,
       now: Date.now(),
       windNumbers: kts.filter((k) => getComputedStyle(k).display !== 'none' && k.getBoundingClientRect().height > 0 && /\d/.test(k.textContent ?? '')).length,
@@ -393,6 +409,8 @@ const CASES = {
     const after = await c.page.evaluate(() => document.querySelector('.homep__pull')?.textContent ?? null)
     console.log(`    the pull said "${pill}", then "${after}"`)
     if (pill !== 'Release to refresh') fail(`pull: pulled 140 px down and the home said "${pill}", not "Release to refresh"`)
+    /* Addendum 5, F1 + E5: one refresh indicator, the thin line; no "Refreshing" pill after the release (src/config/flags.ts HOME_PULL_REFRESHING_PILL). */
+    if (after !== null) fail(`pull: after the release a pill says "${after}"; the thin line is the one refresh indicator`)
     if (!pulled) {
       fail('pull: could not pull (no Touch in this WebKit)')
       await c.ctx.close()
@@ -428,6 +446,100 @@ const CASES = {
     await c.page.getByRole('button', { name: /^Retry$/ }).click({ timeout: 3000 }).catch(() => fail('Open-Meteo refusing: no Retry button to tap'))
     await freshWithin('Retry after Open-Meteo came back', c, back, 15_000)
     await c.ctx.close()
+  },
+  /*
+   * Addendum 5, F1: the phone on Wi-Fi (navigator.onLine true) and the app's own check failing.
+   * Never "Offline"; a refresh that failed says "Couldn't refresh · showing … · Retry"; one line, no pill.
+   */
+  async wifi() {
+    const c = await open('wifi')
+    if (c === null) return
+    /* Playwright cannot answer a route with a 308 ("Cannot fulfill with redirect status"): the redirect itself is held by src/components/offlineWords.test.tsx; here the check fails outright. */
+    for (const mode of ['refuse']) {
+      const name = 'wifi, /api/ refused'
+      c.net.api = mode
+      await background(c, 2 * H)
+      c.net.refuseAll = true
+      await foreground(c)
+      /* Look again now, as the phone's own events do; the check's chain then runs 10 s and 20 s on. */
+      await c.page.evaluate(() => window.dispatchEvent(new Event('offline')))
+      const asked0 = c.net.apiAsked
+      let worst = null
+      for (let i = 0; i < 7; i += 1) {
+        await c.forward(10_000)
+        await c.page.waitForTimeout(500)
+        const r = await read(c.page)
+        if (r.lineKind === 'offline' || r.lines > 1 || r.pill !== null) worst = r
+      }
+      await waitFor(c.page, `document.querySelector('[data-refresh-line="failed"]') !== null`, 40_000)
+      const r = await read(c.page)
+      looked += 1
+      console.log(`  ${name}: ${c.net.apiAsked - asked0} /api/ asks; line ${JSON.stringify(r.line)}, engine ${r.engine}, pill ${JSON.stringify(r.pill)}`)
+      if (worst !== null) fail(`${name}: said ${JSON.stringify(worst.line)} (${worst.lines} lines, pill ${JSON.stringify(worst.pill)}) with the phone online`)
+      if (c.net.apiAsked - asked0 === 0) fail(`${name}: the app's check was never asked, so this proved nothing`)
+      if (r.lineKind !== 'failed') fail(`${name}: no "Couldn't refresh" line (line ${JSON.stringify(r.line)}, engine ${r.engine})`)
+      else if (!/^Couldn't refresh · showing \d{1,2}:\d{2} [AP]M · Retry$/.test(r.line ?? '')) fail(`${name}: the line says "${r.line}"`)
+      if (r.lines !== 1) fail(`${name}: ${r.lines} lines, not one`)
+      tilesClean(name, r)
+      await c.page.screenshot({ path: join(OUT, 'refresh-wifi-failed.png') })
+      /* Retry, with Open-Meteo back: fresh, and still never Offline. */
+      c.net.refuseAll = false
+      await c.forward(60_000)
+      const back = await c.page.evaluate(() => Date.now())
+      await c.page.getByRole('button', { name: /^Retry$/ }).click({ timeout: 3000 }).catch(() => fail(`${name}: no Retry button to tap`))
+      await freshWithin(`${name}, Retry`, c, back, 15_000)
+    }
+    await c.ctx.close()
+  },
+  /* Addendum E5: the thin line, sampled in the page every 25 ms through a slow refresh, with and without reduced motion. */
+  async line() {
+    for (const reduced of [false, true]) {
+      const name = reduced ? 'line, reduced motion' : 'line'
+      const c = await open(name, { reducedMotion: reduced })
+      if (c === null) continue
+      await background(c, 2 * H)
+      c.net.delayMs = 1500
+      await c.page.evaluate(() => {
+        const p = document.querySelector('.homep__progress')
+        window.__line = []
+        const t0 = performance.now()
+        window.__lineTimer = setInterval(() => {
+          const cs = getComputedStyle(p)
+          window.__line.push({ t: Math.round(performance.now() - t0), on: p.hasAttribute('data-refreshing'), o: Number(cs.opacity), h: p.getBoundingClientRect().height })
+        }, 25)
+      })
+      await foreground(c)
+      await waitFor(c.page, ENGINE_OK, 30_000)
+      await c.page.waitForTimeout(800)
+      const xs = await c.page.evaluate(() => {
+        clearInterval(window.__lineTimer)
+        return window.__line
+      })
+      c.net.delayMs = 0
+      looked += 1
+      const start = xs.find((x) => x.on)
+      const end = start === undefined ? undefined : xs.find((x) => x.t > start.t && !x.on)
+      if (start === undefined || end === undefined) {
+        fail(`${name}: no refresh seen on the line (${xs.length} samples)`)
+        await c.ctx.close()
+        continue
+      }
+      const early = xs.filter((x) => x.on && x.t - start.t < 350)
+      const shown = xs.filter((x) => x.on && x.t - start.t >= 700)
+      const top = Math.max(0, ...shown.map((x) => x.o))
+      const after = xs.filter((x) => x.t >= end.t)
+      const goneAt = after.find((x) => x.o === 0)
+      const fading = after.filter((x) => x.o > 0 && x.o < top)
+      const h = Math.max(...xs.map((x) => x.h))
+      console.log(`  ${name}: refreshing ${end.t - start.t} ms; opacity first 350 ms max ${Math.max(0, ...early.map((x) => x.o))}, from 700 ms max ${top}; gone ${goneAt === undefined ? 'never' : `${goneAt.t - end.t} ms`} after the end, ${fading.length} fading samples; height ${h} px`)
+      if (h !== 2) fail(`${name}: the line is ${h} px, not 2`)
+      if (early.some((x) => x.o > 0)) fail(`${name}: the line showed before 400 ms of a refresh`)
+      if (end.t - start.t >= 800 && top === 0) fail(`${name}: a ${end.t - start.t} ms refresh never showed the line`)
+      if (goneAt === undefined || goneAt.t - end.t > 600) fail(`${name}: the line did not go when the refresh ended`)
+      if (!reduced && top > 0 && fading.length === 0) fail(`${name}: the line went out at once, no fade`)
+      if (reduced && fading.length > 0) fail(`${name}: the line faded under reduced motion (${fading.length} samples between)`)
+      await c.ctx.close()
+    }
   },
 }
 

@@ -280,6 +280,11 @@
   inset: -14px -12px;
   content: '';
 }
+/*
+ * Addendum E5: the home's one refresh indicator, quiet. 2 px; it comes up only
+ * when a refresh is still out after 400 ms (the transition's delay: one that
+ * ends sooner never shows), and fades out when it ends (no delay going out).
+ */
 .homep__progress {
   position: absolute;
   top: var(--safe-top, 0px);
@@ -291,9 +296,11 @@
   opacity: 0;
   transform-origin: left center;
   pointer-events: none;
+  transition: opacity 300ms ease-out;
 }
 .homep__progress[data-refreshing] {
   opacity: 0.7;
+  transition: opacity 200ms ease-in 400ms;
   animation: homep-progress 1.4s ease-in-out infinite;
 }
 @keyframes homep-progress {
@@ -308,10 +315,15 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Reduced motion: no sweep and no fade; still only past 400 ms, gone at once when done. */
+  .homep__progress {
+    transition: none;
+  }
   .homep__progress[data-refreshing] {
     animation: none;
     transform: none;
     opacity: 0.4;
+    transition: opacity 0s linear 400ms;
   }
 }
 /* Batch SIMPLE-4, Section 4.1: the storm's measured water level and peak gust, under the warning. */

@@ -212,3 +212,13 @@ export const PICKER_FIRST_MIDSCREEN = false
  * the box and the picking list come back.
  */
 export const SURF_CAM_PREVIEW = false
+
+/**
+ * Addendum 5, F1 + E5: the "Refreshing" pill a released pull showed for 1.2 s.
+ * OFF: the one refresh indicator is the thin line at the top of the home
+ * (src/components/RefreshLine.tsx), shown only past 400 ms; on 6 Dec 8:59 the
+ * pill and "Offline · forecast from 8:53 AM" showed at once. The pull's own
+ * "Pull to refresh" / "Release to refresh" stay while the finger is down. On,
+ * the pill comes back after a release.
+ */
+export const HOME_PULL_REFRESHING_PILL = false

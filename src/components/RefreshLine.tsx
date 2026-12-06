@@ -2,16 +2,22 @@ import { useEffect, useRef } from 'react'
 import { savedTimeWords } from '../core/offlineForecast.ts'
 import { formatClock } from '../core/timezone.ts'
 import { lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
+import { connectivity } from '../lib/connectivity.ts'
 
 /*
  * THE ONE LINE ABOUT THE DATA (Batch SIMPLE-5, Section 0.8), at the top of
  * the home, from the one refresh engine (src/lib/freshness.ts engineView):
  *
- *   refreshing  a thin progress line along the top edge; no words, no layout
+ *   refreshing  a thin progress line along the top edge, 2 px, seen only when
+ *               the refresh takes over 400 ms and faded out when it ends
+ *               (Addendum E5, src/styles/home-tiles.css); no words, no layout.
+ *               The home's one refresh indicator (F1: no "Refreshing" pill)
  *   failed      "Couldn't refresh · showing 4:02 PM · Retry" (Retry asks
  *               every source again), once, for the whole home: tiles never
  *               say it themselves
- *   offline     "Offline · forecast from 4:02 PM · may have changed" (A4); when the connection comes back
+ *   offline     "Offline · forecast from 4:02 PM · may have changed" (A4), only when
+ *               the phone says offline AND the app's check failed (F1,
+ *               src/lib/useOnline.ts useHomeOnline); when the connection comes back
  *               every source is asked again, with no tap
  *
  * "showing 4:02 PM" is the time the oldest source that failed last answered;
@@ -40,6 +46,8 @@ export function RefreshLine({ online, timeZone, now }: { online: boolean; timeZo
                 className="homep__retry"
                 onClick={(e) => {
                   e.stopPropagation()
+                  /* F1: the app's own check looks again too, so a check that failed while the sources answered is not kept. */
+                  connectivity.check()
                   requestRefresh()
                 }}
               >
