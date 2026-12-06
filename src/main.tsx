@@ -18,6 +18,7 @@ import './styles/look-d.css'
 import { watchHosts } from './lib/privacy.ts'
 import { setForecastEdge } from './lib/weatherStore.ts'
 import { watchNet } from './lib/netLog.ts'
+import { cleanUpOldDefaultKit } from './lib/kitCleanup.ts'
 
 /*
  * Batch 3D, Section 1.1: /?probe=webgl is the WebGL probe, a plain page with
@@ -57,6 +58,9 @@ function startApp() {
 
   /* Batch CORE, Section 2: the last 20 errors kept on this phone (src/lib/errorLog.ts). */
   installErrorLog()
+
+  /* Batch SIMPLE-6 (k1): the old default kit, still stored on phones from before G1, wiped once, before App reads it. */
+  cleanUpOldDefaultKit()
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
