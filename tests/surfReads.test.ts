@@ -29,8 +29,24 @@ describe('the period is the dominant one', () => {
   })
   it('no fresh buoy: the forecast\'s peak, else its mean said as a mean', () => {
     expect(periodRead(13, false, 11.6, 9.3)?.words).toBe('12 s peak')
-    expect(periodRead(null, false, null, 9.3)?.words).toBe('9 s mean')
+    expect(periodRead(null, false, null, 9.3)?.words).toBe('9 s average')
     expect(periodRead(null, false, null, null)).toBeNull()
+  })
+})
+
+/* SIMPLE-5 F6, 6 Dec 8:59 AM Sandbridge: "flat to ankle · 4 s mean". */
+describe('a short forecast period is said in plain words', () => {
+  it('a 4 s mean is "short-period wind chop", never "4 s mean"', () => {
+    expect(periodRead(null, false, null, 4.2)).toEqual({ s: 4, words: 'short-period wind chop', from: 'forecast-mean' })
+    expect(periodRead(null, false, 5.4, 4.2)?.words).toBe('short-period wind chop')
+  })
+  it('the cut is surfTransform\'s swell rule (8 s), and "mean" is never printed', () => {
+    expect(periodRead(null, false, null, 7.9)?.words).toBe('short-period wind chop')
+    expect(periodRead(null, false, null, 8)?.words).toBe('8 s average')
+    for (let s = 2; s <= 25; s += 0.5) expect(periodRead(null, false, null, s)?.words ?? '').not.toMatch(/mean/)
+  })
+  it('a fresh buoy still says its own seconds', () => {
+    expect(periodRead(4, true, null, 4.2, '44099')?.words).toBe('4 s at 44099')
   })
 })
 

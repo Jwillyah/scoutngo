@@ -5,10 +5,9 @@ import { venueToday } from '../core/eventDay.ts'
 import { PROVISIONAL_BELOW, regionEvidence, regionOf } from '../core/beachFactor.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { LEAN_CAP_FT, SURF_FADE_MS } from '../core/surfNowcast.ts'
-import { CHOP_WIND_KT, type SurfQuality } from '../core/surfCall.ts'
-
-/** The pill's colour by quality: Fair the board's teal, Good its amber, the rest plain. */
-const qualityClass = (q: SurfQuality): string => (q === 'Good' ? 'firing' : q === 'Fair' ? 'fun' : 'small')
+import { CHOP_WIND_KT } from '../core/surfCall.ts'
+/* The pill's colour by quality (Fair the board's teal, Good its amber, the rest plain): one mapping with the Week bars, src/core/surfWeekRows.ts. */
+import { surfQualityTone } from '../core/surfWeekRows.ts'
 import { PART_GONE_DEG, PERIOD_LONG_S, PERIOD_SHORT_S, PERIOD_SHORT_SHARE } from '../core/surfTransform.ts'
 import { WEEK_BIAS_MIN_DAYS, weekBias, weekBiasLine } from '../core/weekBias.ts'
 import { readWeekLog } from '../lib/weekBiasStore.ts'
@@ -208,7 +207,7 @@ export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept
         <div className="dsurf__bigrow">
           <p className="dhead__big" data-shared="surf">{headCall?.words ?? '—'}</p>
           {/* Batch DRONE, Section 1.4: in a chopping wind the quality words stand in for the tag: never "Rideable" in chop. */}
-          {headCall === null ? null : <span className={`dsurf__tag dsurf__tag--${qualityClass(headCall.quality)}`}>{headCall.quality}</span>}
+          {headCall === null ? null : <span className={`dsurf__tag dsurf__tag--${surfQualityTone(headCall.quality)}`}>{headCall.quality}</span>}
         </div>
         <p className="dhead__line">
           {headCall === null

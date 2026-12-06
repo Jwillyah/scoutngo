@@ -90,8 +90,16 @@ let pictured = 0
 const checkPics = (name, m) => {
   const missing = (m.pics ?? []).filter((p) => !p.shown && p.value.trim() !== '' && p.value !== '—' && !/Didn't load|None here/.test(p.value))
   for (const p of missing) fail(`${name}: the ${p.k} tile says "${p.value}" and draws no picture (tile ${p.tile} px, content ${p.box} px)`)
+  /*
+   * Addendum 5, F6 (6 Dec 8:59 AM, Sandbridge: the Surf tile's "now" and "7p"
+   * were gone). A picture under 48 px dropped its time words (the
+   * hpic__ticks container rule, a548072), and the advisory and fog lines
+   * left the tiles that short. The chart keeps its axis (D1): a Surf tile
+   * that draws its bars shows "now" and its last hour.
+   */
+  for (const p of m.pics ?? []) if (p.k === 'surf' && p.shown && (!(p.ticks ?? []).includes('now') || (p.ticks ?? []).length < 2)) fail(`${name}: the Surf tile draws its bars without its time words (shown: ${JSON.stringify(p.ticks ?? [])}; picture ${p.h} px)`)
   if ((m.pics ?? []).length > 0 && missing.length === 0) pictured += 1
-  return `pictures: ${(m.pics ?? []).map((p) => `${p.k} ${p.shown ? `${p.h}` : 'NONE'}/${p.box} px`).join(' · ')}`
+  return `pictures: ${(m.pics ?? []).map((p) => `${p.k} ${p.shown ? `${p.h}` : 'NONE'}/${p.box} px${p.k === 'surf' ? ` [${(p.ticks ?? []).join(' ')}]` : ''}`).join(' · ')}`
 }
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
@@ -107,7 +115,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   const page = document.scrollingElement
   if (page && page.scrollHeight > page.clientHeight + 1) scrolls.push('the page ' + page.scrollHeight + '/' + page.clientHeight)
   const parts = [...home.querySelectorAll('.homep__spot, .homep__pill, .hmoment, .hwtile, .htile, .homep__dock button')]
-  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '' } }) }
+  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '', ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= (pr ?? tr).bottom + 1 && r.top >= (pr ?? tr).top - 1 }).map((e) => e.textContent.trim()) } }) }
   for (const e of parts) {
     const r = e.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) { out.below.push(cls(e) + ' has no size'); continue }

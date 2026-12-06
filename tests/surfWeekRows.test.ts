@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { surfWeekRows, type WeekDayIn } from '../src/core/surfWeekRows.ts'
+import { bestWeekDay, qualityWord, surfQualityTone, surfWeekRows, weekScale, type WeekDayIn } from '../src/core/surfWeekRows.ts'
 import { MAX_ROWS } from '../src/lib/tapIn.ts'
 
 /*
@@ -53,5 +53,67 @@ describe('Surf › Week, a row a day', () => {
 
   it('never says safe or clear', () => {
     expect(JSON.stringify(surfWeekRows(WEEK, kt))).not.toMatch(/\bsafe\b|\bclear\b/i)
+  })
+})
+
+/*
+ * SURF › WEEK, THE BARS READ (Addendum 5, F3; 6 Dec 8:32 AM, Sandbridge
+ * beside Surfline): colour by quality, a 0 / 2 / 4 ft axis on the week's own
+ * scale, each day its size and quality word, the best day marked.
+ */
+describe('the week\'s bars: colour, scale, best day', () => {
+  it('colour by quality, the Surf page pill\'s own mapping', () => {
+    expect(surfQualityTone('Good')).toBe('firing')
+    expect(surfQualityTone('Fair')).toBe('fun')
+    for (const q of ['Poor', 'Poor-Fair', 'Poor · choppy', 'Fair · textured']) expect(surfQualityTone(q)).toBe('small')
+    /* One mapping: the Surf page's pill reads the same function. */
+    expect(readFileSync('src/components/SurfPageV2.tsx', 'utf8')).toContain('dsurf__tag--${surfQualityTone(headCall.quality)}')
+  })
+
+  it('the quality word a narrow column has room for', () => {
+    expect(qualityWord('Poor · choppy')).toBe('Poor')
+    expect(qualityWord('Fair · textured')).toBe('Fair')
+    expect(qualityWord('Poor-Fair')).toBe('Poor-Fair')
+  })
+
+  it('the axis: 0 / 2 / 4 ft, scaled to the week\'s max, never under 3 ft', () => {
+    expect(weekScale([0.4, 1.2, null])).toEqual({ topFt: 3, ticks: [{ ft: 0, share: 0, text: '0' }, { ft: 2, share: 2 / 3, text: '2 ft' }] })
+    expect(weekScale([]).topFt).toBe(3)
+    expect(weekScale([3.6, 1]).ticks.map((t) => t.text)).toEqual(['0', '2', '4 ft'])
+    expect(weekScale([4.2]).ticks.map((t) => t.text)).toEqual(['0', '2', '4 ft'])
+    expect(weekScale([6.5]).ticks.map((t) => t.text)).toEqual(['0', '4 ft'])
+    expect(weekScale([7.5]).ticks.map((t) => t.text)).toEqual(['0', '4', '8 ft'])
+    expect(weekScale([11]).ticks.map((t) => t.text)).toEqual(['0', '4', '8 ft'])
+    expect(weekScale([13]).ticks.map((t) => t.text)).toEqual(['0', '5', '10 ft'])
+    /* Never more than three ticks, never one above the top. */
+    for (let ft = 0; ft <= 40; ft += 0.5) {
+      const s = weekScale([ft])
+      expect(s.ticks.length).toBeLessThanOrEqual(3)
+      expect(s.ticks.length).toBeGreaterThanOrEqual(2)
+      expect(s.ticks.every((t) => t.share >= 0 && t.share <= 1)).toBe(true)
+      expect(s.topFt).toBeGreaterThanOrEqual(Math.max(3, ft))
+    }
+  })
+
+  it('best: the best quality, then the bigger day, then the earlier day', () => {
+    const d = (quality: string | null, centerFt: number | null) => ({ quality, centerFt })
+    /* Good beats a bigger Fair. */
+    expect(bestWeekDay([d('Fair', 3), d('Good', 2), d('Fair', 4)])).toBe(1)
+    /* Same quality: the bigger. */
+    expect(bestWeekDay([d('Fair', 1.5), d('Fair', 2.5), d('Poor', 5)])).toBe(1)
+    /* A chop call ranks under its plain word. */
+    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
+    expect(bestWeekDay([d('Poor · choppy', 3), d('Poor', 1)])).toBe(1)
+    expect(bestWeekDay([d('Poor', 1), d('Poor-Fair', 1)])).toBe(1)
+    /* Ties go to the earliest. */
+    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 2)])).toBe(0)
+    /* A day not called is never best; no called day, no mark. */
+    expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBe(1)
+    expect(bestWeekDay([d(null, null), d(null, 2)])).toBeNull()
+    expect(bestWeekDay([])).toBeNull()
+  })
+
+  it('the fixture week: its one Good day is the best', () => {
+    expect(bestWeekDay(WEEK.map((w) => ({ quality: w.call?.quality ?? null, centerFt: null })))).toBe(6)
   })
 })

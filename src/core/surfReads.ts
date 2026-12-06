@@ -30,9 +30,12 @@ export function rangeSizeWords(lowFt: number, highFt: number): string {
   return `${a} to ${b}`
 }
 
+/** A forecast period under SWELL_FROM_S, in plain words (SIMPLE-5 F6). */
+export const WIND_CHOP = 'short-period wind chop'
+
 export interface PeriodRead {
   s: number
-  /** "12 s, the buoy's peak" / "11 s peak" / "9 s mean". */
+  /** "13 s at 44099" / "11 s peak" / "9 s average" / "short-period wind chop" (a forecast period under SWELL_FROM_S). */
   words: string
   from: 'buoy' | 'forecast-peak' | 'forecast-mean'
 }
@@ -44,8 +47,15 @@ export function periodRead(buoyDominantS0: number | null, buoyFresh: boolean, fo
   const forecastPeakS = sanePeriod(forecastPeakS0)
   const forecastMeanS = sanePeriod(forecastMeanS0)
   if (buoyFresh && buoyDominantS !== null && buoyDominantS > 0) return { s: Math.round(buoyDominantS), words: `${Math.round(buoyDominantS)} s${buoyId === null ? '' : ` at ${buoyId}`}`, from: 'buoy' }
-  if (forecastPeakS !== null && forecastPeakS > 0) return { s: Math.round(forecastPeakS), words: `${Math.round(forecastPeakS)} s peak`, from: 'forecast-peak' }
-  if (forecastMeanS !== null && forecastMeanS > 0) return { s: Math.round(forecastMeanS), words: `${Math.round(forecastMeanS)} s mean`, from: 'forecast-mean' }
+  /*
+   * Plain words (SIMPLE-5 F6, 6 Dec 8:59 AM Sandbridge: the tile read
+   * "flat to ankle · 4 s mean"). A forecast period under SWELL_FROM_S is the
+   * wind's own sea by surfTransform's one rule, so it is named as that,
+   * "short-period wind chop", and the jargon word "mean" is never printed:
+   * a longer mean period says "average".
+   */
+  if (forecastPeakS !== null && forecastPeakS > 0) return { s: Math.round(forecastPeakS), words: forecastPeakS < SWELL_FROM_S ? WIND_CHOP : `${Math.round(forecastPeakS)} s peak`, from: 'forecast-peak' }
+  if (forecastMeanS !== null && forecastMeanS > 0) return { s: Math.round(forecastMeanS), words: forecastMeanS < SWELL_FROM_S ? WIND_CHOP : `${Math.round(forecastMeanS)} s average`, from: 'forecast-mean' }
   return null
 }
 

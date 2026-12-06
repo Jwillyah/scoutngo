@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+/*
+ * A HOME CHART KEEPS ITS AXIS (Addendum 5, F6; D1). 6 Dec 8:59 AM,
+ * Sandbridge: the Surf tile drew its bars with no "now" and no "7p" under
+ * them. src/styles/home-tiles.css had `@container (max-height: 48px) {
+ * .hpic__ticks, … { display: none } }` (a548072, 24 Nov), and the alert lines
+ * left the pictures under 48 px (the G6 probe: an 88 px content box at
+ * 390 x 664), so every chart lost its time words at once. Now no container
+ * rule hides them; a short picture closes the row up to its 12 px words.
+ * The browser half is the home fit and briefing audits (the Surf tile's
+ * "now" and its last hour on screen).
+ */
+const css = readFileSync('src/styles/home-tiles.css', 'utf8')
+
+/** Every `@container (…) { … }` block in the file, with its query and body. */
+function containerBlocks(): { query: string; body: string }[] {
+  const out: { query: string; body: string }[] = []
+  const re = /@container ([^{]+)\{/g
+  for (let m = re.exec(css); m !== null; m = re.exec(css)) {
+    let depth = 1
+    let i = re.lastIndex
+    for (; i < css.length && depth > 0; i += 1) depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0
+    out.push({ query: m[1].trim(), body: css.slice(re.lastIndex, i - 1) })
+  }
+  return out
+}
+/** The selectors of every rule in a body that sets display: none. */
+const hidden = (body: string): string[] => [...body.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((r) => /display:\s*none/.test(r[2])).flatMap((r) => r[1].split(',').map((s) => s.trim()))
+
+describe('a home chart keeps its time words (F6)', () => {
+  const blocks = containerBlocks()
+
+  it('the file has its container rules (the parse reads them)', () => {
+    expect(blocks.length).toBeGreaterThanOrEqual(4)
+    expect(blocks.some((b) => b.query === '(max-height: 48px)')).toBe(true)
+  })
+
+  it('no container rule hides the time words or a single tick', () => {
+    for (const b of blocks) {
+      const gone = hidden(b.body)
+      expect(gone, `@container ${b.query}`).not.toContain('.hpic__ticks')
+      expect(gone, `@container ${b.query}`).not.toContain('.hpic__tick')
+    }
+  })
+
+  it('a short picture closes the row up to its 12 px words instead', () => {
+    const short = blocks.find((b) => b.query === '(max-height: 48px)')
+    const row = /\.hpic__ticks \{([^}]*)\}/.exec(short?.body ?? '')?.[1] ?? ''
+    expect(row).toMatch(/height:\s*12px/)
+    expect(row).toMatch(/line-height:\s*1;/)
+    /* 12 px is --text-xs, the smallest type shown: the words are never shrunk to fit. */
+    expect(readFileSync('src/styles/tokens.css', 'utf8')).toMatch(/--text-xs:\s*0\.75rem/)
+  })
+
+  it('the Surf tile gives its chart "now" and its last hour (src/components/TileHome.tsx)', () => {
+    const tile = readFileSync('src/components/TileHome.tsx', 'utf8')
+    expect(tile).toMatch(/<BarsPic values=\{bars\} floor=\{3\} tone="surf"[^>]*ticks=\{\[\{ x: 0, text: 'now', tone: 'now' \}, \{ x: 1, text: hourWord\(/)
+  })
+})

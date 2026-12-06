@@ -254,16 +254,19 @@ try {
        * within 10 s of the pick, each 12 px or more of it on screen.
        */
       const picked = Date.now()
-      const PICS = `JSON.stringify([...document.querySelectorAll('.home .htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; return { k: t.dataset.tile, h: p !== null && d !== null && getComputedStyle(p).display !== 'none' ? Math.round(Math.min(p.getBoundingClientRect().height, d.getBoundingClientRect().height)) : 0 } }))`
+      const PICS = `JSON.stringify([...document.querySelectorAll('.home .htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); return { k: t.dataset.tile, h: p !== null && d !== null && getComputedStyle(p).display !== 'none' ? Math.round(Math.min(p.getBoundingClientRect().height, d.getBoundingClientRect().height)) : 0, ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= tr.bottom + 1 && r.top >= tr.top - 1 }).map((e) => e.textContent.trim()) } }))`
       let pics = []
       while (Date.now() - picked < 10_000) {
         pics = JSON.parse(await ev(PICS))
         if (pics.length === 5 && pics.every((p) => p.h >= 12)) break
         await wait(250)
       }
-      console.log(`  pictures ${Date.now() - picked} ms after the pick: ${pics.map((p) => `${p.k} ${p.h} px`).join(' · ')}`)
+      console.log(`  pictures ${Date.now() - picked} ms after the pick: ${pics.map((p) => `${p.k} ${p.h} px${p.k === 'surf' ? ` [${p.ticks.join(' ')}]` : ''}`).join(' · ')}`)
       if (pics.length !== 5) fail(`a fresh install's home has ${pics.length} tiles 10 s after the pick, not 5`)
       for (const p of pics) if (p.h < 12) fail(`a fresh install: the ${p.k} tile drew no picture within 10 s of the pick`)
+      /* Addendum 5, F6: the Surf chart keeps its axis, "now" and its last hour (D1). */
+      const surfPic = pics.find((p) => p.k === 'surf')
+      if (surfPic !== undefined && surfPic.h >= 12 && (!surfPic.ticks.includes('now') || surfPic.ticks.length < 2)) fail(`a fresh install: the Surf tile's bars have no time words (${JSON.stringify(surfPic.ticks)})`)
       await wait(Math.max(0, 5000 - (Date.now() - picked)))
       const opened = await ev(`document.querySelector('.home .homep__spotname')?.textContent ?? null`)
       console.log(`  then the home: ${opened}`)

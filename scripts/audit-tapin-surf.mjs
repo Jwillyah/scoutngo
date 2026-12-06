@@ -136,15 +136,34 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
       await tap('.tipage--surf button[role="tab"]:has-text("Now")')
       await wait(500)
     }
-    if (key === '390x844') {
-      /* Week */
+    /* Week, in every look (Addendum 5, F3: the axis and the words must fit at 390 x 664 and in standalone too). */
+    {
       await tap('.tipage--surf button[role="tab"]:has-text("Week")')
       await wait(800)
       const w = await ev(`({ days: document.querySelectorAll('.tipage--surf .dsurf__day').length, rows: [...document.querySelectorAll('.tipage--surf .tipage__rows .tipage__row')].map((r) => [...r.querySelectorAll('*')].filter((e) => e.children.length === 0).map((e) => e.textContent.trim()).filter(Boolean).join(' ').replace(/\\s+/g, ' ')), on: document.querySelector('.tipage--surf [role="tab"][aria-selected="true"]')?.textContent, eyebrow: document.querySelector('.tipage--surf .tipage__eyebrow')?.textContent })`)
       if (w.days !== 7 || w.on !== 'Week') fail(`Week tab: ${JSON.stringify(w)}, not seven days on the Week tab`)
       /* Batch SIMPLE-4, Section 5.4: a row a day under the bars, its size and quality and its wind (src/core/surfWeekRows.ts). */
       if (w.rows.length !== 7 || !w.rows.every((r) => /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) /.test(r) && (/ · /.test(r) || /did not say/.test(r)))) fail(`Week tab rows: ${JSON.stringify(w.rows)}, not seven days with size, quality and wind`)
+      /*
+       * Addendum 5, F3: the bars in their quality's colour (the Surf pill's),
+       * a light 0 / 2 / 4 ft axis on the week's own scale (3 ft or more), each
+       * day its size and quality word, one day marked Best (src/core/surfWeekRows.ts).
+       */
+      const wb = await ev(`(() => { const w = document.querySelector('.tipage--surf .dsurf__week'); if (!w) return null; const tone = (q) => q === 'Good' ? 'firing' : q === 'Fair' ? 'fun' : 'small'; const bars = [...w.querySelectorAll('.dsurf__bar')]; const box = w.querySelector('.dsurf__day .dsurf__barbox')?.getBoundingClientRect(); return { top: Number(w.dataset.weekTop), ticks: [...w.querySelectorAll('.dsurf__ytick')].map((t) => { const r = t.getBoundingClientRect(); return { text: t.textContent.trim(), shown: r.width > 0 && r.height > 0 } }), bars: bars.length, wrong: bars.filter((b) => !b.classList.contains('dsurf__bar--' + tone(b.dataset.quality))).map((b) => b.dataset.quality), over: bars.filter((b) => box && b.getBoundingClientRect().top < box.top - 1).length, words: [...w.querySelectorAll('.dsurf__day')].map((d) => [d.querySelector('.dsurf__drange')?.textContent.trim(), d.querySelector('.dsurf__dq')?.textContent.trim()].join(' ')), best: [...w.querySelectorAll('.dsurf__day[data-best="true"] .dsurf__best')].map((b) => b.textContent), cut: [...w.querySelectorAll('.dsurf__ytick, .dsurf__drange, .dsurf__dq, .dsurf__best, .dsurf__dname')].filter((e) => { const r = e.getBoundingClientRect(); const pr = w.getBoundingClientRect(); return r.right > pr.right + 1 || r.left < pr.left - 1 }).map((e) => e.textContent.trim()) } })()`)
+      console.log(`  week bars: ${JSON.stringify(wb)}`)
+      if (wb === null) fail('Week tab: no week bars')
+      else {
+        if (!(wb.top >= 3)) fail(`Week bars: the scale's top is ${wb.top} ft, not the week's max of 3 ft or more`)
+        if (wb.ticks.length < 2 || wb.ticks.length > 3 || wb.ticks[0].text !== '0' || !/ ft$/.test(wb.ticks[wb.ticks.length - 1].text) || !wb.ticks.every((t) => t.shown)) fail(`Week bars: the axis reads ${JSON.stringify(wb.ticks)}, not 0 … N ft, two or three ticks on screen`)
+        if (wb.bars > 0 && wb.wrong.length > 0) fail(`Week bars: bars not in their quality's colour: ${JSON.stringify(wb.wrong)}`)
+        if (wb.over > 0) fail(`Week bars: ${wb.over} bars over the top of the scale`)
+        if (!wb.words.every((x) => /^(— ?|\S+ (Poor|Poor-Fair|Fair|Good))$/.test(x))) fail(`Week bars: a day without its size and quality word: ${JSON.stringify(wb.words)}`)
+        if (wb.bars > 0 && JSON.stringify(wb.best) !== JSON.stringify(['Best'])) fail(`Week bars: ${wb.best.length} days marked Best, not one`)
+        for (const x of wb.cut) fail(`Week bars: "${x}" runs out of the chart`)
+      }
       await shot('surf-week')
+    }
+    if (key === '390x844') {
       /* Cams */
       await tap('.tipage--surf button[role="tab"]:has-text("Cams")')
       /*

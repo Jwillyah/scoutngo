@@ -1098,18 +1098,33 @@
   font-weight: 800;
   line-height: 1.1;
 }
-/* A short picture: words go first, then the sky's band, then the arrows shrink. */
+/*
+ * A short picture: the window's words go first, then the sky's band, then
+ * the arrows shrink. THE TIME WORDS STAY (Addendum 5, F6; 6 Dec 8:59 AM,
+ * Sandbridge: the Surf tile's "now" and "7p" were gone). This block hid
+ * .hpic__ticks too (a548072), and the alert lines left the pictures under
+ * 48 px, so every chart lost its axis at once; D1 says a chart keeps it. The
+ * row closes up to its 12 px words instead, and the drawing takes the rest.
+ * tests/tilePicFit.test.ts holds it; home fit and briefing look.
+ */
 @container (max-height: 48px) {
-  .hpic__ticks,
   .hpic__windowt,
   .hpic__arrowat {
     display: none;
+  }
+  .hpic__ticks {
+    height: 12px;
+    margin-top: 1px;
+    line-height: 1;
   }
 }
 @container (max-height: 34px) {
   .hpic__top,
   .hpic__limitt {
     display: none;
+  }
+  .hpic__draw {
+    min-height: 6px;
   }
 }
 /*
