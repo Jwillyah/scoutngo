@@ -28,6 +28,12 @@
  *             Sky and Weather opened from the home: each lands where it
  *             came from, never on the spot search
  *
+ *   Settings  Batch SIMPLE-5, addendum 6, G2 and G3 (WebKit, an iPhone 13
+ *             tab): every way out of Settings, from the home and from the
+ *             map, lands where it was opened from and never on the planner;
+ *             and on a phone that picked Fish before it was turned off, no
+ *             screen shows the word Fish (the block at the end says which)
+ *
  * Nothing on a page says safe or clear (rule 28; ux-rules 12), except the
  * station's own "below 12,000 ft" cloud report, which is about cloud.
  */
@@ -36,14 +42,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, webkit, devices } from './gate/playwright.mjs'
 import { ensureApp, findChrome, goToStage, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
-import { goHome } from './preflight.mjs'
+import { goHome, TILE_HOLD_MS } from './preflight.mjs'
 
 import { shareLink } from '../src/lib/planShare.ts'
 import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
 import { placeKey } from '../src/core/venueName.ts'
 
 guardAudit('pages')
-const watchdog = startWatchdog('pages', 600_000)
+const watchdog = startWatchdog('pages', 900_000)
 const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'pages')
 mkdirSync(OUT, { recursive: true })
 
@@ -76,7 +82,8 @@ const LOOKS = [
 ]
 const browsers = {}
 try {
-  for (const [label, engine, viewport, insets] of LOOKS) {
+  /* SCOUTNGO_PAGES_SETTINGS_ONLY=1: only the Settings exits and Fish block at the end, for working on it (the gate runs it all). */
+  for (const [label, engine, viewport, insets] of process.env.SCOUTNGO_PAGES_SETTINGS_ONLY === '1' ? [] : LOOKS) {
     console.log(`\n### ${label}`)
     browsers[engine] ??= engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: findChrome() })
     const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport })
@@ -381,6 +388,312 @@ try {
     await wait(3000)
     if (!(await ev(`!!document.querySelector('.spage')`))) fail(`${label}: the map's Cloud chip opened no Sky page`)
     if (await ev(`!!document.querySelector('.skyc__tabs')`)) fail(`${label}: the Sky sheet's tabs are still on the map`)
+    await ctx.close()
+    watchdog.note(label)
+  }
+
+  /*
+   * ------------------------------------------------ Settings' exits, and Fish
+   *
+   * Batch SIMPLE-5, addendum 6 (field, 6 Dec, a first open on scoutngo.com):
+   *
+   * G2  Settings › Kit › Done landed on the planner ("Drag the pin to the
+   *     exact spot · Next"). Every way out of Settings, opened from the home
+   *     and from the map: its Back, the phone's Back, Camera + lenses › Done,
+   *     Drone › Done, More › Back, Debug › Back, About › Back (and the phone's
+   *     Back on About), What leaves my phone's and Data & credits' close,
+   *     from the home's ☰ and from the /settings address (the map's top bar
+   *     has no ☰). Each lands where Settings was opened from (the home; from
+   *     the address, the home or the map under it; a sub-page or a drawer
+   *     lands on Settings, and Settings' Back then on the origin), with no
+   *     planner on screen: no Setup wizard, no shoot card, no "Drag the pin".
+   *     Identified positively (docs/failure-modes.md C): the home is .home
+   *     with its tiles; the map is the shell's plan with no home, no page and
+   *     its canvas over 60% of the screen. Then Menu › Saved spots (the other
+   *     drawer, a planner door until 6 Dec) and Menu › About, from the home.
+   *
+   * G3  Fish still showed in "What do you do outside?" and Settings › What I
+   *     do. This phone picked Fish before it was turned off (persona fish
+   *     stored): the home, the persona picker, the menu, Settings and More,
+   *     Layers and its More, the Weather map's bar and its More, and the
+   *     Weather, Sky, Drone, Surf and Tide pages must have no visible word
+   *     "Fish" (the U.S. Fish and Wildlife Service, an agency's name on the
+   *     airspace card, excepted). The home's pill must read "Pick yours".
+   *
+   * WebKit as an iPhone 13 in a tab. Counted: too few exits or screens looked
+   * at is a failure to look.
+   */
+  {
+    const label = 'Settings exits and Fish'
+    console.log(`\n### ${label} (WebKit, iPhone 13 tab)`)
+    browsers.webkit ??= await webkit.launch()
+    /* SCOUTNGO_PAGES_SETTINGS_LOOK=390x664:47:34 (width x height : safe top : safe bottom) draws this block at another size, for the contact sheets (g2-sheet-*.png). */
+    const [lw, lh, lt, lb] = (process.env.SCOUTNGO_PAGES_SETTINGS_LOOK ?? '390x844:0:0').split(/[x:]/).map(Number)
+    const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: lw, height: lh } })
+    await ctx.addInitScript(([top, bottom]) => {
+      const add = () => {
+        const st = document.createElement('style')
+        st.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
+        document.head.appendChild(st)
+      }
+      if (document.head) add()
+      else document.addEventListener('DOMContentLoaded', add)
+    }, [lt || 0, lb || 0])
+    await ctx.addInitScript((at) => {
+      try {
+        if (sessionStorage.getItem('audit.g2') === null) {
+          sessionStorage.setItem('audit.g2', '1')
+          localStorage.setItem('scoutngo.landing.v1', 'true')
+          localStorage.setItem('scoutngo.nearMe.v1', 'off')
+          /* Picked before Fish was turned off. */
+          localStorage.setItem('scoutngo.persona.v1', 'fish')
+          localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify({ at, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }))
+        }
+      } catch {
+        /* about:blank */
+      }
+      /* A person, not a driver: the home opens on a bare front door (src/lib/briefingOpen.ts). */
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+    }, PIER)
+    const page = await ctx.newPage()
+    await page.clock.install({ time: new Date('2026-12-06T14:17:00Z') })
+    await page.clock.resume()
+    const wait = (ms) => page.waitForTimeout(ms)
+    const ev = (x) => page.evaluate(x)
+    const shotOf = (name) => page.screenshot({ path: join(OUT, `g2-${name.replace(/\W+/g, '-').slice(0, 60)}.png`) }).catch(() => {})
+    let couldNot = 0
+    const tap = async (locator, what) => {
+      try {
+        await locator.first().click({ timeout: 6000 })
+        return true
+      } catch {
+        fail(`${label}: could not tap ${what}`)
+        couldNot += 1
+        await shotOf(`could-not-${what}`)
+        return false
+      }
+    }
+    const SCREEN = `JSON.stringify((() => {
+      const vis = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden' }
+      const area = (e) => { const r = e.getBoundingClientRect(); return (Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))) / (innerWidth * innerHeight) }
+      const canvases = [...document.querySelectorAll('canvas.maplibregl-canvas')].filter(vis)
+      return {
+        path: location.pathname,
+        home: vis(document.querySelector('.home')) && !!document.querySelector('.home [data-tile]'),
+        settings: vis(document.querySelector('.page.setpage')),
+        settingsTitle: document.querySelector('.page.setpage .page__title')?.textContent ?? null,
+        page: [...document.querySelectorAll('.page')].filter(vis).map((p) => p.getAttribute('aria-label')),
+        drawer: vis(document.querySelector('.drawer')),
+        shell: document.querySelector('.shell')?.className.match(/shell--([a-z]+)/)?.[1] ?? null,
+        mapShare: Math.round(canvases.reduce((a, c) => Math.max(a, area(c)), 0) * 100) / 100,
+        setup: vis(document.querySelector('.mode-setup')),
+        shootCard: vis(document.querySelector('.shootc')),
+        dragPin: /Drag the pin/.test(document.body.innerText),
+      }
+    })())`
+    const screen = async () => JSON.parse(await ev(SCREEN))
+    const settle = async (want) => {
+      let s = await screen()
+      for (let i = 0; i < 20 && !want(s); i += 1) {
+        await wait(250)
+        s = await screen()
+      }
+      return s
+    }
+    const isMap = (s) => s.shell === 'plan' && !s.home && s.page.length === 0 && !s.drawer && s.mapShare > 0.6
+    const isSettings = (s) => s.settings && s.settingsTitle === 'Settings' && !s.drawer
+    const noPlanner = (step, s) => {
+      if (s.setup || s.shootCard || s.dragPin) {
+        fail(`${label}: ${step}: the planner is on screen (${JSON.stringify(s)})`)
+        return false
+      }
+      return true
+    }
+
+    /* Fish: what a person can read on the screen on top, and what a screen reader says there. */
+    let fishLooked = 0
+    const noFish = async (where) => {
+      await wait(600)
+      const found = JSON.parse(await ev(`JSON.stringify((() => {
+        const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]') }
+        const said = [...document.querySelectorAll('[aria-label]')].filter(vis).map((e) => e.getAttribute('aria-label'))
+        const text = document.body.innerText + '\\n' + said.join('\\n')
+        const hits = text.split('\\n').filter((l) => /\\bfish\\b/i.test(l.replace(/Fish and Wildlife/g, '')))
+        return { chars: document.body.innerText.length, hits }
+      })())`))
+      fishLooked += 1
+      console.log(`  Fish on ${where}: ${found.hits.length === 0 ? 'none' : JSON.stringify(found.hits)} (${found.chars} characters read)`)
+      if (found.chars < 40) fail(`${label}: ${where}: only ${found.chars} characters on screen, nothing to read for Fish`)
+      for (const h of found.hits) fail(`${label}: ${where} shows "${h.trim().slice(0, 80)}"`)
+      if (found.hits.length > 0) await shotOf(`fish-${where}`)
+    }
+
+    const front = async () => {
+      await page.goto(`${APP_ORIGIN}/`)
+      for (let i = 0; i < 50; i += 1) {
+        if (await ev(`!!document.querySelector('.home button[aria-label="Menu"]')`)) break
+        await wait(400)
+      }
+      await wait(800)
+    }
+    const openSettings = async (from) => {
+      if (from === '/settings address') {
+        /* A link to /settings (src/lib/menu.ts): the app takes the address and opens Settings itself. */
+        await page.goto(`${APP_ORIGIN}/settings`)
+        await wait(2500)
+      } else {
+        await front()
+        if (!(await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button'))) return false
+        await wait(500)
+        if (!(await tap(page.locator('.mrow[data-menu="settings"]'), 'Menu › Settings'))) return false
+      }
+      const s = await settle(isSettings)
+      if (!isSettings(s)) {
+        fail(`${label}: from the ${from}, Menu › Settings opened no Settings (${JSON.stringify(s)})`)
+        couldNot += 1
+        return false
+      }
+      return true
+    }
+    const settingsBack = () => tap(page.locator('.page.setpage .page__back:visible'), "Settings' Back")
+    const row = (name) => page.locator('.page.setpage .set2__row--tap', { hasText: name })
+    /* Each exit: what it does, and whether it leaves Settings up (then Settings' Back is the way out). */
+    const EXITS = [
+      ["Settings' Back", false, () => settingsBack()],
+      ['the phone Back', false, async () => (await page.goBack().catch(() => null), true)],
+      ['Camera + lenses › Done', true, async () => (await shotOf('sheet-settings'), await tap(row('Camera + lenses'), 'Settings › Camera + lenses')) && (await settle((s) => s.drawer), await shotOf('sheet-kit-over-settings'), true) && tap(page.locator('.drawer__close:visible'), "the Kit drawer's Done")],
+      ['Drone › Done', true, async () => (await tap(page.locator('.setpage section[aria-label="My gear"] .set2__row--tap', { hasText: /Drone/i }), 'Settings › My gear › Drone')) && (await settle((s) => s.drawer)) && tap(page.locator('.drawer__close:visible'), "the Kit drawer's Done")],
+      ['More › Back', true, async () => (await tap(row('More'), 'Settings › More')) && (await wait(600), tap(page.locator('.page.setpage .page__back:visible'), "More's Back"))],
+      ['Debug › Back', true, async () => (await tap(row('Debug'), 'Settings › Debug')) && (await wait(600), tap(page.locator('.page.setpage .page__back:visible'), "Debug's Back"))],
+      ['About › Back', true, async () => (await tap(row('About'), 'Settings › About')) && (await wait(800), tap(page.locator('.page.aboutpage .page__back:visible'), "About's Back"))],
+      ['About › the phone Back', true, async () => (await tap(row('About'), 'Settings › About')) && (await wait(800), await page.goBack().catch(() => null), true)],
+      ['What leaves my phone › Close', true, async () => (await tap(row('What leaves my phone'), 'Settings › What leaves my phone')) && (await wait(800), tap(page.locator('.page.privacy .page__close:visible, .page.privacy .page__back:visible'), 'Privacy’s close'))],
+      ['Data & credits › Close', true, async () => (await tap(row('Data & credits'), 'Settings › Data & credits')) && (await wait(800), tap(page.locator('.page.credits .page__close:visible, .page.credits .page__back:visible'), 'Credits’ close'))],
+    ]
+    let exits = 0
+    for (const from of ['home', '/settings address']) {
+      const atOrigin = (s) => (from === 'home' ? s.home : s.home || isMap(s))
+      for (const [exit, stays, go] of EXITS) {
+        const step = `from the ${from}: Settings › ${exit}`
+        if (!(await openSettings(from))) continue
+        if (!(await go())) continue
+        if (stays) {
+          const s = await settle(isSettings)
+          console.log(`  ${step}: ${JSON.stringify(s)}`)
+          if (!noPlanner(step, s)) continue
+          if (!isSettings(s) || s.path !== '/settings') {
+            await shotOf(step)
+            fail(`${label}: ${step}: not back on Settings (${JSON.stringify(s)})`)
+            continue
+          }
+          if (!(await settingsBack())) continue
+        }
+        const s = await settle(atOrigin)
+        exits += 1
+        console.log(`  ${step}${stays ? ', then Back' : ''}: ${JSON.stringify(s)}`)
+        if (!noPlanner(step, s)) {
+          await shotOf(step)
+          continue
+        }
+        if (!atOrigin(s) || s.settings) {
+          await shotOf(step)
+          fail(`${label}: ${step}: not on the ${from} it was opened from (${JSON.stringify(s)})`)
+        }
+      }
+    }
+    console.log(`  Settings exits: ${exits} walked`)
+
+    /* Menu › Saved spots from the home: the drawer over the home, Done the home again. Menu › About: its Back is the home. */
+    await front()
+    if ((await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) && (await wait(500), await tap(page.locator('.mrow[data-menu="saved"]'), 'Menu › Saved spots'))) {
+      const open = await settle((s) => s.drawer)
+      if (!open.drawer) fail(`${label}: Menu › Saved spots opened no drawer (${JSON.stringify(open)})`)
+      noPlanner('Menu › Saved spots', open)
+      if (await tap(page.locator('.drawer__close:visible'), "the Saved drawer's Done")) {
+        const s = await settle((x) => x.home)
+        exits += 1
+        console.log(`  home › Menu › Saved spots › Done: ${JSON.stringify(s)}`)
+        if (noPlanner('home › Menu › Saved spots › Done', s) && !s.home) fail(`${label}: home › Menu › Saved spots › Done: not the home (${JSON.stringify(s)})`)
+      }
+    }
+    await front()
+    if ((await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) && (await wait(500), await tap(page.locator('.mrow[data-menu="about"]'), 'Menu › About'))) {
+      await wait(1000)
+      if (await tap(page.locator('.page.aboutpage .page__back:visible'), "About's Back")) {
+        const s = await settle((x) => x.home)
+        exits += 1
+        console.log(`  home › Menu › About › Back: ${JSON.stringify(s)}`)
+        if (noPlanner('home › Menu › About › Back', s) && !s.home) fail(`${label}: home › Menu › About › Back: not the home (${JSON.stringify(s)})`)
+      }
+    }
+    if (exits < EXITS.length * 2 + 2) fail(`${label}: only ${exits} of ${EXITS.length * 2 + 2} exits were walked`)
+
+    /* ---- G3: no Fish, on a phone that picked Fish. */
+    await front()
+    const pill = await ev(`document.querySelector('.home [data-persona-pill]')?.textContent?.trim() ?? null`)
+    console.log(`  the home's pill, Fish picked before: ${JSON.stringify(pill)}`)
+    await shotOf('sheet-home-fish-picked-before')
+    if (pill !== 'Pick yours') fail(`${label}: a phone that picked Fish shows the pill ${JSON.stringify(pill)}, not "Pick yours"`)
+    await noFish('the home')
+    if (await tap(page.locator('.home [data-persona-pill]'), "the home's persona pill")) {
+      await wait(800)
+      const opts = await ev(`[...document.querySelectorAll('.actpick--persona [data-persona]')].map((b) => b.getAttribute('data-persona')).join(',')`)
+      console.log(`  "What do you do outside?": ${opts}`)
+      if (opts !== 'surf,shoot,drone,weather') fail(`${label}: "What do you do outside?" offers ${JSON.stringify(opts)}, not the four without Fish`)
+      await noFish('"What do you do outside?"')
+      await shotOf('sheet-what-do-you-do')
+      await tap(page.locator('.actpick__later'), 'Not now')
+      await wait(600)
+    }
+    if (await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) {
+      await noFish('the menu')
+      if (await tap(page.locator('.mrow[data-menu="settings"]'), 'Menu › Settings')) {
+        await settle(isSettings)
+        await noFish('Settings')
+        const what = await ev(`document.querySelectorAll('.setpage section[aria-label="What I do"] .set2__row').length`)
+        if (what !== 4) fail(`${label}: Settings › What I do has ${what} rows, not the four without Fish`)
+        if (await tap(row('More'), 'Settings › More')) {
+          await noFish('Settings › More')
+          await tap(page.locator('.page.setpage .page__back:visible'), "More's Back")
+        }
+        await settingsBack()
+      }
+    }
+    for (const tile of ['weather', 'sky', 'drone', 'surf', 'tide']) {
+      await front()
+      await wait(TILE_HOLD_MS)
+      if (!(await tap(page.locator(`.home [data-tile="${tile}"]`), `the home's ${tile} tile`))) continue
+      await wait(3000)
+      await noFish(`the ${tile} page`)
+    }
+    /* The Wind tile: the Weather map, its bar and the bar's More. */
+    await front()
+    await wait(TILE_HOLD_MS)
+    if (await tap(page.locator('.home [data-tile="wind"]'), "the home's Wind tile")) {
+      await wait(3000)
+      await noFish("the Weather map's bar")
+      if (await tap(page.locator('.ltl__more'), "the bar's More")) {
+        await noFish("the Weather map bar's More")
+        await page.keyboard.press('Escape')
+        await wait(400)
+        if ((await page.locator('[data-layer-pick="off"]:visible').count()) > 0) await page.locator('[data-layer-pick="off"]:visible').first().click()
+        else if (await tap(page.locator('.ltl__more'), "the bar's More")) await tap(page.locator('[data-layer-pick="off"]'), 'Off')
+        await wait(1200)
+      }
+    }
+    /* The map's Layers, and its More. */
+    if (await tap(page.locator('button[aria-label="Features"]:visible'), 'the Layers button')) {
+      await wait(900)
+      await noFish('Layers')
+      if (await tap(page.locator('.sheet .feat3__row--more'), 'Layers › More')) {
+        await wait(700)
+        await noFish('Layers › More')
+      }
+    }
+    console.log(`  Fish: ${fishLooked} screens read`)
+    if (fishLooked < 14) fail(`${label}: only ${fishLooked} screens were read for Fish (want 14)`)
+    if (couldNot > 0) console.log(`  ${couldNot} taps could not be made`)
+    looked += 1
     await ctx.close()
     watchdog.note(label)
   }

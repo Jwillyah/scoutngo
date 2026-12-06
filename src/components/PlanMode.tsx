@@ -200,6 +200,7 @@ import { TerrainLightPage } from './TerrainLightPage.tsx'
 import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
 import { FLAT_M } from '../core/contours.ts'
 import { SettingsPage } from './SettingsPage.tsx'
+import { routedPageAt } from '../lib/settingsNav.ts'
 import { PhaseRule } from './PhaseRule.tsx'
 import { shadowKeyLine, shadowKeyNotes } from '../lib/shadowKey.ts'
 import { useTouchDebug } from '../lib/touchDebug.ts'
@@ -982,15 +983,41 @@ export function PlanMode({
     if (page !== 'settings' && page !== 'about') return
     const route = `/${page}`
     if (window.location.pathname !== route) window.history.pushState({ page }, '', route + window.location.search + window.location.hash)
+    /*
+     * Batch SIMPLE-5, addendum 6, G2: the address says which page is up (About's
+     * Back from Settings is Settings again), and leaving both is where they were
+     * opened from: the home when the menu opened them over it (App's onPageBack).
+     */
     const onPop = () => {
-      if (window.location.pathname !== route) setPage(null)
+      if (window.location.pathname === route) return
+      const at = routedPageAt(window.location.pathname)
+      setPage(at)
+      if (at === null) pageBack.current?.()
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [page])
+  const pageBack = useRef(onPageBack)
+  useEffect(() => {
+    pageBack.current = onPageBack
+  }, [onPageBack])
+  /*
+   * A routed page replaced by one without an address (Settings › Camera + lenses ›
+   * "Try your settings on a photo" opens Exposure in its place) takes its address
+   * with it: a /settings left behind was Settings again under the next Back.
+   */
+  const routedBefore = useRef<'settings' | 'about' | null>(null)
+  useEffect(() => {
+    const was = routedBefore.current
+    routedBefore.current = page === 'settings' || page === 'about' ? page : null
+    if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash)
+  }, [page])
   const closeRoutedPage = () => {
-    if (window.location.pathname === '/settings' || window.location.pathname === '/about') window.history.back()
-    else setPage(null)
+    if (routedPageAt(window.location.pathname) !== null) window.history.back()
+    else {
+      setPage(null)
+      onPageBack?.()
+    }
   }
   /* Sky › Calendar, a page of its own (CalendarPage.tsx). ?calendar=1 opens it, for the overflow audit. */
   const [calFilters, setCalFilters] = useState<CalCat[]>([])

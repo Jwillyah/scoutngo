@@ -129,6 +129,7 @@ import { retrying } from './lib/retrying.ts'
 import { planForNow } from './lib/planForNow.ts'
 import { useNow } from './lib/useNow.ts'
 import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
+import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
 import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
 import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_OLD, PLANNER_EXTRA_DOORS } from './config/flags.ts'
 import { placeOf, shownGroups, usePlaceGroups } from './lib/placeGroups.ts'
@@ -207,6 +208,8 @@ const PlanMode = lazyPage(() => import('./components/PlanMode.tsx').then((m) => 
 const FieldMode = lazyPage(() => import('./components/FieldMode.tsx').then((m) => ({ default: m.FieldMode })))
 const NowScreen = lazyPage(() => import('./components/NowScreen.tsx').then((m) => ({ default: m.NowScreen })))
 const SetupMode = lazyPage(() => import('./components/SetupMode.tsx').then((m) => ({ default: m.SetupMode })))
+/* Batch SIMPLE-5, addendum 6, G2: Kit and Saved over whatever is on screen, not the planner's (src/lib/settingsNav.ts). */
+const KitSavedDrawer = lazyPage(() => import('./components/KitSavedDrawer.tsx').then((m) => ({ default: m.KitSavedDrawer })))
 const PrivacyPage = lazyPage(() => import('./components/PrivacyPage.tsx').then((m) => ({ default: m.PrivacyPage })))
 const CreditsPage = lazyPage(() => import('./components/CreditsPage.tsx').then((m) => ({ default: m.CreditsPage })))
 const Viewfinder = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.Viewfinder })))
@@ -1655,6 +1658,8 @@ function App() {
       window.removeEventListener('pageshow', wake)
     }
   }, [briefOpen, weatherOpen, skyOpen, droneOpen, fishOpen])
+  /* Batch SIMPLE-5, addendum 6, G2: Menu › Kit or Saved, Settings › Camera + lenses or Drone: the drawer over the screen. */
+  const [gearDrawer, setGearDrawer] = useState<DrawerKind | null>(null)
   const [drawerRequest, setDrawerRequest] = useState<{ drawer: 'kit' | 'saved'; tick: number }>({
     drawer: 'kit',
     tick: 0,
@@ -1763,8 +1768,8 @@ function App() {
         return
       case 'kit':
       case 'saved':
-        openPlanner(item === 'kit' ? 'menu-kit' : 'menu-saved')
-        setDrawerRequest((r) => ({ drawer: item, tick: r.tick + 1 }))
+        /* Batch SIMPLE-5, addendum 6, G2: a drawer over the screen (Settings, the home, the map), never the planner; Done is that screen again. */
+        setGearDrawer(menuDrawer(item))
         return
     }
   }
@@ -1773,7 +1778,8 @@ function App() {
    * its most useful page.
    */
   const onMenuTarget = (target: MenuTarget) => {
-    setPageFromHome(false)
+    /* Batch SIMPLE-5, addendum 6, G2: Settings and About opened with the home up go back to it (src/lib/settingsNav.ts). */
+    setPageFromHome(returnsHome(target, briefOpen))
     /* Batch Pages, Section 3: the Sky page opens over whatever is there, the home included. */
     if (target === 'sky') {
       setSkyOpen(true)
@@ -1792,8 +1798,8 @@ function App() {
       setReportOpen(true)
       return
     }
-    /* The menu opened over the home: what it opens is under the home, so the home steps aside. */
-    if (target !== 'today') setBriefOpen(false)
+    /* The menu opened over the home: what it opens is under the home, so the home steps aside (not for Kit and Saved, drawn over it). */
+    if (!keepsHome(target)) setBriefOpen(false)
     switch (target) {
       case 'today':
         setBriefOpen(true)
@@ -2620,6 +2626,38 @@ function App() {
       {/* Batch SIMPLE-4, Section 0: kept on this phone too (src/lib/errorLog.ts diedIn), so 3D and Fly stay shut until a Try again. */}
       {died === null ? null : <ScreenFailCard title={MEMORY_TITLE} message={`${failedWords({ where: died, why: 'reloaded' })} Back on the 2D map; 3D and Fly stay shut until you try again.`} backLabel={BACK_TO_2D} onBack={() => setDied(null)} />}
       <NewBuildNotice check={newBuild} />
+      {gearDrawer === null ? null : (
+        <Suspense fallback={null}>
+          <KitSavedDrawer
+            drawer={gearDrawer}
+            over
+            onDone={() => setGearDrawer(null)}
+            kit={{ value: kit, onChange: onKitChange, kit: kitProfile, onKitChange: setKitProfile, shelved, onShelve, note: kitNote }}
+            saved={{
+              spots,
+              onSave: saveSpot,
+              onLoad: loadSpot,
+              onDelete: (id) => setSpots(spots.filter((spot) => spot.id !== id)),
+              onImport: (incoming) => setSpots(mergeSpots(spots, incoming)),
+              suggestedName: shortVenueLabel(venueNameState, venue.latitude, venue.longitude, nearbyName),
+              canSave: centre !== null,
+              currentPlan,
+            }}
+            onOpenExposure={() => {
+              setGearDrawer(null)
+              /* Exposure takes Settings' place; its close is the map, as from the planner's drawer. */
+              setPageFromHome(false)
+              setBriefOpen(false)
+              setMode('plan')
+              setCardRequest((r) => ({ kind: 'exposure', tick: r.tick + 1 }))
+            }}
+            onOpenViewfinder={() => {
+              setGearDrawer(null)
+              setViewfinderOpen(true)
+            }}
+          />
+        </Suspense>
+      )}
       {/* Batch Polish, Section 1: setup (and its map) mounts when the home is not over it; its state is this component's. */}
       {mode === 'setup' && !briefOpen ? (
         <div className="mode-setup">

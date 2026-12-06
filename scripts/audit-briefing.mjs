@@ -22,10 +22,11 @@
  *   words     never "safe", never "clear to", never a red ground
  *   first run a bare launch: "Where do you go?" with its box focused, spots
  *             near the location once, one tap to the home; then "What do you
- *             do outside?": ONE tap on Fish picks it, keeps it on the phone
- *             and keeps the five tiles, "Fish first"; a fresh profile
- *             (its own context, through the landing): the five tiles'
- *             pictures drawn within 10 s of the pick (Addendum 6, G6)
+ *             do outside?": the four without Fish (off behind HOME_FISH_TILE,
+ *             addendum 6, G3); ONE tap on Drone picks it, keeps it on the
+ *             phone and keeps the five tiles, "Drone first"
+ *             The fresh profile (its own context, through the landing): the five
+ *             tiles' pictures drawn within 10 s of the pick (Addendum 6, G6).
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -275,18 +276,19 @@ try {
       const choices = await ev(`[...document.querySelectorAll('.actpick--persona [data-persona]')].map((b) => b.dataset.persona).join(' ')`)
       console.log(`  then: ${question} (${choices})`)
       if (question !== 'What do you do outside?') fail(`no "What do you do outside?" after the first spot (${JSON.stringify(question)})`)
-      if (choices !== 'surf shoot fish drone weather') fail(`the choices are "${choices}", not Surf · Shoot · Fish · Drone · Just weather`)
+      /* Batch SIMPLE-5, addendum 6, G3: Fish is off (src/config/flags.ts HOME_FISH_TILE), here too. */
+      if (choices !== 'surf shoot drone weather') fail(`the choices are "${choices}", not Surf · Shoot · Drone · Just weather`)
       /* ONE tap: no Continue. */
-      await page.locator('.actpick--persona [data-persona="fish"]').click().catch(() => fail('no Fish choice'))
+      await page.locator('.actpick--persona [data-persona="drone"]').click().catch(() => fail('no Drone choice'))
       await wait(1500)
       const kept = await ev(`localStorage.getItem('scoutngo.persona.v1')`)
       const after = JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home .htile')].map((t) => t.dataset.tile).join(' '), pill: document.querySelector('.home .homep__pill')?.textContent ?? null, open: !!document.querySelector('.actpick--sheet') })`))
-      console.log(`  one tap on Fish: kept ${kept}, ${JSON.stringify(after)}`)
-      if (kept !== 'fish') fail(`the pick was kept as ${JSON.stringify(kept)}`)
+      console.log(`  one tap on Drone: kept ${kept}, ${JSON.stringify(after)}`)
+      if (kept !== 'drone') fail(`the pick was kept as ${JSON.stringify(kept)}`)
       if (after.open) fail('the picker stayed open after one tap')
-      if (after.tiles !== 'sky drone wind tide surf') fail(`Fish: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf (Fish is off)`)
-      if (after.pill !== 'Fish first') fail(`Fish: the pill reads ${JSON.stringify(after.pill)}`)
-      await page.screenshot({ path: join(OUT, `home-fish-first-run.png`) })
+      if (after.tiles !== 'sky drone wind tide surf') fail(`Drone: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf`)
+      if (after.pill !== 'Drone first') fail(`Drone: the pill reads ${JSON.stringify(after.pill)}`)
+      await page.screenshot({ path: join(OUT, `home-drone-first-run.png`) })
       await ctx.close()
     }
     await ctx.close()

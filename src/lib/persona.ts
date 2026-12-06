@@ -17,9 +17,29 @@
  */
 import { useCallback, useSyncExternalStore } from 'react'
 import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
+import { HOME_FISH_TILE } from '../config/flags.ts'
 
 export type Persona = Activity
 export const PERSONAS: readonly Persona[] = ['surf', 'shoot', 'fish', 'drone', 'weather']
+
+/*
+ * FISH IS OFF, EVERYWHERE (Batch SIMPLE-5, addendum 6, G3). Section 2 hid the
+ * home's Fish tile behind HOME_FISH_TILE (src/config/flags.ts) and left Fish
+ * in "What do you do outside?" and Settings › What I do. With the flag off
+ * the pickers offer the other four, and a phone that picked Fish before
+ * reads as not yet answered (null): the home's pill says "Pick yours", the
+ * tiles are the one order every persona gets, and the question comes back
+ * with the next spot picked. What is stored is left as it is, so the flag
+ * turned on brings Fish back as it was picked.
+ */
+export function personasShown(fishOn: boolean = HOME_FISH_TILE): readonly Persona[] {
+  return fishOn ? PERSONAS : PERSONAS.filter((p) => p !== 'fish')
+}
+
+/** A persona as the app may show it: one the flag hides is not answered yet. */
+export function shownPersona(p: Persona | null, fishOn: boolean = HOME_FISH_TILE): Persona | null {
+  return p !== null && personasShown(fishOn).includes(p) ? p : null
+}
 
 export const PERSONA_KEY = 'scoutngo.persona.v1'
 /** Batch M's list, read for the migration only. */
@@ -50,11 +70,11 @@ export function personaFromLegacy(raw: string | null): Persona | null {
 
 /** The persona on this phone: the stored one, else Batch M's first pick, else null (never asked). */
 export function readPersona(): Persona | null {
-  if (memory !== undefined) return memory
+  if (memory !== undefined) return shownPersona(memory)
   try {
     const own = revivePersona(localStorage.getItem(PERSONA_KEY))
-    if (own !== null) return own
-    return personaFromLegacy(localStorage.getItem(LEGACY_ACTIVITIES_KEY))
+    if (own !== null) return shownPersona(own)
+    return shownPersona(personaFromLegacy(localStorage.getItem(LEGACY_ACTIVITIES_KEY)))
   } catch {
     return null
   }

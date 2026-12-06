@@ -10,6 +10,12 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
 import { readPersona, subscribePersona, writePersona } from './persona.ts'
+import { HOME_FISH_TILE } from '../config/flags.ts'
+
+/** The choices the multi-pick offers: Fish only with its flag on (Batch SIMPLE-5, addendum 6, G3; src/lib/persona.ts personasShown). */
+export function activitiesShown(fishOn: boolean = HOME_FISH_TILE): readonly Activity[] {
+  return fishOn ? ACTIVITIES : ACTIVITIES.filter((a) => a !== 'fish')
+}
 
 export const ACTIVITIES_KEY = 'scoutngo.activities.v1'
 

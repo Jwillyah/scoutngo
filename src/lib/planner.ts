@@ -28,7 +28,8 @@ import type { Mode } from './mode.ts'
 /**
  * Where the tap was. The first three are the batch's doors (Menu › Plan a
  * shoot, Drone Preflight's "Plan a shoot ›", Sky Night's "Plan ›"); Kit and
- * Saved are Menu rows whose drawers live in setup; first-pin is a pin set in
+ * Saved were Menu rows whose drawers lived in setup (shut since 6 Dec: the
+ * drawer opens over the screen, src/lib/settingsNav.ts); first-pin is a pin set in
  * the first run's setup (App keepFirstRun), so the wizard carries on. The rest are SIMPLE-1's
  * extra doors, shut behind PLANNER_EXTRA_DOORS.
  */
@@ -44,9 +45,14 @@ export type PlannerDoor =
   | 'viewfinder-set-up'
 
 /** The doors the batch keeps open: Menu and the explicit Plan buttons. */
-export const PLANNER_DOORS: readonly PlannerDoor[] = ['menu', 'drone-preflight', 'sky-night', 'menu-kit', 'menu-saved', 'first-pin']
-/** SIMPLE-1's other doors, shut unless the flag is on. */
-export const EXTRA_DOORS: readonly PlannerDoor[] = ['features-tool', 'now-plan-here', 'viewfinder-set-up']
+export const PLANNER_DOORS: readonly PlannerDoor[] = ['menu', 'drone-preflight', 'sky-night', 'first-pin']
+/**
+ * SIMPLE-1's other doors, shut unless the flag is on. Menu › Kit and Saved
+ * joined them on 6 Dec (Batch SIMPLE-5, addendum 6, G2): their drawer opens
+ * over the screen now (src/lib/settingsNav.ts), and the planner they opened
+ * was what Settings › Kit › Done landed on.
+ */
+export const EXTRA_DOORS: readonly PlannerDoor[] = ['features-tool', 'now-plan-here', 'viewfinder-set-up', 'menu-kit', 'menu-saved']
 
 export interface PlannerAsk {
   readonly door: PlannerDoor

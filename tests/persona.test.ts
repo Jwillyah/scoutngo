@@ -15,11 +15,18 @@ describe('the persona store', () => {
     expect(readActivities()).toBeNull()
   })
   it('a pick is kept under scoutngo.* and read back', () => {
+    writePersona('drone')
+    expect(store[PERSONA_KEY]).toBe('drone')
+    expect(PERSONA_KEY.startsWith('scoutngo.')).toBe(true)
+    expect(readPersona()).toBe('drone')
+    expect(readActivities()).toEqual(['drone'])
+  })
+  /* Batch SIMPLE-5, addendum 6, G3: Fish is off (HOME_FISH_TILE); a phone that picked it reads as not answered, and what it stored is kept. */
+  it('a stored Fish reads as not yet answered while Fish is off, and stays stored', () => {
     writePersona('fish')
     expect(store[PERSONA_KEY]).toBe('fish')
-    expect(PERSONA_KEY.startsWith('scoutngo.')).toBe(true)
-    expect(readPersona()).toBe('fish')
-    expect(readActivities()).toEqual(['fish'])
+    expect(readPersona()).toBeNull()
+    expect(readActivities()).toBeNull()
   })
   it('migrates Batch M’s list: its first pick leads, and the list is never written', () => {
     store[LEGACY_ACTIVITIES_KEY] = JSON.stringify(['shoot', 'drone', 'surf'])

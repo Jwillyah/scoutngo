@@ -114,6 +114,8 @@ export function installSystemBack(env: BackEnv): { remove: () => void; log: Back
  * and already answers; none is new.
  */
 export const BACK_CONTROLS = [
+  /* Batch SIMPLE-5, addendum 6, G2: the Kit and Saved drawer, over everything: its Done. */
+  '.drawer__close',
   '.menu__x',
   '.spick__x',
   '.now__close',

@@ -680,6 +680,11 @@
   overflow: hidden;
 }
 
+/* Batch SIMPLE-5, addendum 6, G2: opened over the home or a page (Settings › Kit), not inside setup: above the pages (.page is 75) and the menu. */
+.drawer--over {
+  z-index: 80;
+}
+
 
 /*
  * A STATED height, not a measured one, because the body's height is computed

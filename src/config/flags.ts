@@ -160,6 +160,12 @@ export const SKY_AGREE_BADGE = false
  * Tide · Surf (wide) (src/core/homeTiles.ts tileOrder). The tide turn and the
  * moon are on the Tide page; the tile's code stays in the tree. On, the
  * six-tile, persona-ordered home comes back.
+ *
+ * Addendum 6, G3 (6 Dec): this is the Fish flag for the whole app, not just
+ * the tile. Off, Fish is also out of "What do you do outside?" and Settings ›
+ * What I do (src/lib/persona.ts personasShown, src/lib/activities.ts
+ * activitiesShown), and a stored Fish persona reads as not yet answered.
+ * src/components/fishHidden.test.tsx and scripts/audit-pages.mjs hold it.
  */
 export const HOME_FISH_TILE = false
 

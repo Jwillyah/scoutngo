@@ -73,7 +73,7 @@ const TASKS = [
   },
   {
     name: 'the tide',
-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), persona('fish', 'Fish'), { tap: '.home [data-tile="tide"]', what: 'the Tide tile' }],
+    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), /* Fish is off (HOME_FISH_TILE, addendum 6 G3): the tide from Just weather, the same taps. */ persona('weather', 'Just weather'), { tap: '.home [data-tile="tide"]', what: 'the Tide tile' }],
     answer: value('tide'),
     page: `document.querySelector('.tipage--tide .tipage__value')?.textContent ?? null`,
     budget: [3, 4],

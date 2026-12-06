@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
-import { ACTIVITY_LINES, ACTIVITY_WORDS } from '../lib/activities.ts'
+import type { Activity } from '../core/homeDay.ts'
+import { activitiesShown, ACTIVITY_LINES, ACTIVITY_WORDS } from '../lib/activities.ts'
 import { ActivityIcon } from './ActivityIcon.tsx'
-import { PERSONAS, PERSONA_LINES, PERSONA_WORDS, type Persona } from '../lib/persona.ts'
+import { personasShown, PERSONA_LINES, PERSONA_WORDS, type Persona } from '../lib/persona.ts'
 
 /*
  * "WHAT DO YOU DO OUTSIDE?" (Batch M, Section 2; board "HOME 8 Nov ·
@@ -30,7 +30,7 @@ export function ActivityPicker({ variant, value, onDone, onLater }: ActivityPick
   }
   const list = (
     <ul className="actpick__list" role="group" aria-label="What do you do outside?">
-      {ACTIVITIES.map((a) => {
+      {activitiesShown().map((a) => {
         const on = picked.includes(a)
         return (
           <li key={a}>
@@ -98,7 +98,7 @@ export function PersonaPicker({ value, onPick, onLater }: { value: Persona | nul
         <h2 className="actpick__title">What do you do outside?</h2>
         <p className="actpick__sub">One tap. Your home leads with it. Change it anytime in Settings.</p>
         <ul className="actpick__list" role="group" aria-label="What do you do outside?">
-          {PERSONAS.map((p) => (
+          {personasShown().map((p) => (
             <li key={p}>
               <button type="button" className={`actpick__opt${value === p ? ' actpick__opt--on' : ''}`} aria-pressed={value === p} data-persona={p} onClick={() => onPick(p)}>
                 <span className={`actpick__tile actpick__tile--${p}`}>

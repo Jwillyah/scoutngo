@@ -1,7 +1,5 @@
 import { nowWindow } from '../core/nowWindow.ts'
-import { SavedLists } from './SavedLists.tsx'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { destinationPoint, type LatLon } from '../core/geo.ts'
 import type { KitProfile as KitProfileType } from '../core/kit.ts'
 import { pickableKit, type KitSelection } from '../lib/kitSelection.ts'
@@ -10,15 +8,14 @@ import { SHOOT_KIND_LABEL, type ShootKind } from '../core/shootWindow.ts'
 import type { Spot } from '../lib/spots.ts'
 import type { VenueDraft, VenueErrors } from '../lib/venue.ts'
 import { KitChips } from './KitChips.tsx'
-import { KitProfile } from './KitProfile.tsx'
 import type { FileKit } from '../lib/scoutFile.ts'
+import { KitSavedDrawer } from './KitSavedDrawer.tsx'
 import type { MapHandle } from './MapView.tsx'
 
 /* Batch Polish, Section 1, step 3: MapLibre is its own download, asked for when the map first mounts. */
 const MapView = lazy(() => import('./MapView.tsx').then((m) => ({ default: m.MapView })))
 import { ReachSlider } from './ReachSlider.tsx'
 import { SearchField } from './SearchField.tsx'
-import { SpotsPanel } from './SpotsPanel.tsx'
 import type { ResolvedName } from '../core/venueName.ts'
 import type { Units } from '../lib/units.ts'
 import { VenuePlate } from './VenuePlate.tsx'
@@ -258,43 +255,18 @@ export function SetupMode({
     return () => root.classList.remove('is-drawer-open')
   }, [drawer])
 
-  /* Portalled to the body: no scroller behind it to compete for a drag. */
+  /* Batch SIMPLE-5, addendum 6, G2: the one Kit and Saved drawer (src/components/KitSavedDrawer.tsx), here for the kit chips' Edit. */
   const drawerPanel =
-    drawer === 'none'
-      ? null
-      : createPortal(
-          <div className="drawer">
-            <div className="drawer__head">
-              <span className="drawer__title">{drawer === 'kit' ? 'Kit and style' : 'Saved'}</span>
-              <button type="button" className="drawer__close" onClick={() => setDrawer('none')}>
-                Done
-              </button>
-            </div>
-            <div className="drawer__body">
-              {drawer === 'kit' ? (
-                <>
-                  <div className="drawer__pad">
-                    <button type="button" className="btn btn--small" onClick={onOpenExposure}>
-                      Try your settings on a photo
-                    </button>
-                    {onOpenViewfinder === undefined ? null : (
-                      <button type="button" className="btn btn--small" onClick={onOpenViewfinder}>
-                        Viewfinder
-                      </button>
-                    )}
-                  </div>
-                  <KitProfile value={kit} onChange={onKit} kit={kitProfile} onKitChange={onKitProfile} shelved={shelved} onShelve={onShelve} note={kitNote} onImportKit={onImportKit} />
-                </>
-              ) : (
-                <>
-                  <SpotsPanel spots={spots} onSave={onSaveSpot} onLoad={onLoadSpot} onDelete={onDeleteSpot} onImport={onImportSpots} suggestedName={suggestedName} canSave={canSave} currentPlan={currentPlan} />
-                  <SavedLists />
-                </>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )
+    drawer === 'none' ? null : (
+      <KitSavedDrawer
+        drawer={drawer}
+        onDone={() => setDrawer('none')}
+        kit={{ value: kit, onChange: onKit, kit: kitProfile, onKitChange: onKitProfile, shelved, onShelve, note: kitNote, onImportKit }}
+        saved={{ spots, onSave: onSaveSpot, onLoad: onLoadSpot, onDelete: onDeleteSpot, onImport: onImportSpots, suggestedName, canSave, currentPlan }}
+        onOpenExposure={onOpenExposure}
+        onOpenViewfinder={onOpenViewfinder}
+      />
+    )
 
   const next = (s: Step) => () => setStep(s)
   const dots = (

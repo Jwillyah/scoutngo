@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NUMERALS_NOTE } from '../core/numerals.ts'
 import type { Drone } from '../core/kit.ts'
 import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
-import { ACTIVITY_LINES, ACTIVITY_WORDS, useActivities } from '../lib/activities.ts'
-import { PERSONAS, PERSONA_LINES, PERSONA_WORDS, usePersona } from '../lib/persona.ts'
+import { activitiesShown, ACTIVITY_LINES, ACTIVITY_WORDS, useActivities } from '../lib/activities.ts'
+import { personasShown, PERSONA_LINES, PERSONA_WORDS, usePersona } from '../lib/persona.ts'
 import { ACTIVITY_MULTI } from '../config/flags.ts'
 import { versionLine, type BuildCheck } from '../lib/build.ts'
 import { readHome, writeHome, type Home } from '../lib/home.ts'
@@ -152,7 +152,7 @@ function WhatIDo() {
   }
   return (
     <>
-      {ACTIVITIES.map((a) => (
+      {activitiesShown().map((a) => (
         <Row
           key={a}
           label={ACTIVITY_WORDS[a]}
@@ -179,7 +179,8 @@ function MyPersona() {
   const [persona, setPersona] = usePersona()
   return (
     <>
-      {PERSONAS.map((p) => (
+      {/* Batch SIMPLE-5, addendum 6, G3: Fish only with its flag on (src/lib/persona.ts personasShown). */}
+      {personasShown().map((p) => (
         <Row
           key={p}
           label={PERSONA_WORDS[p]}
