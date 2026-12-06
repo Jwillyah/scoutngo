@@ -27,6 +27,10 @@
  *   - on Radar: the legend with its unit and five numbers, on screen; the
  *     forecast chance named as the forecast's, never "Rain up to"
  *   - the readout card's station name is not cut
+ *   - G7 (addendum 6): only the selected layer draws: no radar, satellite or
+ *     cloud field visible under another layer
+ * And a morning (9:18 AM, 6 Dec: Wind opened at "Sun 5 AM"): the Wind tile
+ * opens the bar on this minute and it stays there.
  * Then: Wind → Radar → Clouds on the bar keeps the same map (its data-map-id),
  * and Back (the browser's) leaves for the home with the address put back.
  *
@@ -90,7 +94,12 @@ const READ = (controls) => `JSON.stringify((() => {
   const lr = legend?.getBoundingClientRect() ?? null
   const name = document.querySelector('.lmark__name')
   const vis = (id) => { try { return m?.getLayer(id) ? m.getLayoutProperty(id, 'visibility') ?? 'visible' : 'none' } catch { return 'none' } }
+  /* G7: only the selected layer draws. Another weather layer visible under it (and not faded to nothing) is named. */
+  const on = root?.dataset.weatherLayer ?? null
+  const op = (l) => { try { const v = l.type === 'raster' ? m.getPaintProperty(l.id, 'raster-opacity') : l.type === 'fill' ? m.getPaintProperty(l.id, 'fill-opacity') : 1; return typeof v === 'number' ? v : 1 } catch { return 1 } }
+  const others = m === null ? [] : m.getStyle().layers.filter((l) => vis(l.id) !== 'none' && op(l) > 0 && ((on !== 'radar' && /^radar/.test(l.id)) || (on !== 'clouds' && /^(goes-sky|cloud-field|cloud-forecast)/.test(l.id)))).map((l) => l.id)
   return {
+    others,
     url: location.search,
     layer: root?.dataset.weatherLayer ?? null,
     chipOn: chipOn?.dataset.layerPick ?? null,
@@ -133,6 +142,7 @@ function checkState(name, want, s) {
   if (s.zoom >= STREET_ZOOM || span < 150 || span > 400) fail(`${name}: the map is ${Math.round(span)} km across at zoom ${s.zoom.toFixed(1)}, not regional (150-400 km)`)
   if (off > 10) fail(`${name}: the map's centre is ${off.toFixed(1)} km from the spot`)
   if (s.imagery) fail(`${name}: satellite imagery is drawn under the weather layer`)
+  if (s.others.length > 0) fail(`${name}: with ${want} selected another weather layer draws: ${s.others.join(', ')}`)
   if (!s.vector) fail(`${name}: the dark vector map is not on`)
   if (s.chip === null || !CHIP[want].test(s.chip)) fail(`${name}: the chip reads "${s.chip}", not plain words for ${want}`)
   if (s.chip !== null && /blend|surface|ecmwf|gfs|hrrr/i.test(s.chip)) fail(`${name}: jargon in the chip "${s.chip}"`)
@@ -246,6 +256,54 @@ try {
       await ctx.close()
     }
   }
+  /*
+   * G7 (addendum 6, 6 Dec 9:18: a fresh install's Wind opened at "Sun 5 AM").
+   * A morning, away from the default afternoon window: the Wind tile opens
+   * the bar on this minute, and it is still there once everything has come in.
+   */
+  {
+    const MORNING = '2026-12-06T14:18:00Z'
+    const WANT = 'Sun 9:18 AM'
+    const name = 'tab 390x844, wind tile at 9:18 AM'
+    watchdog.note(name)
+    const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/New_York' })
+    await ctx.addInitScript((spot) => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+      try {
+        localStorage.setItem('scoutngo.landing.v1', 'true')
+        localStorage.setItem('scoutngo.nearMe.v1', 'off')
+        localStorage.setItem('scoutngo.persona.v1', 'shoot')
+        if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+      } catch {
+        /* about:blank */
+      }
+    }, SPOT)
+    const page = await ctx.newPage()
+    try {
+      await page.clock.install({ time: new Date(MORNING) })
+      await page.clock.resume()
+      await page.goto(`${APP_ORIGIN}/`)
+      await page.waitForSelector('.home.homep', { timeout: 20_000 })
+      await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
+      await page.waitForSelector(ENTRIES[0][1], { timeout: 20_000 })
+      await page.waitForTimeout(1500)
+      await page.click(ENTRIES[0][1])
+      for (const wait of [2500, 6000]) {
+        await page.waitForTimeout(wait)
+        const t = await page.evaluate(() => ({ time: document.querySelector('.ltl__time')?.textContent?.trim() ?? null, url: location.search }))
+        console.log(`    ${name}, +${wait} ms: the bar reads "${t.time}" · ${t.url}`)
+        looked.mornings = (looked.mornings ?? 0) + 1
+        if (t.time !== WANT) fail(`${name}: the bar reads "${t.time}", not now (${WANT})`)
+        if (!/[?&]t=now(&|$)/.test(t.url)) fail(`${name}: the address is "${t.url}", not t=now`)
+      }
+      const s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+      if (s.others.length > 0) fail(`${name}: with wind selected another weather layer draws: ${s.others.join(', ')}`)
+      await page.screenshot({ path: join(OUT, 'tab-390x844-wind-morning.png') })
+    } catch (error) {
+      fail(`${name}: could not look: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+    }
+    await ctx.close()
+  }
 } catch (error) {
   fail(`ABORTED: ${error instanceof Error ? error.message : String(error)}`)
 } finally {
@@ -254,6 +312,7 @@ try {
 }
 console.log(`\nlooked at: ${looked.entries} ways in, ${looked.switches} layer switches, ${looked.backs} Backs, ${looked.labels} labels, ${looked.legends} legends`)
 /* Could not look is not a pass (failure-modes.md B). */
+if ((looked.mornings ?? 0) < 2) fail('the morning opening (G7) was not looked at')
 if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries} of ${LOOKS.length * ENTRIES.length} ways in were looked at`)
 if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
 if (looked.legends === 0) fail('no radar legend was looked at')

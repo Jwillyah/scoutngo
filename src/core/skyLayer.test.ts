@@ -3,6 +3,7 @@ import { GRID_CELLS, GRID_HALF_SPAN_METERS } from './cloudGrid.ts'
 import {
   gridExtentLine,
   hasSatellite,
+  satelliteDrawn,
   SKY_LAYERS,
   SKY_LAYER_LABEL,
   SKY_LAYER_NOTE,
@@ -110,5 +111,18 @@ describe('the grid says its own size', () => {
 
   it('names the venue as the centre', () => {
     expect(line).toContain('centred on the venue')
+  })
+})
+
+/* G7 (addendum 6, 6 Dec 9:18): a pixelated field over the coast under Wind was the GOES photograph, drawn for every layer. */
+describe('only the selected layer draws', () => {
+  const frame = new Date('2026-12-06T14:10:00Z')
+  it('the satellite photograph is the Clouds layer only, never under Wind', () => {
+    expect(satelliteDrawn(true, 'wind', frame)).toBe(false)
+    expect(satelliteDrawn(true, 'cloud', frame)).toBe(true)
+  })
+  it('nothing without a frame or with the sky off', () => {
+    expect(satelliteDrawn(true, 'cloud', null)).toBe(false)
+    expect(satelliteDrawn(false, 'cloud', frame)).toBe(false)
   })
 })

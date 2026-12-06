@@ -47,6 +47,18 @@ export function hasSatellite(kind: SkyLayerKind): boolean {
 }
 
 /**
+ * WHETHER THE SATELLITE PHOTOGRAPH IS DRAWN (Batch SIMPLE-5, addendum 6, G7).
+ * Only the selected layer draws. The GOES frame is the Clouds layer's picture
+ * of now and the past; under Wind it was drawn as well (a frame exists for
+ * every hour up to now whatever the layer), a blocky 1-2 km raster stretched
+ * to the regional zoom under the wind's colour: the "pixelated blue/green
+ * field over the coast" of 6 Dec 9:18.
+ */
+export function satelliteDrawn(showSky: boolean, kind: SkyLayerKind, frame: Date | null): boolean {
+  return showSky && hasSatellite(kind) && frame !== null
+}
+
+/**
  * HOW WINDY A CELL IS, against the aircraft's own published rating.
  *
  * FOUR BANDS, AND THE BOUNDARIES COME FROM THE AIRCRAFT rather than from a

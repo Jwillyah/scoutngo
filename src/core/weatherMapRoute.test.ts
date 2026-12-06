@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLastLayer, parseWeatherMapRoute, regionalZoom, shortStationName, STREET_ZOOM, viewSpanKm, weatherChipText, weatherMapSearch } from './weatherMapRoute.ts'
+import { backToNowPinned, openingAt, parseLastLayer, parseWeatherMapRoute, regionalZoom, shortStationName, STREET_ZOOM, viewSpanKm, weatherChipText, weatherMapSearch } from './weatherMapRoute.ts'
 
 describe('the Weather map address (B3.1)', () => {
   it('reads the layer and the time', () => {
@@ -77,5 +77,30 @@ describe("a station's short name (B3.4)", () => {
     expect(shortStationName('KNTU')).toBe('KNTU')
     expect(shortStationName('44099')).toBe('44099')
     expect(shortStationName('Station')).toBe('Station')
+  })
+})
+
+/* G7 (addendum 6, 6 Dec 9:18: a fresh install's Wind opened at "Sun 5 AM"). */
+describe('the Weather map opens at now', () => {
+  const now = Date.parse('2026-12-06T14:18:00Z')
+  const fiveAm = Date.parse('2026-12-06T10:00:00Z')
+  it('a way in is now, whatever time the address carries', () => {
+    expect(openingAt('way-in', { layer: 'wind', t: fiveAm }, now)).toBe(now)
+    expect(openingAt('way-in', { layer: 'wind', t: 'now' }, now)).toBe(now)
+  })
+  it('Back or a reload brings the time the address kept, never for the radar', () => {
+    const back = parseWeatherMapRoute(`?layer=wind&t=${fiveAm}`)
+    expect(back).not.toBeNull()
+    if (back === null) return
+    expect(openingAt('restore', back, now)).toBe(fiveAm)
+    expect(openingAt('restore', { layer: 'wind', t: 'now' }, now)).toBe(now)
+    expect(openingAt('restore', { layer: 'radar', t: fiveAm }, now)).toBe(now)
+  })
+  it('held at now: a bar moved off now under it (a window that changed or came late) goes back', () => {
+    expect(backToNowPinned(true, fiveAm, now)).toBe(true)
+    expect(backToNowPinned(true, null, now)).toBe(true)
+    expect(backToNowPinned(true, now + 30_000, now)).toBe(false)
+    /* Someone moved the time: theirs. */
+    expect(backToNowPinned(false, fiveAm, now)).toBe(false)
   })
 })

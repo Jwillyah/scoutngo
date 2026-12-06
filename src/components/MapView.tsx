@@ -88,7 +88,7 @@ import { markCollection, draftCollection } from '../lib/markLayer.ts'
 import { isOnline, onConnectivity } from '../lib/netState.ts'
 import { browserRetryDeps, ErroredTiles } from '../lib/tileRetry.ts'
 import { cloudForecastCollection } from '../lib/skyLayerSource.ts'
-import type { SkyLayerKind } from '../core/skyLayer.ts'
+import { satelliteDrawn, type SkyLayerKind } from '../core/skyLayer.ts'
 import { plateLabels } from '../core/mapLabel.ts'
 import type { SiteMark } from '../core/siteMark.ts'
 import { readToken } from '../lib/tokens.ts'
@@ -3635,7 +3635,8 @@ export function MapView({
      */
     /* Batch NOW, Section 4: just past now the newest frame stays, fading as the forecast comes in. */
     const frame = skyFrameAt ?? skyFadeFrameAt
-    const satellite = showSky && frame !== null
+    /* G7: only the Clouds layer has a photograph; under Wind it drew a blocky raster beneath the wind's colour. */
+    const satellite = satelliteDrawn(showSky, skyLayer, frame)
 
     for (const band of ['visible', 'infrared'] as const) {
       const id = `${GOES_SOURCE}-${band}`
@@ -3683,7 +3684,7 @@ export function MapView({
       instance.off('error', onError)
       instance.off('sourcedata', onData)
     }
-  }, [showSky, sunAltitude, skyFrameAt, skyFadeFrameAt?.getTime(), skyFade, ready, satRetry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showSky, skyLayer, sunAltitude, skyFrameAt, skyFadeFrameAt?.getTime(), skyFade, ready, satRetry]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * THE FORECAST GRID, which is what the future looks like.

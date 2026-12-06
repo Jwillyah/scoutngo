@@ -68,8 +68,9 @@ describe('Wind opens the map (5.1, 5.2)', () => {
   it('opening the wind view: the wind layer, now, the marker on the spot, the sheet down, no page, no 3D', () => {
     /* Batch SIMPLE-5, B3: one opener for the Weather map on any layer; Wind is it on 'wind'. */
     expect(plan).toContain("const openWind = useCallback((v: 'map' | 'charts') => openWeatherNow.current('wind', v), [])")
-    const body = plan.slice(plan.indexOf('openWeatherNow.current = (layer, v) => {'), plan.indexOf('const openWind = useCallback'))
-    for (const step of ['pickWeather(layer)', 'scrubTo(new Date())', 'setMarkerAt(null)', "setSheet('peek')", 'setPage(null)', 'setThreeD(false)', 'setCard(HOME)']) expect(body).toContain(step)
+    /* G7 (addendum 6): a way in (no time given) is now, and held there; only a restore passes a time. */
+    const body = plan.slice(plan.indexOf('openWeatherNow.current = (layer, v, at) => {'), plan.indexOf('const openWind = useCallback'))
+    for (const step of ['pickWeather(layer)', 'scrubTo(new Date(at ?? Date.now()))', 'pinNow.current = at === undefined','setMarkerAt(null)', "setSheet('peek')", 'setPage(null)', 'setThreeD(false)', 'setCard(HOME)']) expect(body).toContain(step)
   })
   it('Map | Charts only switches the view: no planner, no shoot setup in its handlers', () => {
     const top = plan.slice(plan.indexOf('<div className="windtop"'), plan.indexOf('THE PILL NAMES THE PLACE'))

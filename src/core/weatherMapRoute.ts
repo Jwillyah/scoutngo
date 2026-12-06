@@ -45,6 +45,31 @@ export function weatherMapSearch(search: string, route: WeatherMapRoute | null):
   return s === '' ? '' : `?${s}`
 }
 
+/*
+ * WHEN THE MAP OPENS (Batch SIMPLE-5, addendum 6, G7: 6 Dec 9:18, a fresh
+ * install's Wind opened at "Sun 5 AM"). Every way in (a tile, a link, the Map
+ * button) opens at now. Only an address coming back (Back, a reload) brings
+ * the time it was left at, and only a time it wrote itself (a number: the
+ * radar's frame is the service's newest, never restored).
+ */
+export type WeatherMapEntry = 'way-in' | 'restore'
+export function openingAt(entry: WeatherMapEntry, route: WeatherMapRoute, nowMs: number): number {
+  return entry === 'restore' && route.layer !== 'radar' && typeof route.t === 'number' ? route.t : nowMs
+}
+
+/*
+ * AND IT STAYS AT NOW until someone moves the time. The time bar is a fraction
+ * of the shoot window (App.tsx scrub), so the instant written at opening moves
+ * whenever the window under it changes or arrives after the map opened (a
+ * window that was not there yet made the opening's write a no-op). While the
+ * map is held at now ("pinned": opened at now, the time not moved since) and
+ * the bar is more than a minute off now, it goes back to now.
+ */
+export const PIN_SLACK_MS = 60_000
+export function backToNowPinned(pinned: boolean, atMs: number | null, nowMs: number): boolean {
+  return pinned && (atMs === null || Math.abs(atMs - nowMs) > PIN_SLACK_MS)
+}
+
 /** Where the Map button goes: the last layer used, kept on the phone (localStorage). 'off' is the plain map. */
 export const LAST_LAYER_KEY = 'scoutngo.weatherMapLayer.v1'
 export type LastLayer = WeatherMapLayer | 'off'

@@ -103,7 +103,7 @@ import { pinExtrasShown } from '../core/mapLines.ts'
 import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { newestIndex } from '../core/radarFrames.ts'
-import { LAST_LAYER_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer } from '../core/weatherMapRoute.ts'
+import { backToNowPinned, LAST_LAYER_KEY, openingAt, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
 import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
@@ -1032,8 +1032,11 @@ export function PlanMode({
    * PUT THE TIME BAR ON AN INSTANT. The window is the unit, so the moment can
    * sit anywhere in the day and beyond; a jump from the Sky card lands here too.
    */
+  /* G7 (addendum 6): the Weather map held at now since it opened; any move of the time lets go (src/core/weatherMapRoute.ts backToNowPinned). */
+  const pinNow = useRef(false)
   const scrubTo = useCallback(
     (next: Date) => {
+      pinNow.current = false
       if (venueWindow === null) return
       const span = Math.max(60_000, venueWindow.end.getTime() - venueWindow.start.getTime())
       onScrub((next.getTime() - venueWindow.start.getTime()) / span)
@@ -1521,7 +1524,10 @@ export function PlanMode({
   }, [windMode, venue?.lat, venue?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
   const windWasOn = useRef(false)
   useEffect(() => {
-    if (windMode && !windWasOn.current) scrubTo(new Date())
+    if (windMode && !windWasOn.current) {
+      scrubTo(new Date())
+      pinNow.current = true
+    }
     windWasOn.current = windMode
   }, [windMode]) // eslint-disable-line react-hooks/exhaustive-deps
   const [windFacing, setWindFacing] = useState<{ key: string; deg: number | null } | null>(null)
@@ -1587,20 +1593,28 @@ export function PlanMode({
    * middle: src/core/weatherMapRoute.ts regionalZoom); street level only when
    * the shooter pinches in.
    */
-  const openWeatherNow = useRef<(layer: WeatherMapLayer, v: 'map' | 'charts') => void>(() => undefined)
-  openWeatherNow.current = (layer, v) => {
+  const openWeatherNow = useRef<(layer: WeatherMapLayer, v: 'map' | 'charts', at?: number) => void>(() => undefined)
+  openWeatherNow.current = (layer, v, at) => {
     setPage(null)
     setCard(HOME)
     setSheet('peek')
     setThreeD(false)
     setMarkerAt(null)
     pickWeather(layer)
-    scrubTo(new Date())
+    /* G7: a way in is now, and held there; Back or a reload brings the time the address kept (src/core/weatherMapRoute.ts openingAt). */
+    scrubTo(new Date(at ?? Date.now()))
+    pinNow.current = at === undefined
     setWindView(v)
     if (venue !== null && v === 'map') handle.current?.jumpTo(venue, regionalZoom(venue.lat, typeof window === 'undefined' ? 390 : window.innerWidth))
   }
   const openWind = useCallback((v: 'map' | 'charts') => openWeatherNow.current('wind', v), [])
   const openWeatherMap = useCallback((layer: WeatherMapLayer) => openWeatherNow.current(layer, 'map'), [])
+  /* An address coming back (Back, a reload): the layer, at the time it was left at when it wrote one. */
+  const restoreWeatherMap = useCallback((r: WeatherMapRoute) => {
+    const now = Date.now()
+    const at = openingAt('restore', r, now)
+    openWeatherNow.current(r.layer, 'map', at === now ? undefined : at)
+  }, [])
   const stormLayersOn = lightningOn || warningsOn || tracksOn
   /* Batch SIMPLE-4, Section 2.4: the sun line, the shadows, the moon's lines and the planner's circles, off while any weather layer is on (src/core/mapLines.ts). */
   const extrasShown = pinExtrasShown(weatherLayer, stormLayersOn)
@@ -2081,17 +2095,29 @@ export function PlanMode({
       }
       if (r === null) {
         if (windViewNow.current !== null) leaveNow.current()
-      } else if (!coveredNow.current) openWeatherMap(r.layer)
+      } else if (!coveredNow.current) restoreWeatherMap(r)
     }
     window.addEventListener('popstate', onPop)
     /* Opened at an address that names a layer: the map on it. */
     const first = parseWeatherMapRoute(window.location.search)
-    const t = first === null || coveredNow.current ? 0 : window.setTimeout(() => openWeatherMap(first.layer), 0)
+    const t = first === null || coveredNow.current ? 0 : window.setTimeout(() => restoreWeatherMap(first), 0)
     return () => {
       window.removeEventListener('popstate', onPop)
       clearTimeout(t)
     }
-  }, [openWeatherMap])
+  }, [restoreWeatherMap])
+  /*
+   * G7: HELD AT NOW. The bar is a fraction of the shoot window, so the opening's
+   * instant moves when the window changes or arrives after the map opened; while
+   * nobody has moved the time, the map goes back to now.
+   */
+  const windowKey = venueWindow === null ? null : `${venueWindow.start.getTime()}-${venueWindow.end.getTime()}`
+  useEffect(() => {
+    if (routeLayer === null || venueWindow === null) return
+    if (!backToNowPinned(pinNow.current, scrubbedAt?.getTime() ?? null, Date.now())) return
+    scrubTo(new Date())
+    pinNow.current = true
+  }, [routeLayer, windowKey]) // eslint-disable-line react-hooks/exhaustive-deps
   /* The arrow: back through the entry the map pushed, so the arrow and the phone's Back are one path. */
   const leaveWeatherMap = () => {
     if ((window.history.state as { wmap?: boolean } | null)?.wmap === true && parseWeatherMapRoute(window.location.search) !== null) window.history.back()
