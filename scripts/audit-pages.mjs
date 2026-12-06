@@ -312,6 +312,19 @@ try {
       else await page.keyboard.press('Escape')
       await expectOn(`home › spot search › ${how}`, 'home')
     }
+    /*
+     * Batch SIMPLE-5, B3.2/B5: the home's Map opens the last layer used, and the Wind tile above
+     * has just used Wind: the Weather map, which has no place pill and no Cloud chip. Off on its
+     * bar (More › Off) is the plain map, the way a person gets there.
+     */
+    const plainMap = async () => {
+      if (!(await ev(`(() => { const l = document.querySelector('[data-weather-layer]')?.dataset.weatherLayer; return l === 'wind' || l === 'radar' || l === 'clouds' })()`))) return
+      if (await page.locator('.ltl__more').first().click({ timeout: 4000 }).then(() => true, () => false)) {
+        await wait(400)
+        await page.locator('[data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's bar has no Off`))
+        await wait(1200)
+      } else fail(`${label}: the Weather map's bar has no More`)
+    }
     for (const tile of ['surf', 'tide', 'wind', 'sky', 'weather']) {
       const t = await page.locator(`.home [data-tile="${tile}"]`).first().click({ timeout: 4000 }).then(() => true, () => false)
       if (!t) {
@@ -326,6 +339,7 @@ try {
     }
     await page.locator('.home .hbtn--round[aria-label="Open the map"]').click().catch(() => fail(`${label}: no map button on the home`))
     await wait(2500)
+    await plainMap()
     for (const how of ['×', 'Escape']) {
       const p2 = await page.locator('.pill-venue').first().click({ timeout: 4000 }).then(() => true, () => false)
       await wait(900)
@@ -344,6 +358,7 @@ try {
     /* The map: its Cloud chip opens the Sky page; no Sky sheet with tabs. */
     await page.locator('.home .hbtn--round[aria-label="Open the map"]').click().catch(() => fail(`${label}: no map button on the home`))
     await wait(2500)
+    await plainMap()
     const chip = await page.locator('.chip2[data-chip="cloud"]').first().click({ timeout: 4000 }).then(() => true, () => false)
     if (!chip) fail(`${label}: no Cloud chip on the map`)
     await wait(3000)

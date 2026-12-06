@@ -45,7 +45,8 @@ describe('camera moves wait for the fingers', () => {
   })
 
   it('the coarse underlay is always under the imagery', () => {
-    expect(CODE).toMatch(/\{ id: UNDERLAY_LAYER, type: 'raster', source: UNDERLAY_LAYER \},\s*\n\s*\{ id: 'esri'/)
+    /* Batch SIMPLE-5, B3.7: both may start hidden on a map built straight onto the Weather map (layout), the order unchanged. */
+    expect(CODE).toMatch(/\{ id: UNDERLAY_LAYER, type: 'raster', source: UNDERLAY_LAYER(, layout: \{[^}]*\})? \},\s*\n(\s*\/\*[^]*?\*\/)?\s*\{ id: 'esri'/)
   })
 
   /* The check has to be able to fail. */

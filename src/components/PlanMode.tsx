@@ -11,7 +11,6 @@ import { percentLine, tideLines } from '../core/markerReadout.ts'
 import { tideStateAt } from '../core/tide.ts'
 import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
-import { MODEL_CHIPS } from '../lib/useWindViewport.ts'
 import { coastFacing } from '../lib/coast.ts'
 import type { WindModelChip } from '../lib/useWindViewport.ts'
 import { compass } from '../lib/tideWords.ts'
@@ -103,6 +102,8 @@ import { WindPageV2 } from './WindPageV2.tsx'
 import { pinExtrasShown } from '../core/mapLines.ts'
 import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
+import { newestIndex } from '../core/radarFrames.ts'
+import { LAST_LAYER_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer } from '../core/weatherMapRoute.ts'
 import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
@@ -415,7 +416,7 @@ interface PlanModeProps {
   /** The menu asked for a card: Sky or About. The tick makes a repeat ask open it again. */
   /** Batch H: opens the Viewfinder (App's), from the Preflight card. */
   onViewfinder?: () => void
-  cardRequest: { kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise'; skyTab?: SkyTab; calFilters?: CalCat[]; tick: number }
+  cardRequest: { kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise' | 'weathermap'; skyTab?: SkyTab; calFilters?: CalCat[]; layer?: WeatherMapLayer; tick: number }
   /** Batch Polish, Section 1: the home is over the map. */
   covered?: boolean
   /** Called once the map is on screen (nothing over it); the venue's offline save waits for it. */
@@ -1548,6 +1549,8 @@ export function PlanMode({
       onShowSky(false)
     } else if (w === 'radar') {
       onShowSky(false)
+      /* B3.7: the layer is up at once, on the last scan the clock says there is; the service's own word on its newest scan follows. */
+      setRadarAt((cur) => cur ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 600_000))
       void radarValid().then((v) => {
         if (pickedWeather.current === 'radar') setRadarAt(v ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 600_000))
       })
@@ -1573,18 +1576,31 @@ export function PlanMode({
   const [windView, setWindView] = useState<'map' | 'charts' | null>(() => (!covered && showSky && skyLayer === 'wind' ? 'map' : null))
   const windViewNow = useRef(windView)
   windViewNow.current = windView
-  const openWindNow = useRef<(v: 'map' | 'charts') => void>(() => undefined)
-  openWindNow.current = (v) => {
+  /* B3.3/B3.7: a map mounted straight onto the Weather map is built at the regional view, so nothing is asked at street level first. */
+  const [openZoom] = useState<number | null>(() =>
+    venue !== null && !covered && typeof window !== 'undefined' && ((showSky && skyLayer === 'wind') || (cardRequest.kind === 'weathermap' && cardRequest.tick > 0) || parseWeatherMapRoute(window.location.search) !== null) ? regionalZoom(venue.lat, window.innerWidth) : null,
+  )
+  /*
+   * THE WEATHER MAP (Batch SIMPLE-5, addendum B3): the wind view is the one
+   * Weather map, on any of its three layers. Every way in opens it on the
+   * layer it names, at now, regional (about 250 km across, the spot in the
+   * middle: src/core/weatherMapRoute.ts regionalZoom); street level only when
+   * the shooter pinches in.
+   */
+  const openWeatherNow = useRef<(layer: WeatherMapLayer, v: 'map' | 'charts') => void>(() => undefined)
+  openWeatherNow.current = (layer, v) => {
     setPage(null)
     setCard(HOME)
     setSheet('peek')
     setThreeD(false)
     setMarkerAt(null)
-    pickWeather('wind')
+    pickWeather(layer)
     scrubTo(new Date())
     setWindView(v)
+    if (venue !== null && v === 'map') handle.current?.jumpTo(venue, regionalZoom(venue.lat, typeof window === 'undefined' ? 390 : window.innerWidth))
   }
-  const openWind = useCallback((v: 'map' | 'charts') => openWindNow.current(v), [])
+  const openWind = useCallback((v: 'map' | 'charts') => openWeatherNow.current('wind', v), [])
+  const openWeatherMap = useCallback((layer: WeatherMapLayer) => openWeatherNow.current(layer, 'map'), [])
   const stormLayersOn = lightningOn || warningsOn || tracksOn
   /* Batch SIMPLE-4, Section 2.4: the sun line, the shadows, the moon's lines and the planner's circles, off while any weather layer is on (src/core/mapLines.ts). */
   const extrasShown = pinExtrasShown(weatherLayer, stormLayersOn)
@@ -1723,7 +1739,11 @@ export function PlanMode({
     const timer = setTimeout(() => {
       /* Exposure, Tides and Surf are pages of their own (29 Oct); Preflight is its card. */
       /* Settings is a page of its own since 30 Oct (SettingsPage.tsx). */
-      if (cardRequest.kind === 'wind' && !WIND_PAGE_OLD_FIRST) {
+      if (cardRequest.kind === 'weathermap') {
+        /* B3: the home's tiles and its Map button, each on the layer it names. */
+        openWeatherMap(cardRequest.layer ?? 'wind')
+        return
+      } else if (cardRequest.kind === 'wind' && !WIND_PAGE_OLD_FIRST) {
         /* Batch SIMPLE-2, Section 5: Wind = the map, on its wind layer at now, the marker on the spot. */
         openWind('map')
         return
@@ -1999,6 +2019,86 @@ export function PlanMode({
   /* Batch SIMPLE-4, Section 2.2: the radar's frames, each with its own time, and which of them the map holds for the view (MapView's preload). */
   const radarFrameList = useRadarFrames(radarUp)
   const [radarReady, setRadarReady] = useState<boolean[]>([])
+  /*
+   * THE ADDRESS IS THE SCREEN (Batch SIMPLE-5, B3.1; src/core/weatherMapRoute.ts).
+   * While the Weather map is up the address says its layer and time
+   * (?layer=radar&t=now): entering pushes an entry, switching layers or
+   * times replaces it, leaving takes it off. Back (the arrow, the phone's
+   * gesture or button) pops that entry and the map leaves the way it came;
+   * an address that names a layer opens the map on it. The layer used last
+   * is kept on the phone for the Map button.
+   */
+  /*
+   * Not windViewOn: the 3D view over the Weather map is a look at the same place, not a way out of the map. With
+   * 3D in it, the address went (history.back()) and Back landed on whatever was before the map: in the gate's
+   * overflow walk a /settings left in the address, which opened Settings under the 3D view (5 Dec).
+   */
+  const routeLayer: WeatherMapLayer | null = windView !== null && (weatherLayer === 'wind' || weatherLayer === 'radar' || weatherLayer === 'clouds') ? weatherLayer : null
+  /* Now: the radar on its newest scan (the service's latest, whatever the clock), the bar within half an hour of now. */
+  const newestScan = radarFrameList === null || radarFrameList.length === 0 ? null : radarFrameList[newestIndex(radarFrameList)].at.getTime()
+  const routeT: 'now' | number =
+    routeLayer === 'radar'
+      ? radarAt === null || newestScan === null || Math.abs(radarAt.getTime() - newestScan) < 60_000 || Math.abs(radarAt.getTime() - Date.now()) < 15 * 60_000
+        ? 'now'
+        : Math.round(radarAt.getTime() / 60_000) * 60_000
+      : scrubbedAt === null || Math.abs(scrubbedAt.getTime() - Date.now()) < 30 * 60_000
+        ? 'now'
+        : Math.round(scrubbedAt.getTime() / 600_000) * 600_000
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const here = () => window.location.pathname
+    const cur = parseWeatherMapRoute(window.location.search)
+    if (routeLayer === null) {
+      if (cur === null) return
+      /* The layer went another way (Off on the bar, the home over it): the entry goes, and the Back that takes it is not the shooter's. */
+      if ((window.history.state as { wmap?: boolean } | null)?.wmap === true) {
+        ownBack.current = true
+        window.history.back()
+      } else window.history.replaceState(window.history.state, '', here() + weatherMapSearch(window.location.search, null) + window.location.hash)
+      return
+    }
+    const next = { layer: routeLayer, t: routeT }
+    const url = here() + weatherMapSearch(window.location.search, next) + window.location.hash
+    if (cur === null) window.history.pushState({ wmap: true }, '', url)
+    else if (cur.layer !== next.layer || cur.t !== next.t) window.history.replaceState(window.history.state, '', url)
+    try {
+      localStorage.setItem(LAST_LAYER_KEY, routeLayer)
+    } catch {
+      /* private mode: the Map button opens the plain map */
+    }
+  }, [routeLayer, routeT])
+  const ownBack = useRef(false)
+  const leaveNow = useRef(leaveWind)
+  leaveNow.current = leaveWind
+  const coveredNow = useRef(covered)
+  coveredNow.current = covered
+  useEffect(() => {
+    const onPop = () => {
+      const r = parseWeatherMapRoute(window.location.search)
+      if (ownBack.current) {
+        ownBack.current = false
+        return
+      }
+      if (r === null) {
+        if (windViewNow.current !== null) leaveNow.current()
+      } else if (!coveredNow.current) openWeatherMap(r.layer)
+    }
+    window.addEventListener('popstate', onPop)
+    /* Opened at an address that names a layer: the map on it. */
+    const first = parseWeatherMapRoute(window.location.search)
+    const t = first === null || coveredNow.current ? 0 : window.setTimeout(() => openWeatherMap(first.layer), 0)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      clearTimeout(t)
+    }
+  }, [openWeatherMap])
+  /* The arrow: back through the entry the map pushed, so the arrow and the phone's Back are one path. */
+  const leaveWeatherMap = () => {
+    if ((window.history.state as { wmap?: boolean } | null)?.wmap === true && parseWeatherMapRoute(window.location.search) !== null) window.history.back()
+    else leaveWind()
+  }
+  /* B3.8: which layer, for the audits, beside the map's own word (data-weather-layer). */
+  const weatherMapOn = routeLayer !== null
   const rainHours = useBriefHours(venue, radarUp)
   const rainStrip = useMemo(() => {
     if (!radarUp || rainHours === null) return null
@@ -2028,10 +2128,10 @@ export function PlanMode({
     }
     return []
   }, [timelineLayer, scrubbedAt, briefHours, tideWeek, tideProblem, tz])
-  /* The source under the search: "Wind · Blend · surface", "Tide · Lynnhaven Inlet station". */
+  /* The chip under the top bar, in plain words (Batch SIMPLE-5, B3.6: "Wind at ground level", "Rain radar · 5:20 PM"); "Tide · Lynnhaven Inlet station". The wind's model sits under More. */
   const layerSource =
-    timelineLayer === 'wind'
-      ? `Wind · ${MODEL_CHIPS.find((m) => m.id === windModel)?.label ?? 'Blend'} · ${windLayerFt === 0 ? 'surface' : '400 ft'}`
+    timelineLayer === 'wind' || timelineLayer === 'clouds' || (weatherLayer === 'radar' && !threeD)
+      ? weatherChipText(weatherLayer === 'radar' ? 'radar' : timelineLayer === 'wind' ? 'wind' : 'clouds', { windFt: windLayerFt, at: weatherLayer === 'radar' ? radarAt : scrubbedAt, timeZone: venueWindow?.timeZone ?? null })
       : timelineLayer === 'tide'
         ? tide.status === 'ok'
           ? `Tide · ${tide.station.name} station`
@@ -2061,7 +2161,16 @@ export function PlanMode({
   useEffect(() => {
     onBannerRoom?.({ layerUp: bannerLayerUp, hardStatus: hardStatus !== null, softStatus: softStatus !== null, centre: mapCentre })
   }, [onBannerRoom, bannerLayerUp, hardStatus, softStatus, mapCentre])
-  const onTimelinePick = (p: TimelinePick) => (p === 'off' ? allLayersOff() : pickWeather(p))
+  const onTimelinePick = (p: TimelinePick) => {
+    if (p !== 'off') return pickWeather(p)
+    /* B3.2: Off on the bar is the plain map next time too (the Map button). */
+    try {
+      localStorage.setItem(LAST_LAYER_KEY, 'off')
+    } catch {
+      /* private mode */
+    }
+    allLayersOff()
+  }
 
   const weatherCommon = {
     at: scrubbedAt,
@@ -2857,7 +2966,8 @@ export function PlanMode({
     <div
       className="mode-plan"
       data-weather-layer={weatherLayer}
-      data-wind-mode={windMode ? "" : undefined}
+      /* Batch SIMPLE-5, B3.1: the Weather map is the whole map on every layer, not only Wind: the planner's chrome steps aside the same way. */
+      data-wind-mode={windMode || weatherMapOn ? "" : undefined}
       data-layer-mode={timelineUp ? timelineLayer ?? undefined : undefined}
       style={
         {
@@ -2938,7 +3048,8 @@ export function PlanMode({
             axisAzimuth={nightAxis}
             sunAltitude={sun?.altitude ?? null}
             showSky={showSky}
-            showLabels={showLabels}
+            /* B3.4: city and water names over the Weather map's dark ground, never under its controls (MapLabels). */
+            showLabels={showLabels || weatherMapOn}
             showTerrain={showTerrain}
             contours={relief === null || flatHere ? null : relief.contours}
             onTerrainPaused={setTerrainPaused}
@@ -2983,7 +3094,10 @@ export function PlanMode({
             satRetry={satRetry}
             onSatFailed={setSatFailed}
             onWindStrip={setWindStrip}
-            vectorBase={vectorMap && !threeD}
+            /* B3.4: under a weather layer, the dark vector map (land, sea, coastline), never the satellite. */
+            vectorBase={(vectorMap || weatherMapOn) && !threeD}
+            vectorDark={weatherMapOn}
+            openZoom={openZoom}
             selectedId={selectedId}
             onSelect={onSelectAndRaise}
             onPitchChange={setPitch}
@@ -3353,7 +3467,12 @@ export function PlanMode({
         onMenu={onMenu}
         menuOpen={menuOpen}
         pill={
-          windViewOn ? (
+          windViewOn && weatherLayer !== 'wind' ? (
+            /* Batch SIMPLE-5, B3.1: one screen, the Weather map; its name in the pill's place (Charts is the wind's, so it shows on Wind). */
+            <div className="windtop" data-wind-view={windView ?? undefined}>
+              <p className="windtop__title" data-weather-map-title>Weather map</p>
+            </div>
+          ) : windViewOn ? (
             /* Batch SIMPLE-2, Section 5 (board Wind_Map): Map | Charts in the pill's place, the app's one segmented pill. */
             <div className="windtop" data-wind-view={windView ?? undefined}>
               <div className="ui-seg" role="tablist" aria-label="Wind views">
@@ -3384,7 +3503,7 @@ export function PlanMode({
         menuHidden={onHome !== undefined}
         onBack={
           windViewOn
-            ? leaveWind
+            ? leaveWeatherMap
             : onHome === undefined
             ? undefined
             : () => {
@@ -3437,8 +3556,8 @@ export function PlanMode({
       )}
 
       {/* Batch DRONE, Section 3: what the layer is read from, under the search, and the marker's hint and way home over the bar. */}
-      {timelineUp && layerSource !== null && sheet !== 'full' ? (
-        <p className="lmark-source" data-layer-source>
+      {(timelineUp || (weatherMapOn && weatherLayer === 'radar')) && layerSource !== null && sheet !== 'full' ? (
+        <p className="lmark-source" data-layer-source data-chip-layer={weatherMapOn ? routeLayer ?? undefined : undefined}>
           {layerSource}
         </p>
       ) : null}
@@ -3519,7 +3638,7 @@ export function PlanMode({
                     <LayerChips layer="radar" onPick={onTimelinePick} />
                   </div>
                 </div>
-                <RadarLegend frames={radarFrameList} ready={radarReady} calls={layerCalls} strikes={layerNow?.strikes ?? []} timeZone={venueWindow?.timeZone ?? 'UTC'} rain={rainStrip} />
+                <RadarLegend frames={radarFrameList} ready={radarReady} calls={layerCalls} strikes={layerNow?.strikes ?? []} timeZone={venueWindow?.timeZone ?? 'UTC'} rain={rainStrip} inches={units.distance === 'ft'} />
               </>
             ) : timelineUp && timelineLayer !== null && venueWindow !== null && scrubbedAt !== null ? (
               /* Batch DRONE, Section 3: the one timeline bar for wind, clouds and tide, docked in the time sheet's place. */

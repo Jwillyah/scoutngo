@@ -29,7 +29,12 @@ describe("radar's rain strip", () => {
     expect(values.slice(0, 4)).toEqual([10, 40, 40, null])
     const html = renderToStaticMarkup(<RadarLegend frames={null} calls={[]} strikes={[]} timeZone="America/New_York" rain={{ values, span, nowX }} />)
     expect(html).toContain('data-rain-band="25"')
-    expect(html).toContain('Rain up to 40%')
+    /* Batch SIMPLE-5 (SIMPLE-4 leftover): the forecast's chance at the spot, named as the forecast's, never "Rain up to". */
+    expect(html).toContain('Forecast chance here: 40%')
+    expect(html).not.toContain('Rain up to')
+    /* B3.5: the legend has its units and its numbers. */
+    expect(html).toContain('data-legend-unit="in/h"')
+    expect(html).toMatch(/class="wlay__unit"[^>]*>in\/h</)
     expect(html).toContain('class="wlay__rainnow"')
     expect(html).not.toMatch(/safe|clear/i)
   })
@@ -63,7 +68,7 @@ describe("radar's rain strip", () => {
     const { span, nowX } = rainSpan(NOW)
     const html = renderToStaticMarkup(<RadarLegend frames={null} calls={[]} strikes={[]} timeZone="America/New_York" rain={{ values: Array.from({ length: span.hours }, () => null), span, nowX }} />)
     expect(html).toContain('data-rain-band="0"')
-    expect(html).toContain('Rain —')
+    expect(html).toContain('Forecast chance here: —')
     expect(html).toContain('the forecast did not say')
     expect(renderToStaticMarkup(<RadarLegend frames={null} calls={[]} strikes={[]} timeZone="America/New_York" />)).not.toContain('wlay__rain')
   })

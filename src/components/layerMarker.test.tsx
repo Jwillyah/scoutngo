@@ -23,10 +23,12 @@ describe('the readout card markup', () => {
     expect(html).toContain('<span class="lmark__name">Cape Henry</span> <span class="lmark__rest">14 kt NNE · 14 min ago</span>')
     expect(html.replace(/<[^>]+>/g, '')).toContain('Cape Henry 14 kt NNE · 14 min ago')
   })
-  it('the css cuts the name with an ellipsis and never the reading', async () => {
+  it('the css wraps the name, never cuts it ("Cape He…", Batch SIMPLE-5 B3.4), and never the reading', async () => {
     const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (p: string, e: string) => string }
     const css = fs.readFileSync('src/styles/timeline.css', 'utf8')
-    expect(css).toMatch(/\.lmark__name \{[^}]*text-overflow: ellipsis/)
+    expect(css).not.toMatch(/\.lmark__name \{[^}]*text-overflow: ellipsis/)
+    expect(css).toMatch(/\.lmark__name \{[^}]*white-space: normal/)
+    expect(css).toMatch(/\.lmark__line--split \{[^}]*flex-wrap: wrap/)
     expect(css).toMatch(/\.lmark__rest \{[^}]*flex: none;[^}]*white-space: nowrap/)
     /* Only the long second line may wrap when the card is narrowed; the value, the side and the water never do. */
     expect(css).toMatch(/\[data-tight='1'\] \.lmark__line--second \{/)

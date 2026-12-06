@@ -82,6 +82,8 @@ export const AUDITS = [
   { name: 'wind', script: 'audit-wind.mjs', summary: /WIND PROBLEMS/ },
   { name: 'map layers', script: 'audit-map-layers.mjs', summary: /MAP LAYERS PROBLEMS/ },
   { name: 'weather', script: 'audit-weather.mjs', summary: /WEATHER PROBLEMS/ },
+  /* Batch SIMPLE-5, B3: every way into the Weather map opens its layer, regional, on the dark map, labels clear of the controls, one map across layer switches, Back home. */
+  { name: 'weather map', script: 'audit-weather-map.mjs', summary: /WEATHER MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   { name: 'locate', script: 'audit-locate.mjs', summary: /LOCATE PROBLEMS/ },
   { name: 'safari tab', script: 'audit-safari-tab.mjs', summary: /SAFARI TAB PROBLEMS/ },
   { name: 'landscape', script: 'audit-landscape.mjs', summary: /LANDSCAPE PROBLEMS/ },

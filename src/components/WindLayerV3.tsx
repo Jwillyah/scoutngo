@@ -17,6 +17,7 @@ import { isFresh } from '../core/stationPick.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 import { usePointSeries, type PointSeries, type WindLevel, type WindModelChip } from '../lib/useWindViewport.ts'
 import { isOffNow, seaLine, stationParts, windLines, type ReadoutLine } from '../core/markerReadout.ts'
+import { shortStationName } from '../core/weatherMapRoute.ts'
 import { venueToday } from '../core/eventDay.ts'
 import { LayerMarker } from './LayerMarker.tsx'
 import { waterHead } from '../core/waterTemp.ts'
@@ -418,7 +419,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
       : null
   /* Batch SIMPLE-4, Section 2.5: what a station measured now is not said beside an hour off now (src/core/markerReadout.ts isOffNow). */
   const offNow = isOffNow(when, nowAt)
-  const stationText = read === null || offNow ? null : stationParts(read.id, say(read.kt / 1.9438444924406), read.fromDeg, u, agoWords(read.at, nowAt))
+  const stationText = read === null || offNow ? null : stationParts(shortStationName(read.id), say(read.kt / 1.9438444924406), read.fromDeg, u, agoWords(read.at, nowAt))
   /*
    * "9 kt NNW · g13" / "offshore" / "swell 0.7 ft 12 s ENE" / "KNTU" + "13 kt N · 1 h ago"
    * (board Map_Timeline_Wind; Batch 3D, Section 4.3: the side to the beach on its own line,

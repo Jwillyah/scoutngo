@@ -66,8 +66,10 @@ describe('Wind opens the map (5.1, 5.2)', () => {
     expect(plan).toMatch(/cardRequest\.kind === 'wind' && !WIND_PAGE_OLD_FIRST\) \{\s*\/\*[^*]*\*\/\s*openWind\('map'\)/)
   })
   it('opening the wind view: the wind layer, now, the marker on the spot, the sheet down, no page, no 3D', () => {
-    const body = plan.slice(plan.indexOf('openWindNow.current = (v) => {'), plan.indexOf('const openWind = useCallback'))
-    for (const step of ["pickWeather('wind')", 'scrubTo(new Date())', 'setMarkerAt(null)', "setSheet('peek')", 'setPage(null)', 'setThreeD(false)', 'setCard(HOME)']) expect(body).toContain(step)
+    /* Batch SIMPLE-5, B3: one opener for the Weather map on any layer; Wind is it on 'wind'. */
+    expect(plan).toContain("const openWind = useCallback((v: 'map' | 'charts') => openWeatherNow.current('wind', v), [])")
+    const body = plan.slice(plan.indexOf('openWeatherNow.current = (layer, v) => {'), plan.indexOf('const openWind = useCallback'))
+    for (const step of ['pickWeather(layer)', 'scrubTo(new Date())', 'setMarkerAt(null)', "setSheet('peek')", 'setPage(null)', 'setThreeD(false)', 'setCard(HOME)']) expect(body).toContain(step)
   })
   it('Map | Charts only switches the view: no planner, no shoot setup in its handlers', () => {
     const top = plan.slice(plan.indexOf('<div className="windtop"'), plan.indexOf('THE PILL NAMES THE PLACE'))

@@ -49,7 +49,7 @@ describe('what only iOS Safari does to a pinch', () => {
 
   it('a finer imagery tile fades in over the coarser one, never pops', () => {
     expect(MAP).toMatch(/export const IMAGERY_FADE_MS = 300/)
-    expect(MAP).toMatch(/\{ id: 'esri', type: 'raster', source: 'esri', paint: \{ 'raster-fade-duration': IMAGERY_FADE_MS \} \}/)
+    expect(MAP).toMatch(/\{ id: 'esri', type: 'raster', source: 'esri', (layout: \{[^}]*\}, )?paint: \{ 'raster-fade-duration': IMAGERY_FADE_MS \} \}/)
   })
 
   it('2D shadows start at zoom 14', () => {

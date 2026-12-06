@@ -398,10 +398,18 @@ try {
         }
       }
     }
-    /* Out of the wind view (its Back is the home), then the home's Map: the plain map, with its place pill, for the next way. */
+    /*
+     * Out of the wind view (its Back is the home), then the home's Map. Batch
+     * SIMPLE-5, B3.2: Map opens the last layer used, so that is the Weather
+     * map on Wind (never the planner); Off on its bar is the plain map, with
+     * its place pill, for the next way.
+     */
     if (await tap(page.locator('.topbar__back'), "the wind view's Back")) {
       await wait(1200)
-      if (await tap(page.getByRole('button', { name: /^open the map$/i }), "the home's Map button")) await onMap("wind's Back, then the home's Map")
+      if (await tap(page.getByRole('button', { name: /^open the map$/i }), "the home's Map button")) {
+        await onMap("wind's Back, then the home's Map")
+        if ((await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) await wait(800)
+      }
     }
 
     /* A search pick, from the map's place pill. */

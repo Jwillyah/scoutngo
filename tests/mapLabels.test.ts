@@ -38,3 +38,20 @@ describe('map labels', () => {
     expect(moved).toHaveLength(1)
   })
 })
+
+/* Batch SIMPLE-5, B3.4: "Toronto" sat under the layer chip. A control's box on the glass takes no label. */
+describe('labels never under controls', () => {
+  /* The chip "Wind at ground level", 120 px down, across the middle of a 390 px map. */
+  const chip = { l: 100, t: 110, r: 290, b: 140 }
+  const under = c('Toronto', 'city', 37 - 0.125, -76 + 0.195, 1)
+  it('a city whose label would sit on the chip is left off', () => {
+    const flatPx = (lat: number, lon: number) => ({ x: (lon + 76) * 1000, y: (37 - lat) * 1000 })
+    expect(chooseLabels([under], 6, flatPx, 390, 844, []).map((l) => l.name)).toEqual(['Toronto'])
+    expect(chooseLabels([under], 6, flatPx, 390, 844, [], MAX_LABELS, [chip])).toEqual([])
+  })
+  it('one clear of the chip still shows', () => {
+    const flatPx = (lat: number, lon: number) => ({ x: (lon + 76) * 1000, y: (37 - lat) * 1000 })
+    const clear = c('Norfolk', 'city', 37 - 0.4, -76 + 0.195, 1)
+    expect(chooseLabels([under, clear], 6, flatPx, 390, 844, [], MAX_LABELS, [chip]).map((l) => l.name)).toEqual(['Norfolk'])
+  })
+})

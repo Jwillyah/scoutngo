@@ -274,6 +274,88 @@ export function recolourRain(rgba: Uint8ClampedArray, source: RainSource): numbe
   return drawn
 }
 
+/*
+ * A SMOOTH FIELD, NOT BLOCKS (Batch SIMPLE-5, B3.5: "blotchy and pixelated
+ * next to Windy"). Each pixel was coloured on its own, so a scan's 1 km
+ * cells and its single-pixel speckle drew as hard-edged squares with holes.
+ * Now the reflectivity itself is the field: read from the tile, softened
+ * with a small [1 2 1] kernel, drawn RAIN_UPSAMPLE times finer by bilinear
+ * interpolation, and only then coloured (rainAlpha). No rain counts as
+ * RAIN_DRY_DBZ, below the clear line, so a shower's edge fades out over a
+ * pixel or two instead of stopping on a square. Display only, like the rest.
+ */
+export const RAIN_UPSAMPLE = 2
+export const RAIN_DRY_DBZ = RAIN_CLEAR_BELOW_DBZ - 10
+
+/** The tile's reflectivity per pixel; RAIN_DRY_DBZ where it says no rain. */
+export function dbzField(rgba: Uint8ClampedArray, source: RainSource): Float32Array {
+  const n = rgba.length / 4
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i += 1) {
+    const k = i * 4
+    const d = rainDbz(source, rgba[k], rgba[k + 1], rgba[k + 2], rgba[k + 3])
+    out[i] = d === null ? RAIN_DRY_DBZ : Math.max(RAIN_DRY_DBZ, d)
+  }
+  return out
+}
+
+/** A [1 2 1] / 4 pass across and down (edges held), so lone speckle softens and cells join. */
+export function softenField(f: Float32Array, w: number, h: number): Float32Array {
+  const a = new Float32Array(f.length)
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const i = y * w + x
+      a[i] = (f[y * w + Math.max(0, x - 1)] + 2 * f[i] + f[y * w + Math.min(w - 1, x + 1)]) / 4
+    }
+  const b = new Float32Array(f.length)
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) b[y * w + x] = (a[Math.max(0, y - 1) * w + x] + 2 * a[y * w + x] + a[Math.min(h - 1, y + 1) * w + x]) / 4
+  return b
+}
+
+/** Bilinear, `k` times finer each way: pixel centres to pixel centres, edges held. */
+export function upsampleField(f: Float32Array, w: number, h: number, k: number): Float32Array {
+  const W = w * k
+  const H = h * k
+  const out = new Float32Array(W * H)
+  for (let Y = 0; Y < H; Y += 1) {
+    const sy = Math.min(h - 1, Math.max(0, (Y + 0.5) / k - 0.5))
+    const y0 = Math.floor(sy)
+    const y1 = Math.min(h - 1, y0 + 1)
+    const fy = sy - y0
+    for (let X = 0; X < W; X += 1) {
+      const sx = Math.min(w - 1, Math.max(0, (X + 0.5) / k - 0.5))
+      const x0 = Math.floor(sx)
+      const x1 = Math.min(w - 1, x0 + 1)
+      const fx = sx - x0
+      const top = f[y0 * w + x0] * (1 - fx) + f[y0 * w + x1] * fx
+      const bot = f[y1 * w + x0] * (1 - fx) + f[y1 * w + x1] * fx
+      out[Y * W + X] = top * (1 - fy) + bot * fy
+    }
+  }
+  return out
+}
+
+/** Paints a field into RGBA: the palette colour, alpha by rainAlpha (light rain mostly clear). Returns how many pixels are drawn. */
+export function paintField(f: Float32Array, rgba: Uint8ClampedArray): number {
+  let drawn = 0
+  for (let i = 0; i < f.length; i += 1) {
+    const k = i * 4
+    const a = rainAlpha(f[i])
+    if (a <= 0) {
+      rgba[k] = rgba[k + 1] = rgba[k + 2] = rgba[k + 3] = 0
+      continue
+    }
+    const [r, g, b] = rainColour(f[i])
+    rgba[k] = r
+    rgba[k + 1] = g
+    rgba[k + 2] = b
+    rgba[k + 3] = Math.round(a * 255)
+    drawn += 1
+  }
+  return drawn
+}
+
 /** Clears pixel rectangles (the dropped sources' boxes) in an RGBA tile `w` wide. */
 export function clearRects(rgba: Uint8ClampedArray, w: number, rects: readonly { x0: number; y0: number; x1: number; y1: number }[]): void {
   for (const q of rects) for (let y = q.y0; y < q.y1; y += 1) rgba.fill(0, (y * w + q.x0) * 4, (y * w + q.x1) * 4)
@@ -396,17 +478,23 @@ export async function rainMaskProtocol(params: { url: string }, abort: AbortCont
   s.g.drawImage(img, 0, 0)
   const px = s.g.getImageData(0, 0, img.width, img.height)
   const source = rainSourceOf(real)
-  recolourRain(px.data, source)
+  /* B3.5: the field, softened and drawn finer, then coloured. */
+  const W = img.width * RAIN_UPSAMPLE
+  const H = img.height * RAIN_UPSAMPLE
+  const fine = surface(W, H)
+  if (fine === null) return { data: body }
+  const out = fine.g.createImageData(W, H)
+  paintField(upsampleField(softenField(dbzField(px.data, source), img.width, img.height), img.width, img.height, RAIN_UPSAMPLE), out.data)
   const t = rainTileOf(real)
   if (source === 'librewxr' && t !== null) {
-    const k = img.width / 256
-    clearRects(px.data, img.width, droppedPixels(t.z, t.x, t.y).map((q) => ({ x0: q.x0 * k, y0: q.y0 * k, x1: q.x1 * k, y1: q.y1 * k })))
+    const k = W / 256
+    clearRects(out.data, W, droppedPixels(t.z, t.x, t.y).map((q) => ({ x0: q.x0 * k, y0: q.y0 * k, x1: q.x1 * k, y1: q.y1 * k })))
     const radar = radarPixels(t.z, t.x, t.y)
     const allRadar = radar.some((q) => q.x0 <= 0 && q.y0 <= 0 && q.x1 >= 256 && q.y1 >= 256)
-    if (!allRadar) softenEstimate(px.data, img.width, img.height, [], estimateWeights(t.z, t.x, t.y, img.width))
+    if (!allRadar) softenEstimate(out.data, W, H, [], estimateWeights(t.z, t.x, t.y, W))
   }
-  s.g.putImageData(px, 0, 0)
-  return { data: await createImageBitmap(s.c) }
+  fine.g.putImageData(out, 0, 0)
+  return { data: await createImageBitmap(fine.c) }
 }
 
 /** The world without the radar boxes, as one polygon with holes: where the map hatches. */

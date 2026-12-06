@@ -65,12 +65,17 @@
   gap: 0.3em;
   align-items: baseline;
 }
+/* Batch SIMPLE-5, B3.4 ("Cape He…"): the name wraps at a space rather than being cut; the reading and age stay whole beside or under it. */
+.lmark__line--split {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 .lmark__name {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: normal;
 }
 .lmark__rest {
   flex: none;

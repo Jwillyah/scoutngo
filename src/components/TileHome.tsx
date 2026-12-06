@@ -76,7 +76,8 @@ import { useWaterLevel } from '../lib/waterLevel.ts'
  * height is left (src/styles/home-tiles.css), and the home-fit audit holds
  * it at 390 × 844, 390 × 664 and 412 × 915, tab and standalone.
  */
-export type TileTarget = 'weather' | 'sky-night' | TileKind
+/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). */
+export type TileTarget = 'weather' | 'sky-night' | 'radar-map' | 'clouds-map' | TileKind
 
 interface TileHomeProps {
   venue: { lat: number; lon: number }
@@ -451,10 +452,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             <Chev />
           </button>
         )}
-        <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} onOpen={(t) => onOpen('weather', t ?? undefined)} />
+        <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
         <div className="htiles" data-tiles={order.join(' ')}>
           {order.map((k) => (
-            <Tile key={k} kind={k} onOpen={() => onOpen(k)} {...tileOf(k)} />
+            <Tile key={k} kind={k} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? { words: 'clouds map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
           ))}
         </div>
       </main>
@@ -740,7 +741,7 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen }: TileBody & { kind: TileKind; onOpen: () => void }) {
+function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen, mapHint }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint }) {
   const named = skeleton ? `${label}: on its way` : [label, tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
   return (
     <div className={`htile htile--${kind}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
@@ -748,7 +749,7 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
       <span className="htile__head">
         <span className="htile__label">{label}</span>
         {tag === null ? null : <span className="htile__tag">{tag}</span>}
-        <Chev />
+        {mapHint === undefined ? <Chev /> : <MapHintTag hint={mapHint} />}
       </span>
       {water !== undefined ? (
         <WaterReadout at={water.at} unit={water.unit} />
@@ -776,6 +777,32 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
         </>
       )}
     </div>
+  )
+}
+
+/*
+ * "MAP ›" (Batch SIMPLE-5, B3.2): the small hint that the Weather map is
+ * there. On the Wind tile the whole tile opens the map, so it is words; on
+ * the Sky tile only it opens the map (on Clouds), the tile the Sky page.
+ */
+interface MapHint {
+  words: string
+  /** A button of its own; absent, the tile's own tap is the map. */
+  onOpen?: () => void
+  layer: 'wind' | 'radar' | 'clouds'
+}
+function MapHintTag({ hint }: { hint: MapHint }) {
+  if (hint.onOpen === undefined)
+    return (
+      <span className="htile__maphint" data-map-hint={hint.layer} aria-hidden="true">
+        {hint.words}
+      </span>
+    )
+  const go = hint.onOpen
+  return (
+    <button type="button" className="htile__maphint htile__maphint--btn" data-map-hint={hint.layer} aria-label={`Open the Weather map on ${hint.layer === 'radar' ? 'Radar' : hint.layer === 'clouds' ? 'Clouds' : 'Wind'}`} onClick={(e) => (e.stopPropagation(), go())}>
+      {hint.words}
+    </button>
   )
 }
 
@@ -832,7 +859,7 @@ function SunSlotIcon({ rising }: { rising: boolean }) {
   )
 }
 
-function WeatherTile({ shown, says, now, timeZone, units, onOpen }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; onOpen: (at: number | null) => void }) {
+function WeatherTile({ shown, says, now, timeZone, units, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; onOpen: (at: number | null) => void; onRadar?: () => void }) {
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   const w = shown?.data ?? null
   const t = w?.tempC ?? null
@@ -930,10 +957,12 @@ function WeatherTile({ shown, says, now, timeZone, units, onOpen }: { shown: Sho
           `${words} · H${deg(w?.hiC ?? null)} L${deg(w?.loC ?? null)}`
         )}
       </span>
+      {/* B5: the rain line opens the Weather map on Radar at now; its "map ›" says so. No line, no link (nothing to say). */}
       {rainSays === null ? null : (
-        <span className="hwtile__rainnow" data-weather-map="radar" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined}>
+        <span className="hwtile__rainnow" data-weather-map="radar" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined} onClick={onRadar === undefined ? undefined : (e) => (e.stopPropagation(), onRadar())}>
           {showRain && rain !== null ? <RainBars bars={rain.bars} /> : null}
           <span className="hwtile__rainline">{rainSays.text}</span>
+          {onRadar === undefined ? null : <MapHintTag hint={{ words: 'map ›', layer: 'radar', onOpen: onRadar }} />}
         </span>
       )}
     </div>

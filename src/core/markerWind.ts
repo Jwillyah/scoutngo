@@ -51,13 +51,45 @@ export interface PointSeriesLike {
   gust: (number | null)[]
 }
 
+/**
+ * The index of the time nearest `t`; the earlier on a tie; -1 for none. Times
+ * in order are halved (Batch SIMPLE-5, B3.7: the Weather map's switch to Wind
+ * walked every grid point's every hour for every hour of the bar, a 260 ms
+ * task at 4x; budget 300 ms for the whole switch). Out of order, every one is read.
+ */
+export function nearestTimeIndex(times: readonly number[], t: number): number {
+  const n = times.length
+  if (n === 0) return -1
+  if (times[0] > times[n - 1]) {
+    let best = 0
+    for (let i = 1; i < n; i += 1) if (Math.abs(times[i] - t) < Math.abs(times[best] - t)) best = i
+    return best
+  }
+  let lo = 0
+  let hi = n
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (times[mid] < t) lo = mid + 1
+    else hi = mid
+  }
+  /* The first of equal times, as the walk found it. */
+  const first = (i: number) => {
+    let k = i
+    while (k > 0 && times[k - 1] === times[k]) k -= 1
+    return k
+  }
+  if (lo === 0) return 0
+  if (lo === n) return first(n - 1)
+  const before = first(lo - 1)
+  return Math.abs(times[before] - t) <= Math.abs(times[lo] - t) ? before : lo
+}
+
 /** The field at one hour (the nearest the series has, within 90 minutes). */
 export function fieldFromSeries(series: readonly PointSeriesLike[], step: number, at: Date): Field | null {
   const t = at.getTime()
   const samples: WindSample[] = []
   for (const s of series) {
-    let best = -1
-    for (let i = 0; i < s.times.length; i += 1) if (best < 0 || Math.abs(s.times[i] - t) < Math.abs(s.times[best] - t)) best = i
+    const best = nearestTimeIndex(s.times, t)
     if (best < 0 || Math.abs(s.times[best] - t) > 90 * 60_000) continue
     const sp = s.speed[best]
     const fr = s.from[best]

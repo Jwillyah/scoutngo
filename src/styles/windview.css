@@ -18,6 +18,20 @@
   border: 1px solid var(--glass-edge);
   background: var(--map-glass);
 }
+/* Batch SIMPLE-5, B3.1: the screen's name on Radar and Clouds, in the same glass as the segmented pill. */
+.windtop__title {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  background: var(--map-glass);
+  color: var(--white);
+  font-weight: 700;
+  white-space: nowrap;
+}
 .windtop .ui-seg__opt {
   min-height: 44px;
   padding: 0 14px;

@@ -188,7 +188,7 @@ const PLAIN_IMAGERY_PAINT = { 'raster-brightness-max': 1, 'raster-saturation': 0
 /* 2D shadows start here: at 3 miles out a whole block of them is one dark smear by the pin. */
 export const SHADOWS_MIN_ZOOM = 14
 /* Batch MAP2, Section 3: the plain vector map ("Map" in the Map sheet) is a base layer too. */
-const VECTOR_BASE_LAYERS = ['ofm-bg', 'ofm-landuse', 'ofm-water', 'ofm-roads-casing', 'ofm-roads', 'ofm-buildings'] as const
+const VECTOR_BASE_LAYERS = ['ofm-bg', 'ofm-landuse', 'ofm-water', 'ofm-coast', 'ofm-roads-casing', 'ofm-roads', 'ofm-buildings'] as const
 const BASE_LAYERS: ReadonlySet<string> = new Set(['esri', UNDERLAY_LAYER, ...VECTOR_BASE_LAYERS])
 /* The sources under them, asked again when a tile fails (Batch SIMPLE-4, Section 2.7). */
 const BASEMAP_SOURCES: ReadonlySet<string> = new Set(['esri', UNDERLAY_LAYER, 'ofm-base'])
@@ -198,10 +198,12 @@ const BASEMAP_SOURCES: ReadonlySet<string> = new Set(['esri', UNDERLAY_LAYER, 'o
  * tiles in the app's own sky palette, dark, or light when the phone is in
  * light mode. No labels here: the map's labels are the app's (MapLabels).
  */
-function vectorBasePalette(dark: boolean) {
+function vectorBasePalette(dark: boolean, weather = false) {
+  /* Batch SIMPLE-5, B3.4: under the Weather map's layers, night-dark land, darker sea, a light coastline (Windy's ground, the app's own colours). */
+  if (weather) return { land: readToken('--d-night-mid'), park: readToken('--d-night-mid'), water: readToken('--d-night-low'), road: readToken('--d-night-top'), casing: readToken('--d-night-mid'), building: readToken('--d-night-top'), coast: readToken('--white') }
   return dark
-    ? { land: readToken('--sky-top'), park: readToken('--surface-1'), water: readToken('--sky-mid'), road: readToken('--edge-top'), casing: readToken('--sky-top'), building: readToken('--surface-1') }
-    : { land: readToken('--map-light-land'), park: readToken('--map-light-park'), water: readToken('--map-light-water'), road: readToken('--white'), casing: readToken('--map-light-casing'), building: readToken('--map-light-building') }
+    ? { land: readToken('--sky-top'), park: readToken('--surface-1'), water: readToken('--sky-mid'), road: readToken('--edge-top'), casing: readToken('--sky-top'), building: readToken('--surface-1'), coast: readToken('--white') }
+    : { land: readToken('--map-light-land'), park: readToken('--map-light-park'), water: readToken('--map-light-water'), road: readToken('--white'), casing: readToken('--map-light-casing'), building: readToken('--map-light-building'), coast: readToken('--map-light-casing') }
 }
 
 /**
@@ -220,6 +222,8 @@ function vectorBasePalette(dark: boolean) {
  *   measurements/2026-10-17-imagery-sources.md
  */
 export const ESRI_NATIVE_MAX_ZOOM = 19
+/* How many maps this page has built (B3.7: switching layers never builds another). */
+let mapBuilds = 0
 
 
 /* Batch Beach, Section 4: in src/lib/mapConstants.ts, so a screen without the map need not import this file. */
@@ -623,6 +627,8 @@ export interface MapHandle {
     points: LatLon[],
   ): { x: number; y: number }[]
   flyTo(at: LatLon, zoom?: number): void
+  /** B3.3: straight there, no flight (the Weather map opening on its regional view). */
+  jumpTo(at: LatLon, zoom: number): void
   /**
    * Frame these points.
    *
@@ -851,6 +857,10 @@ interface MapViewProps {
   scrubHeld?: Date | null
   /** Batch MAP2, Section 3: the plain vector map instead of the satellite ("Map" in the Map sheet). */
   vectorBase?: boolean
+  /** Batch SIMPLE-5, B3.4: the vector map dark whatever the phone's light mode (under the Weather map's layers). */
+  vectorDark?: boolean
+  /** B3.3: the zoom a map built straight onto the Weather map starts at (regional); null, the venue's own. Read once, at construction. */
+  openZoom?: number | null
   markDraft?: readonly LatLon[]
   /** A tap while marking: adds a point, or a vertex to the line being drawn. */
   onMarkAt?: (at: LatLon) => void
@@ -1402,6 +1412,8 @@ export function MapView({
   onSatFailed,
   onWindStrip,
   vectorBase = false,
+  vectorDark = false,
+  openZoom = null,
   markDraft,
   onMarkAt,
   onSelectMark,
@@ -1581,6 +1593,8 @@ export function MapView({
     hold.current?.move(tag, () => asCaller(tag, move))
   }, [])
   const insetRef = useRef(bottomInset)
+  /* B3.3: read once, when the map is built. */
+  const openZoomAtBuild = useRef(openZoom)
   insetRef.current = bottomInset
 
   /* ------------------------------------------------------------ build once */
@@ -1590,6 +1604,9 @@ export function MapView({
     const figures = figureMarkers.current
 
     const coldStart = regionView(phoneTimeZone())
+    /* Batch SIMPLE-5, B3.7: each map built gets its own id on its box, so an audit can tell a layer switch from a rebuilt map. */
+    mapBuilds += 1
+    container.current.dataset.mapId = `${mapBuilds}-${Math.round(performance.now())}`
     const instance = new maplibregl.Map({
       container: container.current,
       style: {
@@ -1636,7 +1653,8 @@ export function MapView({
          * black of an empty canvas. Its tiles are few and stay cached.
          */
         layers: [
-          { id: UNDERLAY_LAYER, type: 'raster', source: UNDERLAY_LAYER },
+          /* B3.7: a map built straight onto the Weather map asks no imagery: its ground is the vector map, added once the style is in. */
+          { id: UNDERLAY_LAYER, type: 'raster', source: UNDERLAY_LAYER, layout: { visibility: openZoomAtBuild.current === null ? 'visible' : 'none' } },
           /*
            * A CROSSFADE, NOT A POP (29 Oct). At 0 every finer tile replaced the
            * coarser one in a single frame as a pinch crossed a zoom level, and
@@ -1645,7 +1663,7 @@ export function MapView({
            * new one until the fade is done, and the underlay is under both,
            * so the fade is never from black, which is why it was 0.
            */
-          { id: 'esri', type: 'raster', source: 'esri', paint: { 'raster-fade-duration': IMAGERY_FADE_MS } },
+          { id: 'esri', type: 'raster', source: 'esri', layout: { visibility: openZoomAtBuild.current === null ? 'visible' : 'none' }, paint: { 'raster-fade-duration': IMAGERY_FADE_MS } },
         ],
       },
       /*
@@ -1659,7 +1677,7 @@ export function MapView({
        * own time zone, read on the phone, no lookup (src/core/regionView.ts).
        */
       center: venue === null ? coldStart.center : [venue.lon, venue.lat],
-      zoom: venue === null ? coldStart.zoom : VENUE_ZOOM,
+      zoom: venue === null ? coldStart.zoom : (openZoomAtBuild.current ?? VENUE_ZOOM),
       attributionControl: false,
       /*
        * ROTATE, NO TILT BY HAND. 2D is 2D: the 3D button opens the clay
@@ -2820,6 +2838,10 @@ export function MapView({
             duration: 900,
           }),
         )
+      },
+
+      jumpTo(at, zoom) {
+        moveCamera('jumpTo', () => map.current?.jumpTo({ center: [at.lon, at.lat], zoom }))
       },
 
       fitAll(points, duration = 900, padding) {
@@ -4351,21 +4373,33 @@ export function MapView({
   useEffect(() => {
     const m = map.current
     if (m === null || !ready) return
+    const dark = typeof window === 'undefined' || window.matchMedia?.('(prefers-color-scheme: dark)').matches !== false
+    const c = vectorBasePalette(dark, vectorDark)
     if (vectorBase && m.getSource('ofm-base') === undefined) {
-      const dark = typeof window === 'undefined' || window.matchMedia?.('(prefers-color-scheme: dark)').matches !== false
-      const c = vectorBasePalette(dark)
       const before = m.getStyle().layers.find((l) => !BASE_LAYERS.has(l.id))?.id
       m.addSource('ofm-base', { type: 'vector', tiles: [viaProtocol(VECTOR_TEMPLATE)], maxzoom: 14, attribution: 'Map: OpenFreeMap, OpenMapTiles, OpenStreetMap contributors' })
       m.addLayer({ id: 'ofm-bg', type: 'background', paint: { 'background-color': c.land } }, before)
       m.addLayer({ id: 'ofm-landuse', type: 'fill', source: 'ofm-base', 'source-layer': 'park', paint: { 'fill-color': c.park } }, before)
       m.addLayer({ id: 'ofm-water', type: 'fill', source: 'ofm-base', 'source-layer': 'water', paint: { 'fill-color': c.water } }, before)
+      /* B3.4: the coastline, a fine light line where water meets land, so the shore reads at the regional view. */
+      m.addLayer({ id: 'ofm-coast', type: 'line', source: 'ofm-base', 'source-layer': 'water', paint: { 'line-color': c.coast, 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 12, 1.2] } }, before)
       m.addLayer({ id: 'ofm-roads-casing', type: 'line', source: 'ofm-base', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], paint: { 'line-color': c.casing, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 16, 7] } }, before)
       m.addLayer({ id: 'ofm-roads', type: 'line', source: 'ofm-base', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], paint: { 'line-color': c.road, 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 16, 4] } }, before)
       m.addLayer({ id: 'ofm-buildings', type: 'fill', source: 'ofm-base', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': c.building } }, before)
     }
+    /* Light mode's plain map and the Weather map's dark one share the layers: the paint follows which is asked. */
+    if (m.getLayer('ofm-bg') !== undefined) {
+      m.setPaintProperty('ofm-bg', 'background-color', c.land)
+      m.setPaintProperty('ofm-landuse', 'fill-color', c.park)
+      m.setPaintProperty('ofm-water', 'fill-color', c.water)
+      m.setPaintProperty('ofm-coast', 'line-color', c.coast)
+      m.setPaintProperty('ofm-roads-casing', 'line-color', c.casing)
+      m.setPaintProperty('ofm-roads', 'line-color', c.road)
+      m.setPaintProperty('ofm-buildings', 'fill-color', c.building)
+    }
     for (const id of VECTOR_BASE_LAYERS) if (m.getLayer(id) !== undefined) m.setLayoutProperty(id, 'visibility', vectorBase ? 'visible' : 'none')
     for (const id of ['esri', UNDERLAY_LAYER]) if (m.getLayer(id) !== undefined) m.setLayoutProperty(id, 'visibility', vectorBase ? 'none' : 'visible')
-  }, [vectorBase, ready])
+  }, [vectorBase, vectorDark, ready])
 
   /*
    * A BASEMAP TILE THAT FAILED IS ASKED AGAIN (Batch SIMPLE-4, Section 2.7;

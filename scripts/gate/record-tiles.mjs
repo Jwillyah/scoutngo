@@ -26,13 +26,18 @@ export const PLACES = [
   /* Batch Beach, Section 1: the 10 Nov Rodanthe pin, on the sound side of a barrier island. */
   { name: 'Rodanthe, the 10 Nov pin', lat: 35.5935, lon: -75.4679 },
 ]
-const RINGS = [
+const RINGS_ALL = [
+  /* Batch SIMPLE-5, B3.3: the Weather map opens regional, about 250 km across (zoom 6.6 on a phone), so it reads zoom 6. */
+  { z: 6, radiusM: 220_000 },
   /* Batch Beach, Section 1: the open-sea test reads zoom 7 out to 120 km (src/lib/coast.ts OPEN_ZOOM). */
   { z: 7, radiusM: 130_000 },
   { z: 12, radiusM: 3000 },
   { z: 13, radiusM: 1500 },
   { z: 14, radiusM: 1200 },
 ]
+/* RECORD_ZOOMS=6 records only those rings, leaving every tile already recorded as it is (another run would fetch today's planet over them). */
+const ONLY = process.env.RECORD_ZOOMS ? new Set(process.env.RECORD_ZOOMS.split(',').map(Number)) : null
+const RINGS = ONLY === null ? RINGS_ALL : RINGS_ALL.filter((r) => ONLY.has(r.z))
 
 let bytes = 0
 let count = 0

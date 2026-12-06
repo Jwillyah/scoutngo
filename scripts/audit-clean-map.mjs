@@ -171,8 +171,10 @@ try {
 
   /*
    * Batch SIMPLE-2, Section 5: the Wind tile is the map on its wind layer;
-   * Back is the home, and the map the home's Map button opens next is the
-   * plain map again (no layer, no Map | Charts).
+   * Back is the home. Batch SIMPLE-5, B3.2: the home's Map button opens the
+   * last layer used (kept on the phone), so Map after the wind is the
+   * Weather map on Wind; Off on its bar makes the next Map the plain map
+   * again (no layer, no Map | Charts), which is what is held clean here.
    */
   console.log('\n### wind, then the map')
   await front()
@@ -184,7 +186,19 @@ try {
     if (w.setup) fail('wind: the planner opened with the wind')
     if (await tap(page.locator('.topbar__back'), "the wind view's Back")) {
       for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
-      if (await openMap()) await clean('wind, Back, then Map', { layersOff: true })
+      if (await openMap()) {
+        await wait(1500)
+        const again = JSON.parse(await ev(STATE))
+        console.log(`  wind, Back, then Map: ${JSON.stringify(again)}`)
+        if (again.layer !== 'wind') fail(`wind, Back, then Map: the Map button did not open the last layer used (wind): ${again.layer}`)
+        /* Off on the bar (under its More), then Back, then Map: the plain map. */
+        if ((await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) {
+          await wait(800)
+          if (await ev(`!!document.querySelector('.topbar__back')`)) await tap(page.locator('.topbar__back'), "the map's Back")
+          for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
+          if (await openMap()) await clean('wind, Off, Back, then Map', { layersOff: true })
+        }
+      }
     }
   }
 

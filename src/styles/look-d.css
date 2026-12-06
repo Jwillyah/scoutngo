@@ -497,6 +497,60 @@
   grid-row: 1;
   white-space: nowrap;
 }
+/* Batch SIMPLE-5, B3.5: Light [bar with its numbers on it] Extreme in/h · est, one row (Windy's legend: the numbers sit on the colours). */
+.wlay__legend--units {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+}
+.wlay__legend--units .wlay__end {
+  font-size: 12px;
+  color: var(--glass-ink-2, rgb(255 255 255 / 0.8));
+  white-space: nowrap;
+}
+.wlay__legend--units .wlay__end--lo {
+  grid-column: 1;
+  grid-row: 1;
+}
+.wlay__legend--units .wlay__bar {
+  grid-column: 2;
+  grid-row: 1;
+  height: 14px;
+}
+.wlay__legend--units .wlay__ticks {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0 8px;
+}
+.wlay__legend--units .wlay__end--hi {
+  grid-column: 3;
+  grid-row: 1;
+}
+.wlay__legend--units .wlay__unit {
+  grid-column: 4;
+  grid-row: 1;
+  font-size: 11px;
+  color: var(--glass-ink-2, rgb(255 255 255 / 0.8));
+  white-space: nowrap;
+}
+.wlay__legend--units .wlay__est {
+  grid-column: 5;
+  grid-row: 1;
+}
+.wlay__ticks {
+  position: relative;
+  height: 14px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 14px;
+  color: var(--white);
+  text-shadow: 0 0 3px var(--black), 0 0 1px var(--black);
+  pointer-events: none;
+}
+.wlay__ticks > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
 .wlay__bar {
   display: block;
   height: 10px;

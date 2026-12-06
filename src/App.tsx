@@ -113,6 +113,7 @@ import type { MenuRows, MenuTarget } from './components/Menu.tsx'
 import type { HomeTarget } from './components/Home.tsx'
 import { TileHome as TileHomeView, type TileTarget } from './components/TileHome.tsx'
 import { steady } from './lib/steady.tsx'
+import { LAST_LAYER_KEY, parseLastLayer, type WeatherMapLayer } from './core/weatherMapRoute.ts'
 import { useFogRain } from './lib/useFogRain.ts'
 import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
 import { spotKey } from './core/spotSkill.ts'
@@ -1642,7 +1643,7 @@ function App() {
     drawer: 'kit',
     tick: 0,
   })
-  const [cardRequest, setCardRequest] = useState<{ kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise'; skyTab?: 'now' | 'fire'; calFilters?: ('surf' | 'sky' | 'glassy' | 'tide' | 'moon')[]; tick: number }>({
+  const [cardRequest, setCardRequest] = useState<{ kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise' | 'weathermap'; skyTab?: 'now' | 'fire'; calFilters?: ('surf' | 'sky' | 'glassy' | 'tide' | 'moon')[]; layer?: WeatherMapLayer; tick: number }>({
     kind: 'sky',
     tick: 0,
   })
@@ -1882,14 +1883,50 @@ function App() {
         homeOpen(t === 'tide' ? 'tides' : 'surf')
         return
       case 'wind':
-        /* The map, the wind layer on, at now (the home closing puts the bar at now) with the spot's marker where the map opens: on it. */
-        setBriefOpen(false)
-        setSkyLayer('wind')
-        setMapPanel('sky')
-        /* Section 5's wind view (PlanMode's card request 'wind': Map | Charts); Back is the home. */
-        homeOpen('wind')
+        /* The Weather map on Wind, at now, regional (Batch SIMPLE-5, B3/B5); Back is the home. */
+        openWeatherMap('wind')
+        return
+      case 'radar-map':
+        /* B5: the Weather tile's rain line opens the Weather map on Radar at now. */
+        openWeatherMap('radar')
+        return
+      case 'clouds-map':
+        /* C2: only the Sky tile's small "clouds map ›" line opens the map; the tile itself is the Sky page. */
+        openWeatherMap('clouds')
         return
     }
+  }
+  /*
+   * THE WEATHER MAP'S ONE DOOR (Batch SIMPLE-5, addendum B3): every way in
+   * from the home names its layer; PlanMode opens the map on it, regional
+   * and centred on the spot, and writes ?layer=…&t=now into the address
+   * (src/core/weatherMapRoute.ts), so Back leaves it the way it came.
+   */
+  const openWeatherMap = (layer: WeatherMapLayer) => {
+    setBriefOpen(false)
+    /* A map not yet mounted mounts straight onto the layer (PlanMode's first view), never the plain map first. */
+    if (layer === 'radar') setMapPanel('none')
+    else {
+      setSkyLayer(layer === 'wind' ? 'wind' : 'cloud')
+      setMapPanel('sky')
+    }
+    setMode('plan')
+    setCardRequest((r) => ({ kind: 'weathermap', layer, tick: r.tick + 1 }))
+  }
+  /* B3.2: the Map button opens the last layer used, kept on the phone; none (or Off) is the plain map, as before. */
+  const openMapButton = () => {
+    let last: ReturnType<typeof parseLastLayer> = null
+    try {
+      last = parseLastLayer(localStorage.getItem(LAST_LAYER_KEY))
+    } catch {
+      last = null
+    }
+    if (last !== null && last !== 'off') {
+      openWeatherMap(last)
+      return
+    }
+    setBriefOpen(false)
+    setMode('plan')
   }
   /* Batch CORE, Section 6.1: asked for from the landing, Best Sky opens the first time the home has a spot. */
   useEffect(() => {
@@ -3003,10 +3040,7 @@ function App() {
           now={briefNow}
           persona={persona}
           onClose={() => setBriefOpen(false)}
-          onOpenMap={() => {
-            setBriefOpen(false)
-            setMode('plan')
-          }}
+          onOpenMap={openMapButton}
           onMenu={() => setMenuOpen(true)}
           onSwitchSpot={() => setSpotPickOpen(true)}
           onPersona={() => setAskWhat(true)}

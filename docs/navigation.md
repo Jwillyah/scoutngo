@@ -89,3 +89,20 @@ night ›", the map's Golden chip and the home's Moon card.
 
 Every feature is within two taps of the map, but the month calendar (three
 taps and a button) and Moon and Night (two taps and a swipe).
+
+## The Weather map (Batch SIMPLE-5, addendum B3, 5 Dec)
+
+One screen, the Weather map, with Wind | Radar | Clouds on its bar. Its layer
+and time are in the address (`?layer=radar&t=now`, src/core/weatherMapRoute.ts):
+entering pushes an entry, switching layers replaces it, and Back (the arrow,
+the phone's gesture or button) pops it and goes where you came from. An
+address that names a layer opens the map on it. It opens regional (about
+250 km across, the spot in the middle) on the dark vector map; street level
+only when you pinch in.
+
+| way in | opens |
+|---|---|
+| Home › Wind tile ("map ›") | Wind |
+| Home › Weather tile's rain line ("map ›") | Radar, at now |
+| Home › Sky tile's "clouds map ›" (the tile itself is the Sky page) | Clouds |
+| Home › Map | the last layer used (kept on the phone), or the plain map |

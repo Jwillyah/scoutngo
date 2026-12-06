@@ -1,0 +1,261 @@
+/*
+ * THE WEATHER MAP: EVERY WAY IN OPENS WHAT IT PROMISES (Batch SIMPLE-5,
+ * addendum B3; batch Section 5 items 5-6).
+ *
+ * Usage:  node scripts/audit-weather-map.mjs [screenshot-dir]
+ * Exits:  0 clean; 1 a problem; 2 could not look.
+ *
+ * Evidence it holds (4 Dec): Wind opened at street-level satellite with wind
+ * streaks over rooftops; "Toronto" sat under the layer chip; "Cape He…" was
+ * cut; "Wind · Blend · surface"; "Rain up to 0%" beside a drawn shower.
+ *
+ * From the home as a phone opens it (the spot saved, a bare launch), each way
+ * in: the Wind tile, the Weather tile's "map ›", the Sky tile's "clouds map ›",
+ * and the Map button with a layer kept from before. For each it asserts the
+ * IDENTITY of what is on screen, three ways that must agree
+ * (docs/failure-modes.md C):
+ *   - the address says ?layer=<it>&t=now
+ *   - the bar's active chip (aria-checked) is that layer, and so is the map's
+ *     own word (data-weather-layer)
+ *   - the map is regional: centred within 10 km of the spot, 150-400 km
+ *     across (src/core/weatherMapRoute.ts), never street level; the ground is
+ *     the dark vector map (no imagery layer visible)
+ * and, on screen:
+ *   - the chip is plain words ("Wind at ground level", "Rain radar · 5:20 PM")
+ *   - no map label under a control (src/core/mapLabels.ts MAP_CONTROLS), and
+ *     at least one label to look at on some layer, or it could not look
+ *   - on Radar: the legend with its unit and five numbers, on screen; the
+ *     forecast chance named as the forecast's, never "Rain up to"
+ *   - the readout card's station name is not cut
+ * Then: Wind → Radar → Clouds on the bar keeps the same map (its data-map-id),
+ * and Back (the browser's) leaves for the home with the address put back.
+ *
+ * At 390 × 844 tab and home screen, 390 × 664 (WebKit) and 412 × 915
+ * (Chromium). Screenshots of every look are the contact sheet's frames.
+ */
+import { mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, devices, webkit } from './gate/playwright.mjs'
+import { ensureApp, findChrome, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { MAP_CONTROLS } from '../src/core/mapLabels.ts'
+import { STREET_ZOOM, viewSpanKm, LAST_LAYER_KEY } from '../src/core/weatherMapRoute.ts'
+
+guardAudit('weather map')
+const watchdog = startWatchdog('weather map', 900_000)
+const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'weather-map')
+mkdirSync(OUT, { recursive: true })
+await ensureApp()
+
+const SPOT = { at: { lat: 36.8435575, lon: -75.9713104 }, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }
+const LOOKS = [
+  ['tab 390x844', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
+  ['standalone 390x844', 'webkit', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
+  ['tab 390x664', 'webkit', { width: 390, height: 664 }, { top: 0, bottom: 0 }],
+  ['android 412x915', 'chromium', { width: 412, height: 915 }, { top: 0, bottom: 0 }],
+]
+/* The ways in: what to tap on the home, and the layer it promises. */
+const ENTRIES = [
+  ['wind tile', '.htile[data-tile="wind"] .htile__open', 'wind', null],
+  ['weather tile rain line', '[data-weather-map="radar"]', 'radar', null],
+  ['sky tile clouds map', '[data-map-hint="clouds"]', 'clouds', null],
+  ['map button, radar kept', '.hdock__map', 'radar', 'radar'],
+]
+const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
+const CLOCK = '2026-11-02T20:00:00Z'
+
+let problems = 0
+const looked = { entries: 0, labels: 0, legends: 0, switches: 0, backs: 0 }
+const fail = (why) => {
+  console.log('      PROBLEM: ' + why)
+  problems += 1
+}
+
+const READ = (controls) => `JSON.stringify((() => {
+  const m = window.__probe?.map ?? null
+  const box = document.querySelector('.map__canvas')
+  const root = document.querySelector('[data-weather-layer]')
+  const chipOn = document.querySelector('.ltl__chip[aria-checked="true"]')
+  const source = document.querySelector('[data-layer-source]')
+  const c = box?.getBoundingClientRect() ?? null
+  const ctrls = c === null ? [] : [...document.querySelectorAll(${JSON.stringify(controls)})].filter((e) => {
+    if (e.closest('.mlabels') !== null) return false
+    if (box.contains(e) && !e.closest('.lmark__card')) return false
+    const r = e.getBoundingClientRect(); const st = getComputedStyle(e)
+    if (r.width === 0 || r.height === 0 || st.visibility === 'hidden' || st.display === 'none' || st.opacity === '0') return false
+    return r.width * r.height <= (c.width * c.height) / 2 && r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom
+  }).map((e) => { const r = e.getBoundingClientRect(); return { n: (e.getAttribute('class') ?? e.tagName).split(' ')[0], l: r.left, t: r.top, r: r.right, b: r.bottom } })
+  const labels = [...document.querySelectorAll('.mlabel')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, top: r.top, r: r.right, b: r.bottom } })
+  const legend = document.querySelector('[data-legend-unit]')
+  const lr = legend?.getBoundingClientRect() ?? null
+  const name = document.querySelector('.lmark__name')
+  const vis = (id) => { try { return m?.getLayer(id) ? m.getLayoutProperty(id, 'visibility') ?? 'visible' : 'none' } catch { return 'none' } }
+  return {
+    url: location.search,
+    layer: root?.dataset.weatherLayer ?? null,
+    chipOn: chipOn?.dataset.layerPick ?? null,
+    chip: source?.textContent?.trim() ?? null,
+    title: document.querySelector('[data-weather-map-title]')?.textContent ?? null,
+    zoom: m?.getZoom() ?? null,
+    centre: m ? m.getCenter() : null,
+    width: c?.width ?? null,
+    mapId: box?.dataset.mapId ?? null,
+    imagery: vis('esri') !== 'none' || vis('esri-underlay') !== 'none',
+    vector: vis('ofm-bg') !== 'none',
+    controls: ctrls,
+    labels,
+    legend: legend === null ? null : { unit: legend.dataset.legendUnit, ticks: legend.querySelectorAll('.wlay__ticks > span').length, on: lr.top >= 0 && lr.bottom <= innerHeight && lr.left >= 0 && lr.right <= innerWidth },
+    rainWord: document.querySelector('.wlay__rainword')?.textContent ?? null,
+    nameCut: name === null ? null : name.scrollWidth > name.clientWidth + 1,
+    home: document.querySelector('.home.homep') !== null,
+  }
+})())`
+
+const km = (a, b) => {
+  const R = 6371
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180
+  const dLon = ((b.lng - a.lon) * Math.PI) / 180
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+function checkState(name, want, s) {
+  if (!new RegExp(`[?&]layer=${want}(&|$)`).test(s.url) || !/[?&]t=now(&|$)/.test(s.url)) fail(`${name}: the address is "${s.url}", not ?layer=${want}&t=now`)
+  if (s.chipOn !== want) fail(`${name}: the bar's active chip is ${s.chipOn}, not ${want}`)
+  if (s.layer !== want) fail(`${name}: the map's layer is ${s.layer}, not ${want}`)
+  if (s.zoom === null || s.centre === null || s.width === null) {
+    fail(`${name}: no map to measure (probe missing)`)
+    return
+  }
+  const span = viewSpanKm(SPOT.at.lat, s.width, s.zoom)
+  const off = km(SPOT.at, s.centre)
+  console.log(`    ${name}: ${s.url} · chip "${s.chip}" · zoom ${s.zoom.toFixed(2)}, ${Math.round(span)} km across, centre ${off.toFixed(1)} km off the spot · ${s.labels.length} labels · map ${s.mapId}`)
+  if (s.zoom >= STREET_ZOOM || span < 150 || span > 400) fail(`${name}: the map is ${Math.round(span)} km across at zoom ${s.zoom.toFixed(1)}, not regional (150-400 km)`)
+  if (off > 10) fail(`${name}: the map's centre is ${off.toFixed(1)} km from the spot`)
+  if (s.imagery) fail(`${name}: satellite imagery is drawn under the weather layer`)
+  if (!s.vector) fail(`${name}: the dark vector map is not on`)
+  if (s.chip === null || !CHIP[want].test(s.chip)) fail(`${name}: the chip reads "${s.chip}", not plain words for ${want}`)
+  if (s.chip !== null && /blend|surface|ecmwf|gfs|hrrr/i.test(s.chip)) fail(`${name}: jargon in the chip "${s.chip}"`)
+  for (const l of s.labels) {
+    looked.labels += 1
+    for (const k of s.controls) if (l.l < k.r && k.l < l.r && l.top < k.b && k.t < l.b) fail(`${name}: the label "${l.t}" sits under ${k.n}`)
+  }
+  if (want === 'radar') {
+    if (s.legend === null) fail(`${name}: no radar legend`)
+    else {
+      looked.legends += 1
+      if (!/^(in|mm)\/h$/.test(s.legend.unit ?? '')) fail(`${name}: the legend's unit is "${s.legend.unit}"`)
+      if (s.legend.ticks !== 5) fail(`${name}: the legend has ${s.legend.ticks} numbers, not 5`)
+      if (!s.legend.on) fail(`${name}: the legend runs off the screen`)
+    }
+    if (s.rainWord !== null && /^Rain up to/.test(s.rainWord)) fail(`${name}: "${s.rainWord}" reads as the radar's`)
+  }
+  if (s.nameCut === true) fail(`${name}: the readout card's station name is cut`)
+}
+
+const browsers = {}
+try {
+  for (const [label, engine, viewport, insets] of LOOKS) {
+    browsers[engine] ??= engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: findChrome() })
+    for (const [entry, selector, want, kept] of ENTRIES) {
+      const name = `${label}, ${entry}`
+      watchdog.note(name)
+      const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport, serviceWorkers: 'block' })
+      await ctx.addInitScript(([spot, top, bottom, kept, key]) => {
+        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+        try {
+          localStorage.setItem('scoutngo.landing.v1', 'true')
+          localStorage.setItem('scoutngo.nearMe.v1', 'off')
+          localStorage.setItem('scoutngo.persona.v1', 'shoot')
+          if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+          if (kept !== null && sessionStorage.getItem('wmap-kept') === null) {
+            localStorage.setItem(key, kept)
+            sessionStorage.setItem('wmap-kept', '1')
+          }
+        } catch {
+          /* about:blank */
+        }
+        const add = () => {
+          const s = document.createElement('style')
+          s.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
+          document.head.appendChild(s)
+        }
+        if (document.head) add()
+        else document.addEventListener('DOMContentLoaded', add)
+      }, [SPOT, insets.top, insets.bottom, kept, LAST_LAYER_KEY])
+      const page = await ctx.newPage()
+      await page.clock.install({ time: new Date(CLOCK) })
+      await page.clock.resume()
+      await page.goto(`${APP_ORIGIN}/`)
+      try {
+        await page.waitForSelector('.home.homep', { timeout: 20_000 })
+        /* The map is not built yet (it mounts when opened): ?probe=1 lets the audit read the map it builds. */
+        await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
+        await page.waitForSelector(selector, { timeout: 20_000 })
+        await page.waitForTimeout(1500)
+        /* The home with its "map ›" hints, once per look, for the contact sheet. */
+        if (entry === 'wind tile') await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-home.png`) })
+        await page.click(selector)
+        let s = null
+        for (let i = 0; i < 40; i += 1) {
+          await page.waitForTimeout(250)
+          s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+          if (s.layer === want && s.chipOn === want && s.zoom !== null) break
+        }
+        /* The tiles and the labels settle. */
+        await page.waitForTimeout(2500)
+        s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+        looked.entries += 1
+        checkState(name, want, s)
+        await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-${want}-${entry.replace(/\W+/g, '-')}.png`) })
+
+        if (entry === 'wind tile') {
+          /* Switching layers keeps the map: the same box, the same id. */
+          const id = s.mapId
+          for (const next of ['radar', 'clouds', 'wind']) {
+            await page.click(`.ltl__chip[data-layer-pick="${next}"]`)
+            let t = null
+            for (let i = 0; i < 20; i += 1) {
+              await page.waitForTimeout(150)
+              t = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+              if (t.layer === next && t.chipOn === next) break
+            }
+            await page.waitForTimeout(1500)
+            t = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+            looked.switches += 1
+            if (t.mapId !== id) fail(`${name}: switching to ${next} built another map (${id} → ${t.mapId})`)
+            if (t.layer !== next || !new RegExp(`layer=${next}`).test(t.url)) fail(`${name}: switched to ${next}, the map says ${t.layer} and the address "${t.url}"`)
+            checkState(`${name} → ${next}`, next, t)
+            if (label === 'tab 390x844' || label === 'standalone 390x844' || label === 'tab 390x664' || label === 'android 412x915') await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-${next}-switched.png`) })
+          }
+        }
+        /* Back leaves the Weather map for the home, and the address forgets the layer. */
+        await page.goBack()
+        let b = null
+        for (let i = 0; i < 20; i += 1) {
+          await page.waitForTimeout(250)
+          b = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+          if (b.home) break
+        }
+        looked.backs += 1
+        if (!b.home) fail(`${name}: Back did not bring the home back (${b.url})`)
+        if (/[?&]layer=/.test(b.url)) fail(`${name}: after Back the address still names a layer: ${b.url}`)
+      } catch (error) {
+        fail(`${name}: could not look: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+      }
+      await ctx.close()
+    }
+  }
+} catch (error) {
+  fail(`ABORTED: ${error instanceof Error ? error.message : String(error)}`)
+} finally {
+  for (const b of Object.values(browsers)) await b.close()
+  watchdog.stop()
+}
+console.log(`\nlooked at: ${looked.entries} ways in, ${looked.switches} layer switches, ${looked.backs} Backs, ${looked.labels} labels, ${looked.legends} legends`)
+/* Could not look is not a pass (failure-modes.md B). */
+if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries} of ${LOOKS.length * ENTRIES.length} ways in were looked at`)
+if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
+if (looked.legends === 0) fail('no radar legend was looked at')
+console.log(`\n=== WEATHER MAP PROBLEMS: ${problems} ===`)
+process.exit(problems === 0 ? 0 : 1)

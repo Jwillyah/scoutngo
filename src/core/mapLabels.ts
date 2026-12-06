@@ -65,13 +65,29 @@ export const labelBox = (name: string, size: number) => ({ w: name.length * size
  * overlapping another or the keep-clear points (the crosshair, the pin),
  * all inside the screen. `project` turns a place into screen pixels.
  */
-export function chooseLabels(cands: readonly LabelCandidate[], zoom: number, project: (lat: number, lon: number) => { x: number; y: number }, width: number, height: number, keepClear: readonly { x: number; y: number }[], max = MAX_LABELS): PlacedLabel[] {
+/** A box on the map's glass, in its pixels: a control over the map (Batch SIMPLE-5, B3.4: "Toronto" under the layer chip). */
+export interface ScreenBox {
+  l: number
+  t: number
+  r: number
+  b: number
+}
+
+/** What counts as a control over the map, for MapLabels and the audits (scripts/audit-weather-map.mjs) alike. */
+export const MAP_CONTROLS = 'button, a, [role="tablist"], [role="status"], [data-layer-source], [data-radar-legend], .lmark__card, .wlay, .windtop'
+
+/** `avoid`: the controls over the map; no label is drawn under one, or within LABEL_CONTROL_GAP_PX of it. */
+export const LABEL_CONTROL_GAP_PX = 4
+export function chooseLabels(cands: readonly LabelCandidate[], zoom: number, project: (lat: number, lon: number) => { x: number; y: number }, width: number, height: number, keepClear: readonly { x: number; y: number }[], max = MAX_LABELS, avoid: readonly ScreenBox[] = []): PlacedLabel[] {
   const seen = new Set<string>()
   const sorted = cands
     .filter((c) => c.name.trim() !== '' && shownAt(c, zoom))
     .sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.rank ?? 99) - (b.rank ?? 99) || a.name.localeCompare(b.name))
   const out: PlacedLabel[] = []
-  const boxes: { l: number; t: number; r: number; b: number }[] = keepClear.map((p) => ({ l: p.x - KEEP_CLEAR_PX, t: p.y - KEEP_CLEAR_PX, r: p.x + KEEP_CLEAR_PX, b: p.y + KEEP_CLEAR_PX }))
+  const boxes: { l: number; t: number; r: number; b: number }[] = [
+    ...keepClear.map((p) => ({ l: p.x - KEEP_CLEAR_PX, t: p.y - KEEP_CLEAR_PX, r: p.x + KEEP_CLEAR_PX, b: p.y + KEEP_CLEAR_PX })),
+    ...avoid.map((a) => ({ l: a.l - LABEL_CONTROL_GAP_PX, t: a.t - LABEL_CONTROL_GAP_PX, r: a.r + LABEL_CONTROL_GAP_PX, b: a.b + LABEL_CONTROL_GAP_PX })),
+  ]
   for (const c of sorted) {
     if (out.length >= max) break
     if (seen.has(`${c.kind}|${c.name}`)) continue

@@ -10,6 +10,7 @@ import { compassPoint } from '../core/field.ts'
 import { newestIndex, playTick, PLAY_MS, type PlayState, type RadarFrame } from '../core/radarFrames.ts'
 import { percentBand, RAIN_AHEAD_H, RAIN_PAST_H, type BarSpan } from '../core/layerTimeline.ts'
 import { RadarSlider } from './RadarSlider.tsx'
+import { LEGEND_DBZ, radarLegendTicks, rainChanceWords } from '../core/radarLegend.ts'
 import type { WeatherLayer } from './FeaturesSheet.tsx'
 
 /*
@@ -52,7 +53,9 @@ export interface RainStrip {
  * waits on a frame not yet in hand (src/core/radarFrames.ts playTick), and
  * the legend says how many are in while they come.
  */
-export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain = null }: { frames: readonly RadarFrame[] | null; ready?: readonly boolean[]; calls: readonly CellCall[]; strikes: readonly Strike[]; timeZone: string; rain?: RainStrip | null }) {
+export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain = null, inches = true }: { frames: readonly RadarFrame[] | null; ready?: readonly boolean[]; calls: readonly CellCall[]; strikes: readonly Strike[]; timeZone: string; rain?: RainStrip | null; inches?: boolean }) {
+  /* Batch SIMPLE-5, B3.5: the bar's ticks as rain falling, in the phone's units (src/core/radarLegend.ts). */
+  const scale = radarLegendTicks(inches)
   const [play, setPlay] = useState(false)
   const [pos, setPos] = useState<PlayState | null>(null)
   const count = frames?.length ?? 0
@@ -73,15 +76,27 @@ export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain
   return (
     <div className="wlay wlay--peek" data-radar-legend>
       {/* Batch Polish 2, Section 1: one labelled bar, light to extreme, the radar's own colours; the dotted edge is where radar ends and the satellite's estimate goes on. */}
-      <div className="wlay__legend wlay__legend--bar" role="img" aria-label={`Radar colours, light to extreme: ${DBZ.map((d) => WORD[d]).join(', ')}. Past the dotted line, the satellite's estimate.`}>
-        <span className="wlay__bar" style={{ background: `linear-gradient(90deg, ${DBZ.map((d, i) => `${colour(d)} ${Math.round((i / (DBZ.length - 1)) * 100)}%`).join(', ')})` }} />
-        <span className="wlay__ends" aria-hidden="true">
-          <span>Light</span>
-          <span>Heavy</span>
-          <span>Extreme</span>
+      <div className="wlay__legend wlay__legend--bar wlay__legend--units" role="img" data-legend-unit={scale.unit} aria-label={`Radar colours, light to extreme: ${DBZ.map((d) => WORD[d]).join(', ')}; ${scale.ticks.map((t) => t.text).join(', ')} ${scale.unit}. Past the dotted line, the satellite's estimate.`}>
+        {/* Batch SIMPLE-5, B3.5: the words at the ends, the numbers under the bar, the unit under the words' end (Windy's legend in one more short row). */}
+        <span className="wlay__end wlay__end--lo" aria-hidden="true">
+          Light
+        </span>
+        <span className="wlay__bar" style={{ background: `linear-gradient(90deg, ${LEGEND_DBZ.map((d, i) => `${colour(d)} ${Math.round((i / (LEGEND_DBZ.length - 1)) * 100)}%`).join(', ')})` }} />
+        <span className="wlay__end wlay__end--hi" aria-hidden="true">
+          Extreme
         </span>
         <span className="wlay__est" aria-hidden="true">
-          <i className="rain__dots" /> satellite estimate
+          <i className="rain__dots" /> satellite est.
+        </span>
+        <span className="wlay__ticks num" aria-hidden="true">
+          {scale.ticks.map((t) => (
+            <span key={t.dbz} style={{ left: `${(t.x * 100).toFixed(1)}%` }}>
+              {t.text}
+            </span>
+          ))}
+        </span>
+        <span className="wlay__unit" aria-hidden="true">
+          {scale.unit}
         </span>
       </div>
       {rain === null ? null : <RainBand rain={rain} />}
@@ -110,7 +125,8 @@ function RainBand({ rain }: { rain: RainStrip }) {
   const most = rain.values.reduce<number | null>((m, v) => (v === null ? m : m === null ? v : Math.max(m, v)), null)
   return (
     <div className="wlay__rain" data-rain-band={band.length}>
-      <span className="wlay__rainword">{most === null ? 'Rain —' : `Rain up to ${Math.round(most)}%`}</span>
+      {/* SIMPLE-4 leftover: "Rain up to 0%" beside a drawn shower read as the radar's; it is the forecast's chance at the spot, and says so. */}
+      <span className="wlay__rainword">{rainChanceWords(most)}</span>
       {/* Batch FIX, Section 2.5: one row (the ends beside the plot, not under it), so the radar's peek still fits a standalone iPhone. */}
       <span className="wlay__rainend" aria-hidden="true">−{RAIN_PAST_H} h</span>
       <span className="wlay__rainplot" role="img" aria-label={most === null ? 'Chance of rain: the forecast did not say' : `Chance of rain, the past ${RAIN_PAST_H} h and the next ${RAIN_AHEAD_H} h, up to ${Math.round(most)}%; the line is now`}>

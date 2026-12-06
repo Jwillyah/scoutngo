@@ -459,9 +459,18 @@ try {
   await ev(`document.querySelector('button[aria-label="Menu"]')?.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
   await wait(500)
   await goToStage(ev, wait, 'plan')
+  const before3D = await ev(`location.pathname + location.search`)
   const threeD = await ev(`(() => { const b = document.querySelector('button[aria-label="Open the 3D clay model"]'); if (!b) return false; b.click(); return true })()`)
   if (threeD) {
     await wait(3000)
+    /*
+     * 5 Dec: the home's Map opened the Weather map (the last layer used), whose 3D took its address
+     * away by a Back, and the Back landed on a /settings left before it: Settings opened under the
+     * 3D view. The 3D view over the Weather map keeps the map's address and opens nothing else.
+     */
+    const after3D = await ev(`location.pathname + location.search`)
+    if (/[?&]layer=/.test(before3D) && after3D !== before3D) fail(`Plan, 3D view: opening 3D over the Weather map changed the address from ${before3D} to ${after3D}`)
+    if (await ev(`!!document.querySelector('.setpage')`)) fail('Plan, 3D view: Settings opened under the 3D view')
     await check('Plan, 3D view', '.clay')
     /* Nothing from the 2D map written over the 3D legend: the shadow key was, on 27 Oct. */
     const over = JSON.parse(await ev(`JSON.stringify((() => {
