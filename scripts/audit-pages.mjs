@@ -308,8 +308,25 @@ try {
         fail(`${label}: the home's spot ⌄ opened no spot search`)
         continue
       }
-      if (how === '×') await page.locator('.spick__x').click({ timeout: 4000 }).catch(() => fail(`${label}: the spot search has no ×`))
-      else await page.keyboard.press('Escape')
+      if (how === '×') {
+        /*
+         * Batch SIMPLE-5, Section 5.1 (SIMPLE-4 S1.4: "the X can't be tapped, stuck until app kill").
+         * A locator's click scrolls its target into view first, which a finger does not: it passed
+         * while the × sat in the picker's own scroller and went off the top with a long list. The
+         * list is filled and scrolled to its end, the × is hit at its own place on the glass, and
+         * tapped there.
+         */
+        await page.locator('.spick__search').fill('beach').catch(() => {})
+        await wait(1200)
+        const x = JSON.parse(await ev(`(() => { const p = document.querySelector('.spick'); if (p) p.scrollTop = p.scrollHeight; const b = document.querySelector('.spick__x'); if (!p || !b) return JSON.stringify({ none: true }); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return JSON.stringify({ can: p.scrollHeight - p.clientHeight, scrolled: p.scrollTop, top: Math.round(r.top), onTop: !!h && (h === b || b.contains(h)) }) })()`))
+        console.log(`  spot search × with the list scrolled: ${JSON.stringify(x)}`)
+        await page.screenshot({ path: join(OUT, `picker-scrolled-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
+        if (x.none) fail(`${label}: the spot search has no ×`)
+        else if (x.can <= 0) fail(`${label}: the spot search's list did not scroll, so its × was not checked against a scroll`)
+        else if (!x.onTop) fail(`${label}: with the list scrolled, the spot search's × is not on the glass to tap (its top at ${x.top} px)`)
+        const box = await page.locator('.spick__x').boundingBox()
+        if (box !== null) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      } else await page.keyboard.press('Escape')
       await expectOn(`home › spot search › ${how}`, 'home')
     }
     /*

@@ -97,3 +97,21 @@
   background: var(--glass);
   text-align: left;
 }
+
+/*
+ * Batch SIMPLE-5, Section 5.1 (SIMPLE-4 S1.4, "the X can't be tapped, stuck until app kill"): the
+ * picker is one scroller and its title row with the × scrolled away with a long list (65 px off the
+ * top in the pages audit, scripts/audit-pages.mjs). The row stays at the top; the list goes
+ * under it.
+ */
+.spick__head {
+  position: sticky;
+  /* Sticky offsets count from inside the picker's own top padding: minus that padding is the glass's top edge, so nothing scrolls above the row. */
+  top: calc(-1 * (var(--safe-top, 0px) + 16px));
+  z-index: 2;
+  margin-top: calc(-1 * (var(--safe-top, 0px) + 16px));
+  padding-top: calc(var(--safe-top, 0px) + 16px);
+  padding-bottom: 6px;
+  /* The top of the sheet's own sky, so the row reads as the sheet. */
+  background: var(--sky-sheet) top / 100% 100dvh no-repeat;
+}
