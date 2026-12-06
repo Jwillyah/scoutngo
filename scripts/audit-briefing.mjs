@@ -23,7 +23,9 @@
  *   first run a bare launch: "Where do you go?" with its box focused, spots
  *             near the location once, one tap to the home; then "What do you
  *             do outside?": ONE tap on Fish picks it, keeps it on the phone
- *             and keeps the five tiles, "Fish first"
+ *             and keeps the five tiles, "Fish first"; a fresh profile
+ *             (its own context, through the landing): the five tiles'
+ *             pictures drawn within 10 s of the pick (Addendum 6, G6)
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -179,11 +181,23 @@ try {
      * "What do you do outside?" over it, one tap.
      */
     if (label === 'short tab') {
+      /*
+       * Addendum 6, G6: a FRESH profile (a context of its own: no storage, no
+       * cache, nothing kept from the looks above), through the landing's one
+       * button, as a new install opens it.
+       */
+      const ctx = await browsers[engine].newContext({ ...devices['iPhone 13'], viewport })
       await ctx.grantPermissions(['geolocation'])
       await ctx.setGeolocation({ latitude: 36.8441, longitude: -75.9752 })
-      await ev(`(() => { localStorage.clear(); localStorage.setItem('scoutngo.landing.v1', 'true') })()`)
+      const page = await ctx.newPage()
+      await page.clock.install({ time: new Date('2026-11-02T14:17:00Z') })
+      await page.clock.resume()
+      const wait = (ms) => page.waitForTimeout(ms)
+      const ev = (x) => page.evaluate(x)
       await page.goto(`${APP_ORIGIN}/`)
-      await wait(3500)
+      await wait(2500)
+      await page.locator('.land__go').click({ timeout: 5000 }).catch(() => fail('a fresh install showed no landing with its Open button'))
+      await wait(1500)
       const asked = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
       const focused = await ev(`document.activeElement?.classList.contains('spick__search') ?? false`)
       console.log(`  first run: ${asked}, the search box ${focused ? 'focused' : 'NOT focused'}`)
@@ -234,7 +248,23 @@ try {
       if (nearRows.length !== 6) fail(`with a location near Virginia Beach the picker offers ${nearRows.length} of our spots, not the six nearest`)
       if (!nearRows.every((s) => /· (\d+(\.\d)? mi|here)\b/.test(s))) fail(`a nearest spot has no distance: ${JSON.stringify(nearRows)}`)
       await page.locator('.spick__row').first().click().catch(() => {})
-      await wait(5000)
+      /*
+       * Addendum 6, G6: the five tiles' pictures (the sky's arc, the drone's
+       * bars, the wind's arrows, the tide's curve, the surf's bars) are drawn
+       * within 10 s of the pick, each 12 px or more of it on screen.
+       */
+      const picked = Date.now()
+      const PICS = `JSON.stringify([...document.querySelectorAll('.home .htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; return { k: t.dataset.tile, h: p !== null && d !== null && getComputedStyle(p).display !== 'none' ? Math.round(Math.min(p.getBoundingClientRect().height, d.getBoundingClientRect().height)) : 0 } }))`
+      let pics = []
+      while (Date.now() - picked < 10_000) {
+        pics = JSON.parse(await ev(PICS))
+        if (pics.length === 5 && pics.every((p) => p.h >= 12)) break
+        await wait(250)
+      }
+      console.log(`  pictures ${Date.now() - picked} ms after the pick: ${pics.map((p) => `${p.k} ${p.h} px`).join(' · ')}`)
+      if (pics.length !== 5) fail(`a fresh install's home has ${pics.length} tiles 10 s after the pick, not 5`)
+      for (const p of pics) if (p.h < 12) fail(`a fresh install: the ${p.k} tile drew no picture within 10 s of the pick`)
+      await wait(Math.max(0, 5000 - (Date.now() - picked)))
       const opened = await ev(`document.querySelector('.home .homep__spotname')?.textContent ?? null`)
       console.log(`  then the home: ${opened}`)
       if (opened === null) fail('picking a spot did not open the home')
@@ -254,6 +284,7 @@ try {
       if (after.tiles !== 'sky drone wind tide surf') fail(`Fish: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf (Fish is off)`)
       if (after.pill !== 'Fish first') fail(`Fish: the pill reads ${JSON.stringify(after.pill)}`)
       await page.screenshot({ path: join(OUT, `home-fish-first-run.png`) })
+      await ctx.close()
     }
     await ctx.close()
     watchdog.note(label)

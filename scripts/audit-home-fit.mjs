@@ -28,6 +28,8 @@
  *     six whole slots of one width, scrolls sideways and not up and down;
  *     once per look, a sideways wheel moves it and it lands on an hour, and
  *     a tap on an hour opens the Weather page at that hour
+ *   - Addendum 6, G6: every tile with a value draws its picture (12 px or
+ *     more of it on screen) in every look, the advisory + fog ones too
  *   - Addendum 6, G5: with an NWS advisory that starts later and fog
  *     possible (both from fixtures, routed in the audit), at 390 x 844 tab
  *     and home screen: one alert strip of at most two lines, the advisory
@@ -77,6 +79,20 @@ let taps = 0
 /* Addendum 6, G5: the advisory + fog looks read. */
 let alertLooks = 0
 const swiped = new Set()
+/*
+ * Addendum 6, G6 (6 Dec 9:17, a fresh install: the five tiles had no mini
+ * charts or arrows). The pictures were drawn and then hidden: a tile shorter
+ * than its words and a picture dropped the picture (the 5.5rem container
+ * rule), and the alert line with the fog card took that height at 390 x 664.
+ * Every tile with a value draws its picture, 12 px or more of it on screen.
+ */
+let pictured = 0
+const checkPics = (name, m) => {
+  const missing = (m.pics ?? []).filter((p) => !p.shown && p.value.trim() !== '' && p.value !== '—' && !/Didn't load|None here/.test(p.value))
+  for (const p of missing) fail(`${name}: the ${p.k} tile says "${p.value}" and draws no picture (tile ${p.tile} px, content ${p.box} px)`)
+  if ((m.pics ?? []).length > 0 && missing.length === 0) pictured += 1
+  return `pictures: ${(m.pics ?? []).map((p) => `${p.k} ${p.shown ? `${p.h}` : 'NONE'}/${p.box} px`).join(' · ')}`
+}
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
   problems += 1
@@ -91,7 +107,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   const page = document.scrollingElement
   if (page && page.scrollHeight > page.clientHeight + 1) scrolls.push('the page ' + page.scrollHeight + '/' + page.clientHeight)
   const parts = [...home.querySelectorAll('.homep__spot, .homep__pill, .hmoment, .hwtile, .htile, .homep__dock button')]
-  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length }
+  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '' } }) }
   for (const e of parts) {
     const r = e.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) { out.below.push(cls(e) + ' has no size'); continue }
@@ -213,6 +229,7 @@ try {
         for (const x of m.unsafe) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)
         for (const x of m.covered) fail(`${name}: covered: ${x}`)
         for (const x of m.cut) fail(`${name}: words cut: ${x}`)
+        console.log(`    ${checkPics(name, m)}`)
         /* Batch SIMPLE-3, Section 2.5: the strip. */
         const s = m.strip
         if (s === null) fail(`${name}: no hourly strip on the Weather tile`)
@@ -349,6 +366,7 @@ try {
     for (const x of m.unsafe ?? []) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)
     for (const x of m.covered ?? []) fail(`${name}: covered: ${x}`)
     for (const x of m.cut ?? []) fail(`${name}: words cut: ${x}`)
+    console.log(`    ${checkPics(name, m)}`)
     await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) })
     if (s !== null) {
       await page.locator('.home [data-alert-strip]').click({ timeout: 3000 }).catch(() => {})
@@ -375,10 +393,14 @@ if (alertLooks === 0) {
   console.log('\n=== HOME FIT AUDIT ABORTED: no advisory + fog look read its alert strip ===')
   process.exit(2)
 }
+if (pictured === 0) {
+  console.log("\n=== HOME FIT AUDIT ABORTED: no look drew every tile's picture to read ===")
+  process.exit(2)
+}
 if (strips === 0 || taps === 0) {
   console.log(`\n=== HOME FIT AUDIT ABORTED: ${strips} strips read, ${taps} taps opened the Weather page at an hour ===`)
   process.exit(2)
 }
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks) ===`)
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)
