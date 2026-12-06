@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { ExposurePlayground } from './ExposurePlayground.tsx'
+import { TEST_KIT } from '../test/testKit.ts'
 
-const bag = { bodyIds: DEFAULT_KIT.bodies.map((b) => b.id), lensIds: DEFAULT_KIT.lenses.map((l) => l.id), droneIds: [], styleNotes: '' }
-const html = renderToStaticMarkup(<ExposurePlayground kit={DEFAULT_KIT} bag={bag} />)
+const bag = { bodyIds: TEST_KIT.bodies.map((b) => b.id), lensIds: TEST_KIT.lenses.map((l) => l.id), droneIds: [], styleNotes: '' }
+const html = renderToStaticMarkup(<ExposurePlayground kit={TEST_KIT} bag={bag} />)
 const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('the exposure playground', () => {
@@ -34,9 +34,9 @@ describe('the exposure playground', () => {
     expect(html).not.toMatch(/https?:\/\//)
   })
 
-  it('opens on the photo body and the longest lens in the bag', () => {
-    expect(html).toMatch(/<option value="a7iv" selected=""/)
-    const longest = [...DEFAULT_KIT.lenses].sort((a, b) => b.maxFocalLength - a.maxFocalLength)[0]
+  it('opens on the first body and the longest lens in the bag', () => {
+    expect(html).toMatch(new RegExp(`<option value="${TEST_KIT.bodies[0].id}" selected=""`))
+    const longest = [...TEST_KIT.lenses].sort((a, b) => b.maxFocalLength - a.maxFocalLength)[0]
     expect(html).toContain(`<option value="${longest.id}" selected=""`)
   })
 })

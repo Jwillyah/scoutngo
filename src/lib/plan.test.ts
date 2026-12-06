@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { classificationOf, type LightingRead } from '../core/lighting.ts'
 import { computeFOV, frameWidthMeters, SENSORS } from '../core/fov.ts'
 import { destinationPoint, distanceMeters } from '../core/geo.ts'
@@ -6,6 +6,17 @@ import { bearingBetween, type LatLon } from '../core/geo.ts'
 import { getSunPosition } from '../core/sun.ts'
 import type { Landcover, Ring } from '../core/siting.ts'
 import { assessPlan, planPosition, planPositions, type CameraPosition } from './plan.ts'
+
+/*
+ * plan.ts computes with DEFAULT_KIT when no kit is passed, and DEFAULT_KIT is
+ * empty since Batch SIMPLE-5 G1 (nothing about anybody ships). These tests are
+ * about the arithmetic, not the default, so the default is the generic test kit.
+ */
+vi.mock('../core/kit.ts', async (importOriginal) => {
+  const { TEST_KIT } = await import('../test/testKit.ts')
+  return { ...(await importOriginal<typeof import('../core/kit.ts')>()), DEFAULT_KIT: TEST_KIT }
+})
+
 
 /** Brew River, the calibration venue, at the actual dock bar. */
 const VENUE: LatLon = { lat: 38.364236, lon: -75.605912 }
@@ -21,7 +32,7 @@ const at = (lat: number, lon: number, over: Partial<CameraPosition> = {}): Camer
   id: 'p1',
   number: 1,
   at: { lat, lon },
-  lensId: 'sony-200-600',
+  lensId: 'zoom-200-600',
   focalLength: 400,
   shot: 'Boats hitting the pilings.',
   risk: 'Crowd on the rail.',
@@ -94,7 +105,7 @@ describe('planPosition', () => {
 
   it('honours the forced APS-C crop when the lens demands it', () => {
     const cropped = planPosition(
-      at(38.3648, -75.6059, { lensId: 'sony-10-18', focalLength: 10 }),
+      at(38.3648, -75.6059, { lensId: 'zoom-10-18', focalLength: 10 }),
       SUBJECT,
       sun,
     )
@@ -209,7 +220,6 @@ describe('siting warnings', () => {
   })
 })
 
-
 /*
  * Job 2: nothing used to constrain standoff, and the card's "Range" was the CONE
  * DRAW LENGTH, which overshoots the subject by 25 percent. A card reading 300m
@@ -242,7 +252,7 @@ describe('range and framing', () => {
   })
 
   it('flags a wide lens parked far out, once it knows how big the subject is', () => {
-    const wide = { ...west(300), lensId: 'sigma-28-75', focalLength: 28 }
+    const wide = { ...west(300), lensId: 'zoom-28-75', focalLength: 28 }
     const plan = (subjectMeters: number | null) =>
       planPosition(wide, SUBJECT, sun, undefined, undefined, undefined, undefined, undefined, subjectMeters)
 
@@ -292,29 +302,29 @@ describe('drone optics', () => {
     })
 
   it('takes the field of view from the 35mm equivalent on full frame', () => {
-    const planned = planPosition(air('air-3s-wide', 24), SUBJECT, sun)
-    expect(planned.optic).toMatchObject({ kind: 'drone', id: 'air-3s-wide' })
+    const planned = planPosition(air('mavic-3-pro-wide', 24), SUBJECT, sun)
+    expect(planned.optic).toMatchObject({ kind: 'drone', id: 'mavic-3-pro-wide' })
     expect(planned.sensor).toBe('fullFrame')
     expect(planned.fov).toEqual(computeFOV(24, SENSORS.fullFrame))
   })
 
   it('draws the tele camera tighter than the wide one', () => {
-    const wide = planPosition(air('air-3s-wide', 24), SUBJECT, sun)
-    const tele = planPosition(air('air-3s-tele', 70), SUBJECT, sun)
+    const wide = planPosition(air('mavic-3-pro-wide', 24), SUBJECT, sun)
+    const tele = planPosition(air('mavic-3-pro-mid', 70), SUBJECT, sun)
     expect(tele.fov.hFOV).toBeLessThan(wide.fov.hFOV)
   })
 
   it('holds an air position to the shorter air standoff', () => {
-    const wide = planPosition(air('air-3s-wide', 24), SUBJECT, sun)
+    const wide = planPosition(air('mavic-3-pro-wide', 24), SUBJECT, sun)
     expect(wide.standoff.maxMeters).toBeLessThanOrEqual(400)
   })
 })
 
 describe('no body is assigned to a position', () => {
   it('resolves the forced crop from the kit selection instead', () => {
-    const wide = at(38.3648, -75.6059, { lensId: 'sony-10-18', focalLength: 10 })
-    const withA7iv = planPosition(wide, SUBJECT, sun, undefined, ['a7iv'])
-    const withoutA7iv = planPosition(wide, SUBJECT, sun, undefined, ['a7iii'])
+    const wide = at(38.3648, -75.6059, { lensId: 'zoom-10-18', focalLength: 10 })
+    const withA7iv = planPosition(wide, SUBJECT, sun, undefined, ['ff-video'])
+    const withoutA7iv = planPosition(wide, SUBJECT, sun, undefined, ['ff-photo'])
     expect(withA7iv.sensor).toBe('apsc')
     expect(withoutA7iv.sensor).toBe('fullFrame')
     expect(withA7iv.fov.hFOV).toBeLessThan(withoutA7iv.fov.hFOV)
@@ -322,11 +332,10 @@ describe('no body is assigned to a position', () => {
 
   it('names the optic, and never a camera body', () => {
     const planned = planPosition(at(38.3648, -75.6059), SUBJECT, sun)
-    expect(planned.optic.name).toBe('Sony 200-600')
+    expect(planned.optic.name).toBe('200-600mm')
     expect(planned).not.toHaveProperty('body')
   })
 })
-
 
 /*
  * Coverage across the whole plan. A clustered set is REPORTED, never rejected:
@@ -375,7 +384,7 @@ describe('assessPlan', () => {
     // 30mm has a short ceiling, so 60m out is already near the back for it.
     const wide = [170, 180, 190].map((b) => ({
       ...around(b, 60),
-      lensId: 'sigma-30',
+      lensId: 'prime-30',
       focalLength: 30,
     }))
     const { rangeVariety } = assessPlan(planPositions(wide, SUBJECT, sun))
@@ -384,7 +393,7 @@ describe('assessPlan', () => {
 
   it('passes a plan with near work in it', () => {
     const mixed = [
-      { ...around(20, 40), lensId: 'sigma-28-75', focalLength: 28 },
+      { ...around(20, 40), lensId: 'zoom-28-75', focalLength: 28 },
       around(200, 300),
       around(110, 150),
     ]

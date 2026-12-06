@@ -132,7 +132,7 @@ const TIDE_ARROW: Record<string, string> = { rising: '↑', falling: '↓', slac
 const WARNING_COPY: Record<SiteWarning, string> = {
   'in-water': 'This position is in water. Nobody can stand here.',
   'in-roadway': 'This position is in a roadway. Check access before committing.',
-  'over-structure': 'This drone path crosses buildings or a gathering area. The Air 3S is too heavy for FAA Category 1 flight over people.',
+  'over-structure': 'This drone path crosses buildings or a gathering area. A drone over 250 g does not qualify for FAA Category 1 flight over people.',
 }
 
 /**

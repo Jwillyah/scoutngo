@@ -12,8 +12,8 @@ export interface Body {
    * Pixels across the full sensor width, or null when not recorded.
    *
    * WHY THIS IS ON THE BODY AND NOT ON THE SENSOR. It was asked for on the
-   * SENSORS table in fov.ts, and it cannot live there and be right: this kit
-   * has two full frame bodies, the a7IV at 7008 across and the a7III at 6000,
+   * SENSORS table in fov.ts, and it cannot live there and be right: two full
+   * frame bodies can be 7008 across and 6000 across (the a7 IV and a7 III),
    * so one pixel count per sensor FORMAT would be wrong for one of them. The
    * pitch that follows differs by 16 percent, and the pitch is half of the NPF
    * rule, so that error would land directly on the shutter time. SENSORS keeps
@@ -111,12 +111,17 @@ export interface Drone {
   maxWindSource: string
 }
 
+/*
+ * Only `notes` is read anywhere (it seeds the free-text style on a first run).
+ * The other fields are optional and kept so a stored or imported profile that
+ * carries them reads back unchanged.
+ */
 export interface ShootingStyle {
   /** Roughly what share of ground time is spent on long glass, 0 to 1. */
-  longGlassShareOfGroundTime: number
-  droneHeavy: boolean
-  rarelyShootsWide: boolean
-  deliverables: {
+  longGlassShareOfGroundTime?: number
+  droneHeavy?: boolean
+  rarelyShootsWide?: boolean
+  deliverables?: {
     orientation: 'vertical' | 'horizontal'
     minSeconds: number
     maxSeconds: number
@@ -138,7 +143,7 @@ export function bagFirst<T extends { id: string }>(all: readonly T[], bagIds: re
   return [...all.filter((x) => bagIds.includes(x.id)), ...all.filter((x) => !bagIds.includes(x.id))]
 }
 
-/** Batch Polish, Section 4: the menu's Kit row, counts and the drone: "1 camera · 3 lenses · Air 3S". */
+/** Batch Polish, Section 4: the menu's Kit row, counts and the drone: "1 camera · 3 lenses · Mini 4 Pro". */
 export function kitCounts(profile: KitProfile, droneIds: readonly string[]): string {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
   const drone = profile.drones.find((d) => droneIds.includes(d.id)) ?? profile.drones[0] ?? null
@@ -147,144 +152,30 @@ export function kitCounts(profile: KitProfile, droneIds: readonly string[]): str
 }
 
 /**
- * Default kit profile, taken from the gear section of docs/brief.md.
- * Plain data so it can become a user editable profile later.
+ * THE KIT A NEW USER STARTS WITH: NOTHING (Batch SIMPLE-5, addendum 6, G1).
+ *
+ * This used to be one person's own bodies, lenses, drone and shooting style,
+ * lifted from the brief, and every fresh install on scoutngo.com showed them
+ * as the tester's own. A kit is the user's: they pick from the generic list
+ * in kitCatalog.ts, add their own, import a file, or skip. With nothing in it
+ * every screen says what it needs ("Add a camera to get lens picks") rather
+ * than computing from somebody else's glass.
+ *
+ * A STORED KIT IS NOT TOUCHED. This only applies where localStorage has no
+ * kit at all; reviveKitProfile brings a stored one back as it was.
  */
 export const DEFAULT_KIT: KitProfile = {
   id: 'default',
-  name: 'Default kit',
-  bodies: [
-    /*
-     * 7008 x 4672, 33.0 effective megapixels, on a 35.9 x 23.9 mm sensor.
-     *
-     * Sony's own specification pages refuse automated requests from here (403
-     * from sony.com, sony.co.uk, sony.com.au and sony-asia.com), so this is
-     * taken from the Imaging Resource transcription of the ILCE-7M4
-     * specification, imaging-resource.com/cameras/sony-a7-iv-review/
-     * specifications/, read 2026-10-18. It cross-checks against Sony's own
-     * published pixel pitch for this body: 35.9 mm / 7008 = 5.12 microns.
-     * Recorded as a transcription rather than as the manufacturer page,
-     * because that is what it is.
-     */
-    {
-      id: 'a7iv',
-      name: 'Sony a7IV',
-      role: 'video',
-      sensor: 'fullFrame',
-      horizontalPixels: 7008,
-      verticalPixels: 4672,
-      notes: 'Primary video body',
-    },
-    /*
-     * 6000 x 4000, 24 effective megapixels, on a 35.6 x 23.8 mm sensor.
-     * Wikipedia's ILCE-7M3 specification table, read 2026-10-18, for the same
-     * reason as above. Cross-checks against the published 5.93 micron pitch:
-     * 35.6 mm / 6000 = 5.93.
-     */
-    {
-      id: 'a7iii',
-      name: 'Sony a7III',
-      role: 'photo',
-      sensor: 'fullFrame',
-      horizontalPixels: 6000,
-      verticalPixels: 4000,
-      notes: 'Primary photo body',
-    },
-  ],
-  lenses: [
-    {
-      id: 'sigma-28-75',
-      name: 'Sigma 28-75 f2.8',
-      minFocalLength: 28,
-      maxFocalLength: 75,
-      maxAperture: 2.8,
-      forcesSensor: [],
-      notes: 'Mostly comes out only when close to the subject',
-    },
-    {
-      id: 'sigma-30',
-      name: 'Sigma 30mm',
-      minFocalLength: 30,
-      maxFocalLength: 30,
-      maxAperture: null,
-      forcesSensor: [],
-      notes: '',
-    },
-    {
-      id: 'sony-75-300',
-      name: 'Sony 75-300',
-      minFocalLength: 75,
-      maxFocalLength: 300,
-      maxAperture: null,
-      forcesSensor: [],
-      notes: '',
-    },
-    {
-      id: 'sony-200-600',
-      name: 'Sony 200-600',
-      minFocalLength: 200,
-      maxFocalLength: 600,
-      maxAperture: null,
-      forcesSensor: [],
-      notes: 'Long reach, where most of the ground time lives',
-    },
-    {
-      id: 'sony-10-18',
-      name: 'Sony 10-18 f4',
-      minFocalLength: 10,
-      maxFocalLength: 18,
-      maxAperture: 4,
-      forcesSensor: [{ bodyId: 'a7iv', sensor: 'apsc' }],
-      notes: 'Triggers APS-C crop automatically on the a7IV',
-    },
-  ],
-  drones: [
-    {
-      id: 'dji-air-3s',
-      name: 'DJI Air 3S',
-      // 724g. Over the 250g registration line and far over the 249g ceiling for
-      // FAA Category 1 operations over people, which is why siting.ts checks the
-      // flight path against buildings and gathering areas.
-      weightGrams: 724,
-      /*
-       * "Max Wind Speed Resistance 12 m/s", read from DJI's own published
-       * specification page for the Air 3S. 12 m/s is about 23 knots.
-       */
-      maxWindMps: 12,
-      maxWindSource: 'DJI published specs, dji.com/air-3s/specs',
-      cameras: [
-        {
-          id: 'air-3s-wide',
-          name: 'Air 3S wide',
-          equiv35: 24,
-          maxAperture: 1.8,
-          sensorNote: '1-inch',
-          publishedDiagonalFOV: 84,
-        },
-        {
-          id: 'air-3s-tele',
-          name: 'Air 3S tele',
-          equiv35: 70,
-          maxAperture: 2.8,
-          sensorNote: '1/1.3-inch',
-          publishedDiagonalFOV: 35,
-        },
-      ],
-      notes: 'Two fixed cameras, 24mm and 70mm equivalent. Not a zoom. Paired with DJI wireless mics.',
-    },
-  ],
-  style: {
-    longGlassShareOfGroundTime: 0.7,
-    droneHeavy: true,
-    rarelyShootsWide: true,
-    deliverables: { orientation: 'vertical', minSeconds: 10, maxSeconds: 25 },
-    notes: [
-      'Tight and compressed. Long glass is roughly 70 percent of ground time.',
-      'Drone heavy.',
-      'Rarely shoots wide.',
-      'Deliverables are vertical cuts, 10 to 25 seconds.',
-    ],
-  },
+  name: 'Your kit',
+  bodies: [],
+  lenses: [],
+  drones: [],
+  style: { notes: [] },
+}
+
+/** True when the kit has nothing in it at all: no body, no lens, no drone. */
+export function kitIsEmpty(kit: KitProfile): boolean {
+  return kit.bodies.length === 0 && kit.lenses.length === 0 && kit.drones.length === 0
 }
 
 /** The sensor area actually in use for a lens and body pairing. */

@@ -609,7 +609,10 @@ function ViewfinderScreen({ venue, pins, profile, bag, timeZone, units, preset =
           </p>
         ) : null}
         {note === null ? null : <p className="vf__note">{note}</p>}
-        {lenses.length === 0 ? null : (
+        {lenses.length === 0 ? (
+          /* Batch SIMPLE-5 G1: an empty kit says what it needs, never borrows a lens. */
+          <p className="vf__note">Add a lens in Kit to frame with it here.</p>
+        ) : (
           <div className="vf__lensrow">
             <select
               className="vf__select"

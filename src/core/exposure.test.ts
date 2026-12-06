@@ -10,8 +10,9 @@ import {
   type ExposureTarget,
   type SkyDarkness,
 } from './exposure.ts'
-import { DEFAULT_KIT } from './kit.ts'
 import { SENSORS } from './fov.ts'
+import { CATALOG_BODIES } from './kitCatalog.ts'
+import { TEST_KIT } from '../test/testKit.ts'
 
 describe('pixel pitch', () => {
   it('matches Sony published pitch for the a7IV', () => {
@@ -75,10 +76,10 @@ describe('the NPF rule', () => {
 describe('npfForCamera states a reason rather than guessing', () => {
   it('answers with seconds and the note when everything is recorded', () => {
     const got = npfForCamera({
-      bodyName: 'Sony a7IV',
+      bodyName: 'Full-frame video body',
       sensorWidthMm: 35.9,
       horizontalPixels: 7008,
-      lensName: 'Sigma 28-75 f2.8',
+      lensName: '28-75mm f2.8',
       aperture: 2.8,
       focalLength: 28,
     })
@@ -94,7 +95,7 @@ describe('npfForCamera states a reason rather than guessing', () => {
       bodyName: 'Sony FX3',
       sensorWidthMm: 35.9,
       horizontalPixels: null,
-      lensName: 'Sigma 28-75 f2.8',
+      lensName: '28-75mm f2.8',
       aperture: 2.8,
       focalLength: 28,
     })
@@ -106,16 +107,16 @@ describe('npfForCamera states a reason rather than guessing', () => {
 
   it('names the LENS when the aperture is missing', () => {
     const got = npfForCamera({
-      bodyName: 'Sony a7IV',
+      bodyName: 'Full-frame video body',
       sensorWidthMm: 35.9,
       horizontalPixels: 7008,
-      lensName: 'Sony 200-600',
+      lensName: '200-600mm',
       aperture: null,
       focalLength: 200,
     })
     expect(got.kind).toBe('reason')
     if (got.kind !== 'reason') return
-    expect(got.reason).toContain('Sony 200-600')
+    expect(got.reason).toContain('200-600mm')
     expect(got.reason).toMatch(/aperture/i)
   })
 
@@ -133,30 +134,49 @@ describe('npfForCamera states a reason rather than guessing', () => {
   })
 })
 
-describe('the shipped kit carries what NPF needs', () => {
-  it('records a cited pixel count for both shipped bodies', () => {
-    for (const body of DEFAULT_KIT.bodies) {
+describe('the generic catalog carries what NPF needs, or says it does not', () => {
+  const sony = CATALOG_BODIES.filter((b) => b.name.startsWith('Sony'))
+
+  it('records a cited pixel count for every named body', () => {
+    expect(sony.length).toBeGreaterThan(0)
+    for (const body of sony) {
       expect(body.horizontalPixels).not.toBeNull()
       expect(body.verticalPixels).not.toBeNull()
     }
   })
 
-  it('keeps the a7IV and a7III pixel counts at their published values', () => {
-    const a7iv = DEFAULT_KIT.bodies.find((b) => b.id === 'a7iv')
-    const a7iii = DEFAULT_KIT.bodies.find((b) => b.id === 'a7iii')
+  it('keeps the a7 IV and a7 III pixel counts at their published values', () => {
+    const a7iv = CATALOG_BODIES.find((b) => b.id === 'sony-a7iv')
+    const a7iii = CATALOG_BODIES.find((b) => b.id === 'sony-a7iii')
     expect(a7iv?.horizontalPixels).toBe(7008)
     expect(a7iv?.verticalPixels).toBe(4672)
     expect(a7iii?.horizontalPixels).toBe(6000)
     expect(a7iii?.verticalPixels).toBe(4000)
   })
 
-  it('gives every shipped body a real NPF time on a lens with an aperture', () => {
-    for (const body of DEFAULT_KIT.bodies) {
+  /* A body nobody recorded a count for says so; it never borrows one. */
+  it('leaves the generic bodies null, so NPF gives the reason', () => {
+    for (const body of CATALOG_BODIES.filter((b) => !b.name.startsWith('Sony'))) {
+      expect(body.horizontalPixels).toBeNull()
       const got = npfForCamera({
         bodyName: body.name,
         sensorWidthMm: SENSORS[body.sensor].w,
         horizontalPixels: body.horizontalPixels,
-        lensName: 'Sigma 28-75 f2.8',
+        lensName: '24-70mm f/2.8',
+        aperture: 2.8,
+        focalLength: 24,
+      })
+      expect(got.kind).not.toBe('seconds')
+    }
+  })
+
+  it('gives every test-kit body a real NPF time on a lens with an aperture', () => {
+    for (const body of TEST_KIT.bodies) {
+      const got = npfForCamera({
+        bodyName: body.name,
+        sensorWidthMm: SENSORS[body.sensor].w,
+        horizontalPixels: body.horizontalPixels,
+        lensName: '28-75mm f2.8',
         aperture: 2.8,
         focalLength: 28,
       })

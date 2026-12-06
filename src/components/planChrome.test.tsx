@@ -1,15 +1,26 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { NumeralsProvider } from '../lib/numerals.tsx'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { classificationOf } from '../core/lighting.ts'
 import { defaultSelection } from '../lib/kitSelection.ts'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { getSunPosition } from '../core/sun.ts'
 import type { LatLon } from '../core/geo.ts'
 import type { TideState } from '../core/tide.ts'
 import { planPositions, type CameraPosition } from '../lib/plan.ts'
 import { PositionCard } from './PositionCard.tsx'
 import { ShooterFigure } from './ShooterFigure.tsx'
+import { TEST_KIT } from '../test/testKit.ts'
+
+/*
+ * plan.ts computes with DEFAULT_KIT when no kit is passed, and DEFAULT_KIT is
+ * empty since Batch SIMPLE-5 G1 (nothing about anybody ships). These tests are
+ * about the arithmetic, not the default, so the default is the generic test kit.
+ */
+vi.mock('../core/kit.ts', async (importOriginal) => {
+  const { TEST_KIT } = await import('../test/testKit.ts')
+  return { ...(await importOriginal<typeof import('../core/kit.ts')>()), DEFAULT_KIT: TEST_KIT }
+})
+
 
 /**
  * PLAN's chrome, after the cut.
@@ -33,7 +44,7 @@ const at = (over: Partial<CameraPosition> = {}): CameraPosition => ({
   id: 'p1',
   number: 1,
   at: { lat: 38.3655, lon: -75.6058 },
-  lensId: 'sony-200-600',
+  lensId: 'zoom-200-600',
   focalLength: 400,
   shot: 'Boats hitting the pilings.',
   risk: 'Crowd on the rail.',
@@ -89,8 +100,8 @@ describe('PositionCard', () => {
     <PositionCard
       isolated={false}
       onIsolate={() => {}}
-      kit={DEFAULT_KIT}
-        selection={defaultSelection(DEFAULT_KIT)}
+      kit={TEST_KIT}
+        selection={defaultSelection(TEST_KIT)}
         marks={[]}
         subject={SUBJECT}
       planned={plan[0]}
@@ -153,8 +164,8 @@ describe('PositionCard', () => {
       <PositionCard
       isolated={false}
       onIsolate={() => {}}
-      kit={DEFAULT_KIT}
-        selection={defaultSelection(DEFAULT_KIT)}
+      kit={TEST_KIT}
+        selection={defaultSelection(TEST_KIT)}
         marks={[]}
         subject={SUBJECT}
         planned={plan[0]}
@@ -234,8 +245,8 @@ describe('isolating one position', () => {
         <PositionCard
           isolated={isolated}
           onIsolate={onIsolate}
-          kit={DEFAULT_KIT}
-          selection={defaultSelection(DEFAULT_KIT)}
+          kit={TEST_KIT}
+          selection={defaultSelection(TEST_KIT)}
           marks={[]}
           subject={SUBJECT}
           planned={plan[0]}
@@ -294,7 +305,7 @@ describe('a flagged position says what is wrong with it', () => {
     renderToStaticMarkup(
       <ShooterFigure
         number={3}
-        opticName="Sigma 28-75 f2.8"
+        opticName="28-75mm f2.8"
         opticTag="SIGMA"
         focalLength={400}
         classification="side-lit"
@@ -381,12 +392,12 @@ describe('a flagged position says what is wrong with it', () => {
    * the crowding the layout brief named; the number says which is which.
    */
   it('shows no plate on a position that is not selected', () => {
-    const html = flagged({ opticName: 'Air 3S wide', opticTag: 'AIR 3S', focalLength: 24, selected: false } as never)
+    const html = flagged({ opticName: 'Mavic 3 Pro wide', opticTag: 'AIR 3S', focalLength: 24, selected: false } as never)
     expect(html).not.toContain('shooter__focal')
   })
 
   it('names the optic on the plate beside the focal length', () => {
-    const html = flagged({ opticName: 'Air 3S wide', opticTag: 'AIR 3S', focalLength: 24, selected: true } as never)
+    const html = flagged({ opticName: 'Mavic 3 Pro wide', opticTag: 'AIR 3S', focalLength: 24, selected: true } as never)
     expect(html).toContain('AIR 3S')
     expect(html).toContain('24')
     expect(html).toContain('shooter__optic')
@@ -398,7 +409,7 @@ describe('a flagged position says what is wrong with it', () => {
    * across the whole set in core/mapLabel.ts; the figure only renders it.
    */
   it('prints no tag when it was given none', () => {
-    const html = flagged({ opticName: 'Sigma 28-75 f2.8', opticTag: null, focalLength: 40 } as never)
+    const html = flagged({ opticName: '28-75mm f2.8', opticTag: null, focalLength: 40 } as never)
     expect(html).not.toContain('shooter__optic')
     expect(html).not.toContain('SIGMA')
     expect(html).toContain('40')
@@ -407,13 +418,13 @@ describe('a flagged position says what is wrong with it', () => {
   /* The screen reader still gets the optic: it reads one position at a time. */
   it('still names the optic in the aria-label with no tag', () => {
     expect(
-      flagged({ opticName: 'Sigma 28-75 f2.8', opticTag: null, focalLength: 40 } as never),
-    ).toContain('Sigma 28-75 f2.8, 40 millimetres')
+      flagged({ opticName: '28-75mm f2.8', opticTag: null, focalLength: 40 } as never),
+    ).toContain('28-75mm f2.8, 40 millimetres')
   })
 
   it('names it in the aria-label too, not only on the plate', () => {
-    expect(flagged({ opticName: 'Air 3S wide', focalLength: 24 } as never)).toContain(
-      'Air 3S wide, 24 millimetres',
+    expect(flagged({ opticName: 'Mavic 3 Pro wide', focalLength: 24 } as never)).toContain(
+      'Mavic 3 Pro wide, 24 millimetres',
     )
   })
 

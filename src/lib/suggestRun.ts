@@ -151,7 +151,13 @@ export type SuggestOutcome =
 export async function runSuggest(args: SuggestArgs): Promise<SuggestOutcome> {
   const optics = bagOptics(args.profile, args.bag)
   if (optics.length === 0) {
-    return { status: 'error', message: 'Nothing is in the bag. Pack a lens or a drone in the kit first.' }
+    return {
+      status: 'error',
+      message:
+        args.profile.lenses.length === 0 && args.profile.drones.length === 0
+          ? 'Add a lens or a drone in Kit to get suggestions.'
+          : 'Nothing is in the bag. Pack a lens or a drone in the kit first.',
+    }
   }
 
   /* The box: every candidate is inside the reach ring, and every line ends at the subject. */

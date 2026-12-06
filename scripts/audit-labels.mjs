@@ -26,6 +26,7 @@
  */
 
 import { goToStage, guardAudit, openPlanner, setSheet, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 import { FLOATING_CHROME_SELECTORS, floatingChromeNodes } from '../src/lib/floatingChrome.ts'
 
 /*
@@ -197,6 +198,19 @@ const check = async (label) => {
 
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true })
 await ev(`localStorage.clear()`)
+/*
+ * Batch SIMPLE-5 G1: the shipped kit is empty; the positions below need glass
+ * (scripts/gate/auditKit.mjs). Seeded on the app's own origin: the tab this
+ * connected to may be about:blank, where storage does not exist.
+ */
+await send('Page.navigate', { url: `${APP_ORIGIN}/` })
+await wait(1500)
+await ev(`localStorage.clear()`)
+const seeded = await ev(AUDIT_KIT_SEED_JS)
+if (seeded !== 'seeded') {
+  console.log(`      PROBLEM: the audit kit was not stored (${String(seeded)}), so no position can carry a lens`)
+  problems += 1
+}
 await send('Page.navigate', { url: `${APP_ORIGIN}/?calibration=1&probe=1` })
 await wait(8000)
 
@@ -335,7 +349,8 @@ if (!Array.isArray(plates) || plates.length === 0) {
 } else if (!plates.some(tagged)) {
   /* No plate names it, so the plan has to, exactly once. */
   const summary = await ev(`document.querySelector('.peek')?.textContent ?? ''`)
-  const named = /Sigma|Sony|Air 3S|Laowa/.test(String(summary))
+  /* Batch SIMPLE-5 G1: the generic list names lenses by spec ("24-70mm f/2.8"). */
+  const named = /Sigma|Sony|Air 3S|Laowa|\d+(?:-\d+)?mm/.test(String(summary))
   console.log(`  optic named once: ${named}`)
   if (!named) {
     console.log('      PROBLEM: no plate names the optic and neither does the plan summary')

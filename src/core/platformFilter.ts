@@ -86,6 +86,17 @@ export function hiddenByFilter<T extends { platform: Platform }>(
  * The pilot's own position is a third thing again, and it IS somewhere a
  * person stands, so it keeps the standing word.
  */
+/**
+ * Batch SIMPLE-5 G1: why a tap on the map cannot place a position, or null
+ * when it can. A new user's kit is empty, and a ground position with no lens
+ * is one plan.ts refuses (it never invents an optic), so none is placed and
+ * the hint says what is needed.
+ */
+export function placeBlockedBy(addsAir: boolean, hasGroundOptic: boolean, hasAirOptic: boolean): string | null {
+  if (addsAir || hasGroundOptic) return null
+  return hasAirOptic ? 'No lens in the kit. Add one in Kit, or switch to Air.' : 'Add a lens or a drone in Kit to place a camera.'
+}
+
 export function placingHint(what: 'position' | 'pilot', platform: Platform): string {
   if (what === 'pilot') return 'Tap where the pilot stands'
   return platform === 'air' ? 'Tap where the aircraft will be' : "Tap where you'll stand"

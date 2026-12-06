@@ -49,7 +49,8 @@ const ULTRA_ID = 'ultra-wide-test-id'
 
 await ensureApp()
 const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(PIER.lat), String(PIER.lon)), name: 'Virginia Beach Fishing Pier' }, latitude: String(PIER.lat), longitude: String(PIER.lon), date: '2026-10-29', startTime: '07:00', endTime: '08:30' }
-const kit = { bodyIds: ['a7iv', 'a7iii'], lensIds: ['sigma-28-75', 'sony-10-18'], droneIds: [], styleNotes: '' }
+/* Batch SIMPLE-5 G1: ids from the generic audit kit (scripts/gate/auditKit.mjs): two bodies, a 10mm lens. */
+const kit = { bodyIds: ['sony-a7iv', 'other-apsc'], lensIds: ['zoom-24-70-f2.8', 'apsc-10-18-f4'], droneIds: [], styleNotes: '' }
 const url = new URL(await shareLink(`${APP_ORIGIN}/`, { id: 'vf', name: 'Viewfinder check', savedAt: '2026-10-29T00:00:00Z', venue, kit, positions: [] }))
 
 let problems = 0
@@ -192,7 +193,7 @@ try {
     await s.page.screenshot({ path: join(OUT, `info-${label}.png`) })
     await s.page.locator('button[aria-label="What the viewfinder assumes"]').tap()
 
-    await s.page.locator('select[aria-label="Lens"]').selectOption('sony-10-18')
+    await s.page.locator('select[aria-label="Lens"]').selectOption('apsc-10-18-f4')
     await s.wait(400)
     look = await s.ev(LOOK)
     const wider = look.notes.filter((n) => /Wider than your phone's camera/.test(n))

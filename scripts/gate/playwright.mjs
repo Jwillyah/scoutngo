@@ -12,6 +12,7 @@
  * the browser, before anything reaches the proxy.
  */
 import * as pw from 'playwright'
+import { AUDIT_KIT, AUDIT_SELECTION, seedAuditKit } from './auditKit.mjs'
 
 export const devices = pw.devices
 const PROXY = process.env.SCOUTNGO_PROXY ?? null
@@ -31,8 +32,18 @@ const labsOn = () => {
     /* about:blank */
   }
 }
+/*
+ * Batch SIMPLE-5 G1: and the tester has a kit (scripts/gate/auditKit.mjs), as
+ * the shipped default is empty. SCOUTNGO_AUDIT_EMPTY_KIT=1 leaves storage
+ * alone, for looking at the first open of an empty kit.
+ */
+const EMPTY_KIT = process.env.SCOUTNGO_AUDIT_EMPTY_KIT === '1'
+async function seedKit(target) {
+  if (!EMPTY_KIT) await target.addInitScript(seedAuditKit, [AUDIT_KIT, AUDIT_SELECTION])
+}
 async function withLabs(ctx) {
   await ctx.addInitScript(labsOn)
+  await seedKit(ctx)
   return ctx
 }
 
@@ -43,6 +54,7 @@ function wrapBrowser(browser) {
   browser.newPage = async (options) => {
     const page = await newPage(trusting(options))
     await page.addInitScript(labsOn)
+    await seedKit(page)
     return page
   }
   return browser

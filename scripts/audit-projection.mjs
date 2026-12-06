@@ -28,6 +28,7 @@
 import { regionView } from '../src/core/regionView.ts'
 import { RAY_SCREEN_FRACTION } from '../src/lib/rayLength.ts'
 import { goToStage, guardAudit, pressSuggest, setSheet, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 
 /*
  * ARMED BEFORE ANYTHING ELSE CAN THROW.
@@ -494,6 +495,8 @@ await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, devi
 await send('Page.navigate', { url: `${APP_ORIGIN}/?probe=1` })
 await wait(1500)
 await ev(`localStorage.clear()`)
+/* Batch SIMPLE-5 G1: the shipped kit is empty; the tester has the audit kit (scripts/gate/auditKit.mjs). */
+await ev(AUDIT_KIT_SEED_JS)
 await send('Page.navigate', { url: 'about:blank' })
 await send('Page.navigate', { url: `${APP_ORIGIN}/?probe=1` })
 await wait(8000)
@@ -546,6 +549,8 @@ if (await ev(`localStorage.getItem('scoutngo.lastSetup.v1')`) !== null) {
 }
 
 await ev(`localStorage.clear()`)
+/* Batch SIMPLE-5 G1: the shipped kit is empty; the tester has the audit kit (scripts/gate/auditKit.mjs). */
+await ev(AUDIT_KIT_SEED_JS)
 await send('Page.navigate', { url: `${APP_ORIGIN}/?calibration=1&probe=1` })
 await wait(8000)
 

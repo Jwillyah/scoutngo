@@ -40,6 +40,17 @@ export function opticTag(name: string): string {
   if (trimmed === '') return ''
 
   const spec = SPEC.exec(trimmed)
+  /*
+   * A NAME THAT IS ONLY SPECS ("70-200mm f/2.8", the generic list's names since
+   * SIMPLE-5 G1) has no maker word to lead with, and its first two words cut
+   * to seven characters read "70-200M". A zoom is named by its range, which is
+   * what tells two lenses apart; a prime by its one focal length, as it always
+   * was ("50mm" is "50MM").
+   */
+  if (spec !== null && spec.index === 0 && !/^f/i.test(spec[0])) {
+    const range = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)/.exec(trimmed)
+    return range === null ? spec[0].toUpperCase().slice(0, OPTIC_TAG_MAX) : `${range[1]}-${range[2]}`.slice(0, OPTIC_TAG_MAX)
+  }
   const head =
     spec !== null && spec.index > 0
       ? trimmed.slice(0, spec.index)

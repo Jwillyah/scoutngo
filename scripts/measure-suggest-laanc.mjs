@@ -30,14 +30,13 @@
  * sample of its push, fails the run.
  */
 import { writeFileSync } from 'node:fs'
-import { DEFAULT_KIT } from '../src/core/kit.ts'
+import { AUDIT_KIT } from './gate/auditKit.mjs'
 import { DEFAULT_ALTITUDE_FEET } from '../src/core/air.ts'
 import { RADIUS_DEFAULT_METERS } from '../src/core/radius.ts'
 import { getSunPosition } from '../src/core/sun.ts'
 import { suggestPositions } from '../src/core/suggest.ts'
 import { airspaceAt, decodeShape } from '../src/core/airspaceLookup.ts'
 import { decodeParkUnit, decodeSpecialUse } from '../src/core/restrictions.ts'
-import { applyAmendments } from '../src/lib/kitAmendments.ts'
 import { defaultSelection } from '../src/lib/kitSelection.ts'
 import { bagOptics, summarise, SUBJECT_AIM_METERS, DATA_MARGIN_METERS } from '../src/lib/suggestRun.ts'
 import { buildBuildingsQuery, parseBuildings } from '../src/lib/buildings.ts'
@@ -77,8 +76,9 @@ if (!Number.isFinite(offsetHours)) {
 const [y, m, d] = today.split('-').map(Number)
 const shoot = new Date(Date.UTC(y, m - 1, d, 17 - offsetHours, 0))
 
-const profile = applyAmendments(DEFAULT_KIT, [], []).profile
-const bag = defaultSelection(profile, ['sony-75-300'])
+/* Batch SIMPLE-5 G1: the generic audit kit; the shipped default is empty and nobody's own kit is in the repo. */
+const profile = AUDIT_KIT
+const bag = defaultSelection(profile, [])
 const optics = bagOptics(profile, bag)
 
 const box = boxAround(VENUE, RADIUS_DEFAULT_METERS + DATA_MARGIN_METERS)

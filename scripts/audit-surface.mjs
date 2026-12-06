@@ -54,6 +54,7 @@
 import { readFileSync } from 'node:fs'
 import { goToStage, guardAudit, openPlanner, startWatchdog, APP_ORIGIN, openMenu as openMenuAnywhere } from './preflight.mjs'
 import { homeTile } from './preflight.mjs'
+import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 
 guardAudit('surface')
 
@@ -104,6 +105,8 @@ await load(`${APP_ORIGIN}/?calibration=1&probe=1`)
  * reads the shoot card, and Preflight is left with no door.
  */
 await ev(`localStorage.setItem('scoutngo.landing.v1','true'); localStorage.setItem('scoutngo.labs3d.v1','on')`)
+/* Batch SIMPLE-5 G1: the shipped kit is empty; a position needs glass, so the tester has the audit kit (scripts/gate/auditKit.mjs). */
+if ((await ev(AUDIT_KIT_SEED_JS)) !== 'seeded') fail('the audit kit was not stored, so no position can be created')
 await load(`${APP_ORIGIN}/?calibration=1&probe=1`)
 await wait(6000)
 await goToStage(ev, wait, 'plan')

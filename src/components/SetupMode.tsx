@@ -11,6 +11,7 @@ import type { Spot } from '../lib/spots.ts'
 import type { VenueDraft, VenueErrors } from '../lib/venue.ts'
 import { KitChips } from './KitChips.tsx'
 import { KitProfile } from './KitProfile.tsx'
+import type { FileKit } from '../lib/scoutFile.ts'
 import type { MapHandle } from './MapView.tsx'
 
 /* Batch Polish, Section 1, step 3: MapLibre is its own download, asked for when the map first mounts. */
@@ -59,6 +60,8 @@ interface SetupModeProps {
   shelved: readonly string[]
   onShelve: (id: string, on: boolean) => void
   kitNote: string | null
+  /** Batch SIMPLE-5 G1: a kit read from a file the shooter picked, put in place of this one. */
+  onImportKit?: (kit: FileKit) => string
   spots: Spot[]
   onSaveSpot: (name: string) => void
   onLoadSpot: (spot: Spot) => void
@@ -137,6 +140,7 @@ export function SetupMode({
   shelved,
   onShelve,
   kitNote,
+  onImportKit,
   spots,
   onSaveSpot,
   onLoadSpot,
@@ -279,7 +283,7 @@ export function SetupMode({
                       </button>
                     )}
                   </div>
-                  <KitProfile value={kit} onChange={onKit} kit={kitProfile} onKitChange={onKitProfile} shelved={shelved} onShelve={onShelve} note={kitNote} />
+                  <KitProfile value={kit} onChange={onKit} kit={kitProfile} onKitChange={onKitProfile} shelved={shelved} onShelve={onShelve} note={kitNote} onImportKit={onImportKit} />
                 </>
               ) : (
                 <>

@@ -502,6 +502,12 @@ interface PlanModeProps {
    * drop something on the map and hide it in the same gesture.
    */
   addsAir: boolean
+  /**
+   * Batch SIMPLE-5 G1: why a tap on the map will not place a position (an
+   * empty kit has no glass to put on it), said where the tap hint goes. Null
+   * when a position can be placed.
+   */
+  placeBlocked?: string | null
 }
 
 /**
@@ -692,6 +698,7 @@ export function PlanMode({
   onApprovedCeiling,
   onPlacingPilot,
   addsAir,
+  placeBlocked = null,
 }: PlanModeProps) {
   const [debugTouch] = useTouchDebug()
   const [sheet, setSheet] = useState<SheetDetent>('peek')
@@ -2696,6 +2703,7 @@ export function PlanMode({
             pilotSet={pilotAt !== null}
             onViewfinder={onViewfinder}
             onClose={home}
+            hasDrone={kitProfile.drones.some((x) => bag.droneIds.includes(x.id))}
           />
         )
       case 'golden':
@@ -3361,7 +3369,7 @@ export function PlanMode({
       )}
       {moonHint ? <Toast message="Moon: where it rises and sets today." onDone={() => setMoonHint(false)} /> : null}
       {!placing ? null : (
-        <p className="tapnote">{placingHint('position', addsAir ? 'air' : 'ground')}</p>
+        <p className="tapnote">{placeBlocked ?? placingHint('position', addsAir ? 'air' : 'ground')}</p>
       )}
       {/*
         * The same affordance for the pilot, with its own words, because

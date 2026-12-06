@@ -20,6 +20,7 @@ import { connect } from './cdp.mjs'
 import { shareLink } from '../src/lib/planShare.ts'
 import { EMPTY_VENUE } from '../src/lib/venue.ts'
 import { goToStage, guardAudit, openPlanner, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 
 guardAudit('api url')
 const watchdog = startWatchdog('api url', 300_000)
@@ -44,6 +45,8 @@ ws.addEventListener('message', (event) => {
 await send('Page.navigate', { url: `${APP_ORIGIN}/` })
 await wait(3000)
 await ev(`localStorage.clear(); localStorage.setItem('scoutngo.landing.v1','true')`)
+/* Batch SIMPLE-5 G1: the shipped kit is empty; the tester has the audit kit (scripts/gate/auditKit.mjs). */
+await ev(AUDIT_KIT_SEED_JS)
 await send('Page.navigate', { url: `${APP_ORIGIN}/?calibration=1&probe=1` })
 await wait(8000)
 watchdog.note('loaded')

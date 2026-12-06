@@ -1,5 +1,6 @@
 import { computeFOV, SENSORS } from '../core/fov.ts'
 import {
+  kitIsEmpty,
   resolveSensor,
   type Body,
   type KitProfile as KitProfileType,
@@ -7,7 +8,10 @@ import {
 } from '../core/kit.ts'
 import { KitEditor } from './KitEditor.tsx'
 import { OnThisDevice } from './OnThisDevice.tsx'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { ImportKit, KitStart } from './KitStart.tsx'
+import { readKitStartSkipped, writeKitStartSkipped } from '../lib/kitStart.ts'
+import type { FileKit } from '../lib/scoutFile.ts'
 import { auditKit, kitAuditLines } from '../lib/kitAudit.ts'
 import {
   defaultSelection,
@@ -29,6 +33,8 @@ interface KitProfileProps {
   onShelve?: (id: string, on: boolean) => void
   /** A change made to the kit on this load, said rather than done silently. */
   note?: string | null
+  /** Batch SIMPLE-5 G1: a kit file the shooter picked, put in place of this kit. Returns what was done. */
+  onImportKit?: (kit: FileKit) => string
 }
 
 const oneDecimal = (n: number) => n.toFixed(1)
@@ -102,7 +108,14 @@ export function KitProfile({
   shelved = [],
   onShelve,
   note = null,
+  onImportKit,
 }: KitProfileProps) {
+  /*
+   * Batch SIMPLE-5 G1: THE FIRST OPEN OF AN EMPTY KIT is the generic list to
+   * pick from, or Skip. Skipped once, it stays skipped; "Pick from the list"
+   * brings it back.
+   */
+  const [picking, setPicking] = useState(() => kitIsEmpty(kit) && !readKitStartSkipped())
   const bodies = activeBodies(kit, value.bodyIds)
   /* What the bag can be packed from: everything owned, nothing shelved. */
   const pickable = pickableKit(kit, shelved)
@@ -134,6 +147,36 @@ export function KitProfile({
   }, [kit, value])
   const news = kitAuditLines(audit)
 
+  if (picking) {
+    return (
+      <Panel index="02" title="Kit and style">
+        <OnThisDevice what="kit and gear" />
+        <KitStart
+          kit={kit}
+          value={value}
+          onKitChange={onKitChange}
+          onChange={onChange}
+          onClose={(skipped) => {
+            if (skipped) writeKitStartSkipped()
+            setPicking(false)
+          }}
+        />
+        {onImportKit === undefined ? null : (
+          <div className="btn-row">
+            <ImportKit
+              onImportKit={(fileKit) => {
+                const said = onImportKit(fileKit)
+                /* The imported kit is on screen next, not the list. */
+                setPicking(false)
+                return said
+              }}
+            />
+          </div>
+        )}
+      </Panel>
+    )
+  }
+
   return (
     <Panel index="02" title="Kit and style">
       <p className="section__note">What is actually coming with you.</p>
@@ -164,6 +207,7 @@ export function KitProfile({
             />
           ))}
         </ul>
+        {pickable.bodies.length > 0 ? null : <p className="section__note group__foot">No camera yet. Add one below or pick from the list.</p>}
       </Group>
 
       <Group title="Lenses" meta={<span className="num">{value.lensIds.length}</span>}>
@@ -180,12 +224,16 @@ export function KitProfile({
             />
           ))}
         </ul>
-        <p className="section__note group__foot">
-          Vertical field of view, the number that matters for the deliverable.
-          Positions no longer carry a body: the only way a body changes these
-          numbers is the a7IV's forced APS-C crop, which is applied whenever that
-          body is packed.
-        </p>
+        {pickable.lenses.length === 0 ? (
+          <p className="section__note group__foot">Add a lens to get lens picks and framing.</p>
+        ) : (
+          <p className="section__note group__foot">
+            Vertical field of view, the number that matters for the deliverable.
+            Positions no longer carry a body: the only way a body changes these
+            numbers is an APS-C lens or a forced crop, applied whenever the body
+            that forces it is packed.
+          </p>
+        )}
       </Group>
 
       <Group title="Air" meta={<span className="num">{value.droneIds.length}</span>}>
@@ -202,6 +250,7 @@ export function KitProfile({
             />
           ))}
         </ul>
+        {pickable.drones.length > 0 ? null : <p className="section__note group__foot">No drone. Add yours for aerial positions and its wind limit.</p>}
       </Group>
 
       <Group title="How I shoot">
@@ -227,14 +276,23 @@ export function KitProfile({
       <KitEditor kit={kit} onChange={onKitChange} shelved={shelved} onShelve={onShelve} />
 
       <div className="btn-row">
+        <button type="button" className="btn btn--small" onClick={() => setPicking(true)}>
+          Pick from the list
+        </button>
         <button
           type="button"
           className="btn btn--small"
           onClick={() => onChange(defaultSelection(kit, shelved))}
+          disabled={kitIsEmpty(kit)}
         >
-          Reset to default kit
+          Pack everything
         </button>
       </div>
+      {onImportKit === undefined ? null : (
+        <div className="btn-row">
+          <ImportKit onImportKit={onImportKit} />
+        </div>
+      )}
     </Panel>
   )
 }

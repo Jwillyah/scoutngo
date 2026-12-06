@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { defaultSelection } from './kitSelection.ts'
 import { mergeSpots, newSpotId, reviveSpot, reviveSpots, type Spot } from './spots.ts'
 import { CALIBRATION_VENUE, EMPTY_VENUE } from './venue.ts'
+import { TEST_KIT } from '../test/testKit.ts'
 
 const spot = (over: Partial<Spot> = {}): Spot => ({
   id: 'spot-1',
   name: 'Brew River',
   savedAt: '2026-09-12T12:00:00.000Z',
   venue: CALIBRATION_VENUE,
-  kit: defaultSelection(DEFAULT_KIT),
+  kit: defaultSelection(TEST_KIT),
   positions: [],
   ...over,
 })

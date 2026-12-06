@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_ALTITUDE_FEET } from '../core/air.ts'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { defaultOpticFor, opticsFor } from '../core/optics.ts'
 import type { PlatformFilter } from '../core/platformFilter.ts'
 import { getSunPosition } from '../core/sun.ts'
@@ -9,6 +8,7 @@ import { defaultSelection } from './kitSelection.ts'
 import { planPosition } from './plan.ts'
 import { addPosition } from './positions.ts'
 import { revivePositions } from './revivePositions.ts'
+import { TEST_KIT } from '../test/testKit.ts'
 
 /**
  * ADDING A POSITION WITH AIR SELECTED, ASSERTED BY VALUE.
@@ -25,12 +25,12 @@ import { revivePositions } from './revivePositions.ts'
 
 const SUBJECT: LatLon = { lat: 36.7362, lon: -75.936 }
 const sun = getSunPosition(new Date('2026-10-18T22:00:00Z'), SUBJECT.lat, SUBJECT.lon)
-const selection = defaultSelection(DEFAULT_KIT)
+const selection = defaultSelection(TEST_KIT)
 
 /** The add path, as App.addPositionAt runs it, for a given filter. */
 function addWithFilter(filter: PlatformFilter) {
-  const air = defaultOpticFor('air', DEFAULT_KIT, selection)
-  const ground = defaultOpticFor('ground', DEFAULT_KIT, selection)
+  const air = defaultOpticFor('air', TEST_KIT, selection)
+  const ground = defaultOpticFor('ground', TEST_KIT, selection)
   const addsAir = filter === 'air' && air !== null
 
   const list = addsAir
@@ -57,14 +57,14 @@ function addWithFilter(filter: PlatformFilter) {
     undefined,
     undefined,
     undefined,
-    DEFAULT_KIT,
+    TEST_KIT,
     8,
   )
   return {
     stored,
     planned,
     /* What the card's optic picker shows as the selected label. */
-    label: opticsFor(stored.platform, DEFAULT_KIT, selection, stored.lensId).find(
+    label: opticsFor(stored.platform, TEST_KIT, selection, stored.lensId).find(
       (optic) => optic.id === stored.lensId,
     )?.name,
     /* What the Focal field shows. */
@@ -79,11 +79,11 @@ describe('Air selected: the four things the card shows', () => {
     expect(result.stored.platform).toBe('air')
   })
 
-  /* THE LABEL. The reported screen read "Sigma 28-75 f2.8" here. */
+  /* THE LABEL. The reported screen read "28-75mm f2.8" here. */
   it('labels the optic as the aircraft camera, not a lens', () => {
-    expect(result.label).toBe('Air 3S wide')
-    expect(result.label).not.toBe('Sigma 28-75 f2.8')
-    expect(result.planned.optic.name).toBe('Air 3S wide')
+    expect(result.label).toBe('Mavic 3 Pro wide')
+    expect(result.label).not.toBe('28-75mm f2.8')
+    expect(result.planned.optic.name).toBe('Mavic 3 Pro wide')
     expect(result.planned.optic.kind).toBe('drone')
   })
 
@@ -111,7 +111,7 @@ describe('Air selected: the four things the card shows', () => {
    */
   it('takes the label and the focal from one optic record', () => {
     expect(result.planned.optic.id).toBe(result.stored.lensId)
-    const optic = opticsFor('air', DEFAULT_KIT, selection, result.stored.lensId).find(
+    const optic = opticsFor('air', TEST_KIT, selection, result.stored.lensId).find(
       (o) => o.id === result.planned.optic.id,
     )
     expect(optic?.minFocalLength).toBe(result.focal)
@@ -123,7 +123,7 @@ describe('Ground selected: the mirror, so neither test is vacuous', () => {
 
   it('stores ground and labels a lens', () => {
     expect(result.stored.platform).toBe('ground')
-    expect(result.label).toBe('Sigma 28-75 f2.8')
+    expect(result.label).toBe('28-75mm f2.8')
     expect(result.planned.optic.kind).toBe('lens')
   })
 
@@ -142,7 +142,7 @@ describe('Ground selected: the mirror, so neither test is vacuous', () => {
  *   storedPlatform     "ground"
  *   storedLensId       "air-3s-wide"
  *   resolvedOpticId    "sigma-28-75"       <- findLens fell back
- *   resolvedOpticName  "Sigma 28-75 f2.8"  <- the reported LENS
+ *   resolvedOpticName  "28-75mm f2.8"  <- the reported LENS
  *   computedFocal      24                  <- the reported FOCAL
  */
 describe('a saved position whose platform and optic disagree', () => {
@@ -150,7 +150,7 @@ describe('a saved position whose platform and optic disagree', () => {
     id: 'old1',
     number: 1,
     at: destinationPoint(SUBJECT, 270, 150),
-    lensId: 'air-3s-wide',
+    lensId: 'mavic-3-pro-wide',
     focalLength: 24,
     shot: '',
     risk: '',
@@ -164,12 +164,12 @@ describe('a saved position whose platform and optic disagree', () => {
     origin: 'manual',
   }
 
-  const revival = revivePositions([fossil], DEFAULT_KIT)
+  const revival = revivePositions([fossil], TEST_KIT)
 
   it('is repaired towards the optic, which is the half that cannot be ambiguous', () => {
     expect(revival.positions).toHaveLength(1)
     expect(revival.positions[0].platform).toBe('air')
-    expect(revival.positions[0].lensId).toBe('air-3s-wide')
+    expect(revival.positions[0].lensId).toBe('mavic-3-pro-wide')
   })
 
   it('is given a flight altitude rather than left at zero', () => {
@@ -178,7 +178,7 @@ describe('a saved position whose platform and optic disagree', () => {
 
   it('says what it changed rather than doing it quietly', () => {
     expect(revival.repaired).toEqual([
-      { id: 'old1', from: 'ground', to: 'air', optic: 'air-3s-wide' },
+      { id: 'old1', from: 'ground', to: 'air', optic: 'mavic-3-pro-wide' },
     ])
   })
 
@@ -192,10 +192,10 @@ describe('a saved position whose platform and optic disagree', () => {
       undefined,
       undefined,
       undefined,
-      DEFAULT_KIT,
+      TEST_KIT,
       8,
     )
-    expect(planned.optic.name).toBe('Air 3S wide')
+    expect(planned.optic.name).toBe('Mavic 3 Pro wide')
     expect(planned.focalLength).toBe(24)
     expect(planned.framingWarnings).toEqual([])
   })
@@ -208,7 +208,7 @@ describe('a saved position whose platform and optic disagree', () => {
    */
   it('refuses to resolve an unresolvable optic instead of swapping one in', () => {
     expect(() =>
-      planPosition(fossil as never, SUBJECT, sun, undefined, undefined, undefined, undefined, DEFAULT_KIT),
+      planPosition(fossil as never, SUBJECT, sun, undefined, undefined, undefined, undefined, TEST_KIT),
     ).toThrow(/not a lens in the kit/)
   })
 })
@@ -235,7 +235,7 @@ describe('a position using gear that is in no kit', () => {
         coversShot: null,
       },
     ],
-    DEFAULT_KIT,
+    TEST_KIT,
   )
 
   it('is dropped and named, not placed with someone else glass', () => {

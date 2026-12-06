@@ -1,8 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getSunPosition } from '../core/sun.ts'
 import { destinationPoint, type LatLon } from '../core/geo.ts'
 import { frameLine, wideFrameLine, wideFrameWord } from './framingCopy.ts'
 import { planPosition, type CameraPosition } from './plan.ts'
+
+/*
+ * plan.ts computes with DEFAULT_KIT when no kit is passed, and DEFAULT_KIT is
+ * empty since Batch SIMPLE-5 G1 (nothing about anybody ships). These tests are
+ * about the arithmetic, not the default, so the default is the generic test kit.
+ */
+vi.mock('../core/kit.ts', async (importOriginal) => {
+  const { TEST_KIT } = await import('../test/testKit.ts')
+  return { ...(await importOriginal<typeof import('../core/kit.ts')>()), DEFAULT_KIT: TEST_KIT }
+})
+
 
 const SUBJECT: LatLon = { lat: 37.0537, lon: -76.4802 }
 const sun = getSunPosition(new Date('2026-10-15T17:00:00Z'), SUBJECT.lat, SUBJECT.lon)
@@ -12,7 +23,7 @@ const position = (over: Partial<CameraPosition> = {}): CameraPosition => ({
   id: 'p1',
   number: 1,
   at: destinationPoint(SUBJECT, 270, 120),
-  lensId: 'air-3s-wide',
+  lensId: 'mavic-3-pro-wide',
   focalLength: 24,
   shot: '',
   risk: '',
@@ -113,7 +124,7 @@ describe('the comparison appears only when there is something to compare', () =>
   })
 
   it('states the multiple and the size the shooter set, when it fires', () => {
-    const shot = planned(10, { platform: 'ground', altitudeFeet: 0, lensId: 'sigma-28-75', focalLength: 28 })
+    const shot = planned(10, { platform: 'ground', altitudeFeet: 0, lensId: 'zoom-28-75', focalLength: 28 })
     const line = wideFrameLine(shot)
     expect(line).not.toBeNull()
     expect(line).toContain('10 m subject you set')
@@ -164,7 +175,7 @@ describe('the comparison appears only when there is something to compare', () =>
           platform,
           shotType,
           altitudeFeet: platform === 'air' ? 200 : 30,
-          ...(platform === 'ground' ? { lensId: 'sigma-28-75', focalLength: 28 } : {}),
+          ...(platform === 'ground' ? { lensId: 'zoom-28-75', focalLength: 28 } : {}),
         })
         expect(wideFrameLine(shot), `${platform}/${shotType}`).toBeNull()
       }

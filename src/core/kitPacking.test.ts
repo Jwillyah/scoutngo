@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canPackAir } from './kitPacking.ts'
-import { DEFAULT_KIT } from './kit.ts'
+import { TEST_KIT } from '../test/testKit.ts'
 
 /*
  * WHAT IS LEFT TO TEST, AND WHAT WENT WITH THE PACKING RULE.
@@ -13,16 +13,16 @@ import { DEFAULT_KIT } from './kit.ts'
  */
 describe('canPackAir', () => {
   it('is true when the profile owns an aircraft with a camera', () => {
-    expect(canPackAir(DEFAULT_KIT)).toBe(true)
+    expect(canPackAir(TEST_KIT)).toBe(true)
   })
 
   it('is false with no drones at all', () => {
-    expect(canPackAir({ ...DEFAULT_KIT, drones: [] })).toBe(false)
+    expect(canPackAir({ ...TEST_KIT, drones: [] })).toBe(false)
   })
 
   it('is false when a drone carries no camera, because it cannot shoot', () => {
-    const blind = DEFAULT_KIT.drones.map((d) => ({ ...d, cameras: [] }))
-    expect(canPackAir({ ...DEFAULT_KIT, drones: blind })).toBe(false)
+    const blind = TEST_KIT.drones.map((d) => ({ ...d, cameras: [] }))
+    expect(canPackAir({ ...TEST_KIT, drones: blind })).toBe(false)
   })
 
   /*
@@ -32,6 +32,6 @@ describe('canPackAir', () => {
    */
   it('does not depend on any selection, because nothing can be passed to it', () => {
     expect(canPackAir.length).toBe(1)
-    expect(canPackAir(DEFAULT_KIT)).toBe(canPackAir(DEFAULT_KIT))
+    expect(canPackAir(TEST_KIT)).toBe(canPackAir(TEST_KIT))
   })
 })

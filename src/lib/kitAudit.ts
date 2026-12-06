@@ -204,7 +204,11 @@ export function auditKit(
   const theirs = refs(shipped)
   const sameRef = (a: GearRef, b: GearRef) => a.kind === b.kind && a.id === b.id
 
-  const added = mine.filter((ref) => !theirs.some((other) => sameRef(ref, other)))
+  /*
+   * Against an EMPTY shipped kit (Batch SIMPLE-5, G1: nothing ships) every
+   * piece of gear would be "not in the shipped list", which says nothing.
+   */
+  const added = theirs.length === 0 ? [] : mine.filter((ref) => !theirs.some((other) => sameRef(ref, other)))
   const removed = theirs.filter((ref) => !mine.some((other) => sameRef(ref, other)))
 
   /*
@@ -284,7 +288,7 @@ export function kitAuditLines(audit: KitAudit): { tone: 'loss' | 'fact'; text: s
   if (audit.profileReplaced) {
     lines.push({
       tone: 'loss',
-      text: 'The stored kit could not be read and the shipped one is in use. Anything you had added is not in this list.',
+      text: 'The stored kit could not be read, so the kit here started empty. Anything you had added is not in this list.',
     })
   }
 

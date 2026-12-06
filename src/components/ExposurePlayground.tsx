@@ -53,8 +53,8 @@ export function ExposurePlayground({ kit, bag }: ExposurePlaygroundProps) {
   const uid = useId().replace(/:/g, '')
   const bodies = kit.bodies.filter((b) => bag.bodyIds.includes(b.id) && b.role !== 'drone')
   const lenses = bagFirst(kit.lenses, bag.lensIds)
-  /* The photo's own camera when it is in the bag, else the first; the longest lens, which is what the photo was shot on. */
-  const [bodyId, setBodyId] = useState(() => (bodies.find((b) => b.id === 'a7iv') ?? bodies[0])?.id ?? null)
+  /* The first body in the bag (it used to look for one person's own body by id, SIMPLE-5 G1); the longest lens, which is what the photo was shot on. */
+  const [bodyId, setBodyId] = useState(() => bodies[0]?.id ?? null)
   const [lensId, setLensId] = useState(() => [...(lenses.some((l) => bag.lensIds.includes(l.id)) ? lenses.filter((l) => bag.lensIds.includes(l.id)) : lenses)].sort((a, b) => b.maxFocalLength - a.maxFocalLength)[0]?.id ?? null)
   const body = bodies.find((b) => b.id === bodyId) ?? bodies[0] ?? null
   const lens = lenses.find((l) => l.id === lensId) ?? lenses[0] ?? null

@@ -56,7 +56,8 @@ await ensureApp()
 const SPOT = { lat: 36.92, lon: -76.1 }
 const NOW = new Date('2026-11-19T15:30:00Z')
 const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(SPOT.lat), String(SPOT.lon)), name: "Chic's Beach" }, latitude: String(SPOT.lat), longitude: String(SPOT.lon), date: '2026-11-19', startTime: '16:00', endTime: '17:30' }
-const kit = { bodyIds: ['a7iv'], lensIds: ['sigma-28-75'], droneIds: [], styleNotes: '' }
+/* Batch SIMPLE-5 G1: ids from the generic audit kit (scripts/gate/auditKit.mjs). */
+const kit = { bodyIds: ['sony-a7iv'], lensIds: ['zoom-24-70-f2.8'], droneIds: [], styleNotes: '' }
 const url = new URL(await shareLink(`${APP_ORIGIN}/`, { id: 'sky', name: 'Sky check', savedAt: '2026-11-19T00:00:00Z', venue, kit, positions: [] }))
 const NWS = 'https://api.weather.gov'
 const OBS = { properties: { rawMessage: 'KNTU 191518Z 20008KT 10SM BKN055 BKN250 15/12 A3001', timestamp: '2026-11-19T15:18:00Z' } }

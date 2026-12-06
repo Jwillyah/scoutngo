@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { DEFAULT_KIT, type Body, type Drone, type KitProfile, type Lens } from '../core/kit.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { type Body, type Drone, type KitProfile, type Lens } from '../core/kit.ts'
 import { defaultOpticFor, opticsFor } from '../core/optics.ts'
 import { auditKit, describeDropped, kitAuditHasNews, kitAuditLines } from './kitAudit.ts'
 import {
@@ -12,6 +12,18 @@ import {
 const droneAvailable = (selection: Parameters<typeof defaultOpticFor>[2], profile: Parameters<typeof defaultOpticFor>[1]) =>
   defaultOpticFor('air', profile, selection) !== null
 import { mergeSpots, type Spot } from './spots.ts'
+import { TEST_KIT } from '../test/testKit.ts'
+
+/*
+ * plan.ts computes with DEFAULT_KIT when no kit is passed, and DEFAULT_KIT is
+ * empty since Batch SIMPLE-5 G1 (nothing about anybody ships). These tests are
+ * about the arithmetic, not the default, so the default is the generic test kit.
+ */
+vi.mock('../core/kit.ts', async (importOriginal) => {
+  const { TEST_KIT } = await import('../test/testKit.ts')
+  return { ...(await importOriginal<typeof import('../core/kit.ts')>()), DEFAULT_KIT: TEST_KIT }
+})
+
 
 /**
  * GEAR ADDED BY HAND SURVIVES A SAVE AND A RELOAD.
@@ -19,7 +31,7 @@ import { mergeSpots, type Spot } from './spots.ts'
  * "That bug class is the same family as everything else this week: data
  * quietly disappearing with no error."
  *
- * The bug: a stored SELECTION was revived against DEFAULT_KIT rather than
+ * The bug: a stored SELECTION was revived against TEST_KIT rather than
  * against the shooter's own profile, so an id the shipped kit had never heard
  * of was filtered out on every reload. The gear stayed in the kit editor; the
  * tick next to it did not, silently, and a spot saved in that state recorded
@@ -73,10 +85,10 @@ const MY_DRONE: Drone = {
 
 /** The shooter's kit: the shipped one plus the three things they added. */
 const MINE: KitProfile = {
-  ...DEFAULT_KIT,
-  bodies: [...DEFAULT_KIT.bodies, MY_BODY],
-  lenses: [...DEFAULT_KIT.lenses, MY_LENS],
-  drones: [...DEFAULT_KIT.drones, MY_DRONE],
+  ...TEST_KIT,
+  bodies: [...TEST_KIT.bodies, MY_BODY],
+  lenses: [...TEST_KIT.lenses, MY_LENS],
+  drones: [...TEST_KIT.drones, MY_DRONE],
 }
 
 /** Everything packed, including the three new things. */
@@ -105,9 +117,9 @@ describe('the profile survives localStorage', () => {
   })
 
   it('keeps the shipped gear alongside it', () => {
-    expect(back.bodies.length).toBe(DEFAULT_KIT.bodies.length + 1)
-    expect(back.lenses.length).toBe(DEFAULT_KIT.lenses.length + 1)
-    expect(back.drones.length).toBe(DEFAULT_KIT.drones.length + 1)
+    expect(back.bodies.length).toBe(TEST_KIT.bodies.length + 1)
+    expect(back.lenses.length).toBe(TEST_KIT.lenses.length + 1)
+    expect(back.drones.length).toBe(TEST_KIT.drones.length + 1)
   })
 })
 
@@ -127,7 +139,7 @@ describe('the selection survives localStorage', () => {
   })
 
   it('loses all three when revived against the shipped kit, which was the bug', () => {
-    const wrong = reviveSelection(roundTrip(PACKED), DEFAULT_KIT)
+    const wrong = reviveSelection(roundTrip(PACKED), TEST_KIT)
     expect(wrong.bodyIds).not.toContain('fx3')
     expect(wrong.lensIds).not.toContain('laowa-9')
     expect(wrong.droneIds).not.toContain('mini-4-pro')
@@ -207,7 +219,7 @@ describe('after the round trip, the added aircraft can still fly', () => {
 
   /* The whole chain fails if any hop drops the id, which is the point. */
   it('would not fly if the selection had been revived against the shipped kit', () => {
-    const stripped = reviveSelection(roundTrip(onlyMine), DEFAULT_KIT)
+    const stripped = reviveSelection(roundTrip(onlyMine), TEST_KIT)
     expect(droneAvailable(stripped, profile)).toBe(false)
   })
 })
@@ -231,15 +243,15 @@ describe('the kit screen reports what storage holds', () => {
   })
 
   it('says nothing at all about an untouched shipped kit', () => {
-    const audit = auditKit(roundTrip(DEFAULT_KIT), DEFAULT_KIT, defaultSelection(DEFAULT_KIT))
+    const audit = auditKit(roundTrip(TEST_KIT), TEST_KIT, defaultSelection(TEST_KIT))
     expect(kitAuditHasNews(audit)).toBe(false)
     expect(kitAuditLines(audit)).toEqual([])
   })
 
   it('notices shipped gear the shooter has removed', () => {
-    const fewer: KitProfile = { ...DEFAULT_KIT, lenses: DEFAULT_KIT.lenses.slice(1) }
+    const fewer: KitProfile = { ...TEST_KIT, lenses: TEST_KIT.lenses.slice(1) }
     const audit = auditKit(roundTrip(fewer), fewer, defaultSelection(fewer))
-    expect(audit.removed.map((ref) => ref.name)).toEqual([DEFAULT_KIT.lenses[0].name])
+    expect(audit.removed.map((ref) => ref.name)).toEqual([TEST_KIT.lenses[0].name])
   })
 
   /*
@@ -257,7 +269,7 @@ describe('the kit screen reports what storage holds', () => {
       /* A real-looking lens missing forcesSensor, so it fails validation. */
       lenses: [
         ...MINE.lenses,
-        { id: 'sigma-30', name: 'Sigma 30', minFocalLength: 30, maxFocalLength: 30, maxAperture: 1.4 },
+        { id: 'prime-30', name: 'Sigma 30', minFocalLength: 30, maxFocalLength: 30, maxAperture: 1.4 },
       ],
     }
     const revived = reviveKitProfile(corrupt)
@@ -382,7 +394,7 @@ describe('the kit screen reports what storage holds', () => {
   it('reports the whole profile falling back to the shipped one', () => {
     const broken = { id: 'mine', name: 'Mine', lenses: 'not an array' }
     const revived = reviveKitProfile(broken)
-    expect(revived).toEqual(DEFAULT_KIT)
+    expect(revived).toEqual(TEST_KIT)
     const audit = auditKit(broken, revived, PACKED)
     expect(audit.profileReplaced).toBe(true)
     expect(kitAuditLines(audit)[0].text).toContain('could not be read')
@@ -390,8 +402,8 @@ describe('the kit screen reports what storage holds', () => {
 
   /* A selection pointing at gear that is gone is the stripping bug, seen late. */
   it('reports a packed id that resolves against nothing', () => {
-    const audit = auditKit(roundTrip(DEFAULT_KIT), DEFAULT_KIT, {
-      ...defaultSelection(DEFAULT_KIT),
+    const audit = auditKit(roundTrip(TEST_KIT), TEST_KIT, {
+      ...defaultSelection(TEST_KIT),
       droneIds: ['air-3s'],
     })
     expect(audit.dangling).toEqual([{ kind: 'drone', id: 'air-3s' }])
@@ -405,7 +417,7 @@ describe('the kit screen reports what storage holds', () => {
   it('has no line that reassures', () => {
     for (const audit of [
       auditKit(roundTrip(MINE), reviveKitProfile(roundTrip(MINE)), PACKED),
-      auditKit(roundTrip(DEFAULT_KIT), DEFAULT_KIT, defaultSelection(DEFAULT_KIT)),
+      auditKit(roundTrip(TEST_KIT), TEST_KIT, defaultSelection(TEST_KIT)),
     ]) {
       for (const line of kitAuditLines(audit)) {
         for (const word of ['all present', 'nothing lost', 'intact', 'complete', 'all good']) {

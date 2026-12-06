@@ -11,6 +11,7 @@
  */
 
 import { goToStage, guardAudit, pressSuggest, setSheet, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 
 /*
  * ARMED BEFORE ANYTHING ELSE CAN THROW.
@@ -254,7 +255,15 @@ const check = async (label) => {
 
 for (const h of [844, 660]) {
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:h,deviceScaleFactor:3,mobile:true})
+  /*
+   * Batch SIMPLE-5 G1: the shipped kit is empty, and Suggest with nothing in
+   * the bag only says so. The tester has a kit (scripts/gate/auditKit.mjs),
+   * stored on the app's own origin: the tab may start on about:blank.
+   */
+  await send('Page.navigate',{url:`${APP_ORIGIN}/`})
+  await wait(1500)
   await ev(`localStorage.clear()`)
+  if ((await ev(AUDIT_KIT_SEED_JS)) !== 'seeded') throw new Error('the audit kit was not stored, so Suggest has nothing to suggest with')
   await send('Page.navigate',{url:`${APP_ORIGIN}/?calibration=1`})
   await wait(8000)
   // Real iPhone insets, so anything pinned to an edge is audited under them.

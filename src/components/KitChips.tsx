@@ -115,6 +115,12 @@ export function KitChips({ value, onChange, kit, onEdit, platform, oneRow = fals
             one
           )
         })}
+        {/* Batch SIMPLE-5 G1: a new user's kit is empty; the row says so and opens Kit. */}
+        {entries.length === 0 ? (
+          <button type="button" className="kitchip" onClick={onEdit}>
+            Add your gear
+          </button>
+        ) : null}
         {oneRow && fits < entries.length ? (
           <button type="button" className="kitchip kitchip--more" onClick={onEdit} aria-label={`${entries.length - fits} more in your kit`}>
             +{entries.length - fits}

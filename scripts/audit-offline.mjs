@@ -39,6 +39,7 @@ import { mkdirSync } from 'node:fs'
 import { connect } from './cdp.mjs'
 import { pinDaytime } from './daytimeClock.mjs'
 import { goToStage, guardAudit, openPlanner, setSheet, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 
 guardAudit('offline')
 const watchdog = startWatchdog('offline', 600_000)
@@ -112,6 +113,8 @@ for (const run of MODES) {
   await wait(3000)
   await ev(`localStorage.clear()`)
   await ev(`localStorage.setItem('scoutngo.landing.v1','true')`)
+  /* Batch SIMPLE-5 G1: the shipped kit is empty; the tester has the audit kit (scripts/gate/auditKit.mjs). */
+  await ev(AUDIT_KIT_SEED_JS)
   /* Caches too: a cache filled by an earlier run would make this a cache test. */
   await ev(`caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).then(() => 'ok')`)
 

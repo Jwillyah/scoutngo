@@ -42,6 +42,8 @@ interface PreflightSheetProps {
   /** Batch H: the Viewfinder's door, now the menu is cards (Drone: Preflight · Fly · Viewfinder). */
   onViewfinder?: () => void
   onClose: () => void
+  /** Batch SIMPLE-5 G1: false with no drone in the kit, which the sheet says rather than assume one. */
+  hasDrone?: boolean
 }
 
 /* Real: the imagery as it is. Animated: soft painted colours, often easier to read than blurry imagery when low and close. */
@@ -73,7 +75,7 @@ async function share(name: string, text: string | Blob, type: string): Promise<s
   }
 }
 
-export function PreflightSheet({ pf, picking, onPick, onPlay, onFly, with3D = true, onRecord, recordNote, renderShare, look, onLook, clip, onPlacePilot, pilotSet, onViewfinder, onClose }: PreflightSheetProps) {
+export function PreflightSheet({ pf, picking, onPick, onPlay, onFly, with3D = true, onRecord, recordNote, renderShare, look, onLook, clip, onPlacePilot, pilotSet, onViewfinder, onClose, hasDrone = true }: PreflightSheetProps) {
   const card = pf.card
   const need = POINTS_NEEDED[pf.kind]
   return (
@@ -117,6 +119,7 @@ export function PreflightSheet({ pf, picking, onPick, onPlay, onFly, with3D = tr
         </label>
       </div>
       {/* Batch I, Section 3: one screen, the rest a row away. */}
+      {hasDrone ? null : <p className="section__note">No drone in your kit: the move is drawn for a 24 or 70 mm camera. Add yours in Kit for its own.</p>}
       <details className="frow">
         {/* Batch J, Section 8: speed and radius here too, so the page is one screen. */}
         <summary>Speed{pf.kind === 'orbit' ? ', radius' : ''}, camera, ceiling, where you stand</summary>
@@ -143,7 +146,7 @@ export function PreflightSheet({ pf, picking, onPick, onPlay, onFly, with3D = tr
           <input type="range" min={0} max={400} step={50} value={pf.approvedFt} onChange={(e) => pf.setApprovedFt(Number(e.target.value))} />
         </label>
         <label className="pf__ctl num">
-          Flight time {pf.flightMinutes} min (Air 3S spec 45)
+          Flight time {pf.flightMinutes} min · set it to your battery
           <input type="range" min={10} max={50} step={1} value={pf.flightMinutes} onChange={(e) => pf.setFlightMinutes(Number(e.target.value))} />
         </label>
         <button type="button" className="clay__link" onClick={onPlacePilot}>

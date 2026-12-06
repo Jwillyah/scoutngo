@@ -1,5 +1,5 @@
 /*
- * CHANGES TO THE SHOOTER'S OWN KIT, ASKED FOR BY NAME, APPLIED ONCE.
+ * CHANGES TO EVERY STORED KIT, APPLIED ONCE.
  *
  * WHY THIS IS NOT AN EDIT TO DEFAULT_KIT. The kit that matters lives on the
  * phone, in localStorage, and DEFAULT_KIT is only what a first run starts
@@ -9,11 +9,9 @@
  * recorded as applied so it never runs twice: removing the lens afterwards,
  * or taking the 75-300 back off the shelf, sticks.
  *
- * NOTHING IS INVENTED. Only what was asked for. The 70-200 first went in with
- * no aperture, because "a Sony 70-200" is an f/4 or an f/2.8 and nobody had
- * said which; it is the f/2.8 GM II, said on 26 October.
+ * NOTHING IS INVENTED, and nothing about one person: see AMENDMENTS below.
  */
-import { DEFAULT_KIT, type Body, type KitProfile, type Lens } from '../core/kit.ts'
+import type { Body, KitProfile, Lens } from '../core/kit.ts'
 
 export const AMENDMENTS_STORAGE_KEY = 'scoutngo.kitAmendments.v1'
 
@@ -32,85 +30,17 @@ export interface KitAmendment {
 }
 
 /*
- * THE LENS AS NAMED ON 25 OCTOBER, IN FULL: the Sony FE 70-200mm f/2.8 GM II.
- * The first amendment shipped it with no aperture because nobody had said
- * which 70-200 it was; a phone that already applied that one is corrected by
- * the second, a fresh one gets it right first time.
+ * NONE SHIP (Batch SIMPLE-5, addendum 6, G1). The four that were here were
+ * one person's own kit changes, each announced on the kit screen as asked for
+ * on a date, and they ran on EVERY device, a fresh one included, so every
+ * tester was handed that person's lenses and bodies and told they had asked
+ * for them. Their result is in the owner's private kit file
+ * (docs/private/jwilly-kit.json, gitignored), which he imports himself.
+ *
+ * The mechanism stays for a change that applies to everybody's stored kit
+ * (a renamed id, a corrected spec). Never for one person's gear.
  */
-const SONY_70_200_NAME = 'Sony 70-200 f2.8 GM II'
-const SONY_70_200_APERTURE = 2.8
-
-/* The same record DEFAULT_KIT seeds, so the two cannot disagree (failure mode A). */
-const A7III = DEFAULT_KIT.bodies.find((b) => b.id === 'a7iii') as Body
-
-export const AMENDMENTS: readonly KitAmendment[] = [
-  {
-    id: '2026-10-25-sony-70-200',
-    says: 'Added the Sony 70-200 and shelved the Sony 75-300, as asked on 25 October.',
-    addLenses: [
-      {
-        id: 'sony-70-200',
-        name: SONY_70_200_NAME,
-        minFocalLength: 70,
-        maxFocalLength: 200,
-        maxAperture: SONY_70_200_APERTURE,
-        forcesSensor: [],
-        notes: '',
-      },
-    ],
-    shelve: ['sony-75-300'],
-  },
-  {
-    id: '2026-10-26-sony-70-200-f2.8',
-    says: 'The 70-200 is the f/2.8 GM II, as you said on 26 October.',
-    addLenses: [],
-    shelve: [],
-    updateLenses: [
-      { id: 'sony-70-200', set: { name: SONY_70_200_NAME, maxAperture: SONY_70_200_APERTURE } },
-    ],
-  },
-  /*
-   * THE a6300, from the combined brief of 25 October: "bodies a7IV, a7III,
-   * a6300". 6000 x 4000 on a 23.5 x 15.6 mm APS-C sensor, from Wikipedia's
-   * Sony a6300 specification table, read 2026-10-25 (Sony's own pages refuse
-   * automated requests from here; see the a7IV note in src/core/kit.ts).
-   * Native APS-C, so the 10-18 needs no crop on it.
-   */
-  {
-    id: '2026-10-25-sony-a6300',
-    says: 'Added the Sony a6300, as asked on 25 October.',
-    addLenses: [],
-    addBodies: [
-      {
-        id: 'a6300',
-        name: 'Sony a6300',
-        role: 'photo',
-        sensor: 'apsc',
-        horizontalPixels: 6000,
-        verticalPixels: 4000,
-        notes: 'APS-C body',
-      },
-    ],
-    shelve: [],
-  },
-  /*
-   * THE a7III, from the fixes brief of 25 October: "the brief asked for the
-   * a7III (photo body), not the a6300". It has been in DEFAULT_KIT since 18
-   * October, but DEFAULT_KIT only seeds a first run, so a phone whose stored
-   * kit lacks it never got it. 6000 x 4000 on a 35.6 x 23.8 mm full-frame
-   * sensor, checked again against Wikipedia's Sony a7 III specification table
-   * on 2026-10-25 ("35.6 x 23.8 mm (Full frame type)", "6000 x 4000"). Placed
-   * after the a7IV so the bodies read a7IV, a7III, a6300.
-   */
-  {
-    id: '2026-10-25-sony-a7iii',
-    says: 'Added the Sony a7III as the photo body, as asked on 25 October.',
-    addLenses: [],
-    addBodies: [A7III],
-    bodiesAfter: 'a7iv',
-    shelve: [],
-  },
-]
+export const AMENDMENTS: readonly KitAmendment[] = []
 
 export interface Amended {
   profile: KitProfile

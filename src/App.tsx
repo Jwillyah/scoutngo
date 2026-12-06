@@ -18,6 +18,7 @@ import { chipWindow, type WindowSource } from './lib/chipWindow.ts'
 import {
   allowedPlatforms,
   DEFAULT_PLATFORM_FILTER,
+  placeBlockedBy,
   platformCounts,
   showsPlatform,
   type PlatformFilter,
@@ -107,7 +108,7 @@ import { atCredits, closeCredits } from './lib/creditsRoute.ts'
 import { diedIn } from './lib/errorLog.ts'
 import { BACK_TO_2D, failedWords, MEMORY_TITLE } from './core/threeDGuard.ts'
 import { ScreenBoundary, ScreenFailCard } from './components/ScreenBoundary.tsx'
-import { buildScoutFile, saveScoutFile, scoutFilename, type ReadFile } from './lib/scoutFile.ts'
+import { buildScoutFile, saveScoutFile, scoutFilename, type FileKit, type ReadFile } from './lib/scoutFile.ts'
 import { readShareHash, SHARE_PREFIX } from './lib/planShare.ts'
 import type { MenuRows, MenuTarget } from './components/Menu.tsx'
 import type { HomeTarget } from './components/Home.tsx'
@@ -434,7 +435,8 @@ function App() {
 
   const [kit, setKitStored] = usePersistentState<KitSelection>(
     KIT_STORAGE_KEY,
-    defaultSelection(DEFAULT_KIT),
+    /* With no stored bag, everything owned is packed: the stored kit's, not the shipped (empty) one's. */
+    defaultSelection(kitProfile, shelved),
     (raw) => reviveSelection(raw, kitProfile, shelved),
   )
   /*
@@ -660,14 +662,16 @@ function App() {
       }),
       scoutFilename('backup'),
     )
+  /* Batch SIMPLE-5 G1: Kit › Import kit reads the same file shape as Restore, kit part only. */
+  const importKit = (fileKit: FileKit): string => {
+    setKitProfile(fileKit.profile)
+    setShelvedIds(fileKit.shelved)
+    setKitStored(withoutShelved(fileKit.selection, fileKit.shelved))
+    return 'kit replaced'
+  }
   const onImportFile = (file: ReadFile): string => {
     const did: string[] = []
-    if (file.kit !== null) {
-      setKitProfile(file.kit.profile)
-      setShelvedIds(file.kit.shelved)
-      setKitStored(withoutShelved(file.kit.selection, file.kit.shelved))
-      did.push('kit replaced')
-    }
+    if (file.kit !== null) did.push(importKit(file.kit))
     if (file.units !== null) {
       setSettings({ ...settings, units: file.units })
       did.push('units replaced')
@@ -1349,10 +1353,18 @@ function App() {
    */
 
   const addsAir = platformFilter === 'air' && defaultAirOptic !== null
+  /*
+   * Batch SIMPLE-5 G1: NOTHING TO PUT ON A POSITION. A kit with no lens (a new
+   * user's is empty) made a ground position holding lens '' and plan.ts threw
+   * on it, by design: it never invents an optic. So no position is placed, and
+   * the tap hint says what is needed instead.
+   */
+  const placeBlocked = placeBlockedBy(addsAir, defaultOptic.lensId !== '', defaultAirOptic !== null)
 
   const addPositionAt = useCallback(
     (at: LatLon) => {
       setPlacing(false)
+      if (placeBlocked !== null) return
       setPositions((current) => {
         const next =
           addsAir && defaultAirOptic !== null
@@ -1368,7 +1380,7 @@ function App() {
         return next
       })
     },
-    [defaultOptic, defaultAirOptic, addsAir],
+    [defaultOptic, defaultAirOptic, addsAir, placeBlocked],
   )
 
   const onDeletePosition = useCallback((id: string) => {
@@ -2623,6 +2635,7 @@ function App() {
             shelved={shelved}
             onShelve={onShelve}
             kitNote={kitNote}
+            onImportKit={(k) => `Imported: ${importKit(k)}.`}
             spots={spots}
             onSaveSpot={saveSpot}
             onLoadSpot={loadSpot}
@@ -2771,6 +2784,7 @@ function App() {
           pilotAt={pilotAt}
           onPilotMove={onPilotMove}
           addsAir={addsAir}
+          placeBlocked={placeBlocked}
           placingPilot={placingPilot}
           aimAt={aimAt}
           placingAim={placingAim}

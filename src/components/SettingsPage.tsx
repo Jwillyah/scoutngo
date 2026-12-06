@@ -272,7 +272,7 @@ export function SettingsPage(props: Props) {
 
       <Group title="My gear">
         <Row label="Camera + lenses" value="Kit" onClick={props.onKit} />
-        <Row label="Drone" value={drone === null ? 'None' : `${drone.name}${drone.maxWindMps === null ? '' : ` · rated ${formatWind(drone.maxWindMps, units.wind)}`}`} onClick={props.onKit} />
+        <Row label="Drone" value={drone === null ? 'Add your drone' : `${drone.name}${drone.maxWindMps === null ? '' : ` · rated ${formatWind(drone.maxWindMps, units.wind)}`}`} onClick={props.onKit} />
       </Group>
 
       <Group title="Alerts">

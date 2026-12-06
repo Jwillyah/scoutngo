@@ -66,7 +66,7 @@ describe('Settings, a page of its own (30 Oct)', () => {
     expect(html).toContain('Home spot')
     expect(html).toContain('Use my location')
     expect(html).toContain('Camera + lenses')
-    expect(html).toMatch(/Drone<\/span><\/span><span class="set2__value">None</)
+    expect(html).toMatch(/Drone<\/span><\/span><span class="set2__value">Add your drone</)
     expect(html).toContain('Back up to a file')
     expect(html).toContain('What leaves my phone')
     expect(html).toMatch(/>More<\/span><span class="set2__sub">restore, export, clear, storage, AI key/)

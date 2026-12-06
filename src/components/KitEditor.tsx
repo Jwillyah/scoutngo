@@ -242,7 +242,7 @@ export function KitEditor({ kit, onChange, shelved = [], onShelve }: KitEditorPr
                 <input
                   className="kitf__input"
                   value={lens.name}
-                  placeholder="Sony 70-200 GM II"
+                  placeholder="70-200mm f2.8"
                   onChange={(e) => setLens({ ...lens, name: e.target.value })}
                 />
               </Field>
@@ -290,7 +290,7 @@ export function KitEditor({ kit, onChange, shelved = [], onShelve }: KitEditorPr
                 <input
                   className="kitf__input"
                   value={body.name}
-                  placeholder="Sony a7IV"
+                  placeholder="Camera name"
                   onChange={(e) => setBody({ ...body, name: e.target.value })}
                 />
               </Field>
@@ -313,7 +313,7 @@ export function KitEditor({ kit, onChange, shelved = [], onShelve }: KitEditorPr
                 <input
                   className="kitf__input"
                   value={drone.name}
-                  placeholder="DJI Air 3S"
+                  placeholder="Drone name"
                   onChange={(e) => setDrone({ ...drone, name: e.target.value })}
                 />
               </Field>
@@ -326,7 +326,7 @@ export function KitEditor({ kit, onChange, shelved = [], onShelve }: KitEditorPr
                   className="kitf__input num"
                   inputMode="numeric"
                   value={drone.weightGrams}
-                  placeholder="724"
+                  placeholder="249"
                   onChange={(e) => setDrone({ ...drone, weightGrams: e.target.value })}
                 />
               </Field>

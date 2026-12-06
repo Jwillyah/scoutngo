@@ -1,14 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MAX_ALTITUDE_FEET, pilotSeparation } from '../core/air.ts'
 import type { LatLon } from '../core/geo.ts'
 import { defaultSelection } from '../lib/kitSelection.ts'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { getSunPosition } from '../core/sun.ts'
 import { planPositions, type CameraPosition } from '../lib/plan.ts'
 import { placingHint } from '../core/platformFilter.ts'
 import { PlatformFilter } from './PlatformFilter.tsx'
 import { PositionCard } from './PositionCard.tsx'
+import { TEST_KIT } from '../test/testKit.ts'
+
+/*
+ * plan.ts computes with DEFAULT_KIT when no kit is passed, and DEFAULT_KIT is
+ * empty since Batch SIMPLE-5 G1 (nothing about anybody ships). These tests are
+ * about the arithmetic, not the default, so the default is the generic test kit.
+ */
+vi.mock('../core/kit.ts', async (importOriginal) => {
+  const { TEST_KIT } = await import('../test/testKit.ts')
+  return { ...(await importOriginal<typeof import('../core/kit.ts')>()), DEFAULT_KIT: TEST_KIT }
+})
+
 
 const VENUE: LatLon = { lat: 38.364236, lon: -75.605912 }
 const SUBJECT: LatLon = { lat: 38.3639, lon: -75.6058 }
@@ -24,7 +35,7 @@ const air = (over: Partial<CameraPosition> = {}): CameraPosition => ({
   id: 'a1',
   number: 1,
   at: { lat: 38.3648, lon: -75.6055 },
-  lensId: 'air-3s-wide',
+  lensId: 'mavic-3-pro-wide',
   focalLength: 24,
   shot: 'Top down on the dock.',
   risk: 'Gulls.',
@@ -41,7 +52,7 @@ const air = (over: Partial<CameraPosition> = {}): CameraPosition => ({
 
 /** The same card on a GROUND position, for the either-way assertions. */
 const groundCard = () =>
-  card(PILOT, { platform: 'ground', altitudeFeet: 0, lensId: 'sony-200-600', focalLength: 400 })
+  card(PILOT, { platform: 'ground', altitudeFeet: 0, lensId: 'zoom-200-600', focalLength: 400 })
 
 const card = (pilotAt: LatLon | null, over: Partial<CameraPosition> = {}) =>
   renderToStaticMarkup(
@@ -61,8 +72,8 @@ const card = (pilotAt: LatLon | null, over: Partial<CameraPosition> = {}) =>
       onSetAltitude={() => {}}
       onSetShotType={() => {}}
       onSetYaw={() => {}}
-      kit={DEFAULT_KIT}
-        selection={defaultSelection(DEFAULT_KIT)}
+      kit={TEST_KIT}
+        selection={defaultSelection(TEST_KIT)}
         marks={[]}
         subject={SUBJECT}
       pilotAt={pilotAt}
@@ -243,7 +254,7 @@ describe('the Ground / Air / Both control', () => {
 /**
  * THE LENS PICKER, AS IT READS ON SCREEN.
  *
- * WHAT WAS REPORTED. A drone position offering "Sigma 28-75 f2.8" at 28mm. "I
+ * WHAT WAS REPORTED. A drone position offering "28-75mm f2.8" at 28mm. "I
  * cannot mount a Sigma on a Mavic." The position really was air, holding
  * air-3s-wide: the picker listed kit.lenses whatever the platform was, no
  * option matched the held id, and a select with no matching option displays
@@ -259,8 +270,8 @@ describe('the optic picker is the platform\'s own', () => {
       id: m[1],
       label: m[2],
     }))
-  const GLASS = DEFAULT_KIT.lenses.map((lens) => lens.name)
-  const CAMERAS = DEFAULT_KIT.drones.flatMap((drone) => drone.cameras.map((c) => c.name))
+  const GLASS = TEST_KIT.lenses.map((lens) => lens.name)
+  const CAMERAS = TEST_KIT.drones.flatMap((drone) => drone.cameras.map((c) => c.name))
 
   it('offers the aircraft cameras on an air position, and nothing else', () => {
     const shown = options(card(PILOT))
@@ -275,7 +286,7 @@ describe('the optic picker is the platform\'s own', () => {
       expect(html, `air card offers "${name}"`).not.toContain(`>${name}<`)
     }
     /* The named lens from the report, spelled out. */
-    expect(html).not.toContain('Sigma 28-75')
+    expect(html).not.toContain('28-75mm')
   })
 
   /*
@@ -284,8 +295,8 @@ describe('the optic picker is the platform\'s own', () => {
    */
   it('selects the camera the position is actually using', () => {
     const html = card(PILOT)
-    expect(html).toContain('value="air-3s-wide"')
-    expect(options(html).some((option) => option.id === 'air-3s-wide')).toBe(true)
+    expect(html).toContain('value="mavic-3-pro-wide"')
+    expect(options(html).some((option) => option.id === 'mavic-3-pro-wide')).toBe(true)
   })
 
   /* "Lens" is the wrong word for a fixed camera on an aircraft. */
@@ -420,8 +431,8 @@ describe('a drone position looks at the subject from its own side', () => {
         onSetAltitude={() => {}}
         onSetShotType={() => {}}
         onSetYaw={() => {}}
-        kit={DEFAULT_KIT}
-        selection={defaultSelection(DEFAULT_KIT)}
+        kit={TEST_KIT}
+        selection={defaultSelection(TEST_KIT)}
         marks={[]}
         subject={null}
         pilotAt={PILOT}

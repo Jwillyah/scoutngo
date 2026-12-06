@@ -60,7 +60,6 @@ describe('coordinates never fall back to a default point', () => {
   })
 })
 
-
 /**
  * AND NO SILENT FALLBACK TO A DIFFERENT PIECE OF GEAR.
  *
@@ -71,7 +70,7 @@ describe('coordinates never fall back to a default point', () => {
  *     kit.lenses.find((l) => l.id === id) ?? kit.lenses[0] ?? DEFAULT_KIT.lenses[0]
  *
  * An id that could not be resolved was swapped for the first lens in the bag,
- * so a position carrying an aircraft optic read "Sigma 28-75 f2.8" on the card
+ * so a position carrying an aircraft optic read "28-75mm f2.8" on the card
  * while keeping the aircraft focal length. Null Island, for glass: not dropped,
  * not flagged, but RESOLVED into something that looked like a real answer.
  */
@@ -124,10 +123,10 @@ describe('optics never fall back to a different optic', () => {
       moved: false, origin: 'manual' as const,
     }
     expect(() =>
-      planPosition({ ...base, platform: 'ground', lensId: 'air-3s-wide' }, at, sun),
+      planPosition({ ...base, platform: 'ground', lensId: 'mavic-3-pro-wide' }, at, sun),
     ).toThrow(/not a lens in the kit/)
     expect(() =>
-      planPosition({ ...base, platform: 'air', lensId: 'sigma-28-75' }, at, sun),
+      planPosition({ ...base, platform: 'air', lensId: 'zoom-28-75' }, at, sun),
     ).toThrow(/not a camera on any aircraft/)
   })
 })

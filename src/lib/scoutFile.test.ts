@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { defaultSelection } from './kitSelection.ts'
 import { buildScoutFile, describeFile, readScoutFile, scoutFilename } from './scoutFile.ts'
 import { SPOTS_FORMAT, type Spot } from './spots.ts'
 import { CALIBRATION_VENUE } from './venue.ts'
+import { TEST_KIT } from '../test/testKit.ts'
 
 const spot = (over: Partial<Spot> = {}): Spot => ({
   id: 'spot-1',
   name: 'Brew River',
   savedAt: '2026-09-12T12:00:00.000Z',
   venue: CALIBRATION_VENUE,
-  kit: defaultSelection(DEFAULT_KIT),
+  kit: defaultSelection(TEST_KIT),
   positions: [],
   ...over,
 })
 
 const withLens = {
-  ...DEFAULT_KIT,
+  ...TEST_KIT,
   lenses: [
-    ...DEFAULT_KIT.lenses,
+    ...TEST_KIT.lenses,
     {
-      id: 'sony-70-200',
-      name: 'Sony 70-200',
-      minFocalLength: 70,
-      maxFocalLength: 200,
+      id: 'zoom-100-400',
+      name: '100-400mm',
+      minFocalLength: 100,
+      maxFocalLength: 400,
       maxAperture: null,
       forcesSensor: [],
       notes: '',
@@ -41,8 +41,8 @@ describe('one file carries kit, shelved gear, units and spots', () => {
       buildScoutFile({
         kit: {
           profile: withLens,
-          selection: defaultSelection(withLens, ['sony-75-300']),
-          shelved: ['sony-75-300'],
+          selection: defaultSelection(withLens, ['zoom-200-600']),
+          shelved: ['zoom-200-600'],
         },
         units: { wind: 'mph', distance: 'm', clock: 24, temperature: 'F' },
         spots: [spot()],
@@ -52,10 +52,10 @@ describe('one file carries kit, shelved gear, units and spots', () => {
     expect(read.ok).toBe(true)
     if (!read.ok) return
     expect(read.file.kind).toBe('backup')
-    expect(read.file.kit?.profile.lenses.map((l) => l.id)).toContain('sony-70-200')
-    expect(read.file.kit?.shelved).toEqual(['sony-75-300'])
+    expect(read.file.kit?.profile.lenses.map((l) => l.id)).toContain('zoom-100-400')
+    expect(read.file.kit?.shelved).toEqual(['zoom-200-600'])
     /* Shelved gear does not come back in the bag, whatever the file says. */
-    expect(read.file.kit?.selection.lensIds).not.toContain('sony-75-300')
+    expect(read.file.kit?.selection.lensIds).not.toContain('zoom-200-600')
     expect(read.file.units).toEqual({ wind: 'mph', distance: 'm', clock: 24, temperature: 'F' })
     expect(read.file.spots[0].name).toBe('Brew River')
   })
@@ -126,7 +126,7 @@ describe('reading is defensive, the file may be hand edited', () => {
     const read = readScoutFile(
       JSON.stringify(
         buildScoutFile({
-          kit: { profile: withLens, selection: defaultSelection(withLens), shelved: ['sony-75-300'] },
+          kit: { profile: withLens, selection: defaultSelection(withLens), shelved: ['zoom-200-600'] },
           units: { wind: 'kt', distance: 'ft', clock: 12, temperature: 'F' },
           spots: [spot()],
         }),

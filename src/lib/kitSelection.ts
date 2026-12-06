@@ -216,6 +216,19 @@ export function reviveKitProfile(raw: unknown): KitProfile {
     bodies,
     lenses,
     drones,
-    style: DEFAULT_KIT.style,
+    style: reviveStyle(stored.style),
   }
+}
+
+/*
+ * THE STORED STYLE COMES BACK AS IT WAS. It used to be replaced by the shipped
+ * one on every load, which was harmless while the shipped one was a single
+ * person's and that person was the only user; with an empty default it would
+ * have wiped a stored style. Only `notes` is read; the rest rides along.
+ */
+function reviveStyle(raw: unknown): KitProfile['style'] {
+  if (typeof raw !== 'object' || raw === null) return DEFAULT_KIT.style
+  const style = raw as Partial<KitProfile['style']>
+  if (!Array.isArray(style.notes)) return DEFAULT_KIT.style
+  return { ...style, notes: style.notes.filter((n): n is string => typeof n === 'string') }
 }

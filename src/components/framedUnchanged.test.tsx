@@ -1,13 +1,24 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { DEFAULT_KIT } from '../core/kit.ts'
 import { classificationOf } from '../core/lighting.ts'
 import { cameraBearingOf, DEFAULT_SHOT_TYPE } from '../core/shotType.ts'
 import { getSunPosition } from '../core/sun.ts'
 import type { LatLon } from '../core/geo.ts'
 import { planPositions, type CameraPosition } from '../lib/plan.ts'
 import { addPosition } from '../lib/positions.ts'
+import { TEST_KIT } from '../test/testKit.ts'
+
+/*
+ * plan.ts computes with DEFAULT_KIT when no kit is passed, and DEFAULT_KIT is
+ * empty since Batch SIMPLE-5 G1 (nothing about anybody ships). These tests are
+ * about the arithmetic, not the default, so the default is the generic test kit.
+ */
+vi.mock('../core/kit.ts', async (importOriginal) => {
+  const { TEST_KIT } = await import('../test/testKit.ts')
+  return { ...(await importOriginal<typeof import('../core/kit.ts')>()), DEFAULT_KIT: TEST_KIT }
+})
+
 
 /*
  * A CLIENT EVENT SHOOT MUST LOOK EXACTLY AS IT DID.
@@ -22,7 +33,7 @@ const SUBJECT: LatLon = { lat: 38.3639, lon: -75.6058 }
 const sun = getSunPosition(new Date('2026-09-12T13:00:00-04:00'), VENUE.lat, VENUE.lon)
 
 describe('a position placed by hand is framed, without being asked', () => {
-  const list = addPosition([], { at: VENUE, lensId: 'sony-200-600', focalLength: 400 })
+  const list = addPosition([], { at: VENUE, lensId: 'zoom-200-600', focalLength: 400 })
 
   it('defaults to framed', () => {
     expect(list[0].shotType).toBe(DEFAULT_SHOT_TYPE)
@@ -30,7 +41,7 @@ describe('a position placed by hand is framed, without being asked', () => {
   })
 
   it('gets a bearing, a classification and a cone, exactly as before', () => {
-    const [planned] = planPositions(list, SUBJECT, sun, undefined, undefined, undefined, undefined, DEFAULT_KIT)
+    const [planned] = planPositions(list, SUBJECT, sun, undefined, undefined, undefined, undefined, TEST_KIT)
     expect(planned.aim.shotType).toBe('framed')
     expect(classificationOf(planned.read)).not.toBeNull()
     expect(planned.cone.length).toBeGreaterThan(0)
@@ -42,7 +53,7 @@ describe('the plan geometry of a framed-only plan', () => {
     id: `p${lat}`,
     number: 1,
     at: { lat, lon },
-    lensId: 'sony-200-600',
+    lensId: 'zoom-200-600',
     focalLength: 400,
     shot: '',
     risk: '',
@@ -98,7 +109,7 @@ describe('a plan with both kinds in it', () => {
     id: 'x',
     number: 1,
     at: { lat: 38.3655, lon: -75.6058 },
-    lensId: 'sony-200-600',
+    lensId: 'zoom-200-600',
     focalLength: 400,
     shot: '',
     risk: '',
@@ -180,7 +191,7 @@ describe('the shapes each shot type is drawn with', () => {
     id: 'x',
     number: 1,
     at: { lat: 38.3655, lon: -75.6058 },
-    lensId: 'air-3s-wide',
+    lensId: 'mavic-3-pro-wide',
     focalLength: 24,
     shot: '',
     risk: '',
@@ -197,7 +208,7 @@ describe('the shapes each shot type is drawn with', () => {
   const plan = (over: Partial<CameraPosition>) => planPositions([make(over)], SUBJECT, sun)[0]
 
   it('gives a framed ground shot a cone and no footprint', () => {
-    const p = plan({ shotType: 'framed', platform: 'ground', lensId: 'sigma-28-75', focalLength: 50, altitudeFeet: 0 })
+    const p = plan({ shotType: 'framed', platform: 'ground', lensId: 'zoom-28-75', focalLength: 50, altitudeFeet: 0 })
     expect(p.cone.length).toBeGreaterThan(0)
     expect(p.footprint).toBeNull()
   })
@@ -272,7 +283,7 @@ describe('the shapes each shot type is drawn with', () => {
      * fallback is why this fixture passed for months while describing a
      * position that could not exist.
      */
-    const mast = { shotType: 'top-down', platform: 'ground', lensId: 'sony-10-18', focalLength: 10 } as const
+    const mast = { shotType: 'top-down', platform: 'ground', lensId: 'zoom-10-18', focalLength: 10 } as const
     const low = plan({ ...mast, altitudeFeet: 12 })
     const high = plan({ ...mast, altitudeFeet: 48 })
     if (low.footprint?.shotType !== 'top-down') throw new Error('expected top-down')

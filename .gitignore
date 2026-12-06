@@ -67,3 +67,7 @@ overlap-*.png
 # The owner's original drone photos for the compare scripts (docs/compare.md).
 # They carry GPS and the drone's serial: never committed, never published.
 compare-input/
+
+# The owner's own kit and shooting style (Batch SIMPLE-5, G1). Imported by hand
+# in Kit › Import kit; never committed, never in the bundle.
+docs/private/
