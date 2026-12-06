@@ -202,3 +202,13 @@ export const PICKER_TABS = false
  * start at the top like every page. On, the mid-screen block comes back.
  */
 export const PICKER_FIRST_MIDSCREEN = false
+
+/**
+ * SIMPLE-5 addendum 5, F4: Surf › Cams' big preview box (CamBig, and the
+ * pick-then-tap-again list, src/components/SurfCams.tsx). OFF: the list is
+ * the page, and one tap on a row opens the owner's own page (the same link
+ * out), the last one opened starred at the top. The box was empty for every
+ * cam (none may play in the app), so it cost a tap and showed nothing. On,
+ * the box and the picking list come back.
+ */
+export const SURF_CAM_PREVIEW = false

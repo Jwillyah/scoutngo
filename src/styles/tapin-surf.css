@@ -127,6 +127,33 @@
   font-size: var(--text-sm);
   color: var(--glass-ink-2);
 }
+/* SIMPLE-5 addendum 5, F4: a row is the link out, one tap (src/components/SurfCams.tsx CamRows). */
+.scams__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 16px;
+  color: var(--white);
+  text-decoration: none;
+}
+.scams__list li + li .scams__row {
+  border-top: 1px solid var(--d-edge);
+}
+.scams__name .scams__star {
+  font-size: inherit;
+  color: var(--white);
+}
+.scams__name .scams__live {
+  color: var(--white);
+}
+.scams__sky {
+  flex: none;
+}
+.scams__go {
+  flex: none;
+  color: var(--glass-ink-2);
+}
 .fishweek {
   list-style: none;
   margin: 0;

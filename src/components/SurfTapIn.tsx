@@ -21,7 +21,10 @@ import { useSurfCams } from '../lib/useSurfCams.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
 import { boardReadings, boardWords } from '../lib/buoyPageWords.ts'
-import { CamBig, CamList } from './SurfCams.tsx'
+import { CamBig, CamList, CamRows } from './SurfCams.tsx'
+import { SURF_CAM_PREVIEW } from '../config/flags.ts'
+import { camRows } from '../core/camRows.ts'
+import { heldHomeLine } from '../lib/homeLine.ts'
 import { WeekBars } from './SurfWeekBars.tsx'
 import { TapInPage, type TapInRow } from './TapInPage.tsx'
 import { TideCurve } from './TideCurve.tsx'
@@ -181,6 +184,8 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   ]
 
   const shown = cams.list === null ? null : bigCam(cams.list, cams.picked)
+  /* SIMPLE-5 addendum 5, F4: the rows, the remembered cam first with a ★ (src/core/camRows.ts). */
+  const camRowList = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
   const peak = read.week.reduce<(typeof read.week)[number] | null>((p, d) => (d.hour !== null && (p === null || p.hour === null || d.hour.centerFt > p.hour.centerFt) ? d : p), null)
   const heroFor = () => {
     if (tab === 'week')
@@ -193,7 +198,14 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
       return {
         eyebrow: cams.list === null ? 'CAMS' : `NEAR YOU · ${cams.list.length} ${cams.list.length === 1 ? 'CAM' : 'CAMS'}`,
         value: shown === null ? '—' : shown.cam.cam.name,
-        sub: cams.list === null ? 'Looking for cams near you…' : shown === null ? 'No surf cam within 30 mi' : camLine(shown.cam, miles),
+        sub:
+          cams.list === null
+            ? 'Looking for cams near you…'
+            : shown === null
+              ? 'No surf cam within 30 mi'
+              : SURF_CAM_PREVIEW || camRowList[0] === undefined
+                ? camLine(shown.cam, miles)
+                : `${camRowList[0].star ? 'Your cam' : 'Nearest'} · ${camRowList[0].distance} · ${camRowList[0].owner}`,
       }
     if (tab === 'buoys') {
       /* SIMPLE-5 F2: the heading reads the body's own board, so the two can never say different things. */
@@ -240,7 +252,20 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
       onMore={tab === 'now' ? onMore : undefined}
     >
       {(t: string) =>
-        t === 'cams' ? (
+        t === 'cams' && !SURF_CAM_PREVIEW ? (
+          cams.list === null || cams.list.length === 0 ? (
+            <section className="tipage__card tipage__chart" data-surf-cams>
+              <p className="tcurve__none">{cams.list === null ? 'Looking for cams near you…' : 'No surf cam within 30 mi.'}</p>
+            </section>
+          ) : (
+            <>
+              <p className="scams__note">Tap a cam to open its owner’s page. The last one you opened stays on top, ★.</p>
+              <section className="tipage__card tipage__rows" data-surf-cams>
+                <CamRows rows={camRowList} onOpen={cams.pick} />
+              </section>
+            </>
+          )
+        ) : t === 'cams' ? (
           <>
             <section className="tipage__card tipage__chart" data-surf-cams>
               {shown === null ? <p className="tcurve__none">{cams.list === null ? 'Looking for cams near you…' : 'No surf cam within 30 mi.'}</p> : <CamBig cam={shown.cam} yours={shown.yours} />}

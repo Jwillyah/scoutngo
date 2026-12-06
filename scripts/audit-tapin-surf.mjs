@@ -8,7 +8,7 @@
  * bars and the thin tide curve under them, rows Best · Tide · Swell · Water
  * then More details, the foot, nothing covered, every button 44 px, the last
  * row reachable. At 390 x 844 also: each tab opens its content (Week's seven
- * days, Cams' big cam and list, Buoys' body), picking a cam is remembered on
+ * days, Cams' rows, each one tap to its link, Buoys' body), the tapped cam is remembered on
  * the phone and by nothing else, "More details ›" opens the old page and Back
  * returns.
  *
@@ -119,6 +119,23 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
     if (!s.strip) fail(`${key}: no thin tide curve under the bars`)
     if (JSON.stringify(s.labels) !== JSON.stringify(['Best', 'Tide', 'Swell', 'Water', 'More details'])) fail(`${key}: the Surf rows read ${JSON.stringify(s.labels)}`)
     await reach(key, 'Surf', 'tipage--surf')
+    if (key !== '390x844') {
+      /* SIMPLE-5 addendum 5, F4: the Cams rows at the other sizes too (no preview box, each row a 44 px link, nothing sideways), photographed. */
+      await tap('.tipage--surf button[role="tab"]:has-text("Cams")')
+      let n = null
+      for (let i = 0; i < 20; i += 1) {
+        await wait(400)
+        n = await ev(`(() => { const rows = [...document.querySelectorAll('.tipage--surf [data-surf-cams] a[data-cam-row]')]; return { rows: rows.length, short: rows.map((a) => Math.round(a.getBoundingClientRect().height)).filter((h) => h < 44), box: document.querySelectorAll('.tipage--surf [data-cam-big], .tipage--surf .scams__item').length, sideways: document.documentElement.scrollWidth > innerWidth + 1 } })()`)
+        if (n.rows > 0) break
+      }
+      if (n.rows === 0) fail(`${key} Cams tab: no cam rows`)
+      if (n.box !== 0) fail(`${key} Cams tab: a preview box or pick button is on the page`)
+      for (const h of n.short) fail(`${key} Cams tab: a cam row ${h} px tall, under 44`)
+      if (n.sideways) fail(`${key} Cams tab: the page scrolls sideways`)
+      await shot('surf-cams')
+      await tap('.tipage--surf button[role="tab"]:has-text("Now")')
+      await wait(500)
+    }
     if (key === '390x844') {
       /* Week */
       await tap('.tipage--surf button[role="tab"]:has-text("Week")')
@@ -130,27 +147,38 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
       await shot('surf-week')
       /* Cams */
       await tap('.tipage--surf button[role="tab"]:has-text("Cams")')
+      /*
+       * SIMPLE-5 addendum 5, F4: the list is the page. Each row is the link out (one tap), there is no preview box,
+       * no frame and no image; the tap that opens a cam is the one that remembers it (★ at the top after).
+       */
       let c = null
       for (let i = 0; i < 20; i += 1) {
         await wait(400)
-        c = await ev(`({ big: document.querySelector('.tipage--surf [data-cam-big]')?.getAttribute('data-cam-big') ?? null, items: document.querySelectorAll('.tipage--surf .scams__item').length, text: document.querySelector('.tipage--surf [data-cam-list]')?.textContent ?? '', eyebrow: document.querySelector('.tipage--surf .tipage__eyebrow')?.textContent, frames: document.querySelectorAll('.tipage--surf iframe').length, links: [...document.querySelectorAll('.tipage--surf a.scams__big')].map((a) => a.href) })`)
-        if (c.items > 0) break
+        c = await ev(`({ rows: [...document.querySelectorAll('.tipage--surf [data-surf-cams] a[data-cam-row]')].map((a) => ({ id: a.getAttribute('data-cam-row'), href: a.href, target: a.target, h: Math.round(a.getBoundingClientRect().height), facing: !!a.querySelector('[data-cam-facing]'), sky: !!a.querySelector('[data-cam-horizon]') })), box: document.querySelectorAll('.tipage--surf [data-cam-big], .tipage--surf .scams__big, .tipage--surf .scams__item').length, eyebrow: document.querySelector('.tipage--surf .tipage__eyebrow')?.textContent, media: [...document.querySelectorAll('.tipage--surf iframe, .tipage--surf img, .tipage--surf video')].map((n) => n.src) })`)
+        if (c.rows.length > 0) break
       }
-      console.log(`  cams: ${JSON.stringify({ big: c.big, items: c.items, eyebrow: c.eyebrow })}`)
-      if (c.items < 2) fail(`Cams tab: ${c.items} cams listed near the spot; two are needed to check picking`)
+      console.log(`  cams: ${JSON.stringify({ rows: c.rows.map((r) => r.id), box: c.box, eyebrow: c.eyebrow, facing: c.rows.filter((r) => r.facing).length, sky: c.rows.filter((r) => r.sky).length })}`)
+      if (c.rows.length < 2) fail(`Cams tab: ${c.rows.length} cam rows near the spot; two are needed to check the tap`)
       else {
-        if (c.big === null) fail('Cams tab: no big cam')
+        if (c.box !== 0) fail(`Cams tab: ${c.box} preview box or pick button on the page; the list is the page (SURF_CAM_PREVIEW off)`)
+        if (c.media.length !== 0) fail(`Cams tab: a frame, image or video is on the page: ${JSON.stringify(c.media)}`)
         if (!/NEAR YOU · \d+ CAMS?/.test(c.eyebrow ?? '')) fail(`Cams tab: the eyebrow reads ${JSON.stringify(c.eyebrow)}`)
-        if (!/(plays here|link out ↗)/.test(c.text)) fail(`Cams tab: the list says neither "plays here" nor "link out ↗": ${c.text.slice(0, 80)}`)
-        const srcs = await ev(`[...document.querySelectorAll('.tipage--surf iframe, .tipage--surf img')].map((n) => n.src)`)
-        if (srcs.some((u) => /surfline|surfchex/i.test(u))) fail('Cams tab: a Surfline or Surfchex embed or image is on the page')
-        /* Pick the second cam: the big one follows, and only the id is kept on the phone. */
-        await page.locator('.tipage--surf .scams__item').nth(1).tap()
+        for (const r of c.rows) {
+          if (!r.href.startsWith('https://') || r.target !== '_blank') fail(`Cams tab: row ${r.id} is not an https link in a new tab: ${r.href} ${r.target}`)
+          if (r.h < 44) fail(`Cams tab: row ${r.id} is ${r.h} px tall, under 44`)
+          if (r.sky && !r.facing) fail(`Cams tab: row ${r.id} draws a horizon with no facing said`)
+        }
+        /* One tap on the second row: the link it opens is that row's (the new tab is stopped here, the click still reaches the app), and that cam is kept and starred first. */
+        await ev(`(() => { window.__camOpened = []; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[data-cam-row]'); if (a) { e.preventDefault(); window.__camOpened.push({ id: a.getAttribute('data-cam-row'), href: a.href }) } }, true); return true })()`)
+        const want = c.rows[1]
+        await page.locator('.tipage--surf a[data-cam-row]').nth(1).tap()
         await wait(600)
-        const after = await ev(`({ big: document.querySelector('.tipage--surf [data-cam-big]')?.getAttribute('data-cam-big') ?? null, kept: localStorage.getItem('scoutngo.surfCam.v1'), pressed: document.querySelectorAll('.tipage--surf .scams__item[aria-pressed="true"]').length })`)
-        if (after.big === null || after.big === c.big || after.kept !== after.big) fail(`Cams tab: picking the second cam did not show and keep it: ${JSON.stringify({ was: c.big, ...after })}`)
-        if (after.pressed !== 1) fail(`Cams tab: ${after.pressed} cams marked as the shown one`)
-        for (const link of c.links) if (!link.startsWith('https://')) fail(`Cams tab: a link out is not https: ${link}`)
+        const after = await ev(`({ opened: window.__camOpened, kept: localStorage.getItem('scoutngo.surfCam.v1'), first: document.querySelector('.tipage--surf a[data-cam-row]')?.getAttribute('data-cam-row') ?? null, star: !!document.querySelector('.tipage--surf a[data-cam-row] .scams__star'), box: document.querySelectorAll('.tipage--surf [data-cam-big]').length })`)
+        console.log(`  cams tap: ${JSON.stringify({ want: want.id, ...after })}`)
+        if (after.opened.length !== 1 || after.opened[0].id !== want.id || after.opened[0].href !== want.href) fail(`Cams tab: one tap on ${want.id} did not open its link once: ${JSON.stringify(after.opened)}`)
+        if (after.kept !== want.id) fail(`Cams tab: the tapped cam ${want.id} was not kept on the phone (kept ${after.kept})`)
+        if (after.first !== want.id || !after.star) fail(`Cams tab: the tapped cam is not first with a ★: ${JSON.stringify(after)}`)
+        if (after.box !== 0) fail('Cams tab: a preview box appeared after the tap')
       }
       await shot('surf-cams')
       /* Buoys */
