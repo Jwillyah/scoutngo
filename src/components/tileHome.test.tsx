@@ -35,3 +35,22 @@ describe('the tile home', () => {
     expect(h).not.toMatch(/>0 kt|>0°</)
   })
 })
+
+/* Batch SIMPLE-6, H6: no drone in Kit, the Drone tile says where a limit comes from, as a door of its own (onOpen('kit'), App opens G2's Kit drawer). */
+describe('the Drone tile with no drone in Kit', () => {
+  const at = (drone: { name: string; maxWindMps: number | null } | null) =>
+    renderToStaticMarkup(
+      <TileHome venue={{ lat: 36.92, lon: -76.1 }} placeName="Chic's Beach" timeZone="America/New_York" units={{ wind: 'kt', distance: 'ft', clock: 12, temperature: 'F' }} drone={drone} now={new Date('2026-11-19T19:30:00Z')} persona="drone" onClose={() => {}} onOpenMap={() => {}} onMenu={() => {}} onSwitchSpot={() => {}} onPersona={() => {}} onOpen={() => {}} />,
+    )
+  const droneTile = (h: string) => {
+    const i = h.indexOf('data-tile="drone"')
+    return h.slice(i, h.indexOf('data-tile=', i + 1))
+  }
+  it('says "Add your drone for a limit ›" in a button of its own, inside the Drone tile', () => {
+    const t = droneTile(at(null))
+    expect(t).toMatch(/<button type="button" class="htile__add" data-add="kit">Add your drone for a limit ›<\/button>/)
+  })
+  it('with a drone in Kit, no such words anywhere on the home', () => {
+    expect(at({ name: 'Mini 4 Pro', maxWindMps: 10.7 })).not.toContain('Add your drone')
+  })
+})

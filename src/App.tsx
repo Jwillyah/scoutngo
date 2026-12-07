@@ -1927,6 +1927,10 @@ function App() {
         setDroneTab('preflight')
         setDroneOpen(true)
         return
+      case 'kit':
+        /* Batch SIMPLE-6, H6: the Drone tile's "Add your drone for a limit ›" is Kit, the one drawer (G2), over the home. */
+        onMenuPick('kit')
+        return
       case 'surf':
       case 'tide':
         setBriefOpen(false)

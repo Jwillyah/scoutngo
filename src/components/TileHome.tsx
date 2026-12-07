@@ -85,8 +85,8 @@ import { useWaterLevel } from '../lib/waterLevel.ts'
  * height is left (src/styles/home-tiles.css), and the home-fit audit holds
  * it at 390 × 844, 390 × 664 and 412 × 915, tab and standalone.
  */
-/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). */
-export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | TileKind
+/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). 'kit': Kit's drawer (SIMPLE-6, H6). */
+export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | 'kit' | TileKind
 
 interface TileHomeProps {
   venue: { lat: number; lon: number }
@@ -697,12 +697,15 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       }
     }
     if (k === 'water') return { label: 'Water', water: { at: venue, unit: units.temperature }, value: null, line: null, pic: null }
+    /* Batch SIMPLE-6, H6: no drone in Kit, no limit; the space says where one comes from, and the tap is Kit (G2's drawer). */
+    const add = drone === null ? { words: DRONE_ADD_WORDS, onOpen: () => onOpen('kit') } : undefined
     const p = shown.drone
-    if (p === null) return { label: 'Drone', value: null, line: null, pic: null, skeleton: true }
+    if (p === null) return { label: 'Drone', value: null, line: null, pic: null, skeleton: true, add }
     const bars = p.data.bars
     const lim = p.data.limit
     return {
       label: 'Drone',
+      add,
       value: p.data.value,
       line: p.data.line,
       pic: bars.length === 0 ? null : <BarsPic values={bars} floor={15} tone="drone" limit={lim} limitText={lim === null ? null : `limit ${Math.round(lim)}`} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
@@ -813,6 +816,8 @@ interface TileBody {
   water?: { at: { lat: number; lon: number }; unit: 'F' | 'C' }
   /** Batch SIMPLE-5, Section 0.8: "Didn't load" when the part has no value and its sources gave up (src/lib/freshness.ts tileSays); nothing else. */
   says?: TileSays
+  /** Batch SIMPLE-6, H6: a small door of its own under the line ("Add your drone for a limit ›"), never the tile's own tap. */
+  add?: { words: string; onOpen: () => void }
 }
 
 function Chev() {
@@ -838,7 +843,7 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
   /* H12: the sky's dots are read out as "3 of 5". */
   const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
   return (
@@ -859,6 +864,7 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
           <span className="htile__line">
             <Skel wide />
           </span>
+          {add === undefined ? null : <AddDoor add={add} />}
           <span className="htile__pic" />
         </>
       ) : (
@@ -869,10 +875,22 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
               {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
             </span>
           )}
+          {add === undefined ? null : <AddDoor add={add} />}
           <span className="htile__pic">{pic}</span>
         </>
       )}
     </div>
+  )
+}
+
+/** Batch SIMPLE-6, H6: the Drone tile's words with no drone in Kit. */
+const DRONE_ADD_WORDS = 'Add your drone for a limit ›'
+function AddDoor({ add }: { add: NonNullable<TileBody['add']> }) {
+  const go = add.onOpen
+  return (
+    <button type="button" className="htile__add" data-add="kit" onClick={(e) => (e.stopPropagation(), go())}>
+      {add.words}
+    </button>
   )
 }
 
