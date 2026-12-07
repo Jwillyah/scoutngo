@@ -312,6 +312,22 @@ export function windSideWords(fromDeg: number | null, facing: number | null): st
 }
 
 /*
+ * THE WIND WORD A LITTLE INLAND (SIMPLE-5 addendum 4, E1; 25 mi decided by
+ * Jwilly 7 Dec). Near Norfolk the spot is more than 1.5 km from a beach, so
+ * it has no facing and the Wind tile said no side at all. With no beach at
+ * the spot, the word is the beach's the Surf tile reads (its facing), named:
+ * "onshore at Virginia Beach", while that beach is within WIND_BEACH_MI;
+ * further, no word. A spot on a beach keeps its own word, unnamed.
+ */
+export const WIND_BEACH_MI = 25
+export function windSideAt(fromDeg: number | null, spotFacing: number | null, beach: { km: number; facing: number | null; name: string } | null): string | null {
+  if (spotFacing !== null) return windSideWords(fromDeg, spotFacing)
+  if (beach === null || beach.facing === null || beach.km / 1.609344 > WIND_BEACH_MI) return null
+  const w = windSideWords(fromDeg, beach.facing)
+  return w === null ? null : `${w} at ${beach.name}`
+}
+
+/*
  * THE WIND TILE'S ONE LINE (SIMPLE-6, follow-up to H3). "gusts 10 kt ·
  * cross-onshore" wrapped in a half-width tile at 390 px and left the arrows
  * 3 px. The side word is what was asked for, so it leads and is never cut;

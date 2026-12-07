@@ -2,7 +2,7 @@ import '../styles/home-tiles.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
-import { skyStripLit, windSideWords, windTileLine } from '../core/homeDay.ts'
+import { skyStripLit, windSideAt, windTileLine } from '../core/homeDay.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
@@ -19,6 +19,7 @@ import { EVENT_LINGER_MS } from '../core/skyCall.ts'
 import { cloudRange, freshSky, skyCondition } from '../core/skyWord.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { compassPoint } from '../core/field.ts'
+import { distanceMeters } from '../core/geo.ts'
 import { wetsuitWords } from '../core/waterTemp.ts'
 import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
@@ -304,7 +305,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
-  const side = windSideWords(wind?.fromDeg ?? null, brief.facing)
+  /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word, named, within 25 mi (src/core/homeDay.ts windSideAt). */
+  const beachKm = surf.away !== null && surf.spot !== null ? distanceMeters(venue, surf.spot) / 1000 : null
+  const side = windSideAt(wind?.fromDeg ?? null, brief.facing, beachKm === null || surf.away === null ? null : { km: beachKm, facing: surf.sea.facing ?? null, name: shortBeach(surf.away.name) })
   /* SIMPLE-5 addendum 6, G4: these same words, held for the spot picker's live line under this spot (src/core/spotLiveLine.ts); settled only, nothing asked. */
   const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm === null ? (surfCall?.words ?? null) : null
   const lineQuality = lineSurf === null ? null : (surfCall?.quality ?? null)
