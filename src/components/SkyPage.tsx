@@ -13,14 +13,13 @@ import { leadLayer } from '../core/fireOutlook.ts'
 import { colorWords, groundOf } from '../core/homeDay.ts'
 import type { CloudGroup } from '../core/metar.ts'
 import { moonNightTab, tonightMoon } from '../core/moonNights.ts'
-import { colorHeadline, lightMarks, lightTimeline, plainReason, rareRows, RARE_WAIT_MS, type RareRow } from '../core/skyPage.ts'
+import { colorHeadline, lightMarks, lightTimeline, rareRows, RARE_WAIT_MS, type RareRow } from '../core/skyPage.ts'
 import { skyPicture } from '../core/skyPicture.ts'
-import { skyScene, type SceneLayerIn } from '../core/skyScene.ts'
-import { cloudLayerOfFt, distanceWords } from '../core/cloudLayerName.ts'
+import { deckOf, eventFace, nowSky } from '../core/skyFace.ts'
+import { distanceWords } from '../core/cloudLayerName.ts'
 import { DECK_HEIGHT_M } from '../core/skyFire.ts'
 import { eventDayWord, SKY_TAB_LABEL, skyDayTimes, skyOpenTab, type SkyTabId } from '../core/skyTabs.ts'
 import type { Special } from '../core/specialLight.ts'
-import { skyCell } from '../core/statStrip.ts'
 import { dayRangeWords } from '../core/sunMoonNight.ts'
 import { formatClock } from '../core/timezone.ts'
 import { SKY_PICTURE_FLAT, SKY_SUN_MOON_NIGHT_PAGE } from '../config/flags.ts'
@@ -29,7 +28,7 @@ import { fetchGlassWeek, fetchSpecialWeek, specialsFrom } from '../lib/specialLi
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { CAM_MAX_KM } from '../core/skyCams.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
-import { useBriefing } from '../lib/useBriefing.ts'
+import { satFor, useBriefing } from '../lib/useBriefing.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { stationWord } from '../core/skyWord.ts'
 import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
@@ -92,13 +91,6 @@ interface SkyPageProps {
 type Kind = 'sunset' | 'sunrise'
 
 const AMOUNT_WORD: Record<CloudGroup['amount'], string> = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Sky hidden' }
-const AMOUNT_RANK: Record<CloudGroup['amount'], number> = { FEW: 1, SCT: 2, BKN: 3, OVC: 4, VV: 4 }
-/** The deck a report speaks for, under 20,000 ft: its lowest broken or overcast (the ceiling), else its most covering, the lower of two alike. */
-const deckOf = (groups: readonly CloudGroup[]): CloudGroup | null => {
-  const under = groups.filter((g) => g.baseFt < 20_000)
-  const ceiling = under.filter((g) => AMOUNT_RANK[g.amount] >= 3).sort((a, b) => a.baseFt - b.baseFt)[0]
-  return ceiling ?? [...under].sort((a, b) => AMOUNT_RANK[b.amount] - AMOUNT_RANK[a.amount] || a.baseFt - b.baseFt)[0] ?? null
-}
 const ft = (n: number) => `${(Math.round(n / 100) * 100).toLocaleString('en-US')} ft`
 const KT_PER_MPS = 1 / 0.514444
 const RARE_NOW = { rays: 'Light rays', iridescence: 'Iridescence', halo: 'A halo' } as const
@@ -123,7 +115,6 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
   const aloft = wxWhen('wind_speed_500hPa', realNow)
   const aloftFrom = wxWhen('wind_direction_500hPa', realNow)
   const motion = aloft === null || aloftFrom === null ? null : { fromDeg: aloftFrom, mps: aloft }
-  const deckOverhead = fresh !== null && fresh.sky.groups.some((g) => (g.amount === 'BKN' || g.amount === 'OVC') && g.baseFt < 20_000)
 
   /* ONE CALL PER EVENT (Batch SIMPLE-3, Section 0.2): the one sky call object, the station's doubt already on it, the home's too (src/lib/useSkyCalls.ts). */
   const callFor = (kind: Kind) => {
@@ -251,24 +242,33 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
   /* ------------------------------------------------------------- Now */
   function nowView() {
     const model = brief.wx === null ? null : { low: wxAt('cloud_cover_low'), mid: wxAt('cloud_cover_mid'), high: wxAt('cloud_cover_high') }
-    const read = skyNow(fresh?.sky ?? null, model, sunNow.altitude, compassPoint(sunNow.azimuth))
+    /*
+     * Batch SIMPLE-6, H13.3 (6 Dec 4:57 PM: "Overcast" over "Scattered 7,500 ft · KNTU 62 min"): a report over
+     * 45 min old does not say the sky now (src/core/skyFace.ts nowSky); the satellite's frame over you does, else
+     * the forecast. The Clouds row keeps the report, its age said.
+     */
+    const satNow = one.now === null ? null : (satFor(venue.lat, venue.lon, one.now.event.getTime())?.read ?? null)
+    const sky = nowSky(fresh, satNow === null || one.now === null ? null : { read: satNow, event: one.now.event }, model, realNow)
+    const nowSt = sky.station
+    const nowDeckOverhead = nowSt !== null && nowSt.sky.groups.some((g) => (g.amount === 'BKN' || g.amount === 'OVC') && g.baseFt < 20_000)
+    const read = skyNow(nowSt?.sky ?? null, model, sunNow.altitude, compassPoint(sunNow.azimuth))
     const named = nowHeadline(read.worth)
-    const colourNow = colourNowWords(one.now, realNow, deckOverhead)
+    const colourNow = colourNowWords(one.now, realNow, nowDeckOverhead)
     /* Batch SIMPLE-4, Section 4.3: the afterglow on show is named, never "Nothing special now" (src/core/skyNowWords.ts). The call is the event's only within the hour round it. */
     const nearCall = one.now !== null && Math.abs(one.now.event.getTime() - realNow.getTime()) <= 3_600_000 ? one.now : null
-    const glow = afterglowNow({ sunAltDeg: sunNow.altitude, stationDeck: fresh === null ? null : deckOverhead, model: model === null ? null : { mid: model.mid, high: model.high }, call: nearCall?.call ?? null, afterglowFires: nearCall?.verdict?.afterglow?.sky.fires ?? null, layerFires: nearCall?.verdict == null ? null : nearCall.verdict.sky.layers.some((l) => l.fires) })
-    const word = fresh !== null ? stationWord(fresh.sky) : skyCell(model)
+    const glow = afterglowNow({ sunAltDeg: sunNow.altitude, stationDeck: nowSt === null ? null : nowDeckOverhead, model: model === null ? null : { mid: model.mid, high: model.high }, call: nearCall?.call ?? null, afterglowFires: nearCall?.verdict?.afterglow?.sky.fires ?? null, layerFires: nearCall?.verdict == null ? null : nearCall.verdict.sky.layers.some((l) => l.fires) })
+    const word = sky.word
     const deck = fresh === null ? null : deckOf(fresh.sky.groups)
+    const nowDeck = nowSt === null ? null : deck
     const moving = motion === null ? null : compassPoint(motion.fromDeg + 180)
-    const ageMin = fresh === null ? null : Math.max(0, Math.round((realNow.getTime() - fresh.at.getTime()) / 60_000))
     const next = calls[soonest]
     const nowRare = read.worth.find((w) => w.kind !== 'texture') ?? null
     const firstWeek = rows === 'loading' || rows === null ? null : (rows[0] ?? null)
     const out: TapInRow[] = [
       fresh === null
         ? /* Batch SIMPLE-3, Section 0.5: "no station report" only once the station has answered; while it is asked, that is what it says. */
-          { label: 'Clouds', value: word ?? '—', detail: !stationAsked ? 'forecast · asking the station' : word === null ? 'no station report, no forecast for this hour' : 'forecast · no station report in 75 min' }
-        : { label: 'Clouds', value: deck === null ? (fresh.sky.clear ? 'None under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[deck.amount]} ${ft(deck.baseFt)}`, detail: `${fresh.sky.station} · ${ageMin} min` },
+          { label: 'Clouds', value: word ?? '—', detail: !stationAsked ? `${sky.from === 'satellite' ? 'satellite' : 'forecast'} · asking the station` : word === null ? 'no station report, no forecast for this hour' : `${sky.from === 'satellite' ? 'satellite' : 'forecast'} · no station report in 75 min` }
+        : { label: 'Clouds', value: deck === null ? (fresh.sky.clear ? 'None under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[deck.amount]} ${ft(deck.baseFt)}`, detail: sky.stationDetail ?? fresh.sky.station },
       motion === null || moving === null
         ? { label: 'Moving', value: '—', detail: 'the forecast did not say' }
         : { label: 'Moving', value: `${moving} ${Math.round(motion.mps * KT_PER_MPS)} kt`, detail: clearsWords(next.clearsAt, next.event, realNow, clock) ?? 'wind aloft' },
@@ -284,9 +284,9 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     ]
     return {
       hero: {
-        eyebrow: 'Looking like · now',
+        eyebrow: sky.from === 'satellite' ? 'Looking like · now · satellite' : sky.from === 'forecast' ? 'Looking like · now · forecast' : 'Looking like · now',
         value: word ?? '—',
-        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || deck === null ? '' : ` · deck moving ${moving}`}`,
+        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || nowDeck === null ? '' : ` · deck moving ${moving}`}`,
         subData: { 'data-now-head': '' },
       },
       /* Batch SIMPLE-5, C2: the conditions first, then the cams in a row; no cam is the hero. */
@@ -340,7 +340,6 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const az = sun === null ? null : sun.azimuth
     /* Batch SIMPLE-5, A2: where to look is the sun at the event, always. */
     const look = az
-    const pink = az !== null && verdict?.afterglow != null && (verdict.afterglow.sky.fires || verdict.afterglow.sky.belt) ? compassPoint(az + 180) : null
     const word = kind === 'sunset' ? 'Sunset' : 'Sunrise'
     const peak = read?.peak ?? null
     /* The deck the call speaks for: the station's when its report is fresh and the event within 3 hours, else the models' lead layer when it is cloud to light. */
@@ -348,22 +347,11 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const deck = near !== null && near.amount !== 'FEW' ? { baseFt: near.baseFt, lit: lead?.fires === true, by: fresh?.sky.station ?? null } : lead !== null && lead.canvas ? { baseFt: lead.heightM * 3.28084, lit: lead.fires, by: null } : null
     const gap = read?.confirmed === true ? 'open' : (lead?.gap ?? null)
     /*
-     * THE SCENE'S LAYERS (Batch SIMPLE-3, Section 3.2): every layer of the
-     * call's mean sky at its height, lit where the call fires it; a fresh
-     * station deck takes the place of the models' layer its height is in.
+     * ONE STATE (Batch SIMPLE-6, H13; src/core/skyFace.ts): the picture, its sentence, the why line and the
+     * opposite sky's line all come from the one call. A layer is lit only under a call that stands.
      */
-    const stationDeck = near !== null && near.amount !== 'FEW' ? near : null
-    const stationLayer = stationDeck === null ? null : cloudLayerOfFt(stationDeck.baseFt)
-    const sceneLayers: SceneLayerIn[] = [
-      ...(verdict?.sky.layers ?? [])
-        .filter((l) => l.layer !== stationLayer)
-        .map((l) => ({ layer: l.layer, baseFt: l.heightM * 3.28084, cover: l.cover, lit: l.fires, measured: l.heightM !== DECK_HEIGHT_M[l.layer], by: null })),
-      ...(stationDeck === null || stationLayer === null
-        ? []
-        : [{ layer: stationLayer, baseFt: stationDeck.baseFt, cover: null, lit: verdict?.sky.layers.find((l) => l.layer === stationLayer)?.fires === true, measured: true, by: fresh?.sky.station ?? null }]),
-    ]
-    const fogAtEvent = fog === null ? null : { level: fog.hour.level, kind: fog.hour.kind }
-    const scene = skyScene({ kind, sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, call: read?.call ?? null, layers: sceneLayers, gap, fog: fogAtEvent, facingDeg: brief.facing ?? null, miles })
+    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d) })
+    const scene = face.scene
     const pic = SKY_PICTURE_FLAT ? skyPicture({ sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, deck, gap }) : null
     const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude)
     const segs = event === null ? [] : lightTimeline(kind, event, marks, read?.colorFrom ?? null, read?.colorTo ?? null)
@@ -398,16 +386,14 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const sub =
       event === null
         ? 'No sunrise or sunset ahead in the forecast'
-        : [peak !== null ? `Peak ${clock(peak)}` : `${word} ${clock(event)}`, look === null ? null : `look ${compassPoint(look)}`, pink === null ? null : `pink ${pink} behind you`, fogWords].filter((x) => x !== null).join(' · ')
+        : [peak !== null ? `Peak ${clock(peak)}` : `${word} ${clock(event)}`, look === null ? null : `look ${compassPoint(look)}`, fogWords].filter((x) => x !== null).join(' · ')
     /*
      * Batch SIMPLE-5, C2: answer first. The word, the time and where to look (the hero), the colour, golden and blue
      * rows, then ONE plain why line: the fog's drop, else the gap the call was refused on, else the station's doubt,
      * else the picture's own sentence. Then the picture.
      */
-    const gapWhy = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
-    const whyText = fog?.line ?? gapWhy ?? doubt?.line ?? scene?.sentence ?? plainReason(read?.why ?? null) ?? (brief.status === 'loading' ? 'Reading the forecast…' : 'The forecast did not say.')
-    const whyLine = /[.…]$/.test(whyText) ? whyText : `${whyText}.`
-    const whyFrom = fog?.line != null ? 'fog' : gapWhy !== null ? 'gap' : doubt !== null ? 'doubt' : 'scene'
+    const whyLine = face.why
+    const whyFrom = face.whyFrom
     const label = scene === null ? 'No sun position for this event' : `The sky toward the ${kind}: ${scene.layers.map((l) => `${l.label}${l.lit ? ', lit' : ''}`).join('; ') || 'no cloud to light'}${scene.fog === null ? '' : '; fog on the horizon'}, the sun ${scene.sun.label}`
     return {
       hero: {
@@ -421,6 +407,12 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
           <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
             {whyLine}
           </p>
+          {/* Batch SIMPLE-6, H13.2: the opposite sky, a line of its own, only when its own rule holds and the call stands. */}
+          {face.behind === null ? null : (
+            <p className="spage__why spage__behind" data-opposite-sky>
+              <span className="spage__behindlabel">Behind you</span> {face.behind}
+            </p>
+          )}
         </div>
       ),
       rowsFirst: true,

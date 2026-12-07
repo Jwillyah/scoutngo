@@ -317,6 +317,13 @@
   flex: none;
   padding: 0 8px;
 }
+/* Batch SIMPLE-6, H13.2: the opposite sky, its own labelled line under the why. */
+.spage__behind {
+  margin-top: 6px;
+}
+.spage__behindlabel {
+  font-weight: 600;
+}
 
 /* Now: the cams. Every one a link out (embed false), so a card with words, no picture. */
 .snow {

@@ -39,7 +39,8 @@ describe('the Sky page and the Sky tile', () => {
     expect(page).not.toMatch(/snow__big/)
     expect(page).toMatch(/\[\.\.\.\(big === null \? \[\] : \[big\]\), \.\.\.cams\.strip\]/)
   })
-  it('the pink is said as behind you, never as a second look', () => {
-    expect(page).toMatch(/`pink \$\{pink\} behind you`/)
+  it('the pink is said as behind you, never as a second look, and never in the headline\'s subline (Batch SIMPLE-6, H13.2: a line of its own)', () => {
+    expect(page).not.toMatch(/`pink \$\{pink\} behind you`/)
+    expect(page).toMatch(/<span className="spage__behindlabel">Behind you<\/span> \{face\.behind\}/)
   })
 })

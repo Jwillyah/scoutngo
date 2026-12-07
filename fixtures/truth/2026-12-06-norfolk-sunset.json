@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-06",
+  "event": "sunset",
+  "place": {
+    "where": "near Norfolk, VA",
+    "note": "No exact coordinate kept. Tests use Norfolk (36.85, -76.29), the batch's point. The phone said sunset 4:47 PM; suncalc's sunset at this point is 4:48 PM."
+  },
+  "truth": {
+    "sky": "4:23 PM: a dark mid deck overhead from the W, a bright yellow clear slot on the WSW horizon under it. 4:50-5:00 PM: the gap mostly closed.",
+    "color": "a weak yellow glow and one small orange streak overhead (~4:55 PM, iridescent), then grey blue hour",
+    "grade": "about 2 of 5 (\"a little\")",
+    "photos": "Jwilly's 4257-4260 set and the 4:55 PM streak"
+  },
+  "appSaid": {
+    "allAfternoon": { "call": "Possible" },
+    "at1657": {
+      "sunsetTab": {
+        "headline": "Color unlikely",
+        "why": "The mid deck and the high cloud are lit from under through a gap toward the sun.",
+        "sub": "Sunset 4:47 PM · look WSW · pink ENE behind you"
+      },
+      "nowTab": {
+        "hero": "Overcast",
+        "clouds": "Scattered 7,500 ft · KNTU 62 min",
+        "rareLight": "None now"
+      }
+    }
+  },
+  "inputs": {
+    "recorded": false,
+    "note": "Nothing the app read was recorded that evening. The KNTU reports are the station's own, fetched from aviationweather.gov at 5:45 PM the same day; the clouds map's layers are what the 4:23 PM screen showed (docs/batches/batch-simple6.md, truth log). The models' verdict and the satellite read are built from that: the models' mean sky lighting the mid deck and the high cloud with the gap toward the sun open (the why line the page drew from them), and at 4:57 the satellite's line toward the sun deep cloud (the mid deck that closed the gap), which is one way the call reads Skip under a lit mean sky; the other is a verdict of 'unlikely' because too few models agree. Both are tested.",
+    "cloudsMapAt1623": { "low": 5, "mid": 91, "high": 100 },
+    "kntu": [
+      { "at": "2026-12-06T19:56:00Z", "metar": "KNTU 061956Z 11007KT 10SM FEW025 FEW080 OVC250 19/15 A3003" },
+      { "at": "2026-12-06T20:56:00Z", "metar": "KNTU 062056Z 13009KT 10SM SCT075 BKN200 OVC250 18/15 A3003" },
+      { "at": "2026-12-06T21:56:00Z", "metar": "KNTU 062156Z 14009KT 10SM SCT038 BKN048 BKN200 OVC250 18/15 A3001" }
+    ],
+    "airC": 18,
+    "satellite": {
+      "frameAt": "2026-12-06T21:45:00Z",
+      "overColdC": -25,
+      "farColdC": -38,
+      "note": "built: cold (mid and high) cloud over you and deep cloud (colder than -30 C) the whole way to the sun, 100-400 km"
+    }
+  }
+}

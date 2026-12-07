@@ -66,6 +66,8 @@ export interface SkySceneIn {
   sunAzDeg: number | null
   sunAltDeg: number | null
   call: Call | null
+  /** The call's own reason, plain (src/core/skyPage.ts plainReason): the sentence when the call refused a sky the models light. */
+  why?: string | null
   layers: readonly SceneLayerIn[]
   gap: 'open' | 'partial' | 'closed' | null
   /** The fog at the event; null when it could not be said. */
@@ -190,6 +192,17 @@ export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog
   return `${sentence.replace(/^./, (c) => c.toUpperCase())}${parts.length === 1 && sentence.includes(' · ') ? '' : '.'}`
 }
 
+/*
+ * THE CALL LIGHTS THE PICTURE (Batch SIMPLE-6, H13.1; 6 Dec 4:57 PM): the
+ * headline said "Color unlikely" and the line under it "The mid deck and the
+ * high cloud are lit from under through a gap toward the sun.": the call had
+ * gone to Skip (the satellite, the stations, too few models) while the
+ * layers came lit from the models' mean sky. A layer is drawn lit, and the
+ * gap drawn, only under a call that stands (Possible or Likely). Under a Skip
+ * that refused a lit sky the sentence is the call's own reason.
+ */
+const callLights = (call: Call | null): boolean => call === 'Go' || call === 'Maybe'
+
 export function skyScene(s: SkySceneIn): SkySceneOut | null {
   const base = skyPicture({ sunAzDeg: s.sunAzDeg, sunAltDeg: s.sunAltDeg, deck: null, gap: null })
   if (base === null) return null
@@ -197,9 +210,11 @@ export function skyScene(s: SkySceneIn): SkySceneOut | null {
   const drawn = s.layers
     .filter((l) => Number.isFinite(l.baseFt) && l.baseFt > 0 && (l.measured || l.cover === null || l.cover >= SCENE_MIN_COVER))
     .sort((a, b) => b.baseFt - a.baseFt)
-  const layers: SceneLayer[] = drawn.map((l, i) => ({ layer: l.layer, y: deckY(l.baseFt), lit: l.lit, label: sceneLayerLabel(l, s.miles), name: cloudLayerOfFt(l.baseFt), puffs: scenePuffs(l.cover, i) }))
+  const lights = callLights(s.call)
+  const refused = s.call === 'Skip' && drawn.some((l) => l.lit)
+  const layers: SceneLayer[] = drawn.map((l, i) => ({ layer: l.layer, y: deckY(l.baseFt), lit: l.lit && lights, label: sceneLayerLabel(l, s.miles), name: cloudLayerOfFt(l.baseFt), puffs: scenePuffs(l.cover, i) }))
   const lowest = layers[layers.length - 1]
-  const gapW = s.gap === 'open' ? 0.22 : s.gap === 'partial' ? 0.12 : null
+  const gapW = refused ? null : s.gap === 'open' ? 0.22 : s.gap === 'partial' ? 0.12 : null
   const gap = lowest === undefined || gapW === null ? null : { x: 0.5 - gapW / 2, w: gapW, top: Math.min(lowest.y + 0.05, PICTURE_HORIZON_Y - 0.06), label: `${s.gap === 'open' ? 'gap' : 'part gap'} ${base.sun.label}` }
   const fog = s.fog?.level === 'high' ? { top: PICTURE_HORIZON_Y - FOG_BAND, label: 'fog' } : null
   const ground = sceneGround(base.fromDeg, s.facingDeg)
@@ -216,6 +231,6 @@ export function skyScene(s: SkySceneIn): SkySceneOut | null {
     fog,
     ground,
     glint,
-    sentence: sceneSentence(s, layers),
+    sentence: refused ? (s.why ?? 'Not expected to light') : sceneSentence(s, layers),
   }
 }
