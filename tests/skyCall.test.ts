@@ -70,7 +70,7 @@ describe('1.1 and 1.3 one sky call, held until the colour is over', () => {
   it('at 4:59 PM, four minutes after the sunset, the call is still tonight\'s sunset; tomorrow\'s sunrise only once the colour is over', () => {
     const at459 = new Date('2026-11-15T21:59:00Z')
     expect(skyCallNow(days, at459, venue)?.kind).toBe('sunset')
-    expect(skyCallNow(days, at459, venue)?.word).toBe('color likely')
+    expect(skyCallNow(days, at459, venue)?.word).toBe('Good')
     expect(skyCallNow(days, new Date(event.getTime() + 21 * 60_000), venue)?.kind).toBe('sunrise')
   })
   it('every surface reads it: the home card, the Sky page\'s tabs and Next, the Go alert', () => {
@@ -106,9 +106,9 @@ describe('1.1 and 1.3 one sky call, held until the colour is over', () => {
 describe('1.4 the Go alert', () => {
   const { event, venue, read } = replay('2026-11-15', 30)
   const days: SkyDayIn[] = [{ events: { sunrise: null, sunset: event }, reads: { sunrise: null, sunset: { ...read, colorFrom: new Date('2026-11-15T21:44:00Z'), colorTo: new Date('2026-11-15T22:10:00Z') } } }]
-  it('"Go now · color likely · 4:44 PM–5:10 PM · look WSW", once, inside T-45', () => {
+  it('"Go now · Good · 4:44 PM–5:10 PM · look WSW", once, inside T-45', () => {
     const c = skyCallNow(days, new Date('2026-11-15T21:25:00Z'), venue)!
-    expect(goAlertDue(c, new Date('2026-11-15T21:25:00Z'), [], TZ)).toBe('Go now · color likely · 4:44 PM–5:10 PM · look WSW')
+    expect(goAlertDue(c, new Date('2026-11-15T21:25:00Z'), [], TZ)).toBe('Go now · Good · 4:44 PM–5:10 PM · look WSW')
     expect(goAlertDue(c, new Date('2026-11-15T21:25:00Z'), [`sunset-${event.getTime()}`], TZ)).toBeNull()
     expect(goAlertDue(c, new Date('2026-11-15T20:55:00Z'), [], TZ)).toBeNull()
   })

@@ -23,6 +23,7 @@ import type { BigMoonriseMoment, MoonMoment } from './moonNights.ts'
 import { EVENT_LINGER_MS } from './skyCall.ts'
 import { gapConfirmed } from './briefing.ts'
 import { windowNow, windowWord } from './colorNow.ts'
+import { skyStep, STEP_WORD, type SkyStep, type StepEvidence } from './skyStep.ts'
 
 export type Persona = Activity
 export type TileKind = 'surf' | 'tide' | 'wind' | 'sky' | 'fish' | 'drone' | 'water'
@@ -162,12 +163,13 @@ export function leadWords(ms: number): string {
  * - "Color on now" can't be measured. It is said only for a Likely whose gap
  *   toward the sun was seen open in the last 30 min (`gapAt`,
  *   src/core/briefing.ts gapConfirmed); otherwise "Sunset window now ·
- *   color unlikely".
+ *   no gap seen toward the sun" (Batch SIMPLE-6, H12: the old "color
+ *   unlikely" under a call of Some color said two things).
  * - A time that has passed is never said as if it is coming: "Sunset was
  *   4:47 PM".
  * - Look is the sun's azimuth at the event (`sunDeg`), always (A2).
  */
-export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'Go' | 'Maybe' | 'Skip' | null; from: Date | null; to?: Date | null; sunDeg: number; gapAt?: Date | null; read?: { gapAt?: Date | null } | null } | null, now: Date, timeZone: string): Moment | null {
+export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'Go' | 'Maybe' | 'Skip' | null; from: Date | null; to?: Date | null; sunDeg: number; gapAt?: Date | null; read?: StepEvidence | { gapAt?: Date | null } | null; step?: SkyStep | null } | null, now: Date, timeZone: string): Moment | null {
   if (c === null || c.call !== 'Go') return null
   const start = c.from ?? c.event
   const lead = c.event.getTime() - now.getTime()
@@ -181,12 +183,14 @@ export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'G
   const look = `look ${compassPoint(c.sunDeg)}`
   const passed = now.getTime() >= c.event.getTime()
   const gapAt = c.gapAt ?? c.read?.gapAt ?? null
-  if (on && !gapConfirmed(gapAt, now, c.event)) return { kind: 'sky', at: c.event, eyebrow: windowNow(c.kind), line: `${windowWord({ call: c.call, event: c.event, gapAt }, now)} · ${look}`, target: 'sky', until }
+  /* Batch SIMPLE-6, H12: the Go's step, 4 or 5 (src/core/skyStep.ts); with neither the step nor the read, Go's lower step, Good. */
+  const step = c.step ?? (c.read != null && 'call' in c.read ? skyStep(c.read) : null) ?? 4
+  if (on && !gapConfirmed(gapAt, now, c.event)) return { kind: 'sky', at: c.event, eyebrow: windowNow(c.kind), line: `${windowWord({ call: c.call, event: c.event, gapAt, step }, now)} · ${look}`, target: 'sky', until }
   return {
     kind: 'sky',
     at: c.event,
     eyebrow: on ? 'Color on now' : `Coming up · ${leadWords(lead)}`,
-    line: passed ? `${name} was ${clock(c.event, timeZone)} · ${look}` : `${name} color likely ${clock(c.event, timeZone)} · ${look}`,
+    line: passed ? `${name} was ${clock(c.event, timeZone)} · ${look}` : `${name} ${clock(c.event, timeZone)} · ${STEP_WORD[step]} · ${look}`,
     target: 'sky',
     until,
   }

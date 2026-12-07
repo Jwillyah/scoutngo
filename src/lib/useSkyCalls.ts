@@ -1,7 +1,9 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import { skyCalls, type SkyCalls } from '../core/skyCall.ts'
 import { holdSkyCalls, type HeldCall } from '../core/skyCallHold.ts'
+import { skyStep } from '../core/skyStep.ts'
+import { markStep, stepsKey } from './skyCallSteps.ts'
 import { formatClock } from '../core/timezone.ts'
 import { hourlyAt } from './tideSheetData.ts'
 import type { Briefing } from './useBriefing.ts'
@@ -25,13 +27,16 @@ import { useFogRain } from './useFogRain.ts'
 /** Every screen's held words, per spot and event (src/core/skyCallHold.ts). */
 const HELD = new Map<string, HeldCall>()
 
+/** The spot's name in the held calls and the kept steps: "36.851,-75.980". */
+export const skyPlace = (venue: LatLon): string => `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`
+
 export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, timeZone: string): SkyCalls {
   const minute = Math.floor(now.getTime() / 60_000)
   const online = useOnline()
   const station = useStationNow(venue, now, online)
   const stationAt = station === null || station.at === '' ? null : new Date(station.at).getTime()
   const fogAt = useFogRain(venue, now, timeZone, { facing: brief.facing }).fogAt
-  return useMemo(() => {
+  const held = useMemo((): SkyCalls => {
     if (venue === null) return { now: null, sunrise: null, sunset: null }
     const at = new Date(minute * 60_000)
     const wx = brief.wx
@@ -41,7 +46,18 @@ export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, ti
     const motion = aloft === null || aloftFrom === null ? null : { fromDeg: aloftFrom, mps: aloft }
     const calls = skyCalls(brief.days, at, venue, station === null || stationAt === null ? null : { sky: station.sky, at: new Date(stationAt) }, cover, motion, (d) => formatClock(d, timeZone), fogAt)
     /* Batch SIMPLE-4, 3.2: the word holds until a new one has stood SKY_CALL_HOLD_MS (src/core/skyCallHold.ts); one store, so every screen holds the same word. */
-    return holdSkyCalls(calls, HELD, `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`, at.getTime())
+    return holdSkyCalls(calls, HELD, skyPlace(venue), at.getTime())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brief, venue?.lat, venue?.lon, minute, station, stationAt, timeZone, fogAt])
+  /* Batch SIMPLE-6, H12: the step shown, kept on this phone for Sky › Sunset's strip (src/lib/skyCallSteps.ts); only what was shown. */
+  const calls = held
+  useEffect(() => {
+    if (venue === null) return
+    const at = new Date(minute * 60_000)
+    for (const c of [calls.sunrise, calls.sunset]) {
+      const step = c === null ? null : skyStep(c.read)
+      if (c !== null && step !== null) markStep(stepsKey(skyPlace(venue), c.kind, c.event), c.event, step, at)
+    }
+  }, [calls, venue, minute])
+  return calls
 }

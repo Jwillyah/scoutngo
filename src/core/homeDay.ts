@@ -9,6 +9,7 @@
  */
 import type { SurfCall } from './surfCall.ts'
 import { windTag, type WindTag } from './briefing.ts'
+import { skyStep, stepWord, type StepEvidence } from './skyStep.ts'
 import { getTimes } from 'suncalc'
 import { formatClock, formatShortHour, wallClock } from './timezone.ts'
 import { surfOn, surfTag, type SurfShape } from './surf.ts'
@@ -242,9 +243,15 @@ export function cardList(order: readonly Activity[], drone: boolean, max = HOME_
   return list.filter((c) => c !== 'drone' || drone).slice(0, max)
 }
 
-/** The colour call in words (board HomeV9 / SkyPage): Go is likely, Maybe possible, Skip unlikely; no call, null. */
-export function colorWords(call: 'Go' | 'Maybe' | 'Skip' | null): string | null {
-  return call === 'Go' ? 'color likely' : call === 'Maybe' ? 'color possible' : call === 'Skip' ? 'color unlikely' : null
+/**
+ * The colour call in words, the one set every screen uses (Batch QA, Section
+ * 0). Batch SIMPLE-6, H12: the call's step on the 5-step scale (src/core/
+ * skyStep.ts), "Flat", "A little", "Some color", "Good", "Fire"; no call,
+ * null. It takes the read, not the bare call: a Skip is 1 or 2 by its
+ * evidence.
+ */
+export function colorWords(read: StepEvidence | null | undefined): string | null {
+  return stepWord(skyStep(read))
 }
 
 /** The wind to the beach in words: "cross-shore", never the bare "cross" (Batch Pages, Section 1); five bands since Batch TRUTH ("cross-offshore"). */

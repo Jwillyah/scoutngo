@@ -109,9 +109,12 @@ describe('what you do orders the home, and hides only tools', () => {
     expect(cardList(['fish'], false)).toEqual(['wind', 'tide', 'surf', 'sky', 'moon'])
   })
   it('the colour call and the wind to the beach in words', () => {
-    expect(colorWords('Go')).toBe('color likely')
-    expect(colorWords('Maybe')).toBe('color possible')
-    expect(colorWords('Skip')).toBe('color unlikely')
+    /* Batch SIMPLE-6, H12: the call's step on the 5-step scale (src/core/skyStep.ts). */
+    expect(colorWords({ call: 'Go', agree: 3, of: 5 })).toBe('Good')
+    expect(colorWords({ call: 'Go', agree: 5, of: 5, gapAt: new Date() })).toBe('Fire')
+    expect(colorWords({ call: 'Maybe', agree: 2, of: 5 })).toBe('Some color')
+    expect(colorWords({ call: 'Skip', agree: 1, of: 5 })).toBe('A little')
+    expect(colorWords({ call: 'Skip', agree: 0, of: 5 })).toBe('Flat')
     expect(colorWords(null)).toBeNull()
     expect(sideWords('Cross')).toBe('cross-shore')
     expect(sideWords('Offshore')).toBe('offshore')

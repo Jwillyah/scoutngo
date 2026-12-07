@@ -11,7 +11,7 @@ import { bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
-import { colorWords } from '../core/homeDay.ts'
+import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
 import { cloudRange, freshSky, skyCondition } from '../core/skyWord.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
@@ -146,6 +146,10 @@ interface SkyPart {
   band?: string | null
   /** When the band's turn ("clears 4p") is, ms; null: no turn. Absent on a band kept by an older build (src/core/homeWeather.ts bandNow). */
   bandTurnAt?: number | null
+  /** Batch SIMPLE-6, H12: the call's step, 1-5 (src/core/skyStep.ts skyStep); null with no call. Absent on a snapshot kept by an older build: no word until the live call. */
+  step?: SkyStep | null
+  /** H10's slot: one trend phrase ("Peak now · next 10 min"), when H10 computes one. Nothing fills it yet; shown after the line when present. */
+  trend?: string | null
 }
 interface SurfPart extends TileData {
   bars: { v: number | null; on: boolean; at?: number }[]
@@ -281,7 +285,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const t = new Date(Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR)
     return { at: t, pct: at('cloud_cover', new Date(t.getTime() + HOUR / 2)) }
   }), timeZone)
-  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null }
+  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), trend: null }
   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
@@ -427,7 +431,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const swell = coast ? swellMoment(fun === null || fun === 'now' ? fun : new Date(fun), null, now, timeZone) : null
     /* Batch SIMPLE-3, Section 2b: the moon's one moment (Supermoon, Big moonrise, Moonset at sunrise; src/core/moonMoment.ts). */
     const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
-    const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt) }, now, timeZone)
+    const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
     const r = wShown?.rain ?? null
     const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
     const f = wShown?.fog ?? null
@@ -536,7 +540,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         )}
         <div className="htiles" data-tiles={order.join(' ')}>
           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
-            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? { words: 'clouds map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
+            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? /* H12: "map ›", as Wind and Weather say it, so the step's dots fit beside "Sky" ("clouds map ›" was cut to "clouds ma"); the button is still named "Open the Weather map on Clouds". */ { words: 'map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
           ))}
         </div>
       </main>
@@ -649,15 +653,18 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const p = shown.sky
       if (p === null) return { label: 'Sky', value: null, line: null, pic: null, skeleton: true }
       const c = sky
-      const word = colorWords(c?.call ?? null)
+      /* Batch SIMPLE-6, H12: the step's word, its five dots beside the label, and H10's trend after the line when it has one. */
+      const step = c?.step ?? null
+      const word = stepWord(step)
       const ev = c === null ? null : new Date(c.event)
       return {
         label: 'Sky',
-        value: word === null ? null : { text: word.replace(/^color /, '').replace(/^./, (x) => x.toUpperCase()), shared: { key: 'skycall', value: word } },
+        tag: step === null ? null : stepDots(step),
+        value: word === null ? null : { text: word, shared: { key: 'skycall', value: word } },
         line:
           ev === null || c === null
             ? null
-            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }],
+            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }, ...(c.trend == null ? [] : [{ text: ` · ${c.trend}` }])],
         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
       }
     }
@@ -829,7 +836,8 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * above that: a button cannot hold another button.
  */
 function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
-  const named = skeleton ? `${label}: on its way` : [label, tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
+  /* H12: the sky's dots are read out as "3 of 5". */
+  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
   return (
     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
       <button type="button" className="htile__open" aria-label={named} />

@@ -11,6 +11,7 @@ import { getPosition } from 'suncalc'
 import { gapConfirmed, type CallRead } from './briefing.ts'
 import { compassPoint, compassPoint8 } from './field.ts'
 import { formatClock } from './timezone.ts'
+import { skyStep, STEP_WORD, type SkyStep } from './skyStep.ts'
 
 export const COLOR_NOW_BEFORE_MS = 30 * 60_000
 export const COLOR_NOW_AFTER_MS = 20 * 60_000
@@ -31,13 +32,16 @@ export const windowNow = (kind: 'sunrise' | 'sunset'): string => `${kind === 'su
 
 /**
  * What is known in the window when "Color now" can't be said: the gap toward
- * the sun seen in the last 30 min but the call short of Likely, "color
- * possible"; seen open once but not since, "color not confirmed" (an old read
- * is not a shut gap); never seen open, "color unlikely".
+ * the sun seen in the last 30 min, the call's own step (Batch SIMPLE-6, H12:
+ * "Some color", "Good"; `step` when the caller has it, else Go's lower step,
+ * Good, and Maybe's, Some color); seen open once but not since, "color not
+ * confirmed" (an old read is not a shut gap); never seen open, "no gap seen
+ * toward the sun", a fact, where the old words said "color unlikely" under
+ * a call of Some color.
  */
-export function windowWord(r: { call: CallRead['call']; event: Date; gapAt?: Date | null }, now: Date): string {
-  if (gapConfirmed(r.gapAt, now, r.event)) return r.call === 'Go' ? 'color likely' : 'color possible'
-  return r.gapAt != null ? 'color not confirmed' : 'color unlikely'
+export function windowWord(r: { call: CallRead['call']; event: Date; gapAt?: Date | null; step?: SkyStep | null }, now: Date): string {
+  if (gapConfirmed(r.gapAt, now, r.event)) return STEP_WORD[r.step ?? (r.call === 'Go' ? 4 : 3)]
+  return r.gapAt != null ? 'color not confirmed' : 'no gap seen toward the sun'
 }
 
 /** `best`: the best spot near, when it beats here (Batch BEST SKY, Section 6): "Lynnhaven 6 mi NW". */
@@ -65,5 +69,5 @@ export function colorNowLine(reads: readonly (CallRead | null)[], now: Date, ven
    * otherwise the window is said, and what is known about it.
    */
   if (live.call === 'Go' && gapConfirmed(live.gapAt, now, live.event)) return `Color now · ${live.kind} ${clock} · look ${look}${best === null ? '' : ` · best ${best}`}`
-  return `${windowNow(live.kind)} · ${windowWord(live, now)} · look ${look}`
+  return `${windowNow(live.kind)} · ${windowWord({ ...live, step: skyStep(live) }, now)} · look ${look}`
 }

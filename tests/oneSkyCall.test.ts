@@ -59,16 +59,16 @@ const callsAt = (now: Date): SkyCalls => skyCalls(dayAt(now), now, venue, statio
  * call is not a Go, or missing while it is (and due), is a disagreement.
  */
 function readers(c: SkyCalls, now: Date) {
-  const word = colorWords(c.now?.call ?? null)
+  const word = colorWords(c.now?.read)
   const card = skyMoment(c.now, now, TZ)
   const alert = goAlertDue(c.now, now, [], TZ)
   const alertDue = c.now !== null && c.now.call === 'Go' && c.now.event.getTime() - now.getTime() <= 45 * 60_000
   return {
     homeTile: word,
-    momentCard: card !== null ? (card.line.includes('color likely') ? 'color likely' : 'WRONG CARD') : c.now?.call === 'Go' ? 'CARD MISSING' : word,
-    skyTonight: colorWords(c.sunset?.read?.call ?? null),
-    skyColorPage: colorWords(c.sunset !== null && c.sunset.event.getTime() === event.getTime() ? c.sunset.call : null),
-    goAlert: alert !== null ? (alert.includes('color likely') ? 'color likely' : 'WRONG ALERT') : alertDue ? 'ALERT MISSING' : word,
+    momentCard: card !== null ? (word !== null && card.line.includes(` · ${word} · `) ? word : 'WRONG CARD') : c.now?.call === 'Go' ? 'CARD MISSING' : word,
+    skyTonight: colorWords(c.sunset?.read),
+    skyColorPage: colorWords(c.sunset !== null && c.sunset.event.getTime() === event.getTime() ? c.sunset.read : null),
+    goAlert: alert !== null ? (word !== null && alert.includes(` · ${word} · `) ? word : 'WRONG ALERT') : alertDue ? 'ALERT MISSING' : word,
   }
 }
 
@@ -95,14 +95,14 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
     expect(eventCall(v, 'sunset', event, at510, null, { venue, truth: null, gap: null, sky: station }).call).toBe('Maybe')
   })
 
-  it('a mount at 4:20 PM keeps the read for the spot; a mount at 5:10 PM reads the same one: all five say "color likely", and the card says it is on now', () => {
+  it('a mount at 4:20 PM keeps the read for the spot; a mount at 5:10 PM reads the same one: all five say "Good" (the step of the Go, Batch SIMPLE-6 H12), and the card says it is on now', () => {
     /* 4:20 PM: in the window, one screen asks and puts it for every screen. */
     putSatRead(venue.lat, venue.lon, event.getTime(), sat)
     /* Batch SIMPLE-5, A1: a Likely needs the gap toward the sun seen within 30 min (of the sunset, once past); the T-30 frame is 35 min before it, so the mount is at T-8, past the satellite's window. */
     const at510 = new Date(event.getTime() - 8 * 60_000)
     const c = callsAt(at510)
     const r = readers(c, at510)
-    expect(new Set(Object.values(r))).toEqual(new Set(['color likely']))
+    expect(new Set(Object.values(r))).toEqual(new Set(['Good']))
     expect(skyMoment(c.now, at510, TZ)?.eyebrow).toBe('Color on now')
   })
 
@@ -146,7 +146,7 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
     expect(src('src/components/TileHome.tsx')).not.toMatch(/skyCallNow\(/)
     expect(src('src/components/SkyPage.tsx')).toMatch(/useSkyCalls\(brief, venue, realNow, timeZone\)/)
     expect(src('src/components/SkyPage.tsx')).not.toMatch(/withDoubt\(|stationDoubt\(/)
-    expect(src('src/components/SkyFire.tsx')).toMatch(/const call = same && one\.call !== null \? one\.call/)
+    expect(src('src/components/SkyFire.tsx')).toMatch(/const callRead = same && one\.call !== null \? \(one\.read/)
     expect(src('src/lib/useSkyCalls.ts')).toMatch(/skyCalls\(brief\.days/)
   })
 })

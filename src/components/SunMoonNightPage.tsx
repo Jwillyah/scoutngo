@@ -382,7 +382,7 @@ export function SunMoonNightPageOld({ venue, placeName, timeZone, now, initial, 
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), as the home and Sky Tonight read it. */
   const calls = useSkyCalls(brief, venue, now, timeZone)
-  const callWord = (k: 'sunset' | 'sunrise') => colorWords(calls[k]?.call ?? null)
+  const callWord = (k: 'sunset' | 'sunrise') => colorWords(calls[k]?.read)
   const how = (
     <>
       <p>The light: the sun&rsquo;s height, golden from +6°, blue hour from −4°, dark from −6°, as on the Sky page. Sunrise and sunset are the sun&rsquo;s centre at −0.833°.</p>

@@ -211,8 +211,8 @@ try {
       if (fire === null || fire.verdict === null) fail(`${label} ${phase}: no verdict on the Sky color tab`)
       else {
         /* Batch I, one screen: the verdict big, "N of 5" beside it, the agreement by layer behind Why. */
-        /* Batch QA, Section 0: the call in the one word set, "Color possible" or "Color likely" (src/core/skyPage.ts colorHeadline). */
-        if (!/^Color (possible|likely)$/.test(fire.verdict)) fail(`${label} ${phase}: 29 Oct reads "${fire.verdict}", and it fired`)
+        /* Batch QA, Section 0: the call in the one word set (src/core/skyPage.ts colorHeadline); Batch SIMPLE-6, H12: on the 5-step scale, Some color or better. */
+        if (!/^(Some color|Good|Fire)$/.test(fire.verdict)) fail(`${label} ${phase}: 29 Oct reads "${fire.verdict}", and it fired`)
         /* Batch SIMPLE-4, Section 5.8: the "N of 5" badge is gone (src/config/flags.ts SKY_AGREE_BADGE); how many agree is said in Why. */
         if (fire.chip !== null) fail(`${label} ${phase}: an agreement badge beside the verdict (${fire.chip}); it was removed`)
         if (!/\d of \d see lit low deck/.test(fire.agreement)) fail(`${label} ${phase}: Why does not say how many models see the low deck lit`)
@@ -280,7 +280,7 @@ try {
           const glow = /^Best (\d{1,2}):(\d{2})/.exec(prev.words)
           if (glow === null) fail(`${label}: the page does not say when the glow starts: "${prev.words}"`)
           else if (Number(glow[1]) * 60 + Number(glow[2]) >= 7 * 60 + 20) fail(`${label}: the low deck glows from ${glow[1]}:${glow[2]}, and it was seen about 7:15`)
-          if (prev.verdict === null || !/^Color (possible|likely)/.test(prev.verdict)) fail(`${label}: Sky color's verdict is not on top (${prev.verdict})`)
+          if (prev.verdict === null || !/^(Some color|Good|Fire)/.test(prev.verdict)) fail(`${label}: Sky color's verdict is not on top (${prev.verdict})`)
           if (prev.strips < 1 || prev.cells.some((n) => n !== 91) || prev.coloured.some((n) => n < 10)) fail(`${label}: the strips are ${JSON.stringify({ cells: prev.cells, coloured: prev.coloured })}`)
           /* Pages that only said "coming" went in Batch E; pages 2 and 3 came back with pictures in Batch F: one dot a page, and each picture page says its clouds are illustrative. */
           if (prev.soon.length !== 0) fail(`${label}: pages that only say they are coming: ${JSON.stringify(prev.soon)}`)
@@ -298,16 +298,16 @@ try {
       } else {
         if (!fire?.log) fail(`${label}: after sunrise there is no "How was it?"`)
         else {
-          /* Batch SIMPLE-3, Section 3.5: five steps, Nothing · A little · Some · Good · Fired; one tap, changeable. */
+          /* Batch SIMPLE-3, Section 3.5: five steps; one tap, changeable. Batch SIMPLE-6, H12: the call's own five, Flat · A little · Some color · Good · Fire. */
           const steps = await ev(`[...document.querySelectorAll('.fire__log [data-rating]')].map((b) => b.textContent.trim())`)
-          if (steps.join('|') !== 'Nothing|A little|Some|Good|Fired') fail(`${label}: the rating reads ${JSON.stringify(steps)}, not Nothing · A little · Some · Good · Fired`)
+          if (steps.join('|') !== 'Flat|A little|Some color|Good|Fire') fail(`${label}: the rating reads ${JSON.stringify(steps)}, not Flat · A little · Some color · Good · Fire`)
           await page.locator('.fire__log [data-rating="some"]').tap()
           await wait(200)
           await page.locator('.fire__log [data-rating="fired"]').tap()
           await wait(300)
           const kept = await ev(`JSON.parse(localStorage.getItem('scoutngo.fireLog.v1') ?? '[]').map((e) => e.date + ' ' + e.event + ' ' + e.outcome + ' ' + (e.rating ?? ''))`)
           console.log(`  log: ${JSON.stringify(kept)}`)
-          if (!kept.includes('2026-10-29 sunrise fired fired')) fail(`${label}: "Fired" was not kept`)
+          if (!kept.includes('2026-10-29 sunrise fired fired')) fail(`${label}: "Fire" was not kept`)
           if (kept.filter((k) => k.startsWith('2026-10-29 sunrise') && !k.endsWith(' ')).length !== 1) fail(`${label}: changing the rating made a second entry`)
           if (!(await ev(`!!document.querySelector('.fire__log [data-add-photo]') && !document.querySelector('.fire__log input[type=file]:not([hidden])')`))) fail(`${label}: no "Add photo" button, or the raw file input shows`)
           await ev(`document.querySelector('.fire__log')?.scrollIntoView({ block: 'center' })`)
@@ -326,12 +326,12 @@ try {
           await wait(800)
           const row = await ev(`document.querySelector('.truth__list li')?.textContent ?? null`)
           console.log(`  after the shoot: ${row}`)
-          if (row === null || !/min after sunrise/.test(row) || !/backlit/.test(row) || !/golden hour/.test(row) || !/it said Color (likely|possible)/.test(row)) fail(`${label}: the photo's row reads ${JSON.stringify(row)}`)
+          if (row === null || !/min after sunrise/.test(row) || !/backlit/.test(row) || !/golden hour/.test(row) || !/it said (Some color|Good|Fire) · [345]\/5/.test(row)) fail(`${label}: the photo's row reads ${JSON.stringify(row)}`)
           await page.locator('.truth [role="group"] button', { hasText: 'It fired' }).tap()
           await wait(300)
           const rate = await ev(`[...document.querySelectorAll('.truth .fire__note')].map((p) => p.textContent).join(' | ')`)
           console.log(`  hit rate: ${rate}`)
-          if (!/1 shoot logged\. When Sky color said possible or likely it fired 1 of 1 times\./.test(rate)) fail(`${label}: the hit rate reads "${rate}"`)
+          if (!/1 shoot logged\. When Sky color said Some color or better it fired 1 of 1 times\./.test(rate)) fail(`${label}: the hit rate reads "${rate}"`)
           const stored = await ev(`localStorage.getItem('scoutngo.truthLog.v1') ?? ''`)
           if (/data:image|base64/.test(stored)) fail(`${label}: the log kept the picture, not only its numbers`)
           await ev(`document.querySelector('.truth')?.scrollIntoView({ block: 'center' })`)

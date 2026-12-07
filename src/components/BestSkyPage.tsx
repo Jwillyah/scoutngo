@@ -18,7 +18,7 @@ import '../styles/bestsky.css'
  * Sky page: 1 the map (src/components/BestSkyMap.tsx), 2 the ranked list
  * (BestSkyList.tsx), 3 one spot (BestSkySpot.tsx). It opens on page 1; the
  * radius is shared by all three; page 3 shows the spot picked on 1 or 2 (the
- * first by default). Words are facts on a scale: Likely, Possible, Little.
+ * first by default). Words are facts on a scale: Good, Some color, Flat to a little (the Sky call's steps, H12).
  */
 interface Props {
   venue: LatLon
@@ -111,13 +111,13 @@ function BestSkyHow({ asked, satAt, timeZone }: { asked: number; satAt: Date | n
         Every point of a grid round you (about 5 km apart, on the forecast cache's own grid) is scored the Sky color way: mid and high cloud 25–80% overhead or within about 50 km toward the sun to light; the low cloud toward the sun mostly clear; no thick low deck overhead. A patch toward the sun is a low glow on the horizon at most. Within 3 hours of the color, the satellite's cold cloud tops mark the real patches the models smear, carried to the color's time with the wind at 500 hPa (about 18,000 ft). After the sunset (before a sunrise) the clouds on the opposite side of the sky turn pink too: spots facing them score for it.
       </p>
       <p>
-        <b>The map's wash</b>: a soft glow on every grid point that scores Possible or better, as strong as its score. No glow where the sky is clear or a low deck shuts it.
+        <b>The map's wash</b>: a soft glow on every grid point that scores Some color or better, as strong as its score. No glow where the sky is clear or a low deck shuts it.
       </p>
       <p>
         <b>Who sees it</b>: cloud overhead lights up for anyone under it; the glow toward the sun needs a view open that way. When two spots score the same, the one facing the sun more directly ranks first, then the one with more of the patch in its view, then water in front, then the nearer to you.
       </p>
       <p>
-        Each question names a tile of 25 points and the day, never you: {asked} {asked === 1 ? 'question' : 'questions'} for this area, each kept an hour. {satAt === null ? '' : `Satellite: GOES-East, ${formatClock(satAt, timeZone)}.`} Distances are straight lines from your spot, worked out on the phone. Likely and Possible are odds, never a promise.
+        Each question names a tile of 25 points and the day, never you: {asked} {asked === 1 ? 'question' : 'questions'} for this area, each kept an hour. {satAt === null ? '' : `Satellite: GOES-East, ${formatClock(satAt, timeZone)}.`} Distances are straight lines from your spot, worked out on the phone. Good and Some color are odds, never a promise.
       </p>
     </div>
   )

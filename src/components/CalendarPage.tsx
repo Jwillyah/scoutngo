@@ -266,8 +266,9 @@ export function CalendarPage({ venue, timeZone, stationId, tideData, windUnit, o
             {/* Batch LIVE, Section 3.4: the whole day, not just its marks. */}
             <ul className="cal2__full" data-day-full>
               {dayFull(pickedDay, clock, speed, (tides !== null && tides.key === tideKey ? (tides.list ?? []) : []).filter((t) => localDate(t.at, timeZone) === pickedDay.date), {
-                rise: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-rise') ? 'color possible' : 'color unlikely',
-                set: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-set') ? 'color possible' : 'color unlikely',
+                /* Batch SIMPLE-6, H12: the day's colour mark on the call's 5-step scale: Some color (the old possible); no mark, Flat to A little (the old unlikely, 1-2). */
+                rise: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-rise') ? 'Some color' : 'Flat to a little',
+                set: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-set') ? 'Some color' : 'Flat to a little',
               }, phaseName(pickedDay.moon.phase)).map((t) => (
                 <li key={t}>{t}</li>
               ))}

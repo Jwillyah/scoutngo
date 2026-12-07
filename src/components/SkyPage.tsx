@@ -1,7 +1,7 @@
 import '../styles/sky.css'
 import { colourNowWords } from '../core/skyCall.ts'
 import { fogSay, fogWords as fogWords_ } from '../core/fogRisk.ts'
-import { useSkyCalls } from '../lib/useSkyCalls.ts'
+import { skyPlace, useSkyCalls } from '../lib/useSkyCalls.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -21,7 +21,10 @@ import { DECK_HEIGHT_M } from '../core/skyFire.ts'
 import { eventDayWord, SKY_TAB_LABEL, skyDayTimes, skyOpenTab, type SkyTabId } from '../core/skyTabs.ts'
 import type { Special } from '../core/specialLight.ts'
 import { dayRangeWords } from '../core/sunMoonNight.ts'
-import { formatClock } from '../core/timezone.ts'
+import { formatClock, formatShortHour, wallClock } from '../core/timezone.ts'
+import { callStrip, skyStep } from '../core/skyStep.ts'
+import { stepMarks, stepsKey } from '../lib/skyCallSteps.ts'
+import { CallStrip, StepMeter } from './SkyStep.tsx'
 import { SKY_PICTURE_FLAT, SKY_SUN_MOON_NIGHT_PAGE } from '../config/flags.ts'
 import { skyNowCams, camKind, type SkyNowCams } from '../lib/skyNowCams.ts'
 import { fetchGlassWeek, fetchSpecialWeek, specialsFrom } from '../lib/specialLightData.ts'
@@ -280,7 +283,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       },
       next.event === null
         ? { label: 'Next', value: '—', detail: 'no sunrise or sunset ahead' }
-        : { label: 'Next', value: `${soonest === 'sunset' ? 'Sunset' : 'Sunrise'} ${clock(next.event)}`, detail: colorHeadline(next.read?.call ?? null), onClick: () => goTab(soonest) },
+        : { label: 'Next', value: `${soonest === 'sunset' ? 'Sunset' : 'Sunrise'} ${clock(next.event)}`, detail: colorHeadline(next.read), onClick: () => goTab(soonest) },
     ]
     return {
       hero: {
@@ -376,7 +379,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     /* The colour span is the afterglow, sunset to −4° (src/core/sunBand.ts): its peak when the call has one, else which side of the event it is. */
     const colour: TapInRow = { label: 'Color', value: span('color'), detail: peak !== null ? `peak ${clock(peak)}` : kind === 'sunset' ? 'after sunset' : 'before sunrise' }
     const blue: TapInRow = { label: 'Blue hour', value: span('blue') }
-    const shared = { key: kind === soonest ? 'skycall' : 'skycall-picked', value: colorWords(read?.call ?? null) ?? '' }
+    const shared = { key: kind === soonest ? 'skycall' : 'skycall-picked', value: colorWords(read) ?? '' }
     const actions = [
       ...(onBestSky === undefined ? [] : [{ label: 'Best spot near me', onClick: onBestSky, primary: true }]),
       ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', onClick: onViewfinder }]),
@@ -394,16 +397,21 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
      */
     const whyLine = face.why
     const whyFrom = face.whyFrom
+    /* Batch SIMPLE-6, H12: how the call moved, from the steps this phone showed (src/lib/skyCallSteps.ts); none kept, no strip. */
+    const hourStart = (d: Date) => new Date(Math.floor(d.getTime() / 60_000) * 60_000 - (wallClock(d, timeZone)?.minute ?? 0) * 60_000)
+    const strip = event === null ? [] : callStrip(stepMarks(stepsKey(skyPlace(venue), kind, event)), skyStep(read), realNow, (d) => formatShortHour(d, timeZone), hourStart)
     const label = scene === null ? 'No sun position for this event' : `The sky toward the ${kind}: ${scene.layers.map((l) => `${l.label}${l.lit ? ', lit' : ''}`).join('; ') || 'no cloud to light'}${scene.fog === null ? '' : '; fog on the horizon'}, the sun ${scene.sun.label}`
     return {
       hero: {
         eyebrow: event === null ? word : `${eventDayWord(kind, event, realNow, timeZone)} · ${word} ${clock(event)}`,
-        value: brief.status === 'loading' && read === null ? '…' : colorHeadline(read?.call ?? null),
+        value: brief.status === 'loading' && read === null ? '…' : colorHeadline(read),
         sub,
         shared,
+        after: <StepMeter read={read} />,
       },
       children: (
         <div className="spage__callwhy">
+          <CallStrip cells={strip} />
           <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
             {whyLine}
           </p>

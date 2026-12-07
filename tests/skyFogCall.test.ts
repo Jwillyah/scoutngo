@@ -31,7 +31,7 @@ describe('the fog is inside the one sky call', () => {
     const c = callsWith(() => hour({}))
     expect(c.sunset?.call).toBe('Maybe')
     expect(c.sunset?.read?.call).toBe('Maybe')
-    expect(c.sunset?.word).toBe(colorWords('Maybe'))
+    expect(c.sunset?.word).toBe('Some color')
     expect(c.sunset?.fog?.dropped).toBe(true)
     expect(c.sunset?.fog?.line).toBe(ABOVE_FOG_LINE)
     /* The event the sky is about now is the same object: the home tile and the Sky page read `now` and `sunset`. */
@@ -48,7 +48,7 @@ describe('the fog is inside the one sky call', () => {
   it('the five readers agree, fog or no fog', () => {
     for (const fogAt of [null, () => hour({}), () => hour({ coastal: false })]) {
       const c = callsWith(fogAt)
-      const words = [c.now?.word, c.sunset?.word, colorWords(c.now?.read?.call ?? null), colorWords(c.sunset?.read?.call ?? null), colorWords(c.sunset?.call ?? null)]
+      const words = [c.now?.word, c.sunset?.word, colorWords(c.now?.read), colorWords(c.sunset?.read), colorWords(c.sunset?.read ?? null)]
       expect(new Set(words).size, JSON.stringify(words)).toBe(1)
     }
   })

@@ -38,7 +38,7 @@ export interface SkyCall {
   event: Date
   read: CallRead | null
   call: CallRead['call']
-  /** "color likely", "color possible", "color unlikely"; null with no call. */
+  /** The call's step in words (src/core/skyStep.ts, Batch SIMPLE-6 H12): "Flat", "A little", "Some color", "Good", "Fire"; null with no call. */
   word: string | null
   /** The colour's window, when the call has one. */
   from: Date | null
@@ -68,7 +68,7 @@ export function skyCallNow(days: readonly SkyDayIn[], now: Date, venue: { lat: n
       if (colourOver(event, read).getTime() <= now.getTime()) continue
       if (best !== null && best.event.getTime() <= event.getTime()) continue
       const sunDeg = getPosition(event, venue.lat, venue.lon).azimuth
-      best = { kind, event, read, call: read?.call ?? null, word: colorWords(read?.call ?? null), from: read?.colorFrom ?? null, to: read?.colorTo ?? null, sunDeg, dayIndex }
+      best = { kind, event, read, call: read?.call ?? null, word: colorWords(read), from: read?.colorFrom ?? null, to: read?.colorTo ?? null, sunDeg, dayIndex }
     }
   })
   return best

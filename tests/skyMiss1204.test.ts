@@ -185,11 +185,11 @@ describe('A1.2: no late upgrades', () => {
 
 describe('A1.3 and A1.4: the banner at 5:01 PM', () => {
   const c = (gapAt: Date | null) => ({ ...full({ ...callAt(at('16:35'), true), call: 'Go', gapAt }), call: 'Go' as const })
-  it('as it was: a Likely with no gap toward the sun seen says "Sunset window now · color unlikely", never "Color on now"', () => {
+  it('as it was: a Likely with no gap toward the sun seen says "Sunset window now · no gap seen toward the sun" (H12: it said "color unlikely"), never "Color on now"', () => {
     const m = skyMoment(c(null), at('17:01'), TZ)
     expect(m?.eyebrow).toBe('Sunset window now')
-    expect(m?.line).toBe('color unlikely · look WSW')
-    expect(colorNowLine([c(null).read], at('17:01'), venue, TZ)).toBe('Sunset window now · color unlikely · look WSW')
+    expect(m?.line).toBe('no gap seen toward the sun · look WSW')
+    expect(colorNowLine([c(null).read], at('17:01'), venue, TZ)).toBe('Sunset window now · no gap seen toward the sun · look WSW')
     expect(colourNowWords(c(null), at('17:01'), true)).toBeNull()
   })
   it('"Color on now" only with the gap toward the sun seen within the last 30 min of the sunset', () => {
@@ -197,11 +197,11 @@ describe('A1.3 and A1.4: the banner at 5:01 PM', () => {
     expect(m?.eyebrow).toBe('Color on now')
     expect(colorNowLine([c(at('16:40')).read], at('17:01'), venue, TZ)).toMatch(/^Color now · sunset 4:48 PM · look WSW$/)
   })
-  it('a time that has passed is never said as coming: "Sunset was 4:48 PM", not "color likely 4:48 PM"', () => {
+  it('a time that has passed is never said as coming: "Sunset was 4:48 PM", not "Sunset 4:48 PM · Good"', () => {
     const m = skyMoment(c(at('16:40')), at('17:01'), TZ)
     expect(m?.line).toBe('Sunset was 4:48 PM · look WSW')
     expect(m?.line).not.toMatch(/likely/)
     const before = skyMoment(c(at('16:40')), at('16:41'), TZ)
-    expect(before?.line).toBe('Sunset color likely 4:48 PM · look WSW')
+    expect(before?.line).toBe('Sunset 4:48 PM · Good · look WSW')
   })
 })

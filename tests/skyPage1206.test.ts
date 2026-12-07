@@ -86,7 +86,8 @@ describe('H13.1: the headline and the why are one state', () => {
   const read = eventCall(possible, 'sunset', sunset, at('16:57:00'), sat())
   it('the evening: the satellite made the call Skip at 4:57 under a mean sky the models light', () => {
     expect(read.call).toBe('Skip')
-    expect(colorHeadline(read.call)).toBe('Color unlikely')
+    /* Batch SIMPLE-6, H12: 2 of 5 models light it, so the Skip is step 2, "A little" (src/core/skyStep.ts); Jwilly graded the evening about 2 of 5. */
+    expect(colorHeadline(read)).toBe('A little')
     expect(possible.sky.layers.filter((l) => l.fires).map((l) => l.layer)).toEqual(['high', 'mid'])
   })
   it('the picture under a Skip never lights a layer and never says lit (it said "The mid deck and the high cloud are lit from under through a gap toward the sun.")', () => {

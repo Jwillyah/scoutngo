@@ -1,8 +1,8 @@
 /*
  * THE GO ALERT (Batch CORE, Section 1.4). When the one sky call (src/core/
  * skyCall.ts) reaches Likely inside GO_ALERT_WITHIN_MS of the event and the
- * colour is not over, the phone says so once: "Go now · color likely ·
- * 4:44–5:10 · look WSW". Local only, opt-in (Settings), nothing leaves the
+ * colour is not over, the phone says so once: "Go now · Good ·
+ * 4:44–5:10 · look WSW" (the step, Batch SIMPLE-6 H12). Local only, opt-in (Settings), nothing leaves the
  * phone. On 15 Nov nothing fired because no build has ever had an alert.
  *
  * A web app can show a notification only while it runs (or just after it
@@ -15,6 +15,7 @@ import type { RainNow } from './rainNow.ts'
 import { colourOver, type SkyCall } from './skyCall.ts'
 import { compassPoint } from './field.ts'
 import { formatClock } from './timezone.ts'
+import { skyStep, STEP_WORD } from './skyStep.ts'
 
 export const GO_ALERT_WITHIN_MS = 45 * 60_000
 
@@ -49,7 +50,8 @@ export function goAlertDue(c: SkyCall | null, now: Date, sent: readonly string[]
   if (from.getTime() - now.getTime() > GO_ALERT_WITHIN_MS) return null
   if (now.getTime() >= to.getTime()) return null
   if (sent.includes(goAlertKey(c))) return null
-  return `Go now · color likely · ${formatClock(from, timeZone)}–${formatClock(to, timeZone)} · look ${compassPoint(c.sunDeg)}`
+  /* Batch SIMPLE-6, H12: the Go's step on the 5-step scale, Good or Fire (src/core/skyStep.ts); no read, Go's lower step. */
+  return `Go now · ${STEP_WORD[skyStep(c.read) ?? 4]} · ${formatClock(from, timeZone)}–${formatClock(to, timeZone)} · look ${compassPoint(c.sunDeg)}`
 }
 
 /* ------------------------------------------------------------ rain and moon */

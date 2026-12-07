@@ -66,7 +66,7 @@ export interface TapInPageProps {
   /** Controlled: the open tab, when the caller must move it itself (Drone: a tap on the Airspace row). */
   tab?: string
   /** Leave out for a tab that is its own picture (Drone's Wind and Airspace tabs keep their content). */
-  hero?: { eyebrow: string; value: string; sub?: string; shared?: { key: string; value: string }; /** Extra data-* attributes for the sub line (an audit reads them). */ subData?: Record<string, string> }
+  hero?: { eyebrow: string; value: string; sub?: string; shared?: { key: string; value: string }; /** Extra data-* attributes for the sub line (an audit reads them). */ subData?: Record<string, string>; /** Right under the value, before the sub (Sky: the step's dots and "could go 2–4", Batch SIMPLE-6 H12). */ after?: ReactNode }
   /** The chart card's content; leave out for a page with no picture. */
   chart?: ReactNode
   rows?: readonly TapInRow[]
@@ -171,6 +171,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
             <p className="tipage__value" {...(hero.shared === undefined ? {} : { 'data-shared': hero.shared.key, 'data-value': hero.shared.value })}>
               {hero.value}
             </p>
+            {hero.after}
             {hero.sub === undefined ? null : (
               <p className="tipage__sub" {...hero.subData}>
                 {hero.sub}

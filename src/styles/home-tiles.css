@@ -622,6 +622,14 @@
   font-weight: 800;
   white-space: nowrap;
 }
+/* Batch SIMPLE-6, H12: the Sky tile's tag is the call's five dots, not a coloured badge. */
+.htile--sky .htile__tag {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  letter-spacing: 1px;
+}
 .htile__chev {
   margin-left: auto;
   font-size: var(--text-xl);

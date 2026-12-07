@@ -18,7 +18,7 @@ const full = (call: CallRead['call'], why = call ?? 'none'): SkyCallFull => ({
   event: EVENT,
   read: read(call, why),
   call,
-  word: call === 'Go' ? 'color likely' : call === 'Maybe' ? 'color possible' : call === 'Skip' ? 'color unlikely' : null,
+  word: call === 'Go' ? 'Good' : call === 'Maybe' ? 'Some color' : call === 'Skip' ? 'Flat' : null,
   from: null,
   to: null,
   sunDeg: 245,
@@ -45,7 +45,7 @@ describe('one event’s word', () => {
     const store = new Map<string, HeldCall>()
     const calls = (c: CallRead['call']): SkyCalls => ({ now: full(c), sunrise: null, sunset: full(c) })
     expect(holdSkyCalls(calls(null), store, '36.851,-75.980', t0).now?.call).toBeNull()
-    expect(holdSkyCalls(calls('Maybe'), store, '36.851,-75.980', t0).now?.word).toBe('color possible')
+    expect(holdSkyCalls(calls('Maybe'), store, '36.851,-75.980', t0).now?.word).toBe('Some color')
   })
 
   it('a word going to "no word" holds the word (a read lost mid-way does not blank the screen at once)', () => {
@@ -103,7 +103,7 @@ describe('every screen reads the same held word', () => {
     const skyPage = holdSkyCalls(calls('Maybe'), store, '36.851,-75.980', t0 + MIN)
     expect(home.now?.call).toBe('Go')
     expect(home.sunset?.call).toBe('Go')
-    expect(skyPage.now?.word).toBe('color likely')
+    expect(skyPage.now?.word).toBe('Good')
     /* Another spot has its own word. */
     expect(holdSkyCalls(calls('Maybe'), store, '36.900,-76.000', t0 + MIN).now?.call).toBe('Maybe')
   })

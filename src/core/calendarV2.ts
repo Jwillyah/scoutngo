@@ -72,7 +72,7 @@ export function dayLines(d: CalendarDay, clock: (t: Date | null) => string, spee
     if (c === 'surf') out.push({ cat: c, text: `Surf ${d.facts.surfFt === null ? '' : `${Math.round(d.facts.surfFt)} ft `}at sunrise ${clock(d.sunrise)}` })
     if (c === 'sky') {
       const at = d.marks.includes('colour-set') ? 'sunset' : 'sunrise'
-      out.push({ cat: c, text: `Color possible at ${at} ${clock(at === 'sunset' ? d.sunset : d.sunrise)}: cloud up high to catch it, little low cloud` })
+      out.push({ cat: c, text: `Some color at ${at} ${clock(at === 'sunset' ? d.sunset : d.sunrise)}: cloud up high to catch it, little low cloud` })
     }
     if (c === 'glassy') {
       const w = d.facts.windAtSunrise

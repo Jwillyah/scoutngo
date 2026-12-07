@@ -16,7 +16,7 @@ export const BEST_SKY_NOTE = 'A reminder to look, not a promise. The sun times a
 export interface BestSkyIcsInput {
   kind: 'sunrise' | 'sunset'
   spotName: string
-  /** "Likely", "Possible": the word when the file was made. */
+  /** "Good", "Some color": the word when the file was made (Batch SIMPLE-6, H12). */
   word: string
   setUp: Date
   colorFrom: Date

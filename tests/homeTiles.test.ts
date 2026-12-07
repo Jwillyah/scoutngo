@@ -35,7 +35,7 @@ describe('the moment', () => {
   const surf: Moment = { kind: 'glassy', at: at('2026-11-20T11:00:00Z'), eyebrow: 'Glassy', line: '1–2 ft', target: 'surf' }
 
   it('Sky only for a Likely call (Go) within 3 h', () => {
-    expect(sky?.line).toBe('Sunset color likely 4:52 PM · look WSW')
+    expect(sky?.line).toBe('Sunset 4:52 PM · Good · look WSW')
     expect(sky?.eyebrow).toBe('Coming up · 2 h 22 m')
     expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, sunDeg: 245 }, now, TZ)).toBeNull()
     expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: null, sunDeg: 245 }, at('2026-11-19T18:00:00Z'), TZ)).toBeNull()

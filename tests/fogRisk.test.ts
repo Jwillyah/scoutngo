@@ -158,7 +158,7 @@ describe('23 Nov, 4:20-4:55 PM: sea fog on the beach, colour inland', () => {
     const beach = fogSkyCall(callAt('sunset', sunset, 'Go'), fogSpot(BEACH, sunset))
     expect(beach.dropped).toBe(true)
     expect(beach.call.call).toBe('Maybe')
-    expect(beach.call.word).toBe('color possible')
+    expect(beach.call.word).toBe('Some color')
     /* The call and its read say the same thing (docs/failure-modes.md, A). */
     expect(beach.call.read?.call).toBe('Maybe')
     expect(beach.call.read?.why).toMatch(/^Fog possible on the beach at the sunset/)

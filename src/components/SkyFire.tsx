@@ -16,6 +16,7 @@ import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { eventCall } from '../core/briefing.ts'
 import { colorWords } from '../core/homeDay.ts'
 import { colorHeadline } from '../core/skyPage.ts'
+import { skyStep, stepStored } from '../core/skyStep.ts'
 import { litUntilDeg } from '../core/underLight.ts'
 import { showGuide, useBestView } from '../lib/useBestView.ts'
 import { bestViewOnMap, bestViewPlace } from '../core/bestView.ts'
@@ -133,8 +134,11 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
   const one = useSkyCalls(brief, venue, realNow, timeZone)[kind]
   const same = one !== null && event !== null && one.event.getTime() === event.getTime()
   /* When the one call has no word for that event yet (no forecast for its day, as on a logged past day), this page's own read stands. */
-  const call = same && one.call !== null ? one.call : (seen?.call ?? (verdict === null || event === null ? null : eventCall(verdict, kind, event, realNow).call))
-  const said = colorWords(call)
+  const callRead = same && one.call !== null ? (one.read ?? { call: one.call, agree: 0, of: 0 }) : seen !== null && seen.call !== null ? seen : verdict === null || event === null ? null : eventCall(verdict, kind, event, realNow)
+  const said = colorWords(callRead)
+  /* Batch SIMPLE-6, H12: the step's tone class keeps the old three (likely 4-5, possible 3, unlikely 1-2 and none). */
+  const step = skyStep(callRead)
+  const tone = step === null || step <= 2 ? 'unlikely' : step === 3 ? 'possible' : 'likely'
   /* Batch J, Section 5: the best view tonight, a tap draws the wedge and the spots on the map. */
   const view = useBestView(event === null ? null : venue, event)
   /* Batch SIMPLE-4, Section 5.8: the line only with a named place and its distance (src/core/bestView.ts bestViewPlace). */
@@ -169,8 +173,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
       place: placeName,
       outcome: OUTCOME_OF_RATING[rating],
       rating,
-      /* What the page said for that event, when it is the one on it. Stored as the call is named, "Color likely" (src/lib/fireLog.ts reads it back). */
-      forecast: event !== null && Math.abs(event.getTime() - toLog.at.getTime()) < 60_000 ? (said === null ? (verdict?.line ?? null) : said.charAt(0).toUpperCase() + said.slice(1)) : (had?.forecast ?? null),
+      /* What the page said for that event, when it is the one on it. Stored as the step, "Good · 4/5" (Batch SIMPLE-6 H12; src/core/skyStep.ts stepsOfWords reads it back, and the old words too). */
+      forecast: event !== null && Math.abs(event.getTime() - toLog.at.getTime()) < 60_000 ? (step === null ? (verdict?.line ?? null) : stepStored(step)) : (had?.forecast ?? null),
       photo: photo?.data ?? had?.photo ?? null,
       photoAt: photo === undefined ? (had?.photoAt ?? null) : photo.at,
     }
@@ -266,8 +270,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
       <p className="fire__head">Your log</p>
       <p className="fire__note">
         {log.length} {log.length === 1 ? 'entry' : 'entries'}, kept on this phone only.
-        {record.said === 0 ? '' : ` It fired ${record.fired} of ${record.said} times the forecast said possible or likely.`}
-        {record.rated === 0 ? '' : ` Your rating sat on the call's step ${record.hits} of ${record.rated} times.`}
+        {record.said === 0 ? '' : ` It fired ${record.fired} of ${record.said} times the forecast said Some color or better.`}
+        {record.rated === 0 ? '' : ` Your rating sat on the call's step ${record.hits} of ${record.rated} times, within one step ${record.near} of ${record.rated}.`}
       </p>
       <ul className="fire__entries">
         {log.slice(0, 3).map((e) => (
@@ -325,8 +329,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
       ) : data === 'loading' && same && one.call !== null ? (
         /* Batch SIMPLE-4, Section 5.8: no blank wait. The one sky call (kept from the last forecast) stands while this page's own read is asked. */
         <div className="fire__top" data-fire-cached>
-          <p className={`fire__big fire__verdict--${said === null ? 'unlikely' : said.replace(/^color /, '')}`} role="status" data-shared="skycall" data-value={said ?? ''}>
-            {colorHeadline(call)}
+          <p className={`fire__big fire__verdict--${tone}`} role="status" data-shared="skycall" data-value={said ?? ''}>
+            {colorHeadline(callRead)}
           </p>
           <p className="fire__when num">{one.from !== null && one.to !== null ? `Best ${clock(one.from)}–${clock(one.to)}` : `${kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${clock(event)}`} · updating</p>
         </div>
@@ -346,8 +350,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
             * Everything else is a row away.
             */}
           <div className="fire__top">
-            <p className={`fire__big fire__verdict--${said === null ? 'unlikely' : said.replace(/^color /, '')}`} role="status" data-shared="skycall" data-value={said ?? ''}>
-              {colorHeadline(call)}
+            <p className={`fire__big fire__verdict--${tone}`} role="status" data-shared="skycall" data-value={said ?? ''}>
+              {colorHeadline(callRead)}
             </p>
             {SKY_AGREE_BADGE ? (
               <span className="fire__chip num">

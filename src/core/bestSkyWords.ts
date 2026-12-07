@@ -2,8 +2,15 @@
  * WHERE'S THE COLOR? THE PAGE'S WORDS (Batch BEST SKY, Sections 3-5): the
  * radius, a window of time, what the grid says in a line.
  */
-import type { RadiusMi, RankedSpot } from './bestSky.ts'
+import type { ColorWord, RadiusMi, RankedSpot } from './bestSky.ts'
 import { formatClock } from './timezone.ts'
+
+/**
+ * Batch SIMPLE-6, H12: the spot's word said on the Sky call's 5-step scale (src/core/skyStep.ts), as H12 maps
+ * the old words: Likely 4 Good, Possible 3 Some color, Little (under Possible, the old Unlikely) 1-2, "Flat to a
+ * little". The score's bands (src/core/bestSky.ts) are unchanged; only what is said moved.
+ */
+export const BEST_WORD: Record<ColorWord, string> = { Likely: 'Good', Possible: 'Some color', Little: 'Flat to a little' }
 
 export const radiusWords = (r: RadiusMi, miles: boolean): string => (miles ? `${r} mi` : `${Math.round(r * 1.609344)} km`)
 

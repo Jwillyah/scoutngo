@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { readPhotoFacts } from '../src/core/exif.ts'
 import { formatClock } from '../src/core/timezone.ts'
-import { forecastCall, OUTCOME_OF_RATING, parseFireLog, photoTakenAt, RATING_LABEL, RATING_LEVEL, RATINGS, ratingHit, trackRecord, withEntry, type FireEntry } from '../src/lib/fireLog.ts'
+import { forecastSteps, OUTCOME_OF_RATING, parseFireLog, photoTakenAt, RATING_LABEL, RATING_STEP, RATINGS, ratingHit, trackRecord, withEntry, type FireEntry } from '../src/lib/fireLog.ts'
 
 /*
  * BATCH SIMPLE-3, SECTIONS 3.5 AND 3.6: the sky's rating in five steps that
@@ -12,26 +12,35 @@ import { forecastCall, OUTCOME_OF_RATING, parseFireLog, photoTakenAt, RATING_LAB
 const TZ = 'America/New_York'
 
 describe('five steps, mapped for the hit rate', () => {
-  it('Nothing · A little · Some · Good · Fired → Skip · Unlikely · Possible · Likely · Fire', () => {
-    expect(RATINGS.map((r) => RATING_LABEL[r])).toEqual(['Nothing', 'A little', 'Some', 'Good', 'Fired'])
-    expect(RATINGS.map((r) => RATING_LEVEL[r])).toEqual(['Skip', 'Unlikely', 'Possible', 'Likely', 'Fire'])
+  it('Batch SIMPLE-6, H12: the call\'s own five steps, Flat · A little · Some color · Good · Fire, 1 to 5; the stored keys are the same five, one to one', () => {
+    expect(RATINGS.map((r) => RATING_LABEL[r])).toEqual(['Flat', 'A little', 'Some color', 'Good', 'Fire'])
+    expect(RATINGS.map((r) => RATING_STEP[r])).toEqual([1, 2, 3, 4, 5])
   })
   it('the old three-way outcome follows, so the truth loop and older entries still read', () => {
     expect(RATINGS.map((r) => OUTCOME_OF_RATING[r])).toEqual(['nothing', 'meh', 'meh', 'fired', 'fired'])
   })
-  it('a hit is the rating on the call\'s step', () => {
-    expect(RATINGS.filter((r) => ratingHit(r, 'Go'))).toEqual(['good', 'fired'])
-    expect(RATINGS.filter((r) => ratingHit(r, 'Maybe'))).toEqual(['some'])
-    expect(RATINGS.filter((r) => ratingHit(r, 'Skip'))).toEqual(['nothing', 'little'])
-    expect([forecastCall('Color likely'), forecastCall('Color possible'), forecastCall('Color unlikely'), forecastCall('Fire possible'), forecastCall(null)]).toEqual(['Go', 'Maybe', 'Skip', 'Maybe', null])
+  it('a hit is the rating on the call\'s step; the old words map as H12 says (Unlikely 1-2, Possible 3, Likely 4)', () => {
+    const steps = (w: string) => forecastSteps(w)!
+    expect(RATINGS.filter((r) => ratingHit(r, steps('Good · 4/5')))).toEqual(['good'])
+    expect(RATINGS.filter((r) => ratingHit(r, steps('Fire · 5/5')))).toEqual(['fired'])
+    expect(RATINGS.filter((r) => ratingHit(r, steps('Color likely')))).toEqual(['good'])
+    expect(RATINGS.filter((r) => ratingHit(r, steps('Color possible')))).toEqual(['some'])
+    expect(RATINGS.filter((r) => ratingHit(r, steps('Color unlikely')))).toEqual(['nothing', 'little'])
+    expect([forecastSteps('Fire possible'), forecastSteps('Color unlikely: a lid of cloud'), forecastSteps(null), forecastSteps('No call yet')]).toEqual([{ lo: 3, hi: 3 }, { lo: 1, hi: 2 }, null, null])
+  })
+  it('an old "Color unlikely" is no longer counted as the forecast saying colour (it matched /likely|possible/)', () => {
+    const e: FireEntry = { id: 'a', date: '2026-11-12', event: 'sunset', place: 'P', outcome: 'fired', forecast: 'Color unlikely', photo: null, rating: 'some' }
+    expect(trackRecord([e])).toMatchObject({ said: 0, fired: 0, rated: 1, hits: 0, near: 1 })
   })
   it('one tap, changeable: a second rating replaces the first, and the hit rate counts it once', () => {
     const e = (rating: FireEntry['rating']): FireEntry => ({ id: '2026-11-23-sunset-AP', date: '2026-11-23', event: 'sunset', place: 'Atlantic Park Surf', outcome: OUTCOME_OF_RATING[rating ?? 'nothing'], forecast: 'Color likely', photo: null, rating })
     const log = withEntry(withEntry([], e('some')), e('fired'))
     expect(log).toHaveLength(1)
     expect(log[0].rating).toBe('fired')
-    expect(trackRecord(log)).toMatchObject({ rated: 1, hits: 1 })
-    expect(trackRecord(withEntry(log, e('little')))).toMatchObject({ rated: 1, hits: 0 })
+    /* "Color likely" is step 4 (H12): Fire is one step off, Good on it, A little two off. */
+    expect(trackRecord(log)).toMatchObject({ rated: 1, hits: 0, near: 1 })
+    expect(trackRecord(withEntry(log, e('good')))).toMatchObject({ rated: 1, hits: 1, near: 1 })
+    expect(trackRecord(withEntry(log, e('little')))).toMatchObject({ rated: 1, hits: 0, near: 0 })
   })
   it('kept and read back from the phone; a rating it does not know is dropped, the entry kept', () => {
     const kept = parseFireLog(JSON.stringify([{ id: 'x', date: '2026-11-23', event: 'sunset', place: 'P', outcome: 'fired', forecast: null, photo: null, rating: 'good', photoAt: 1 }, { id: 'y', date: '2026-11-22', event: 'sunset', place: 'P', outcome: 'meh', forecast: null, photo: null, rating: 'epic' }]))!

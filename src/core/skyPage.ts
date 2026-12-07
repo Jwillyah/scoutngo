@@ -9,6 +9,7 @@ import { getPosition } from 'suncalc'
 import type { LatLon } from './geo.ts'
 import type { LayerRead } from './fireOutlook.ts'
 import { colorWords } from './homeDay.ts'
+import type { StepEvidence } from './skyStep.ts'
 import type { Special, SpecialKind } from './specialLight.ts'
 
 /* ------------------------------------------------------------ the checks */
@@ -56,10 +57,9 @@ export function plainChecks(l: LayerRead | null, toward: string, seen: string | 
   ]
 }
 
-/** "Color likely" from the call; the page's headline. The words are colorWords' (src/core/homeDay.ts), the one set every screen uses (Batch QA, Section 0). */
-export function colorHeadline(call: 'Go' | 'Maybe' | 'Skip' | null): string {
-  const said = colorWords(call)
-  return said === null ? 'No call yet' : said.charAt(0).toUpperCase() + said.slice(1)
+/** "Some color" from the call; the page's headline. The words are colorWords' (src/core/homeDay.ts), the one set every screen uses (Batch QA, Section 0), on the 5-step scale since Batch SIMPLE-6, H12 (src/core/skyStep.ts). */
+export function colorHeadline(read: StepEvidence | null | undefined): string {
+  return colorWords(read) ?? 'No call yet'
 }
 
 /** The call's own why, its first sentence, without the verdict word in front: "5 of 5 models see lit low deck." */

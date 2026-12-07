@@ -5,7 +5,7 @@ import { formatClock } from '../core/timezone.ts'
 import { saveText } from '../lib/saveText.ts'
 import '../styles/bestsky-list.css'
 import type { BestSky, BestSkyEvent } from '../lib/useBestSky.ts'
-import { clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
+import { BEST_WORD, clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
 import { RadiusChips, WordPill } from './bestSkyBits.tsx'
 
 /*
@@ -21,7 +21,7 @@ export function BestSkyList({ venue, placeName, radius, sky, top, miles, timeZon
     <section className="bsky__page" aria-label="List">
       <p className="bsky__event">{ev === null ? '' : `${ev.kind === 'sunset' ? 'Sunset' : 'Sunrise'} ${formatClock(ev.at, timeZone)} · color ${clockSpan(ev.colorFrom, ev.colorTo, timeZone)}`}</p>
       <p className="bsky__big" data-bsky-best>
-        {best === null ? (sky.status === 'loading' ? '…' : 'Little anywhere') : distanceMeters(venue, best.spot.at) / 1000 < BETTER_FROM_KM ? 'Best right here' : `Best ${distanceWords(venue, best.spot.at, miles)}`}
+        {best === null ? (sky.status === 'loading' ? '…' : 'Flat to a little anywhere') : distanceMeters(venue, best.spot.at) / 1000 < BETTER_FROM_KM ? 'Best right here' : `Best ${distanceWords(venue, best.spot.at, miles)}`}
       </p>
       <p className="bsky__sum">{gridSummary(sky.ranked, sky.station ?? null)}</p>
       <RadiusChips radius={radius} miles={miles} onRadius={onRadius} />
@@ -78,6 +78,6 @@ export function BestSkyActions({ sky, chosen, timeZone, now, onShowOnMap }: { sk
 }
 
 function remind(ev: BestSkyEvent, r: RankedSpot): void {
-  const input = { kind: ev.kind, spotName: r.spot.name, word: r.word, setUp: ev.setUp, colorFrom: ev.colorFrom, colorTo: ev.colorTo, stamp: new Date() }
+  const input = { kind: ev.kind, spotName: r.spot.name, word: BEST_WORD[r.word], setUp: ev.setUp, colorFrom: ev.colorFrom, colorTo: ev.colorTo, stamp: new Date() }
   saveText(bestSkyIcs(input), 'text/calendar;charset=utf-8', bestSkyIcsFilename(input))
 }

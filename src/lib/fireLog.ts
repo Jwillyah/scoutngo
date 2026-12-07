@@ -13,6 +13,7 @@
 import { yoursChanged } from './backup.ts'
 import type { PhotoFacts } from '../core/exif.ts'
 import { zonedTimeToUtc } from '../core/timezone.ts'
+import { stepMiss, stepsOfWords, STEP_WORD, type SkyStep } from '../core/skyStep.ts'
 
 export const FIRE_LOG_KEY = 'scoutngo.fireLog.v1'
 
@@ -24,34 +25,33 @@ export const OUTCOME_LABEL: Record<FireOutcome, string> = { fired: 'It fired', m
  * THE FIVE-STEP RATING (Batch SIMPLE-3, Section 3.5): one tap, changeable,
  * in the call's own steps so the hit rate can hold the two side by side.
  *
- *   Nothing · A little · Some · Good · Fired
- *   Skip      Unlikely   Possible  Likely  Fire     (the hit-rate scale)
+ * Batch SIMPLE-6, H12: the call itself is now said on these five steps
+ * (src/core/skyStep.ts), and the buttons carry the call's own words:
+ *
+ *   Flat · A little · Some color · Good · Fire
+ *   1      2          3            4      5
+ *
+ * The stored keys did not change and sit on the same five steps, one to one
+ * ('nothing' 1 ... 'fired' 5), so a stored rating needs no rewrite: only its
+ * label moved (Nothing -> Flat, Some -> Some color, Fired -> Fire). An older
+ * entry with an outcome and no rating stays unrated: "fired" is Good or Fire
+ * and "meh" A little or Some color, and which was not kept.
  *
  * The three-way outcome stays (the truth loop and the older entries read
- * it): Nothing is nothing, A little and Some are meh, Good and Fired fired.
+ * it): Flat is nothing, A little and Some color are meh, Good and Fire fired.
  */
 export type SkyRating = 'nothing' | 'little' | 'some' | 'good' | 'fired'
 export const RATINGS: readonly SkyRating[] = ['nothing', 'little', 'some', 'good', 'fired']
-export const RATING_LABEL: Record<SkyRating, string> = { nothing: 'Nothing', little: 'A little', some: 'Some', good: 'Good', fired: 'Fired' }
-export type RatingLevel = 'Skip' | 'Unlikely' | 'Possible' | 'Likely' | 'Fire'
-export const RATING_LEVEL: Record<SkyRating, RatingLevel> = { nothing: 'Skip', little: 'Unlikely', some: 'Possible', good: 'Likely', fired: 'Fire' }
+export const RATING_STEP: Record<SkyRating, SkyStep> = { nothing: 1, little: 2, some: 3, good: 4, fired: 5 }
+export const RATING_LABEL: Record<SkyRating, string> = { nothing: STEP_WORD[1], little: STEP_WORD[2], some: STEP_WORD[3], good: STEP_WORD[4], fired: STEP_WORD[5] }
 export const OUTCOME_OF_RATING: Record<SkyRating, FireOutcome> = { nothing: 'nothing', little: 'meh', some: 'meh', good: 'fired', fired: 'fired' }
 
-/** The call a forecast's words made: "Color likely" Go, "Color possible" Maybe, "Color unlikely" Skip; null when it said none. */
-export function forecastCall(forecast: string | null): 'Go' | 'Maybe' | 'Skip' | null {
-  if (forecast === null) return null
-  if (/unlikely/i.test(forecast)) return 'Skip'
-  if (/likely/i.test(forecast)) return 'Go'
-  if (/possible/i.test(forecast)) return 'Maybe'
-  return null
-}
+/** The steps a stored forecast named (src/core/skyStep.ts stepsOfWords: "Good · 4/5", or the old words, Unlikely 1-2). */
+export const forecastSteps = stepsOfWords
 
-/** A hit: the rating sits on the call's step. Go: Likely or Fire. Maybe: Possible. Skip: Skip or Unlikely. */
-export function ratingHit(rating: SkyRating, call: 'Go' | 'Maybe' | 'Skip'): boolean {
-  const level = RATING_LEVEL[rating]
-  if (call === 'Go') return level === 'Likely' || level === 'Fire'
-  if (call === 'Maybe') return level === 'Possible'
-  return level === 'Skip' || level === 'Unlikely'
+/** A hit: the rating's step inside the forecast's steps (an old "Color unlikely" is 1-2, so either is a hit). */
+export function ratingHit(rating: SkyRating, said: { lo: SkyStep; hi: SkyStep }): boolean {
+  return stepMiss(RATING_STEP[rating], said) === 0
 }
 
 /** When the photo was taken, ms: its own offset when the camera wrote one, else its wall clock read in the spot's zone; null when it did not say. */
@@ -74,7 +74,7 @@ export interface FireEntry {
   event: 'sunrise' | 'sunset'
   place: string
   outcome: FireOutcome
-  /** What the forecast said beforehand, when it was shown: "Fire possible". */
+  /** What the forecast said beforehand, when it was shown: "Good · 4/5" since H12; older entries "Color possible", "Fire possible". */
   forecast: string | null
   /** A thumbnail as a data URL, made on the phone. */
   photo: string | null
@@ -144,15 +144,20 @@ export function writeFireLog(log: readonly FireEntry[], storage: Pick<Storage, '
 }
 
 /**
- * How often it fired when the forecast said so: "fired 3 of 4 times it said
- * likely or possible"; and, of the entries rated in five steps against a
- * call, how many sat on the call's step (`rated`, `hits`).
+ * How often it fired when the forecast said colour (Some color or better,
+ * the old Possible and Likely): "fired 3 of 4 times"; and, of the entries
+ * rated in five steps against a call, how many sat on the call's step
+ * (`hits`) and how many within one step of it (`near`, hits included).
+ *
+ * Batch SIMPLE-6, H12: `said` used to test /likely|possible/, which
+ * "Color unlikely" matches, so every Skip counted as the forecast saying
+ * colour. Now it is the steps.
  */
-export function trackRecord(log: readonly FireEntry[]): { said: number; fired: number; rated: number; hits: number } {
-  const said = log.filter((e) => e.forecast !== null && /likely|possible/.test(e.forecast))
-  const rated = log.flatMap((e) => {
-    const call = forecastCall(e.forecast)
-    return e.rating == null || call === null ? [] : [ratingHit(e.rating, call)]
+export function trackRecord(log: readonly FireEntry[]): { said: number; fired: number; rated: number; hits: number; near: number } {
+  const said = log.filter((e) => (stepsOfWords(e.forecast)?.lo ?? 0) >= 3)
+  const misses = log.flatMap((e) => {
+    const steps = stepsOfWords(e.forecast)
+    return e.rating == null || steps === null ? [] : [stepMiss(RATING_STEP[e.rating], steps)]
   })
-  return { said: said.length, fired: said.filter((e) => e.outcome === 'fired').length, rated: rated.length, hits: rated.filter(Boolean).length }
+  return { said: said.length, fired: said.filter((e) => e.outcome === 'fired').length, rated: misses.length, hits: misses.filter((m) => m === 0).length, near: misses.filter((m) => m <= 1).length }
 }

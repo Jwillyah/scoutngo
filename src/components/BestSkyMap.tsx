@@ -6,7 +6,7 @@ import { inView } from '../core/tileView.ts'
 import { IMAGERY_TEMPLATE } from '../lib/offlineSources.ts'
 import { tileUrl } from '../lib/tileRange.ts'
 import type { BestSky } from '../lib/useBestSky.ts'
-import { clockSpan, radiusWords } from '../core/bestSkyWords.ts'
+import { BEST_WORD, clockSpan, radiusWords } from '../core/bestSkyWords.ts'
 import { formatClock } from '../core/timezone.ts'
 import { RadiusChips, WordPill } from './bestSkyBits.tsx'
 
@@ -33,7 +33,7 @@ export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, o
         ) : sky.status === 'failed' ? (
           <p className="bsky__best">The forecast did not answer for the area.</p>
         ) : best === null ? (
-          <p className="bsky__best">Little color likely anywhere within {radiusWords(radius, miles)}</p>
+          <p className="bsky__best">Flat to a little anywhere within {radiusWords(radius, miles)}</p>
         ) : (
           <>
             <p className="bsky__best">
@@ -68,7 +68,7 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue: 
   const spread = spreadPins([...truePins, you])
   const pins = top.map((r, i) => ({ r, p: spread[i], at: truePins[i] }))
   const youAt = spread[spread.length - 1]
-  const youText = `You · ${sky.here === null ? '…' : sky.here.word === 'Little' ? 'little here' : `${sky.here.word.toLowerCase()} here`}`
+  const youText = `You · ${sky.here === null ? '…' : `${BEST_WORD[sky.here.word].toLowerCase()} here`}`
   const labels = [...pins.map(({ r, p }) => ({ text: r.spot.name, p })), { text: youText, p: youAt }]
   const sunLab =
     sun === null || ev === null

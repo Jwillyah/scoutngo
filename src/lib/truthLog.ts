@@ -12,6 +12,7 @@
  *
  * Kept in localStorage, exportable as a file and deletable. Nothing else.
  */
+import { stepsOfWords } from '../core/skyStep.ts'
 import { getTimes } from 'suncalc'
 import type { PhotoMeta } from './compare/photoMeta.ts'
 import { photoInstant } from './compare/pose.ts'
@@ -184,10 +185,10 @@ export function withEntries(log: readonly TruthEntry[], add: readonly TruthEntry
 export interface HitRate {
   /** Shoots (one per place, day and event) with an outcome. */
   shoots: number
-  /** Where Sky fire said possible or likely: how many, and how many fired. */
+  /** Where Sky fire said Some color or better (the old possible or likely): how many, and how many fired. */
   firesaid: number
   firedWhenSaid: number
-  /** Where it said unlikely, how many fired anyway. */
+  /** Where it said Flat or A little (the old unlikely), how many fired anyway. */
   unlikelySaid: number
   firedWhenUnlikely: number
   /** Photos in golden hour, of all logged. */
@@ -204,8 +205,9 @@ export function hitRate(log: readonly TruthEntry[]): HitRate {
     if (!shoots.has(key)) shoots.set(key, e)
   }
   const s = [...shoots.values()]
-  const said = s.filter((e) => e.said.fire !== null && /likely|possible/.test(e.said.fire) && !/unlikely/.test(e.said.fire))
-  const unlikely = s.filter((e) => e.said.fire !== null && /unlikely/.test(e.said.fire))
+  /* Batch SIMPLE-6, H12: by the steps the words name (src/core/skyStep.ts stepsOfWords), the new "Good · 4/5" and the old words alike. */
+  const said = s.filter((e) => (stepsOfWords(e.said.fire)?.lo ?? 0) >= 3)
+  const unlikely = s.filter((e) => (stepsOfWords(e.said.fire)?.hi ?? 3) <= 2)
   return {
     shoots: s.length,
     firesaid: said.length,

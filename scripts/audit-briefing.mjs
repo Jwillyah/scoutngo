@@ -17,7 +17,7 @@
  *             value (or a dash), one line and ›; their pictures live: the
  *             wind's arrows point the way the Wind tile's words say, the
  *             tide is a curve when there is a turn, the sky's art is warm
- *             only for a Likely or Possible call
+ *             only for a call of Some color or better (H12; the old Likely or Possible)
  *   dock      Map and Menu, nothing else; Menu opens the menu
  *   words     never "safe", never "clear to", never a red ground
  *   first run a bare launch: "Where do you go?" with its box focused, spots
@@ -65,7 +65,7 @@ const READ = `JSON.stringify((() => {
   /* Batch SIMPLE-3, Section 2.5: an hour scrolled out of the weather strip is clipped by the strip, not off the side. */
   const side = [...home.querySelectorAll('*')].filter((e) => vis(e) && !e.closest('.lsky') && !e.closest('.hwtile__hours') && (e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().left < r.left - 1)).map(cls).slice(0, 4)
   const scrolls = [home, ...home.querySelectorAll('*')].some((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1)
-  const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev, .htile__maphint'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null }))
+  const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev, .htile__maphint'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null, tag: t.querySelector('.htile__tag')?.textContent ?? null }))
   const w = home.querySelector('.hwtile')
   const tileBox = home.querySelector('.htiles')?.getBoundingClientRect()
   return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
@@ -163,7 +163,10 @@ try {
     const tide = h.tiles.find((t) => t.kind === 'tide')
     if (tide !== undefined && /^(High|Low) /.test(tide.value) && tide.curve !== 'strip') fail(`${label}: the Tide tile says ${tide.value} and draws no curve`)
     const sky = h.tiles.find((t) => t.kind === 'sky')
-    if (sky !== undefined && sky.sky !== null && (sky.sky === 'lit') !== /^(Likely|Possible)$/.test(sky.value.trim())) fail(`${label}: the Sky tile says ${sky.value} and its art is ${sky.sky}`)
+    /* Batch SIMPLE-6, H12: lit art for a call of Some color or better (a Maybe or a Go), the step's five dots beside the label. */
+    if (sky !== undefined && sky.sky !== null && (sky.sky === 'lit') !== /^(Some color|Good|Fire)$/.test(sky.value.trim())) fail(`${label}: the Sky tile says ${sky.value} and its art is ${sky.sky}`)
+    const skyStepOf = sky === undefined ? null : ({ Flat: 1, 'A little': 2, 'Some color': 3, Good: 4, Fire: 5 }[sky.value.trim()] ?? null)
+    if (skyStepOf !== null && sky.tag !== '●'.repeat(skyStepOf) + '○'.repeat(5 - skyStepOf)) fail(`${label}: the Sky tile says ${sky.value} and its dots ${JSON.stringify(sky.tag)}`)
     if (JSON.stringify(h.dock) !== JSON.stringify(['Open the map', 'Menu'])) fail(`${label}: the dock is ${JSON.stringify(h.dock)}, not Map and Menu alone`)
     await page.screenshot({ path: join(OUT, `home-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
     const ground = await ev(`getComputedStyle(document.querySelector('.home')).backgroundImage`)

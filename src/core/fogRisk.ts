@@ -521,5 +521,5 @@ export function fogSkyCallAt(call: SkyCall, fog: FogHour): FogSkyCall {
   /* Addendum 6, G8: "Fog on the beach" only when seen (fogSay); at an event ahead it is possible. */
   const why = `${fogSay(fog) === 'now' ? 'Fog on the beach' : 'Fog possible on the beach'} at the ${call.kind}: ${fog.reasons.join(', ')}.`
   const read = call.read === null ? null : { ...call.read, call: next, why: `${why} ${call.read.why}` }
-  return { call: { ...call, call: next, word: colorWords(next), read }, dropped: true, fog, line: ABOVE_FOG_LINE }
+  return { call: { ...call, call: next, word: colorWords(read ?? { call: next, agree: 0, of: 0 }), read }, dropped: true, fog, line: ABOVE_FOG_LINE }
 }

@@ -215,8 +215,8 @@ function MenuSheet({ venue, placeShort, timeZone, units, drone, rows, photoTools
       const d = past ? (brief.days[1] ?? null) : day
       const read = past ? (d?.reads.sunrise ?? null) : (d?.reads.sunset ?? null)
       const ev = past ? (d?.events.sunrise ?? null) : (d?.events.sunset ?? null)
-      const said = colorWords(read?.call ?? null)
-      return { title: 'Sky', big: said === null ? '—' : said.replace(/^./, (c) => c.toUpperCase()), line: ev == null ? '' : `${past ? 'sunrise' : 'sunset'} ${clock(ev)}`, target: 'sky' }
+      const said = colorWords(read)
+      return { title: 'Sky', big: said ?? '—', line: ev == null ? '' : `${past ? 'sunrise' : 'sunset'} ${clock(ev)}`, target: 'sky' }
     }
     if (k === 'surf') return { title: 'Surf', big: surf.nowWords ?? '—', line: surf.away !== null ? `nearest: ${surf.away.name}` : surf.now === null ? '' : `${(surf.now.quality ?? surf.now.tag).toLowerCase()} now`, target: 'surf' }
     if (k === 'wind') {

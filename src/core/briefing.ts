@@ -85,6 +85,14 @@ export interface CallRead {
   /** Models agreeing that it fires, for the week's certainty dots. */
   agree: number
   of: number
+  /**
+   * Batch SIMPLE-6, H12: the rest of what picks a Skip's step, 1 or 2
+   * (src/core/skyStep.ts): how many named models see the opposite sky's
+   * pink, and whether the models' mean sky lights a layer. Left out (an
+   * older read, a test): none.
+   */
+  glowAgree?: number
+  meanLit?: boolean
 }
 
 const firing = (v: FireVerdict) => [...v.perLayer].sort((a, b) => b.agree - a.agree)[0]
@@ -235,7 +243,7 @@ export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: D
 }
 
 function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat: SatRead | null, obs: CallObs | null): CallRead {
-  const base = { kind, event, confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 0, of: 0, gapLine: obs?.gap?.state == null ? null : obs.gap.line }
+  const base = { kind, event, confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 0, of: 0, gapLine: obs?.gap?.state == null ? null : obs.gap.line, glowAgree: v?.afterglow?.agree ?? 0, meanLit: v?.sky.layers.some((l) => l.fires) ?? false }
   const near = Math.abs(event.getTime() - now.getTime()) <= CONFIRM_WITHIN_MS
   if (sat !== null && sat.blocked) return { ...base, agree: v?.agree ?? 0, of: v?.of ?? 0, call: 'Skip', why: `${sat.line}.` }
   if (sat !== null && near && sat.canvas && v?.station?.lowClear === true && (v === null || v.word === 'unlikely')) {
@@ -312,7 +320,7 @@ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat:
   /* Batch SIMPLE-4, 3.2: "nothing under the light" from a report the cloud has moved on from is not a confirmation. */
   if (v.word === 'likely' && confirmed && movedOn !== null && v.station?.station === obs?.sky?.sky.station) return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Not confirmed: ${movedOn.line}.` }
   if (v.word === 'likely' && confirmed) return { ...base, ...timing, by: v.station?.station ?? null, confirmed, call: 'Go', why: `${lit ?? 'The models see a lit layer'}; ${v.station?.station ?? 'the station'} shows nothing under the light${sat !== null && sat.canvas ? '; the satellite sees the high cloud' : ''}.` }
-  if (v.word === 'likely' && !satAgrees) return { ...base, ...timing, call: 'Maybe', why: `Likely by the models, but ${sat?.line.replace(/^The /, 'the ') ?? ''}.` }
+  if (v.word === 'likely' && !satAgrees) return { ...base, ...timing, call: 'Maybe', why: `The models see color, but ${sat?.line.replace(/^The /, 'the ') ?? ''}.` }
   if (v.word === 'likely') return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Final call within the hour, from the stations.` }
   return { ...base, ...timing, call: 'Maybe', why: `Possible: ${lit ?? 'some models see a lit layer'}.` }
 }

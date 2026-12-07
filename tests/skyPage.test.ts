@@ -30,9 +30,9 @@ describe('the three checks, said plainly', () => {
 
 describe('the headline and its reason', () => {
   it('the call in words, and the read\'s own first sentence', () => {
-    expect(colorHeadline('Go')).toBe('Color likely')
-    expect(colorHeadline('Maybe')).toBe('Color possible')
-    expect(colorHeadline('Skip')).toBe('Color unlikely')
+    expect(colorHeadline({ call: 'Go', agree: 4, of: 5 })).toBe('Good')
+    expect(colorHeadline({ call: 'Maybe', agree: 2, of: 5 })).toBe('Some color')
+    expect(colorHeadline({ call: 'Skip', agree: 0, of: 5 })).toBe('Flat')
     expect(colorHeadline(null)).toBe('No call yet')
     expect(plainReason('Likely: 5 of 5 models see lit low deck. Final call 4:00 PM.')).toBe('5 of 5 models see lit low deck.')
     expect(plainReason('Unlikely: no clouds to catch the light')).toBe('No clouds to catch the light.')

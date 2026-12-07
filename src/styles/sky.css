@@ -752,3 +752,40 @@
   font-size: var(--text-sm);
   color: var(--glass-ink-2);
 }
+
+/* Batch SIMPLE-6, H12: the call's step, five dots under the word; "could go 2–4" beside them; the afternoon's kept steps on Sunset. */
+.skystep {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 10px;
+}
+.skystep__dots {
+  font-size: var(--text-md);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.skystep__could {
+  font-size: var(--text-sm);
+  color: var(--glass-ink-2);
+}
+.skystep__strip {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  font-size: var(--text-sm);
+  color: var(--glass-ink-2);
+}
+.skystep__cell {
+  white-space: nowrap;
+}
+.skystep__strip .skystep__dots {
+  font-size: var(--text-sm);
+  letter-spacing: 1px;
+}

@@ -17,7 +17,7 @@
  *             of a cam anywhere (nothing fetched or kept by us); rows Clouds
  *             (the station and its age) · Moving · Rare light · Next, then
  *             More details
- *   Tonight   the call (Color likely / possible / unlikely, or No call yet),
+ *   Tonight   the call (Flat / A little / Some color / Good / Fire and its five dots, or No call yet),
  *             the drawn sky (an SVG, never an image), rows Golden · Color ·
  *             Blue hour · Moon, "Best spot near me ›" and "Viewfinder ›"
  *   Sunrise   the same, the rows in the morning's order
@@ -60,6 +60,13 @@ const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(SPOT.lat), St
 const kit = { bodyIds: ['sony-a7iv'], lensIds: ['zoom-24-70-f2.8'], droneIds: [], styleNotes: '' }
 const url = new URL(await shareLink(`${APP_ORIGIN}/`, { id: 'sky', name: 'Sky check', savedAt: '2026-11-19T00:00:00Z', venue, kit, positions: [] }))
 const NWS = 'https://api.weather.gov'
+/*
+ * Batch SIMPLE-6, H12: two steps this phone "showed" earlier today for the sunset, kept as the app keeps them
+ * (src/lib/skyCallSteps.ts): 8:10 AM Some color, 9:40 AM A little. Sunset's strip says those two hours and
+ * now, nothing else; the Sunrise (none kept) draws no strip.
+ */
+const SUNSET_MS = getTimes(new Date('2026-11-19T17:00:00Z'), SPOT.lat, SPOT.lon).sunset.getTime()
+const KEPT_STEPS = JSON.stringify({ [`${SPOT.lat.toFixed(3)},${SPOT.lon.toFixed(3)}|sunset|${SUNSET_MS}`]: { event: SUNSET_MS, marks: [{ at: Date.parse('2026-11-19T13:10:00Z'), step: 3 }, { at: Date.parse('2026-11-19T14:40:00Z'), step: 2 }] } })
 const OBS = { properties: { rawMessage: 'KNTU 191518Z 20008KT 10SM BKN055 BKN250 15/12 A3001', timestamp: '2026-11-19T15:18:00Z' } }
 
 const LOOKS = [
@@ -109,6 +116,8 @@ const LOOK = `(() => {
     kind: root.className,
     eyebrow: root.querySelector('.tipage__eyebrow')?.textContent ?? null,
     value: root.querySelector('.tipage__value')?.textContent ?? null,
+    dots: root.querySelector('.tipage__hero [data-sky-dots]')?.textContent ?? null,
+    callStrip: [...root.querySelectorAll('[data-call-strip] li')].map((li) => li.textContent.replace(/\\s+/g, ' ').trim()),
     shared: root.querySelector('.tipage__value')?.getAttribute('data-shared') ?? null,
     line: root.querySelector('.tipage__sub')?.textContent ?? null,
     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
@@ -150,8 +159,9 @@ try {
       return r.fulfill({ status: 503, body: 'not in this audit' })
     })
     await ctx.addInitScript(
-      ([top, bottom]) => {
+      ([top, bottom, kept]) => {
         try {
+          localStorage.setItem('scoutngo.skySteps.v1', kept)
           localStorage.setItem('scoutngo.landing.v1', 'true')
           localStorage.setItem('scoutngo.activities.v1', JSON.stringify(['surf', 'fish', 'shoot']))
         } catch {
@@ -193,7 +203,7 @@ try {
         })
         Object.defineProperty(MediaDevices.prototype, 'enumerateDevices', { configurable: true, writable: true, value: async () => [{ kind: 'videoinput', deviceId: 'back', label: 'Back Camera' }] })
       },
-      [look.top, look.bottom],
+      [look.top, look.bottom, KEPT_STEPS],
     )
     const page = await ctx.newPage()
     await page.clock.install({ time: NOW })
@@ -278,7 +288,19 @@ try {
         }
       }
       if (tab.id === 'sunset' || tab.id === 'sunrise') {
-        if (!/^(Color (likely|possible|unlikely)|No call yet)$/.test(t.value ?? '')) fail(`${k}: the call reads ${JSON.stringify(t.value)}`)
+        /* Batch SIMPLE-6, H12: the call on the 5-step scale, its word and five dots filled to the step (src/core/skyStep.ts). */
+        if (!/^(Flat|A little|Some color|Good|Fire|No call yet)$/.test(t.value ?? '')) fail(`${k}: the call reads ${JSON.stringify(t.value)}`)
+        const stepOf = { Flat: 1, 'A little': 2, 'Some color': 3, Good: 4, Fire: 5 }[t.value ?? ''] ?? null
+        if (stepOf !== null && t.dots !== '●'.repeat(stepOf) + '○'.repeat(5 - stepOf)) fail(`${k}: the call reads ${JSON.stringify(t.value)} and its dots ${JSON.stringify(t.dots)}`)
+        /* H12: how the call moved, only from the steps kept on the phone: the two seeded hours and now on Sunset; none on Sunrise. */
+        const wantStrip = tab.id === 'sunset' && t.dots !== null ? ['8a ●●●○○', '9a ●●○○○', `now ${t.dots}`] : []
+        if (JSON.stringify(t.callStrip) !== JSON.stringify(wantStrip)) fail(`${k}: the call's strip reads ${JSON.stringify(t.callStrip)}, not ${JSON.stringify(wantStrip)}`)
+        /* And the app keeps what it shows: a mark for the sunset at the step on screen, made in this run (the seeded two are before NOW). */
+        if (tab.id === 'sunset' && stepOf !== null) {
+          const kept = await ev(`JSON.parse(localStorage.getItem('scoutngo.skySteps.v1') ?? '{}')`)
+          const marks = kept[`${SPOT.lat.toFixed(3)},${SPOT.lon.toFixed(3)}|sunset|${SUNSET_MS}`]?.marks ?? []
+          if (!marks.some((m) => m.at >= NOW.getTime() && m.step === stepOf)) fail(`${k}: the step shown (${stepOf}) was not kept on the phone: ${JSON.stringify(marks)}`)
+        }
         if (!t.picture) fail(`${k}: no drawn sky and no words saying why`)
         /* The eyebrow says the event's day, the pill never does (S3.1). */
         if (!/^(Tonight|This morning|Tomorrow AM|Tomorrow PM|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}) · (Sunset|Sunrise) \d{1,2}:\d\d [AP]M$/.test(t.eyebrow ?? '')) fail(`${k}: the eyebrow reads ${JSON.stringify(t.eyebrow)}, not the day and the event`)

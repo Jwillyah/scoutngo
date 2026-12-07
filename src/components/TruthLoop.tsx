@@ -256,7 +256,7 @@ export function TruthLoop({ timeZone, venue, placeName, target, onPickTarget, on
       <p className="fire__note">
         {r.shoots === 0
           ? 'No shoots logged yet. Pick the photos after a sunrise or sunset to start.'
-          : `${r.shoots} ${r.shoots === 1 ? 'shoot' : 'shoots'} logged. ${r.firesaid === 0 ? 'Sky color was not shown for any of them.' : `When Sky color said possible or likely it fired ${r.firedWhenSaid} of ${r.firesaid} times.`}${r.unlikelySaid === 0 ? '' : ` When it said unlikely it fired ${r.firedWhenUnlikely} of ${r.unlikelySaid}.`} ${r.golden} of ${r.photos} photos in golden hour.`}
+          : `${r.shoots} ${r.shoots === 1 ? 'shoot' : 'shoots'} logged. ${r.firesaid === 0 ? 'Sky color was not shown for any of them.' : `When Sky color said Some color or better it fired ${r.firedWhenSaid} of ${r.firesaid} times.`}${r.unlikelySaid === 0 ? '' : ` When it said Flat or A little it fired ${r.firedWhenUnlikely} of ${r.unlikelySaid}.`} ${r.golden} of ${r.photos} photos in golden hour.`}
       </p>
       {log.length === 0 && undo === null ? null : (
         <div className="btn-row">

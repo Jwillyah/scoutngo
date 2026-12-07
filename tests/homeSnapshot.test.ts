@@ -27,7 +27,11 @@ function drawn(shown: Record<HomePart, Shown<unknown> | null>) {
     const p = shown[k]
     if (p === null) return 'skeleton'
     const d = p.data as { value?: { text: string } | null; turns?: { at: number; kind: string }[]; call?: string; tempC?: number } | null
-    if (k === 'sky') return colorWords((d as { call: 'Go' | 'Maybe' | 'Skip' | null } | null)?.call ?? null) ?? '—'
+    /* Batch SIMPLE-6, H12: the recorded states carry the call and no step (they predate it); Go and Maybe are steps 4 and 3 whatever the models' count. */
+    if (k === 'sky') {
+      const call = (d as { call: 'Go' | 'Maybe' | 'Skip' | null } | null)?.call ?? null
+      return colorWords(call === null ? null : { call, agree: 0, of: 0 }) ?? '—'
+    }
     if (k === 'tide') {
       const next = d?.turns?.find((x) => x.at > now.getTime())
       return next === undefined ? '—' : `${next.kind} ${new Date(next.at).toISOString()}`
@@ -86,9 +90,9 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
   it('the fixture is the report: A and B differ where the field saw them differ', () => {
     const a = drawn(Object.fromEntries(HOME_PARTS.map((k) => [k, { data: F.A[k], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>)
     const b = drawn(Object.fromEntries(HOME_PARTS.map((k) => [k, { data: F.B[k], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>)
-    expect([a.tiles.sky, a.tiles.surf, a.tiles.tide, a.card]).toEqual(['color possible', '1–2 ft', '—', null])
+    expect([a.tiles.sky, a.tiles.surf, a.tiles.tide, a.card]).toEqual(['Some color', '1–2 ft', '—', null])
     /* Batch SIMPLE-5, A1.3: the recorded state B carries no gap toward the sun seen (it predates the rule), so the card says the window, not "Color on now". */
-    expect([b.tiles.sky, b.tiles.surf, b.tiles.tide, b.card]).toEqual(['color likely', '2–3 ft', 'high 2026-11-24T01:58:00.000Z', 'Sunset window now'])
+    expect([b.tiles.sky, b.tiles.surf, b.tiles.tide, b.card]).toEqual(['Good', '2–3 ft', 'high 2026-11-24T01:58:00.000Z', 'Sunset window now'])
   })
 
   it('the first open on a phone with nothing kept: each part is a skeleton until its inputs are in, then B; never A, never a dash on the way', () => {
@@ -96,7 +100,7 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
     expect(frames.length).toBe(HOME_PARTS.length + 1)
     for (const f of frames) {
       for (const k of HOME_PARTS) expect(['skeleton', drawn(Object.fromEntries(HOME_PARTS.map((x) => [x, { data: F.B[x], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>).tiles[k]], `${k}`).toContain(f.tiles[k])
-      expect(f.tiles.sky).not.toBe('color possible')
+      expect(f.tiles.sky).not.toBe('Some color')
       expect(f.tiles.surf).not.toBe('1–2 ft')
       expect(f.tiles.tide).not.toBe('—')
     }
@@ -111,7 +115,7 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two 
     }
     expect(seen.size).toBe(1)
     const [only] = [...seen].map((s) => JSON.parse(s))
-    expect(only.tiles.sky).toBe('color likely')
+    expect(only.tiles.sky).toBe('Good')
     expect(only.tiles.surf).toBe('2–3 ft')
     expect(only.card).toBe('Sunset window now')
   })

@@ -14,10 +14,10 @@ const at = (iso: string) => new Date(`${iso}-05:00`)
  */
 describe('21 Nov sunrise: the window 6:20-6:30 AM', () => {
   const event = at('2026-11-21T06:48:00')
-  const c = { kind: 'sunrise', event, read: null, call: 'Go', word: 'color likely', from: at('2026-11-21T06:20:00'), to: at('2026-11-21T06:30:00'), sunDeg: 115, lookDeg: 112, dayIndex: 0 } as SkyCall
+  const c = { kind: 'sunrise', event, read: null, call: 'Go', word: 'Good', from: at('2026-11-21T06:20:00'), to: at('2026-11-21T06:30:00'), sunDeg: 115, lookDeg: 112, dayIndex: 0 } as SkyCall
   it('says it from 45 minutes before the window starts, with 15 or more to spare', () => {
     expect(goAlertDue(c, at('2026-11-21T05:30:00'), [], TZ)).toBeNull()
-    expect(goAlertDue(c, at('2026-11-21T05:36:00'), [], TZ)).toBe('Go now · color likely · 6:20 AM–6:30 AM · look ESE')
+    expect(goAlertDue(c, at('2026-11-21T05:36:00'), [], TZ)).toBe('Go now · Good · 6:20 AM–6:30 AM · look ESE')
     expect(goAlertDue(c, at('2026-11-21T06:05:00'), [], TZ)).not.toBeNull()
   })
   it('never after the window has ended: 6:52 AM says nothing', () => {

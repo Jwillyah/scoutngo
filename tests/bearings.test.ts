@@ -47,10 +47,10 @@ describe('sky: the look is the sun at the event (fixture: Norfolk, 4 Dec sunset,
   const sunset = getTimes(new Date('2026-12-04T17:00:00Z'), venue.lat, venue.lon).sunset as Date
   const sunDeg = getPosition(sunset, venue.lat, venue.lon).azimuth
   const read = { kind: 'sunset' as const, event: sunset, call: 'Go' as const, why: '', confirmed: true, colorFrom: new Date(sunset.getTime() - 5 * 60_000), colorTo: new Date(sunset.getTime() + 15 * 60_000), setUp: null, agree: 3, of: 5, gapAt: new Date(sunset.getTime() - 10 * 60_000) }
-  const c = { kind: 'sunset', event: sunset, read, call: 'Go', word: 'color likely', from: read.colorFrom, to: read.colorTo, sunDeg, dayIndex: 0, verdict: null, doubt: null, clearsAt: null, fog: null } as SkyCallFull
+  const c = { kind: 'sunset', event: sunset, read, call: 'Go', word: 'Good', from: read.colorFrom, to: read.colorTo, sunDeg, dayIndex: 0, verdict: null, doubt: null, clearsAt: null, fog: null } as SkyCallFull
   it('the moment card, the Go alert, the Now headline', () => {
     expect(sunDeg).toBeCloseTo(242.4, 1)
-    expect(skyMoment(c, new Date(sunset.getTime() - 30 * 60_000), TZ)?.line).toBe('Sunset color likely 4:48 PM · look WSW')
+    expect(skyMoment(c, new Date(sunset.getTime() - 30 * 60_000), TZ)?.line).toBe('Sunset 4:48 PM · Good · look WSW')
     expect(goAlertDue(c, new Date(sunset.getTime() - 30 * 60_000), [], TZ)).toMatch(/look WSW$/)
     expect(colourNowWords(c, sunset, false)).toBe('look WSW')
   })

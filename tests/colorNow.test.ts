@@ -11,9 +11,9 @@ const at = (min: number) => new Date(event.getTime() + min * 60_000)
 describe('"Color now" on the home', () => {
   it('a Maybe or a Go inside T-30 min to T+20 min; "Color now" only for a Go with the gap toward the sun seen in the last 30 min (Batch SIMPLE-5, A1.3)', () => {
     expect(colorNowLine([{ ...read('Go'), gapAt: at(-20) }, null], at(-10), PIER, 'America/New_York')).toBe('Color now · sunrise 6:39 AM · look ESE')
-    expect(colorNowLine([{ ...read('Maybe'), gapAt: at(-20) }, null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color possible · look ESE')
-    expect(colorNowLine([read('Maybe'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color unlikely · look ESE')
-    expect(colorNowLine([read('Go'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color unlikely · look ESE')
+    expect(colorNowLine([{ ...read('Maybe'), gapAt: at(-20) }, null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · Some color · look ESE')
+    expect(colorNowLine([read('Maybe'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · no gap seen toward the sun · look ESE')
+    expect(colorNowLine([read('Go'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · no gap seen toward the sun · look ESE')
     expect(colorNowLine([{ ...read('Go'), gapAt: at(-45) }, null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color not confirmed · look ESE')
     expect(colorNowLine([read('Go')], at(-30), PIER, 'America/New_York')).not.toBeNull()
     expect(colorNowLine([read('Go')], at(20), PIER, 'America/New_York')).not.toBeNull()

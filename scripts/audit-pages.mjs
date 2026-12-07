@@ -16,8 +16,8 @@
  *             wind at 400 ft and the drone's limit, the air from the
  *             ground to 400 ft, the best time to fly, Airspace · Battery ·
  *             GPS, Preflight check and Plan the flight (Batch DRONE: the 3D view's button, renamed)
- *   Sky       the home's Sky card opens it; Sunset · Sunrise; "Color
- *             likely / possible / unlikely" and a reason; the three plain
+ *   Sky       the home's Sky card opens it; Sunset · Sunrise; the call
+ *             on the 5-step scale (H12: Flat ... Fire) and a reason; the three plain
  *             checks by name; Golden · Set · Blue · Dark with times; RARE
  *             LIGHT THIS WEEK (rows or its own "nothing" line), never the
  *             icon-only week grid; Viewfinder and Calendar ›; the map's
@@ -214,14 +214,14 @@ try {
       if (nowTab.seg[0]?.on !== true) fail(`${label}: Now did not open (${JSON.stringify(nowTab.seg)})`)
       if (!/^(Fog [^·]+ · )?(Textured clouds now|Light rays now|Iridescence now|A halo now|Color now|Afterglow now|Nothing special now)/.test(nowTab.sub ?? '')) fail(`${label}: Now's line reads ${JSON.stringify(nowTab.sub)}`)
       if (!/^Clouds /.test(nowTab.rows[0] ?? '') || /^Clouds\s*$/.test(nowTab.rows[0] ?? '')) fail(`${label}: Now does not say the clouds (${JSON.stringify(nowTab.rows[0])})`)
-      if (!nowTab.rows.some((r) => /^Next (Sunset|Sunrise) \d+:\d\d [AP]M ?(Color (likely|possible|unlikely)|No call yet)/.test(r))) fail(`${label}: Now's Next row reads ${JSON.stringify(nowTab.rows)}`)
+      if (!nowTab.rows.some((r) => /^Next (Sunset|Sunrise) \d+:\d\d [AP]M ?(Flat|A little|Some color|Good|Fire|No call yet)/.test(r))) fail(`${label}: Now's Next row reads ${JSON.stringify(nowTab.rows)}`)
       /* Batch SIMPLE-3, Section 3.1: the fixed pills, Sunset third. */
       await ev(`${TABS}[2]?.click()`)
       await wait(800)
       const d = JSON.parse(await ev(READ))
       console.log(`  ${JSON.stringify(d).slice(0, 500)}`)
       if (d.seg[2]?.on !== true) fail(`${label}: Sunset did not open (${JSON.stringify(d.seg)})`)
-      if (!/^(Color (likely|possible|unlikely)|No call yet)$/.test(d.value ?? '')) fail(`${label}: the call reads ${JSON.stringify(d.value)}`)
+      if (!/^(Flat|A little|Some color|Good|Fire|No call yet)$/.test(d.value ?? '')) fail(`${label}: the call reads ${JSON.stringify(d.value)}`)
       if (!d.why || d.why === '…') fail(`${label}: no reason under the call`)
       if (!d.picture) fail(`${label}: no drawn sky toward the sun`)
       if (!/^Golden \d+:\d\d [AP]M–\d+:\d\d [AP]M/.test(d.rows[0] ?? '') || !/^Color \d+:\d\d [AP]M–/.test(d.rows[1] ?? '') || !/^Blue hour \d+:\d\d [AP]M–/.test(d.rows[2] ?? '') || !/^(Moon \d+% · (up|down)|Fog (Likely|Possible))/.test(d.rows[3] ?? '')) fail(`${label}: Sunset's rows read ${JSON.stringify(d.rows)}`)

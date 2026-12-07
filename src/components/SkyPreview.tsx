@@ -3,7 +3,7 @@ import { keptVerdict } from '../lib/keptVerdict.ts'
 import { getPosition } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { nextEvents } from '../core/skyFire.ts'
-import { clockStrips, leadLayer, WHY_WORDS } from '../core/fireOutlook.ts'
+import { clockStrips, leadLayer, WHY_WORDS, type FireVerdict } from '../core/fireOutlook.ts'
 import { layerWords } from '../core/layerTruth.ts'
 import { useSkyObs } from '../lib/useSkyObs.ts'
 import {
@@ -24,6 +24,7 @@ import { fourSkies, weekOfSkies, type ModelSky } from '../core/skyPages.ts'
 import { skyWords } from '../core/metar.ts'
 import { fetchSkyHours, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { fetchAerosol, fetchFirePaths, fetchStationSkies, nearestHour, pathsAt, type FirePaths, type StationSky } from '../lib/skyFireData.ts'
+import { skyStep, STEP_WORD } from '../core/skyStep.ts'
 
 /*
  * SKY › PREVIEW: what colour the clouds will go, minute by minute.
@@ -251,7 +252,7 @@ export function SkyPreview({ venue, timeZone, at, now = () => new Date(), kind: 
             <p className="prev__note">The forecast for the sun’s line did not arrive, so there is no colour to work out.</p>
           ) : (
             <>
-              {embedded ? null : <p className={`prev__verdict fire__verdict--${verdict.word}`}>{verdict.line}</p>}
+              {embedded ? null : <p className={`prev__verdict fire__verdict--${verdict.word}`}>{modelsStepLine(verdict)}</p>}
               {strips.length === 0 ? (
                 <p className="prev__note">Nothing lit that you could see: {WHY_WORDS[verdict.why ?? 'none']}.</p>
               ) : (
@@ -338,4 +339,14 @@ export function SkyPreview({ venue, timeZone, at, now = () => new Date(), kind: 
       )}
     </div>
   )
+}
+
+/**
+ * Batch SIMPLE-6, H12: the models' line on the 5-step scale: their word read as the call's would be (likely 4,
+ * possible 3, unlikely 1 or 2 by whether any model or the mean sky sees light; no gap read here, so never 5),
+ * "Some color", "A little: only 1 of 5 models see lit mid deck".
+ */
+function modelsStepLine(v: FireVerdict): string {
+  const step = skyStep({ call: v.word === 'likely' ? 'Go' : v.word === 'possible' ? 'Maybe' : 'Skip', agree: v.agree, of: v.of, glowAgree: v.afterglow?.agree ?? 0, meanLit: v.sky.layers.some((l) => l.fires) })
+  return step === null ? v.line : v.line.replace(/^Color (likely|possible|unlikely)/, STEP_WORD[step])
 }

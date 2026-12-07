@@ -815,8 +815,8 @@ function Card({ kind, layout, which, day, brief, units, drone, now, venue, timeZ
     const next = past ? (brief.days[1] ?? null) : null
     const read = past ? (next?.reads.sunrise ?? null) : (day?.reads.sunset ?? null)
     const at = past ? (next?.events.sunrise ?? null) : (day?.events.sunset ?? null)
-    const said = colorWords(read?.call ?? null)
-    big = said === null ? '—' : <span data-shared={which === 'today' ? 'skycall' : 'skycall-tomorrow'} data-value={said}>{said.replace(/^color /, '').replace(/^./, (c) => c.toUpperCase())}</span>
+    const said = colorWords(read)
+    big = said === null ? '—' : <span data-shared={which === 'today' ? 'skycall' : 'skycall-tomorrow'} data-value={said}>{said}</span>
     line = at == null ? null : `${past ? 'rise' : 'set'} ${clock(at)}`
     /* Batch QA, Section 3: the sunset the card says, compared with every screen that says it. */
     if (which === 'today' && !past && at != null) shared = { key: 'sunset', value: `sunset ${clock(at)}`.toLowerCase() }
