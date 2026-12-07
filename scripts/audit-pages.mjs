@@ -642,7 +642,8 @@ try {
       if (opts !== 'surf,shoot,drone,weather') fail(`${label}: "What do you do outside?" offers ${JSON.stringify(opts)}, not the four without Fish`)
       await noFish('"What do you do outside?"')
       await shotOf('sheet-what-do-you-do')
-      await tap(page.locator('.actpick__later'), 'Not now')
+      /* Batch SIMPLE-6, H4: no "Not now" any more; a phone with nothing picked leaves by "Show me everything" (every tile, as it showed). */
+      await tap(page.locator('.actpick__all'), 'Show me everything')
       await wait(600)
     }
     if (await tap(page.locator('button[aria-label="Menu"]:visible'), 'the Menu button')) {
@@ -650,8 +651,10 @@ try {
       if (await tap(page.locator('.mrow[data-menu="settings"]'), 'Menu › Settings')) {
         await settle(isSettings)
         await noFish('Settings')
-        const what = await ev(`document.querySelectorAll('.setpage section[aria-label="What I do"] .set2__row').length`)
-        if (what !== 4) fail(`${label}: Settings › What I do has ${what} rows, not the four without Fish`)
+        /* Batch SIMPLE-6, H4.6 and H1.3: the picker's four toggles, then Show on home's five tiles: no Fish in either. */
+        const what = await ev(`JSON.stringify({ picks: [...document.querySelectorAll('.setpage section[aria-label="What I do"] [data-feature^="pick-"]')].map((b) => b.dataset.feature.slice(5)).join(' '), tiles: [...document.querySelectorAll('.setpage section[aria-label="What I do"] [data-feature^="home-"]')].map((b) => b.dataset.feature.slice(5)).join(' ') })`)
+        console.log(`  Settings › What I do: ${what}`)
+        if (what !== JSON.stringify({ picks: 'surf shoot drone weather', tiles: 'sky drone wind tide surf' })) fail(`${label}: Settings › What I do is ${what}, not the four picks and five tiles without Fish`)
         if (await tap(row('More'), 'Settings › More')) {
           await noFish('Settings › More')
           await tap(page.locator('.page.setpage .page__back:visible'), "More's Back")
@@ -690,6 +693,81 @@ try {
         await noFish('Layers › More')
       }
     }
+    /*
+     * Batch SIMPLE-6, H4.6, H1.1 and H1.3: Settings › What I do edits the home at
+     * once (Settings' Back, no reload), and what it keeps survives a reload. Just
+     * weather on: the picks go; Drone, then Shoot, then Tide in Show on home:
+     * Drone · Wind · Sky · Tide; Shoot moved up (↑): Sky · Drone · Wind · Tide.
+     * Then Just weather again: the home is the Weather page, one scroll, no tile,
+     * ☰ still there. Every screen read for ads or upsells (H1.4).
+     */
+    const UPSELL = /\b(?:upgrade|unlock|premium)|\bads?\b/i
+    const noUpsell = async (where) => {
+      const text = (await ev(`document.body.innerText`)).replace(/\bno ads\b/gi, '')
+      const m = text.match(UPSELL)
+      if (m !== null) fail(`${label}: ${where} says ${JSON.stringify(text.slice(Math.max(0, m.index - 30), m.index + 30))} (H1.4: no ads or upsells)`)
+    }
+    const homeNow = async () => JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home [data-tile]')].map((t) => t.dataset.tile).join(' '), weather: !!document.querySelector('.home [data-home-weather]'), menu: !!document.querySelector('.home button[aria-label="Menu"]'), pill: document.querySelector('.home [data-persona-pill]')?.textContent ?? null })`))
+    const whatTap = async (feature, what) => {
+      await tap(page.locator(`.setpage [data-feature="${feature}"]`), what)
+      await wait(300)
+    }
+    let picksWalked = 0
+    if (await openSettings('home')) {
+      await whatTap('pick-weather', 'Just weather')
+      if ((await ev(`document.querySelector('.setpage [data-feature="pick-weather"]')?.getAttribute('aria-checked')`)) !== 'true') await whatTap('pick-weather', 'Just weather')
+      await whatTap('pick-drone', 'Drone')
+      await whatTap('pick-shoot', 'Shoot')
+      await whatTap('home-tide', 'Show on home › Tide')
+      await shotOf('sheet-settings-what-i-do')
+      await noUpsell('Settings')
+      if (await settingsBack()) {
+        await wait(1200)
+        const h = await homeNow()
+        console.log(`  Settings › Drone, Shoot, Tide › Back: ${JSON.stringify(h)}`)
+        if (h.tiles !== 'weather drone wind sky tide') fail(`${label}: after Settings, the home's tiles are "${h.tiles}", not Weather · Drone · Wind · Sky · Tide`)
+        if (h.pill !== 'Drone first') fail(`${label}: after Settings, the pill reads ${JSON.stringify(h.pill)}`)
+        await shotOf('sheet-home-drone-weather')
+        await noUpsell('the Drone home')
+        picksWalked += 1
+      }
+    }
+    if (await openSettings('home')) {
+      await tap(page.locator('.setpage [data-pick-up="shoot"]'), 'Move Shoot up')
+      await wait(300)
+      if (await settingsBack()) {
+        await wait(1200)
+        const h = await homeNow()
+        console.log(`  Shoot moved up › Back: ${JSON.stringify(h)}`)
+        if (h.tiles !== 'weather sky drone wind tide') fail(`${label}: Shoot moved up: the tiles are "${h.tiles}", not Weather · Sky · Drone · Wind · Tide`)
+        picksWalked += 1
+      }
+    }
+    await front()
+    {
+      const h = await homeNow()
+      console.log(`  after a reload: ${JSON.stringify(h)}`)
+      if (h.tiles !== 'weather sky drone wind tide') fail(`${label}: the picks did not survive a reload ("${h.tiles}")`)
+      if (await ev(`!!document.querySelector('.actpick--sheet')`)) fail(`${label}: "What do you do outside?" came back by itself after it was answered`)
+      picksWalked += 1
+    }
+    if (await openSettings('home')) {
+      await whatTap('pick-weather', 'Just weather')
+      if (await settingsBack()) {
+        await wait(2500)
+        const h = await homeNow()
+        const scroll = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.home [data-home-weather]'); return b === null ? null : { scrolls: b.scrollHeight > b.clientHeight + 20, hours: b.querySelectorAll('.wpage__hours--48 .hstrip__step').length, wtiles: [...b.querySelectorAll('.wtile')].map((t) => t.className.match(/wtile--([a-z]+)/)?.[1]).join(' ') } })())`))
+        console.log(`  Just weather › Back: ${JSON.stringify(h)} ${JSON.stringify(scroll)}`)
+        if (!h.weather || h.tiles !== '') fail(`${label}: Just weather: the home is not only the weather scroll (${JSON.stringify(h)})`)
+        if (!h.menu) fail(`${label}: Just weather: no ☰ on the home`)
+        if (scroll === null || scroll.hours !== 48 || scroll.wtiles !== 'wind rain uv humidity pressure cloud') fail(`${label}: Just weather: the scroll is ${JSON.stringify(scroll)}`)
+        await shotOf('sheet-home-just-weather')
+        await noUpsell('the Just weather home')
+        picksWalked += 1
+      }
+    }
+    console.log(`  What I do: ${picksWalked} of 4 steps walked`)
+    if (picksWalked < 4) fail(`${label}: only ${picksWalked} of 4 What I do steps were walked`)
     console.log(`  Fish: ${fishLooked} screens read`)
     if (fishLooked < 14) fail(`${label}: only ${fishLooked} screens were read for Fish (want 14)`)
     if (couldNot > 0) console.log(`  ${couldNot} taps could not be made`)

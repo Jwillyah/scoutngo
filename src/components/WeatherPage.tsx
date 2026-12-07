@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { groundOf } from '../core/homeDay.ts'
@@ -61,9 +61,26 @@ interface WeatherPageProps {
   onRadar: (scanAt: Date | null) => void
   /** Batch SIMPLE-3, Section 2.5: the hour to open on (a tap on an hour of the home's strip), ms; null or absent, now. */
   at?: number | null
+  /*
+   * Batch SIMPLE-6, H1.1: 'home', the Weather page as the home itself for
+   * "Just weather" (nothing picked but Weather): one vertical scroll, no
+   * page shell, in this order: the temperature, the sky, feels/high/low and
+   * one plain line; the alerts (the home's G5 strip, `alerts`); 48 hours
+   * that scroll sideways; the chart (temperature and rain); Wind · Rain · UV
+   * · Humidity · Pressure · Cloud; the 7 days; the radar. The same numbers
+   * as the page (one computation, here). When F5's one Weather page lands,
+   * this is the place it replaces.
+   */
+  layout?: 'page' | 'home'
+  /** 'home': the alert strip, drawn second. */
+  alerts?: ReactNode
+  /** 'home': an hour of the strip, or the 7 days (no hour), opens the Weather page there. */
+  onHour?: (at?: number) => void
+  /** 'home': the home's one plain line (the Weather tile's rain line), first; else this page's rain or fog words. */
+  plain?: string | null
 }
 
-export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null }: WeatherPageProps) {
+export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null }: WeatherPageProps) {
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
@@ -321,6 +338,78 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
       subData: { 'data-weather-at': String(hourAt) },
     }
   })()
+  if (layout === 'home') {
+    const hour0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
+    const hours48 = Array.from({ length: 48 }, (_, i) => hour0 + i * 3_600_000)
+    return (
+      <div className="wpage wpage--home" data-weather-home>
+        <div className="wpage__top">
+          <p className="wpage__temp num" role="status" data-shared="temp" data-value={temp === null ? '' : deg(temp)}>
+            {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
+          </p>
+          <div className="wpage__side">
+            <p className="wpage__cond">{cond?.word ?? '—'}</p>
+            <p className="wpage__line num">
+              feels {deg(feels)} · H {deg(dayHi)} L {deg(dayLo)}
+            </p>
+            {(plain ?? nowWords) === null ? null : (
+              <p className="wpage__plain" data-fog-rain={plain ?? nowWords ?? ''}>
+                {plain ?? nowWords}
+              </p>
+            )}
+          </div>
+        </div>
+        {alertSlot}
+        <ol className="hstrip wpage__hours wpage__hours--48" aria-label="The next 48 hours">
+          {hours48.map((h) => {
+            const t = new Date(h + 1_800_000)
+            const cc = skyAt(t, null)
+            const isNow = h <= now.getTime()
+            return (
+              <li key={h} className="hstrip__step">
+                <button type="button" className="wpage__hour" onClick={() => onHour?.(isNow ? undefined : h)} aria-label={`${isNow ? 'Now' : whenWords(h)}: open the Weather page`}>
+                  <span className="hstrip__at">{isNow ? 'Now' : formatShortHour(new Date(h), timeZone)}</span>
+                  {cc === null ? <span className="hstrip__icon">—</span> : <SkyIconSvg icon={cc.icon} className="hstrip__icon" />}
+                  <span className="hstrip__t">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+        <WeatherChart hours={chartHours} timeZone={timeZone} />
+        <ul className="wtiles">
+          {tiles.map((t) => (
+            <li key={t.k} className={`wtile wtile--${t.k}`}>
+              <span className="wtile__label">{t.label}</span>
+              <span className="wtile__big num">{t.big}</span>
+              <span className="wtile__line">{t.line}</span>
+            </li>
+          ))}
+        </ul>
+        {state === null ? (
+          <p className="wpage__note">{reason === null ? 'Asking six forecast models about here…' : `No 7 days: ${reason}.`}</p>
+        ) : (
+          <button type="button" className="wweek" onClick={() => onHour?.()}>
+            <span className="wweek__head">7 days · blended from {state.models.length} models</span>
+            {state.days.map((d) => (
+              <span key={d.date} className="wweek__day">
+                <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
+                <SkyGlyph icon={dayIcon(d)} size={16} />
+                <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+                <span className="wweek__lo num">{deg(d.lo)}</span>
+                <span className="wweek__bar" aria-hidden="true">
+                  {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}
+                </span>
+                <span className="wweek__hi num">{deg(d.hi)}</span>
+              </span>
+            ))}
+          </button>
+        )}
+        <RadarStrip venue={venue} radar={nowcast?.radar ?? null} timeZone={timeZone} dist={dist} onOpen={() => onRadar(nowcast?.radar?.scanAt ?? null)} short />
+        <p className="wpage__safety">Forecasts can be wrong · look first</p>
+      </div>
+    )
+  }
   return (
     <TapInPage
       title="Weather"

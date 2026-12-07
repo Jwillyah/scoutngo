@@ -9,7 +9,8 @@
  */
 import { useCallback, useSyncExternalStore } from 'react'
 import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
-import { readPersona, subscribePersona, writePersona } from './persona.ts'
+import { readHomeShow, subscribePersona, writeHomeShow, writePersona } from './persona.ts'
+import { showForPicks, type Pick } from '../core/homePicks.ts'
 import { HOME_FISH_TILE } from '../config/flags.ts'
 
 /** The choices the multi-pick offers: Fish only with its flag on (Batch SIMPLE-5, addendum 6, G3; src/lib/persona.ts personasShown). */
@@ -40,17 +41,25 @@ export function reviveActivities(raw: string | null): Activity[] | null {
  * a migration, and never written again. Every screen that asked "what was
  * picked?" (the Surf page's light, the map's photo tools) reads the persona.
  */
+/*
+ * Batch SIMPLE-6, H4: the picks, several, in the order tapped (src/lib/persona.ts
+ * readHomeShow). Nothing picked and nothing on but Weather is ['weather'];
+ * nothing picked with tiles on ("Show me everything") is null, as never asked:
+ * every tool shows.
+ */
 export function readActivities(): Activity[] | null {
-  const p = readPersona()
-  if (p === null) return null
-  if (cache.value === null || cache.value.length !== 1 || cache.value[0] !== p) cache = { raw: p, value: [p] }
+  const s = readHomeShow()
+  const list: Activity[] | null = s === null ? null : s.picks.length > 0 ? [...s.picks] : s.tiles.length === 0 ? ['weather'] : null
+  const raw = list === null ? null : list.join(' ')
+  if (cache.raw !== raw) cache = { raw, value: list }
   return cache.value
 }
 
-/** The first of the list becomes the persona (Settings and the picker write the persona itself). */
+/** The picks, in order; "weather" in the list picks nothing more (Just weather). */
 export function writeActivities(list: readonly Activity[]): void {
-  const first = list[0]
-  if (first !== undefined) writePersona(first)
+  const picks = list.filter((a): a is Pick => a !== 'weather')
+  if (picks.length > 0) writeHomeShow(showForPicks(picks))
+  else if (list.includes('weather')) writePersona('weather')
 }
 
 export function useActivities(): [Activity[] | null, (next: readonly Activity[]) => void] {

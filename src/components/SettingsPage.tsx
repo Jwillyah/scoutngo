@@ -5,8 +5,9 @@ import { NUMERALS_NOTE } from '../core/numerals.ts'
 import type { Drone } from '../core/kit.ts'
 import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
 import { activitiesShown, ACTIVITY_LINES, ACTIVITY_WORDS, useActivities } from '../lib/activities.ts'
-import { personasShown, PERSONA_LINES, PERSONA_WORDS, usePersona } from '../lib/persona.ts'
-import { ACTIVITY_MULTI } from '../config/flags.ts'
+import { personasShown, PERSONA_LINES, PERSONA_WORDS, useHomeShow, usePersona } from '../lib/persona.ts'
+import { everythingTiles, justWeather, movePickUp, showEverything, togglePick, toggleTile, type HomeTile, type Pick } from '../core/homePicks.ts'
+import { ACTIVITY_MULTI, HOME_FISH_TILE, PICKER_ONE_TAP } from '../config/flags.ts'
 import { versionLine, type BuildCheck } from '../lib/build.ts'
 import { readHome, writeHome, type Home } from '../lib/home.ts'
 import { locateOnce, locateWords, useLocateAttempts } from '../lib/locateOnce.ts'
@@ -199,6 +200,72 @@ function MyPersona() {
   )
 }
 
+/*
+ * Batch SIMPLE-6, H4.6 and H1.3: WHAT I DO, PICK ALL THAT APPLY. The
+ * picker's toggles (Surf, Shoot, Drone, Just weather; Fish with its flag),
+ * in the order picked, each picked one with ↑ to move it up: the home's
+ * order follows. Then "Show on home", one on/off per tile: the same stored
+ * list (src/lib/persona.ts HOME_SHOW_KEY), so the two never disagree.
+ * Weather is always on. Every tap is kept at once and the home redraws from
+ * the store (useSyncExternalStore), no Save.
+ */
+const TILE_WORDS: Record<HomeTile, string> = { sky: 'Sky', drone: 'Drone', wind: 'Wind', tide: 'Tide', surf: 'Surf', fish: PERSONA_WORDS.fish }
+
+function MyPicks() {
+  const [stored, setShow] = useHomeShow()
+  /* Never asked: the home shows everything, and so does this. */
+  const show = stored ?? showEverything(HOME_FISH_TILE)
+  const picks = personasShown().filter((p): p is Pick => p !== 'weather')
+  const ordered = [...show.picks, ...picks.filter((p) => !show.picks.includes(p))]
+  const just = justWeather(show)
+  const tiles = everythingTiles(HOME_FISH_TILE)
+  return (
+    <>
+      {ordered.map((p) => {
+        const on = show.picks.includes(p)
+        const rank = show.picks.indexOf(p)
+        return (
+          <Row
+            key={p}
+            label={PERSONA_WORDS[p]}
+            sub={on ? `${rank === 0 ? 'leads home' : `${rank + 1}${rank === 1 ? 'nd' : rank === 2 ? 'rd' : 'th'} on home`} · ${PERSONA_LINES[p]}` : PERSONA_LINES[p]}
+            lead={
+              <span className={`set2__tile set2__tile--${p}`}>
+                <ActivityIcon activity={p} className="set2__icon" />
+              </span>
+            }
+            end={
+              <>
+                {on && rank > 0 ? (
+                  <button type="button" className="set2__up" data-pick-up={p} aria-label={`Move ${PERSONA_WORDS[p]} up`} onClick={() => setShow(movePickUp(show, p))}>
+                    ↑
+                  </button>
+                ) : null}
+                <Toggle on={on} label={PERSONA_WORDS[p]} feature={`pick-${p}`} onChange={(n) => setShow(togglePick(show, p, n))} />
+              </>
+            }
+          />
+        )
+      })}
+      <Row
+        label={PERSONA_WORDS.weather}
+        sub="the home is the Weather page"
+        lead={
+          <span className="set2__tile set2__tile--weather">
+            <ActivityIcon activity="weather" className="set2__icon" />
+          </span>
+        }
+        end={<Toggle on={just} label={PERSONA_WORDS.weather} feature="pick-weather" onChange={(n) => setShow(n ? { picks: [], tiles: [] } : showEverything(HOME_FISH_TILE))} />}
+      />
+      <p className="set2__sub set2__subhead">Show on home</p>
+      <Row label="Weather" sub="always on" end={<span className="set2__value" data-tile-on="weather">On</span>} />
+      {tiles.map((t) => (
+        <Row key={t} label={TILE_WORDS[t]} end={<Toggle on={show.tiles.includes(t)} label={`${TILE_WORDS[t]} on home`} feature={`home-${t}`} onChange={(n) => setShow(toggleTile(show, t, n))} />} />
+      ))}
+    </>
+  )
+}
+
 export function SettingsPage(props: Props) {
   const { units, onUnits, venue, drone } = props
   const [more, setMore] = useState(false)
@@ -244,7 +311,7 @@ export function SettingsPage(props: Props) {
   return (
     <Page title="Settings" className="setpage set2" back onClose={props.onClose}>
       <Group title="What I do">
-        {ACTIVITY_MULTI ? <WhatIDo /> : <MyPersona />}
+        {ACTIVITY_MULTI ? <WhatIDo /> : PICKER_ONE_TAP ? <MyPersona /> : <MyPicks />}
       </Group>
 
       <Group title="My spot">

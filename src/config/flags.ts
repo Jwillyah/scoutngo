@@ -92,6 +92,16 @@ export const MENU_CARDS = false
 export const ACTIVITY_MULTI = false
 
 /**
+ * Batch SIMPLE-6, H4: the SIMPLE-2 one-tap "What do you do outside?" (five
+ * rows, a tap picks one and goes on, "Not now") and Settings' one-answer
+ * rows. OFF: pick all that apply (src/components/ActivityPicker.tsx
+ * PicksPicker, Done and "Show me everything"), and Settings › What I do the
+ * same toggles with "Show on home". On, the one tap comes back; it writes
+ * the same store (src/lib/persona.ts writePersona).
+ */
+export const PICKER_ONE_TAP = false
+
+/**
  * Batch SIMPLE-2, Section 4: the old Sun · Moon · Night page (Batch DRONE,
  * Section 4; src/components/SunMoonNightPage.tsx) as a page of its own. OFF:
  * it folds into the Sky page's Tonight and Night tabs (mockups Sky_Tonight,

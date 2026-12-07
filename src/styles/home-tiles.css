@@ -1252,3 +1252,78 @@
   font: inherit;
   font-weight: 700;
 }
+
+/* ------------------------------------------------- Batch SIMPLE-6, H4 and H1 */
+/* Only the tiles picked, in the order picked (src/core/homePicks.ts wideTiles): two to a row, Surf a row of its own, a tile left alone as wide as a row; fewer tiles leave the rows below empty, each tile the size it always was. */
+.htiles {
+  grid-auto-flow: row dense;
+}
+.htile--wide {
+  grid-column: 1 / -1;
+}
+/* H4.5: the one line after the picker, under the refresh line; it goes after a few seconds. */
+.homep__toast {
+  flex: none;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  align-self: center;
+  background: var(--d-card);
+  border: 1px solid var(--d-edge);
+  color: var(--white);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+/* H1.1: "Just weather": the home is the Weather page, one vertical scroll above the dock. */
+.homep__body--weather {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.wpage--home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 12px;
+  color: var(--white);
+}
+.wpage--home .wpage__plain {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+}
+/* The 48 hours: six on show, the rest a swipe away. */
+.wpage--home .wpage__hours--48 {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.wpage--home .wpage__hours--48 .hstrip__step {
+  flex: 0 0 calc(100% / 6);
+  scroll-snap-align: start;
+}
+.wpage--home .wpage__hour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.wpage--home .wweek {
+  flex: none;
+}
+.wpage--home .wpage__safety {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--glass-ink-2);
+  text-align: center;
+}

@@ -120,7 +120,8 @@ import { mapDoor } from './core/mapDoor.ts'
 import { useFogRain } from './lib/useFogRain.ts'
 import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
 import { spotKey } from './core/spotSkill.ts'
-import { readPersona, usePersona } from './lib/persona.ts'
+import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
+import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
 import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
 import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
 import { homeCardsShown } from './core/homeCards.ts'
@@ -133,7 +134,7 @@ import { useNow } from './lib/useNow.ts'
 import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
 import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
 import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
-import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_OLD, PLANNER_EXTRA_DOORS } from './config/flags.ts'
+import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS } from './config/flags.ts'
 import { placeOf, shownGroups, usePlaceGroups } from './lib/placeGroups.ts'
 import {
   blockedReason,
@@ -206,6 +207,7 @@ const Landing = lazyPage(() => import('./components/Landing.tsx').then((m) => ({
 const NearYou = lazyPage(() => import('./components/NearYou.tsx').then((m) => ({ default: m.NearYou })))
 const ActivityPicker = lazyPage(() => import('./components/ActivityPicker.tsx').then((m) => ({ default: m.ActivityPicker })))
 const PersonaPicker = lazyPage(() => import('./components/ActivityPicker.tsx').then((m) => ({ default: m.PersonaPicker })))
+const PicksPicker = lazyPage(() => import('./components/ActivityPicker.tsx').then((m) => ({ default: m.PicksPicker })))
 /* Batch SIMPLE-2, Section 2: the Batch M home, behind HOME_OLD (src/config/flags.ts); loaded only when that flag is on. */
 const Home = lazyPage(() => import('./components/Home.tsx').then((m) => ({ default: m.Home })))
 const FishPage = lazyPage(() => import('./components/FishPage.tsx').then((m) => ({ default: m.FishPage })))
@@ -1533,6 +1535,14 @@ function App() {
   const [activities, setActivities] = useActivities()
   /* Batch SIMPLE-2, Section 2: what you do outside, one answer (src/lib/persona.ts); the tile home's order and its moment. */
   const [persona, setPersona] = usePersona()
+  /* Batch SIMPLE-6, H4: the picks and the tiles the home shows (the same store); the one-line toast after the picker. */
+  const [homeShow, setHomeShow] = useHomeShow()
+  const [pickToast, setPickToast] = useState<string | null>(null)
+  useEffect(() => {
+    if (pickToast === null) return
+    const t = setTimeout(() => setPickToast(null), 4000)
+    return () => clearTimeout(t)
+  }, [pickToast])
   /* Batch M, Section 2: "What do you do outside?", once, after the first spot is picked. */
   const [askWhat, setAskWhat] = useState(false)
   /* Batch SIMPLE-2, Sections 2 and 3: the Fish page (the Fish and Water tiles) and Menu › Field report. */
@@ -2249,7 +2259,8 @@ function App() {
     setGeneration({ status: 'idle' })
     setSpotPickOpen(false)
     setBriefOpen(true)
-    if (readPersona() === null) setAskWhat(true)
+    /* Batch SIMPLE-6, H4.6: asked once per phone: once answered (Done or "Show me everything"), never again on its own. */
+    if (pickerDue()) setAskWhat(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -3106,6 +3117,8 @@ function App() {
           drone={briefDrone}
           now={briefNow}
           persona={persona}
+          show={homeShow}
+          toast={pickToast}
           onClose={() => setBriefOpen(false)}
           onOpenMap={openMapButton}
           onMenu={() => setMenuOpen(true)}
@@ -3351,7 +3364,27 @@ function App() {
         />
         </Suspense>
       ) : null}
-      {askWhat && !ACTIVITY_MULTI ? (
+      {askWhat && !ACTIVITY_MULTI && !PICKER_ONE_TAP ? (
+        /* Batch SIMPLE-6, H4: pick all that apply; Done, or "Show me everything". Then one line on the home says what it shows. */
+        <Suspense fallback={null}>
+          <PicksPicker
+            value={homeShow === null ? null : homeShow.picks.length === 0 && homeShow.tiles.length > 0 ? null : homeShow.picks}
+            onDone={(picks) => {
+              const next = showForPicks(picks)
+              setHomeShow(next)
+              setPickToast(homeToast(next, HOME_FISH_TILE))
+              setAskWhat(false)
+            }}
+            onEverything={() => {
+              const next = showEverything(HOME_FISH_TILE)
+              setHomeShow(next)
+              setPickToast(homeToast(next, HOME_FISH_TILE))
+              setAskWhat(false)
+            }}
+          />
+        </Suspense>
+      ) : null}
+      {askWhat && !ACTIVITY_MULTI && PICKER_ONE_TAP ? (
         /* Batch SIMPLE-2, Section 2: one tap picks and goes on; Not now skips. */
         <Suspense fallback={null}>
           <PersonaPicker

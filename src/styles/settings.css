@@ -173,3 +173,29 @@
   gap: 8px;
   margin: 8px 14px;
 }
+
+/* Batch SIMPLE-6, H4.6 and H1.3: What I do's ↑ (move a pick up) and the "Show on home" heading inside the card. */
+.set2__up {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+  font-size: 18px;
+}
+.set2__subhead {
+  display: block;
+  margin: 0;
+  padding: 10px 14px 4px;
+  border-top: 1px solid var(--glass-edge);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: var(--text-xs);
+}

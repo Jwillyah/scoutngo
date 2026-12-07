@@ -45,13 +45,16 @@ describe('Settings, a page of its own (30 Oct)', () => {
 
   /* Batch SIMPLE-2, Section 2: one persona; a row is a tap that makes it first (src/lib/persona.ts), not five switches. */
   /* Batch SIMPLE-5, addendum 6, G3: Fish is off behind HOME_FISH_TILE, so four (tests/fishHidden.test.tsx). */
-  it('what I do: the four, each a coloured tile and a tap that makes it first, no emoji', () => {
+  /* Batch SIMPLE-6, H4.6 and H1.3: the picker's four as toggles, then Show on home (Weather always on, then each tile). */
+  it('what I do: the four, each a coloured tile and a toggle, then Show on home; no emoji', () => {
     const html = page()
     for (const a of ['surf', 'shoot', 'drone', 'weather']) expect(html).toContain(`set2__tile--${a}`)
     expect(html).not.toContain('set2__tile--fish')
     const what = html.slice(html.indexOf('>What I do<'), html.indexOf('>My spot<'))
-    expect(what.match(/<button[^>]*set2__row--tap/g)?.length).toBe(4)
-    expect(what).not.toContain('role="switch"')
+    expect([...what.matchAll(/data-feature="pick-([a-z]+)"/g)].map((m) => m[1])).toEqual(['surf', 'shoot', 'drone', 'weather'])
+    expect(what).toContain('Show on home')
+    expect(what).toContain('data-tile-on="weather"')
+    expect([...what.matchAll(/data-feature="home-([a-z]+)"/g)].map((m) => m[1])).toEqual(['sky', 'drone', 'wind', 'tide', 'surf'])
     expect(html.match(/role="switch"/g)?.length).toBeGreaterThanOrEqual(2)
     expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
   })

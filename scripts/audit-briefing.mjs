@@ -278,17 +278,40 @@ try {
       if (question !== 'What do you do outside?') fail(`no "What do you do outside?" after the first spot (${JSON.stringify(question)})`)
       /* Batch SIMPLE-5, addendum 6, G3: Fish is off (src/config/flags.ts HOME_FISH_TILE), here too. */
       if (choices !== 'surf shoot drone weather') fail(`the choices are "${choices}", not Surf · Shoot · Drone · Just weather`)
-      /* ONE tap: no Continue. */
+      /*
+       * Batch SIMPLE-6, H4: pick all that apply. Toggles with a check, Done off until
+       * one is on, a quiet "Show me everything", no "Not now". Drone, then Done: the
+       * home is Weather + Drone + Wind, the pill "Drone first", one line says so, and
+       * the question never comes back by itself (a reload).
+       */
+      const before = JSON.parse(await ev(`JSON.stringify({ done: document.querySelector('.actpick--persona .actpick__done')?.disabled ?? null, all: document.querySelector('.actpick--persona .actpick__all')?.textContent ?? null, later: [...document.querySelectorAll('.actpick--persona button')].some((b) => /not now/i.test(b.textContent)) })`))
+      console.log(`  before a pick: ${JSON.stringify(before)}`)
+      if (before.done !== true) fail(`Done is not off before anything is picked (${JSON.stringify(before.done)})`)
+      if (before.all !== 'Show me everything') fail(`no "Show me everything" (${JSON.stringify(before.all)})`)
+      if (before.later) fail('the picker still has "Not now"')
       await page.locator('.actpick--persona [data-persona="drone"]').click().catch(() => fail('no Drone choice'))
+      await wait(300)
+      const lit = await ev(`JSON.stringify({ open: !!document.querySelector('.actpick--sheet'), pressed: document.querySelector('.actpick--persona [data-persona="drone"]')?.getAttribute('aria-pressed') ?? null, tick: document.querySelector('.actpick--persona [data-persona="drone"] .actpick__tick--on')?.textContent ?? null })`)
+      console.log(`  one tap on Drone: ${lit}`)
+      if (JSON.parse(lit).open !== true) fail('one tap on Drone closed the picker: it is a toggle now, Done goes on')
+      if (JSON.parse(lit).pressed !== 'true' || JSON.parse(lit).tick !== '✓') fail('Drone did not show its check')
+      await page.locator('.actpick--persona .actpick__done').click().catch(() => fail('no Done'))
       await wait(1500)
-      const kept = await ev(`localStorage.getItem('scoutngo.persona.v1')`)
-      const after = JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home .htile')].map((t) => t.dataset.tile).join(' '), pill: document.querySelector('.home .homep__pill')?.textContent ?? null, open: !!document.querySelector('.actpick--sheet') })`))
-      console.log(`  one tap on Drone: kept ${kept}, ${JSON.stringify(after)}`)
-      if (kept !== 'drone') fail(`the pick was kept as ${JSON.stringify(kept)}`)
-      if (after.open) fail('the picker stayed open after one tap')
-      if (after.tiles !== 'sky drone wind tide surf') fail(`Drone: the tiles are "${after.tiles}", not Sky · Drone · Wind · Tide · Surf`)
+      const kept = await ev(`localStorage.getItem('scoutngo.homeShow.v1')`)
+      const after = JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home .htile')].map((t) => t.dataset.tile).join(' '), pill: document.querySelector('.home .homep__pill')?.textContent ?? null, open: !!document.querySelector('.actpick--sheet'), toast: document.querySelector('.home [data-home-toast]')?.textContent ?? null })`))
+      console.log(`  Done: kept ${kept}, ${JSON.stringify(after)}`)
+      if (kept !== JSON.stringify({ picks: ['drone'], tiles: ['drone', 'wind'] })) fail(`the picks were kept as ${JSON.stringify(kept)}`)
+      if (after.open) fail('the picker stayed open after Done')
+      if (after.tiles !== 'drone wind') fail(`Drone + Weather: the tiles are "${after.tiles}", not Drone · Wind (H4.3)`)
       if (after.pill !== 'Drone first') fail(`Drone: the pill reads ${JSON.stringify(after.pill)}`)
+      if (after.toast !== 'Home: Weather · Drone · change in Settings') fail(`the one line after the picker reads ${JSON.stringify(after.toast)}`)
       await page.screenshot({ path: join(OUT, `home-drone-first-run.png`) })
+      /* H4.6: shown once per phone. */
+      await page.reload({ waitUntil: 'load' }).catch(() => undefined)
+      await wait(3000)
+      const again = await ev(`!!document.querySelector('.actpick--sheet')`)
+      console.log(`  after a reload, the picker is ${again ? 'BACK' : 'not shown'}`)
+      if (again) fail('the picker came back by itself after it was answered')
       await ctx.close()
     }
     await ctx.close()

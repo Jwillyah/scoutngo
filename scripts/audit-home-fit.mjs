@@ -65,8 +65,10 @@ const PICKS = [
   ['Shoot', 'shoot', FIVE],
   ['Fish', 'fish', FIVE],
   ['Drone', 'drone', FIVE],
-  ['Just weather', 'weather', FIVE],
   ['not picked', null, FIVE],
+  /* Batch SIMPLE-6, H4.3: picks kept in the new store; only the tiles picked. "Just weather" (the old key's 'weather') is the Weather page as the home: its own look below. */
+  ['Drone + Weather', { picks: ['drone'], tiles: ['drone', 'wind'] }, 'drone wind'],
+  ['Shoot + Surf', { picks: ['shoot', 'surf'], tiles: ['sky', 'surf', 'tide', 'wind'] }, 'sky surf tide wind'],
 ]
 /* Two clocks on 2 Nov in the fixtures' week: mid-morning, and 3 PM with the sunset coming (a moment card more likely). */
 const CLOCKS = ['2026-11-02T15:30:00Z', '2026-11-02T20:00:00Z']
@@ -174,6 +176,7 @@ try {
             localStorage.setItem('scoutngo.landing.v1', 'true')
             localStorage.setItem('scoutngo.nearMe.v1', 'off')
             if (p === null) localStorage.removeItem('scoutngo.persona.v1')
+            else if (typeof p === 'object') localStorage.setItem('scoutngo.homeShow.v1', JSON.stringify(p))
             else localStorage.setItem('scoutngo.persona.v1', p)
             if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
           } catch {
@@ -228,7 +231,7 @@ try {
         console.log(`  ${name}: ${m.tiles}${m.moment === null ? '' : ` · moment "${m.moment.replace(/›$/, '').trim()}"`}${m.scrolls.length === 0 ? ', no scroll' : `, SCROLLS ${m.scrolls.join(', ')}`}`)
         if (m.tiles !== order) fail(`${name}: the tiles are "${m.tiles}", not "${order}"`)
         if (m.weather !== 1) fail(`${name}: ${m.weather} Weather tiles, not 1`)
-        if (m.surfW < m.gridW - 2 || m.gridW === 0) fail(`${name}: the Surf tile is ${m.surfW} px in a ${m.gridW} px grid, not the wide one`)
+        if (order.includes('surf') && (m.surfW < m.gridW - 2 || m.gridW === 0)) fail(`${name}: the Surf tile is ${m.surfW} px in a ${m.gridW} px grid, not the wide one`)
         if (m.rainLine !== null && /\bclear\b|\bsafe\b/i.test(m.rainLine)) fail(`${name}: the rain line says clear or safe: ${m.rainLine}`)
         if (JSON.stringify(m.dock) !== JSON.stringify(['Open the map', 'Menu'])) fail(`${name}: the dock is ${JSON.stringify(m.dock)}, not Map and Menu alone`)
         if (m.pill === null || m.pill.trim() === '') fail(`${name}: no persona pill`)
@@ -275,6 +278,88 @@ try {
         await ctx.close()
       }
     }
+  }
+
+  /*
+   * Batch SIMPLE-6, H1.1: JUST WEATHER. The home is the Weather page, one
+   * vertical scroll between the header and the dock: the body scrolls, the
+   * page itself never does, nothing is wider than the screen, the dock (Map,
+   * ☰) stays on screen and inside the safe area, and no tile is drawn. Seeded
+   * as an old phone would have it (scoutngo.persona.v1 'weather', the
+   * migration in src/lib/persona.ts).
+   */
+  for (const [label, engine, viewport, insets] of LOOKS.filter(([l]) => l.startsWith('iPhone tab ') || l.startsWith('Android') || l === 'iPhone home screen 390x844')) {
+    const name = `${label}, Just weather`
+    const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport, serviceWorkers: 'block' })
+    await ctx.addInitScript(([spot, top, bottom]) => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+      try {
+        localStorage.setItem('scoutngo.landing.v1', 'true')
+        localStorage.setItem('scoutngo.nearMe.v1', 'off')
+        localStorage.setItem('scoutngo.persona.v1', 'weather')
+        if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+      } catch {
+        /* about:blank */
+      }
+      const add = () => {
+        const st = document.createElement('style')
+        st.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
+        document.head.appendChild(st)
+      }
+      if (document.head) add()
+      else document.addEventListener('DOMContentLoaded', add)
+    }, [SPOT, insets.top, insets.bottom])
+    const page = await ctx.newPage()
+    await page.clock.install({ time: new Date(CLOCKS[0]) })
+    await page.clock.resume()
+    await page.goto(`${APP_ORIGIN}/`)
+    let w = null
+    for (let i = 0; i < 60; i += 1) {
+      await page.waitForTimeout(250)
+      w = JSON.parse(await page.evaluate(`JSON.stringify((() => {
+        const body = document.querySelector('.home [data-home-weather]')
+        if (!body) return null
+        const dock = [...document.querySelectorAll('.home .homep__dock button')].map((b) => { const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), top: Math.round(r.top), bottom: Math.round(r.bottom) } })
+        /* Wider than the screen as a person sees it: the page or the body scrolling sideways (the radar strip's map tiles sit wider inside their clipped frame, and the 48 hours scroll sideways on purpose). */
+        const wide = [document.scrollingElement, body].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.getAttribute('class') ?? e.tagName).split(' ')[0])
+        const last = body.lastElementChild?.getBoundingClientRect() ?? null
+        const fits = last !== null && last.bottom <= body.getBoundingClientRect().bottom + 1
+        return {
+          tiles: document.querySelectorAll('.home [data-tile]').length,
+          hours: body.querySelectorAll('.wpage__hours--48 .hstrip__step').length,
+          wtiles: body.querySelectorAll('.wtile').length,
+          bodyScrolls: body.scrollHeight > body.clientHeight + 1,
+          pageScrolls: document.scrollingElement.scrollHeight > innerHeight + 1,
+          fits,
+          week: !!body.querySelector('.wweek'),
+          dock,
+          wide,
+          temp: body.querySelector('.wpage__temp')?.textContent ?? null,
+        }
+      })())`))
+      if (w !== null && w.temp !== null && w.temp !== '…' && w.week) break
+    }
+    watchdog.note(name)
+    if (w === null) {
+      fail(`${name}: no Weather page as the home`)
+      await ctx.close()
+      continue
+    }
+    looked += 1
+    await page.waitForTimeout(3000)
+    console.log(`  ${name}: ${JSON.stringify(w)}`)
+    if (w.tiles !== 0) fail(`${name}: ${w.tiles} tiles on a Just weather home`)
+    if (w.hours !== 48) fail(`${name}: the strip holds ${w.hours} hours, not 48`)
+    if (w.wtiles !== 6) fail(`${name}: ${w.wtiles} weather tiles, not 6`)
+    /* One vertical scroll (H1.1): the body scrolls when the page is longer than the screen; on a tall one everything fits, the radar and the foot above the dock. */
+    if (!w.bodyScrolls && !w.fits) fail(`${name}: the weather body neither scrolls nor fits: its foot is cut off`)
+    if (!w.week) fail(`${name}: no 7 days on the Just weather home (the fixtures answer the models)`)
+    if (w.pageScrolls) fail(`${name}: the page itself scrolls; only the body should`)
+    if (JSON.stringify(w.dock.map((d) => d.label)) !== JSON.stringify(['Open the map', 'Menu'])) fail(`${name}: the dock is ${JSON.stringify(w.dock)}`)
+    for (const d of w.dock) if (d.bottom > viewport.height - insets.bottom + 1 || d.top < insets.top) fail(`${name}: ${d.label} is outside the safe area (${d.top}–${d.bottom})`)
+    for (const x of w.wide) fail(`${name}: wider than the screen: ${x}`)
+    await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) })
+    await ctx.close()
   }
 
   /*

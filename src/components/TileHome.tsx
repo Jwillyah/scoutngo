@@ -1,5 +1,5 @@
 import '../styles/home-tiles.css'
-import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windSideWords } from '../core/homeDay.ts'
@@ -34,6 +34,9 @@ import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
 import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
+import { justWeather, wideTiles, type HomeShow } from '../core/homePicks.ts'
+/* Batch SIMPLE-6, H1.1: the Weather page as the home for Just weather; loaded only then. */
+const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
 import { shareSkyWordNow } from '../lib/skyWordNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
@@ -93,6 +96,10 @@ interface TileHomeProps {
   drone: BriefingDrone | null
   now: Date
   persona: Persona | null
+  /** Batch SIMPLE-6, H4/H1.3: what was picked and the tiles shown, in order (src/lib/persona.ts); null when never asked (every tile). */
+  show?: HomeShow | null
+  /** H4.5: the one line after the picker ("Home: Weather · Drone · change in Settings"); null, none. */
+  toast?: string | null
   onClose: () => void
   onOpenMap: () => void
   onMenu: () => void
@@ -188,7 +195,7 @@ const skyLive = (p: SkyPart | null, now: number) => p === null || Math.max(p.eve
 /** A tide table with a turn still to come. */
 const tideLive = (p: TidePart, now: number) => p.turns.some((x) => x.at > now)
 
-export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
+export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
   const brief = useBriefing(venue, timeZone, now, true)
   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), Sky Tonight's and the color page's too; the Go alert reads it. */
   const calls = useSkyCalls(brief, venue, now, timeZone)
@@ -432,7 +439,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
   }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const order = tileOrder(persona, HOME_FISH_TILE)
+  /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
+  const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
+  const wide = wideTiles(order)
+  /* H1.1: nothing on but Weather: the home IS the Weather page, one scroll; ☰ still reaches every page. */
+  const weatherHome = show !== null && justWeather(show)
+  const pillWords = persona !== null ? PERSONA_PILL[persona] : show === null ? 'Pick yours' : 'Everything'
   /*
    * Addendum A4: offline, the saved forecast fades with age (src/core/offlineForecast.ts): dimmed
    * from 24 h; from 72 h only what the phone computes is up front (the sun, the moon, the tide) and
@@ -463,12 +475,42 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             <path d="M2.5 4.5L6 8l3.5-3.5" />
           </svg>
         </button>
-        <button type="button" className="homep__pill" data-persona-pill onClick={onPersona} aria-label={persona === null ? 'What do you do outside? Pick one' : `${PERSONA_PILL[persona]}: change`}>
-          {persona === null ? 'Pick yours' : PERSONA_PILL[persona]}
+        <button type="button" className="homep__pill" data-persona-pill onClick={onPersona} aria-label={persona === null && show === null ? 'What do you do outside? Pick one' : `${pillWords}: change`}>
+          {pillWords}
         </button>
       </header>
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
       <RefreshLine online={online} timeZone={timeZone} now={now} />
+      {toast === null ? null : (
+        <p className="homep__toast" role="status" data-home-toast>
+          {toast}
+        </p>
+      )}
+      {weatherHome ? (
+        <main className="homep__body homep__body--weather" data-home-weather>
+          <Suspense fallback={null}>
+          <WeatherPage
+            layout="home"
+            venue={venue}
+            placeName={placeName}
+            timeZone={timeZone}
+            units={units}
+            now={now}
+            onBack={onClose}
+            onRadar={() => onOpen('radar-map')}
+            onHour={(t) => onOpen('weather', t)}
+            plain={(() => {
+              /* H1.1's one plain line ("Dry next 6 h"): the Weather tile's own rain line (src/core/homeRainLine.ts), under the same rules. */
+              const w = shown.weather?.data ?? null
+              return w?.rain != null && nowcastValid(savedAt, now, online) ? (rainLine(w.rain, w.rainHours, now, timeZone)?.text ?? null) : null
+            })()}
+            alerts={<AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />}
+          />
+          </Suspense>
+        </main>
+      ) : null}
+      {weatherHome ? null : (
+      <>
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
       <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />
       <main className="homep__body">
@@ -494,10 +536,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         )}
         <div className="htiles" data-tiles={order.join(' ')}>
           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
-            <Tile key={k} kind={k} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? { words: 'clouds map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
+            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? { words: 'clouds map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
           ))}
         </div>
       </main>
+      </>
+      )}
       <nav className="homep__dock" aria-label="Map and menu">
         <button type="button" className="hdock__map hbtn--round" onClick={onOpenMap} aria-label="Open the map">
           Map
@@ -696,7 +740,10 @@ function usePull(onRefresh: () => void): { state: PullState | null; dy: number; 
     handlers: {
       onTouchStart: (e: ReactTouchEvent<HTMLDivElement>) => {
         const t = e.touches[0]
-        start.current = e.touches.length === 1 && t !== undefined ? { x: t.clientX, y: t.clientY, on: false, ready: false } : null
+        /* Batch SIMPLE-6, H1.1: in the Just-weather home's scroll, a drag down is the scroll going back up until it is at its top; only then a pull. */
+        const scroller = e.target instanceof Element ? e.target.closest('.homep__body--weather') : null
+        const scrolled = scroller !== null && scroller.scrollTop > 0
+        start.current = e.touches.length === 1 && t !== undefined && !scrolled ? { x: t.clientX, y: t.clientY, on: false, ready: false } : null
       },
       onTouchMove: (e: ReactTouchEvent<HTMLDivElement>) => {
         const s = start.current
@@ -781,10 +828,10 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen, mapHint }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint }) {
+function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
   const named = skeleton ? `${label}: on its way` : [label, tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
   return (
-    <div className={`htile htile--${kind}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
+    <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
       <button type="button" className="htile__open" aria-label={named} />
       <span className="htile__head">
         <span className="htile__label">{label}</span>

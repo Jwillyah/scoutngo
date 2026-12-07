@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { LEGACY_ACTIVITIES_KEY, PERSONA_KEY, personaFromLegacy, readPersona, revivePersona, writePersona } from '../src/lib/persona.ts'
+import { HOME_SHOW_KEY, LEGACY_ACTIVITIES_KEY, PERSONA_KEY, personaFromLegacy, readPersona, revivePersona, writePersona } from '../src/lib/persona.ts'
 import { readActivities, writeActivities } from '../src/lib/activities.ts'
 
 /* Batch SIMPLE-2, Section 2: one persona, on this phone only; Batch M's list read once as the migration. */
@@ -16,15 +16,17 @@ describe('the persona store', () => {
   })
   it('a pick is kept under scoutngo.* and read back', () => {
     writePersona('drone')
-    expect(store[PERSONA_KEY]).toBe('drone')
-    expect(PERSONA_KEY.startsWith('scoutngo.')).toBe(true)
+    /* Batch SIMPLE-6, H4: the picks store; the old key is never written again. */
+    expect(JSON.parse(store[HOME_SHOW_KEY])).toEqual({ picks: ['drone'], tiles: ['drone', 'wind'] })
+    expect(store[PERSONA_KEY]).toBeUndefined()
+    expect(HOME_SHOW_KEY.startsWith('scoutngo.')).toBe(true)
     expect(readPersona()).toBe('drone')
     expect(readActivities()).toEqual(['drone'])
   })
   /* Batch SIMPLE-5, addendum 6, G3: Fish is off (HOME_FISH_TILE); a phone that picked it reads as not answered, and what it stored is kept. */
   it('a stored Fish reads as not yet answered while Fish is off, and stays stored', () => {
     writePersona('fish')
-    expect(store[PERSONA_KEY]).toBe('fish')
+    expect(JSON.parse(store[HOME_SHOW_KEY]).picks).toEqual(['fish'])
     expect(readPersona()).toBeNull()
     expect(readActivities()).toBeNull()
   })

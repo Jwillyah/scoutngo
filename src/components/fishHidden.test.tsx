@@ -10,10 +10,10 @@ import { HOME_FISH_TILE } from '../config/flags.ts'
 import { DEFAULT_UNITS } from '../lib/units.ts'
 import type { BuildCheck } from '../lib/build.ts'
 import { activitiesShown } from '../lib/activities.ts'
-import { PERSONA_KEY, PERSONAS, personasShown, readPersona, shownPersona, writePersona } from '../lib/persona.ts'
+import { HOME_SHOW_KEY, PERSONAS, personasShown, readPersona, shownPersona, writePersona } from '../lib/persona.ts'
 import { ACTIVITIES } from '../core/homeDay.ts'
 import { barSpan, KT_PER_MPS, type WindHour } from '../core/layerTimeline.ts'
-import { ActivityPicker, PersonaPicker } from './ActivityPicker.tsx'
+import { ActivityPicker, PersonaPicker, PicksPicker } from './ActivityPicker.tsx'
 import { FeaturesSheet } from './FeaturesSheet.tsx'
 import { LayerMenu, LayerTimeline } from './LayerTimeline.tsx'
 import { TileHome } from './TileHome.tsx'
@@ -120,6 +120,12 @@ describe('Fish, off behind HOME_FISH_TILE, renders nowhere', () => {
     expect(activitiesShown(true)).toContain('fish')
   })
 
+  it('the first run\'s "What do you do outside?", pick all that apply (SIMPLE-6 H4): the other four, no Fish', () => {
+    const html = renderToStaticMarkup(<PicksPicker value={null} onDone={noop} onEverything={noop} />)
+    expect([...html.matchAll(/data-persona="([a-z]+)"/g)].map((m) => m[1])).toEqual(['surf', 'shoot', 'drone', 'weather'])
+    expect(words(html)).not.toMatch(FISH)
+  })
+
   it('the first run\'s "What do you do outside?": the other four, no Fish', () => {
     const html = renderToStaticMarkup(<PersonaPicker value={null} onPick={noop} onLater={noop} />)
     expect(html).toContain('What do you do outside?')
@@ -138,7 +144,9 @@ describe('Fish, off behind HOME_FISH_TILE, renders nowhere', () => {
   it('Settings › What I do: four rows, no Fish', () => {
     const html = settings()
     const what = html.slice(html.indexOf('>What I do<'), html.indexOf('>My spot<'))
-    expect(what.match(/set2__row--tap/g)?.length).toBe(4)
+    /* Batch SIMPLE-6, H4.6: the picker's toggles (Surf, Shoot, Drone, Just weather), then Show on home's tiles: no Fish in either. */
+    expect([...what.matchAll(/data-feature="pick-([a-z]+)"/g)].map((m) => m[1])).toEqual(['surf', 'shoot', 'drone', 'weather'])
+    expect([...what.matchAll(/data-feature="home-([a-z]+)"/g)].map((m) => m[1])).toEqual(['sky', 'drone', 'wind', 'tide', 'surf'])
     expect(words(html)).not.toMatch(FISH)
   })
 
@@ -150,7 +158,8 @@ describe('Fish, off behind HOME_FISH_TILE, renders nowhere', () => {
 
   it('a phone that picked Fish lands on "not answered yet": the home says "Pick yours", the stored pick kept', () => {
     writePersona('fish')
-    expect(store[PERSONA_KEY]).toBe('fish')
+    /* Batch SIMPLE-6, H4: kept in the picks store now, Fish and all. */
+    expect(JSON.parse(store[HOME_SHOW_KEY]).picks).toEqual(['fish'])
     expect(readPersona()).toBeNull()
     const html = home()
     expect(html).toContain('data-persona="none"')
