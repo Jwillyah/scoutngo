@@ -10,7 +10,7 @@ import { compassPoint } from '../core/field.ts'
 import { newestIndex, playTick, PLAY_MS, type PlayState, type RadarFrame } from '../core/radarFrames.ts'
 import { percentBand, RAIN_AHEAD_H, RAIN_PAST_H, type BarSpan } from '../core/layerTimeline.ts'
 import { RadarSlider } from './RadarSlider.tsx'
-import { LEGEND_DBZ, radarLegendTicks, rainChanceWords } from '../core/radarLegend.ts'
+import { LEGEND_DBZ, radarLegendTicks, rainChanceAhead, rainChanceWords } from '../core/radarLegend.ts'
 import type { WeatherLayer } from './FeaturesSheet.tsx'
 
 /*
@@ -126,7 +126,8 @@ function RainBand({ rain }: { rain: RainStrip }) {
   return (
     <div className="wlay__rain" data-rain-band={band.length}>
       {/* SIMPLE-4 leftover: "Rain up to 0%" beside a drawn shower read as the radar's; it is the forecast's chance at the spot, and says so. */}
-      <span className="wlay__rainword">{rainChanceWords(most)}</span>
+      {/* Addendum 4, E7: the number is the next RAIN_AHEAD_H hours' most (src/core/radarLegend.ts), and says so, never the past hours'. */}
+      <span className="wlay__rainword">{rainChanceWords(rainChanceAhead(rain.values))}</span>
       {/* Batch FIX, Section 2.5: one row (the ends beside the plot, not under it), so the radar's peek still fits a standalone iPhone. */}
       <span className="wlay__rainend" aria-hidden="true">−{RAIN_PAST_H} h</span>
       <span className="wlay__rainplot" role="img" aria-label={most === null ? 'Chance of rain: the forecast did not say' : `Chance of rain, the past ${RAIN_PAST_H} h and the next ${RAIN_AHEAD_H} h, up to ${Math.round(most)}%; the line is now`}>

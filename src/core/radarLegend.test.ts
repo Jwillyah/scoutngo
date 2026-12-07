@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { radarLegendTicks, rainChanceWords, rainRateMmH } from './radarLegend.ts'
+import { radarLegendTicks, rainChanceAhead, rainChanceWords, rainRateMmH } from './radarLegend.ts'
 import { LIGHT_DBZ, LIGHT_MMH, MODERATE_DBZ, MODERATE_MMH } from './rainNow.ts'
 
 describe('the radar legend (B3.5)', () => {
@@ -25,11 +25,27 @@ describe('the radar legend (B3.5)', () => {
 
 describe('the forecast chance beside the radar (SIMPLE-4 leftover: "Rain up to 0%")', () => {
   it('says whose number it is', () => {
-    expect(rainChanceWords(0)).toBe('Forecast chance here: 0%')
-    expect(rainChanceWords(40)).toBe('Forecast chance here: 40%')
-    expect(rainChanceWords(null)).toBe('Forecast chance here: —')
+    expect(rainChanceWords(0)).toBe('Chance of rain next 24 h: 0%')
+    expect(rainChanceWords(64)).toBe('Chance of rain next 24 h: 64%')
+    expect(rainChanceWords(null)).toBe('Chance of rain next 24 h: —')
   })
   it('never reads as the radar', () => {
     for (const v of [0, 10, 90, null]) expect(rainChanceWords(v)).not.toMatch(/^Rain up to/)
+  })
+})
+
+describe('Addendum 4, E7: the chance names its window, and it is the window it names', () => {
+  it("the most of the next 24 h from now's hour, never the past 2 h before it", () => {
+    /* The strip: 2 past hours, then 24 ahead. A 64% two hours ago and 10% ahead was "64%" beside "Dry next 6 h". */
+    const past64 = [64, 64, ...Array.from({ length: 24 }, () => 10)]
+    expect(rainChanceAhead(past64)).toBe(10)
+    expect(rainChanceWords(rainChanceAhead(past64))).toBe('Chance of rain next 24 h: 10%')
+    /* 64% at hour 20 ahead: inside the window, so said; "dry next 6 h" can stand beside it. */
+    const later = [0, 0, ...Array.from({ length: 24 }, (_, i) => (i === 20 ? 64 : 5))]
+    expect(rainChanceWords(rainChanceAhead(later))).toBe('Chance of rain next 24 h: 64%')
+    /* Past the 24th hour is not in the window. */
+    expect(rainChanceAhead([0, 0, ...Array.from({ length: 24 }, () => 5), 90])).toBe(5)
+    /* Nothing said ahead: a dash, never a zero. */
+    expect(rainChanceAhead([30, 30, ...Array.from({ length: 24 }, () => null)])).toBeNull()
   })
 })
