@@ -41,6 +41,15 @@ export const NIGHT_CLOUDY_PCT = 70
 export const MOON_BAND: readonly [number, number] = [0.09, 0.14]
 export const MOON_SIDE: readonly [number, number] = [0.14, 0.86]
 export const STAR_BAND = 0.2
+/*
+ * SIMPLE-5 addendum 3, D1.4 (5 Dec 8:42 PM: the night's white dots read as
+ * snow on a weather app). Kept to the top strip (STAR_BAND), behind the
+ * cards, and never brighter than STAR_OPACITY_MAX; none in rain (only a
+ * clear night has stars) and they never move.
+ */
+export const STAR_OPACITY_MAX = 0.2
+/** A star's opacity from its size share 0-1: 0.08 to STAR_OPACITY_MAX. */
+export const starOpacity = (r: number): number => Math.round((0.08 + Math.max(0, Math.min(1, r)) * (STAR_OPACITY_MAX - 0.08)) * 1000) / 1000
 
 export interface LiveSkyIn {
   sunDeg: number
@@ -86,7 +95,9 @@ export function liveSkyOf(s: LiveSkyIn): LiveSky {
   const dark = Math.max(0, Math.min(1, (-s.sunDeg - 6) / 12))
   const moonUp = s.moon !== null && s.moon.alt > 0
   const moonLoss = moonUp && s.moon !== null ? 0.6 * s.moon.fraction : 0
-  const stars = state === 'night-clear' ? Math.round(STAR_MAX * (1 - cover) * dark * (1 - moonLoss)) : 0
+  /* D1.4: never with rain, snow or fog coming down (the night's state does not say it; the code does). */
+  const wet = s.code !== null && (s.code >= 51 || s.code === 45 || s.code === 48)
+  const stars = state === 'night-clear' && !wet ? Math.round(STAR_MAX * (1 - cover) * dark * (1 - moonLoss)) : 0
   const clouds = state === 'cloudy' || state === 'night-cloudy' ? Math.max(1, Math.round(cover * CLOUD_MAX)) : state === 'overcast' || state === 'rain' ? CLOUD_MAX + 4 : 0
   /*
    * The moon on the page as you face south: east on the left, west on the

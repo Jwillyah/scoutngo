@@ -79,3 +79,21 @@ describe('Batch CORE, Section 4.6: the moon inside the safe area, never crisp be
     expect(thin.opacity).toBeLessThan(clear.opacity)
   })
 })
+
+/* SIMPLE-5 addendum 3, D1.4: the night's stars read as snow; never brighter than 20%, only in the top strip, none in rain. */
+describe('the stars are faint', () => {
+  it('every star 0.08 to 0.2', async () => {
+    const { starOpacity, STAR_OPACITY_MAX, STAR_BAND } = await import('../src/core/liveSky.ts')
+    expect(STAR_OPACITY_MAX).toBe(0.2)
+    expect(STAR_BAND).toBe(0.2)
+    for (const r of [0, 0.3, 0.7, 1, 2]) expect(starOpacity(r)).toBeLessThanOrEqual(0.2)
+    expect(starOpacity(0)).toBe(0.08)
+  })
+  it('the drawing uses it, and a rainy sky has no stars', async () => {
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync('src/components/LiveSky.tsx', 'utf8')).toMatch(/className="lsky__star" style=\{\{ opacity: starOpacity\(s\.r\) \}\}/)
+    const { liveSkyOf } = await import('../src/core/liveSky.ts')
+    expect(liveSkyOf({ sunDeg: -20, code: 61, cover: { low: 10, mid: 10, high: 10 }, word: null, moon: null } as never).stars).toBe(0)
+  })
+})
+
