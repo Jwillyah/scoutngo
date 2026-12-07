@@ -122,6 +122,7 @@ import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick 
 import { spotKey } from './core/spotSkill.ts'
 import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
 import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
+import { doneTileHint, markTileHintDue, tileHintDue } from './lib/tileHint.ts'
 import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
 import { weatherDoor, type WeatherLanding } from './lib/weatherDoor.ts'
 import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
@@ -1539,6 +1540,8 @@ function App() {
   /* Batch SIMPLE-6, H4: the picks and the tiles the home shows (the same store); the one-line toast after the picker. */
   const [homeShow, setHomeShow] = useHomeShow()
   const [pickToast, setPickToast] = useState<string | null>(null)
+  /* Batch SIMPLE-5, addendum 4, E6: "Tap any tile for the full picture", the first open only (src/lib/tileHint.ts). */
+  const [tileHint, setTileHint] = useState(() => tileHintDue())
   useEffect(() => {
     if (pickToast === null) return
     const t = setTimeout(() => setPickToast(null), 4000)
@@ -3132,6 +3135,11 @@ function App() {
           persona={persona}
           show={homeShow}
           toast={pickToast}
+          hint={tileHint && pickToast === null}
+          onHintDone={() => {
+            doneTileHint()
+            setTileHint(false)
+          }}
           onClose={() => setBriefOpen(false)}
           onOpenMap={openMapButton}
           onMenu={() => setMenuOpen(true)}
@@ -3387,12 +3395,14 @@ function App() {
             onDone={(picks) => {
               const next = showForPicks(picks)
               setHomeShow(next)
+              if (homeShow === null && markTileHintDue()) setTileHint(true)
               setPickToast(homeToast(next, HOME_FISH_TILE))
               setAskWhat(false)
             }}
             onEverything={() => {
               const next = showEverything(HOME_FISH_TILE)
               setHomeShow(next)
+              if (homeShow === null && markTileHintDue()) setTileHint(true)
               setPickToast(homeToast(next, HOME_FISH_TILE))
               setAskWhat(false)
             }}

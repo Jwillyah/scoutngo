@@ -31,6 +31,7 @@ import { RefreshLine } from './RefreshLine.tsx'
 import { PullIndicator } from './PullIndicator.tsx'
 import { usePullRefresh } from '../lib/usePullRefresh.ts'
 import { isInstalled } from '../lib/displayMode.ts'
+import { TILE_HINT_WORDS } from '../lib/tileHint.ts'
 import { AlertStrip } from './AlertStrip.tsx'
 import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
 import { fogSay, type FogSay } from '../core/fogRisk.ts'
@@ -107,6 +108,9 @@ interface TileHomeProps {
   show?: HomeShow | null
   /** H4.5: the one line after the picker ("Home: Weather · Drone · change in Settings"); null, none. */
   toast?: string | null
+  /** Batch SIMPLE-5, addendum 4, E6: "Tap any tile for the full picture" and one pulse on the Weather tile, the first open only (src/lib/tileHint.ts); the first tap on a tile calls onHintDone. */
+  hint?: boolean
+  onHintDone?: () => void
   onClose: () => void
   onOpenMap: () => void
   onMenu: () => void
@@ -214,7 +218,7 @@ const skyLive = (p: SkyPart | null, now: number) => p === null || Math.max(p.eve
 /** A tide table with a turn still to come. */
 const tideLive = (p: TidePart, now: number) => p.turns.some((x) => x.at > now)
 
-export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
+export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
   const brief = useBriefing(venue, timeZone, now, true)
   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), Sky Tonight's and the color page's too; the Go alert reads it. */
   const calls = useSkyCalls(brief, venue, now, timeZone)
@@ -494,9 +498,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       data-persona={persona ?? 'none'}
       data-aged={age === 'fresh' ? undefined : age}
       data-pull={slide}
+      data-hint={hint ? '' : undefined}
       style={slide === undefined ? undefined : ({ '--pull-y': `${Math.round(pulled.state.offset)}px` } as CSSProperties)}
       {...pullHandlers}
-      onClickCapture={() => void nudgeFresh()}
+      onClickCapture={(e) => {
+        void nudgeFresh()
+        /* E6: the first tap on a tile ends the hint for good. */
+        if (hint && e.target instanceof Element && e.target.closest('[data-tile]') !== null) onHintDone?.()
+      }}
     >
       <PullIndicator pull={pulled.state} timeZone={timeZone} />
       {!HOME_PULL_WORDS || pull.state === null ? null : (
@@ -523,6 +532,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {toast === null ? null : (
         <p className="homep__toast" role="status" data-home-toast>
           {toast}
+        </p>
+      )}
+      {!hint || toast !== null ? null : (
+        <p className="homep__toast homep__hint" role="status" data-home-hint>
+          {TILE_HINT_WORDS}
         </p>
       )}
       {weatherHome ? (

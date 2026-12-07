@@ -1396,6 +1396,24 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+/* Batch SIMPLE-5, addendum 4, E6: the first open's hint, and ONE gentle pulse of the Weather tile; none with reduced motion. */
+.homep[data-hint] .hwtile {
+  animation: tile-hint-pulse 1.6s ease-in-out 0.6s 1;
+}
+@keyframes tile-hint-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(255 255 255 / 0.28);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .homep[data-hint] .hwtile {
+    animation: none;
+  }
+}
 /* H1.1: "Just weather": the home is the Weather page, one vertical scroll above the dock. */
 .homep__body--weather {
   overflow-x: hidden;
