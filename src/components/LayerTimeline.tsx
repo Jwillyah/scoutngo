@@ -160,9 +160,23 @@ const BAR_CHIPS = ['wind', 'radar', 'clouds'] as const
  * the bar is one bar whichever layer it shows (ux-rules 15).
  */
 /** The ⋯ menu's groups, side by side: Height, Model (the wind's), and Layers. */
-export function LayerMenu({ layer, wind, onPick, onClose }: { layer: TimelinePick; wind?: Pick<WindProps, 'levelFt' | 'onLevel' | 'model' | 'onModel'>; onPick: (p: TimelinePick) => void; onClose: () => void }) {
+/** Batch SIMPLE-6, H8: the radar's one switch, the satellite's rain estimate beyond radar's reach (off by default). */
+export interface EstimateSwitch {
+  on: boolean
+  onToggle: (on: boolean) => void
+}
+
+export function LayerMenu({ layer, wind, estimate, onPick, onClose }: { layer: TimelinePick; wind?: Pick<WindProps, 'levelFt' | 'onLevel' | 'model' | 'onModel'>; estimate?: EstimateSwitch; onPick: (p: TimelinePick) => void; onClose: () => void }) {
   return (
     <div className="ltl__menu" role="menu" aria-label="More layers" data-layer-menu="">
+      {estimate === undefined || layer !== 'radar' ? null : (
+        <div className="ltl__menucol" role="group" aria-label="Radar">
+          <p className="ltl__menuhead">Radar</p>
+          <button type="button" role="menuitemcheckbox" aria-checked={estimate.on} data-rain-estimate={estimate.on ? 'on' : 'off'} className={`ltl__item${estimate.on ? ' ltl__item--on' : ''}`} onClick={() => (onClose(), estimate.onToggle(!estimate.on))}>
+            Satellite rain estimate
+          </button>
+        </div>
+      )}
       {wind === undefined ? null : (
         <>
           <div className="ltl__menucol" role="group" aria-label="Height">
@@ -196,7 +210,7 @@ export function LayerMenu({ layer, wind, onPick, onClose }: { layer: TimelinePic
   )
 }
 
-export function LayerChips({ layer, onPick, wind }: { layer: TimelinePick; onPick: (p: TimelinePick) => void; wind?: Pick<WindProps, 'levelFt' | 'onLevel' | 'model' | 'onModel'> }) {
+export function LayerChips({ layer, onPick, wind, estimate }: { layer: TimelinePick; onPick: (p: TimelinePick) => void; wind?: Pick<WindProps, 'levelFt' | 'onLevel' | 'model' | 'onModel'>; estimate?: EstimateSwitch }) {
   const [menu, setMenu] = useState(false)
   const modelLabel = MODEL_CHIPS.find((m) => m.id === wind?.model)?.label ?? 'Blend'
   return (
@@ -226,7 +240,7 @@ export function LayerChips({ layer, onPick, wind }: { layer: TimelinePick; onPic
          * indicator, its groups side by side (three items high at most), over
          * everything on the map: every item where a finger is, at any height.
          */}
-        {menu && typeof document !== 'undefined' ? createPortal(<LayerMenu layer={layer} wind={wind} onPick={onPick} onClose={() => setMenu(false)} />, document.body) : null}
+        {menu && typeof document !== 'undefined' ? createPortal(<LayerMenu layer={layer} wind={wind} estimate={estimate} onPick={onPick} onClose={() => setMenu(false)} />, document.body) : null}
       </div>
     </div>
   )

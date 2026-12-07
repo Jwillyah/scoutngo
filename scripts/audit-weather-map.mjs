@@ -38,12 +38,25 @@
  * detail pages open the Weather map on Wind and Back is the page again; Sky
  * color opens it on Clouds; the Weather page on Radar (src/core/mapDoor.ts).
  *
+ * And H8 (SIMPLE-6, 6 Dec 4:20 PM near Norfolk: the Radar opened on the
+ * 3:30 PM frame, and that frame covered a dry Hampton Roads in blue and green
+ * "rain"): a dry afternoon, as it was. Iowa State's composite time stuck at
+ * 3:30 (its composite stopped 3:10-4:05 PM), the satellite's infrared picture
+ * of that day's cold cloud (scripts/gate/tiles/goes/), and the rain service raining
+ * only where it has no radar (its satellite estimate). The radar must open on
+ * the newest scan, say "latest", and on every frame of the loop draw no
+ * pixel within 100 mi of Virginia Beach (the glass with the radar shown
+ * against hidden). Then the ⋯ menu's "Satellite rain estimate" turned on must
+ * draw rain past radar's reach, or it could not look.
+ *
  * At 390 × 844 tab and home screen, 390 × 664 (WebKit) and 412 × 915
  * (Chromium). Screenshots of every look are the contact sheet's frames.
  */
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { decodePng, encodePng } from '../src/lib/png.ts'
+import { nexradTileShares } from '../src/core/nexradCoverage.ts'
 import { chromium, devices, webkit } from './gate/playwright.mjs'
 import { ensureApp, findChrome, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
 import { MAP_CONTROLS } from '../src/core/mapLabels.ts'
@@ -101,7 +114,8 @@ const READ = (controls) => `JSON.stringify((() => {
   /* G7: only the selected layer draws. Another weather layer visible under it (and not faded to nothing) is named. */
   const on = root?.dataset.weatherLayer ?? null
   const op = (l) => { try { const v = l.type === 'raster' ? m.getPaintProperty(l.id, 'raster-opacity') : l.type === 'fill' ? m.getPaintProperty(l.id, 'fill-opacity') : 1; return typeof v === 'number' ? v : 1 } catch { return 1 } }
-  const others = m === null ? [] : m.getStyle().layers.filter((l) => vis(l.id) !== 'none' && op(l) > 0 && ((on !== 'radar' && /^radar/.test(l.id)) || (on !== 'clouds' && /^(goes-sky|cloud-field|cloud-forecast)/.test(l.id)))).map((l) => l.id)
+  /* The style mid-load (a map just built) has no layers to name yet. */
+  const others = m === null ? [] : (m.getStyle()?.layers ?? []).filter((l) => vis(l.id) !== 'none' && op(l) > 0 && ((on !== 'radar' && /^radar/.test(l.id)) || (on !== 'clouds' && /^(goes-sky|cloud-field|cloud-forecast)/.test(l.id)))).map((l) => l.id)
   return {
     others,
     url: location.search,
@@ -385,6 +399,153 @@ try {
       await ctx.close()
     }
   }
+
+  /*
+   * H8: A DRY AFTERNOON UNDER RADAR (6 Dec, 4:20 PM near Norfolk). Every
+   * answer the radar needs is this run's own (routes answer before the proxy).
+   */
+  {
+    const name = 'tab 390x844, dry day radar (H8)'
+    watchdog.note(name)
+    const NEWEST = Date.parse('2026-12-06T21:10:00Z') / 1000
+    const VB = { lat: 36.85, lon: -75.98 }
+    const GOES_IR = readFileSync(new URL('./gate/tiles/goes/2026-12-06T2030Z-ir-6-18-24.png', import.meta.url))
+    const estTiles = new Map()
+    /* The rain service's tile: blotchy rain (28 and 38 dBZ) wherever it has no radar (its satellite estimate), nothing under radar. */
+    const estimateOnly = async (z, x, y) => {
+      const key = `${z}/${x}/${y}`
+      if (!estTiles.has(key)) {
+        const w = nexradTileShares(z, x, y, 256)
+        const data = new Uint8ClampedArray(256 * 256 * 4)
+        for (let k = 0; k < 256 * 256; k += 1) {
+          if (w[k] < 1) continue
+          const v = (((k % 256) >> 4) + ((k >> 8) >> 4)) % 2 === 0 ? 60 : 70
+          data.set([v, v, v, 255], k * 4)
+        }
+        estTiles.set(key, Buffer.from(await encodePng({ width: 256, height: 256, data })))
+      }
+      return estTiles.get(key)
+    }
+    const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+    /* In by the Map button with Radar the layer kept: the forecast's fixture days end before 6 Dec, so the Weather tile has no rain line to tap. */
+    await ctx.addInitScript(([spot, key]) => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+      try {
+        localStorage.setItem('scoutngo.landing.v1', 'true')
+        localStorage.setItem('scoutngo.nearMe.v1', 'off')
+        localStorage.setItem('scoutngo.persona.v1', 'shoot')
+        if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+        localStorage.setItem(key, 'radar')
+      } catch {
+        /* about:blank */
+      }
+    }, [SPOT, LAST_LAYER_KEY])
+    await ctx.route(/^https:\/\/gibs\.earthdata\.nasa\.gov\//, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: GOES_IR }))
+    await ctx.route(/^https:\/\/mesonet\.agron\.iastate\.edu\/data\/gis\/images\/4326\/USCOMP\/n0q_0\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { product: 'N0Q', site: 'USCOMP', valid: '2026-12-06T20:30:00Z' } }) }))
+    await ctx.route(/^https:\/\/api\.librewxr\.net\/public\/weather-maps\.json/, (r) => {
+      const past = Array.from({ length: 12 }, (_, i) => ({ time: NEWEST - (11 - i) * 600, path: `/v2/radar/${NEWEST - (11 - i) * 600}` }))
+      const nowcast = Array.from({ length: 6 }, (_, i) => ({ time: NEWEST + (i + 1) * 600, path: `/v2/radar/${NEWEST + (i + 1) * 600}` }))
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: '2.0', generated: NEWEST + 600, host: 'https://api.librewxr.net', radar: { past, nowcast }, satellite: { infrared: [] } }) })
+    })
+    await ctx.route(/^https:\/\/api\.librewxr\.net\/v2\/radar\//, async (r) => {
+      const m = /\/256\/(\d+)\/(\d+)\/(\d+)\/0\//.exec(r.request().url())
+      return m === null ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ status: 200, contentType: 'image/png', body: await estimateOnly(Number(m[1]), Number(m[2]), Number(m[3])) })
+    })
+    const page = await ctx.newPage()
+    try {
+      await page.clock.install({ time: new Date('2026-12-06T21:20:00Z') })
+      await page.clock.resume()
+      await page.goto(`${APP_ORIGIN}/`)
+      await page.waitForSelector('.home.homep', { timeout: 20_000 })
+      await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
+      await page.locator('.hdock__map').filter({ visible: true }).first().click({ timeout: 20_000 })
+      await page.waitForSelector('.sheet__peek [data-radar-frames]', { timeout: 20_000 })
+      /* Iowa State's stale time arrives late, as it did: give it the time to. */
+      await page.waitForTimeout(3000)
+      const idle = () => page.evaluate(() => new Promise((r) => { const m = window.__probe?.map; if (!m) return r(false); if (m.loaded() && m.areTilesLoaded()) return r(true); const t = setTimeout(() => r(false), 10000); m.once('idle', () => { clearTimeout(t); r(true) }) }))
+      const opened = await page.evaluate(() => ({
+        frame: document.querySelector('.sheet__peek [data-radar-frame]')?.getAttribute('data-radar-frame') ?? null,
+        words: document.querySelector('.sheet__peek [data-radar-frame]')?.textContent ?? null,
+        index: Number(document.querySelector('.sheet__peek .rslide__range')?.value ?? -1),
+        tiles: window.__probe?.map?.getSource('radar')?.tiles?.[0] ?? null,
+        chip: document.querySelector('[data-layer-source]')?.textContent?.trim() ?? null,
+        n: Number(document.querySelector('.sheet__peek [data-radar-frames]')?.getAttribute('data-radar-frames') ?? 0),
+        estimateKey: document.querySelector('[data-legend-estimate]') !== null,
+      }))
+      console.log(`    ${name}: opened on ${opened.frame} "${opened.words}" (frame ${opened.index} of ${opened.n}) · tiles …${String(opened.tiles).slice(-42)} · chip "${opened.chip}"`)
+      if (opened.frame !== new Date(NEWEST * 1000).toISOString()) fail(`${name}: the radar opened on ${opened.frame}, not the newest scan ${new Date(NEWEST * 1000).toISOString()}`)
+      if (!/radar, latest/.test(opened.words ?? '')) fail(`${name}: the slider reads "${opened.words}", not "radar, latest"`)
+      if (!String(opened.tiles).includes(`/v2/radar/${NEWEST}/`)) fail(`${name}: the map draws ${opened.tiles}, not the newest scan's tiles (the slider and the map disagree)`)
+      if (!/4:10\s?PM/.test(opened.chip ?? '')) fail(`${name}: the chip reads "${opened.chip}", not the newest scan's time (4:10 PM)`)
+      if (opened.estimateKey) fail(`${name}: the legend shows the satellite estimate's key with the estimate off`)
+      await page.screenshot({ path: join(OUT, 'tab-390x844-radar-dry-opened.png') })
+      /* The whole 100 mi round the pier on the glass. */
+      await page.evaluate((vb) => window.__probe.map.jumpTo({ center: [vb.lon, vb.lat], zoom: 5.6 }), VB)
+      await idle()
+      const glass = async () => decodePng(await page.screenshot({ scale: 'css' }))
+      /* Pixels the radar's layers add (shown against hidden), inside and outside the 100 mi circle. */
+      const added = async () => {
+        const where = await page.evaluate((vb) => {
+          const m = window.__probe.map
+          const c = m.project([vb.lon, vb.lat])
+          const box = m.getCanvas().getBoundingClientRect()
+          const mPerPx = (40075016.686 * Math.cos((vb.lat * Math.PI) / 180)) / (512 * 2 ** m.getZoom())
+          return { x: c.x + box.left, y: c.y + box.top, r: 160934 / mPerPx, sat: m.getLayer('radar-sat') ? (m.getLayoutProperty('radar-sat', 'visibility') ?? 'visible') : 'none' }
+        }, VB)
+        const a = await glass()
+        await page.evaluate(() => { const m = window.__probe.map; for (const id of ['radar', 'radar-sat']) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', 'none') })
+        await idle()
+        await page.waitForTimeout(250)
+        const b = await glass()
+        /* Put back as the app had them. */
+        await page.evaluate((sat) => { const m = window.__probe.map; m.setLayoutProperty('radar', 'visibility', 'visible'); if (m.getLayer('radar-sat')) m.setLayoutProperty('radar-sat', 'visibility', sat) }, where.sat)
+        await idle()
+        let inside = 0
+        let outside = 0
+        for (let y = 0; y < Math.min(a.height, b.height); y += 1) {
+          for (let x = 0; x < Math.min(a.width, b.width); x += 1) {
+            const k = (y * a.width + x) * 4
+            if (Math.abs(a.data[k] - b.data[k]) + Math.abs(a.data[k + 1] - b.data[k + 1]) + Math.abs(a.data[k + 2] - b.data[k + 2]) <= 36) continue
+            if (Math.hypot(x - where.x, y - where.y) <= where.r) inside += 1
+            else outside += 1
+          }
+        }
+        return { inside, outside, sat: where.sat, r: Math.round(where.r) }
+      }
+      const step = (i) => page.evaluate((k) => { const el = document.querySelector('.sheet__peek .rslide__range'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, String(k)); el.dispatchEvent(new Event('input', { bubbles: true })) }, i)
+      let worst = { inside: 0, frame: null }
+      for (let i = 0; i < opened.n; i += 1) {
+        await step(i)
+        await idle()
+        await page.waitForTimeout(300)
+        const f = await page.evaluate(() => document.querySelector('.sheet__peek [data-radar-frame]')?.getAttribute('data-radar-frame') ?? null)
+        const d = await added()
+        looked.dryFrames = (looked.dryFrames ?? 0) + 1
+        if (d.sat !== 'none') fail(`${name}: on ${f} the satellite's infrared picture is drawn under the radar`)
+        if (d.inside > worst.inside) worst = { inside: d.inside, frame: f }
+        if (f === '2026-12-06T20:30:00.000Z') await page.screenshot({ path: join(OUT, 'tab-390x844-radar-dry-3-30.png') })
+      }
+      console.log(`    ${name}: ${looked.dryFrames ?? 0} frames, most radar pixels within 100 mi of the pier ${worst.inside}${worst.frame ? ` (${worst.frame})` : ''}`)
+      if ((looked.dryFrames ?? 0) < opened.n || opened.n === 0) fail(`${name}: could not look: ${looked.dryFrames ?? 0} of ${opened.n} frames looked at`)
+      if (worst.inside > 0) fail(`${name}: on a dry afternoon the radar drew ${worst.inside} px within 100 mi of Virginia Beach (frame ${worst.frame})`)
+      /* Could it see rain at all? The estimate on (the radar bar's ⋯), back on the newest scan. */
+      await page.locator('.sheet__peek [data-layer-chips="radar"] .ltl__more').first().click({ timeout: 4000 })
+      await page.locator('[data-rain-estimate]').first().click({ timeout: 4000 })
+      await step(opened.index)
+      await idle()
+      await page.waitForTimeout(500)
+      const on = await added()
+      const key = await page.evaluate(() => document.querySelector('[data-legend-estimate]') !== null)
+      console.log(`    ${name}: estimate on: ${on.outside} px past radar's reach, ${on.inside} px within 100 mi (radius ${on.r} px); legend key ${key}`)
+      await page.screenshot({ path: join(OUT, 'tab-390x844-radar-estimate-on.png') })
+      if (on.outside < 300) fail(`${name}: could not look: with the estimate on, only ${on.outside} px of rain on the glass past radar's reach`)
+      if (!key) fail(`${name}: the estimate is on but the legend has no "satellite est." key`)
+      looked.dry = 1
+    } catch (error) {
+      fail(`${name}: could not look: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+    }
+    await ctx.close()
+  }
 } catch (error) {
   fail(`ABORTED: ${error instanceof Error ? error.message : String(error)}`)
 } finally {
@@ -398,5 +559,6 @@ if ((looked.doors ?? 0) < 4) fail(`only ${looked.doors ?? 0} of 4 pages' map ico
 if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries} of ${LOOKS.length * ENTRIES.length} ways in were looked at`)
 if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
 if (looked.legends === 0) fail('no radar legend was looked at')
+if ((looked.dry ?? 0) < 1) fail('the dry afternoon under radar (H8) was not looked at')
 console.log(`\n=== WEATHER MAP PROBLEMS: ${problems} ===`)
 process.exit(problems === 0 ? 0 : 1)

@@ -13,7 +13,8 @@ import { WindLayerV3 } from './WindLayerV3.tsx'
 import { LayerMarker } from './LayerMarker.tsx'
 import { MapLabels } from './MapLabels.tsx'
 import { BAR_DAYS, daysToReach, prefetchWindow, type WindStrip } from '../core/layerTimeline.ts'
-import { preloadRain, RAIN_PROTOCOL, rainHeld, rainMaskProtocol } from '../lib/worldRain.ts'
+import { preloadRain, RAIN_PROTOCOL, RAIN_PROTOCOL_ESTIMATE, rainHeld, rainMaskProtocol } from '../lib/worldRain.ts'
+import { RADAR_CLOUD_UNDER } from '../config/flags.ts'
 import { nearestFrame, tilesInView, type RadarFrame } from '../core/radarFrames.ts'
 import { fieldAt, useWindViewport, type WindModelChip } from '../lib/useWindViewport.ts'
 import { loadTile, PROTOCOL, viaProtocol } from '../lib/offlineCache.ts'
@@ -123,6 +124,7 @@ maplibregl.setWorkerUrl(maplibreWorkerUrl)
 maplibregl.addProtocol(PROTOCOL, loadTile)
 /* Batch MAP2, Section 3: the world's rain through the phone, with the sources whose terms do not allow reuse cleared (src/lib/worldRain.ts). */
 maplibregl.addProtocol(RAIN_PROTOCOL, rainMaskProtocol)
+maplibregl.addProtocol(RAIN_PROTOCOL_ESTIMATE, rainMaskProtocol)
 
 /**
  * The map canvas as a JPEG data URL, downscaled if it is over the configured
@@ -959,6 +961,8 @@ interface MapViewProps {
   radarAt?: Date | null
   /** The radar's frames (Batch SIMPLE-4, Section 2.2): the one nearest radarAt is drawn, and every one is preloaded for the view. */
   radarFrames?: readonly RadarFrame[] | null
+  /** Batch SIMPLE-6, H8: draw the satellite's rain estimate beyond radar's reach (off unless the shooter turns it on). */
+  rainEstimate?: boolean
   /** Which frames' tiles for the view are in hand, one per frame. */
   onRadarReady?: (ready: boolean[]) => void
   /* The waterline over the scanned patch, as an image (src/lib/waterline/useWaterline.ts). */
@@ -1457,6 +1461,7 @@ export function MapView({
   guide = null,
   radarAt = null,
   radarFrames = null,
+  rainEstimate = false,
   onRadarReady,
   waterline = null,
   infoNotes = [],
@@ -3201,8 +3206,8 @@ export function MapView({
     if (radarMs === null) return null
     if (radarFrames === null) return null
     const f = nearestFrame(radarFrames, new Date(radarMs))
-    return f === null ? radarTemplate(new Date(radarMs)) : frameTemplate(f)
-  }, [radarMs, radarFrames])
+    return f === null ? radarTemplate(new Date(radarMs)) : frameTemplate(f, rainEstimate)
+  }, [radarMs, radarFrames, rainEstimate])
   const radarTilesShown = useRef<string | null>(null)
   useEffect(() => {
     if (map.current === null || !ready) return
@@ -3227,7 +3232,9 @@ export function MapView({
       radarTilesShown.current = radarTiles
     }
     m.setLayoutProperty('radar', 'visibility', radarTilesShown.current === null ? 'none' : 'visible')
-    if (sat !== null) {
+    /* H8: the infrared picture under the rain coloured cold cloud as rain; off behind RADAR_CLOUD_UNDER (src/config/flags.ts). */
+    if (sat !== null && !RADAR_CLOUD_UNDER) sat.setLayoutProperty('radar-sat', 'visibility', 'none')
+    else if (sat !== null) {
       /* No satellite frame of the future: a projected radar frame has the newest cloud under it. */
       const satSource = m.getSource('radar-sat') as (maplibregl.RasterTileSource & { setTiles?: (tiles: string[]) => void }) | undefined
       satSource?.setTiles?.([goesTileUrl('infrared', new Date(Math.min(radarMs, Date.now())))])

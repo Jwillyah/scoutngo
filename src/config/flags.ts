@@ -238,3 +238,14 @@ export const SURF_CAM_PREVIEW = false
  * the pill comes back after a release.
  */
 export const HOME_PULL_REFRESHING_PILL = false
+
+/*
+ * Batch SIMPLE-6, H8 ("Radar: no fake rain", 6 Dec 4:20 PM near Norfolk). The
+ * radar layer drew the GOES infrared picture under its rain at 45 % opacity
+ * (aa40db3, Batch K "radar over cloud"). NASA's infrared tiles colour cold
+ * cloud tops green and blue, the radar's own light-rain colours: under a dry
+ * mid deck the 3:30 PM frame read as rain over all of Hampton Roads. Only
+ * frames older than the satellite's latency had a picture, so the newest scan
+ * and the nowcast looked clean. Off: the Clouds layer is where the satellite is.
+ */
+export const RADAR_CLOUD_UNDER = false

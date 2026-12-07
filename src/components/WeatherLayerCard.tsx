@@ -53,7 +53,7 @@ export interface RainStrip {
  * waits on a frame not yet in hand (src/core/radarFrames.ts playTick), and
  * the legend says how many are in while they come.
  */
-export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain = null, inches = true }: { frames: readonly RadarFrame[] | null; ready?: readonly boolean[]; calls: readonly CellCall[]; strikes: readonly Strike[]; timeZone: string; rain?: RainStrip | null; inches?: boolean }) {
+export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain = null, inches = true, estimate = false }: { frames: readonly RadarFrame[] | null; ready?: readonly boolean[]; calls: readonly CellCall[]; strikes: readonly Strike[]; timeZone: string; rain?: RainStrip | null; inches?: boolean; estimate?: boolean }) {
   /* Batch SIMPLE-5, B3.5: the bar's ticks as rain falling, in the phone's units (src/core/radarLegend.ts). */
   const scale = radarLegendTicks(inches)
   const [play, setPlay] = useState(false)
@@ -76,7 +76,7 @@ export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain
   return (
     <div className="wlay wlay--peek" data-radar-legend>
       {/* Batch Polish 2, Section 1: one labelled bar, light to extreme, the radar's own colours; the dotted edge is where radar ends and the satellite's estimate goes on. */}
-      <div className="wlay__legend wlay__legend--bar wlay__legend--units" role="img" data-legend-unit={scale.unit} aria-label={`Radar colours, light to extreme: ${DBZ.map((d) => WORD[d]).join(', ')}; ${scale.ticks.map((t) => t.text).join(', ')} ${scale.unit}. Past the dotted line, the satellite's estimate.`}>
+      <div className="wlay__legend wlay__legend--bar wlay__legend--units" role="img" data-legend-unit={scale.unit} aria-label={`Radar colours, light to extreme: ${DBZ.map((d) => WORD[d]).join(', ')}; ${scale.ticks.map((t) => t.text).join(', ')} ${scale.unit}.${estimate ? " Past the dotted line, beyond radar's reach, the satellite's estimate." : ''}`}>
         {/* Batch SIMPLE-5, B3.5: the words at the ends, the numbers under the bar, the unit under the words' end (Windy's legend in one more short row). */}
         <span className="wlay__end wlay__end--lo" aria-hidden="true">
           Light
@@ -85,9 +85,12 @@ export function RadarLegend({ frames, ready = [], calls, strikes, timeZone, rain
         <span className="wlay__end wlay__end--hi" aria-hidden="true">
           Extreme
         </span>
-        <span className="wlay__est" aria-hidden="true">
-          <i className="rain__dots" /> satellite est.
-        </span>
+        {/* H8: the key only while the estimate is drawn (the radar bar's ⋯, off by default). */}
+        {estimate ? (
+          <span className="wlay__est" aria-hidden="true" data-legend-estimate="">
+            <i className="rain__dots" /> satellite est.
+          </span>
+        ) : null}
         <span className="wlay__ticks num" aria-hidden="true">
           {scale.ticks.map((t) => (
             <span key={t.dbz} style={{ left: `${(t.x * 100).toFixed(1)}%` }}>

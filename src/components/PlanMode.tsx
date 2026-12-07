@@ -102,8 +102,8 @@ import { WindPageV2 } from './WindPageV2.tsx'
 import { pinExtrasShown } from '../core/mapLines.ts'
 import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
-import { newestIndex } from '../core/radarFrames.ts'
-import { backToNowPinned, LAST_LAYER_KEY, openingAt, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
+import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
+import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
 import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
@@ -1526,6 +1526,30 @@ export function PlanMode({
   /* Batch K, Section 6: the radar frame the Weather tab's slider is on. */
   const [radarAt, setRadarAt] = useState<Date | null>(null)
   /*
+   * Batch SIMPLE-6, H8: held at the newest scan (src/core/radarFrames.ts shownRadarAt). Every way in sets it;
+   * only the slider resting on another frame (a step, Play) lets go. `radarOpened` counts the ways in, so the
+   * legend's slider starts again from the newest scan each time.
+   */
+  const [radarLatest, setRadarLatest] = useState(true)
+  const [radarOpened, setRadarOpened] = useState(0)
+  const radarListNow = useRef<RadarFrame[] | null>(null)
+  /* The satellite's rain estimate beyond radar: off unless turned on in the radar bar's ⋯ (H8). Kept on the phone. */
+  const [rainEstimate, setRainEstimate] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(RAIN_ESTIMATE_KEY) === 'on'
+    } catch {
+      return false
+    }
+  })
+  const pickRainEstimate = (on: boolean) => {
+    setRainEstimate(on)
+    try {
+      localStorage.setItem(RAIN_ESTIMATE_KEY, on ? 'on' : 'off')
+    } catch {
+      /* private mode: for this visit only */
+    }
+  }
+  /*
    * Batch K addendum, D: the weather layer on the main map, one at a time
    * (Off · Radar · Wind · Clouds), and the storm layers beside it.
    */
@@ -1590,6 +1614,8 @@ export function PlanMode({
       onShowSky(false)
     } else if (w === 'radar') {
       onShowSky(false)
+      setRadarLatest(true)
+      setRadarOpened((n) => n + 1)
       /* B3.7: the layer is up at once, on the last scan the clock says there is; the service's own word on its newest scan follows. */
       setRadarAt((cur) => cur ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 600_000))
       void radarValid().then((v) => {
@@ -1674,12 +1700,19 @@ export function PlanMode({
   useEffect(() => {
     /* The slider's time, only while radar is the layer picked: a late tick after Off must not turn it back on (Batch N). */
     const on = (e: Event) => {
-      if (pickedWeather.current === 'radar') setRadarAt((e as CustomEvent<Date | null>).detail)
+      if (pickedWeather.current !== 'radar') return
+      const at = (e as CustomEvent<Date | null>).detail
+      /* H8: the slider on the newest scan keeps the radar held there; on any other frame it is the shooter's choice. */
+      setRadarLatest(isNewestScan(radarListNow.current, at))
+      setRadarAt(at)
     }
     window.addEventListener(RADAR_EVENT, on)
     /* The Weather tab's radar strip: "Open on the map" lowers the sheet with the radar on. */
     const open = (e: Event) => {
       pickedWeather.current = 'radar'
+      /* H8: a way in, so the newest scan, whatever time the home's storm read had. */
+      setRadarLatest(true)
+      setRadarOpened((n) => n + 1)
       setRadarAt((e as CustomEvent<Date | null>).detail ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 300_000))
       setSheet('peek')
     }
@@ -2074,6 +2107,9 @@ export function PlanMode({
   const radarUp = weatherLayer === 'radar' && !threeD
   /* Batch SIMPLE-4, Section 2.2: the radar's frames, each with its own time, and which of them the map holds for the view (MapView's preload). */
   const radarFrameList = useRadarFrames(radarUp)
+  radarListNow.current = radarFrameList
+  /* H8: what the map draws and the chip says: the newest scan while held there, else the frame asked for. */
+  const radarShown = shownRadarAt(radarFrameList, radarAt, radarLatest)
   const [radarReady, setRadarReady] = useState<boolean[]>([])
   /*
    * THE ADDRESS IS THE SCREEN (Batch SIMPLE-5, B3.1; src/core/weatherMapRoute.ts).
@@ -2094,7 +2130,7 @@ export function PlanMode({
   const newestScan = radarFrameList === null || radarFrameList.length === 0 ? null : radarFrameList[newestIndex(radarFrameList)].at.getTime()
   const routeT: 'now' | number =
     routeLayer === 'radar'
-      ? radarAt === null || newestScan === null || Math.abs(radarAt.getTime() - newestScan) < 60_000 || Math.abs(radarAt.getTime() - Date.now()) < 15 * 60_000
+      ? radarAt === null || radarLatest || newestScan === null || Math.abs(radarAt.getTime() - newestScan) < 60_000 || Math.abs(radarAt.getTime() - Date.now()) < 15 * 60_000
         ? 'now'
         : Math.round(radarAt.getTime() / 60_000) * 60_000
       : scrubbedAt === null || Math.abs(scrubbedAt.getTime() - Date.now()) < 30 * 60_000
@@ -2199,7 +2235,7 @@ export function PlanMode({
   /* The chip under the top bar, in plain words (Batch SIMPLE-5, B3.6: "Wind at ground level", "Rain radar · 5:20 PM"); "Tide · Lynnhaven Inlet station". The wind's model sits under More. */
   const layerSource =
     timelineLayer === 'wind' || timelineLayer === 'clouds' || (weatherLayer === 'radar' && !threeD)
-      ? weatherChipText(weatherLayer === 'radar' ? 'radar' : timelineLayer === 'wind' ? 'wind' : 'clouds', { windFt: windLayerFt, at: weatherLayer === 'radar' ? radarAt : scrubbedAt, timeZone: venueWindow?.timeZone ?? null })
+      ? weatherChipText(weatherLayer === 'radar' ? 'radar' : timelineLayer === 'wind' ? 'wind' : 'clouds', { windFt: windLayerFt, at: weatherLayer === 'radar' ? radarShown : scrubbedAt, timeZone: venueWindow?.timeZone ?? null })
       : timelineLayer === 'tide'
         ? tide.status === 'ok'
           ? `Tide · ${tide.station.name} station`
@@ -2590,7 +2626,7 @@ export function PlanMode({
       credit="Imagery Esri · labels OpenFreeMap"
       about={
         <p className="tiles__prose">
-          Measure draws a line between two points you tap; a long press on the map starts one too. Cones are what each position can actually frame. Buildings &ldquo;None mapped&rdquo; is the map being empty, not the ground. The sun arc is where the sun rises and sets. Shadows are thrown from the marked heights. Radar is LibreWXR&rsquo;s rain (the national radars, NOAA&rsquo;s in the US, and a satellite estimate where there is none), or Iowa State&rsquo;s national composite when that does not load: the past two hours, then LibreWXR&rsquo;s nowcast, a projection; light rain is drawn faint; Wind the forecast&rsquo;s wind as streaks; Clouds the GOES satellite and the forecast&rsquo;s low, mid and high cloud. Lightning is NOAA&rsquo;s 15-minute strike maps; Warnings the NWS&rsquo;s polygons. Hazards are what you marked plus what OpenStreetMap has. Labels are place names over the imagery. Airspace draws controlled airspace as white dashes, the FAA grid squares with the most LAANC can approve on each, and restricted areas and national parks in red. Terrain shades the slopes and draws a contour every 10 m (brighter every 50 m), and feeds the horizon and the sun curve; where the ground round the venue rises less than 15 m it reads Flat here and draws nothing.
+          Measure draws a line between two points you tap; a long press on the map starts one too. Cones are what each position can actually frame. Buildings &ldquo;None mapped&rdquo; is the map being empty, not the ground. The sun arc is where the sun rises and sets. Shadows are thrown from the marked heights. Radar is LibreWXR&rsquo;s rain (the national radars, NOAA&rsquo;s in the US; past the radars&rsquo; reach a satellite estimate, drawn only when Satellite rain estimate is on under the radar bar&rsquo;s ⋯), or Iowa State&rsquo;s national composite when that does not load: the past two hours, then LibreWXR&rsquo;s nowcast, a projection; light rain is drawn faint; Wind the forecast&rsquo;s wind as streaks; Clouds the GOES satellite and the forecast&rsquo;s low, mid and high cloud. Lightning is NOAA&rsquo;s 15-minute strike maps; Warnings the NWS&rsquo;s polygons. Hazards are what you marked plus what OpenStreetMap has. Labels are place names over the imagery. Airspace draws controlled airspace as white dashes, the FAA grid squares with the most LAANC can approve on each, and restricted areas and national parks in red. Terrain shades the slopes and draws a contour every 10 m (brighter every 50 m), and feeds the horizon and the sun curve; where the ground round the venue rises less than 15 m it reads Flat here and draws nothing.
         </p>
       }
     />
@@ -3072,7 +3108,8 @@ export function PlanMode({
             onFlightAt={pf.addPoint}
             flight={card.kind === 'preflight' ? pf.features : null}
             guide={layerFC === null ? bow : { type: 'FeatureCollection', features: [...(bow?.features ?? []), ...layerFC.features] }}
-            radarAt={radarAt}
+            radarAt={radarShown}
+            rainEstimate={rainEstimate}
             radarFrames={radarUp ? radarFrameList : null}
             onRadarReady={setRadarReady}
             waterline={waterline !== null && waterline !== 'no-offset' ? { url: waterline.url, coordinates: waterline.coordinates } : null}
@@ -3707,10 +3744,10 @@ export function PlanMode({
                 {/* Batch SIMPLE-2, Section 5: the bar's own chips over the radar's legend, so Wind · Radar · Clouds is one bar whichever is on. */}
                 <div className="ltl ltl--radar" data-layer-timeline="radar">
                   <div className="ltl__row">
-                    <LayerChips layer="radar" onPick={onTimelinePick} />
+                    <LayerChips layer="radar" onPick={onTimelinePick} estimate={{ on: rainEstimate, onToggle: pickRainEstimate }} />
                   </div>
                 </div>
-                <RadarLegend frames={radarFrameList} ready={radarReady} calls={layerCalls} strikes={layerNow?.strikes ?? []} timeZone={venueWindow?.timeZone ?? 'UTC'} rain={rainStrip} inches={units.distance === 'ft'} />
+                <RadarLegend key={radarOpened} estimate={rainEstimate} frames={radarFrameList} ready={radarReady} calls={layerCalls} strikes={layerNow?.strikes ?? []} timeZone={venueWindow?.timeZone ?? 'UTC'} rain={rainStrip} inches={units.distance === 'ft'} />
               </>
             ) : timelineUp && timelineLayer !== null && venueWindow !== null && scrubbedAt !== null ? (
               /* Batch DRONE, Section 3: the one timeline bar for wind, clouds and tide, docked in the time sheet's place. */

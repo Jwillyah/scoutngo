@@ -16,6 +16,7 @@
  * The phone sends nothing but which tiles it draws, like any map tile.
  */
 import { N0Q_PALETTE, n0qDbz } from '../data/n0qPalette.ts'
+import { nexradTileShares } from '../core/nexradCoverage.ts'
 export const RAIN_HOST = 'https://api.librewxr.net'
 export const RAIN_MAPS = `${RAIN_HOST}/public/weather-maps.json`
 /*
@@ -61,10 +62,16 @@ export function frameFor(maps: RainMaps, at: Date): RainFrame {
   return all.reduce((a, b) => (Math.abs(b.time - t) < Math.abs(a.time - t) ? b : a))
 }
 
-/** A frame's tile template, by its host and path: through the phone's painter (rainMaskProtocol), which fetches it from LibreWXR. */
-export const rainTemplate = (host: string, path: string): string => `${host.replace(/^https:\/\//, `${RAIN_PROTOCOL}://`)}${path}/256/{z}/{x}/{y}/${RAIN_COLOUR}/${RAIN_OPTIONS}.png`
+/**
+ * A frame's tile template, by its host and path: through the phone's painter
+ * (rainMaskProtocol), which fetches it from LibreWXR. `estimate` (Batch
+ * SIMPLE-6, H8: off unless the shooter turns it on) is said by the address's
+ * scheme, so turning it on or off is a new address and the map paints again.
+ */
+export const rainTemplate = (host: string, path: string, estimate = false): string =>
+  `${host.replace(/^https:\/\//, `${estimate ? RAIN_PROTOCOL_ESTIMATE : RAIN_PROTOCOL}://`)}${path}/256/{z}/{x}/{y}/${RAIN_COLOUR}/${RAIN_OPTIONS}.png`
 /** The tile URL the map asks for a frame of the list. */
-export const rainTileUrl = (maps: RainMaps, frame: RainFrame): string => rainTemplate(maps.host, frame.path)
+export const rainTileUrl = (maps: RainMaps, frame: RainFrame, estimate = false): string => rainTemplate(maps.host, frame.path, estimate)
 
 let cached: { at: number; maps: RainMaps | null } | null = null
 /** The frame list, asked at most every 5 minutes. */
@@ -181,6 +188,22 @@ export function softenEstimate(rgba: Uint8ClampedArray, w: number, h: number, ra
   return changed
 }
 
+/**
+ * THE ESTIMATE OFF (Batch SIMPLE-6, H8; the default): radar alone. Any pixel
+ * with a share of the estimate (past a radar's reach, the feather included)
+ * is cleared, so nothing the radars did not see is drawn. Returns how many
+ * pixels it cleared.
+ */
+export function clearEstimate(rgba: Uint8ClampedArray, weight: Float32Array): number {
+  let changed = 0
+  for (let k = 0; k < weight.length; k += 1) {
+    if (weight[k] <= 0 || rgba[k * 4 + 3] === 0) continue
+    rgba.fill(0, k * 4, k * 4 + 4)
+    changed += 1
+  }
+  return changed
+}
+
 /*
  * NO SEAM WHERE RADAR GIVES WAY TO THE ESTIMATE (Batch SIMPLE-4, Section 2.3).
  * The estimate's softening used to start at the radar box's edge: a rain band
@@ -190,8 +213,38 @@ export function softenEstimate(rgba: Uint8ClampedArray, w: number, h: number, ra
  */
 export const FEATHER_DEG = 1.5
 
-/** How much of each pixel of a tile is the satellite's estimate, 0 (under radar) to 1, row by row. */
+/*
+ * NOT A BOX ROUND THE UNITED STATES (Batch SIMPLE-6, H8). The MRMS boxes
+ * (the US, Alaska, Hawaii, Puerto Rico) called everything in them radar, out
+ * to 66.5° W. There the radars' own reach decides (src/core/nexradCoverage.ts);
+ * the other networks keep their boxes and FEATHER_DEG.
+ */
+const BOXED = RADAR_COVER.filter((b) => !/\(MRMS\)/.test(b.name))
+/* Held for the last tiles asked (every frame asks the same ones): a tile all one share is held as that number, a mixed one as its array (1 MB at 512 px, so only a few). */
+const WEIGHTS_HELD = 128
+const MIXED_HELD = 12
+const weightsHeld = new Map<string, number | Float32Array>()
+
+/** How much of each pixel of a tile is the satellite's estimate, 0 (under radar) to 1, row by row. Read only: it may be held for the next frame. */
 export function estimateWeights(z: number, x: number, y: number, size = 256): Float32Array {
+  const key = `${z}/${x}/${y}/${size}`
+  const got = weightsHeld.get(key)
+  if (typeof got === 'number') return new Float32Array(size * size).fill(got)
+  if (got !== undefined) return got
+  const out = boxWeights(z, x, y, size)
+  const nexrad = nexradTileShares(z, x, y, size)
+  for (let k = 0; k < out.length; k += 1) out[k] = Math.min(out[k], nexrad[k])
+  const flat = out.every((v) => v === out[0])
+  weightsHeld.set(key, flat ? out[0] : out)
+  for (const [k, v] of weightsHeld) {
+    if (weightsHeld.size <= WEIGHTS_HELD && [...weightsHeld.values()].filter((w) => typeof w !== 'number').length <= MIXED_HELD) break
+    if (k !== key || typeof v === 'number') weightsHeld.delete(k)
+  }
+  return out
+}
+
+/** The share by the other networks' boxes alone. */
+function boxWeights(z: number, x: number, y: number, size: number): Float32Array {
   const n = 2 ** z
   const out = new Float32Array(size * size)
   const lons = new Float64Array(size)
@@ -201,7 +254,7 @@ export function estimateWeights(z: number, x: number, y: number, size = 256): Fl
     for (let i = 0; i < size; i += 1) {
       const lon = lons[i]
       let d = Infinity
-      for (const b of RADAR_COVER) {
+      for (const b of BOXED) {
         const dx = Math.max(b.west - lon, 0, lon - b.east)
         const dy = Math.max(b.south - lat, 0, lat - b.north)
         d = Math.min(d, Math.hypot(dx, dy))
@@ -362,10 +415,14 @@ export function clearRects(rgba: Uint8ClampedArray, w: number, rects: readonly {
 }
 
 export const RAIN_PROTOCOL = 'rainw'
-/** The https address behind a rainw:// one. */
-export const realRainUrl = (url: string): string => url.replace(`${RAIN_PROTOCOL}://`, 'https://')
+/** The same painter with the satellite's estimate drawn (outside radar, softer, dotted). */
+export const RAIN_PROTOCOL_ESTIMATE = 'rainwe'
+/** The https address behind a rainw:// or rainwe:// one. */
+export const realRainUrl = (url: string): string => url.replace(/^rainwe?:\/\//, 'https://')
+/** Whether the address asks for the satellite's estimate. */
+export const estimateAsked = (url: string): boolean => url.startsWith(`${RAIN_PROTOCOL_ESTIMATE}://`)
 /** Iowa State's composite or LibreWXR, by the address. */
-export const rainSourceOf = (url: string): RainSource => (/^(?:https|rainw):\/\/mesonet\.agron\.iastate\.edu\//.test(url) ? 'iem' : 'librewxr')
+export const rainSourceOf = (url: string): RainSource => (/^(?:https|rainwe?):\/\/mesonet\.agron\.iastate\.edu\//.test(url) ? 'iem' : 'librewxr')
 /** A rain tile's zoom, column and row, from either service's address. */
 export function rainTileOf(url: string): { z: number; x: number; y: number } | null {
   const m = /\/(\d+)\/(\d+)\/(\d+)\/\d+\/[\d_]+\.png$/.exec(url) ?? /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(url)
@@ -489,12 +546,16 @@ export async function rainMaskProtocol(params: { url: string }, abort: AbortCont
   if (source === 'librewxr' && t !== null) {
     const k = W / 256
     clearRects(out.data, W, droppedPixels(t.z, t.x, t.y).map((q) => ({ x0: q.x0 * k, y0: q.y0 * k, x1: q.x1 * k, y1: q.y1 * k })))
-    const radar = radarPixels(t.z, t.x, t.y)
-    const allRadar = radar.some((q) => q.x0 <= 0 && q.y0 <= 0 && q.x1 >= 256 && q.y1 >= 256)
-    if (!allRadar) softenEstimate(out.data, W, H, [], estimateWeights(t.z, t.x, t.y, W))
+    /* H8: the estimate only outside radar's reach, and only when asked for; drawn softer with its dotted edge. */
+    paintEstimate(out.data, W, H, estimateWeights(t.z, t.x, t.y, W), estimateAsked(params.url))
   }
   fine.g.putImageData(out, 0, 0)
   return { data: await createImageBitmap(fine.c) }
+}
+
+/** The estimate on a painted tile: softened and dotted when on, taken away when off. */
+export function paintEstimate(rgba: Uint8ClampedArray, w: number, h: number, weight: Float32Array, on: boolean): number {
+  return on ? softenEstimate(rgba, w, h, [], weight) : clearEstimate(rgba, weight)
 }
 
 /** The world without the radar boxes, as one polygon with holes: where the map hatches. */

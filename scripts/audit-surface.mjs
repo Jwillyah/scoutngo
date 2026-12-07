@@ -55,6 +55,7 @@ import { readFileSync } from 'node:fs'
 import { goToStage, guardAudit, openPlanner, startWatchdog, APP_ORIGIN, openMenu as openMenuAnywhere } from './preflight.mjs'
 import { homeTile } from './preflight.mjs'
 import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
+import { RADAR_CLOUD_UNDER } from '../src/config/flags.ts'
 
 guardAudit('surface')
 
@@ -496,7 +497,7 @@ console.log('\n### the Now pill: tap is now, hold is the shoot window')
 
 /* ----- radar on: the satellite's cloud under it (Batch L) */
 
-console.log('\n### radar on: the satellite cloud under it')
+console.log(`\n### radar on: the satellite cloud under it ${RADAR_CLOUD_UNDER ? '' : 'stays off (H8)'}`)
 {
   await ev(`(() => { const b = document.querySelector('button[aria-label="Features"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); return 1 })()`)
   await wait(700)
@@ -533,8 +534,11 @@ console.log('\n### radar on: the satellite cloud under it')
   if (layers === null) fail('no map probe to read the layers from')
   else {
     if (layers.radar !== 'visible') fail(`Radar on, but the radar layer is ${layers.radar}`)
-    if (layers.sat !== 'visible') fail(`Radar on, but the satellite cloud under it is ${layers.sat}`)
-    if (!layers.under) fail('the satellite cloud is not drawn under the radar')
+    /* Batch SIMPLE-6, H8: the infrared picture under the rain read as rain (6 Dec, Hampton Roads); off behind RADAR_CLOUD_UNDER. */
+    if (RADAR_CLOUD_UNDER) {
+      if (layers.sat !== 'visible') fail(`Radar on, but the satellite cloud under it is ${layers.sat}`)
+      if (!layers.under) fail('the satellite cloud is not drawn under the radar')
+    } else if (layers.sat === 'visible') fail('Radar on, and the satellite infrared picture is drawn under it (RADAR_CLOUD_UNDER is off: it reads as rain)')
     if (after !== 'none') fail(`weather off, but the satellite cloud under the radar is ${after}`)
   }
   /* Back to the shoot card, as the checks below expect to find the map. */

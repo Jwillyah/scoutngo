@@ -77,6 +77,29 @@ export function nearestFrame(frames: readonly RadarFrame[], at: Date): RadarFram
   return best
 }
 
+/*
+ * THE RADAR OPENS ON ITS NEWEST SCAN, AND STAYS THERE (Batch SIMPLE-6, H8:
+ * 6 Dec 4:20 PM, the Weather map's Radar showed the 3:30 PM frame). The map
+ * drew the frame nearest a time, and that time had three writers racing: the
+ * clock at opening, Iowa State's own newest-scan time (a second service,
+ * answering late and overwriting), and the slider. The slider spoke only when
+ * its frame changed, so a late write left the map on a frame the slider did
+ * not show. Now every way in holds the radar at "latest": the map draws the
+ * newest scan of the list it has, whatever answered last, until the shooter
+ * steps or plays the slider to another frame.
+ */
+export function shownRadarAt(frames: readonly RadarFrame[] | null, askedAt: Date | null, latest: boolean): Date | null {
+  if (askedAt === null) return null
+  if (!latest || frames === null || frames.length === 0) return askedAt
+  return frames[newestIndex(frames)].at
+}
+
+/** Whether a time the slider asks for is the newest scan of the list: resting on "latest" keeps the radar held there. */
+export function isNewestScan(frames: readonly RadarFrame[] | null, at: Date | null): boolean {
+  if (frames === null || frames.length === 0 || at === null) return false
+  return frames[newestIndex(frames)].at.getTime() === at.getTime()
+}
+
 /** Whole minutes from the newest scan: negative in the past, positive in the nowcast. */
 export function minutesFromNewest(frames: readonly RadarFrame[], i: number): number {
   const n = newestIndex(frames)

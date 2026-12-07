@@ -72,6 +72,8 @@ export function backToNowPinned(pinned: boolean, atMs: number | null, nowMs: num
 
 /** Where the Map button goes: the last layer used, kept on the phone (localStorage). 'off' is the plain map. */
 export const LAST_LAYER_KEY = 'scoutngo.weatherMapLayer.v1'
+/** Batch SIMPLE-6, H8: the satellite's rain estimate beyond radar, 'on' or 'off' (the default), kept on the phone. */
+export const RAIN_ESTIMATE_KEY = 'scoutngo.rainEstimate.v1'
 export type LastLayer = WeatherMapLayer | 'off'
 export function parseLastLayer(v: string | null): LastLayer | null {
   return v === 'off' || isLayer(v) ? v : null

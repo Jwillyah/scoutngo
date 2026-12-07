@@ -25,8 +25,8 @@ export const radarTemplate = (at: Date) => `${RADAR_TILES.replace(/^https:\/\//,
 /** Neither service is drawn finer than this; nearer in, MapLibre stretches it, smoothly (raster-resampling linear). */
 export const RADAR_MAX_ZOOM = Math.min(RADAR_Z + 3, RAIN_MAX_ZOOM)
 
-/** A frame's tile template. */
-export const frameTemplate = (f: RadarFrame): string => (f.src === null ? radarTemplate(f.at) : rainTemplate(f.src.host, f.src.path))
+/** A frame's tile template; `estimate` draws the satellite's rain estimate beyond radar (Batch SIMPLE-6, H8: off unless turned on). Iowa State's composite is radar only. */
+export const frameTemplate = (f: RadarFrame, estimate = false): string => (f.src === null ? radarTemplate(f.at) : rainTemplate(f.src.host, f.src.path, estimate))
 
 /** One tile of a frame's template, as the address the painter is asked. */
 export const frameTileUrl = (template: string, t: { z: number; x: number; y: number }): string =>
