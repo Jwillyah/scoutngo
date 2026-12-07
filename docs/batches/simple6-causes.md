@@ -498,3 +498,29 @@ src/lib/freshness.ts install() refreshes on open (keepFresh's first user runs it
 - **H2 + H3**: strike 1 was the orchestrator's CSS merge (a shared closing brace dropped); strike 2 the briefing audit: "the home's spot ⌄ could not be tapped / opened no picker", most likely H4's 4 s toast over the ⌄ (not proven). Parked: h2-h3-first-run.patch.
 - **H6** (first bullet): gesture failed twice in the gate and passed alone (flake); the re-gate failed refresh: "line, reduced motion: the line showed before 400 ms of a refresh" (not diagnosed). Parked: h6-add-your-drone.patch.
 - **H5** and **H10 + H9** were stopped mid-work at the usage limit: their unfinished diffs are h5-pull-to-refresh.patch and h10-h9-trend-dramatic-sky.patch (the latter includes H12's diff under it; H12 has since landed).
+
+## Run 5 (7 Dec)
+
+### The refresh audit's line check (refused H6 twice and H5 once)
+- **What:** "line, reduced motion: the line showed before 400 ms of a refresh", only in gates (load 12-13), never alone.
+- **Why:** scripts/audit-refresh.mjs dated the refresh from its first 25 ms sample with `data-refreshing` on. A starved sampler saw the mark a few hundred ms late, so the line's own appearance at 400 ms (src/styles/home-tiles.css, transition delay) fell inside "the first 350 ms".
+- **Evidence:** with 12 busy loops (load 19-23), the old audit failed exactly so, and the new one (the start taken from a MutationObserver on the attribute) passed: 0 problems, "opacity first 350 ms max 0". The app's CSS is unchanged.
+
+### H2 + H3's strike 2 in run 4
+- **What:** "the home's spot ⌄ could not be tapped / opened no picker".
+- **Why:** not H4's toast. The briefing audit's fresh context reports navigator.webdriver = true, so after its own reload the app opened the planner (src/lib/briefingOpen.ts shouldOpenBriefing) and `.homep__spot` was not on screen.
+- **Evidence:** the DIAG line after the reload: `shell shell--plan`, the near-you banner, landing true. The audit's click timed out "waiting for locator('.homep__spot')". The toast sits under the header in the flow (flex none), and App clears it after 4 s.
+
+### The warm gradient
+- **What:** the home at golden hour and sunset read as night.
+- **Why:** app.css's .home--golden is warm (#f2a35a at the horizon), but look-d.css, loaded last since Batch Flow, redefined it navy to #3b3f86 with one glow in a corner.
+- **Fix:** look-d.css's golden ground warms toward the horizon (#d98559); tests/warmGround.test.ts.
+
+### Strikes and flakes at the gate (run 5)
+
+- **F5**: strike 1, unit test (homePicks' "no tipage" met the day chart's card class). Landed on the second gate.
+- **H6**: strike 1, refresh's line check (the audit's sampler, above); the second gate failed tap paint twice and it passed alone (known flake, no strike). Landed on the third gate.
+- **H5**: strike 1, the same refresh line check, then fixed in the audit with a stress proof. Landed on the second gate.
+- **D1**: gesture failed twice in the gate and passed alone (known flake, no strike). Landed on the second gate.
+- Re-runs that passed inside a gate: gesture (F5, H10+H9, E6, saved spots, E4.4), tap paint and overflow "Surf: no page on screen" (D1, warm gradient), service worker (H5).
+- One gate's launching shell was killed by my own `pkill -f` (its command text matched the pattern); the gate itself kept running and passed.

@@ -177,3 +177,49 @@
 - 22:25 H6.1: the add words are a button of their own inside the Drone tile (like the Sky tile's "clouds map ›"), so the tile's own tap still opens Drone; shown whenever drone === null, skeleton included.
 - 22:25 H6.2: E1 not implemented: the 15 mi rule gives Norfolk no word (17.2 mi to VB North End), and the beach's facing needs a second async coastFacing ask: over 30 lines, and needs a threshold call from Jwilly.
 - 22:25 H6.3: report only, no D1 code.
+
+## Run 5 (7 Dec, 09:02-17:02)
+
+### F5 · one Weather page (0f99e4f)
+- 09:03 The parked patch's conflict with H1's Just-weather home: `layout="home"` keeps its own layout and returns before F5's one page (which would have put the page shell on the home). The home now draws F5's day chart (temperature + rain %) in place of the old WeatherChart, so H1.1's "readable chart" is F5's.
+- 09:03 E3's weather-map audit opened the Weather page through "More details ›", which F5 hides; it now opens it from the tile alone.
+- 09:04 Strike 1: homePicks.test's "no tipage on the home" met the day chart's `tipage__card` class (a card, not a page shell). The check strips that one class and also forbids `ppage`.
+
+### H2 + H3 (0bd0686)
+- 09:30 Not H4's toast (run 4's guess, disproven): the toast is in the flow under the header and App clears it after 4 s. The briefing audit's fresh context reports navigator.webdriver = true, so its own reload opened the planner (src/lib/briefingOpen.ts), and the spot ⌄ was not on screen. The ⌄ check now runs before the reload.
+
+### H6, first bullet (a18c496)
+- Landed on the third gate: refresh's line check (cause below, fixed with H5), then tap paint twice in the gate and clean alone (known flake).
+
+### H5 · pull to refresh (e849561)
+- The android audit read the indicator once, 400 ms after the release; a refresh of data 2.5 s old comes back at once and, with a source older than the pull, the gap closes without "Updated" (by design). It now samples every 50 ms for 1.5 s and needs "refreshing" or "updated" once.
+
+### H10 + H9 (d7e502f)
+- H9's evidence comes from what the briefing already reads: its two nearest stations (positions from the bundled ASOS list), the satellite line at the next event, the obs profile's winds by height. Nothing new is asked.
+- The deck's speed is the fastest of its reported broken/overcast layers under 8,000 ft, not its base alone: on 6 Dec KCPK's BKN040 BKN046 BKN070.
+- Thresholds kept as the batch set them (8,000 ft, 25 km, 45 min, ±30°, 20 kt, 15°). On the 6 Dec fixture it fires 4:31-4:45 PM, not 4:15-4:30 (the models' wind at the deck was 18.7-18.8 kt that hour). Not tuned to the fixture.
+- The rare-light row says "Dramatic sky now" with "dark deck, bright gap WSW · why ›"; the tap shows the why. The home Sky tile adds " · Dramatic sky".
+
+### H7 part 2 (b5ccf3a)
+- /api/home answers the home's forecast (briefWindUrl) and sea (marineUrl), the two requests the first number and the Surf tile wait on, built by the phone's own builders at the grid point. Not the fire paths (their dates need the spot's time zone) and not the blend (its module imports React).
+- The answers go into the weather store under the phone's own requests (the spot's 2 decimals), as the forecast cache's answers already did: the 0.05° square's forecast for the spot.
+- Asks wait for the boot answer at most 2.5 s, then go as before.
+- One boot chunk: the static closure of src/main.tsx, worked out from the module graph in vite.config.ts manualChunks. Home.tsx (the old home, HOME_OLD) is not in it.
+- App.tsx was not split: it is 82 KB of 1.9 MB raw in the boot file; react-dom (453 KB), the ASOS station list (129 KB, imported by ten boot modules) and tz-lookup (75 KB) are the size. Those are the next cuts toward 2.5 s.
+
+### D1 (4aac1c7)
+- The span is the first daylight run with an hour to come, at most 14 hours. The series' hours are stamped mid-hour, so "now" is the run starting in this clock hour. The home-fit and briefing audits take "Sun 7a" as the first tick when the run starts tomorrow.
+- Colours: the Surf page's (Good amber, Fair teal, the rest plain), by each hour's own call. One height label, whole feet, never under 2 ft.
+- D1.3 (calm word), D1.4 (night stars) and D1.5 (airspace grid line) were not done.
+
+### E1 (b56e824)
+- 25 mi (Jwilly). The beach is the Surf tile's (surf.away, its facing from the surf sea read); the name is the Surf tile's short name: "onshore at Virginia Beach".
+
+### Warm gradient (d8b3850)
+- Cause: look-d.css (loaded last) overrode app.css's warm golden ground with navy. The top stays navy for the header.
+
+### E6 · the first open's hint
+- Due only when the first run answers "What do you do outside?" for the first time; shown after the picker's own line has gone; the first tap on a tile ends it for good.
+
+### Find a spot, Back lag + Android sliver
+- Not reproduced (probe, Pixel 7 emulation): the system Back closes the spot ⌄ in 25-42 ms and lands on the home, four of four. The switcher does not scroll at 412x915 since H3 (Nearby first), so the sliver cannot show there. No code changed.
