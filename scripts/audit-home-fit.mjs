@@ -97,9 +97,10 @@ const checkPics = (name, m) => {
    * were gone). A picture under 48 px dropped its time words (the
    * hpic__ticks container rule, a548072), and the advisory and fog lines
    * left the tiles that short. The chart keeps its axis (D1): a Surf tile
-   * that draws its bars shows "now" and its last hour.
+   * that draws its bars shows "now" and its last hour. SIMPLE-5 D1.1: the bars are the next daylight run, so
+   * the first word is "now", or the run's day and hour ("Sun 7a") when it starts tomorrow.
    */
-  for (const p of m.pics ?? []) if (p.k === 'surf' && p.shown && (!(p.ticks ?? []).includes('now') || (p.ticks ?? []).length < 2)) fail(`${name}: the Surf tile draws its bars without its time words (shown: ${JSON.stringify(p.ticks ?? [])}; picture ${p.h} px)`)
+  for (const p of m.pics ?? []) if (p.k === 'surf' && p.shown && ((!(p.ticks ?? []).includes('now') && !/^[A-Z][a-z]{2} /.test((p.ticks ?? [])[0] ?? '')) || (p.ticks ?? []).length < 2)) fail(`${name}: the Surf tile draws its bars without its time words (shown: ${JSON.stringify(p.ticks ?? [])}; picture ${p.h} px)`)
   if ((m.pics ?? []).length > 0 && missing.length === 0) pictured += 1
   return `pictures: ${(m.pics ?? []).map((p) => `${p.k} ${p.shown ? `${p.h}` : 'NONE'}/${p.box} px${p.k === 'surf' ? ` [${(p.ticks ?? []).join(' ')}]` : ''}`).join(' · ')}`
 }

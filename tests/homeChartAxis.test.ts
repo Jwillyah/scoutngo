@@ -54,8 +54,9 @@ describe('a home chart keeps its time words (F6)', () => {
     expect(readFileSync('src/styles/tokens.css', 'utf8')).toMatch(/--text-xs:\s*0\.75rem/)
   })
 
-  it('the Surf tile gives its chart "now" and its last hour (src/components/TileHome.tsx)', () => {
+  /* SIMPLE-5 D1.1: the Surf tile's ticks are its daylight run's three (src/core/surfTileSpan.ts surfTileTicks: "now" or the day and hour, the middle, the last; tests/surfTileSpan.test.ts), with its one height label. */
+  it('the Surf tile gives its chart the daylight run\'s ticks and one height label (src/components/TileHome.tsx)', () => {
     const tile = readFileSync('src/components/TileHome.tsx', 'utf8')
-    expect(tile).toMatch(/<BarsPic values=\{bars\} floor=\{3\} tone="surf"[^>]*ticks=\{\[\{ x: 0, text: 'now', tone: 'now' \}, \{ x: 1, text: hourWord\(/)
+    expect(tile).toMatch(/<BarsPic values=\{bars\} floor=\{3\} tone="surf".*scale=\{surfScale\(.*ticks=\{surfTileTicks\(/)
   })
 })

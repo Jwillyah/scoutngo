@@ -10,6 +10,8 @@ import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, s
 import { bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
+import { surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
+import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { peakOf, skyTrend } from '../core/skyTrend.ts'
@@ -163,7 +165,8 @@ interface SkyPart {
   peak?: number | null
 }
 interface SurfPart extends TileData {
-  bars: { v: number | null; on: boolean; at?: number }[]
+  /** D1: `tone`, the hour's quality as the Surf page colours it (src/core/surfWeekRows.ts surfQualityTone); absent on a snapshot from an older build. */
+  bars: { v: number | null; on: boolean; at?: number; tone?: QualityTone }[]
   /** The one surf window (src/lib/surfTapIn.ts surfWindow), and the call's words for its first hour. */
   window: { from: number; to: number; words: string; size: string | null; dark: boolean } | null
   fun: number | 'now' | null
@@ -283,7 +286,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     tag: surfTag,
     line: [{ text: (surf.away !== null ? `at ${shortBeach(surf.away.name)}` : surfLine(surf.sea, surf.now, now)) ?? '' }].filter((x) => x.text !== ''),
     far: surf.away?.far ?? null,
-    bars: surf.series.filter((h) => h.at.getTime() + HOUR / 2 > now.getTime()).slice(0, 12).map((h) => ({ v: h.centerFt, on: surfOn(h.tag), at: h.at.getTime() })),
+    /* Addendum 3, D1.1: the next daylight run (src/core/surfTileSpan.ts), each hour coloured by its quality. */
+    bars: surfTileSpan(surf.series, now, daylight).map((h) => ({ v: h.centerFt, on: surfOn(h.tag), at: h.at.getTime(), tone: surfQualityTone(callOf(h, 0)?.quality ?? '') })),
     window: surfWin === null ? null : { from: surfWin.from.getTime(), to: surfWin.to.getTime(), words: stretchWords(surfWin, now, timeZone), size: callOf(winHour, 0)?.words ?? null, dark: surfWin.dark === true },
     fun: (() => {
       const f = firstFun(surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: surfOn(h.tag) })), now)
@@ -626,7 +630,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         tag: tag === '' ? null : tag,
         value: p.data.value,
         line: clean === null ? p.data.line : [{ text: clean }, ...rest.map((x, i) => (i === 0 ? { ...x, text: ` · ${x.text}` } : x))],
-        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: hourWord(s0 + span - HOUR) }]} />,
+        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
       }
     }
     if (k === 'tide') {

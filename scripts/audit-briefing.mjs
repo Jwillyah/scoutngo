@@ -326,7 +326,8 @@ try {
       }
       /* Addendum 5, F6: the Surf chart keeps its axis, "now" and its last hour (D1). */
       const surfPic = pics.find((p) => p.k === 'surf')
-      if (surfPic !== undefined && surfPic.h >= 12 && (!surfPic.ticks.includes('now') || surfPic.ticks.length < 2)) fail(`a fresh install: the Surf tile's bars have no time words (${JSON.stringify(surfPic.ticks)})`)
+      /* D1.1: the ticks are the next daylight run's: "now" when it starts this hour, else its day and first hour ("Sun 7a"); three across. */
+      if (surfPic !== undefined && surfPic.h >= 12 && ((!surfPic.ticks.includes('now') && !/^[A-Z][a-z]{2} /.test(surfPic.ticks[0] ?? '')) || surfPic.ticks.length < 2)) fail(`a fresh install: the Surf tile's bars have no time words (${JSON.stringify(surfPic.ticks)})`)
       await wait(Math.max(0, 5000 - (Date.now() - picked)))
       const opened = await ev(`document.querySelector('.home .homep__spotname')?.textContent ?? null`)
       console.log(`  then the home: ${opened}`)
