@@ -22,6 +22,7 @@ import { EXTRA_SPOTS, STARTER_ALIASES } from '../data/searchSpots.ts'
 import type { SpotIn } from './bestSky.ts'
 import { findLocal, type Candidate, type Found } from './spotFind.ts'
 import { parsePlaceQuery, typeLabel, type PlaceQuery } from './placeQuery.ts'
+import { fold } from './worldPlace.ts'
 
 const ORDINAL: Record<string, string> = { first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th' }
 const SAME: Record<string, string> = { street: 'st', avenue: 'ave', road: 'rd', drive: 'dr', north: 'n', south: 's', east: 'e', west: 'w', beach: 'beach', saint: 'st', mount: 'mt', point: 'pt', fishing: 'fishing' }
@@ -32,12 +33,13 @@ const BUSINESS = new Set(['restaurant', 'cafe', 'coffee', 'bar', 'grill', 'pizza
 
 /** One word, as the search compares it. */
 export function canonWord(w: string): string {
-  const x = w.toLowerCase().replace(/['’`.]/g, '')
+  /* H11: accents off for matching: "Nazaré" is "nazare" (src/core/worldPlace.ts). */
+  const x = fold(w).toLowerCase().replace(/['’`.]/g, '')
   return ORDINAL[x] ?? SAME[x] ?? x
 }
 
 export const words = (s: string): string[] =>
-  s
+  fold(s)
     .toLowerCase()
     .replace(/['’`]/g, '')
     .split(/[^a-z0-9]+/)
@@ -53,7 +55,8 @@ export interface Query {
 }
 
 export function parseQuery(raw: string): Query {
-  let text = ` ${raw.toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `
+  /* H11: letters outside a-z are letters, not word breaks: "Nazaré" went to the geocoders as "nazar". */
+  let text = ` ${raw.toLowerCase().replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
   let region: Query['region'] = null
   for (const r of REGIONS) {
     for (const phrase of r.words) {
@@ -217,6 +220,40 @@ export interface GeoRow {
   at: LatLon
   osmKey: string
   osmValue: string
+  /** ISO country code as the geocoder said it ("SV"), upper case; absent or "" when it did not say (H11). */
+  country?: string
+}
+
+/*
+ * THE NAME TYPED, EXACTLY (H11). "Raglan" is a town in New Zealand, a village
+ * in Wales and a locality in Nevada; "Byron Bay" a town in Australia and a
+ * bay in Alaska. A row whose whole name is the words typed (accents off, an
+ * s either way) is the name; "Raglan Township" and "Nazareth" are not.
+ */
+export function exactName(nameWords: readonly string[], name: string): boolean {
+  const want = words(nameWords.join(' ')).filter((w) => !FILLER.has(w))
+  const got = words(name).filter((w) => !FILLER.has(w))
+  return want.length > 0 && want.length === got.length && want.every((w, i) => w.replace(/s$/, '') === got[i].replace(/s$/, ''))
+}
+
+/** A row that names a small or a non-place thing: a hamlet, a locality, a street, a bay, a stream, a business. Not the town a person means by the name alone. */
+export function minorRow(r: Pick<GeoRow, 'osmKey' | 'osmValue'>): boolean {
+  const k = r.osmKey
+  const v = r.osmValue
+  if (k === 'place') return /^(locality|hamlet|isolated_dwelling|neighbourhood|quarter|farm|square|plot|city_block|allotments)$/.test(v)
+  if (k === 'natural') return v !== 'beach'
+  return /^(highway|waterway|landuse|building|railway|amenity|shop|office|craft|healthcare|club|power|man_made)$/.test(k) && !(k === 'man_made' && v === 'pier')
+}
+
+/** Among rows with the name typed exactly, the bigger place first: a city, a town or a municipality, then a village, then the rest. */
+export function placeRank(r: Pick<GeoRow, 'osmKey' | 'osmValue'>): number {
+  const k = r.osmKey
+  const v = r.osmValue
+  if (k === 'place' && v === 'city') return 0
+  if ((k === 'place' && /^(town|municipality)$/.test(v)) || (k === 'boundary' && v === 'administrative') || (k === 'natural' && v === 'beach')) return 1
+  if (k === 'place' && v === 'village') return 2
+  if (k === 'place' && v === 'suburb') return 3
+  return minorRow(r) ? 5 : 4
 }
 
 /** Which group an OpenStreetMap feature belongs in. */
@@ -224,7 +261,9 @@ export function groupOf(r: Pick<GeoRow, 'osmKey' | 'osmValue' | 'name'>): Group 
   const k = r.osmKey
   const v = r.osmValue
   const name = r.name.toLowerCase()
-  if ((k === 'natural' && v === 'beach') || (k === 'leisure' && v === 'beach_resort') || (k === 'sport' && v === 'surfing') || (k === 'man_made' && v === 'pier') || /beach access|surf/.test(name)) return 'beach'
+  /* H11: a shop, a club or a house with "surf" in its name is not a beach: "Ericeira Surf & Skate", four shops across Portugal, led the list for "ericeira" as beaches. */
+  const trade = /^(amenity|shop|tourism|craft|office|healthcare|club|building)$/.test(k)
+  if ((k === 'natural' && v === 'beach') || (k === 'leisure' && v === 'beach_resort') || (k === 'sport' && v === 'surfing') || (k === 'man_made' && v === 'pier') || (!trade && /beach access|surf/.test(name))) return 'beach'
   if ((k === 'place' && /^(city|town|village|hamlet|suburb|neighbourhood|locality|island)$/.test(v)) || (k === 'boundary' && v === 'administrative')) return 'town'
   if (/^(amenity|shop|tourism|craft|office|healthcare|club)$/.test(k)) return 'business'
   return 'other'
@@ -244,6 +283,8 @@ export function rankResults(q: Query, own: readonly Result[], rows: readonly Geo
   const fromRows: Result[] = []
   /* G4: rows named only "Beach", "Park": kept aside, shown only when nothing else matched. */
   const generic: Result[] = []
+  /* H11: per row kept, 0 for the name typed exactly (then its place rank, a town before a hamlet), 10 otherwise. */
+  const tier = new Map<Result, number>()
   for (const r of rows) {
     if (q.region !== null && !inBox(r.at, q.region.box)) continue
     let group = groupOf(r)
@@ -259,12 +300,15 @@ export function rankResults(q: Query, own: readonly Result[], rows: readonly Geo
     /* The address's own building, said again by the other gazetteer: once. */
     if (fromAddresses.some((o) => distanceMeters(o.at, r.at) < 50)) continue
     if (generic.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
-    ;(genericOneWord(r.name) ? generic : fromRows).push({ id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) })
+    const row: Result = { id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) }
+    tier.set(row, exactName(q.words, r.name) ? placeRank(r) : 10)
+    ;(genericOneWord(r.name) ? generic : fromRows).push(row)
   }
   const order: Group[] = ['spot', 'beach', 'town', 'place', 'business']
   /* G4: nearest the location given once when there is one; with none, nearest the US coast (`coast`, the app's coastal spots); the geocoder's order with neither. */
   const far = (r: Result) => (r.km !== null ? r.km : coast.length > 0 ? coastKm(r.at, coast) : 0)
-  const near = (a: Result, b: Result) => far(a) - far(b)
+  /* H11: within a group, the name typed exactly first, the bigger place first among those; then nearest, as before. */
+  const near = (a: Result, b: Result) => (tier.get(a) ?? 10) - (tier.get(b) ?? 10) || far(a) - far(b)
   const kept = fromAddresses.length === 0 && own.length === 0 && fromRows.length === 0 ? generic : fromRows
   /* Our own spots keep the match's order (best first); the map's rows go nearest first after them. */
   return [...fromAddresses, ...order.flatMap((g) => [...own.filter((r) => r.group === g), ...kept.filter((r) => r.group === g).sort(near)])]

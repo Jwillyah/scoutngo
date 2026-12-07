@@ -22,6 +22,7 @@
  * fixed numbers in this file.
  */
 import type { LatLon } from './geo.ts'
+import { tailCountry, type Country } from './worldPlace.ts'
 
 export interface Town {
   name: string
@@ -68,7 +69,8 @@ const CATEGORY = new Set([
   'park', 'beach', 'pier', 'marina', 'trail', 'lake', 'museum', 'church', 'school', 'hospital', 'gym', 'bank', 'gas', 'station', 'fishing', 'access', 'boat', 'ramp', 'landing',
 ])
 
-const norm = (s: string): string => s.toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+/* Letters kept as typed, accents and all (H11: "Nazaré" went out as "nazar"); matching folds them (src/core/worldPlace.ts). */
+const norm = (s: string): string => s.toLowerCase().replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 export interface PlaceQuery {
   /** What was typed, tidied. */
@@ -87,6 +89,10 @@ export interface PlaceQuery {
   bias: LatLon | null
   /** Spellings to ask in order, the name alone first and the category put back last. */
   variants: string[]
+  /** H11: a country said at the end ("el zonte el salvador"), out of the name and kept as a bias; null when none. */
+  country: Country | null
+  /** The name with its category words still in ("first landing state park"): a row named this is the name typed too. */
+  allWords: string[]
 }
 
 /** "zekes" -> "zeke's", "zeke"; "zeke's" -> "zekes", "zeke". A word of four or more, not "-ss". */
@@ -123,7 +129,11 @@ export function parsePlaceQuery(raw: string): PlaceQuery {
   /* A zip, then a state, then a town, from the end: "... virginia beach va 23451". */
   const last = () => words[words.length - 1] ?? ''
   if (words.length > 1 && /^\d{5}$/.test(last())) words = words.slice(0, -1)
-  for (const n of [2, 1]) {
+  /* H11: a country at the end is the bias, and then no US town or state is read from the words. */
+  const said = tailCountry(words)
+  const country = said === null ? null : said.country
+  if (said !== null) words = words.slice(0, -said.n)
+  for (const n of country === null ? [2, 1] : []) {
     const tail = words.slice(-n).join(' ')
     if (words.length > n && tail in STATES) {
       state = STATES[tail]
@@ -140,12 +150,12 @@ export function parsePlaceQuery(raw: string): PlaceQuery {
     }
     return null
   }
-  const found = tailTown(words)
+  const found = country === null ? tailTown(words) : null
   if (found !== null) {
     town = found.town
     words = words.slice(0, -found.n)
     state = found.town.state
-  } else {
+  } else if (country === null) {
     /* A town anywhere else in the words is a bias only: "norfolk botanical garden" keeps its first word. */
     for (const t of TOWNS) {
       const hit = t.aliases.some((a) => a.length > 3 && ` ${words.join(' ')} `.includes(` ${a} `))
@@ -163,12 +173,13 @@ export function parsePlaceQuery(raw: string): PlaceQuery {
   const nameWords = stripped.length > 0 && !isTownAlone ? stripped : words
   const variants = nameVariants(nameWords)
   if (categories.length > 0 && stripped.length > 0) variants.push(words.join(' '))
-  return { raw: tidy, nameWords, categories, town, townStripped: found !== null, state, bias: town === null ? null : town.at, variants: [...new Set(variants)] }
+  return { raw: tidy, nameWords, categories, town, townStripped: found !== null, state, bias: town === null ? null : town.at, variants: [...new Set(variants)], country, allWords: words }
 }
 
 /** The words a geocoder is asked for one variant: the name, with the town and state when they were typed. */
 export function askText(pq: PlaceQuery, variant: string): string {
   /* A town that is part of the name is already in the variant: not said twice. */
+  if (pq.country !== null) return `${variant} ${pq.country.name}`
   return pq.townStripped ? [variant, pq.town?.name, pq.state].filter((x): x is string => x !== null && x !== undefined && x !== '').join(' ') : variant
 }
 

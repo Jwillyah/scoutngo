@@ -3,12 +3,13 @@
  * (the region words left out, src/core/spotSearch.ts parseQuery). The only
  * position is the centre of a TOWN THE PERSON TYPED ("Virginia Beach", from
  * the table in src/core/placeQuery.ts, 2 decimals): never the venue and never
- * the map. More rows than are shown (20 from each), US only, and
+ * the map. More rows than are shown (20 from each), the US first (the world
+ * when the US has no place by that name, or a country typed: H11), and
  * OpenStreetMap's own class and type kept, so the phone can group them
  * (beaches, towns, businesses) and sort them by distance itself.
  */
 import { msUntilNominatim, markNominatim, NOMINATIM_URL, PHOTON_URL } from './search.ts'
-import { missing, sameHouse, type Address, type GeoAsk, type GeoRow } from '../core/spotSearch.ts'
+import { exactName, minorRow, missing, sameHouse, type Address, type GeoAsk, type GeoRow } from '../core/spotSearch.ts'
 import { askText, parsePlaceQuery, type PlaceQuery } from '../core/placeQuery.ts'
 import { biasBox } from '../core/geocode.ts'
 import type { LatLon } from '../core/geo.ts'
@@ -35,16 +36,19 @@ export const ROWS_ASKED = 20
 
 const s = (v: unknown) => (typeof v === 'string' ? v : '')
 
-export function photonRows(payload: unknown): GeoRow[] {
+/** `keep`: the one country's rows to keep (ISO, any case), or null for every country (H11). The US by default, as before. */
+export function photonRows(payload: unknown, keep: string | null = 'us'): GeoRow[] {
   const features = (payload as { features?: unknown })?.features
   if (!Array.isArray(features)) return []
   return features.flatMap((f: { properties?: Record<string, unknown>; geometry?: { coordinates?: unknown } }) => {
     const c = f.geometry?.coordinates
     const p = f.properties ?? {}
     if (!Array.isArray(c) || c.length < 2 || s(p.name) === '') return []
-    if (s(p.countrycode) !== '' && s(p.countrycode).toUpperCase() !== 'US') return []
-    const where = [s(p.city) || s(p.county), s(p.state)].filter((x) => x !== '').join(', ')
-    return [{ id: `p${s(p.osm_type)}${String(p.osm_id ?? '')}`, name: s(p.name), where, at: { lat: Number(c[1]), lon: Number(c[0]) }, osmKey: s(p.osm_key), osmValue: s(p.osm_value) }]
+    const cc = s(p.countrycode).toUpperCase()
+    if (keep !== null && cc !== '' && cc !== keep.toUpperCase()) return []
+    /* Outside the US the country is said: "La Libertad, El Salvador". */
+    const where = [s(p.city) || s(p.county), s(p.state), cc !== '' && cc !== 'US' ? s(p.country) : ''].filter((x) => x !== '').join(', ')
+    return [{ id: `p${s(p.osm_type)}${String(p.osm_id ?? '')}`, name: s(p.name), where, at: { lat: Number(c[1]), lon: Number(c[0]) }, osmKey: s(p.osm_key), osmValue: s(p.osm_value), country: cc }]
   })
 }
 
@@ -57,7 +61,11 @@ export function nominatimRows(payload: unknown): GeoRow[] {
     const parts = s(r.display_name).split(',').map((x) => x.trim())
     const name = s(r.name) || parts[0] || ''
     if (name === '') return []
-    return [{ id: `n${String(r.osm_type ?? '')}${String(r.osm_id ?? '')}`, name, where: parts.slice(1, 4).filter((x) => !/county|united states|^\d/i.test(x)).slice(0, 2).join(', '), at: { lat, lon }, osmKey: s(r.class), osmValue: s(r.type) }]
+    const near = parts.slice(1, 4).filter((x) => !/county|united states|^\d/i.test(x)).slice(0, 2)
+    /* H11: outside the US the country is said, so Raglan, New Zealand and Raglan, Australia read apart. */
+    const land = parts.length > 2 ? parts[parts.length - 1] : ''
+    const where = [...near, ...(land === '' || /united states/i.test(land) || near.includes(land) ? [] : [land])].join(', ')
+    return [{ id: `n${String(r.osm_type ?? '')}${String(r.osm_id ?? '')}`, name, where, at: { lat, lon }, osmKey: s(r.class), osmValue: s(r.type) }]
   })
 }
 
@@ -74,13 +82,13 @@ async function ask<T>(url: string, parse: (b: unknown) => T[], signal?: AbortSig
   }
 }
 
-/** Nominatim, after its one-a-second clock (src/lib/search.ts). */
-async function askNominatim<T>(params: Record<string, string>, parse: (b: unknown) => T[], signal?: AbortSignal): Promise<T[] | null> {
+/** Nominatim, after its one-a-second clock (src/lib/search.ts). `country`: ISO code to keep to, the US by default; null for anywhere (H11). */
+async function askNominatim<T>(params: Record<string, string>, parse: (b: unknown) => T[], signal?: AbortSignal, country: string | null = 'us'): Promise<T[] | null> {
   const gap = msUntilNominatim()
   if (gap > 0) await new Promise((r) => setTimeout(r, gap))
   if (signal?.aborted === true) return null
   markNominatim()
-  return ask(`${NOMINATIM_URL}?${new URLSearchParams({ format: 'json', limit: String(ROWS_ASKED), countrycodes: 'us', ...params })}`, parse, signal)
+  return ask(`${NOMINATIM_URL}?${new URLSearchParams({ format: 'json', limit: String(ROWS_ASKED), ...(country === null ? {} : { countrycodes: country }), ...params })}`, parse, signal)
 }
 
 /** `bias`: a town the person typed, to 2 decimals. Absent: no position at all. */
@@ -112,17 +120,36 @@ export const isTheName = (nameWords: readonly string[], r: GeoRow): boolean => r
  * a time, and last a second Nominatim question with the second spelling.
  * Nominatim keeps its one-a-second clock (src/lib/search.ts).
  */
+/*
+ * H11, WORLDWIDE. A country typed ("el zonte el salvador") is the bias: Nominatim
+ * keeps to it (countrycodes) and Photon's rows are kept to it. With no
+ * country, no US town and no state typed, the US is asked first as before; when
+ * no US row is the name typed exactly as a real place (a town, a beach, a park:
+ * not a hamlet, a street or a bay), Photon's rows from other countries are
+ * kept and Nominatim is asked once more, anywhere. Still only the typed words.
+ */
+/** A row that IS the name typed, as a place a person would mean: the whole name, not a street or a locality. */
+export const isStrongName = (pq: Pick<PlaceQuery, 'nameWords' | 'allWords'>, r: GeoRow): boolean => !minorRow(r) && (exactName(pq.nameWords, r.name) || exactName(pq.allWords, r.name))
+
 export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal): Promise<GeoAnswer> {
   const stopped = () => signal?.aborted === true
   const variants = pq.variants.length > 0 ? pq.variants : [pq.raw]
   const text0 = askText(pq, variants[0])
-  const [a, b] = await Promise.all([askNominatim({ q: text0, ...nominatimBias(pq.bias) }, nominatimRows, signal), ask(photonUrlFor(text0, pq.bias), photonRows, signal)])
+  const iso = pq.country?.iso ?? 'us'
+  /* Photon answers the world either way: its rows from other countries are kept aside, for the step below. */
+  const world: GeoRow[] = []
+  const photon = (b: unknown): GeoRow[] => {
+    const all = photonRows(b, null)
+    world.push(...all.filter((r) => r.country !== '' && r.country !== iso.toUpperCase()))
+    return all.filter((r) => r.country === '' || r.country === iso.toUpperCase())
+  }
+  const [a, b] = await Promise.all([askNominatim({ q: text0, ...nominatimBias(pq.bias) }, nominatimRows, signal, iso), ask(photonUrlFor(text0, pq.bias), photon, signal)])
   if (stopped()) return { status: 'aborted' }
   let answered = a !== null || b !== null
   const rows: GeoRow[] = [...(a ?? []), ...(b ?? [])]
   for (const v of variants.slice(1)) {
     if (rows.some((r) => isTheName(pq.nameWords, r))) break
-    const more = await ask(photonUrlFor(askText(pq, v), pq.bias), photonRows, signal)
+    const more = await ask(photonUrlFor(askText(pq, v), pq.bias), photon, signal)
     if (stopped()) return { status: 'aborted' }
     if (more !== null) {
       answered = true
@@ -130,12 +157,20 @@ export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal): Promis
     }
   }
   if (variants.length > 1 && !rows.some((r) => isTheName(pq.nameWords, r))) {
-    const more = await askNominatim({ q: askText(pq, variants[1]), ...nominatimBias(pq.bias) }, nominatimRows, signal)
+    const more = await askNominatim({ q: askText(pq, variants[1]), ...nominatimBias(pq.bias) }, nominatimRows, signal, iso)
     if (stopped()) return { status: 'aborted' }
     if (more !== null) {
       answered = true
       rows.push(...more)
     }
+  }
+  /* H11: nothing in the US is the name, and no country, town or state was typed: the world. */
+  if (pq.country === null && pq.town === null && pq.state === null && !rows.some((r) => isStrongName(pq, r))) {
+    const more = await askNominatim({ q: text0 }, nominatimRows, signal, null)
+    if (stopped()) return { status: 'aborted' }
+    if (more !== null) answered = true
+    /* Nominatim's rows first: where both have a place, its row is the canonical one (a municipality, not Photon's neighbourhood of it), and the second within 300 m is dropped. */
+    rows.push(...(more ?? []), ...world)
   }
   return answered ? { status: 'ok', rows, addresses: [] } : { status: 'failed' }
 }
