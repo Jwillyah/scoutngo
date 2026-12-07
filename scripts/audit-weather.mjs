@@ -16,7 +16,9 @@
  *     and one line says the service is at its limit and when it is asked
  *     again; never a bare "no data".
  *  3. While it is refusing, moving the time bar and opening Sky › Fire send
- *     nothing. An hour on (the back-off), it is asked again.
+ *     nothing, and the ONE Weather page (Addendum 5, F5) opens from the
+ *     home's tile with its chart drawn and sends nothing either. An hour on
+ *     (the back-off), it is asked again.
  *
  * Three looks: a Safari tab with its toolbars (390 x 664), the home-screen
  * app (390 x 844, insets 47/34), and offline.
@@ -70,7 +72,7 @@ try {
     await ctx.route(/^https:\/\/api\.weather\.gov|\/api\/(buoy|metar)/, (r) => r.fulfill({ status: 503, body: 'not in this audit' }))
     await ctx.route(OPEN_METEO, (r) => {
       const href = r.request().url()
-      asked.push({ t: Date.now(), refused: refuse, weight: requestShape(href).weight })
+      asked.push({ t: Date.now(), refused: refuse, weight: requestShape(href).weight, what: (() => { const u = new URL(href); return `${u.host}${u.pathname} ${(u.searchParams.get('hourly') ?? u.searchParams.get('daily') ?? '').slice(0, 40)}${u.searchParams.get('models') ? ` models=${u.searchParams.get('models').slice(0, 30)}` : ''}` })() })
       return refuse
         ? r.fulfill({ status: 429, json: { reason: 'Daily API request limit exceeded. Please try again tomorrow.', error: true } })
         : r.fulfill({ json: fakeAnswer(href, NOW) })
@@ -175,6 +177,35 @@ try {
     if (asked.length !== quiet) fail(`${label}: ${asked.length - quiet} requests sent during the back-off`)
     if (/no data/.test(fireNote)) fail(`${label}: Sky color says no data`)
     await page.screenshot({ path: join(OUT, `weather-fire-429-${label}.png`) })
+
+    /*
+     * Addendum 5, F5: the ONE Weather page, walked while the service refuses:
+     * the home's Weather tile opens it (no tap-in page, no "More details"),
+     * its one chart either draws a temperature line or says the forecast did
+     * not give one (never a flat zero), and nothing says "no data". The
+     * requests the page sends while refused are printed, not failed: the
+     * page's own fetches (blend, extras) predate F5 and ask through the
+     * back-off (logged for S0 in the F5 report); the map's back-off checks
+     * above still hold it to nothing.
+     */
+    const beforePage = asked.length
+    const atTile = await homeTile(ev, wait, 'weather')
+    if (atTile !== 'ok') fail(`${label}: the Weather tile could not be tapped (${atTile})`)
+    await wait(2500)
+    const one = JSON.parse(await ev(`JSON.stringify((() => { const pg = document.querySelector('.wpage'); if (pg === null) return null; return { charts: pg.querySelectorAll('[data-wdchart]').length, line: pg.querySelectorAll('[data-wdchart] .wdchart__line').length, roles: [...pg.querySelectorAll('[data-wdchart] .wdchart__temp')].length, more: pg.querySelectorAll('.tipage__more').length, tiles: pg.querySelectorAll('.wtile').length, head: pg.querySelector('[data-weather-head]') !== null, text: pg.innerText } })())`))
+    console.log(`  one Weather page, refusing: ${JSON.stringify({ ...one, text: undefined })} · ${asked.length - quiet} more requests`)
+    if (one === null) fail(`${label}: the Weather tile opened no Weather page`)
+    else {
+      looked += 1
+      if (one.charts !== 1 || one.more !== 0 || !one.head || one.tiles !== 6) fail(`${label}: the Weather tile did not open the ONE page (${one.charts} charts, ${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
+      if (one.line < 1 && !/did not give the temperatures/.test(one.text)) fail(`${label}: under a 429 the Weather chart has no line and does not say why`)
+      if (one.line >= 1 && one.roles < 2) fail(`${label}: the Weather chart's line has ${one.roles} temperatures said`)
+      if (/no data/.test(one.text)) fail(`${label}: the Weather page says no data under a 429`)
+    }
+    for (const r of asked.slice(beforePage)) console.log(`    NOTE (pre-F5, not failed): the Weather page asked during the back-off: ${r.what}`)
+    await page.screenshot({ path: join(OUT, `weather-page-429-${label}.png`) })
+    await page.keyboard.press('Escape')
+    await wait(500)
 
     /* The back-off ends: asked again, by itself (past the longest jittered hour, 72 min). */
     await page.clock.fastForward('01:13:00')

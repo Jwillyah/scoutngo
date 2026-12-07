@@ -331,7 +331,8 @@ try {
       ['tide page', ['.htile[data-tile="tide"] .htile__open', '.tipage__more'], '.dpage--tide', 'wind'],
       ['surf page', ['.htile[data-tile="surf"] .htile__open', '.tipage__more'], '.dpage--surf', 'wind'],
       ['sky color', ['.home [data-tile="sky"]', 'NOW_TAB', '.tipage__more'], '.mpage', 'clouds'],
-      ['weather page', ['.home [data-tile="weather"] .hwtile__temp', '.tipage__more'], '.wpage', 'radar'],
+      /* F5: one Weather page, opened by the tile itself (no "More details ›" on it). */
+      ['weather page', ['.home [data-tile="weather"] .hwtile__temp'], '.wpage', 'radar'],
     ]
     for (const [door, taps, shell, want] of DOORS) {
       const name = `tab 390x844, ${door} map icon`

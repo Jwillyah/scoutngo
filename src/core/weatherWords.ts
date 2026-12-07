@@ -90,6 +90,17 @@ export function dayAgreement(hours: readonly BlendedHour[]): Agreement {
   return { agree: true, word: 'agree', why: wetN === models.length ? 'All have rain.' : 'None has rain; highs within a couple of degrees.' }
 }
 
+/**
+ * The Weather page's foot, in plain words (Addendum 5, F5: "Models split: 2
+ * of 6 · HRRR leads here" read as jargon on 6 Dec). Which models, how many
+ * and which leads are one tap deeper, on the models page. No models for the
+ * day: null (the foot says nothing rather than guess).
+ */
+export function forecastsWord(today: Agreement | null): string | null {
+  if (today === null || today.word === '—') return null
+  return today.agree ? 'Forecasts agree today' : 'Forecasts disagree today'
+}
+
 /** Tonight's cloud at an instant: agree when every model is within CLOUD_AGREE points. */
 export const CLOUD_AGREE = 30
 export function cloudAgreement(h: BlendedHour | null): Agreement {

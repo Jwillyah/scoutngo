@@ -3,7 +3,7 @@ import { latLonPixel } from '../core/stormCells.ts'
 import { rainNearLine } from '../core/weatherWords.ts'
 import { formatClock } from '../core/timezone.ts'
 import type { Radar } from '../lib/stormData.ts'
-import { radarTemplate } from '../lib/radarLayer.ts'
+import { radarImageTemplate } from '../lib/radarLayer.ts'
 
 /*
  * THE LIVE RADAR STRIP (Batch K addendum, A6): the real map round the venue
@@ -27,7 +27,7 @@ export function RadarStrip({ venue, radar, timeZone, dist, onOpen, short = false
   const y0 = v.gy - H / 2
   const tiles: { x: number; y: number }[] = []
   for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty += 1) for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + STRIP_W) / 256); tx += 1) tiles.push({ x: tx, y: ty })
-  const radarUrl = radar === null ? null : radarTemplate(radar.scanAt)
+  const radarUrl = radar === null ? null : radarImageTemplate(radar.scanAt)
   const line = radar === null ? 'Radar did not answer.' : rainNearLine(radar.nearRain, radar.flowToDeg, dist) ?? `no rain within ${dist === 'mi' ? '450 mi' : '700 km'}`
   return (
     <button type="button" className={`rstrip${short ? ' rstrip--short' : ''}`} onClick={onOpen} aria-label={`Radar: ${line}. Open on the map`}>

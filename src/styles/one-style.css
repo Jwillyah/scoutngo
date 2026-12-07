@@ -525,6 +525,28 @@ input[type='radio'] {
   margin: 0;
   font-size: var(--text-sm);
 }
+/* Addendum 5, F5: the one page's headline, its plain words under the numbers. */
+.wpage__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+}
+.wpage__words {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.wpage__back {
+  flex: none;
+  align-self: flex-start;
+  min-height: 44px;
+}
+.wpage--one .wtiles,
+.wpage--one .wweek,
+.wpage--one .hstrip {
+  flex: none;
+}
 .wpage__alert {
   padding: 6px 10px;
   border-radius: 14px;

@@ -6,11 +6,16 @@
  *
  * From the home, as a person would:
  *
- *   Weather   "Weather ›" opens it; one screen (nothing scrolls, nothing
- *             runs off); the temperature is the home's; six tiles, Wind ·
- *             Rain · UV · Humidity · Pressure · Cloud, each a value and a
- *             line; 7 days; the radar strip; "… models … ›" and "How we got
- *             this ›" at the foot; Back is the home again
+ *   Weather   Addendum 5, F5: "Weather ›" opens the ONE page: headline, hour
+ *             strip, ONE chart, six tiles (Wind · Rain · UV · Humidity ·
+ *             Pressure · Cloud), 7 days, the radar, in that order; it may
+ *             scroll, nothing runs off its sides; the temperature is the
+ *             home's; the chart says the start, high, low and end, a tick
+ *             every 3 h, the 0/50/100 rain scale and now, and no two of its
+ *             drawn words meet; "Forecasts agree / disagree today ›" opens
+ *             the models and the 7 days the days, Back the page again; Back
+ *             is the home. The fog line's door (visibility 500 m): the same
+ *             page, scrolled to the chart, the window "Fog possible"
  *
  *   Drone     the home's Drone card opens it (Batch Flow, Section 5): the
  *             wind at 400 ft and the drone's limit, the air from the
@@ -74,6 +79,79 @@ const FIT = (sel) => `JSON.stringify((() => {
   return { scrolls: body.scrollHeight > body.clientHeight + 1, content: body.scrollHeight, box: body.clientHeight, out, text: pg.innerText }
 })())`
 
+/*
+ * THE ONE WEATHER PAGE (Addendum 5, F5), read off the glass: its parts in
+ * order, ONE chart with its words measured as drawn (getBoundingClientRect of
+ * every <text>, so "no two words meet" is about the pixels, not the plan),
+ * the tiles, the 7 days, the radar, the foot, and what runs off its sides.
+ */
+const ONE_WEATHER = `JSON.stringify((() => {
+  const pg = document.querySelector('.wpage')
+  if (pg === null) return { missing: true }
+  const body = pg.querySelector('.ppage__body')
+  const top = (sel) => { const e = body.querySelector(sel); return e === null ? null : Math.round(e.getBoundingClientRect().top + body.scrollTop) }
+  const order = ['[data-weather-head]', '.wpage__hours', '[data-wdchart]', '.wtiles', '.wweek, .wpage__note', '.rstrip'].map((s) => [s, top(s)])
+  const side = [...pg.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !e.closest('.rstrip__map') && (b.right > innerWidth + 1 || b.left < -1) }).map((e) => (e.getAttribute('class') ?? e.tagName) + ' ' + Math.round(e.getBoundingClientRect().right)).slice(0, 4)
+  const svg = pg.querySelector('[data-wdchart] svg')
+  const words = svg === null ? [] : [...svg.querySelectorAll('text')].map((t) => { const r = t.getBoundingClientRect(); return { t: t.textContent, c: t.getAttribute('class'), x: r.left, y: r.top, w: r.width, h: r.height } })
+  const meet = []
+  for (let a = 0; a < words.length; a += 1) for (let b = a + 1; b < words.length; b += 1) { const p = words[a]; const q = words[b]; if (p.x + p.w - 0.5 > q.x && q.x + q.w - 0.5 > p.x && p.y + p.h - 0.5 > q.y && q.y + q.h - 0.5 > p.y) meet.push(p.t + ' on ' + q.t) }
+  const sr = svg?.getBoundingClientRect()
+  const cut = sr === undefined ? [] : words.filter((w) => w.x < sr.left - 1 || w.x + w.w > sr.right + 1).map((w) => w.t)
+  return {
+    order,
+    side,
+    charts: pg.querySelectorAll('[data-wdchart]').length,
+    oldChart: pg.querySelectorAll('.wchart__line, .tipage__chart').length,
+    more: pg.querySelectorAll('.tipage__more').length,
+    temp: pg.querySelector('[data-shared="temp"]')?.getAttribute('data-value') ?? null,
+    line: pg.querySelectorAll('[data-wdchart] .wdchart__line').length,
+    /* The line's heights: one value is a flat day, said at its start and end only (src/core/weatherDayChart.ts). */
+    heights: [...new Set([...pg.querySelectorAll('[data-wdchart] .wdchart__line')].flatMap((l) => (l.getAttribute('d') ?? '').match(/ [\\d.]+/g) ?? []))].length,
+    roles: [...pg.querySelectorAll('[data-wdchart] .wdchart__temp')].flatMap((t) => (t.dataset.roles ?? '').split(' ')),
+    ticks: [...pg.querySelectorAll('[data-wdchart] .wdchart__tick')].map((t) => t.textContent),
+    scale: [...pg.querySelectorAll('[data-wdchart] .wdchart__scale')].map((t) => t.textContent),
+    now: pg.querySelectorAll('[data-wdchart] [data-now]').length,
+    words,
+    meet,
+    cut,
+    chartW: sr === undefined ? 0 : Math.round(sr.width),
+    tiles: [...pg.querySelectorAll('.wtile')].map((t) => [t.querySelector('.wtile__label')?.textContent, t.querySelector('.wtile__big')?.textContent, t.querySelector('.wtile__line')?.textContent]),
+    days: pg.querySelectorAll('.wweek__day').length,
+    foot: [...pg.querySelectorAll('.ppage__foot button')].map((b) => b.textContent),
+    forecasts: pg.querySelector('[data-forecasts]')?.textContent ?? null,
+    safety: pg.querySelector('.dpage__safety')?.textContent ?? null,
+    text: pg.innerText,
+  }
+})())`
+
+function oneWeatherProblems(label, d, homeTemp) {
+  for (const [sel, y] of d.order) if (y === null) fail(`${label}: the one Weather page has no ${sel}`)
+  const ys = d.order.map(([, y]) => y).filter((y) => y !== null)
+  if (ys.some((y, i) => i > 0 && y < ys[i - 1])) fail(`${label}: the Weather page's parts are out of order: ${JSON.stringify(d.order)}`)
+  for (const o of d.side) fail(`${label}: on the Weather page ${o} runs off the side`)
+  if (d.charts !== 1) fail(`${label}: ${d.charts} charts on the Weather page, not ONE`)
+  if (d.oldChart !== 0 || d.more !== 0) fail(`${label}: the tap-in page's chart or "More details" is still on the Weather page`)
+  if (d.temp !== homeTemp) fail(`${label}: the Weather page says ${JSON.stringify(d.temp)}, the home ${JSON.stringify(homeTemp)}`)
+  if (d.line < 1) fail(`${label}: the chart has no temperature line`)
+  for (const r of d.heights > 1 ? ['start', 'high', 'low', 'end'] : ['start', 'end']) if (!d.roles.includes(r)) fail(`${label}: the chart does not say the ${r} temperature (${JSON.stringify(d.roles)}, ${d.heights} heights on its line)`)
+  if (d.ticks.length < 6) fail(`${label}: ${d.ticks.length} hour ticks on 24 h, not one every 3 h`)
+  if (d.scale.join('|') !== '0%|50%|100%' && !/rain/.test(d.scale.join(' '))) fail(`${label}: the rain scale reads ${JSON.stringify(d.scale)}`)
+  if (d.now !== 1) fail(`${label}: no "now" marker on the chart`)
+  if (d.words.length < 10) fail(`${label}: only ${d.words.length} words on the chart, so nothing to check for overlaps`)
+  for (const m of d.meet) fail(`${label}: chart words meet: ${m}`)
+  for (const c of d.cut) fail(`${label}: a chart word runs off the chart: ${c}`)
+  const wantTiles = ['Wind', 'Rain', 'UV', 'Humidity', 'Pressure', 'Cloud']
+  if (d.tiles.map((t) => t[0]).join('|') !== wantTiles.join('|')) fail(`${label}: the tiles are ${JSON.stringify(d.tiles.map((t) => t[0]))}, not ${wantTiles.join(' · ')}`)
+  for (const [name, big, line] of d.tiles) if (!big || big === '—' || !line) fail(`${label}: the ${name} tile reads ${JSON.stringify([big, line])}`)
+  if (d.days !== 7) fail(`${label}: ${d.days} days, not 7`)
+  if (!d.foot.includes('How we got this ›')) fail(`${label}: no "How we got this ›"`)
+  if (!/^Forecasts (agree|disagree) today ›$/.test(d.forecasts ?? '')) fail(`${label}: the foot's forecasts line reads ${JSON.stringify(d.forecasts)}`)
+  if (/models? (split|agree)|leads here/i.test(d.foot.join(' '))) fail(`${label}: the foot still speaks of models: ${JSON.stringify(d.foot)}`)
+  if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
+  if (/\bsafe\b|all clear|clear to/i.test(d.text)) fail(`${label}: the Weather page says safe or clear`)
+}
+
 const LOOKS = [
   ['iPhone tab', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
   ['iPhone home screen', 'webkit', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
@@ -122,48 +200,32 @@ try {
     const homeTemp = await ev(`document.querySelector('.home .hwtile__temp')?.textContent ?? null`)
 
     /* ---------------------------------------------------------- Weather */
+    /* Addendum 5, F5: ONE Weather page (src/config/flags.ts WEATHER_TWO_PAGES off). It scrolls; nothing runs off its sides. */
     const opened = await page.locator('.home [data-tile="weather"] .hwtile__temp').first().click({ timeout: 4000 }).then(() => true, () => false)
     if (!opened) fail(`${label}: no "Weather ›" on the home`)
     await wait(5000)
-    const w = JSON.parse(await ev(FIT('.wpage')))
-    if (w.missing) fail(`${label}: "Weather ›" opened no Weather page`)
+    const d = JSON.parse(await ev(ONE_WEATHER))
+    if (d.missing) fail(`${label}: "Weather ›" opened no Weather page`)
     else {
       looked += 1
-      console.log(`  Weather: ${w.content}/${w.box} px, ${w.out.length === 0 && !w.scrolls ? 'fits' : `DOES NOT FIT ${JSON.stringify(w.out)}`}`)
-      if (w.scrolls) fail(`${label}: the Weather page scrolls (${w.content} of ${w.box} px)`)
-      for (const o of w.out) fail(`${label}: on the Weather page ${o} runs off the screen`)
-      /* Batch SIMPLE-2, Section 4 (board Page_Weather): hero, one chart card, rows, "More details ›"; no tabs. */
-      const d = JSON.parse(await ev(`JSON.stringify({ temp: document.querySelector('.wpage [data-shared="temp"]')?.getAttribute('data-value') ?? null, hero: document.querySelector('.wpage .tipage__value')?.textContent ?? null, sub: document.querySelector('.wpage .tipage__sub')?.textContent ?? null, tabs: document.querySelectorAll('.wpage [role="tab"]').length, charts: document.querySelectorAll('.wpage .tipage__chart').length, line: document.querySelectorAll('.wpage .wchart__line').length, rows: [...document.querySelectorAll('.wpage .tipage__row:not(.tipage__more)')].map((r) => [r.querySelector('.tipage__label')?.textContent, r.querySelector('.tipage__val b')?.textContent, r.querySelector('.tipage__detail')?.textContent?.trim()]), more: !!document.querySelector('.wpage .tipage__more'), foot: [...document.querySelectorAll('.wpage .ppage__foot button')].map((b) => b.textContent), safety: document.querySelector('.wpage .dpage__safety')?.textContent ?? null })`))
-      console.log(`  ${JSON.stringify(d).slice(0, 500)}`)
-      if (d.temp !== homeTemp) fail(`${label}: the Weather page says ${JSON.stringify(d.temp)}, the home ${JSON.stringify(homeTemp)}`)
-      if (!String(d.hero ?? '').startsWith(String(homeTemp))) fail(`${label}: the Weather hero reads ${JSON.stringify(d.hero)}, the home ${JSON.stringify(homeTemp)}`)
-      if (!/^High .+ · low .+ · feels .+$/.test(d.sub ?? '')) fail(`${label}: the hero's sub line reads ${JSON.stringify(d.sub)}`)
-      if (d.tabs !== 0) fail(`${label}: the Weather page has ${d.tabs} tabs, none on the board`)
-      if (d.charts !== 1 || d.line < 1) fail(`${label}: the Weather page has ${d.charts} chart cards and ${d.line} temperature lines, not one card with a line`)
-      const want = ['Rain', 'Clouds', 'Humidity', 'UV']
-      if (d.rows.map((t) => t[0]).join('|') !== want.join('|')) fail(`${label}: the rows are ${JSON.stringify(d.rows.map((t) => t[0]))}, not ${want.join(' · ')}`)
-      if (d.rows.length > 5) fail(`${label}: ${d.rows.length} rows, five at most`)
-      for (const [name, big, line] of d.rows) if (!big || big === '—' || !line) fail(`${label}: the ${name} row reads ${JSON.stringify([big, line])}`)
-      if (!d.more) fail(`${label}: no "More details ›" row`)
-      if (!d.foot.includes('How we got this ›')) fail(`${label}: no "How we got this ›"`)
-      if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
-      /* The old page, unchanged, behind "More details ›": six tiles, the 7 days, the radar strip, the models line. */
-      await page.locator('.wpage .tipage__more').click()
-      await wait(1200)
-      const old = JSON.parse(await ev(`JSON.stringify({ temp: document.querySelector('.wpage__temp')?.textContent ?? null, tiles: [...document.querySelectorAll('.wtile')].map((t) => [t.querySelector('.wtile__label')?.textContent, t.querySelector('.wtile__big')?.textContent, t.querySelector('.wtile__line')?.textContent]), days: document.querySelectorAll('.wweek__day').length, radar: !!document.querySelector('.wpage .rstrip'), foot: [...document.querySelectorAll('.wpage .ppage__foot button')].map((b) => b.textContent) })`))
-      console.log(`  More details: ${JSON.stringify(old).slice(0, 400)}`)
-      if (old.temp !== homeTemp) fail(`${label}: More details says ${JSON.stringify(old.temp)}, the home ${JSON.stringify(homeTemp)}`)
-      const wantTiles = ['Wind', 'Rain', 'UV', 'Humidity', 'Pressure', 'Cloud']
-      if (old.tiles.map((t) => t[0]).join('|') !== wantTiles.join('|')) fail(`${label}: More details' tiles are ${JSON.stringify(old.tiles.map((t) => t[0]))}, not ${wantTiles.join(' · ')}`)
-      for (const [name, big, line] of old.tiles) if (!big || big === '—' || !line) fail(`${label}: the ${name} tile reads ${JSON.stringify([big, line])}`)
-      if (old.days !== 7) fail(`${label}: ${old.days} days, not 7`)
-      if (!old.radar) fail(`${label}: no radar card behind More details`)
-      if (!old.foot.some((f) => /models .*›|models? (agree|split).*›/i.test(f))) fail(`${label}: no models line at the foot of More details (${JSON.stringify(old.foot)})`)
-      /* Back from More details is the skeleton page, not the home. */
-      await page.locator('.wpage .ppage__back').click()
-      await wait(800)
-      if (!(await ev(`!!document.querySelector('.wpage .tipage__chart')`))) fail(`${label}: Back from More details did not return to the Weather page`)
-      if (/\bsafe\b|all clear|clear to/i.test(w.text)) fail(`${label}: the Weather page says safe or clear`)
+      console.log(`  Weather: ${JSON.stringify({ ...d, text: undefined, words: d.words.length }).slice(0, 700)}`)
+      oneWeatherProblems(label, d, homeTemp)
+      /* The models, one tap deeper: "Forecasts agree / disagree today ›" opens them; Back is the page again. */
+      if (await page.locator('.wpage [data-forecasts]').first().click({ timeout: 4000 }).then(() => true, () => false)) {
+        await wait(900)
+        if (!(await ev(`!!document.querySelector('.wpage .wxl__modelspage')`))) fail(`${label}: "${d.forecasts}" opened no models page`)
+        await page.locator('.wpage .ppage__back').click()
+        await wait(800)
+        if (!(await ev(`!!document.querySelector('.wpage [data-wdchart]')`))) fail(`${label}: Back from the models did not return to the one Weather page`)
+      } else fail(`${label}: no "Forecasts … today ›" at the foot`)
+      /* The 7 days in full, one tap; Back is the page again. */
+      if (await page.locator('.wpage .wweek').first().click({ timeout: 4000 }).then(() => true, () => false)) {
+        await wait(900)
+        if (!(await ev(`!!document.querySelector('.wpage .wxl__days')`))) fail(`${label}: the 7 days opened nothing`)
+        await page.locator('.wpage .ppage__back').click()
+        await wait(800)
+        if (!(await ev(`!!document.querySelector('.wpage [data-wdchart]')`))) fail(`${label}: Back from the 7 days did not return to the one Weather page`)
+      } else fail(`${label}: no 7 days to tap`)
       await page.screenshot({ path: join(OUT, `weather-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
       await page.locator('.wpage .ppage__back').click()
       await wait(800)
@@ -774,6 +836,99 @@ try {
     looked += 1
     await ctx.close()
     watchdog.note(label)
+  }
+
+  /*
+   * Addendum 5, F5: THE FOG LINE'S DOOR. 6 Dec 2026 a tap on the fog banner
+   * went through two weather pages. Here the forecast's visibility is 500 m
+   * every hour, the wind eased and no rain (scripts/audit-home-fit.mjs's
+   * advisory + fog look): fog possible, on the model alone. A tap on the
+   * strip's fog line (or the alert sheet's fog row, when an alert shares the
+   * strip) opens the ONE Weather page scrolled to its chart, the fog window
+   * shaded and named "Fog possible", never "Fog now".
+   */
+  const { answer } = await import('./gate/fixtures.mjs')
+  for (const [label, engine, viewport, insets] of [LOOKS[1], LOOKS[2]]) {
+    const name = `${label}, fog line`
+    console.log(`\n### ${name}`)
+    browsers[engine] ??= engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: findChrome() })
+    const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport })
+    await ctx.addInitScript(([top, bottom]) => {
+      try {
+        localStorage.setItem('scoutngo.landing.v1', 'true')
+      } catch {
+        /* about:blank */
+      }
+      const add = () => {
+        const s = document.createElement('style')
+        s.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
+        document.head.appendChild(s)
+      }
+      if (document.head) add()
+      else document.addEventListener('DOMContentLoaded', add)
+    }, [insets.top, insets.bottom])
+    await ctx.route(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*minutely_15=/, async (r) => {
+      const a = await answer(r.request().url())
+      const body = JSON.parse(Buffer.from(a.body).toString('utf8'))
+      const h = body.hourly ?? {}
+      if (Array.isArray(h.visibility)) h.visibility = h.visibility.map(() => 500)
+      if (Array.isArray(h.wind_speed_10m)) h.wind_speed_10m = h.wind_speed_10m.map((x) => Math.min(x ?? 0, 3))
+      if (Array.isArray(h.precipitation)) h.precipitation = h.precipitation.map(() => 0)
+      await r.fulfill({ status: a.status, contentType: 'application/json', body: JSON.stringify(body) })
+    })
+    const page = await ctx.newPage()
+    await page.clock.install({ time: new Date('2026-11-02T15:30:00Z') })
+    await page.clock.resume()
+    const wait = (ms) => page.waitForTimeout(ms)
+    const ev = (x) => page.evaluate(x)
+    await page.goto(url)
+    await wait(3500)
+    await page.getByRole('button', { name: /^open$/i }).click({ timeout: 4000 }).catch(() => {})
+    await goToStage(ev, wait, 'plan')
+    await wait(2500)
+    await goHome(ev, wait)
+    let fogLine = null
+    for (let t0 = Date.now(); Date.now() - t0 < 25_000 && fogLine === null; ) {
+      fogLine = await ev(`document.querySelector('.home [data-alert-strip] .homep__stripline[data-kind="fog"]')?.textContent ?? null`)
+      if (fogLine === null) await wait(250)
+    }
+    if (fogLine === null) {
+      fail(`${name}: no fog line on the home's strip with the visibility at 500 m, so its door could not be walked`)
+      await ctx.close()
+      continue
+    }
+    console.log(`  strip: ${fogLine}`)
+    await page.locator('.home [data-alert-strip]').click({ timeout: 4000 })
+    await wait(700)
+    if (await ev(`!!document.querySelector('[data-alert-sheet]')`)) {
+      await page.locator('[data-alert-sheet] .halerts__fog').click({ timeout: 4000 }).catch(() => fail(`${name}: the alert sheet has no fog row to tap`))
+    }
+    await wait(5000)
+    const f = JSON.parse(await ev(`JSON.stringify((() => {
+      const pg = document.querySelector('.wpage')
+      if (pg === null) return null
+      const chart = pg.querySelector('[data-wdchart]')
+      const body = pg.querySelector('.ppage__body')
+      const r = chart?.getBoundingClientRect()
+      const b = body.getBoundingClientRect()
+      return { pages: document.querySelectorAll('.wpage').length, more: pg.querySelectorAll('.tipage__more').length, focus: chart?.dataset.focus ?? null, bands: [...pg.querySelectorAll('[data-fog-band]')].map((e) => e.dataset.fogBand), names: [...pg.querySelectorAll('.wdchart__fogword')].map((e) => e.textContent), chartTop: r === undefined ? null : Math.round(r.top - b.top), scrolled: Math.round(body.scrollTop), max: body.scrollHeight - body.clientHeight, canScroll: body.scrollHeight > body.clientHeight + 1, text: pg.innerText }
+    })())`))
+    console.log(`  fog door: ${JSON.stringify({ ...f, text: undefined })}`)
+    if (f === null) fail(`${name}: the fog line opened no Weather page`)
+    else {
+      looked += 1
+      if (f.pages !== 1 || f.more !== 0) fail(`${name}: the fog line did not land on the ONE Weather page (${f.pages} pages, ${f.more} "More details")`)
+      if (f.focus !== 'fog') fail(`${name}: the page did not open on the fog window (focus ${JSON.stringify(f.focus)})`)
+      if (f.bands.length === 0) fail(`${name}: no fog window shaded on the chart`)
+      if (!f.names.includes('Fog possible')) fail(`${name}: the fog window is not named "Fog possible" (${JSON.stringify(f.names)})`)
+      if (/Fog now|Fog on the beach/.test(f.text)) fail(`${name}: the page says fog now on the model alone`)
+      /* Scrolled to it: the chart at the top of the page's scroll (within 24 px) when the page scrolls that far. */
+      if (f.chartTop === null || f.chartTop < -2 || (f.canScroll && f.scrolled === 0 && f.chartTop > 24)) fail(`${name}: the page is not scrolled to the chart (chart ${f.chartTop} px from the body's top, scrolled ${f.scrolled})`)
+      if (f.chartTop !== null && f.chartTop > 24 && f.scrolled < f.max - 1) fail(`${name}: the chart sits ${f.chartTop} px down after the scroll (scrolled ${f.scrolled} of ${f.max})`)
+    }
+    await page.screenshot({ path: join(OUT, `weather-fog-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
+    await ctx.close()
+    watchdog.note(name)
   }
 } finally {
   for (const b of Object.values(browsers)) await b.close()

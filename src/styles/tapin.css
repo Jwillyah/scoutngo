@@ -277,6 +277,72 @@
   font-size: var(--text-md);
 }
 
+/* ---------------------- the one Weather page's chart (Addendum 5, F5; geometry in src/core/weatherDayChart.ts) */
+/* 11 px sides and the 1 px edge: the svg is CHART_W (334) wide at 390, one chart unit a screen pixel. */
+.wdchart {
+  padding: 8px 11px 6px;
+  scroll-margin-top: 8px;
+}
+.wdchart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wdchart text {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.wdchart__fog {
+  fill: var(--d-fog-low);
+  fill-opacity: 0.45;
+}
+.wdchart__fogword {
+  fill: var(--white);
+  font-weight: var(--weight-medium);
+}
+.wdchart__grid {
+  stroke: var(--d-edge);
+  stroke-width: 1;
+}
+.wdchart__bar {
+  fill: var(--d-tide);
+  fill-opacity: 0.85;
+}
+.wdchart__barword {
+  fill: var(--d-tide);
+}
+.wdchart__scale,
+.wdchart__tick {
+  fill: var(--glass-ink-2);
+}
+.wdchart__tickmark {
+  stroke: var(--glass-ink-2);
+  stroke-width: 1;
+}
+.wdchart__now {
+  stroke: var(--white);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.wdchart__nowword {
+  fill: var(--white);
+  font-weight: var(--weight-medium);
+}
+.wdchart__line {
+  fill: none;
+  stroke: var(--d-drone);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wdchart__dot {
+  fill: var(--d-drone);
+}
+.wdchart__temp {
+  fill: var(--white);
+  font-weight: var(--weight-medium);
+}
+
 /* The Weather hero reads "59° partly cloudy" on one line at 390 wide (board Page_Weather). */
 .wpage .tipage__value {
   font-size: 44px;

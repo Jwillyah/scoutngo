@@ -123,6 +123,7 @@ import { spotKey } from './core/spotSkill.ts'
 import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
 import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
 import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
+import { weatherDoor, type WeatherLanding } from './lib/weatherDoor.ts'
 import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
 import { homeCardsShown } from './core/homeCards.ts'
 import { viewfinderPreset } from './core/viewfinderPreset.ts'
@@ -1556,13 +1557,17 @@ function App() {
   const [weatherOpen, setWeatherOpen] = useState(false)
   /* Batch SIMPLE-3, Section 2.5: the hour the Weather page opens on (a tap on an hour of the home's strip); null is now. */
   const [weatherAt, setWeatherAt] = useState<number | null>(null)
+  /* Addendum 5, F5: where on the one Weather page a door lands (the fog line: its fog window). Every door opens the page through openWeather (src/lib/weatherDoor.ts). */
+  const [weatherFocus, setWeatherFocus] = useState<WeatherLanding['focus']>(null)
+  const openWeather = (l: WeatherLanding) => {
+    setWeatherAt(l.at)
+    setWeatherFocus(l.focus)
+    setWeatherOpen(true)
+  }
   /* Batch SIMPLE-3, Section 4: Menu › Plan a shoot opens the Day sheet; its "Add positions ›" is the planner. */
   const [dayOpen, setDayOpen] = useState(false)
   useEffect(() => {
-    const open = () => {
-      setWeatherAt(null)
-      setWeatherOpen(true)
-    }
+    const open = () => openWeather(weatherDoor('event'))
     window.addEventListener(OPEN_WEATHER_EVENT, open)
     return () => window.removeEventListener(OPEN_WEATHER_EVENT, open)
   }, [])
@@ -1832,8 +1837,7 @@ function App() {
         return
       /* Batch Flow, Section 8: the menu's cards open the home's pages. */
       case 'weather':
-        setWeatherAt(null)
-        setWeatherOpen(true)
+        openWeather(weatherDoor('menu'))
         return
       case 'surf':
       case 'wind':
@@ -1866,8 +1870,7 @@ function App() {
         setSkyOpen(true)
         return
       case 'weather':
-        setWeatherAt(null)
-        setWeatherOpen(true)
+        openWeather(weatherDoor('old-home'))
         return
       case 'drone':
         setDroneOpen(true)
@@ -1900,8 +1903,10 @@ function App() {
   const tileOpenNow = (t: TileTarget, at?: number) => {
     switch (t) {
       case 'weather':
-        setWeatherAt(at ?? null)
-        setWeatherOpen(true)
+        openWeather(weatherDoor(at === undefined ? 'home-tile' : 'home-hour', at))
+        return
+      case 'weather-fog':
+        openWeather(weatherDoor('alert-fog'))
         return
       case 'sky':
         setSkyTab(undefined)
@@ -3320,9 +3325,11 @@ function App() {
           units={settings.units}
           now={briefNow}
           at={weatherAt}
+          focus={weatherFocus}
           onBack={() => {
             setWeatherOpen(false)
             setWeatherAt(null)
+            setWeatherFocus(null)
           }}
           /* Addendum 4, E3: the Weather page's map is the Weather map on Radar (src/core/mapDoor.ts), never the planner map. */
           onMap={() => {

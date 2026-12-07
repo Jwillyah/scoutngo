@@ -22,6 +22,15 @@ export function showRadar(at: Date | null): void {
 const stamp = (d: Date) => d.toISOString().replace(/[-:T]/g, '').slice(0, 12)
 /** Iowa State's composite at one time, through the phone's painter (src/lib/worldRain.ts rainMaskProtocol). */
 export const radarTemplate = (at: Date) => `${RADAR_TILES.replace(/^https:\/\//, `${RAIN_PROTOCOL}://`)}/ridge::USCOMP-N0Q-${stamp(at)}/{z}/{x}/{y}.png`
+/**
+ * The same composite as a plain https picture, for an <img> outside MapLibre
+ * (src/components/RadarStrip.tsx). The painter's `rainw://` scheme is a
+ * MapLibre protocol (maplibregl.addProtocol in MapView / DroneAirspace): the
+ * browser itself does not know it, so an <img> with it never loaded and
+ * printed "net::ERR_UNKNOWN_URL_SCHEME" once per tile (SIMPLE-6, F5 strike 1,
+ * the abroad audit; the scheme came in with e8c4a06).
+ */
+export const radarImageTemplate = (at: Date) => `${RADAR_TILES}/ridge::USCOMP-N0Q-${stamp(at)}/{z}/{x}/{y}.png`
 /** Neither service is drawn finer than this; nearer in, MapLibre stretches it, smoothly (raster-resampling linear). */
 export const RADAR_MAX_ZOOM = Math.min(RADAR_Z + 3, RAIN_MAX_ZOOM)
 

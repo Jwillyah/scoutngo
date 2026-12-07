@@ -59,6 +59,16 @@ export const DRONE_PAGE_OLD_LAYOUT = false
 export const WEATHER_PAGE_OLD_FIRST = false
 
 /**
+ * Addendum 5, F5: the Weather page as two pages, the tap-in skeleton ("Now ·
+ * 18 h line", four rows) with "More details ›" opening the tile grid (Batch
+ * SIMPLE-2, Section 4; WEATHER_PAGE_OLD_FIRST then picks which opens first).
+ * OFF: ONE Weather page: the headline, the hour strip, one chart (labelled,
+ * the fog window shaded), the six tiles, the 7 days, the radar; every door
+ * lands on it (src/lib/weatherDoor.ts). On, the two pages come back unchanged.
+ */
+export const WEATHER_TWO_PAGES = false
+
+/**
  * The Surf page's old body (the headline, the day's range chart, the buoy
  * card, the cam link, the week, the field report) as the page itself. OFF:
  * the Surf page is the tap-in skeleton now (Batch SIMPLE-2, Section 4, boards

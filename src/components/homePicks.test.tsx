@@ -173,11 +173,12 @@ describe('the Just weather home is the Weather page, one scroll, in H1.1\'s orde
       expect(i, needle).toBeGreaterThanOrEqual(0)
       return i
     }
-    const order = [at('wpage__temp'), at('>Dry next 6 h<'), at('data-test-alerts'), at('wpage__hours--48'), at('data-wchart'), at('class="wtiles'), at('wpage__note'), at('rstrip')]
+    const order = [at('wpage__temp'), at('>Dry next 6 h<'), at('data-test-alerts'), at('wpage__hours--48'), at('data-wdchart'), at('class="wtiles'), at('wpage__note'), at('rstrip')]
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(h.slice(at('wpage__hours--48')).match(/class="hstrip__step"/g)?.length).toBe(48)
     expect([...h.matchAll(/wtile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual(['wind', 'rain', 'uv', 'humidity', 'pressure', 'cloud'])
-    /* No page shell: the home's own header and dock frame it. */
-    expect(h).not.toContain('tipage')
+    /* No page shell: the home's own header and dock frame it (F5's day chart is a card, not a shell). */
+    expect(h.replace(/tipage__card wdchart/g, '')).not.toContain('tipage')
+    expect(h).not.toContain('ppage')
   })
 })

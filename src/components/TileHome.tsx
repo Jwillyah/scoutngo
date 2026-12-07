@@ -85,8 +85,8 @@ import { useWaterLevel } from '../lib/waterLevel.ts'
  * height is left (src/styles/home-tiles.css), and the home-fit audit holds
  * it at 390 × 844, 390 × 664 and 412 × 915, tab and standalone.
  */
-/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). */
-export type TileTarget = 'weather' | 'sky-night' | 'radar-map' | 'clouds-map' | TileKind
+/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). */
+export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | TileKind
 
 interface TileHomeProps {
   venue: { lat: number; lon: number }
@@ -516,10 +516,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {weatherHome ? null : (
       <>
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
-      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />
+      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather-fog')} />
       <main className="homep__body">
         {moment === null ? null : (
-          <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.target)}>
+          <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.kind === 'fog' ? 'weather-fog' : moment.target)}>
             <MomentIcon kind={moment.kind} />
             <span className="hmoment__words">
               <span className="hmoment__eyebrow">{moment.eyebrow}</span>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { groundOf } from '../core/homeDay.ts'
@@ -8,7 +8,7 @@ import { cloudWords, localDate } from '../core/modelSkill.ts'
 import type { MetarSky } from '../core/metar.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { cloudTile, pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
-import { dayAgreement, dayIcon, leading, modelName } from '../core/weatherWords.ts'
+import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../core/weatherWords.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
 import { nearestStation, stationReport } from '../lib/stationNear.ts'
@@ -28,9 +28,33 @@ import { DaysPage, ModelsPage } from './WeatherPages.tsx'
 import { TapInPage, type TapInPageProps, type TapInRow } from './TapInPage.tsx'
 import { WeatherChart } from './WeatherChart.tsx'
 import { CHART_HOURS, type ChartHour } from '../core/weatherChart.ts'
-import { WEATHER_PAGE_OLD_FIRST } from '../config/flags.ts'
+import { WEATHER_PAGE_OLD_FIRST, WEATHER_TWO_PAGES } from '../config/flags.ts'
+import { WeatherDayChart } from './WeatherDayChart.tsx'
+import { DAY_CHART_HOURS, type DayChartHour } from '../core/weatherDayChart.ts'
+import type { FogHour } from '../core/fogRisk.ts'
 
 /*
+ * ONE WEATHER PAGE (Addendum 5, F5; S5 item 2). 6 Dec 2026 a tap on the fog
+ * line went through a tap-in page ("Now · 18 h line") and its "More details
+ * ›" (the tile grid) before anything said where the fog was. Now, with
+ * src/config/flags.ts WEATHER_TWO_PAGES off, one page, top to bottom:
+ *
+ *   headline   the temperature, the sky word, feels-like, high and low, and
+ *              the rain or the fog in plain words (an hour of the home's
+ *              strip: that hour, with "Back to now")
+ *   hours      the hour strip
+ *   chart      ONE chart, the next 24 h (src/core/weatherDayChart.ts): the
+ *              temperature said at start, high, low and end; rain bars with
+ *              their %; the fog window shaded; a tick every 3 h; now
+ *   tiles      wind · rain · UV · humidity · pressure · cloud
+ *   7 days     a tap: the days in full
+ *   radar      the mini map; a tap opens the radar on the map
+ *   foot       "Forecasts agree / disagree today ›" (the models, one tap
+ *              deeper) and "How we got this ›"
+ *
+ * Every door lands here (src/lib/weatherDoor.ts); the fog line's scrolls to
+ * the chart's fog window (`focus`). The two pages below stay behind the flag.
+ *
  * THE WEATHER PAGE (Batch Pages, Section 2; board WeatherPage). Its own page:
  * from the home's "Weather ›" (and its temperature and hourly strip), and
  * from the map's Sky sheet. One screen at 390 x 844 and 412 x 915
@@ -48,6 +72,11 @@ import { WEATHER_PAGE_OLD_FIRST } from '../config/flags.ts'
  * briefing's forecast, the wind leaned to the station): the two screens
  * never say two numbers. Arithmetic in src/core/weatherTiles.ts.
  */
+/** The fog line's door holds the chart at the top this long after the page opens (Addendum 5, F5). */
+export const FOG_HOLD_MS = 4000
+/** And this far under the top of the page's scroll. */
+const FOG_MARGIN_PX = 8
+
 interface WeatherPageProps {
   venue: LatLon
   placeName: string
@@ -78,9 +107,11 @@ interface WeatherPageProps {
   onHour?: (at?: number) => void
   /** 'home': the home's one plain line (the Weather tile's rain line), first; else this page's rain or fog words. */
   plain?: string | null
+  /** Addendum 5, F5: where the door lands; 'fog' scrolls to the chart's fog window. */
+  focus?: 'fog' | null
 }
 
-export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null }: WeatherPageProps) {
+export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null, focus = null }: WeatherPageProps) {
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
@@ -94,6 +125,63 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
   const [hourAt, setHourAt] = useState<number | null>(openAt !== null && openAt >= Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 3_600_000 ? openAt : null)
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, the home's own (src/lib/useFogRain.ts), with this page's radar scan. */
   const fr = useFogRain(venue, now, timeZone, { radar: nowcast?.radar ?? null })
+  /* Addendum 5, F5: the one chart's hours, from the hour now, and the fog in each (src/core/fogRisk.ts through useFogRain: the home's own fog). */
+  const hour0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
+  const dayHours = useMemo<DayChartHour[]>(
+    () =>
+      Array.from({ length: DAY_CHART_HOURS + 1 }, (_, i) => {
+        const t = new Date(hour0 + i * 3_600_000)
+        const h = state?.hours.find((x) => Math.abs(x.at.getTime() - t.getTime()) <= 1_800_000) ?? null
+        return { at: t, tempC: wx === null ? null : hourlyAt(wx, 'temperature_2m', i === 0 ? now : t), rain: h === null ? null : h.rain.chance }
+      }),
+    [hour0, wx, state], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  const dayFog = useMemo<FogHour[]>(
+    () =>
+      dayHours.flatMap((h, i) => {
+        const f = fr.fogAt(i === 0 ? now : h.at)
+        return f === null ? [] : [{ ...f, at: h.at }]
+      }),
+    [dayHours, fr], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  /* The fog line's door: the chart (its fog window) at the top of the scroll, again as what is above it fills in. */
+  const chartRef = useRef<HTMLDivElement | null>(null)
+  const fogBands = dayFog.length
+  /*
+   * The parts above and below the chart fill in as their answers come (the
+   * alerts, the 7 days, the radar), so one scroll lands short: the pages audit
+   * found the chart 37 px and 177 px down. It is held at the top for
+   * FOG_HOLD_MS after the page opens, until a finger or a wheel moves the page.
+   */
+  useEffect(() => {
+    if (focus !== 'fog' || view !== 'main') return
+    const body = chartRef.current?.closest('.ppage__body') ?? null
+    let held = true
+    const letGo = () => {
+      held = false
+    }
+    body?.addEventListener('pointerdown', letGo, { passive: true })
+    body?.addEventListener('touchstart', letGo, { passive: true })
+    body?.addEventListener('wheel', letGo, { passive: true })
+    const until = Date.now() + FOG_HOLD_MS
+    let raf = 0
+    const hold = () => {
+      if (!held || Date.now() > until) return
+      const chart = chartRef.current
+      if (chart !== null && body !== null) {
+        const want = Math.round(chart.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - FOG_MARGIN_PX)
+        if (Math.abs(body.scrollTop - want) > 1) body.scrollTop = want
+      }
+      raf = requestAnimationFrame(hold)
+    }
+    hold()
+    return () => {
+      cancelAnimationFrame(raf)
+      body?.removeEventListener('pointerdown', letGo)
+      body?.removeEventListener('touchstart', letGo)
+      body?.removeEventListener('wheel', letGo)
+    }
+  }, [focus, view, fogBands > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true
     void fetchBriefWind(venue).then((w) => live && setWx(w), () => undefined)
@@ -296,7 +384,161 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
       )}
     </PageShell>
   )
-  if (more) return oldPage
+
+  /* ------------------------------------------------------ ONE page (Addendum 5, F5) */
+  const forecasts = forecastsWord(todays)
+  const dayHiOne = dayTemps.length === 0 ? null : Math.max(...dayTemps)
+  const dayLoOne = dayTemps.length === 0 ? null : Math.min(...dayTemps)
+  /* Plain words first (docs/ux-rules.md 19): the rain, else the fog, under the numbers' headline. */
+  const plainNow = fr.rainLine ?? fr.fog?.line ?? null
+  const atHour = (() => {
+    if (hourAt === null) return null
+    const t = new Date(hourAt + 1_800_000)
+    const c = skyAt(t, null)
+    const h = state?.hours.find((x) => Math.abs(x.at.getTime() - t.getTime()) <= 1_800_000) ?? null
+    const w = windWords(windAt(wx, t, obs, now), units.wind)
+    return {
+      temp: at(wx, 'temperature_2m', t),
+      word: c?.word ?? null,
+      /* Addendum 6, G8: through src/core/fogRisk.ts fogWords: "Fog now" only when seen. */
+      line: [fogWords(fr.fogAt(t)), h === null || h.rain.chance === null ? null : `rain ${Math.round(h.rain.chance * 100)}%`, w === null ? null : `wind ${w}`].filter((x) => x !== null).join(' · ') || 'the forecast did not say more',
+    }
+  })()
+  const onePage = (
+    <PageShell
+      kind="wpage wpage--one"
+      title="Weather"
+      sub={`${placeName} · ${hourAt === null ? 'now' : whenWords(hourAt)}`}
+      ground={ground}
+      backdrop={live === null ? null : <LiveSkyDraw sky={live} />}
+      onBack={onBack}
+      onMap={onMap}
+      inner={{ open: view !== 'main', close: () => setView('main') }}
+      how={how}
+      footNote="Forecasts can be wrong · look first"
+      foot={
+        forecasts === null || state === null ? <span /> : (
+          <button type="button" className="dpage__link" data-forecasts onClick={() => setView('models')}>
+            {forecasts} ›
+          </button>
+        )
+      }
+    >
+      {view !== 'main' && state !== null ? (
+        view === 'models' ? <ModelsPage state={state} venue={venue} timeZone={timeZone} units={units} at={now} risk={null} /> : <DaysPage state={state} venue={venue} timeZone={timeZone} units={units} risk={null} />
+      ) : (
+        <>
+          {alerts.slice(0, 1).map((a) => (
+            <details key={a.event + a.headline} className="wpage__alert">
+              <summary>
+                {a.event}
+                {a.ends === null ? '' : ` · until ${clock(a.ends)}`} ›
+              </summary>
+              <p>{a.headline}</p>
+              <p>{a.sender}, as issued.</p>
+            </details>
+          ))}
+          {atHour === null ? (
+            <section className="wpage__head" data-weather-head>
+              <div className="wpage__top">
+                <p className="wpage__temp num" role="status" data-shared="temp" data-value={temp === null ? '' : deg(temp)}>
+                  {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
+                </p>
+                <div className="wpage__side">
+                  <p className="wpage__cond">{cond?.word ?? '—'}</p>
+                  <p className="wpage__line num">
+                    feels {deg(feels)} · H {deg(dayHiOne)} L {deg(dayLoOne)}
+                  </p>
+                </div>
+              </div>
+              {plainNow === null ? null : (
+                <p className="wpage__words" data-fog-rain={plainNow}>
+                  {plainNow}
+                </p>
+              )}
+            </section>
+          ) : (
+            <section className="wpage__head" data-weather-head data-weather-at={String(hourAt)}>
+              <div className="wpage__top">
+                <p className="wpage__temp num" role="status">
+                  {atHour.temp === null ? '—' : deg(atHour.temp)}
+                </p>
+                <div className="wpage__side">
+                  <p className="wpage__cond">{atHour.word ?? '—'}</p>
+                  <p className="wpage__line num">{whenWords(hourAt as number)}</p>
+                </div>
+              </div>
+              <p className="wpage__words">{atHour.line}</p>
+              <button type="button" className="tipage__btn wpage__back" onClick={() => setHourAt(null)}>
+                Back to now
+              </button>
+            </section>
+          )}
+
+          <ol className="hstrip wpage__hours">
+            {cells.map((c) => {
+              if (c.kind === 'sun') {
+                return (
+                  <li key={`sun${c.at.getTime()}`} className="hstrip__step hstrip__step--sun">
+                    <span className="hstrip__at">{clock(c.at).replace(/ [AP]M$/, '')}</span>
+                    <SkyIconSvg icon="sun" className="hstrip__icon" />
+                    <span className="hstrip__t">{c.word === 'sunset' ? 'set' : 'rise'}</span>
+                  </li>
+                )
+              }
+              const t = new Date(c.at.getTime() + 1_800_000)
+              const cc = skyAt(t, null)
+              return (
+                <li key={c.at.getTime()} className="hstrip__step">
+                  <span className="hstrip__at">{c.at.getTime() <= now.getTime() ? 'Now' : formatShortHour(c.at, timeZone)}</span>
+                  {cc === null ? <span className="hstrip__icon">—</span> : <SkyIconSvg icon={cc.icon} className="hstrip__icon" />}
+                  <span className="hstrip__t">{c.at.getTime() <= now.getTime() ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
+                </li>
+              )
+            })}
+          </ol>
+
+          <WeatherDayChart ref={chartRef} hours={dayHours} now={now} timeZone={timeZone} temp={deg} fog={dayFog} focus={focus === 'fog'} />
+
+          <ul className="wtiles">
+            {tiles.map((t) => (
+              <li key={t.k} className={`wtile wtile--${t.k}`}>
+                <span className="wtile__label">{t.label}</span>
+                <span className="wtile__big num">{t.big}</span>
+                <span className="wtile__line">{t.line}</span>
+              </li>
+            ))}
+          </ul>
+
+          {state === null ? (
+            <p className="wpage__note">{reason === null ? 'Asking six forecast models about here…' : `No 7 days: ${reason}.`}</p>
+          ) : (
+            <button type="button" className="wweek" onClick={() => setView('days')}>
+              <span className="wweek__head">7 days</span>
+              {state.days.map((d) => (
+                <span key={d.date} className="wweek__day">
+                  <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
+                  <SkyGlyph icon={dayIcon(d)} size={16} />
+                  <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+                  <span className="wweek__lo num">{deg(d.lo)}</span>
+                  <span className="wweek__bar" aria-hidden="true">
+                    {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}
+                  </span>
+                  <span className="wweek__hi num">{deg(d.hi)}</span>
+                </span>
+              ))}
+            </button>
+          )}
+
+          <RadarStrip venue={venue} radar={nowcast?.radar ?? null} timeZone={timeZone} dist={dist} onOpen={() => onRadar(nowcast?.radar?.scanAt ?? null)} short />
+          <MarineLine venue={venue} />
+        </>
+      )}
+    </PageShell>
+  )
+  /* H1.1: the Just-weather home is its own layout below, F5 or not. */
+  if (!WEATHER_TWO_PAGES && layout !== 'home') return onePage
+  if (more && layout !== 'home') return oldPage
 
   /* ------------------------------------------------------ the tap-in page (board Page_Weather) */
   const start = hourAt ?? Math.floor(now.getTime() / 3_600_000) * 3_600_000
@@ -376,7 +618,7 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
             )
           })}
         </ol>
-        <WeatherChart hours={chartHours} timeZone={timeZone} />
+        {WEATHER_TWO_PAGES ? <WeatherChart hours={chartHours} timeZone={timeZone} /> : <WeatherDayChart hours={dayHours} now={now} timeZone={timeZone} temp={deg} fog={dayFog} focus={false} />}
         <ul className="wtiles">
           {tiles.map((t) => (
             <li key={t.k} className={`wtile wtile--${t.k}`}>
