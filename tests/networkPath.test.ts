@@ -44,29 +44,8 @@ describe('the buoy request', () => {
   })
 })
 
-describe('a refusal given to the phone directly', () => {
+describe('a refusal the cache passes on', () => {
   const A = 'https://api.open-meteo.com/v1/forecast?latitude=36.03&longitude=-75.67&hourly=wind_speed_10m'
-  const B = 'https://marine-api.open-meteo.com/v1/marine?latitude=36.03&longitude=-75.67&hourly=wave_height'
-
-  it('does not hold back the next request through the cache', async () => {
-    setForecastEdge('/api/forecast')
-    const asked: string[] = []
-    const fetchImpl = (async (input: RequestInfo | URL) => {
-      const url = String(input)
-      asked.push(url.startsWith('/api/') ? 'edge' : 'direct')
-      /* The cache hiccups on the first (a 502), the phone's own ask is refused for the day. */
-      if (url.startsWith('/api/') && url.includes('wind_speed_10m')) return new Response('', { status: 502 })
-      if (!url.startsWith('/api/')) return new Response('Daily API request limit exceeded', { status: 429 })
-      return new Response('{"hourly":{}}', { status: 200 })
-    }) as typeof fetch
-    const first = await weatherJson(A, { maxAgeMs: 60_000, fetchImpl })
-    expect(first.ok).toBe(false)
-    expect(weatherBusy()).toBeNull()
-    const second = await weatherJson(B, { maxAgeMs: 60_000, fetchImpl })
-    expect(second.ok).toBe(true)
-    /* Batch DRONE, Section 0.5: the phone first, then the cache. Batch SIMPLE-1, Section 4b: refused, the phone's own asks hold for a minute (the cache only). */
-    expect(asked).toEqual(['direct', 'edge', 'edge'])
-  })
 
   it('a refusal the cache passes on (its own address over the limit) still holds every request back', async () => {
     setForecastEdge('/api/forecast')

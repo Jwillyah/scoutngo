@@ -378,6 +378,7 @@ try {
    * starts above the fold. A tap opens the NWS text; Done closes it.
    */
   const { answer, nwsAlertFixture } = await import('./gate/fixtures.mjs')
+  const { unwrapForecast } = await import('./openMeteoFake.mjs')
   const ALERT_LOOKS = [
     ['iPhone tab 390x844, advisory + fog', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
     ['iPhone home screen 390x844, advisory + fog', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
@@ -408,8 +409,9 @@ try {
     /* Answered here, before the proxy: nothing leaves the machine. */
     await ctx.route(/^https:\/\/api\.weather\.gov\/alerts\/active(\?point=|\/zone\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify(nwsAlertFixture(new Date(clock))) }))
     await ctx.route(/^https:\/\/api\.weather\.gov\/zones\?type=marine/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: [{ properties: { id: 'ANZ656' } }] }) }))
-    await ctx.route(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*minutely_15=/, async (r) => {
-      const a = await answer(r.request().url())
+    /* Batch SIMPLE-7, S2.1: the app asks through its forecast cache (/api/forecast?om=api.open-meteo.com/v1/forecast&...). */
+    await ctx.route(/(^https:\/\/api\.open-meteo\.com\/v1\/forecast\?|\/api\/forecast\?om=api\.open-meteo\.com\/v1\/forecast&).*minutely_15=/, async (r) => {
+      const a = await answer(unwrapForecast(r.request().url()))
       const body = JSON.parse(Buffer.from(a.body).toString('utf8'))
       const h = body.hourly ?? {}
       if (Array.isArray(h.visibility)) h.visibility = h.visibility.map(() => 500)

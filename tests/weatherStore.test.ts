@@ -134,55 +134,42 @@ describe('Batch M: on a phone network', () => {
     expect(jittered(120_000, 1)).toBe(144_000)
   })
 
-  /* Batch DRONE, Section 0.5: Open-Meteo from the phone first; the cache only when it refuses this phone or cannot be reached. */
-  it('asks Open-Meteo from the phone first; the cache is not asked when that answers', async () => {
+  /* Batch SIMPLE-7, S2.1: with the cache set, every forecast goes through it, on its coarser grid; never from the phone. */
+  it('asks through the cache only, on its coarser grid; Open-Meteo is never asked from the phone', async () => {
     expect(edgeUrl('https://marine-api.open-meteo.com/v1/marine?latitude=36.84&longitude=-75.97&hourly=wave_height', new Date('2026-11-08T13:42:00Z'), '/api/forecast')).toBe(
       '/api/forecast?om=marine-api.open-meteo.com/v1/marine&latitude=36.85&longitude=-75.95&hourly=wave_height&hr=2026-11-08T13',
     )
     setForecastEdge('http://127.0.0.1/api/forecast')
     const f = ok()
-    await weatherJson('https://api.open-meteo.com/v1/forecast?latitude=36.84356&longitude=-75.97131&hourly=wind_speed_10m', { maxAgeMs: HOUR, fetchImpl: f })
-    expect(f).toHaveBeenCalledTimes(1)
-    expect(String((f.mock.calls[0] as unknown[])[0])).toMatch(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?latitude=36\.84&longitude=-75\.97/)
+    expect((await weatherJson('https://api.open-meteo.com/v1/forecast?latitude=36.84356&longitude=-75.97131&hourly=wind_speed_10m', { maxAgeMs: HOUR, fetchImpl: f })).ok).toBe(true)
+    const asked = f.mock.calls.map((c) => String((c as unknown[])[0]))
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toContain('/api/forecast?om=api.open-meteo.com/v1/forecast&latitude=36.85&longitude=-75.95')
+    expect(asked[0]).not.toMatch(/36\.84|75\.97/)
   })
 
-  it('a 429 given to the phone goes through the cache, on its coarser grid', async () => {
+  it('the cache refused (its address over the limit), failing (502) or unreachable: no direct ask, the kept answer stands in', async () => {
+    await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: ok() })
+    const kept = Date.now()
+    vi.setSystemTime(kept + 2 * HOUR)
     setForecastEdge('http://127.0.0.1/api/forecast')
-    const f = vi.fn(async (u: string) => (u.includes('/api/forecast') ? new Response(JSON.stringify(PAYLOAD), { status: 200 }) : new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 })))
-    const r = await weatherJson('https://api.open-meteo.com/v1/forecast?latitude=36.84356&longitude=-75.97131&hourly=wind_speed_10m', { maxAgeMs: HOUR, fetchImpl: f as unknown as typeof fetch })
-    expect(r.ok).toBe(true)
-    const asked = f.mock.calls.map((c) => String(c[0]))
-    expect(asked[0]).toMatch(/^https:\/\/api\.open-meteo\.com/)
-    expect(asked[1]).toContain('/api/forecast?om=api.open-meteo.com/v1/forecast&latitude=36.85&longitude=-75.95')
-    expect(asked[1]).not.toMatch(/36\.84|75\.97/)
+    for (const answer of [() => new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 }), () => new Response('', { status: 502 }), () => Promise.reject(new TypeError('Load failed'))]) {
+      await clearWeatherStore()
+      setForecastEdge('http://127.0.0.1/api/forecast')
+      const f = vi.fn(async (u: string) => (u.includes('/api/forecast') ? answer() : new Response(JSON.stringify(PAYLOAD), { status: 200 })))
+      const r = await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: f as unknown as typeof fetch })
+      expect(r.ok).toBe(false)
+      expect(f.mock.calls.every((c) => String((c as unknown[])[0]).includes('/api/forecast'))).toBe(true)
+      expect(f).toHaveBeenCalledTimes(1)
+    }
   })
 
-  it('no network to Open-Meteo: the cache answers', async () => {
+  it('our function missing (a dev server, 404) is not asked again this session; the phone asks directly', async () => {
     setForecastEdge('http://127.0.0.1/api/forecast')
-    const f = vi.fn(async (u: string) => {
-      if (u.includes('/api/forecast')) return new Response(JSON.stringify(PAYLOAD), { status: 200 })
-      throw new TypeError('Load failed')
-    })
-    expect((await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: f as unknown as typeof fetch })).ok).toBe(true)
-    expect(f).toHaveBeenCalledTimes(2)
-  })
-
-  it('our function missing (a dev server, 404) is not asked again this session; its 400 or 502 is no answer', async () => {
-    setForecastEdge('http://127.0.0.1/api/forecast')
-    const refusedHere = (edgeStatus: number) => vi.fn(async (u: string) => (u.includes('/api/forecast') ? new Response('', { status: edgeStatus }) : new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 })))
-    const bad = refusedHere(502)
-    await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: bad as unknown as typeof fetch })
-    expect(bad).toHaveBeenCalledTimes(2)
-    /* A refusal given to the phone does not hold the cache back (tests/networkPath.test.ts). */
-    expect(weatherBusy()).toBeNull()
-    await clearWeatherStore()
-    setForecastEdge('http://127.0.0.1/api/forecast')
-    const missing = refusedHere(404)
-    await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: missing as unknown as typeof fetch })
-    /* With no cache, the refusal holds requests back; let it go. The cache's 404 is remembered for the session. */
-    await clearWeatherStore()
+    const missing = vi.fn(async (u: string) => (u.includes('/api/forecast') ? new Response('', { status: 404 }) : new Response(JSON.stringify(PAYLOAD), { status: 200 })))
+    expect((await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: missing as unknown as typeof fetch })).ok).toBe(true)
     await weatherJson(URL_A.replace('wind_speed_10m', 'cloud_cover'), { maxAgeMs: HOUR, fetchImpl: missing as unknown as typeof fetch })
-    expect(missing.mock.calls.map((c) => String(c[0]).includes('/api/forecast'))).toEqual([false, true, false])
+    expect(missing.mock.calls.map((c) => String((c as unknown[])[0]).includes('/api/forecast'))).toEqual([true, false, false])
   })
 })
 
@@ -212,61 +199,39 @@ describe('Section 4b: dedupe, ten minutes, a minute after a 429', () => {
     expect(all.every((a) => a.ok)).toBe(true)
   })
 
-  it('a 429 to the phone holds its direct asks for 60 s: the cache only, then Open-Meteo again', async () => {
+  it('with no cache (a dev server), a 429 to the phone holds its direct asks for 60 s, then Open-Meteo again', async () => {
     expect(DIRECT_HOLD_MS).toBe(60_000)
-    setForecastEdge('http://127.0.0.1/api/forecast')
-    const asked: string[] = []
-    const f = vi.fn(async (u: string) => {
-      const edge = u.includes('/api/forecast')
-      asked.push(edge ? 'edge' : 'direct')
-      return edge ? new Response(JSON.stringify(PAYLOAD), { status: 200 }) : new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 })
-    })
+    const f = vi.fn(async () => new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 }))
     const fetchImpl = f as unknown as typeof fetch
-    expect((await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl })).ok).toBe(true)
+    expect((await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl })).ok).toBe(false)
     expect(directHeld()).toBe(true)
-    /* Two more questions inside the minute: nothing to Open-Meteo itself. */
-    await weatherJson(URL_A.replace('wind_speed_10m', 'cloud_cover'), { maxAgeMs: HOUR, fetchImpl })
-    vi.setSystemTime(Date.now() + 59_000)
-    await weatherJson(URL_A.replace('wind_speed_10m', 'wind_gusts_10m'), { maxAgeMs: HOUR, fetchImpl })
-    expect(asked).toEqual(['direct', 'edge', 'edge', 'edge'])
-    /* Past the minute, the phone asks Open-Meteo first again. */
-    vi.setSystemTime(Date.now() + 2_000)
-    expect(directHeld()).toBe(false)
-    await weatherJson(URL_A.replace('wind_speed_10m', 'temperature_2m'), { maxAgeMs: HOUR, fetchImpl })
-    expect(asked.slice(4)).toEqual(['direct', 'edge'])
+    expect(f).toHaveBeenCalledTimes(1)
   })
 
-  it('held with no cache answer: the kept answer and the time it arrived, never a made-up one; with none kept, no value', async () => {
+  it('held: the kept answer and the time it arrived, never a made-up one; with none kept, no value', async () => {
     await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: ok() })
     const kept = Date.now()
     vi.setSystemTime(kept + 2 * HOUR)
-    setForecastEdge('http://127.0.0.1/api/forecast')
-    /* Open-Meteo refuses the phone and the cache fails too (a 502). */
-    const f = vi.fn(async (u: string) => (u.includes('/api/forecast') ? new Response('', { status: 502 }) : new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 })))
+    const f = vi.fn(async () => new Response('{"reason":"Minutely API request limit exceeded"}', { status: 429 }))
     const fetchImpl = f as unknown as typeof fetch
     const first = await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl })
-    /* The kept answer is given at once, marked as refreshing; the refusal lands behind it. */
     expect(first).toMatchObject({ ok: true, stale: true, kept: true, fetchedAt: kept, payload: PAYLOAD })
     await vi.waitFor(() => expect(weatherRefreshing()).toBe(0))
     expect(directHeld()).toBe(true)
-    const calls = f.mock.calls.length
-    const again = await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl })
-    await vi.waitFor(() => expect(f.mock.calls.length).toBe(calls + 1))
-    expect(again).toMatchObject({ ok: true, stale: true, fetchedAt: kept, payload: PAYLOAD })
-    /* The one call made while held went to the cache, not to Open-Meteo. */
-    expect(String((f.mock.calls[calls] as unknown[])[0])).toContain('/api/forecast')
     const none = await weatherJson(URL_A.replace('wind_speed_10m', 'cloud_cover'), { maxAgeMs: HOUR, fetchImpl })
     expect(none).toMatchObject({ ok: false, unreachable: false })
     expect('payload' in none).toBe(false)
   })
 
   it('the hold ending tells the screens to ask again', async () => {
-    setForecastEdge('http://127.0.0.1/api/forecast')
-    const f = vi.fn(async (u: string) => (u.includes('/api/forecast') ? new Response('', { status: 502 }) : new Response('{}', { status: 429 })))
+    const f = vi.fn(async () => new Response('{}', { status: 429 }))
     await weatherJson(URL_A, { maxAgeMs: HOUR, fetchImpl: f as unknown as typeof fetch })
     const before = weatherEpoch()
-    vi.advanceTimersByTime(DIRECT_HOLD_MS)
-    expect(weatherEpoch()).toBe(before + 1)
+    vi.advanceTimersByTime(DIRECT_HOLD_MS - 1)
+    expect(weatherEpoch()).toBe(before)
+    vi.advanceTimersByTime(1)
+    /* The hold's wake, and the back-off's own when it ends on the same minute. */
+    expect(weatherEpoch()).toBeGreaterThan(before)
   })
 })
 

@@ -179,11 +179,10 @@ export function jittered(ms: number, r: number = random()): number {
  * spot, model set and hour for every phone. The key in this store stays the
  * Open-Meteo request, so nothing kept changes meaning.
  *
- * Asked only after Open-Meteo refuses this phone or cannot be reached (Batch
- * CORE, Section 0.4; send below). When our function is not there (404, 405: a
- * dev server) it is not asked again this session. A 429 from it is a 429.
+ * Since Batch SIMPLE-7 (S2.1) the only way the app asks Open-Meteo (send
+ * below). When our function is not there (404, 405: a dev server) it is not
+ * asked again this session and the phone asks directly. A 429 from it is a 429.
  */
-export const EDGE_TIMEOUT_MS = 4000
 let edge: string | null = null
 let edgeMissing = false
 export function setForecastEdge(path: string | null): void {
@@ -398,50 +397,28 @@ export function weatherRefreshing(): number {
 }
 
 /**
- * Sends one request: to Open-Meteo from the phone first; through the forecast cache (when it is set) only when
- * Open-Meteo refuses this phone (429: a carrier's shared address over its limit) or cannot be reached. `via` says
- * which answered.
+ * Sends one request. With the forecast cache set (the app; src/main.tsx), through the cache ONLY: never from the
+ * phone to Open-Meteo (Batch SIMPLE-7, S2.1). Without it (a dev server that answers 404 or 405, tests, scripts),
+ * to Open-Meteo directly, as before. `via` says which answered.
  *
- * Batch DRONE, Section 0.5 (16 Nov): the calls go from the phone, so Open-Meteo's per-address limits fall on each
- * phone's own address and do not stack on this app's server; the cache stays as the measured fix for the carrier
- * case (Batch M, measurements/2026-11-08-cellular.md), asked only then.
+ * Why the cache only. A carrier puts thousands of phones behind one shared address (CGNAT), and Open-Meteo's free
+ * limit is per address: on 7 Dec at 12:51, on 5G near Norfolk, every tile said "Could not reach the weather
+ * service". The cache asks Open-Meteo once per 0.05° square and hour for every phone (api/forecast.ts, api/home.ts).
+ * Batch DRONE, Section 0.5 had put the phone first so its limits fell on its own address; on a carrier that address
+ * is everybody's. When the cache fails, the kept answer with its age stands in, and for US spots the NWS hourly
+ * forecast (src/lib/nwsHourly.ts); the phone does not then ask Open-Meteo itself.
  */
 async function send(url: string, fetchImpl: typeof fetch, timeoutMs: number): Promise<{ r: Response; via: 'edge' | 'direct' | 'held' }> {
-  const cacheOn = () => edge !== null && !edgeMissing
-  /* The cache's answer, or null when it is not there or fails (the caller then keeps the direct outcome). */
-  const viaEdge = async (): Promise<{ r: Response; via: 'edge' } | null> => {
-    if (edge === null) return null
-    try {
-      /* Batch N E1: a cache that hangs costs 4 s, not the whole timeout. */
-      const r = await fetchImpl(edgeUrl(url, new Date(), edge), { signal: AbortSignal.timeout(Math.min(EDGE_TIMEOUT_MS, timeoutMs)) })
-      if (r.status === 404 || r.status === 405) {
-        edgeMissing = true
-        return null
-      }
-      /* Batch N: a request the cache refuses (400, 414) or fails (502-504) is no answer from it. */
-      return (r.status >= 502 && r.status <= 504) || r.status === 400 || r.status === 414 ? null : { r, via: 'edge' }
-    } catch {
-      return null
-    }
+  if (edge !== null && !edgeMissing) {
+    const r = await fetchImpl(edgeUrl(url, new Date(), edge), { signal: AbortSignal.timeout(timeoutMs) })
+    if (r.status !== 404 && r.status !== 405) return { r, via: 'edge' }
+    /* Our function is not there (a dev server): not asked again this session. */
+    edgeMissing = true
   }
-  /* Section 4b: Open-Meteo refused this phone under a minute ago: the cache only, and nothing to Open-Meteo itself. */
-  if (directHeld()) {
-    const got = cacheOn() ? await viaEdge() : null
-    return got ?? { r: new Response('', { status: 429 }), via: 'held' }
-  }
-  let r: Response
-  try {
-    r = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) })
-  } catch (error) {
-    const got = cacheOn() ? await viaEdge() : null
-    if (got !== null) return got
-    throw error
-  }
-  if (r.status === 429 && cacheOn()) {
-    holdDirect(Date.now())
-    const got = await viaEdge()
-    if (got !== null) return got
-  }
+  /* Section 4b: Open-Meteo refused this phone under a minute ago: nothing to Open-Meteo itself. */
+  if (directHeld()) return { r: new Response('', { status: 429 }), via: 'held' }
+  const r = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) })
+  if (r.status === 429) holdDirect(Date.now())
   return { r, via: 'direct' }
 }
 
@@ -486,15 +463,6 @@ export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetch
       connectivity.report(true)
       if (r.status === 429) {
         const body = await r.text().catch(() => '')
-        /*
-         * Batch Map A3: a refusal Open-Meteo gives THIS PHONE (a direct ask: a
-         * carrier's shared address over its limit) says nothing about the
-         * cache, which asks from its own address. It is this request's
-         * refusal only; the next asks go through the cache as usual. Only the
-         * cache passing on a refusal (its address over the limit) holds
-         * every request back.
-         */
-        if (via === 'direct' && edge !== null && !edgeMissing) return fallback({ ok: false, unreachable: false, reason: 'Open-Meteo refused this phone; asking through the cache next.' })
         refused(/daily/i.test(body), Date.now(), retryAfterMs(r.headers.get('retry-after')))
         return fallback({ ok: false, unreachable: false, reason: busyWords(busy as Busy, Date.now()) })
       }

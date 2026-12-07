@@ -21,12 +21,19 @@
  * grid point: public weather, the same for everyone in the square.
  *
  * KEY. OPEN_METEO_API_KEY as in api/forecast.ts.
+ *
+ * RUNTIME: NODE, NOT EDGE (Batch SIMPLE-7, S2.1). It imports the phone's own
+ * request builders, and Vercel's edge bundler refuses an import that ends in
+ * .ts ("The Edge Function is referencing unsupported modules: ../src/lib/
+ * tideSheetData.ts, ./forecast.ts"): every deploy from b5ccf3a to ff345d0
+ * failed on it and the phones kept the 11:54 build. The Node runtime takes
+ * them, as api/calendar.ts does. tests/apiRuntime.test.ts refuses an Edge
+ * Function with a relative import.
  * ===========================================================================
  */
 import { briefWindUrl, marineUrl } from '../src/lib/tideSheetData.ts'
 import { HOUR_SLACK_H, onGrid, upstreamFor } from './forecast.ts'
 
-export const config = { runtime: 'edge' }
 
 /** Kept at the CDN for 10 min (H7.3: 5 to 10), a stale copy served for 5 more while the next is fetched. */
 export const HOME_S_MAXAGE = 600

@@ -861,6 +861,7 @@ try {
    * shaded and named "Fog possible", never "Fog now".
    */
   const { answer } = await import('./gate/fixtures.mjs')
+  const { unwrapForecast } = await import('./openMeteoFake.mjs')
   for (const [label, engine, viewport, insets] of [LOOKS[1], LOOKS[2]]) {
     const name = `${label}, fog line`
     console.log(`\n### ${name}`)
@@ -880,8 +881,9 @@ try {
       if (document.head) add()
       else document.addEventListener('DOMContentLoaded', add)
     }, [insets.top, insets.bottom])
-    await ctx.route(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*minutely_15=/, async (r) => {
-      const a = await answer(r.request().url())
+    /* Batch SIMPLE-7, S2.1: the app asks through its forecast cache (/api/forecast?om=api.open-meteo.com/v1/forecast&...). */
+    await ctx.route(/(^https:\/\/api\.open-meteo\.com\/v1\/forecast\?|\/api\/forecast\?om=api\.open-meteo\.com\/v1\/forecast&).*minutely_15=/, async (r) => {
+      const a = await answer(unwrapForecast(r.request().url()))
       const body = JSON.parse(Buffer.from(a.body).toString('utf8'))
       const h = body.hourly ?? {}
       if (Array.isArray(h.visibility)) h.visibility = h.visibility.map(() => 500)
