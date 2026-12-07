@@ -251,6 +251,7 @@ export function weatherSent(): readonly { at: number; host: string; status: numb
 
 /** For tests, and for Privacy › Clear this phone. */
 export async function clearWeatherStore(): Promise<void> {
+  boot = null
   memory.clear()
   misses.clear()
   inFlight.clear()
@@ -325,6 +326,34 @@ async function writeKept(key: string, kept: Kept): Promise<void> {
   } catch {
     /* Full or private: the memory copy still serves this session. */
   }
+}
+
+/*
+ * THE HOME'S FIRST ANSWERS (Batch SIMPLE-6, H7.3). The page's first lines ask
+ * this app's /api/home for the home's forecast and sea in one request, before
+ * the app's code has come down (index.html, src/lib/homeBoot.ts). Until that
+ * answer is in, or BOOT_WAIT_MS has passed, an ask here waits for it, so the
+ * home's stores find its answers kept under their own requests and send
+ * nothing; then the wait is gone for the session. A kept answer newer than
+ * the boot's is never replaced. A failed or missing boot puts nothing and
+ * every ask goes on as before.
+ */
+export const BOOT_WAIT_MS = 2500
+let boot: Promise<void> | null = null
+export function setWeatherBoot(answers: Promise<readonly { url: string; payload: unknown; fetchedAt: number }[]>, waitMs: number = BOOT_WAIT_MS): void {
+  const put = answers
+    .then(async (list) => {
+      for (const a of list) {
+        const key = weatherKey(roundedWeatherUrl(a.url))
+        const had = await readKept(key)
+        if (had === null || had.fetchedAt < a.fetchedAt) await writeKept(key, { payload: a.payload, fetchedAt: a.fetchedAt })
+      }
+    })
+    .catch(() => undefined)
+  const done = Promise.race([put, new Promise<void>((resolve) => setTimeout(resolve, waitMs))]).then(() => {
+    if (boot === done) boot = null
+  })
+  boot = done
 }
 
 /* ------------------------------------------------------------------ asking */
@@ -424,6 +453,7 @@ async function send(url: string, fetchImpl: typeof fetch, timeoutMs: number): Pr
  * Batch M: never a blank screen while a refresh is on its way.
  */
 export async function weatherJson(asked: string, opts: { maxAgeMs: number; fetchImpl?: typeof fetch; timeoutMs?: number; wait?: boolean }): Promise<WeatherAnswer> {
+  if (boot !== null) await boot
   const url = roundedWeatherUrl(asked)
   const key = weatherKey(url)
   const now = Date.now()

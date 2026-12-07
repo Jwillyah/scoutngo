@@ -54,6 +54,30 @@
       out that it is holding one. There is no service worker in this app.
     -->
     <meta name="scoutngo-build" content="__BUILD_ID__" />
+
+    <!--
+      THE HOME IN ONE REQUEST, BEFORE THE CODE (Batch SIMPLE-6, H7.3). With a
+      spot kept on this phone, ask /api/home (api/home.ts) for its forecast and
+      sea now, while the app's code is still coming down; src/lib/homeBoot.ts
+      takes the answer. Only the spot's 0.05° square (about 5 km) and the hour
+      are sent, the same as /api/forecast; the spot itself stays on the phone.
+      Not for a probe, a calibration or a shared link (any query): the app
+      decides those.
+    -->
+    <script>
+      try {
+        var kept = JSON.parse(localStorage.getItem('scoutngo.lastSetup.v1') || 'null')
+        var at = kept && kept.at
+        if (location.search.length <= 1 && at && isFinite(at.lat) && isFinite(at.lon) && Math.abs(at.lat) <= 90 && Math.abs(at.lon) <= 180) {
+          var grid = function (v) { return (Math.round(v / 0.05) * 0.05).toFixed(2) }
+          window.__homeBoot = {
+            lat: at.lat,
+            lon: at.lon,
+            p: fetch('/api/home?lat=' + grid(at.lat) + '&lon=' + grid(at.lon) + '&hr=' + new Date().toISOString().slice(0, 13)).then(function (r) { return r.ok ? r.json() : null }).catch(function () { return null }),
+          }
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <!-- Batch QA, Section 5: on a slow first open (no cache, 3G) the page was blank for 15 s and more while the app came down. This line says what is happening until the app draws over it. -->

@@ -224,6 +224,31 @@ function serviceWorker(id: string) {
 
 const BUILD_ID_ONCE = buildId()
 
+/*
+ * The modules the app's entry imports up front (the home, TileHome, is one of
+ * them; static imports only, followed all the way down), worked out once per build from the
+ * module graph. A page loaded on a tap (a dynamic import) is not in it, nor
+ * anything only such a page imports, nor CSS.
+ */
+const BOOT_ROOTS = ['/src/main.tsx']
+let boot: Set<string> | null = null
+function bootModules(info: (id: string) => { importedIds: readonly string[] } | null): Set<string> {
+  if (boot !== null) return boot
+  const seen = new Set<string>()
+  const roots = BOOT_ROOTS.map((r) => `${process.cwd()}${r}`)
+  const todo = [...roots]
+  while (todo.length > 0) {
+    const id = todo.pop() as string
+    if (seen.has(id) || /\.css($|\?)/.test(id) || id.includes('node_modules/three/')) continue
+    const m = info(id)
+    if (m === null) continue
+    seen.add(id)
+    for (const next of m.importedIds) todo.push(next)
+  }
+  boot = seen
+  return boot
+}
+
 export default defineConfig({
   plugins: [react(), stampBuildId(BUILD_ID_ONCE), serviceWorker(BUILD_ID_ONCE)],
   define: {
@@ -255,9 +280,17 @@ export default defineConfig({
     rollupOptions: {
       output: {
         /* three.js in a chunk of its own: loaded when 3D is opened, installed by the worker with the rest. */
-        manualChunks(id: string) {
+        manualChunks(id: string, meta: { getModuleInfo: (id: string) => { importedIds: readonly string[] } | null }) {
           if (id.includes('node_modules/three/')) return 'three'
-          return undefined
+          /*
+           * THE HOME'S CODE IN FEW FILES (Batch SIMPLE-6, H7.5). A cold open
+           * asked for 55 small files before the first number, and a phone
+           * asks a few at a time (6 per host on HTTP/1.1): 5 s of waiting on
+           * slow 4G (measurements/2026-12-06-home-speed.md). Everything the
+           * app imports up front, the home included, and nothing else, goes in one
+           * file; every page opened later keeps its own.
+           */
+          return bootModules(meta.getModuleInfo).has(id) ? 'boot' : undefined
         },
       },
     },

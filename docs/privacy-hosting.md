@@ -9,6 +9,7 @@ Every function in `api/` writes no log line: no `console.*` call, no request bod
 | Function | What it receives | Where |
 |---|---|---|
 | `/api/forecast` | An Open-Meteo request, every coordinate snapped to a 0.05° grid (about 5 km; finer is refused), and the UTC hour | URL query string |
+| `/api/home` | The kept spot snapped to the 0.05° grid (about 5 km; finer is refused) and the UTC hour; it asks Open-Meteo for the home's forecast and sea and answers both at once (Batch SIMPLE-6, H7.3). It logs nothing; the CDN keeps its answer 10 minutes. Asked by the page's first lines on each open with a spot kept | URL query string |
 | `/api/metar` | A station id | POST body |
 | `/api/pirep` | A station id (pilot reports within 100 miles of it) | POST body |
 | `/api/buoy` | A buoy number | POST body |

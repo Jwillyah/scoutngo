@@ -107,7 +107,7 @@ export const CREDITS: readonly Credit[] = [
   },
   {
     name: 'Open-Meteo',
-    hosts: ['api.open-meteo.com', 'air-quality-api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'marine-api.open-meteo.com', 'this app (/api/forecast)'],
+    hosts: ['api.open-meteo.com', 'air-quality-api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'marine-api.open-meteo.com', 'this app (/api/forecast)', 'this app (/api/home)'],
     use: 'Wind, cloud, rain, waves, air quality, the five models; this app’s cache only when Open-Meteo refuses the phone',
     license: 'Data CC BY 4.0; free API for non-commercial use',
     attribution: 'Weather data by Open-Meteo.com (CC BY 4.0)',

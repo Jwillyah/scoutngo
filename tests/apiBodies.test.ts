@@ -97,7 +97,19 @@ describe('the server side', () => {
     expect(source).not.toMatch(/console\./)
   })
 
-  for (const route of ROUTES.filter((r) => r !== 'calendar.ts' && r !== 'forecast.ts')) {
+  /*
+   * THE THIRD, BY NAME (Batch SIMPLE-6, H7.3): the home in one request. GET for
+   * the CDN, like the forecast cache: the 0.05° square (it refuses anything
+   * off that grid) and the hour, nothing else, and it logs nothing.
+   */
+  it('api/home.ts is GET, takes the 0.05° square and the hour only, and logs nothing', () => {
+    const source = withoutComments(readFileSync('api/home.ts', 'utf8'))
+    expect(source).toMatch(/export\s+async\s+function\s+GET\b/)
+    expect(source).toMatch(/onGrid\(lat\)/)
+    expect(source).not.toMatch(/console\.|waitUntil|kv|blob|database/i)
+  })
+
+  for (const route of ROUTES.filter((r) => r !== 'calendar.ts' && r !== 'forecast.ts' && r !== 'home.ts')) {
     it(`api/${route} takes POST and nothing in its URL`, () => {
       const source = withoutComments(readFileSync(join('api', route), 'utf8'))
       expect(source).toMatch(/export\s+async\s+function\s+POST\b/)

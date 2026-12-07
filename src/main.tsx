@@ -17,6 +17,7 @@ import App from './App.tsx'
 import './styles/look-d.css'
 import { watchHosts } from './lib/privacy.ts'
 import { setForecastEdge } from './lib/weatherStore.ts'
+import { takeHomeBoot } from './lib/homeBoot.ts'
 import { watchNet } from './lib/netLog.ts'
 import { cleanUpOldDefaultKit } from './lib/kitCleanup.ts'
 
@@ -35,6 +36,9 @@ function startApp() {
 
   /* Open-Meteo through this app's forecast cache (api/forecast.ts, Batch M): on a phone network many phones share one address. */
   setForecastEdge('/api/forecast')
+
+  /* Batch SIMPLE-6, H7.3: the home's forecast and sea, asked by index.html's first lines from /api/home before this code came down (src/lib/homeBoot.ts). */
+  takeHomeBoot()
 
   /* The privacy page's live check: which hosts this session asks, in memory only (src/lib/privacy.ts). */
   watchHosts()
