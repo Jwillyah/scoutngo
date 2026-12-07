@@ -18,11 +18,18 @@
 .dpage.home--day {
   background: linear-gradient(180deg, var(--d-day-top) 0%, var(--d-day-mid) 55%, var(--d-day-low) 100%);
 }
+/*
+ * Batch SIMPLE-5, Section 5.4 (a SIMPLE-4 leftover): warm at golden hour and
+ * sunset. app.css's golden ground was warm; this sheet, loaded last (Batch
+ * Flow), drew it navy to #3b3f86 with one glow in a corner, so the home at
+ * sunset read as night. The navy stays at the top for the header; the sky
+ * warms toward the horizon. tests/warmGround.test.ts holds the last stop warm.
+ */
 .home--golden,
 .dpage.home--golden {
   background:
-    radial-gradient(120% 55% at 15% 100%, var(--d-glow) 0%, var(--d-glow-violet) 40%, transparent 72%),
-    linear-gradient(180deg, var(--d-night-top) 0%, #2a3474 60%, #3b3f86 100%);
+    radial-gradient(120% 55% at 15% 100%, var(--d-glow) 0%, transparent 72%),
+    linear-gradient(180deg, var(--d-night-top) 0%, #4a3a80 34%, #8e4f7a 64%, #c4685f 88%, #d98559 100%);
 }
 .home--cloud,
 .dpage.home--cloud {
