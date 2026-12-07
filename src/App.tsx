@@ -1,5 +1,6 @@
 import { useBundledPlaceName } from './lib/useBundledPlaceName.ts'
 import { lazyPage, preloadPages } from './lib/lazyPage.ts'
+import { afterHomeDrawn } from './lib/homeSpeed.ts'
 import { afterPaint, installTilePress, takeTileTap } from './lib/tapGuard.ts'
 import { seaReach } from './lib/coast.ts'
 import { placeKeyOf, resolveReach } from './lib/placeMemory.ts'
@@ -190,6 +191,13 @@ import { installSystemBack, systemBackEnv } from './lib/systemBack.ts'
 const AFTER_FIRST_RUN_KEY = 'scoutngo.afterFirstRun.v1'
 /* Batch DRONE, Section 6.1: long enough for the first screen's own requests to go first. */
 const PRELOAD_AFTER_MS = 3000
+/*
+ * Batch SIMPLE-6, H7: when the app opens on the home, the pages' code waits
+ * for every tile drawn and an idle moment (src/lib/homeSpeed.ts
+ * afterHomeDrawn), at most this long: on slow 4G it was asked 3 s in, while
+ * the home's own forecast was still on the way.
+ */
+const PRELOAD_HOME_CAP_MS = 20_000
 /* Batch SIMPLE-5, C1: a home tile is drawn pressed the moment a finger is on it. */
 installTilePress()
 /* Batch SIMPLE-5, C1: the home is not rebuilt in the same task as the page opening over it (src/lib/steady.tsx). */
@@ -959,11 +967,13 @@ function App() {
   const newBuild = useNewBuild()
   /* Batch DRONE, Section 6.1: every page's code, fetched in the background a moment after the app opens with signal (src/lib/lazyPage.ts). */
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const go = () => {
       if (navigator.onLine) void preloadPages()
-    }, PRELOAD_AFTER_MS)
+    }
+    if (briefOpen) return afterHomeDrawn(go, PRELOAD_HOME_CAP_MS)
+    const t = window.setTimeout(go, PRELOAD_AFTER_MS)
     return () => window.clearTimeout(t)
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- how the app opened, once
 
   /*
    * THE LANDING PAGE, SHOWN ONCE.

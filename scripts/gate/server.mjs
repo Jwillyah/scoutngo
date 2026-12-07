@@ -170,8 +170,17 @@ async function fulfil(req, res, href, via) {
   }
   const a = await answer(href)
   note(href, a.fixture, via)
-  res.writeHead(a.status, { 'content-type': a.type, 'content-length': a.body.length, 'access-control-allow-origin': '*', 'cache-control': 'no-store' })
-  res.end(req.method === 'HEAD' ? undefined : a.body)
+  /*
+   * Batch SIMPLE-6, H7: with SCOUTNGO_GATE_GZIP=1 a text answer (JSON, XML,
+   * CSV) goes gzipped when the browser asks, as Open-Meteo and NOAA send
+   * theirs (scripts/measure-home-speed.mjs; a 250 KB forecast timed
+   * uncompressed on slow 4G is bytes no phone downloads). Audits: unchanged.
+   */
+  const text = /json|xml|text|csv/.test(String(a.type ?? ''))
+  const zip = process.env.SCOUTNGO_GATE_GZIP === '1' && text && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && a.body.length > 1024
+  const body = zip ? gzipSync(a.body) : a.body
+  res.writeHead(a.status, { 'content-type': a.type, 'content-length': body.length, 'access-control-allow-origin': '*', 'cache-control': 'no-store', ...(zip ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}) })
+  res.end(req.method === 'HEAD' ? undefined : body)
 }
 
 /* The HTTPS side: one TLS server, never listening, fed the sockets CONNECT hands over. */

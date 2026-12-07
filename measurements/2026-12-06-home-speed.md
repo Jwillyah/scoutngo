@@ -1,0 +1,912 @@
+# How fast the home opens (Batch SIMPLE-6, H7)
+
+Written by scripts/measure-home-speed.mjs. Each section is one labelled run.
+The phone: Chromium, 390 x 844 (Pixel 7 profile), CPU throttled 4x. The network: Lighthouse mobile slow 4G as DevTools applies it, 562.5 ms per request, 1474.56 kbit/s down, 675 kbit/s up (Network.emulateNetworkConditions). JS, CSS and HTML gzipped as Vercel sends them (the gate server with SCOUTNGO_GATE_GZIP=1). Every request answered by the gate's fixtures on this machine; no service worker (the gate's server has none). Spot: Virginia Beach Fishing Pier. Page clock (Date only, shifted): 2026-11-02T14:00:00.000Z at the first open.
+Times in ms from the navigation's start. Cold: a new context (no storage, no HTTP cache). Warm: the same context opened again (HTTP cache, saved home).
+
+## before (fef894e)
+
+Run: 2026-12-06T23:16:28.158Z, 3 runs, app http://127.0.0.1:5180 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/86e7028a-abbb-4bcf-b51f-8867f6f0ff7d/scratchpad/h7-before/dist (build fef894e), machine load (1 min) at the end 5.7.
+
+| what | each run | median (mean for counts) | worst |
+|---|---|---|---|
+| cold · first paint (ms) | 2496, 2496, 2504 | 2496 | 2504 |
+| cold · first number on home (ms) | 6450, 6437, 6463 | 6450 | 6463 |
+| cold · all tiles drawn (ms) | 8538, 8522, 8562 | 8538 | 8562 |
+| cold · requests | 209, 209, 209 | 209 |  |
+| cold · KB on the wire | 3708.2, 3708.2, 3708.2 | 3708 |  |
+| warm · first paint (ms) | 644, 628, 648 | 644 | 648 |
+| warm · first number on home (ms) | 698, 701, 729 | 701 | 729 |
+| warm · all tiles drawn (ms) | 698, 701, 729 | 701 | 729 |
+| warm · requests | 204, 204, 204 | 204 |  |
+| warm · KB on the wire | 535.5, 535.5, 535.5 | 535 |  |
+
+JS the cold home asked for: 115 files, 3559.9 KB gzip (index-Dzl3o5De.js 199.4, rolldown-runtime-hePW80VL.js 0.4, timezone-Ce0U9zks.js 29.0, build-CCEfGg9j.js 1.3, errorLog-Wglbgfn2.js 1.3, react-CwJFpaho.js 2.8, geo-CZZDoU6Q.js 5.5, preload-helper-Czpn1I53.js 0.7, jsx-runtime-NZYk81nU.js 0.3, coastFacing-CJxvmkF7.js 0.7, surfSpots-k0hOi9vC.js 1.0, tileRange-FcvQ5LQ2.js 0.5, coast-Bwoa2uiy.js 1.7, reachScale-DwYrUPZk.js 0.6, tide-BvOPjxBL.js 1.0, moonTimes-DEq02VWI.js 0.5, field-_B8DdBDK.js 0.4, cloudLayerName-8nVS_peh.js 2.3, surfTransform-DT3UzgHl.js 1.3, homeDay-C5H2dI2C.js 15.0, celestial-BTTAl2VH.js 0.6, duration-DPyKCxoJ.js 0.1, sunPath-Bu3hMBE3.js 2.5, skyWord-CRNkc_ri.js 1.6, fogRisk-DFi6WhLc.js 3.1, usOnly-BLivLuAA.js 1.0, connectivity-C11LGydm.js 0.7, weatherStore-C1xOQpBc.js 2.4, forecast-Dszwln6q.js 4.9, netState-UyxLGOcX.js 0.1, buoy-BpQxqXxL.js 14.1, tideSheetData-BsvfZ7bo.js 4.1, skyPage-ZX7AN8RE.js 1.5, siteMark-CnAXRUnq.js 0.7, sightline-CVVNvM21.js 0.7, units-BBIFdB35.js 0.6, moonPass-DOFWeROw.js 0.8, milkyWay-CKeWFBH6.js 1.3, Menu-eefRVIac.js 1.6, coastCams-C_1CEE7q.js 10.4, airspaceAtPoint-OIhKmrxd.js 0.3, restrictions-DcmxU2ke.js 1.5, uasfm-Bj4GuO2n.js 174.9, place-CQxJIr0u.js 1.1, overpassClient-Bs7UneQ_.js 1.0, offlineCache-DCfsJI0w.js 11.3, buildings-DtHyjOih.js 2.0, trees-Cc37h7CT.js 0.3, asosStations-CG8MMVv5.js 36.5, coopsMet-CYWYUqPd.js 7.9, airspace-CtPiQ-4_.js 585.0, restrictions-Bie0PqXj.js 737.2, refuges-Xn8rX4EI.js 1073.8, Landing-CcQOUlGg.js 4.1, mapConstants-DFTuAWuE.js 0.1, NearYou-ai5DegZr.js 0.4, coopsWaterTemp-DigecnU1.js 5.1, ActivityPicker-CN0Ir17t.js 1.0, ActivityIcon-BnlZQ6Z1.js 0.5, Home--_tb1Hlh.js 13.0, useBestSky-q2pYI0Rn.js 4.6, bestSkyOsm-DZElgnHP.js 1.8, NetDebug-BdO-M5K6.js 0.7, skyCams-uw-Os0VT.js 0.8, droneWindow-BNS6YgSa.js 0.7, WaterLine-27PATMWx.js 0.6, ics--wM0b8Ze.js 1.0, MoonGlyph-BtDzMWYs.js 0.3, moonGlyph-D-NwcY_q.js 0.5, useScan-DpXqL5Ql.js 10.2, grid-BE8C4lWs.js 0.4, store-CMrDJRtu.js 0.7, raster-JPYENurn.js 0.2, FishPage-XNhQCeQb.js 2.6, TapInPage-Cqqp2PTx.js 1.5, PageShell-CvsBQkzW.js 1.1, tapin-surf-DKL3Eu7w.js 4.0, weatherTiles-Cm3TULWD.js 1.9, FieldReportCard-VTUCuTY5.js 4.2, safetyWords-CS5-WOY0.js 0.2, Page-B9Zn-Drs.js 0.7, ui-DItCKbiJ.js 0.4, SpotPicker-DJ87yohN.js 11.1, spotLiveLine-3Z2AdXyO.js 0.2, PlanMode-BS7MaTF0.js 148.4, tileView-CEgQhmqg.js 0.5, airspaceOverlay-D84cy0GT.js 9.7, quality3d-DK6vHqH1.js 1.0, lightCopy-BQDzskil.js 0.8, TopBar-DHDNfgPp.js 0.7, sightlineCopy-Ck_amtAE.js 3.1, radarLayer-R07ftLkt.js 1.3, worldRain-CX9mKYZD.js 3.0, sunInverse-BY49ai_Y.js 1.4, savedWords-bjWoBqZW.js 6.3, shootIcs-Jnr2A9w1.js 0.9, fireLog-BgVv2d6i.js 1.5, SkyPreview-6psF-LsY.js 5.8, sky3d-Dw8RMa7H.js 0.4, FieldMode-CUC0MGip.js 2.8, NowScreen-D5MdCsle.js 3.7, overpass-wgcv5pAA.js 1.7, SetupMode-BEXOnp7Z.js 14.8, PrivacyPage-DIGNLn6F.js 2.0, CreditsPage-CED2_ntO.js 4.0, Viewfinder-D5BwRl9A.js 6.7, DaySheetPage-4kqEsokH.js 5.9, WeatherPage-DSmpd2vB.js 8.7, stationNear-DDpShDw6.js 0.5, SkyGlyph-D5h85vl_.js 6.0, SkyPage-BmFTfTzd.js 12.3, SunMoonNightPage-DbrUe8G4.js 0.4, BestSkyPage-pFFaqGvA.js 7.5, DronePage-BaMdivqu.js 14.5, tokens-BMYlvGCd.js 257.5).
+All JS in dist/assets: 138 files, 4127.5 KB gzip. The ten largest: refuges-Xn8rX4EI.js 1073.8, restrictions-Bie0PqXj.js 737.2, airspace-CtPiQ-4_.js 585.0, tokens-BMYlvGCd.js 257.5, index-Dzl3o5De.js 199.4, uasfm-Bj4GuO2n.js 174.9, three-DbA_Yj0K.js 148.7, PlanMode-BS7MaTF0.js 148.4, maplibre-gl-worker-QvP2zWIP.js 131.8, usgsWaterTemp-CVNcLVvA.js 67.9.
+
+Cold run 1, requests by host: 127.0.0.1:5180 141, mesonet.agron.iastate.edu 39, api.weather.gov 6, api.tidesandcurrents.noaa.gov 5, nowcoast.noaa.gov 4, api.open-meteo.com 4, tiles.openfreemap.org 3, www.spc.noaa.gov 2, marine-api.open-meteo.com 2, nominatim.openstreetmap.org 1, ensemble-api.open-meteo.com 1, overpass.kumi.systems 1.
+Warm run 1, requests by host: 127.0.0.1:5180 145, mesonet.agron.iastate.edu 39, api.weather.gov 6, nowcoast.noaa.gov 4, api.tidesandcurrents.noaa.gov 4, tiles.openfreemap.org 3, www.spc.noaa.gov 2, overpass.kumi.systems 1.
+
+<details><summary>Cold run 1, every request (ms after the first)</summary>
+
+- 0 ms · Document · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 585 ms · Script · 127.0.0.1:5180/assets/index-Dzl3o5De.js · 200 · 200.1 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/rolldown-runtime-hePW80VL.js · 200 · 0.7 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/timezone-Ce0U9zks.js · 200 · 29.3 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/build-CCEfGg9j.js · 200 · 1.6 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/errorLog-Wglbgfn2.js · 200 · 1.6 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/react-CwJFpaho.js · 200 · 3.1 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/geo-CZZDoU6Q.js · 200 · 5.8 KB
+- 586 ms · Script · 127.0.0.1:5180/assets/preload-helper-Czpn1I53.js · 200 · 1.0 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/jsx-runtime-NZYk81nU.js · 200 · 0.6 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/coastFacing-CJxvmkF7.js · 200 · 1.0 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/surfSpots-k0hOi9vC.js · 200 · 1.3 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/tileRange-FcvQ5LQ2.js · 200 · 0.8 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/coast-Bwoa2uiy.js · 200 · 2.0 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/reachScale-DwYrUPZk.js · 200 · 0.9 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/tide-BvOPjxBL.js · 200 · 1.3 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/moonTimes-DEq02VWI.js · 200 · 0.8 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/field-_B8DdBDK.js · 200 · 0.7 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/cloudLayerName-8nVS_peh.js · 200 · 2.6 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/surfTransform-DT3UzgHl.js · 200 · 1.6 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/homeDay-C5H2dI2C.js · 200 · 15.3 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/celestial-BTTAl2VH.js · 200 · 0.9 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/duration-DPyKCxoJ.js · 200 · 0.4 KB
+- 587 ms · Script · 127.0.0.1:5180/assets/sunPath-Bu3hMBE3.js · 200 · 2.8 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/skyWord-CRNkc_ri.js · 200 · 1.9 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/fogRisk-DFi6WhLc.js · 200 · 3.4 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/usOnly-BLivLuAA.js · 200 · 1.3 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/connectivity-C11LGydm.js · 200 · 1.0 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/weatherStore-C1xOQpBc.js · 200 · 2.7 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/forecast-Dszwln6q.js · 200 · 5.2 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/netState-UyxLGOcX.js · 200 · 0.4 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/buoy-BpQxqXxL.js · 200 · 14.4 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/tideSheetData-BsvfZ7bo.js · 200 · 4.4 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/skyPage-ZX7AN8RE.js · 200 · 1.8 KB
+- 588 ms · Script · 127.0.0.1:5180/assets/siteMark-CnAXRUnq.js · 200 · 1.0 KB
+- 589 ms · Script · 127.0.0.1:5180/assets/sightline-CVVNvM21.js · 200 · 1.0 KB
+- 589 ms · Script · 127.0.0.1:5180/assets/units-BBIFdB35.js · 200 · 0.9 KB
+- 589 ms · Script · 127.0.0.1:5180/assets/moonPass-DOFWeROw.js · 200 · 1.1 KB
+- 589 ms · Script · 127.0.0.1:5180/assets/milkyWay-CKeWFBH6.js · 200 · 1.6 KB
+- 589 ms · Stylesheet · 127.0.0.1:5180/assets/index-99mAGY3t.css · 200 · 59.8 KB
+- 5476 ms · Script · 127.0.0.1:5180/assets/Menu-eefRVIac.js · 200 · 1.9 KB
+- 5480 ms · Stylesheet · 127.0.0.1:5180/assets/Menu-C3zQFqL9.css · 200 · 1.3 KB
+- 5489 ms · Font · 127.0.0.1:5180/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 · 200 · 34.4 KB
+- 5529 ms · Fetch · api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json · 200 · 0.5 KB
+- 5530 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
+- 5533 ms · Script · 127.0.0.1:5180/assets/coastCams-C_1CEE7q.js · 200 · 11.0 KB
+- 5535 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
+- 5537 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5537 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5538 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5538 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5539 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 5542 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
+- 5543 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
+- 5543 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
+- 5543 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
+- 5544 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
+- 5544 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
+- 5544 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
+- 5544 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
+- 5545 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
+- 5546 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 5547 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 5548 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 5548 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
+- 5548 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
+- 5550 ms · Script · 127.0.0.1:5180/assets/airspaceAtPoint-OIhKmrxd.js · 200 · 0.6 KB
+- 5550 ms · Script · 127.0.0.1:5180/assets/restrictions-DcmxU2ke.js · 200 · 1.7 KB
+- 5550 ms · Script · 127.0.0.1:5180/assets/uasfm-Bj4GuO2n.js · 200 · 176.1 KB
+- 5551 ms · Script · 127.0.0.1:5180/assets/place-CQxJIr0u.js · 200 · 1.4 KB
+- 5552 ms · Script · 127.0.0.1:5180/assets/overpassClient-Bs7UneQ_.js · 200 · 1.3 KB
+- 5552 ms · Script · 127.0.0.1:5180/assets/offlineCache-DCfsJI0w.js · 200 · 11.6 KB
+- 5552 ms · Script · 127.0.0.1:5180/assets/buildings-DtHyjOih.js · 200 · 2.3 KB
+- 5552 ms · Script · 127.0.0.1:5180/assets/trees-Cc37h7CT.js · 200 · 0.6 KB
+- 5555 ms · Fetch · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 5587 ms · Script · 127.0.0.1:5180/assets/asosStations-CG8MMVv5.js · 200 · 37.2 KB
+- 5588 ms · Script · 127.0.0.1:5180/assets/coopsMet-CYWYUqPd.js · 200 · 8.2 KB
+- 5594 ms · Other · 127.0.0.1:5180/favicon.svg · 200 · 0.7 KB
+- 5597 ms · Fetch · nominatim.openstreetmap.org/reverse · 200 · 0.4 KB
+- 5618 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 3.4 KB
+- 5619 ms · Fetch · marine-api.open-meteo.com/v1/marine · 200 · 0.9 KB
+- 5619 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 2.5 KB
+- 5619 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 0.7 KB
+- 5620 ms · Fetch · ensemble-api.open-meteo.com/v1/ensemble · 200 · 0.5 KB
+- 5620 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 0.9 KB
+- 6123 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
+- 6123 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
+- 6147 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
+- 6148 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
+- 6148 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
+- 6148 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
+- 6148 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
+- 6148 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
+- 6148 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
+- 6149 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
+- 6149 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
+- 6151 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
+- 6151 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
+- 6151 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
+- 6151 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
+- 6151 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
+- 6152 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
+- 6152 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
+- 6152 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
+- 6152 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
+- 6154 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
+- 6154 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
+- 6154 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
+- 6154 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
+- 6154 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
+- 6155 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
+- 6155 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
+- 6155 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
+- 6156 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
+- 6473 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
+- 6477 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 6478 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 6478 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 7761 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
+- 7882 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
+- 7883 ms · Fetch · 127.0.0.1:5180/api/metar · 404 · 0.2 KB
+- 7884 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
+- 7884 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
+- 7884 ms · Fetch · 127.0.0.1:5180/api/metar · 200 · 0.3 KB
+- 7890 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
+- 7890 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
+- 7891 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
+- 8076 ms · Fetch · marine-api.open-meteo.com/v1/marine · 200 · 1.0 KB
+- 8215 ms · Script · 127.0.0.1:5180/assets/airspace-CtPiQ-4_.js · 200 · 587.4 KB
+- 8215 ms · Script · 127.0.0.1:5180/assets/restrictions-Bie0PqXj.js · 200 · 739.4 KB
+- 8216 ms · Script · 127.0.0.1:5180/assets/refuges-Xn8rX4EI.js · 200 · 1075.4 KB
+- 8556 ms · Script · 127.0.0.1:5180/assets/Landing-CcQOUlGg.js · 200 · 4.4 KB
+- 8557 ms · Script · 127.0.0.1:5180/assets/mapConstants-DFTuAWuE.js · 200 · 0.4 KB
+- 8557 ms · Stylesheet · 127.0.0.1:5180/assets/Landing-BXAMsoBs.css · 200 · 1.3 KB
+- 9338 ms · Script · 127.0.0.1:5180/assets/NearYou-ai5DegZr.js · 200 · 0.7 KB
+- 9906 ms · Script · 127.0.0.1:5180/assets/coopsWaterTemp-DigecnU1.js · 200 · 5.4 KB
+- 9951 ms · Script · 127.0.0.1:5180/assets/ActivityPicker-CN0Ir17t.js · 200 · 1.3 KB
+- 9951 ms · Script · 127.0.0.1:5180/assets/ActivityIcon-BnlZQ6Z1.js · 200 · 0.8 KB
+- 10573 ms · Script · 127.0.0.1:5180/assets/Home--_tb1Hlh.js · 200 · 13.3 KB
+- 10574 ms · Script · 127.0.0.1:5180/assets/useBestSky-q2pYI0Rn.js · 200 · 4.9 KB
+- 10574 ms · Script · 127.0.0.1:5180/assets/bestSkyOsm-DZElgnHP.js · 200 · 2.1 KB
+- 10574 ms · Script · 127.0.0.1:5180/assets/NetDebug-BdO-M5K6.js · 200 · 1.0 KB
+- 10574 ms · Script · 127.0.0.1:5180/assets/skyCams-uw-Os0VT.js · 200 · 1.1 KB
+- 10575 ms · Script · 127.0.0.1:5180/assets/droneWindow-BNS6YgSa.js · 200 · 1.0 KB
+- 10575 ms · Script · 127.0.0.1:5180/assets/WaterLine-27PATMWx.js · 200 · 0.9 KB
+- 10575 ms · Script · 127.0.0.1:5180/assets/ics--wM0b8Ze.js · 200 · 1.3 KB
+- 10576 ms · Stylesheet · 127.0.0.1:5180/assets/WaterLine-D7nG0LiI.css · 200 · 0.4 KB
+- 10576 ms · Script · 127.0.0.1:5180/assets/MoonGlyph-BtDzMWYs.js · 200 · 0.6 KB
+- 10576 ms · Script · 127.0.0.1:5180/assets/moonGlyph-D-NwcY_q.js · 200 · 0.8 KB
+- 10576 ms · Stylesheet · 127.0.0.1:5180/assets/Home-Dgl0cQ6p.css · 200 · 2.8 KB
+- 10945 ms · Script · 127.0.0.1:5180/assets/useScan-DpXqL5Ql.js · 200 · 10.5 KB
+- 10946 ms · Script · 127.0.0.1:5180/assets/grid-BE8C4lWs.js · 200 · 0.7 KB
+- 10946 ms · Script · 127.0.0.1:5180/assets/store-CMrDJRtu.js · 200 · 1.0 KB
+- 10946 ms · Script · 127.0.0.1:5180/assets/raster-JPYENurn.js · 200 · 0.5 KB
+- 13274 ms · Script · 127.0.0.1:5180/assets/FishPage-XNhQCeQb.js · 200 · 2.9 KB
+- 13275 ms · Script · 127.0.0.1:5180/assets/TapInPage-Cqqp2PTx.js · 200 · 1.8 KB
+- 13275 ms · Script · 127.0.0.1:5180/assets/PageShell-CvsBQkzW.js · 200 · 1.4 KB
+- 13275 ms · Stylesheet · 127.0.0.1:5180/assets/TapInPage-BfwI2Un7.css · 200 · 1.4 KB
+- 13276 ms · Script · 127.0.0.1:5180/assets/tapin-surf-DKL3Eu7w.js · 200 · 4.3 KB
+- 13276 ms · Stylesheet · 127.0.0.1:5180/assets/tapin-surf-CrlI79rA.css · 200 · 1.1 KB
+- 13276 ms · Script · 127.0.0.1:5180/assets/weatherTiles-Cm3TULWD.js · 200 · 2.2 KB
+- 14506 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
+- 15698 ms · Script · 127.0.0.1:5180/assets/FieldReportCard-VTUCuTY5.js · 200 · 4.5 KB
+- 15698 ms · Script · 127.0.0.1:5180/assets/safetyWords-CS5-WOY0.js · 200 · 0.5 KB
+- 15698 ms · Script · 127.0.0.1:5180/assets/Page-B9Zn-Drs.js · 200 · 1.0 KB
+- 15698 ms · Script · 127.0.0.1:5180/assets/ui-DItCKbiJ.js · 200 · 0.7 KB
+- 15699 ms · Stylesheet · 127.0.0.1:5180/assets/FieldReportCard-Gj9-XbH0.css · 200 · 0.9 KB
+- 16903 ms · Script · 127.0.0.1:5180/assets/SpotPicker-DJ87yohN.js · 200 · 11.4 KB
+- 16904 ms · Script · 127.0.0.1:5180/assets/spotLiveLine-3Z2AdXyO.js · 200 · 0.5 KB
+- 16904 ms · Stylesheet · 127.0.0.1:5180/assets/SpotPicker-23tGzWPs.css · 200 · 0.9 KB
+- 17748 ms · Script · 127.0.0.1:5180/assets/PlanMode-BS7MaTF0.js · 200 · 149.1 KB
+- 17749 ms · Script · 127.0.0.1:5180/assets/tileView-CEgQhmqg.js · 200 · 0.8 KB
+- 17749 ms · Script · 127.0.0.1:5180/assets/airspaceOverlay-D84cy0GT.js · 200 · 10.0 KB
+- 17749 ms · Script · 127.0.0.1:5180/assets/quality3d-DK6vHqH1.js · 200 · 1.3 KB
+- 17750 ms · Script · 127.0.0.1:5180/assets/lightCopy-BQDzskil.js · 200 · 1.1 KB
+- 17750 ms · Script · 127.0.0.1:5180/assets/TopBar-DHDNfgPp.js · 200 · 1.0 KB
+- 17750 ms · Script · 127.0.0.1:5180/assets/sightlineCopy-Ck_amtAE.js · 200 · 3.4 KB
+- 17751 ms · Stylesheet · 127.0.0.1:5180/assets/sightlineCopy-DSd_lELE.css · 200 · 3.0 KB
+- 17751 ms · Script · 127.0.0.1:5180/assets/radarLayer-R07ftLkt.js · 200 · 1.6 KB
+- 17751 ms · Script · 127.0.0.1:5180/assets/worldRain-CX9mKYZD.js · 200 · 3.3 KB
+- 17751 ms · Script · 127.0.0.1:5180/assets/sunInverse-BY49ai_Y.js · 200 · 1.7 KB
+- 17752 ms · Script · 127.0.0.1:5180/assets/savedWords-bjWoBqZW.js · 200 · 6.6 KB
+- 17752 ms · Script · 127.0.0.1:5180/assets/shootIcs-Jnr2A9w1.js · 200 · 1.2 KB
+- 17752 ms · Script · 127.0.0.1:5180/assets/fireLog-BgVv2d6i.js · 200 · 1.8 KB
+- 17753 ms · Script · 127.0.0.1:5180/assets/SkyPreview-6psF-LsY.js · 200 · 6.1 KB
+- 17753 ms · Stylesheet · 127.0.0.1:5180/assets/SkyPreview-c690UuLD.css · 200 · 2.8 KB
+- 17753 ms · Script · 127.0.0.1:5180/assets/sky3d-Dw8RMa7H.js · 200 · 0.7 KB
+- 17753 ms · Stylesheet · 127.0.0.1:5180/assets/PlanMode-Brq2sx3r.css · 200 · 3.2 KB
+- 22303 ms · Script · 127.0.0.1:5180/assets/FieldMode-CUC0MGip.js · 200 · 3.1 KB
+- 22915 ms · Script · 127.0.0.1:5180/assets/NowScreen-D5MdCsle.js · 200 · 4.0 KB
+- 22915 ms · Script · 127.0.0.1:5180/assets/overpass-wgcv5pAA.js · 200 · 2.0 KB
+- 23542 ms · Script · 127.0.0.1:5180/assets/SetupMode-BEXOnp7Z.js · 200 · 15.1 KB
+- 24279 ms · Script · 127.0.0.1:5180/assets/PrivacyPage-DIGNLn6F.js · 200 · 2.3 KB
+- 25088 ms · Script · 127.0.0.1:5180/assets/CreditsPage-CED2_ntO.js · 200 · 4.3 KB
+- 25681 ms · Script · 127.0.0.1:5180/assets/Viewfinder-D5BwRl9A.js · 200 · 7.0 KB
+- 25681 ms · Stylesheet · 127.0.0.1:5180/assets/Viewfinder-BskEmoGI.css · 200 · 1.0 KB
+- 26301 ms · Script · 127.0.0.1:5180/assets/DaySheetPage-4kqEsokH.js · 200 · 6.3 KB
+- 26302 ms · Stylesheet · 127.0.0.1:5180/assets/DaySheetPage-D4MH9dEZ.css · 200 · 1.4 KB
+- 26918 ms · Script · 127.0.0.1:5180/assets/WeatherPage-DSmpd2vB.js · 200 · 9.0 KB
+- 26918 ms · Script · 127.0.0.1:5180/assets/stationNear-DDpShDw6.js · 200 · 0.8 KB
+- 26919 ms · Script · 127.0.0.1:5180/assets/SkyGlyph-D5h85vl_.js · 200 · 6.3 KB
+- 27594 ms · Script · 127.0.0.1:5180/assets/SkyPage-BmFTfTzd.js · 200 · 12.6 KB
+- 28241 ms · Script · 127.0.0.1:5180/assets/SunMoonNightPage-DbrUe8G4.js · 200 · 0.7 KB
+- 28241 ms · Stylesheet · 127.0.0.1:5180/assets/SunMoonNightPage-BMRbo02Z.css · 200 · 1.6 KB
+- 28834 ms · Script · 127.0.0.1:5180/assets/BestSkyPage-pFFaqGvA.js · 200 · 7.8 KB
+- 28835 ms · Stylesheet · 127.0.0.1:5180/assets/BestSkyPage-Co-GgZlW.css · 200 · 1.9 KB
+- 29469 ms · Script · 127.0.0.1:5180/assets/DronePage-BaMdivqu.js · unfinished
+- 29469 ms · Script · 127.0.0.1:5180/assets/tokens-BMYlvGCd.js · unfinished
+- 29470 ms · Stylesheet · 127.0.0.1:5180/assets/DronePage-BU9pTNuy.css · 200 · 3.2 KB
+
+</details>
+
+<details><summary>Warm run 1, every request (ms after the first)</summary>
+
+- 0 ms · Document · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 591 ms · Script · 127.0.0.1:5180/assets/index-Dzl3o5De.js · 200 · 0.0 KB
+- 591 ms · Script · 127.0.0.1:5180/assets/rolldown-runtime-hePW80VL.js · 200 · 0.0 KB
+- 591 ms · Script · 127.0.0.1:5180/assets/timezone-Ce0U9zks.js · 200 · 0.0 KB
+- 591 ms · Script · 127.0.0.1:5180/assets/build-CCEfGg9j.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/errorLog-Wglbgfn2.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/react-CwJFpaho.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/geo-CZZDoU6Q.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/preload-helper-Czpn1I53.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/jsx-runtime-NZYk81nU.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/coastFacing-CJxvmkF7.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/surfSpots-k0hOi9vC.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/tileRange-FcvQ5LQ2.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/coast-Bwoa2uiy.js · 200 · 0.0 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/reachScale-DwYrUPZk.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/tide-BvOPjxBL.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/moonTimes-DEq02VWI.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/field-_B8DdBDK.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/cloudLayerName-8nVS_peh.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/surfTransform-DT3UzgHl.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/homeDay-C5H2dI2C.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/celestial-BTTAl2VH.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/duration-DPyKCxoJ.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/sunPath-Bu3hMBE3.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/skyWord-CRNkc_ri.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/fogRisk-DFi6WhLc.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/usOnly-BLivLuAA.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/connectivity-C11LGydm.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/weatherStore-C1xOQpBc.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/forecast-Dszwln6q.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/netState-UyxLGOcX.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/buoy-BpQxqXxL.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/tideSheetData-BsvfZ7bo.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/skyPage-ZX7AN8RE.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/siteMark-CnAXRUnq.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/sightline-CVVNvM21.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/units-BBIFdB35.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/moonPass-DOFWeROw.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/milkyWay-CKeWFBH6.js · 200 · 0.0 KB
+- 595 ms · Stylesheet · 127.0.0.1:5180/assets/index-99mAGY3t.css · 200 · 0.0 KB
+- 619 ms · Font · 127.0.0.1:5180/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 · 200 · 0.0 KB
+- 695 ms · Script · 127.0.0.1:5180/assets/Menu-eefRVIac.js · 200 · 0.0 KB
+- 696 ms · Stylesheet · 127.0.0.1:5180/assets/Menu-C3zQFqL9.css · 200 · 0.0 KB
+- 730 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
+- 732 ms · Script · 127.0.0.1:5180/assets/coastCams-C_1CEE7q.js · 200 · 0.0 KB
+- 733 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
+- 734 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 734 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 735 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 735 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 735 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 738 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
+- 738 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
+- 738 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
+- 739 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
+- 739 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
+- 740 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
+- 740 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
+- 740 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
+- 741 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
+- 741 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 742 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 743 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 743 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
+- 743 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
+- 745 ms · Script · 127.0.0.1:5180/assets/airspaceAtPoint-OIhKmrxd.js · 200 · 0.0 KB
+- 745 ms · Script · 127.0.0.1:5180/assets/restrictions-DcmxU2ke.js · 200 · 0.0 KB
+- 745 ms · Script · 127.0.0.1:5180/assets/uasfm-Bj4GuO2n.js · 200 · 0.0 KB
+- 746 ms · Script · 127.0.0.1:5180/assets/place-CQxJIr0u.js · 200 · 0.0 KB
+- 746 ms · Script · 127.0.0.1:5180/assets/overpassClient-Bs7UneQ_.js · 200 · 0.0 KB
+- 746 ms · Script · 127.0.0.1:5180/assets/offlineCache-DCfsJI0w.js · 200 · 0.0 KB
+- 747 ms · Script · 127.0.0.1:5180/assets/buildings-DtHyjOih.js · 200 · 0.0 KB
+- 747 ms · Script · 127.0.0.1:5180/assets/trees-Cc37h7CT.js · 200 · 0.0 KB
+- 749 ms · Fetch · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 781 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
+- 781 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
+- 787 ms · Script · 127.0.0.1:5180/assets/asosStations-CG8MMVv5.js · 200 · 0.0 KB
+- 788 ms · Script · 127.0.0.1:5180/assets/coopsMet-CYWYUqPd.js · 200 · 0.0 KB
+- 792 ms · Other · 127.0.0.1:5180/favicon.svg · 200 · 0.7 KB
+- 805 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
+- 805 ms · Fetch · 127.0.0.1:5180/api/metar · 404 · 0.2 KB
+- 806 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
+- 806 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
+- 807 ms · Fetch · 127.0.0.1:5180/api/metar · 200 · 0.3 KB
+- 2542 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
+- 2587 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 2588 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 2588 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 2663 ms · Script · 127.0.0.1:5180/assets/airspace-CtPiQ-4_.js · 200 · 0.0 KB
+- 2664 ms · Script · 127.0.0.1:5180/assets/restrictions-Bie0PqXj.js · 200 · 0.0 KB
+- 2664 ms · Script · 127.0.0.1:5180/assets/refuges-Xn8rX4EI.js · 200 · 0.0 KB
+- 3131 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
+- 3131 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
+- 3132 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
+- 3132 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
+- 3132 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
+- 3132 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
+- 3133 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
+- 3133 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
+- 3133 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
+- 3134 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
+- 3135 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
+- 3135 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
+- 3135 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
+- 3135 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
+- 3135 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
+- 3136 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
+- 3136 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
+- 3136 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
+- 3137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
+- 3137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
+- 3138 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
+- 3138 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
+- 3138 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
+- 3139 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
+- 3139 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
+- 3139 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
+- 3139 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
+- 3220 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
+- 3366 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
+- 3367 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
+- 3368 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
+- 3753 ms · Script · 127.0.0.1:5180/assets/Landing-CcQOUlGg.js · 200 · 0.0 KB
+- 3754 ms · Script · 127.0.0.1:5180/assets/mapConstants-DFTuAWuE.js · 200 · 0.0 KB
+- 3754 ms · Stylesheet · 127.0.0.1:5180/assets/Landing-BXAMsoBs.css · 200 · 0.0 KB
+- 3759 ms · Script · 127.0.0.1:5180/assets/NearYou-ai5DegZr.js · 200 · 0.0 KB
+- 3760 ms · Script · 127.0.0.1:5180/assets/ActivityPicker-CN0Ir17t.js · 200 · 0.0 KB
+- 3761 ms · Script · 127.0.0.1:5180/assets/ActivityIcon-BnlZQ6Z1.js · 200 · 0.0 KB
+- 3763 ms · Script · 127.0.0.1:5180/assets/Home--_tb1Hlh.js · 200 · 0.0 KB
+- 3764 ms · Script · 127.0.0.1:5180/assets/useBestSky-q2pYI0Rn.js · 200 · 0.0 KB
+- 3764 ms · Script · 127.0.0.1:5180/assets/bestSkyOsm-DZElgnHP.js · 200 · 0.0 KB
+- 3764 ms · Script · 127.0.0.1:5180/assets/NetDebug-BdO-M5K6.js · 200 · 0.0 KB
+- 3764 ms · Script · 127.0.0.1:5180/assets/skyCams-uw-Os0VT.js · 200 · 0.0 KB
+- 3764 ms · Script · 127.0.0.1:5180/assets/droneWindow-BNS6YgSa.js · 200 · 0.0 KB
+- 3765 ms · Script · 127.0.0.1:5180/assets/WaterLine-27PATMWx.js · 200 · 0.0 KB
+- 3765 ms · Script · 127.0.0.1:5180/assets/ics--wM0b8Ze.js · 200 · 0.0 KB
+- 3765 ms · Stylesheet · 127.0.0.1:5180/assets/WaterLine-D7nG0LiI.css · 200 · 0.0 KB
+- 3765 ms · Script · 127.0.0.1:5180/assets/MoonGlyph-BtDzMWYs.js · 200 · 0.0 KB
+- 3766 ms · Script · 127.0.0.1:5180/assets/moonGlyph-D-NwcY_q.js · 200 · 0.0 KB
+- 3766 ms · Stylesheet · 127.0.0.1:5180/assets/Home-Dgl0cQ6p.css · 200 · 0.0 KB
+- 3769 ms · Script · 127.0.0.1:5180/assets/FishPage-XNhQCeQb.js · 200 · 0.0 KB
+- 3770 ms · Script · 127.0.0.1:5180/assets/TapInPage-Cqqp2PTx.js · 200 · 0.0 KB
+- 3770 ms · Script · 127.0.0.1:5180/assets/PageShell-CvsBQkzW.js · 200 · 0.0 KB
+- 3770 ms · Stylesheet · 127.0.0.1:5180/assets/TapInPage-BfwI2Un7.css · 200 · 0.0 KB
+- 3770 ms · Script · 127.0.0.1:5180/assets/tapin-surf-DKL3Eu7w.js · 200 · 0.0 KB
+- 3770 ms · Stylesheet · 127.0.0.1:5180/assets/tapin-surf-CrlI79rA.css · 200 · 0.0 KB
+- 3770 ms · Script · 127.0.0.1:5180/assets/weatherTiles-Cm3TULWD.js · 200 · 0.0 KB
+- 3777 ms · Script · 127.0.0.1:5180/assets/FieldReportCard-VTUCuTY5.js · 200 · 0.0 KB
+- 3778 ms · Script · 127.0.0.1:5180/assets/safetyWords-CS5-WOY0.js · 200 · 0.0 KB
+- 3778 ms · Script · 127.0.0.1:5180/assets/Page-B9Zn-Drs.js · 200 · 0.0 KB
+- 3778 ms · Script · 127.0.0.1:5180/assets/ui-DItCKbiJ.js · 200 · 0.0 KB
+- 3779 ms · Stylesheet · 127.0.0.1:5180/assets/FieldReportCard-Gj9-XbH0.css · 200 · 0.0 KB
+- 3781 ms · Script · 127.0.0.1:5180/assets/SpotPicker-DJ87yohN.js · 200 · 0.0 KB
+- 3781 ms · Script · 127.0.0.1:5180/assets/spotLiveLine-3Z2AdXyO.js · 200 · 0.0 KB
+- 3781 ms · Stylesheet · 127.0.0.1:5180/assets/SpotPicker-23tGzWPs.css · 200 · 0.0 KB
+- 3790 ms · Script · 127.0.0.1:5180/assets/PlanMode-BS7MaTF0.js · 200 · 0.0 KB
+- 3792 ms · Script · 127.0.0.1:5180/assets/tileView-CEgQhmqg.js · 200 · 0.0 KB
+- 3793 ms · Script · 127.0.0.1:5180/assets/grid-BE8C4lWs.js · 200 · 0.0 KB
+- 3793 ms · Script · 127.0.0.1:5180/assets/raster-JPYENurn.js · 200 · 0.0 KB
+- 3793 ms · Script · 127.0.0.1:5180/assets/useScan-DpXqL5Ql.js · 200 · 0.0 KB
+- 3793 ms · Script · 127.0.0.1:5180/assets/store-CMrDJRtu.js · 200 · 0.0 KB
+- 3793 ms · Script · 127.0.0.1:5180/assets/airspaceOverlay-D84cy0GT.js · 200 · 0.0 KB
+- 3794 ms · Script · 127.0.0.1:5180/assets/quality3d-DK6vHqH1.js · 200 · 0.0 KB
+- 3794 ms · Script · 127.0.0.1:5180/assets/lightCopy-BQDzskil.js · 200 · 0.0 KB
+- 3794 ms · Script · 127.0.0.1:5180/assets/TopBar-DHDNfgPp.js · 200 · 0.0 KB
+- 3794 ms · Script · 127.0.0.1:5180/assets/sightlineCopy-Ck_amtAE.js · 200 · 0.0 KB
+- 3795 ms · Stylesheet · 127.0.0.1:5180/assets/sightlineCopy-DSd_lELE.css · 200 · 0.0 KB
+- 3796 ms · Script · 127.0.0.1:5180/assets/radarLayer-R07ftLkt.js · 200 · 0.0 KB
+- 3796 ms · Script · 127.0.0.1:5180/assets/worldRain-CX9mKYZD.js · 200 · 0.0 KB
+- 3796 ms · Script · 127.0.0.1:5180/assets/sunInverse-BY49ai_Y.js · 200 · 0.0 KB
+- 3797 ms · Script · 127.0.0.1:5180/assets/savedWords-bjWoBqZW.js · 200 · 0.0 KB
+- 3797 ms · Script · 127.0.0.1:5180/assets/shootIcs-Jnr2A9w1.js · 200 · 0.0 KB
+- 3797 ms · Script · 127.0.0.1:5180/assets/fireLog-BgVv2d6i.js · 200 · 0.0 KB
+- 3797 ms · Script · 127.0.0.1:5180/assets/SkyPreview-6psF-LsY.js · 200 · 0.0 KB
+- 3797 ms · Stylesheet · 127.0.0.1:5180/assets/SkyPreview-c690UuLD.css · 200 · 0.0 KB
+- 3798 ms · Script · 127.0.0.1:5180/assets/sky3d-Dw8RMa7H.js · 200 · 0.0 KB
+- 3798 ms · Stylesheet · 127.0.0.1:5180/assets/PlanMode-Brq2sx3r.css · 200 · 0.0 KB
+- 3868 ms · Script · 127.0.0.1:5180/assets/FieldMode-CUC0MGip.js · 200 · 0.0 KB
+- 3881 ms · Script · 127.0.0.1:5180/assets/NowScreen-D5MdCsle.js · 200 · 0.0 KB
+- 3882 ms · Script · 127.0.0.1:5180/assets/overpass-wgcv5pAA.js · 200 · 0.0 KB
+- 3883 ms · Script · 127.0.0.1:5180/assets/SetupMode-BEXOnp7Z.js · 200 · 0.0 KB
+- 3885 ms · Script · 127.0.0.1:5180/assets/PrivacyPage-DIGNLn6F.js · 200 · 0.0 KB
+- 3887 ms · Script · 127.0.0.1:5180/assets/CreditsPage-CED2_ntO.js · 200 · 0.0 KB
+- 3888 ms · Script · 127.0.0.1:5180/assets/Viewfinder-D5BwRl9A.js · 200 · 0.0 KB
+- 3889 ms · Stylesheet · 127.0.0.1:5180/assets/Viewfinder-BskEmoGI.css · 200 · 0.0 KB
+- 3895 ms · Script · 127.0.0.1:5180/assets/DaySheetPage-4kqEsokH.js · 200 · 0.0 KB
+- 3895 ms · Stylesheet · 127.0.0.1:5180/assets/DaySheetPage-D4MH9dEZ.css · 200 · 0.0 KB
+- 3896 ms · Script · 127.0.0.1:5180/assets/WeatherPage-DSmpd2vB.js · 200 · 0.0 KB
+- 3897 ms · Script · 127.0.0.1:5180/assets/stationNear-DDpShDw6.js · 200 · 0.0 KB
+- 3897 ms · Script · 127.0.0.1:5180/assets/SkyGlyph-D5h85vl_.js · 200 · 0.0 KB
+- 3899 ms · Script · 127.0.0.1:5180/assets/SkyPage-BmFTfTzd.js · 200 · 0.0 KB
+- 3901 ms · Script · 127.0.0.1:5180/assets/SunMoonNightPage-DbrUe8G4.js · 200 · 0.0 KB
+- 3902 ms · Stylesheet · 127.0.0.1:5180/assets/SunMoonNightPage-BMRbo02Z.css · 200 · 0.0 KB
+- 3903 ms · Script · 127.0.0.1:5180/assets/BestSkyPage-pFFaqGvA.js · 200 · 0.0 KB
+- 3904 ms · Stylesheet · 127.0.0.1:5180/assets/BestSkyPage-Co-GgZlW.css · 200 · 0.0 KB
+- 3905 ms · Script · 127.0.0.1:5180/assets/DronePage-BaMdivqu.js · 200 · 0.0 KB
+- 3906 ms · Script · 127.0.0.1:5180/assets/tokens-BMYlvGCd.js · 200 · 258.6 KB
+- 3906 ms · Stylesheet · 127.0.0.1:5180/assets/DronePage-BU9pTNuy.css · 200 · 0.0 KB
+- 4830 ms · Script · 127.0.0.1:5180/assets/coopsWaterTemp-DigecnU1.js · 200 · 0.0 KB
+- 5458 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
+- 6651 ms · Script · 127.0.0.1:5180/assets/WeatherHome-MclTPnPO.js · 200 · 2.2 KB
+- 7235 ms · Script · 127.0.0.1:5180/assets/MapView-Bk2KLO3G.js · 200 · 27.9 KB
+- 7236 ms · Script · 127.0.0.1:5180/assets/floatingChrome-Q7T1OXa9.js · 200 · 0.6 KB
+- 7236 ms · Stylesheet · 127.0.0.1:5180/assets/MapView-i69rrGB6.css · 200 · 0.6 KB
+
+</details>
+
+## after (H7 step 1-2, this tree)
+
+Run: 2026-12-06T23:19:14.809Z, 3 runs, app http://127.0.0.1:5180 serving dist (build fef894e), machine load (1 min) at the end 2.3.
+
+| what | each run | median (mean for counts) | worst |
+|---|---|---|---|
+| cold · first paint (ms) | 2496, 2492, 2496 | 2496 | 2496 |
+| cold · first number on home (ms) | 6424, 6425, 6422 | 6424 | 6425 |
+| cold · all tiles drawn (ms) | 8332, 8326, 8310 | 8326 | 8332 |
+| cold · requests | 209, 209, 209 | 209 |  |
+| cold · KB on the wire | 3723.7, 3723.7, 3723.7 | 3724 |  |
+| warm · first paint (ms) | 624, 664, 652 | 652 | 664 |
+| warm · first number on home (ms) | 692, 696, 685 | 692 | 696 |
+| warm · all tiles drawn (ms) | 692, 696, 685 | 692 | 696 |
+| warm · requests | 204, 205, 205 | 205 |  |
+| warm · KB on the wire | 535.5, 276.9, 276.9 | 363 |  |
+
+JS the cold home asked for: 115 files, 3560.5 KB gzip (index-UPAK2e9z.js 200.0, rolldown-runtime-hePW80VL.js 0.4, timezone-Ce0U9zks.js 29.0, build-CPKyRkjB.js 1.3, errorLog-Cwy_Gtrj.js 1.3, react-CwJFpaho.js 2.8, geo-CZZDoU6Q.js 5.5, preload-helper-Czpn1I53.js 0.7, jsx-runtime-NZYk81nU.js 0.3, coastFacing-CJxvmkF7.js 0.7, surfSpots-k0hOi9vC.js 1.0, tileRange-FcvQ5LQ2.js 0.5, coast-QYemGUfr.js 1.7, reachScale-DwYrUPZk.js 0.6, tide-BvOPjxBL.js 1.0, moonTimes-DEq02VWI.js 0.5, field-_B8DdBDK.js 0.4, cloudLayerName-8nVS_peh.js 2.3, surfTransform-DT3UzgHl.js 1.3, homeDay-C5H2dI2C.js 15.0, celestial-BTTAl2VH.js 0.6, duration-DPyKCxoJ.js 0.1, sunPath-Bu3hMBE3.js 2.5, skyWord-CRNkc_ri.js 1.6, fogRisk-DFi6WhLc.js 3.1, usOnly-BLivLuAA.js 1.0, connectivity-C11LGydm.js 0.7, weatherStore-C1xOQpBc.js 2.4, forecast-Dszwln6q.js 4.9, netState-UyxLGOcX.js 0.1, buoy-BpQxqXxL.js 14.1, tideSheetData-BsvfZ7bo.js 4.1, skyPage-ZX7AN8RE.js 1.5, siteMark-CnAXRUnq.js 0.7, sightline-CVVNvM21.js 0.7, units-BBIFdB35.js 0.6, moonPass-DOFWeROw.js 0.8, milkyWay-CKeWFBH6.js 1.3, Menu-6UUjZW8k.js 1.6, coastCams-C_1CEE7q.js 10.4, place-C1EnEoCI.js 1.1, overpassClient-Bs7UneQ_.js 1.0, offlineCache-DL1TBpt5.js 11.3, buildings-DKXE7uO1.js 2.0, trees-Cc37h7CT.js 0.3, asosStations-CG8MMVv5.js 36.5, coopsMet-CYWYUqPd.js 7.9, airspaceAtPoint-xaBOiVhM.js 0.3, restrictions-BemBCuhZ.js 1.5, uasfm-Bj4GuO2n.js 174.9, Landing-BftwBNsc.js 4.1, mapConstants-DFTuAWuE.js 0.1, NearYou-ai5DegZr.js 0.4, coopsWaterTemp-DigecnU1.js 5.1, ActivityPicker-DHGC-IPn.js 1.0, ActivityIcon-BnlZQ6Z1.js 0.5, useScan-B-pvZWal.js 10.2, grid-BE8C4lWs.js 0.4, store-CMrDJRtu.js 0.7, raster-JPYENurn.js 0.2, Home-B77BRsh4.js 13.0, useBestSky-axG1yyB4.js 4.6, bestSkyOsm-DZElgnHP.js 1.8, NetDebug-Dy3-1o5E.js 0.7, skyCams-uw-Os0VT.js 0.8, droneWindow-D-S1_OBt.js 0.7, WaterLine-ZA0ol-ft.js 0.6, ics-BCtH7meu.js 1.0, MoonGlyph-BtDzMWYs.js 0.3, moonGlyph-D-NwcY_q.js 0.5, airspace-CtPiQ-4_.js 585.0, restrictions-Bie0PqXj.js 737.2, refuges-Xn8rX4EI.js 1073.8, FishPage-DRsgOA-g.js 2.6, TapInPage-BIDN0hew.js 1.5, PageShell-CGiSkpO4.js 1.1, tapin-surf-SbthJ3nb.js 4.0, weatherTiles-C7E6boeo.js 1.9, FieldReportCard-mYqqNgNR.js 4.2, safetyWords-CS5-WOY0.js 0.2, Page-CBnE61na.js 0.7, ui-DItCKbiJ.js 0.4, SpotPicker-BOBZQXmp.js 11.1, spotLiveLine-3Z2AdXyO.js 0.2, PlanMode-Cokq7PuM.js 148.4, tileView-CEgQhmqg.js 0.5, airspaceOverlay-DXrrUB-l.js 9.7, quality3d-DK6vHqH1.js 1.0, lightCopy-C7edUDtx.js 0.8, TopBar-DHDNfgPp.js 0.7, sightlineCopy-C08IDd8L.js 3.1, radarLayer-CljYWzWu.js 1.3, worldRain-B1IbAyQU.js 3.0, sunInverse-BY49ai_Y.js 1.4, savedWords-DJGVrYtI.js 6.3, shootIcs-BLxUX_gb.js 0.9, fireLog-BuP52G5V.js 1.5, SkyPreview-OYmZ-YOj.js 5.8, sky3d-Dw8RMa7H.js 0.4, FieldMode-8nXuzqZD.js 2.8, NowScreen-DHQ7X8oX.js 3.7, overpass-wgcv5pAA.js 1.7, SetupMode-DEqkp_2x.js 14.8, PrivacyPage-CMREAY4w.js 2.0, CreditsPage-vgzqJ6V3.js 4.0, Viewfinder-BmqmGZut.js 6.7, DaySheetPage-BX8DEyXf.js 6.0, WeatherPage-B-Ch_CIk.js 8.7, stationNear-DDpShDw6.js 0.5, SkyGlyph-BNDIEMkx.js 6.0, SkyPage-uoRJ2vNP.js 12.3, SunMoonNightPage-Du3eJfd2.js 0.4, BestSkyPage-DUS58a5R.js 7.5, DronePage-DQd9gMRk.js 14.5, tokens-BMYlvGCd.js 257.5).
+All JS in dist/assets: 138 files, 4128.1 KB gzip. The ten largest: refuges-Xn8rX4EI.js 1073.8, restrictions-Bie0PqXj.js 737.2, airspace-CtPiQ-4_.js 585.0, tokens-BMYlvGCd.js 257.5, index-UPAK2e9z.js 200.0, uasfm-Bj4GuO2n.js 174.9, three-DbA_Yj0K.js 148.7, PlanMode-Cokq7PuM.js 148.4, maplibre-gl-worker-QvP2zWIP.js 131.8, usgsWaterTemp-CVNcLVvA.js 67.9.
+
+Cold run 1, requests by host: 127.0.0.1:5180 141, mesonet.agron.iastate.edu 39, api.weather.gov 6, api.tidesandcurrents.noaa.gov 5, nowcoast.noaa.gov 4, api.open-meteo.com 4, tiles.openfreemap.org 3, www.spc.noaa.gov 2, marine-api.open-meteo.com 2, nominatim.openstreetmap.org 1, ensemble-api.open-meteo.com 1, overpass.kumi.systems 1.
+Warm run 1, requests by host: 127.0.0.1:5180 145, mesonet.agron.iastate.edu 39, api.weather.gov 6, nowcoast.noaa.gov 4, api.tidesandcurrents.noaa.gov 4, tiles.openfreemap.org 3, www.spc.noaa.gov 2, overpass.kumi.systems 1.
+
+<details><summary>Cold run 1, every request (ms after the first)</summary>
+
+- 0 ms · Document · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/index-UPAK2e9z.js · 200 · 200.7 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/rolldown-runtime-hePW80VL.js · 200 · 0.7 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/timezone-Ce0U9zks.js · 200 · 29.3 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/build-CPKyRkjB.js · 200 · 1.6 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/errorLog-Cwy_Gtrj.js · 200 · 1.6 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/react-CwJFpaho.js · 200 · 3.1 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/geo-CZZDoU6Q.js · 200 · 5.8 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/preload-helper-Czpn1I53.js · 200 · 1.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/jsx-runtime-NZYk81nU.js · 200 · 0.6 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/coastFacing-CJxvmkF7.js · 200 · 1.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/surfSpots-k0hOi9vC.js · 200 · 1.3 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/tileRange-FcvQ5LQ2.js · 200 · 0.8 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/coast-QYemGUfr.js · 200 · 2.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/reachScale-DwYrUPZk.js · 200 · 0.9 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/tide-BvOPjxBL.js · 200 · 1.3 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/moonTimes-DEq02VWI.js · 200 · 0.8 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/field-_B8DdBDK.js · 200 · 0.7 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/cloudLayerName-8nVS_peh.js · 200 · 2.6 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/surfTransform-DT3UzgHl.js · 200 · 1.6 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/homeDay-C5H2dI2C.js · 200 · 15.3 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/celestial-BTTAl2VH.js · 200 · 0.9 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/duration-DPyKCxoJ.js · 200 · 0.4 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/sunPath-Bu3hMBE3.js · 200 · 2.8 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/skyWord-CRNkc_ri.js · 200 · 1.9 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/fogRisk-DFi6WhLc.js · 200 · 3.4 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/usOnly-BLivLuAA.js · 200 · 1.3 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/connectivity-C11LGydm.js · 200 · 1.0 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/weatherStore-C1xOQpBc.js · 200 · 2.7 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/forecast-Dszwln6q.js · 200 · 5.2 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/netState-UyxLGOcX.js · 200 · 0.4 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/buoy-BpQxqXxL.js · 200 · 14.4 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/tideSheetData-BsvfZ7bo.js · 200 · 4.4 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/skyPage-ZX7AN8RE.js · 200 · 1.8 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/siteMark-CnAXRUnq.js · 200 · 1.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/sightline-CVVNvM21.js · 200 · 1.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/units-BBIFdB35.js · 200 · 0.9 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/moonPass-DOFWeROw.js · 200 · 1.1 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/milkyWay-CKeWFBH6.js · 200 · 1.6 KB
+- 598 ms · Stylesheet · 127.0.0.1:5180/assets/index-99mAGY3t.css · 200 · 59.8 KB
+- 5475 ms · Script · 127.0.0.1:5180/assets/Menu-6UUjZW8k.js · 200 · 1.9 KB
+- 5477 ms · Stylesheet · 127.0.0.1:5180/assets/Menu-C3zQFqL9.css · 200 · 1.3 KB
+- 5487 ms · Font · 127.0.0.1:5180/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 · 200 · 34.4 KB
+- 5524 ms · Fetch · api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json · 200 · 0.5 KB
+- 5525 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
+- 5528 ms · Script · 127.0.0.1:5180/assets/coastCams-C_1CEE7q.js · 200 · 11.0 KB
+- 5531 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
+- 5533 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5533 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5533 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5534 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 5534 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 5537 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
+- 5537 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
+- 5538 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
+- 5538 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
+- 5539 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
+- 5539 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
+- 5539 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
+- 5540 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
+- 5540 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
+- 5541 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 5542 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 5542 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 5543 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
+- 5543 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
+- 5545 ms · Script · 127.0.0.1:5180/assets/place-C1EnEoCI.js · 200 · 1.4 KB
+- 5545 ms · Script · 127.0.0.1:5180/assets/overpassClient-Bs7UneQ_.js · 200 · 1.3 KB
+- 5545 ms · Script · 127.0.0.1:5180/assets/offlineCache-DL1TBpt5.js · 200 · 11.6 KB
+- 5546 ms · Script · 127.0.0.1:5180/assets/buildings-DKXE7uO1.js · 200 · 2.3 KB
+- 5546 ms · Script · 127.0.0.1:5180/assets/trees-Cc37h7CT.js · 200 · 0.6 KB
+- 5549 ms · Fetch · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 5582 ms · Script · 127.0.0.1:5180/assets/asosStations-CG8MMVv5.js · 200 · 37.2 KB
+- 5583 ms · Script · 127.0.0.1:5180/assets/coopsMet-CYWYUqPd.js · 200 · 8.2 KB
+- 5588 ms · Other · 127.0.0.1:5180/favicon.svg · 200 · 0.7 KB
+- 5589 ms · Fetch · nominatim.openstreetmap.org/reverse · 200 · 0.4 KB
+- 5610 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 3.4 KB
+- 5610 ms · Fetch · marine-api.open-meteo.com/v1/marine · 200 · 0.9 KB
+- 5610 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 2.5 KB
+- 5611 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 0.7 KB
+- 5611 ms · Fetch · ensemble-api.open-meteo.com/v1/ensemble · 200 · 0.5 KB
+- 5612 ms · Fetch · api.open-meteo.com/v1/forecast · 200 · 0.9 KB
+- 6108 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
+- 6108 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
+- 6136 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
+- 6137 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
+- 6138 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
+- 6140 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
+- 6141 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
+- 6141 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
+- 6142 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
+- 6143 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
+- 6143 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
+- 6143 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
+- 6143 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
+- 6144 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
+- 6144 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
+- 6144 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
+- 6144 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
+- 6448 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
+- 6451 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 6451 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 6452 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 7643 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
+- 7644 ms · Fetch · 127.0.0.1:5180/api/metar · 404 · 0.2 KB
+- 7644 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
+- 7644 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
+- 7644 ms · Fetch · 127.0.0.1:5180/api/metar · 200 · 0.3 KB
+- 7719 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
+- 7862 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
+- 7864 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
+- 7865 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
+- 8042 ms · Fetch · marine-api.open-meteo.com/v1/marine · 200 · 1.0 KB
+- 8352 ms · Script · 127.0.0.1:5180/assets/airspaceAtPoint-xaBOiVhM.js · 200 · 0.6 KB
+- 8352 ms · Script · 127.0.0.1:5180/assets/restrictions-BemBCuhZ.js · 200 · 1.7 KB
+- 8352 ms · Script · 127.0.0.1:5180/assets/uasfm-Bj4GuO2n.js · 200 · 176.1 KB
+- 8354 ms · Script · 127.0.0.1:5180/assets/Landing-BftwBNsc.js · 200 · 4.4 KB
+- 8354 ms · Script · 127.0.0.1:5180/assets/mapConstants-DFTuAWuE.js · 200 · 0.4 KB
+- 8354 ms · Stylesheet · 127.0.0.1:5180/assets/Landing-BXAMsoBs.css · 200 · 1.3 KB
+- 9083 ms · Script · 127.0.0.1:5180/assets/NearYou-ai5DegZr.js · 200 · 0.7 KB
+- 9438 ms · Script · 127.0.0.1:5180/assets/coopsWaterTemp-DigecnU1.js · 200 · 5.4 KB
+- 9681 ms · Script · 127.0.0.1:5180/assets/ActivityPicker-DHGC-IPn.js · 200 · 1.3 KB
+- 9681 ms · Script · 127.0.0.1:5180/assets/ActivityIcon-BnlZQ6Z1.js · 200 · 0.8 KB
+- 10064 ms · Script · 127.0.0.1:5180/assets/useScan-B-pvZWal.js · 200 · 10.5 KB
+- 10065 ms · Script · 127.0.0.1:5180/assets/grid-BE8C4lWs.js · 200 · 0.7 KB
+- 10065 ms · Script · 127.0.0.1:5180/assets/store-CMrDJRtu.js · 200 · 1.0 KB
+- 10065 ms · Script · 127.0.0.1:5180/assets/raster-JPYENurn.js · 200 · 0.5 KB
+- 10268 ms · Script · 127.0.0.1:5180/assets/Home-B77BRsh4.js · 200 · 13.3 KB
+- 10268 ms · Script · 127.0.0.1:5180/assets/useBestSky-axG1yyB4.js · 200 · 4.9 KB
+- 10269 ms · Script · 127.0.0.1:5180/assets/bestSkyOsm-DZElgnHP.js · 200 · 2.1 KB
+- 10269 ms · Script · 127.0.0.1:5180/assets/NetDebug-Dy3-1o5E.js · 200 · 1.0 KB
+- 10269 ms · Script · 127.0.0.1:5180/assets/skyCams-uw-Os0VT.js · 200 · 1.1 KB
+- 10270 ms · Script · 127.0.0.1:5180/assets/droneWindow-D-S1_OBt.js · 200 · 1.0 KB
+- 10270 ms · Script · 127.0.0.1:5180/assets/WaterLine-ZA0ol-ft.js · 200 · 0.9 KB
+- 10270 ms · Script · 127.0.0.1:5180/assets/ics-BCtH7meu.js · 200 · 1.3 KB
+- 10270 ms · Stylesheet · 127.0.0.1:5180/assets/WaterLine-D7nG0LiI.css · 200 · 0.4 KB
+- 10270 ms · Script · 127.0.0.1:5180/assets/MoonGlyph-BtDzMWYs.js · 200 · 0.6 KB
+- 10271 ms · Script · 127.0.0.1:5180/assets/moonGlyph-D-NwcY_q.js · 200 · 0.8 KB
+- 10271 ms · Stylesheet · 127.0.0.1:5180/assets/Home-Dgl0cQ6p.css · 200 · 2.8 KB
+- 10823 ms · Script · 127.0.0.1:5180/assets/airspace-CtPiQ-4_.js · 200 · 587.4 KB
+- 10823 ms · Script · 127.0.0.1:5180/assets/restrictions-Bie0PqXj.js · 200 · 739.4 KB
+- 10823 ms · Script · 127.0.0.1:5180/assets/refuges-Xn8rX4EI.js · 200 · 1075.4 KB
+- 10840 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
+- 11985 ms · Script · 127.0.0.1:5180/assets/FishPage-DRsgOA-g.js · 200 · 2.9 KB
+- 11986 ms · Script · 127.0.0.1:5180/assets/TapInPage-BIDN0hew.js · 200 · 1.8 KB
+- 11986 ms · Script · 127.0.0.1:5180/assets/PageShell-CGiSkpO4.js · 200 · 1.4 KB
+- 11986 ms · Stylesheet · 127.0.0.1:5180/assets/TapInPage-BfwI2Un7.css · 200 · 1.4 KB
+- 11987 ms · Script · 127.0.0.1:5180/assets/tapin-surf-SbthJ3nb.js · 200 · 4.3 KB
+- 11987 ms · Stylesheet · 127.0.0.1:5180/assets/tapin-surf-CrlI79rA.css · 200 · 1.1 KB
+- 11987 ms · Script · 127.0.0.1:5180/assets/weatherTiles-C7E6boeo.js · 200 · 2.2 KB
+- 13798 ms · Script · 127.0.0.1:5180/assets/FieldReportCard-mYqqNgNR.js · 200 · 4.5 KB
+- 13799 ms · Script · 127.0.0.1:5180/assets/safetyWords-CS5-WOY0.js · 200 · 0.5 KB
+- 13799 ms · Script · 127.0.0.1:5180/assets/Page-CBnE61na.js · 200 · 1.0 KB
+- 13799 ms · Script · 127.0.0.1:5180/assets/ui-DItCKbiJ.js · 200 · 0.7 KB
+- 13799 ms · Stylesheet · 127.0.0.1:5180/assets/FieldReportCard-Gj9-XbH0.css · 200 · 0.9 KB
+- 15004 ms · Script · 127.0.0.1:5180/assets/SpotPicker-BOBZQXmp.js · 200 · 11.4 KB
+- 15004 ms · Script · 127.0.0.1:5180/assets/spotLiveLine-3Z2AdXyO.js · 200 · 0.5 KB
+- 15004 ms · Stylesheet · 127.0.0.1:5180/assets/SpotPicker-23tGzWPs.css · 200 · 0.9 KB
+- 15839 ms · Script · 127.0.0.1:5180/assets/PlanMode-Cokq7PuM.js · 200 · 149.2 KB
+- 15841 ms · Script · 127.0.0.1:5180/assets/tileView-CEgQhmqg.js · 200 · 0.8 KB
+- 15841 ms · Script · 127.0.0.1:5180/assets/airspaceOverlay-DXrrUB-l.js · 200 · 10.0 KB
+- 15841 ms · Script · 127.0.0.1:5180/assets/quality3d-DK6vHqH1.js · 200 · 1.3 KB
+- 15841 ms · Script · 127.0.0.1:5180/assets/lightCopy-C7edUDtx.js · 200 · 1.1 KB
+- 15841 ms · Script · 127.0.0.1:5180/assets/TopBar-DHDNfgPp.js · 200 · 1.0 KB
+- 15842 ms · Script · 127.0.0.1:5180/assets/sightlineCopy-C08IDd8L.js · 200 · 3.4 KB
+- 15842 ms · Stylesheet · 127.0.0.1:5180/assets/sightlineCopy-DSd_lELE.css · 200 · 3.0 KB
+- 15842 ms · Script · 127.0.0.1:5180/assets/radarLayer-CljYWzWu.js · 200 · 1.6 KB
+- 15843 ms · Script · 127.0.0.1:5180/assets/worldRain-B1IbAyQU.js · 200 · 3.3 KB
+- 15843 ms · Script · 127.0.0.1:5180/assets/sunInverse-BY49ai_Y.js · 200 · 1.7 KB
+- 15843 ms · Script · 127.0.0.1:5180/assets/savedWords-DJGVrYtI.js · 200 · 6.6 KB
+- 15843 ms · Script · 127.0.0.1:5180/assets/shootIcs-BLxUX_gb.js · 200 · 1.2 KB
+- 15844 ms · Script · 127.0.0.1:5180/assets/fireLog-BuP52G5V.js · 200 · 1.8 KB
+- 15844 ms · Script · 127.0.0.1:5180/assets/SkyPreview-OYmZ-YOj.js · 200 · 6.1 KB
+- 15844 ms · Stylesheet · 127.0.0.1:5180/assets/SkyPreview-c690UuLD.css · 200 · 2.8 KB
+- 15844 ms · Script · 127.0.0.1:5180/assets/sky3d-Dw8RMa7H.js · 200 · 0.7 KB
+- 15845 ms · Stylesheet · 127.0.0.1:5180/assets/PlanMode-Brq2sx3r.css · 200 · 3.2 KB
+- 21144 ms · Script · 127.0.0.1:5180/assets/FieldMode-8nXuzqZD.js · 200 · 3.1 KB
+- 21803 ms · Script · 127.0.0.1:5180/assets/NowScreen-DHQ7X8oX.js · 200 · 4.0 KB
+- 21804 ms · Script · 127.0.0.1:5180/assets/overpass-wgcv5pAA.js · 200 · 2.0 KB
+- 22549 ms · Script · 127.0.0.1:5180/assets/SetupMode-DEqkp_2x.js · 200 · 15.1 KB
+- 23376 ms · Script · 127.0.0.1:5180/assets/PrivacyPage-CMREAY4w.js · 200 · 2.3 KB
+- 23986 ms · Script · 127.0.0.1:5180/assets/CreditsPage-vgzqJ6V3.js · 200 · 4.3 KB
+- 24623 ms · Script · 127.0.0.1:5180/assets/Viewfinder-BmqmGZut.js · 200 · 7.0 KB
+- 24624 ms · Stylesheet · 127.0.0.1:5180/assets/Viewfinder-BskEmoGI.css · 200 · 1.0 KB
+- 25275 ms · Script · 127.0.0.1:5180/assets/DaySheetPage-BX8DEyXf.js · 200 · 6.3 KB
+- 25276 ms · Stylesheet · 127.0.0.1:5180/assets/DaySheetPage-D4MH9dEZ.css · 200 · 1.4 KB
+- 25924 ms · Script · 127.0.0.1:5180/assets/WeatherPage-B-Ch_CIk.js · 200 · 9.0 KB
+- 25925 ms · Script · 127.0.0.1:5180/assets/stationNear-DDpShDw6.js · 200 · 0.8 KB
+- 25925 ms · Script · 127.0.0.1:5180/assets/SkyGlyph-BNDIEMkx.js · 200 · 6.3 KB
+- 26648 ms · Script · 127.0.0.1:5180/assets/SkyPage-uoRJ2vNP.js · 200 · 12.6 KB
+- 27286 ms · Script · 127.0.0.1:5180/assets/SunMoonNightPage-Du3eJfd2.js · 200 · 0.7 KB
+- 27287 ms · Stylesheet · 127.0.0.1:5180/assets/SunMoonNightPage-BMRbo02Z.css · 200 · 1.6 KB
+- 27881 ms · Script · 127.0.0.1:5180/assets/BestSkyPage-DUS58a5R.js · 200 · 7.8 KB
+- 27882 ms · Stylesheet · 127.0.0.1:5180/assets/BestSkyPage-Co-GgZlW.css · 200 · 1.9 KB
+- 28508 ms · Script · 127.0.0.1:5180/assets/DronePage-DQd9gMRk.js · 200 · 14.8 KB
+- 28509 ms · Script · 127.0.0.1:5180/assets/tokens-BMYlvGCd.js · unfinished
+- 28509 ms · Stylesheet · 127.0.0.1:5180/assets/DronePage-BU9pTNuy.css · 200 · 3.2 KB
+
+</details>
+
+<details><summary>Warm run 1, every request (ms after the first)</summary>
+
+- 0 ms · Document · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 592 ms · Script · 127.0.0.1:5180/assets/index-UPAK2e9z.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/rolldown-runtime-hePW80VL.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/timezone-Ce0U9zks.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/build-CPKyRkjB.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/errorLog-Cwy_Gtrj.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/react-CwJFpaho.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/geo-CZZDoU6Q.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/preload-helper-Czpn1I53.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/jsx-runtime-NZYk81nU.js · 200 · 0.0 KB
+- 593 ms · Script · 127.0.0.1:5180/assets/coastFacing-CJxvmkF7.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/surfSpots-k0hOi9vC.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/tileRange-FcvQ5LQ2.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/coast-QYemGUfr.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/reachScale-DwYrUPZk.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/tide-BvOPjxBL.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/moonTimes-DEq02VWI.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/field-_B8DdBDK.js · 200 · 0.0 KB
+- 594 ms · Script · 127.0.0.1:5180/assets/cloudLayerName-8nVS_peh.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/surfTransform-DT3UzgHl.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/homeDay-C5H2dI2C.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/celestial-BTTAl2VH.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/duration-DPyKCxoJ.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/sunPath-Bu3hMBE3.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/skyWord-CRNkc_ri.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/fogRisk-DFi6WhLc.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/usOnly-BLivLuAA.js · 200 · 0.0 KB
+- 595 ms · Script · 127.0.0.1:5180/assets/connectivity-C11LGydm.js · 200 · 0.0 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/weatherStore-C1xOQpBc.js · 200 · 0.0 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/forecast-Dszwln6q.js · 200 · 0.0 KB
+- 596 ms · Script · 127.0.0.1:5180/assets/netState-UyxLGOcX.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/buoy-BpQxqXxL.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/tideSheetData-BsvfZ7bo.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/skyPage-ZX7AN8RE.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/siteMark-CnAXRUnq.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/sightline-CVVNvM21.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/units-BBIFdB35.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/moonPass-DOFWeROw.js · 200 · 0.0 KB
+- 597 ms · Script · 127.0.0.1:5180/assets/milkyWay-CKeWFBH6.js · 200 · 0.0 KB
+- 597 ms · Stylesheet · 127.0.0.1:5180/assets/index-99mAGY3t.css · 200 · 0.0 KB
+- 609 ms · Font · 127.0.0.1:5180/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 · 200 · 0.0 KB
+- 689 ms · Script · 127.0.0.1:5180/assets/Menu-6UUjZW8k.js · 200 · 0.0 KB
+- 690 ms · Stylesheet · 127.0.0.1:5180/assets/Menu-C3zQFqL9.css · 200 · 0.0 KB
+- 722 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
+- 723 ms · Script · 127.0.0.1:5180/assets/coastCams-C_1CEE7q.js · 200 · 0.0 KB
+- 723 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
+- 725 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 725 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 725 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 726 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
+- 726 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 728 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
+- 729 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
+- 729 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
+- 730 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
+- 730 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
+- 730 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
+- 731 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
+- 731 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
+- 731 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
+- 732 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
+- 732 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 733 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
+- 733 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
+- 733 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
+- 735 ms · Script · 127.0.0.1:5180/assets/place-C1EnEoCI.js · 200 · 0.0 KB
+- 735 ms · Script · 127.0.0.1:5180/assets/overpassClient-Bs7UneQ_.js · 200 · 0.0 KB
+- 736 ms · Script · 127.0.0.1:5180/assets/offlineCache-DL1TBpt5.js · 200 · 0.0 KB
+- 736 ms · Script · 127.0.0.1:5180/assets/buildings-DKXE7uO1.js · 200 · 0.0 KB
+- 736 ms · Script · 127.0.0.1:5180/assets/trees-Cc37h7CT.js · 200 · 0.0 KB
+- 738 ms · Fetch · 127.0.0.1:5180/ · 200 · 2.7 KB
+- 768 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
+- 768 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
+- 773 ms · Script · 127.0.0.1:5180/assets/asosStations-CG8MMVv5.js · 200 · 0.0 KB
+- 773 ms · Script · 127.0.0.1:5180/assets/coopsMet-CYWYUqPd.js · 200 · 0.0 KB
+- 777 ms · Other · 127.0.0.1:5180/favicon.svg · 200 · 0.7 KB
+- 784 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
+- 784 ms · Fetch · 127.0.0.1:5180/api/metar · 404 · 0.2 KB
+- 784 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
+- 784 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
+- 785 ms · Fetch · 127.0.0.1:5180/api/metar · 200 · 0.3 KB
+- 2458 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
+- 2517 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 2518 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 2518 ms · Fetch · 127.0.0.1:5180/api/buoy · 200 · 0.5 KB
+- 2625 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
+- 2626 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
+- 2626 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
+- 2626 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
+- 2626 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
+- 2626 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
+- 2626 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
+- 2627 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
+- 2627 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
+- 2629 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
+- 2629 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
+- 2629 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
+- 2630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
+- 2630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
+- 2630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
+- 2630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
+- 2630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
+- 2630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
+- 2632 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
+- 2632 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
+- 2632 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
+- 2632 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
+- 2633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
+- 2633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
+- 2633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
+- 2633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
+- 2634 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
+- 2706 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
+- 2760 ms · Script · 127.0.0.1:5180/assets/airspaceAtPoint-xaBOiVhM.js · 200 · 0.0 KB
+- 2761 ms · Script · 127.0.0.1:5180/assets/restrictions-BemBCuhZ.js · 200 · 0.0 KB
+- 2761 ms · Script · 127.0.0.1:5180/assets/uasfm-Bj4GuO2n.js · 200 · 0.0 KB
+- 2763 ms · Script · 127.0.0.1:5180/assets/Landing-BftwBNsc.js · 200 · 0.0 KB
+- 2763 ms · Script · 127.0.0.1:5180/assets/mapConstants-DFTuAWuE.js · 200 · 0.0 KB
+- 2763 ms · Stylesheet · 127.0.0.1:5180/assets/Landing-BXAMsoBs.css · 200 · 0.0 KB
+- 2770 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
+- 2865 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
+- 2866 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
+- 2868 ms · Script · 127.0.0.1:5180/assets/airspace-CtPiQ-4_.js · 200 · 0.0 KB
+- 2868 ms · Script · 127.0.0.1:5180/assets/restrictions-Bie0PqXj.js · 200 · 0.0 KB
+- 2868 ms · Script · 127.0.0.1:5180/assets/refuges-Xn8rX4EI.js · 200 · 0.0 KB
+- 2869 ms · Script · 127.0.0.1:5180/assets/NearYou-ai5DegZr.js · 200 · 0.0 KB
+- 3226 ms · Script · 127.0.0.1:5180/assets/ActivityPicker-DHGC-IPn.js · 200 · 0.0 KB
+- 3227 ms · Script · 127.0.0.1:5180/assets/ActivityIcon-BnlZQ6Z1.js · 200 · 0.0 KB
+- 3443 ms · Script · 127.0.0.1:5180/assets/Home-B77BRsh4.js · 200 · 0.0 KB
+- 3444 ms · Script · 127.0.0.1:5180/assets/useBestSky-axG1yyB4.js · 200 · 0.0 KB
+- 3444 ms · Script · 127.0.0.1:5180/assets/bestSkyOsm-DZElgnHP.js · 200 · 0.0 KB
+- 3445 ms · Script · 127.0.0.1:5180/assets/NetDebug-Dy3-1o5E.js · 200 · 0.0 KB
+- 3445 ms · Script · 127.0.0.1:5180/assets/skyCams-uw-Os0VT.js · 200 · 0.0 KB
+- 3446 ms · Script · 127.0.0.1:5180/assets/droneWindow-D-S1_OBt.js · 200 · 0.0 KB
+- 3446 ms · Script · 127.0.0.1:5180/assets/WaterLine-ZA0ol-ft.js · 200 · 0.0 KB
+- 3446 ms · Script · 127.0.0.1:5180/assets/ics-BCtH7meu.js · 200 · 0.0 KB
+- 3446 ms · Stylesheet · 127.0.0.1:5180/assets/WaterLine-D7nG0LiI.css · 200 · 0.0 KB
+- 3447 ms · Script · 127.0.0.1:5180/assets/MoonGlyph-BtDzMWYs.js · 200 · 0.0 KB
+- 3447 ms · Script · 127.0.0.1:5180/assets/moonGlyph-D-NwcY_q.js · 200 · 0.0 KB
+- 3447 ms · Stylesheet · 127.0.0.1:5180/assets/Home-Dgl0cQ6p.css · 200 · 0.0 KB
+- 3451 ms · Script · 127.0.0.1:5180/assets/FishPage-DRsgOA-g.js · 200 · 0.0 KB
+- 3452 ms · Script · 127.0.0.1:5180/assets/TapInPage-BIDN0hew.js · 200 · 0.0 KB
+- 3452 ms · Script · 127.0.0.1:5180/assets/PageShell-CGiSkpO4.js · 200 · 0.0 KB
+- 3453 ms · Stylesheet · 127.0.0.1:5180/assets/TapInPage-BfwI2Un7.css · 200 · 0.0 KB
+- 3453 ms · Script · 127.0.0.1:5180/assets/tapin-surf-SbthJ3nb.js · 200 · 0.0 KB
+- 3453 ms · Stylesheet · 127.0.0.1:5180/assets/tapin-surf-CrlI79rA.css · 200 · 0.0 KB
+- 3453 ms · Script · 127.0.0.1:5180/assets/weatherTiles-C7E6boeo.js · 200 · 0.0 KB
+- 3457 ms · Script · 127.0.0.1:5180/assets/FieldReportCard-mYqqNgNR.js · 200 · 0.0 KB
+- 3457 ms · Script · 127.0.0.1:5180/assets/safetyWords-CS5-WOY0.js · 200 · 0.0 KB
+- 3458 ms · Script · 127.0.0.1:5180/assets/Page-CBnE61na.js · 200 · 0.0 KB
+- 3458 ms · Script · 127.0.0.1:5180/assets/ui-DItCKbiJ.js · 200 · 0.0 KB
+- 3458 ms · Stylesheet · 127.0.0.1:5180/assets/FieldReportCard-Gj9-XbH0.css · 200 · 0.0 KB
+- 3464 ms · Script · 127.0.0.1:5180/assets/SpotPicker-BOBZQXmp.js · 200 · 0.0 KB
+- 3464 ms · Script · 127.0.0.1:5180/assets/spotLiveLine-3Z2AdXyO.js · 200 · 0.0 KB
+- 3465 ms · Stylesheet · 127.0.0.1:5180/assets/SpotPicker-23tGzWPs.css · 200 · 0.0 KB
+- 3474 ms · Script · 127.0.0.1:5180/assets/PlanMode-Cokq7PuM.js · 200 · 0.0 KB
+- 3474 ms · Script · 127.0.0.1:5180/assets/tileView-CEgQhmqg.js · 200 · 0.0 KB
+- 3474 ms · Script · 127.0.0.1:5180/assets/grid-BE8C4lWs.js · 200 · 0.0 KB
+- 3475 ms · Script · 127.0.0.1:5180/assets/raster-JPYENurn.js · 200 · 0.0 KB
+- 3475 ms · Script · 127.0.0.1:5180/assets/useScan-B-pvZWal.js · 200 · 0.0 KB
+- 3475 ms · Script · 127.0.0.1:5180/assets/store-CMrDJRtu.js · 200 · 0.0 KB
+- 3475 ms · Script · 127.0.0.1:5180/assets/airspaceOverlay-DXrrUB-l.js · 200 · 0.0 KB
+- 3475 ms · Script · 127.0.0.1:5180/assets/quality3d-DK6vHqH1.js · 200 · 0.0 KB
+- 3476 ms · Script · 127.0.0.1:5180/assets/lightCopy-C7edUDtx.js · 200 · 0.0 KB
+- 3476 ms · Script · 127.0.0.1:5180/assets/TopBar-DHDNfgPp.js · 200 · 0.0 KB
+- 3477 ms · Script · 127.0.0.1:5180/assets/sightlineCopy-C08IDd8L.js · 200 · 0.0 KB
+- 3477 ms · Stylesheet · 127.0.0.1:5180/assets/sightlineCopy-DSd_lELE.css · 200 · 0.0 KB
+- 3477 ms · Script · 127.0.0.1:5180/assets/radarLayer-CljYWzWu.js · 200 · 0.0 KB
+- 3477 ms · Script · 127.0.0.1:5180/assets/worldRain-B1IbAyQU.js · 200 · 0.0 KB
+- 3478 ms · Script · 127.0.0.1:5180/assets/sunInverse-BY49ai_Y.js · 200 · 0.0 KB
+- 3478 ms · Script · 127.0.0.1:5180/assets/savedWords-DJGVrYtI.js · 200 · 0.0 KB
+- 3478 ms · Script · 127.0.0.1:5180/assets/shootIcs-BLxUX_gb.js · 200 · 0.0 KB
+- 3479 ms · Script · 127.0.0.1:5180/assets/fireLog-BuP52G5V.js · 200 · 0.0 KB
+- 3479 ms · Script · 127.0.0.1:5180/assets/SkyPreview-OYmZ-YOj.js · 200 · 0.0 KB
+- 3479 ms · Stylesheet · 127.0.0.1:5180/assets/SkyPreview-c690UuLD.css · 200 · 0.0 KB
+- 3479 ms · Script · 127.0.0.1:5180/assets/sky3d-Dw8RMa7H.js · 200 · 0.0 KB
+- 3480 ms · Stylesheet · 127.0.0.1:5180/assets/PlanMode-Brq2sx3r.css · 200 · 0.0 KB
+- 3493 ms · Script · 127.0.0.1:5180/assets/FieldMode-8nXuzqZD.js · 200 · 0.0 KB
+- 3501 ms · Script · 127.0.0.1:5180/assets/NowScreen-DHQ7X8oX.js · 200 · 0.0 KB
+- 3502 ms · Script · 127.0.0.1:5180/assets/overpass-wgcv5pAA.js · 200 · 0.0 KB
+- 3503 ms · Script · 127.0.0.1:5180/assets/SetupMode-DEqkp_2x.js · 200 · 0.0 KB
+- 3505 ms · Script · 127.0.0.1:5180/assets/PrivacyPage-CMREAY4w.js · 200 · 0.0 KB
+- 3506 ms · Script · 127.0.0.1:5180/assets/CreditsPage-vgzqJ6V3.js · 200 · 0.0 KB
+- 3509 ms · Script · 127.0.0.1:5180/assets/Viewfinder-BmqmGZut.js · 200 · 0.0 KB
+- 3509 ms · Stylesheet · 127.0.0.1:5180/assets/Viewfinder-BskEmoGI.css · 200 · 0.0 KB
+- 3511 ms · Script · 127.0.0.1:5180/assets/DaySheetPage-BX8DEyXf.js · 200 · 0.0 KB
+- 3512 ms · Stylesheet · 127.0.0.1:5180/assets/DaySheetPage-D4MH9dEZ.css · 200 · 0.0 KB
+- 3513 ms · Script · 127.0.0.1:5180/assets/WeatherPage-B-Ch_CIk.js · 200 · 0.0 KB
+- 3513 ms · Script · 127.0.0.1:5180/assets/stationNear-DDpShDw6.js · 200 · 0.0 KB
+- 3514 ms · Script · 127.0.0.1:5180/assets/SkyGlyph-BNDIEMkx.js · 200 · 0.0 KB
+- 3515 ms · Script · 127.0.0.1:5180/assets/SkyPage-uoRJ2vNP.js · 200 · 0.0 KB
+- 3518 ms · Script · 127.0.0.1:5180/assets/SunMoonNightPage-Du3eJfd2.js · 200 · 0.0 KB
+- 3518 ms · Stylesheet · 127.0.0.1:5180/assets/SunMoonNightPage-BMRbo02Z.css · 200 · 0.0 KB
+- 3520 ms · Script · 127.0.0.1:5180/assets/BestSkyPage-DUS58a5R.js · 200 · 0.0 KB
+- 3520 ms · Stylesheet · 127.0.0.1:5180/assets/BestSkyPage-Co-GgZlW.css · 200 · 0.0 KB
+- 3521 ms · Script · 127.0.0.1:5180/assets/DronePage-DQd9gMRk.js · 200 · 0.0 KB
+- 3522 ms · Script · 127.0.0.1:5180/assets/tokens-BMYlvGCd.js · 200 · 258.6 KB
+- 3522 ms · Stylesheet · 127.0.0.1:5180/assets/DronePage-BU9pTNuy.css · 200 · 0.0 KB
+- 3963 ms · Script · 127.0.0.1:5180/assets/coopsWaterTemp-DigecnU1.js · 200 · 0.0 KB
+- 4793 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
+- 6046 ms · Script · 127.0.0.1:5180/assets/WeatherHome-CSIZLeoo.js · 200 · 2.2 KB
+- 6632 ms · Script · 127.0.0.1:5180/assets/MapView-DjW2oGr_.js · 200 · 27.9 KB
+- 6633 ms · Script · 127.0.0.1:5180/assets/floatingChrome-Q7T1OXa9.js · 200 · 0.6 KB
+- 6633 ms · Stylesheet · 127.0.0.1:5180/assets/MapView-i69rrGB6.css · 200 · 0.6 KB
+
+</details>
+
+## Before / after (medians from the two sections above)
+
+| what | before (fef894e) | after (this tree) |
+|---|---|---|
+| cold · first paint (ms) | 2496 | 2496 |
+| cold · first number on home (ms) | 6450 | 6424 |
+| cold · all tiles drawn (ms) | 8538 | 8326 |
+| cold · requests until quiet | 209 | 209 |
+| warm · first number on home (ms) | 701 | 692 |
+| JS gzip in dist/assets, all files (KB) | 4127.5 | 4128.1 |
+
+These sections were written by the version of scripts/measure-home-speed.mjs before it gained the "boot JS" and "requests before all tiles drawn" lines (and the 0-byte cache count, which read 0 here because an in-memory profile reports no fromDiskCache); the browser lock was not free again in this run to re-measure with them.
+
+Removed by the orchestrator before commit (6 Dec): the two rows "warm · of them from the HTTP cache" read 0 because the script counted them before its cache counter was finished; they were not re-measured, so they are deleted, not corrected.

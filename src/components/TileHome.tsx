@@ -19,7 +19,8 @@ import { compassPoint } from '../core/field.ts'
 import { wetsuitWords } from '../core/waterTemp.ts'
 import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
-import { useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
+import { HOME_PARTS, useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
+import { markHomeNumber, markHomeTiles } from '../lib/homeSpeed.ts'
 import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
 import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
 import { RefreshLine } from './RefreshLine.tsx'
@@ -301,7 +302,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const dTag = drone === null || high === null ? null : droneTag(high, drone.maxWindMps)
   const dSpeed = high === null ? null : `${Math.round(windIn(high, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`
   /* Batch SIMPLE-5, Section 3: a blocker in the FAA data at the spot leads the tile ("Needs FAA approval · 0 ft zone"); the read is the Drone page's own. */
-  const air = useAirspaceRead(venue)
+  const air = useAirspaceRead(venue, { afterHome: true })
   const blocker = airspaceBlocker(air === 'outside-us' ? null : air)
   const dronePart: DronePart = {
     /* "Needs FAA approval" wrapped to two lines at 390 px (ux-rules 4): the tile says "FAA approval" and "needed · 0 ft zone". */
@@ -395,6 +396,13 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     },
     now,
   )
+  /* Batch SIMPLE-6, H7: Settings › Debug › Speed's two moments, once per page load (src/lib/homeSpeed.ts). */
+  const anyShown = HOME_PARTS.some((k) => shown[k] !== null)
+  const allShown = HOME_PARTS.every((k) => shown[k] !== null)
+  useEffect(() => {
+    if (anyShown) markHomeNumber()
+    if (allShown) markHomeTiles()
+  }, [anyShown, allShown])
   /* Pull to refresh (Section 1.1): a pull down on the home asks every store again. */
   const pull = usePull(requestRefresh)
 

@@ -18,6 +18,7 @@ import { seenHosts } from '../lib/privacy.ts'
 import { SURF_OPTIONS, useSurfSetting } from '../lib/surfSetting.ts'
 import { useTouchDebug } from '../lib/touchDebug.ts'
 import { debugMemoryLine } from '../lib/quality3d.ts'
+import { readSpeedFacts, speedLine } from '../lib/homeSpeed.ts'
 import { clearErrors, ERROR_LOG_MAX, onErrors, readErrors, type LoggedError } from '../lib/errorLog.ts'
 import { clearFailedFetches, failedFetchLine, FETCH_LOG_MAX, onFailedFetches, readFailedFetches } from '../lib/fetchLog.ts'
 import { errorReport } from '../core/errorReport.ts'
@@ -525,6 +526,8 @@ function DebugPage(props: Props & { onBack: () => void }) {
         <Row label="Touch log" sub="A box over the map; nothing is sent." end={<Toggle on={debugTouch} label="Touch log" onChange={setDebugTouch} />} />
         {/* Batch FIX, Section 0.3: what the 3D view put on the GPU at its last count, by the app's own count (src/core/gpuBudget.ts). */}
         <Row label={debugMemoryLine()} sub="Our own count of the 3D view's pictures and shapes; the phone's own use is more." />
+        {/* Batch SIMPLE-6, H7: how fast this open was (src/lib/homeSpeed.ts), from the page's start. */}
+        <Row label={`Speed · ${speedLine(readSpeedFacts())}`} sub="This open, from the page's start: first paint, the home's first number, every tile drawn, requests and size. Nothing is sent." />
         <Row label="Show the home page" onClick={props.onShowHome} />
         <Row label="How it works" onClick={props.onHow} />
       </div>
