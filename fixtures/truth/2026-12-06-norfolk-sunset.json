@@ -12,7 +12,9 @@
     "photos": "Jwilly's 4257-4260 set and the 4:55 PM streak"
   },
   "appSaid": {
-    "allAfternoon": { "call": "Possible" },
+    "allAfternoon": {
+      "call": "Possible"
+    },
     "at1657": {
       "sunsetTab": {
         "headline": "Color unlikely",
@@ -29,11 +31,24 @@
   "inputs": {
     "recorded": false,
     "note": "Nothing the app read was recorded that evening. The KNTU reports are the station's own, fetched from aviationweather.gov at 5:45 PM the same day; the clouds map's layers are what the 4:23 PM screen showed (docs/batches/batch-simple6.md, truth log). The models' verdict and the satellite read are built from that: the models' mean sky lighting the mid deck and the high cloud with the gap toward the sun open (the why line the page drew from them), and at 4:57 the satellite's line toward the sun deep cloud (the mid deck that closed the gap), which is one way the call reads Skip under a lit mean sky; the other is a verdict of 'unlikely' because too few models agree. Both are tested.",
-    "cloudsMapAt1623": { "low": 5, "mid": 91, "high": 100 },
+    "cloudsMapAt1623": {
+      "low": 5,
+      "mid": 91,
+      "high": 100
+    },
     "kntu": [
-      { "at": "2026-12-06T19:56:00Z", "metar": "KNTU 061956Z 11007KT 10SM FEW025 FEW080 OVC250 19/15 A3003" },
-      { "at": "2026-12-06T20:56:00Z", "metar": "KNTU 062056Z 13009KT 10SM SCT075 BKN200 OVC250 18/15 A3003" },
-      { "at": "2026-12-06T21:56:00Z", "metar": "KNTU 062156Z 14009KT 10SM SCT038 BKN048 BKN200 OVC250 18/15 A3001" }
+      {
+        "at": "2026-12-06T19:56:00Z",
+        "metar": "KNTU 061956Z 11007KT 10SM FEW025 FEW080 OVC250 19/15 A3003"
+      },
+      {
+        "at": "2026-12-06T20:56:00Z",
+        "metar": "KNTU 062056Z 13009KT 10SM SCT075 BKN200 OVC250 18/15 A3003"
+      },
+      {
+        "at": "2026-12-06T21:56:00Z",
+        "metar": "KNTU 062156Z 14009KT 10SM SCT038 BKN048 BKN200 OVC250 18/15 A3001"
+      }
     ],
     "airC": 18,
     "satellite": {
@@ -41,6 +56,190 @@
       "overColdC": -25,
       "farColdC": -38,
       "note": "built: cold (mid and high) cloud over you and deep cloud (colder than -30 C) the whole way to the sun, 100-400 km"
+    },
+    "nearby": {
+      "note": "Batch SIMPLE-6, H9/H10. Fetched 6 Dec 2026 about 10:30 PM EST: aviationweather.gov's own reports and station positions round Norfolk, and Open-Meteo's forecast of that day at the app's own profile URL shape (src/lib/skyObsData.ts profileUrl: 850, 700 and 500 hPa, m/s, best match). Only KCPK (Chesapeake, about 21 km SSW) reported a broken deck under 8,000 ft between 4:15 and 4:45 PM; KNGU, KORF and KNTU, the nearer stations, did not until 4:56-4:59 PM.",
+      "metars": [
+        {
+          "at": "2026-12-06T20:55:00Z",
+          "metar": "KCPK 062055Z AUTO 11005KT 10SM SCT040 SCT046 SCT070 20/15 A3004"
+        },
+        {
+          "at": "2026-12-06T21:15:00Z",
+          "metar": "KCPK 062115Z AUTO 13005KT 10SM BKN040 BKN046 BKN070 20/15 A3004"
+        },
+        {
+          "at": "2026-12-06T21:35:00Z",
+          "metar": "KCPK 062135Z AUTO 10004KT 10SM BKN040 BKN048 19/15 A3003"
+        },
+        {
+          "at": "2026-12-06T21:55:00Z",
+          "metar": "KCPK 062155Z AUTO 11003KT 10SM BKN042 19/15 A3002"
+        },
+        {
+          "at": "2026-12-06T20:59:00Z",
+          "metar": "KNGU 062059Z 11007KT 10SM FEW040 SCT070 BKN210 OVC300 20/15 A3005"
+        },
+        {
+          "at": "2026-12-06T21:59:00Z",
+          "metar": "KNGU 062159Z 12005KT 10SM SCT043 BKN070 OVC250 19/15 A3002"
+        },
+        {
+          "at": "2026-12-06T20:51:00Z",
+          "metar": "KORF 062051Z 13006KT 10SM FEW075 20/16 A3003"
+        },
+        {
+          "at": "2026-12-06T21:51:00Z",
+          "metar": "KORF 062151Z 13007KT 10SM FEW041 SCT049 19/15 A3000"
+        }
+      ],
+      "stations": {
+        "KCPK": [
+          36.6631,
+          -76.32643
+        ],
+        "KNGU": [
+          36.937,
+          -76.281
+        ],
+        "KORF": [
+          36.90371,
+          -76.19266
+        ],
+        "KNTU": [
+          36.8209,
+          -76.0277
+        ]
+      },
+      "windsAloft": [
+        {
+          "at": "2026-12-06T19:00:00Z",
+          "winds": [
+            {
+              "hPa": 850,
+              "heightM": 1524.0,
+              "mps": 7.78,
+              "fromDeg": 171
+            },
+            {
+              "hPa": 700,
+              "heightM": 3111.0,
+              "mps": 11.14,
+              "fromDeg": 228
+            },
+            {
+              "hPa": 500,
+              "heightM": 5787.0,
+              "mps": 16.83,
+              "fromDeg": 250
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T20:00:00Z",
+          "winds": [
+            {
+              "hPa": 850,
+              "heightM": 1523.0,
+              "mps": 10.13,
+              "fromDeg": 192
+            },
+            {
+              "hPa": 700,
+              "heightM": 3109.0,
+              "mps": 11.91,
+              "fromDeg": 228
+            },
+            {
+              "hPa": 500,
+              "heightM": 5779.0,
+              "mps": 18.19,
+              "fromDeg": 242
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T21:00:00Z",
+          "winds": [
+            {
+              "hPa": 850,
+              "heightM": 1523.0,
+              "mps": 9.62,
+              "fromDeg": 193
+            },
+            {
+              "hPa": 700,
+              "heightM": 3117.0,
+              "mps": 13.54,
+              "fromDeg": 252
+            },
+            {
+              "hPa": 500,
+              "heightM": 5785.0,
+              "mps": 18.19,
+              "fromDeg": 242
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T22:00:00Z",
+          "winds": [
+            {
+              "hPa": 850,
+              "heightM": 1515.0,
+              "mps": 10.92,
+              "fromDeg": 189
+            },
+            {
+              "hPa": 700,
+              "heightM": 3113.0,
+              "mps": 15.21,
+              "fromDeg": 265
+            },
+            {
+              "hPa": 500,
+              "heightM": 5782.0,
+              "mps": 20.51,
+              "fromDeg": 238
+            }
+          ]
+        },
+        {
+          "at": "2026-12-06T23:00:00Z",
+          "winds": [
+            {
+              "hPa": 850,
+              "heightM": 1514.0,
+              "mps": 12.31,
+              "fromDeg": 197
+            },
+            {
+              "hPa": 700,
+              "heightM": 3117.0,
+              "mps": 15.08,
+              "fromDeg": 252
+            },
+            {
+              "hPa": 500,
+              "heightM": 5788.0,
+              "mps": 22.4,
+              "fromDeg": 236
+            }
+          ]
+        }
+      ]
+    },
+    "colorClock": {
+      "note": "Batch SIMPLE-6, H10, built (nothing was recorded): the high cloud's lit edge 50 km toward the sun, the app's default aerosol (AOD 0.1, src/core/fireOutlook.ts readModel). The colour clock (src/core/skyColour.ts strip + stripTimes) then puts the high cloud's deepest red at 5:00 PM, which is the batch's 'peak ~4:55-5:05'.",
+      "high": {
+        "heightM": 8000,
+        "reachKm": 50
+      },
+      "mid": {
+        "heightM": 3000,
+        "reachKm": 50
+      },
+      "aod": 0.1
     }
   }
 }

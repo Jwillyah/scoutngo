@@ -12,6 +12,7 @@ import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
+import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
 import { cloudRange, freshSky, skyCondition } from '../core/skyWord.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
@@ -43,7 +44,7 @@ const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ defaul
 import { shareSkyWordNow } from '../lib/skyWordNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
-import { useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
+import { gapClosingAt, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
 import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
 import { airspaceBlocker } from '../core/droneAirRead.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
@@ -130,6 +131,8 @@ interface Seg {
   shared?: { key: string; value?: string }
   /** SIMPLE-6: a piece that goes whole when its line is too narrow (the Wind tile's gusts, src/core/homeDay.ts windTileLine). */
   give?: true
+  /** Batch SIMPLE-6, H10: the Sky tile's trend phrase, marked with its phase (data-sky-trend) for the audits. */
+  trend?: string
 }
 interface TileData {
   value: Seg | null
@@ -153,8 +156,11 @@ interface SkyPart {
   bandTurnAt?: number | null
   /** Batch SIMPLE-6, H12: the call's step, 1-5 (src/core/skyStep.ts skyStep); null with no call. Absent on a snapshot kept by an older build: no word until the live call. */
   step?: SkyStep | null
-  /** H10's slot: one trend phrase ("Peak now · next 10 min"), when H10 computes one. Nothing fills it yet; shown after the line when present. */
-  trend?: string | null
+  /**
+   * Batch SIMPLE-6, H10: the call's peak minute, ms (src/core/skyTrend.ts peakOf); null: none known. The trend phrase
+   * ("peak now · next 10 min") is worked out from it at the minute shown, never kept as words.
+   */
+  peak?: number | null
 }
 interface SurfPart extends TileData {
   bars: { v: number | null; on: boolean; at?: number }[]
@@ -290,7 +296,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const t = new Date(Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR)
     return { at: t, pct: at('cloud_cover', new Date(t.getTime() + HOUR / 2)) }
   }), timeZone)
-  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), trend: null }
+  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), peak: peakOf(call.read, call.verdict)?.getTime() ?? null }
   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
@@ -679,6 +685,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const step = c?.step ?? null
       const word = stepWord(step)
       const ev = c === null ? null : new Date(c.event)
+      /* H10: now or wait, at this minute (src/core/skyTrend.ts); the tile's word already says the step, so the phrase goes without it. */
+      /* Batch SIMPLE-6, H9: "Dramatic sky" on the line only on the computed evidence (src/lib/dramaNow.ts), the same the Sky page's rare-light row says. */
+      const drama = brief.drama ?? null
+      const trend = c === null || ev === null ? null : skyTrend({ kind: c.kind, event: ev, step, peak: c.peak == null ? null : new Date(c.peak), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, c.event), dramatic: drama !== null }, now, short)
       return {
         label: 'Sky',
         tag: step === null ? null : stepDots(step),
@@ -686,7 +696,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         line:
           ev === null || c === null
             ? null
-            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }, ...(c.trend == null ? [] : [{ text: ` · ${c.trend}` }])],
+            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }, ...(drama === null ? [] : [{ text: ' · Dramatic sky', trend: 'dramatic' }]), ...(trend === null ? [] : [{ text: ` · ${trend.rest}`, trend: trend.phase }])],
         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
       }
     }
@@ -853,6 +863,7 @@ function Chev() {
 
 /** Words, with the one-number audit's marks where a word is a value other screens say too (scripts/audit-one-number.mjs). */
 function SegText({ seg }: { seg: Seg }) {
+  if (seg.trend !== undefined) return <span data-sky-trend={seg.trend}>{seg.text}</span>
   return seg.shared === undefined ? <>{seg.text}</> : <span data-shared={seg.shared.key} {...(seg.shared.value === undefined ? {} : { 'data-value': seg.shared.value })}>{seg.text}</span>
 }
 

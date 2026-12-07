@@ -23,6 +23,7 @@ import type { Special } from '../core/specialLight.ts'
 import { dayRangeWords } from '../core/sunMoonNight.ts'
 import { formatClock, formatShortHour, wallClock } from '../core/timezone.ts'
 import { callStrip, skyStep } from '../core/skyStep.ts'
+import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { stepMarks, stepsKey } from '../lib/skyCallSteps.ts'
 import { CallStrip, StepMeter } from './SkyStep.tsx'
 import { SKY_PICTURE_FLAT, SKY_SUN_MOON_NIGHT_PAGE } from '../config/flags.ts'
@@ -31,7 +32,7 @@ import { fetchGlassWeek, fetchSpecialWeek, specialsFrom } from '../lib/specialLi
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { CAM_MAX_KM } from '../core/skyCams.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
-import { satFor, useBriefing } from '../lib/useBriefing.ts'
+import { gapClosingAt, satFor, useBriefing } from '../lib/useBriefing.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { stationWord } from '../core/skyWord.ts'
 import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
@@ -138,6 +139,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     setJump((j) => j + 1)
   }
   const [weekOpen, setWeekOpen] = useState(false)
+  /* Batch SIMPLE-6, H9: the dramatic sky's "why" (its evidence and the cloud's name), shown on a tap of its row. */
+  const [dramaWhy, setDramaWhy] = useState(false)
   const [showRoad, setShowRoad] = useState(false)
   /* Batch SIMPLE-4, Section 5.8: Sunrise / Sunset's "More details" opens one short section on this page; the old Sky color page only with Settings › Show forecast details. */
   const [moreOpen, setMoreOpen] = useState(false)
@@ -257,6 +260,10 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const read = skyNow(nowSt?.sky ?? null, model, sunNow.altitude, compassPoint(sunNow.azimuth))
     const named = nowHeadline(read.worth)
     const colourNow = colourNowWords(one.now, realNow, nowDeckOverhead)
+    /* Batch SIMPLE-6, H10: now or wait, one phrase from the sun and the call's peak (src/core/skyTrend.ts); the home Sky tile says the same. */
+    /* Batch SIMPLE-6, H9: "Dramatic sky now" only on the computed evidence, all of it (src/core/dramaticSky.ts via src/lib/dramaNow.ts). */
+    const drama = brief.drama ?? null
+    const trend = one.now === null ? null : skyTrend({ kind: one.now.kind, event: one.now.event, step: skyStep(one.now.read), peak: peakOf(one.now.read, one.now.verdict), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, one.now.event.getTime()), dramatic: drama !== null }, realNow, clock)
     /* Batch SIMPLE-4, Section 4.3: the afterglow on show is named, never "Nothing special now" (src/core/skyNowWords.ts). The call is the event's only within the hour round it. */
     const nearCall = one.now !== null && Math.abs(one.now.event.getTime() - realNow.getTime()) <= 3_600_000 ? one.now : null
     const glow = afterglowNow({ sunAltDeg: sunNow.altitude, stationDeck: nowSt === null ? null : nowDeckOverhead, model: model === null ? null : { mid: model.mid, high: model.high }, call: nearCall?.call ?? null, afterglowFires: nearCall?.verdict?.afterglow?.sky.fires ?? null, layerFires: nearCall?.verdict == null ? null : nearCall.verdict.sky.layers.some((l) => l.fires) })
@@ -275,7 +282,9 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       motion === null || moving === null
         ? { label: 'Moving', value: '—', detail: 'the forecast did not say' }
         : { label: 'Moving', value: `${moving} ${Math.round(motion.mps * KT_PER_MPS)} kt`, detail: clearsWords(next.clearsAt, next.event, realNow, clock) ?? 'wind aloft' },
-      {
+      drama !== null
+        ? { label: 'Rare light', value: drama.head, detail: dramaWhy ? drama.why : `${drama.line} · why ›`, onClick: () => setDramaWhy((w) => !w) }
+        : {
         label: 'Rare light',
         value: nowRare === null ? 'None now' : `${RARE_NOW[nowRare.kind as keyof typeof RARE_NOW]} now`,
         detail: rows === 'loading' ? 'reading the week…' : rows === null ? "the week's forecast did not arrive" : firstWeek === null ? 'none this week' : `next: ${firstWeek.name} ${dayWord(firstWeek.at)} ${clock(firstWeek.at)}`,
@@ -289,8 +298,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       hero: {
         eyebrow: sky.from === 'satellite' ? 'Looking like · now · satellite' : sky.from === 'forecast' ? 'Looking like · now · forecast' : 'Looking like · now',
         value: word ?? '—',
-        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || nowDeck === null ? '' : ` · deck moving ${moving}`}`,
-        subData: { 'data-now-head': '' },
+        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}${trend === null ? '' : ` · ${trend.rest}`}` : trend !== null ? trend.text : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || nowDeck === null ? '' : ` · deck moving ${moving}`}`,
+        subData: { 'data-now-head': '', ...(trend === null ? {} : { 'data-sky-trend': trend.phase }) },
       },
       /* Batch SIMPLE-5, C2: the conditions first, then the cams in a row; no cam is the hero. */
       rowsFirst: true,

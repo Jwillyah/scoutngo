@@ -42,6 +42,9 @@ import { useTide } from './useTide.ts'
 import { fetchNwsHourly } from './nwsHourly.ts'
 import { fetchSatRead } from './goesNowcast.ts'
 import { inNowcast, type SatRead } from '../core/goesNowcast.ts'
+import { gapClosing } from '../core/skyTrend.ts'
+import type { Drama } from '../core/dramaticSky.ts'
+import { dramaNow } from './dramaNow.ts'
 import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
 import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
 import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
@@ -99,6 +102,8 @@ export interface Briefing {
   settled: { sky: boolean; sea: boolean; facing: boolean; tide: boolean }
   /** Batch SIMPLE-4, Section 1.1: the stores (src/lib/freshness.ts freshKey) each part reads, for the age a tile says. */
   fresh?: { sea: string[]; sky: string[]; tide: string[] }
+  /** Batch SIMPLE-6, H9: "Dramatic sky now", from the stations, the satellite and the winds this briefing read (src/lib/dramaNow.ts); null: not all of it, or not now. */
+  drama?: Drama | null
 }
 
 const dayIso = (start: string, n: number) => {
@@ -198,8 +203,15 @@ function loadSats(): void {
     /* Nothing kept, or no storage: asked again in its window. */
   }
 }
+/*
+ * Batch SIMPLE-6, H10: the frame before the newest, per spot and event, this session only, so the deck closing the
+ * gap toward the sun is said from two frames the app really read (src/core/skyTrend.ts gapClosing), never from one.
+ */
+const prevSats = new Map<string, SatRead>()
 export function putSatRead(lat: number, lon: number, event: number, read: SatRead | null): void {
   loadSats()
+  const had = sats.get(satKey(lat, lon, event))?.read ?? null
+  if (had !== null && read !== null && read.at.getTime() > had.at.getTime()) prevSats.set(satKey(lat, lon, event), had)
   sats.set(satKey(lat, lon, event), { event, read })
   try {
     const keep: Record<string, unknown> = {}
@@ -215,6 +227,14 @@ export function putSatRead(lat: number, lon: number, event: number, read: SatRea
 export function satFor(lat: number, lon: number, event: number): { read: SatRead | null } | null {
   loadSats()
   return sats.get(satKey(lat, lon, event)) ?? null
+}
+/** H10: the frame read before satFor's, this session; null with only one. */
+export function satBeforeFor(lat: number, lon: number, event: number): SatRead | null {
+  return prevSats.get(satKey(lat, lon, event)) ?? null
+}
+/** H10: the two latest frames toward the sun at an event show the deck closing the gap (src/core/skyTrend.ts gapClosing). */
+export function gapClosingAt(lat: number, lon: number, event: number): boolean {
+  return gapClosing(satBeforeFor(lat, lon, event), satFor(lat, lon, event)?.read ?? null)
 }
 
 /*
@@ -581,7 +601,8 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
           ],
       tide: stationId === null ? [] : [freshKey('brief-tides', `${key}@${stationId}`)],
     }
-    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), obsPending, wx: s?.wind ?? null, turns: ext ?? [], settled, fresh }
+    const drama = !sky || nextEvent === null ? null : dramaNow(at, now, st, { read: satFor(lat, lon, nextEvent.getTime())?.read ?? null, event: nextEvent }, obs?.profile?.windsByHour ?? null)
+    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), obsPending, wx: s?.wind ?? null, turns: ext ?? [], settled, fresh, drama }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, lat, lon, got, version, stationList, satEvent, tideNone, obs, nextEvent, soon, sky, today, timeZone, now, scope, stationId, stationsEvent, obsKey, obsFailed])
 }
