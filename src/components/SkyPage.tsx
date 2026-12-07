@@ -234,6 +234,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       kind={`spage spage--${tab}`}
       onBack={back}
       how={how}
+      /* SIMPLE-5 addendum 4, E4.4: the first 5 lines of "How we got this", the rest behind "Read all". */
+      howLines={5}
       tabs={tabs}
       initialTab={tab}
       onTab={(id) => {

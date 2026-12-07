@@ -258,6 +258,22 @@ try {
       if (!/^Chic.s Beach · now$/.test(t.sub ?? '')) fail(`${k}: the line under the title reads ${JSON.stringify(t.sub)}`)
       if (t.labels.length !== tab.rows.length || tab.rows.some((r, i) => !r.split('|').includes(t.labels[i]))) fail(`${k}: the rows are ${JSON.stringify(t.labels)}, not ${JSON.stringify(tab.rows)}`)
       if (t.how !== 'How we got this ›') fail(`${k}: the foot's left reads ${JSON.stringify(t.how)}`)
+      /* SIMPLE-5 addendum 4, E4.4: "How we got this" shows its first 5 lines; "Read all" shows the rest. Once, on Now. */
+      if (tab.id === 'now') {
+        await page.locator('.spage .dpage__link', { hasText: 'How we got this' }).first().click({ timeout: 4000 }).catch(() => fail(`${k}: How we got this could not be opened`))
+        await wait(400)
+        const short = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.dhow__body'); if (!b) return null; const lh = parseFloat(getComputedStyle(b).lineHeight); return { short: b.hasAttribute('data-short'), lines: Math.round(b.getBoundingClientRect().height / lh * 10) / 10, more: b.scrollHeight > b.clientHeight + 1, all: !!document.querySelector('.dhow__all') } })())`))
+        console.log(`  How we got this: ${JSON.stringify(short)}`)
+        if (short === null || !short.short || short.lines > 5.2 || !short.more || !short.all) fail(`${k}: How we got this does not show its first 5 lines with "Read all" (${JSON.stringify(short)})`)
+        else {
+          await page.locator('.dhow__all').click({ timeout: 4000 }).catch(() => fail(`${k}: "Read all" could not be tapped`))
+          await wait(300)
+          const all = JSON.parse(await ev(`JSON.stringify({ short: !!document.querySelector('.dhow__body[data-short]'), button: !!document.querySelector('.dhow__all'), text: document.querySelector('.dhow__body')?.textContent.length ?? 0 })`))
+          if (all.short || all.button) fail(`${k}: "Read all" did not show the rest (${JSON.stringify(all)})`)
+        }
+        await page.locator('.dhow__x').click({ timeout: 4000 }).catch(() => undefined)
+        await wait(300)
+      }
       if (t.safety === null || t.safety.trim() === '') fail(`${k}: no safety line at the foot`)
       if (/\bsafe\b|\ball clear\b|\bclear to\b|\bclear of\b/i.test(t.text)) fail(`${k}: the page says safe or clear`)
       for (const [part, on] of Object.entries(t.top)) if (!on) fail(`${k}: the ${part} is covered`)

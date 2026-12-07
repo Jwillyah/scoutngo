@@ -7,7 +7,8 @@ describe('the build at the foot of every "How we got this" (Batch DRONE, Section
     for (const shell of ['DetailShell', 'PageShell']) {
       const src = readFileSync(new URL(`../src/components/${shell}.tsx`, import.meta.url), 'utf8')
       const sheet = src.slice(src.indexOf('className="dhow__body"'))
-      expect(sheet.slice(0, 400), shell).toContain('<p className="dhow__build num">{versionLine()}</p>')
+      /* 800, not 400: PageShell's sheet has "Read all" between the body and the build line (SIMPLE-5 E4.4). */
+      expect(sheet.slice(0, 800), shell).toContain('<p className="dhow__build num">{versionLine()}</p>')
     }
   })
 })

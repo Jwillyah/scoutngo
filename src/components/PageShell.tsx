@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { versionLine } from '../lib/build.ts'
 import { openCredits } from '../lib/creditsRoute.ts'
 import { createPortal } from 'react-dom'
@@ -35,11 +35,14 @@ interface PageShellProps {
   inner?: { open: boolean; close: () => void }
   /** Batch Flow, Section 2: the round Map button top right; the map is its own destination. */
   onMap?: () => void
+  /** SIMPLE-5 addendum 4, E4.4: "How we got this" shows its first N lines; the rest behind "Read all". Absent: all of it. */
+  howLines?: number
   children: ReactNode
 }
 
-export function PageShell({ kind, title, sub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, footNote = null }: PageShellProps) {
+export function PageShell({ kind, title, sub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, footNote = null, howLines }: PageShellProps) {
   const [howOpen, setHowOpen] = useState(false)
+  const [howAll, setHowAll] = useState(false)
   const [debug, setDebug] = useState(false)
   const back = () => {
     if (howOpen) setHowOpen(false)
@@ -102,7 +105,12 @@ export function PageShell({ kind, title, sub, ground, onBack, how, foot, inner, 
                 ×
               </button>
             </div>
-            <div className="dhow__body">{how}</div>
+            <div className="dhow__body" data-short={howLines === undefined || howAll ? undefined : ''} style={howLines === undefined || howAll ? undefined : ({ '--how-lines': String(howLines) } as CSSProperties)}>{how}</div>
+            {howLines === undefined || howAll ? null : (
+              <button type="button" className="dhow__all" onClick={() => setHowAll(true)}>
+                Read all
+              </button>
+            )}
             {/* Batch DRONE, Section 0.2: which build, at the foot of every "How we got this". */}
             {/* Batch DRONE, Section 0.4. */}
             <button type="button" className="dhow__credits" onClick={openCredits}>

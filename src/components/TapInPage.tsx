@@ -57,6 +57,8 @@ export interface TapInPageProps {
   onBack: () => void
   /** What "How we got this ›" opens. */
   how: ReactNode
+  /** SIMPLE-5 addendum 4, E4.4: "How we got this" shows its first N lines, the rest behind "Read all" (PageShell howLines). */
+  howLines?: number
   /** The page's safety line, right of "How we got this ›". */
   /** null: no footer line (Drone's Airspace tab, whose sheet carries its own disclaimer). */
   safety: string | null
@@ -86,7 +88,7 @@ export interface TapInPageProps {
 
 const warned = new Set<string>()
 
-export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, rowsFirst = false }: TapInPageProps) {
+export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, rowsFirst = false }: TapInPageProps) {
   const [own, setTab] = useState<string>(openTab(tabs, initialTab))
   const tab = controlled ?? own
   const go = (id: string) => {
@@ -138,7 +140,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
   )
 
   return (
-    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety}>
+    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines}>
       <div
         className="tipage__swipe"
         onTouchStart={(e) => {
