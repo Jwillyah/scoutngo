@@ -242,6 +242,38 @@ try {
   if (out.startsWith(APP_ORIGIN)) fail(`from the home, ${presses} Backs and still in the app: the app is a trap`)
   else pass(`leaving: from the home the app let go in ${presses} Back${presses === 1 ? '' : 's'} (${out})`)
 
+  /*
+   * ------------------------------------- first run: the system Back (SIMPLE-6, H2)
+   * A fresh install, opened from about:blank: landing › Open ScoutNGo › the system Back is the
+   * landing page again (the first run's ‹, src/lib/systemBack.ts), never the page before the
+   * app and never a blank page.
+   */
+  const fresh = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 412, height: 915 }, serviceWorkers: 'block' })
+  await fresh.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }))
+  const fp = await fresh.newPage()
+  await fp.clock.install({ time: new Date('2026-11-02T15:30:00Z') })
+  await fp.clock.resume()
+  await fp.goto('about:blank')
+  await fp.goto(`${APP_ORIGIN}/`)
+  const opened = await fp.locator('.land__go').tap({ timeout: 10_000 }).then(() => true, () => false)
+  if (!opened) fail('first run: a fresh install showed no landing with its Open button')
+  else {
+    await fp.locator('.spick__back').waitFor({ timeout: 10_000 }).catch(() => {})
+    /* The guard goes on a moment after the tap (LOOK_AFTER_MS). */
+    await fp.waitForTimeout(3000)
+    const where = await fp.evaluate(`document.querySelector('.spick__title')?.textContent ?? null`)
+    await fp.goBack({ waitUntil: 'commit' }).catch(() => null)
+    await fp.waitForTimeout(1500)
+    const at = await fp.evaluate(`location.origin + location.pathname`).catch(() => 'gone')
+    const now = at.startsWith(APP_ORIGIN) ? JSON.parse(await fp.evaluate(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick'), blank: document.body.innerText.trim().length === 0 })`)) : null
+    console.log(`  first run: ${where}, then the system Back: ${at} ${JSON.stringify(now)}`)
+    if (where !== 'Where do you go outside?') fail(`first run: Open showed ${JSON.stringify(where)}, not "Where do you go outside?"`)
+    else if (now === null) fail(`first run: the system Back from "Where do you go outside?" left the app for ${at}`)
+    else if (!now.landing || now.picker || now.blank) fail(`first run: the system Back did not go back to the landing page: ${JSON.stringify(now)}`)
+    else pass('first run: landing › Open › the system Back is the landing page')
+  }
+  await fresh.close()
+
   /* ------------------------------------------- the installed look, for the contact sheet */
   const inst = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 412, height: 915 }, serviceWorkers: 'block' })
   await inst.addInitScript((spot) => {

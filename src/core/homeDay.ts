@@ -310,3 +310,16 @@ export function windSideWords(fromDeg: number | null, facing: number | null): st
   const tag = windTag(fromDeg, facing)
   return tag === null ? null : sideWords(tag)
 }
+
+/*
+ * THE WIND TILE'S ONE LINE (SIMPLE-6, follow-up to H3). "gusts 10 kt ·
+ * cross-onshore" wrapped in a half-width tile at 390 px and left the arrows
+ * 3 px. The side word is what was asked for, so it leads and is never cut;
+ * the gusts come after it as one piece that GIVES WAY: on a line too narrow
+ * for both, it goes whole (src/styles/home-tiles.css .htile__line--give), never
+ * an ellipsis. No side (no beach, calm): the gusts alone, as before.
+ */
+export function windTileLine(gusts: string | null, side: string | null): { text: string; give?: true }[] {
+  if (side === null) return gusts === null ? [] : [{ text: gusts }]
+  return gusts === null ? [{ text: side }] : [{ text: side }, { text: `· ${gusts}`, give: true }]
+}

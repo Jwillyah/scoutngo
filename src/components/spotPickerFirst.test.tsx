@@ -15,7 +15,7 @@ describe('the first run’s spot picker', () => {
   afterEach(() => keepHomeLine(null))
 
   it('nothing saved or near: title, search, location once, the Your spots empty state, and nothing else', () => {
-    const html = renderToStaticMarkup(<SpotPicker title="Where do you go?" saved={[]} around={null} onPick={() => {}} />)
+    const html = renderToStaticMarkup(<SpotPicker title="Where do you go outside?" saved={[]} around={null} onPick={() => {}} />)
     expect(html).not.toContain('spick--first')
     expect(html).not.toContain('aria-label="Try"')
     expect(html).not.toContain('aria-label="Show"')
@@ -24,7 +24,7 @@ describe('the first run’s spot picker', () => {
     expect(html).toContain('data-empty="your-spots"')
     expect(html).not.toContain('class="spick__row')
     const t = text(html)
-    const order = ['Where do you go?', 'Use my location once', 'Your spots', 'No spots kept yet.'].map((w) => t.indexOf(w))
+    const order = ['Where do you go outside?', 'Use my location once', 'Your spots', 'No spots yet.'].map((w) => t.indexOf(w))
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(html.indexOf('spick__search')).toBeLessThan(html.indexOf('spick__locate'))
@@ -32,7 +32,7 @@ describe('the first run’s spot picker', () => {
 
   it('with a place to look around: the six nearest of our spots, each with its distance, then Your spots', () => {
     const html = renderToStaticMarkup(<SpotPicker title="Spot" saved={[]} around={{ lat: 36.85, lon: -75.98 }} onPick={() => {}} />)
-    const near = html.slice(html.indexOf('aria-label="Spots"'), html.indexOf('</ul>', html.indexOf('aria-label="Spots"')))
+    const near = html.slice(html.indexOf('aria-label="Nearby"'), html.indexOf('</ul>', html.indexOf('aria-label="Nearby"')))
     const names = [...near.matchAll(/class="spick__name">([^<]+)</g)].map((m) => m[1])
     /* Six spots and the "Right here"-style row is not shown for the venue itself ('here'). */
     expect(names).toHaveLength(6)
@@ -52,7 +52,7 @@ describe('the first run’s spot picker', () => {
   })
 
   it('saved spots: listed under Your spots, no empty state', () => {
-    const html = renderToStaticMarkup(<SpotPicker title="Where do you go?" saved={[{ id: 'a', name: 'My Dock', at: { lat: 36.9, lon: -76.1 } }]} around={null} onPick={() => {}} />)
+    const html = renderToStaticMarkup(<SpotPicker title="Where do you go outside?" saved={[{ id: 'a', name: 'My Dock', at: { lat: 36.9, lon: -76.1 } }]} around={null} onPick={() => {}} />)
     expect(html).toContain('My Dock')
     expect(html).not.toContain('data-empty="your-spots"')
   })

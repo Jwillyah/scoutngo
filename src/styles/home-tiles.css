@@ -1335,3 +1335,19 @@
   color: var(--glass-ink-2);
   text-align: center;
 }
+
+/*
+ * SIMPLE-6: a tile line with a piece that gives way (the Wind tile: "cross-onshore
+ * · gusts 10 kt"). One row: each piece is whole and unbroken, and a piece that does
+ * not fit drops to a second row that is not shown. The first piece (the side word)
+ * is never cut; nothing gets an ellipsis (src/core/homeDay.ts windTileLine).
+ */
+.htile__line--give {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.3em;
+  max-height: 1.3em;
+  max-height: 1lh;
+  overflow: hidden;
+  white-space: nowrap;
+}

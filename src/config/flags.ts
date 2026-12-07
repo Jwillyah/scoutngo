@@ -230,6 +230,15 @@ export const PICKER_TABS = false
 export const PICKER_FIRST_MIDSCREEN = false
 
 /**
+ * SIMPLE-6, H3 ("Use my location once" goes straight home): the list step
+ * after the location (the six nearest spots and "Right here", SIMPLE-5 G4).
+ * OFF: the tap opens the home at the place itself, and the nearest spots are
+ * the home's spot ⌄ (Nearby, then Your spots, then the search). On, the list
+ * step comes back.
+ */
+export const PICKER_LOCATE_LIST = false
+
+/**
  * SIMPLE-5 addendum 5, F4: Surf › Cams' big preview box (CamBig, and the
  * pick-then-tap-again list, src/components/SurfCams.tsx). OFF: the list is
  * the page, and one tap on a row opens the owner's own page (the same link

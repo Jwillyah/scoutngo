@@ -1648,6 +1648,8 @@ function App() {
     const focus = () => {
       const box = document.querySelector<HTMLInputElement>('.spick__search')
       if (box !== null) {
+        /* SIMPLE-6, H3: the spot ⌄ with spots Nearby leads with them, one tap; a keyboard would cover them. */
+        if (document.querySelector('.spick [data-nearby]') !== null) return
         if (document.activeElement !== box) box.focus()
         return
       }
@@ -3095,7 +3097,7 @@ function App() {
       {firstRunSearch || spotPickOpen ? (
         <Suspense fallback={null}>
         <SpotPicker
-          title={centre === null ? 'Where do you go?' : 'Find a spot'}
+          title={centre === null ? 'Where do you go outside?' : 'Find a spot'}
           saved={spots.flatMap((sp) => {
             const at = venueLatLon(sp.venue)
             return at === null ? [] : [{ id: sp.id, name: sp.name, at }]
@@ -3103,6 +3105,8 @@ function App() {
           around={centre}
           onPick={chooseSpot}
           onClose={centre === null ? undefined : () => setSpotPickOpen(false)}
+          /* SIMPLE-6, H2.1: the first run's ‹ goes back to the landing page (the system Back presses it, src/lib/systemBack.ts). */
+          onBack={firstRunSearch && !spotPickOpen ? () => setLandingSeen(false) : undefined}
           onDropPin={() => {
             setPinDropWanted(true)
             setSpotPick(null)

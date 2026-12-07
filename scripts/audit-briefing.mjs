@@ -20,8 +20,10 @@
  *             only for a call of Some color or better (H12; the old Likely or Possible)
  *   dock      Map and Menu, nothing else; Menu opens the menu
  *   words     never "safe", never "clear to", never a red ground
- *   first run a bare launch: "Where do you go?" with its box focused, spots
- *             near the location once, one tap to the home; then "What do you
+ *   first run a bare launch: "Where do you go outside?" with its box focused;
+ *             its ‹ goes back to the landing and Open brings it back (SIMPLE-6
+ *             H2); "Use my location once" opens the home at once, no list
+ *             step, and the home's spot ⌄ leads with Nearby (H3); then "What do you
  *             do outside?": the four without Fish (off behind HOME_FISH_TILE,
  *             addendum 6, G3); ONE tap on Drone picks it, keeps it on the
  *             phone and keeps the five tiles, "Drone first"
@@ -205,8 +207,34 @@ try {
       const asked = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
       const focused = await ev(`document.activeElement?.classList.contains('spick__search') ?? false`)
       console.log(`  first run: ${asked}, the search box ${focused ? 'focused' : 'NOT focused'}`)
-      if (asked !== 'Where do you go?') fail(`a bare first launch did not ask where you go (${JSON.stringify(asked)})`)
+      if (asked !== 'Where do you go outside?') fail(`a bare first launch did not ask where you go outside (${JSON.stringify(asked)})`)
       if (!focused) fail('the first run\'s search box is not focused: typing would need a tap on it first')
+      /*
+       * SIMPLE-6, H2: the words (town first; the empty state word for word), and the ‹ at the top
+       * left goes back to the landing page, whose Open brings the page back. Tapped where a finger
+       * would: what is on top at the ‹'s own centre must be the ‹.
+       */
+      const words = JSON.parse(await ev(`JSON.stringify({ placeholder: document.querySelector('.spick__search')?.placeholder ?? null, empty: document.querySelector('[data-empty="your-spots"]')?.textContent ?? null, privacy: [...document.querySelectorAll('.spick__foot')].some((e) => /Kept on this phone only/.test(e.textContent)) })`))
+      console.log(`  H2 words: ${JSON.stringify(words)}`)
+      if (words.placeholder !== 'Town, address, beach or park') fail(`the search says ${JSON.stringify(words.placeholder)}, not "Town, address, beach or park"`)
+      if (words.empty !== "No spots yet. Search above, or use your location once to see what's near you.") fail(`the empty Your spots says ${JSON.stringify(words.empty)}`)
+      if (!words.privacy) fail('the privacy line is gone from the first run')
+      const backAt = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.spick__back'); if (!b) return null; const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { left: Math.round(r.left), top: Math.round(r.top), w: Math.round(r.width), onTop: !!h && (h === b || b.contains(h)) } })())`))
+      console.log(`  H2 the ‹: ${JSON.stringify(backAt)}`)
+      if (backAt === null) fail('the first run has no ‹ back to the landing page')
+      else {
+        if (!backAt.onTop || backAt.w < 44 || backAt.left > 40) fail(`the first run's ‹ is not a 44 px control on top at the top left: ${JSON.stringify(backAt)}`)
+        await page.locator('.spick__back').click({ timeout: 4000 }).catch(() => fail('the first run\'s ‹ could not be tapped'))
+        await wait(1200)
+        const landed = JSON.parse(await ev(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick'), blank: document.body.innerText.trim().length === 0 })`))
+        console.log(`  H2 ‹ pressed: ${JSON.stringify(landed)}`)
+        if (!landed.landing || landed.picker || landed.blank) fail(`the first run's ‹ did not go back to the landing page: ${JSON.stringify(landed)}`)
+        await page.locator('.land__go').click({ timeout: 5000 }).catch(() => fail('back on the landing, its Open button could not be tapped'))
+        await wait(1500)
+        const again = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
+        console.log(`  H2 Open again: ${again}`)
+        if (again !== 'Where do you go outside?') fail(`landing › Open › ‹ › Open did not bring "Where do you go outside?" back (${JSON.stringify(again)})`)
+      }
       /*
        * SIMPLE-5 addendum 6, G4: with no location the page is the title, the search, "Use my
        * location once" and the Your spots empty state, and nothing else until typing: no Try
@@ -241,23 +269,26 @@ try {
       }
       await page.locator('.spick__search').fill('').catch(() => {})
       await wait(500)
-      await page.getByRole('button', { name: 'Use my location once' }).click().catch(() => {})
-      await wait(2500)
-      const rows = await ev(`[...document.querySelectorAll('.spick__row .spick__name')].map((e) => e.textContent)`)
-      console.log(`  spots near: ${JSON.stringify(rows)}`)
-      if (!Array.isArray(rows) || rows.length === 0) fail('no known spots offered near the location')
-      /* G4: the six nearest of our spots, each with its distance (the sub line ends "· N mi" or "· here" before any facing). */
-      const nearRows = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.spick [aria-label="Spots"] .spick__row')].filter((b) => !/^Right here/.test(b.querySelector('.spick__name')?.textContent ?? '')).map((b) => b.querySelector('.spick__sub')?.textContent ?? ''))`))
-      console.log(`  the nearest: ${nearRows.length}, ${JSON.stringify(nearRows)}`)
-      if (nearRows.length !== 6) fail(`with a location near Virginia Beach the picker offers ${nearRows.length} of our spots, not the six nearest`)
-      if (!nearRows.every((s) => /· (\d+(\.\d)? mi|here)\b/.test(s))) fail(`a nearest spot has no distance: ${JSON.stringify(nearRows)}`)
-      await page.locator('.spick__row').first().click().catch(() => {})
+      /*
+       * SIMPLE-6, H3: "Use my location once" opens the home at the place itself: no list step.
+       * The clock for the tiles starts at the tap (H3.5: all tiles loaded within 10 s).
+       */
+      await page.getByRole('button', { name: 'Use my location once' }).click().catch(() => fail('no "Use my location once" on the first run'))
+      const picked = Date.now()
+      let straight = null
+      while (Date.now() - picked < 6000) {
+        straight = JSON.parse(await ev(`JSON.stringify({ home: !!document.querySelector('.home .homep__spotname'), list: document.querySelectorAll('.spick .spick__row').length, picker: !!document.querySelector('.spick') })`))
+        if (straight.home || straight.list > 0) break
+        await wait(150)
+      }
+      console.log(`  H3 location once, ${Date.now() - picked} ms: ${JSON.stringify(straight)}`)
+      if (straight === null || !straight.home) fail(`"Use my location once" did not open the home (${JSON.stringify(straight)})`)
+      if (straight !== null && (straight.list > 0 || straight.picker)) fail(`"Use my location once" showed a list step first (${JSON.stringify(straight)})`)
       /*
        * Addendum 6, G6: the five tiles' pictures (the sky's arc, the drone's
        * bars, the wind's arrows, the tide's curve, the surf's bars) are drawn
        * within 10 s of the pick, each 12 px or more of it on screen.
        */
-      const picked = Date.now()
       const PICS = `JSON.stringify([...document.querySelectorAll('.home .htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); return { k: t.dataset.tile, h: p !== null && d !== null && getComputedStyle(p).display !== 'none' ? Math.round(Math.min(p.getBoundingClientRect().height, d.getBoundingClientRect().height)) : 0, ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= tr.bottom + 1 && r.top >= tr.top - 1 }).map((e) => e.textContent.trim()) } }))`
       let pics = []
       while (Date.now() - picked < 10_000) {
@@ -268,6 +299,31 @@ try {
       console.log(`  pictures ${Date.now() - picked} ms after the pick: ${pics.map((p) => `${p.k} ${p.h} px${p.k === 'surf' ? ` [${p.ticks.join(' ')}]` : ''}`).join(' · ')}`)
       if (pics.length !== 5) fail(`a fresh install's home has ${pics.length} tiles 10 s after the pick, not 5`)
       for (const p of pics) if (p.h < 12) fail(`a fresh install: the ${p.k} tile drew no picture within 10 s of the pick`)
+      /*
+       * SIMPLE-6: the Wind tile's line is ONE row here (390 x 664, at the located point, where
+       * the side is "cross-onshore"), and its side word is drawn whole inside it; only the
+       * gusts may give way (src/core/homeDay.ts windTileLine).
+       */
+      const windLine = JSON.parse(await ev(`JSON.stringify((() => {
+        const l = document.querySelector('.home [data-tile="wind"] .htile__line'); if (!l) return null
+        const lr = l.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(l).lineHeight)
+        const side = /\\b(offshore|cross-offshore|cross-shore|cross-onshore|onshore)\\b/.exec(l.textContent ?? '')?.[1] ?? null
+        let sideIn = null
+        const walk = document.createTreeWalker(l, NodeFilter.SHOW_TEXT)
+        for (let n = walk.nextNode(); n !== null; n = walk.nextNode()) {
+          const i = side === null ? -1 : n.textContent.indexOf(side); if (i < 0) continue
+          const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + side.length); const b = r.getBoundingClientRect()
+          sideIn = b.width > 0 && b.top >= lr.top - 1 && b.bottom <= lr.bottom + 1 && b.left >= lr.left - 1 && b.right <= lr.right + 1; break
+        }
+        const give = l.querySelector('.htile__give'); const gr = give?.getBoundingClientRect() ?? null
+        return { text: l.textContent, h: Math.round(lr.height), lh: Math.round(lh), side, sideIn, gusts: gr === null ? null : gr.top < lr.bottom - 1 ? 'shown' : 'gave way' }
+      })())`))
+      console.log(`  wind line at 390 x 664: ${JSON.stringify(windLine)}`)
+      if (windLine === null) fail('a fresh install: the Wind tile has no line to check')
+      else {
+        if (windLine.h > windLine.lh * 1.5) fail(`a fresh install: the Wind tile's line takes ${windLine.h} px, more than one row of ${windLine.lh} px`)
+        if (windLine.side !== null && windLine.sideIn !== true) fail(`a fresh install: the Wind tile's side word "${windLine.side}" is not drawn whole in its line`)
+      }
       /* Addendum 5, F6: the Surf chart keeps its axis, "now" and its last hour (D1). */
       const surfPic = pics.find((p) => p.k === 'surf')
       if (surfPic !== undefined && surfPic.h >= 12 && (!surfPic.ticks.includes('now') || surfPic.ticks.length < 2)) fail(`a fresh install: the Surf tile's bars have no time words (${JSON.stringify(surfPic.ticks)})`)
@@ -309,6 +365,30 @@ try {
       if (after.pill !== 'Drone first') fail(`Drone: the pill reads ${JSON.stringify(after.pill)}`)
       if (after.toast !== 'Home: Weather · Drone · change in Settings') fail(`the one line after the picker reads ${JSON.stringify(after.toast)}`)
       await page.screenshot({ path: join(OUT, `home-drone-first-run.png`) })
+      /*
+       * SIMPLE-6, H3.3 + H3.5: the home's spot ⌄ leads with Nearby, the six nearest of our
+       * spots each with its distance, then Your spots, then the search. Looked at before the
+       * reload below: this context's navigator.webdriver is true, so a reload opens the planner
+       * (src/lib/briefingOpen.ts), not the home. H4's toast is in the flow under the header.
+       */
+      await page.locator('.homep__spot').click({ timeout: 4000 }).catch((e) => fail(`the home's spot ⌄ could not be tapped: ${String(e).split('\n').slice(0, 12).join(' | ')}`))
+      await wait(1500)
+      const drop = JSON.parse(await ev(`JSON.stringify((() => {
+        const p = document.querySelector('.spick'); if (!p) return { none: true }
+        const y = (s) => { const e = p.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 ? Math.round(r.top + p.scrollTop) : null }
+        const subs = [...p.querySelectorAll('[data-nearby] .spick__row')].map((b) => b.querySelector('.spick__sub')?.textContent ?? '')
+        return { label: [...p.querySelectorAll('.spick__label')].map((e) => e.textContent)[0] ?? null, nearby: y('[data-nearby]'), yours: y('[data-empty="your-spots"], [aria-label="Your spots"]'), search: y('.spick__search'), subs, focused: document.activeElement?.classList.contains('spick__search') ?? false }
+      })())`))
+      console.log(`  H3 the spot ⌄: ${JSON.stringify(drop)}`)
+      await page.screenshot({ path: join(OUT, `spot-dropdown-nearby.png`) })
+      if (drop.none) fail('the home\'s spot ⌄ opened no picker')
+      else {
+        if (drop.label !== 'Nearby' || drop.nearby === null) fail(`the spot ⌄ does not lead with Nearby (${JSON.stringify(drop)})`)
+        else if (!(drop.nearby < drop.yours && drop.yours < drop.search)) fail(`the spot ⌄ is not Nearby, Your spots, then the search (${JSON.stringify(drop)})`)
+        if (drop.subs.length !== 6) fail(`near Virginia Beach the spot ⌄ offers ${drop.subs.length} of our spots, not the six nearest`)
+        if (!drop.subs.every((t) => /· (\d+(\.\d)? mi|here)\b/.test(t))) fail(`a Nearby spot has no distance: ${JSON.stringify(drop.subs)}`)
+        if (drop.focused) fail('the spot ⌄ focused its search: the keyboard would cover Nearby')
+      }
       /* H4.6: shown once per phone. */
       await page.reload({ waitUntil: 'load' }).catch(() => undefined)
       await wait(3000)

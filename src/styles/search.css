@@ -141,3 +141,15 @@
   border-radius: var(--radius-glass);
   background: var(--glass);
 }
+
+/*
+ * SIMPLE-6, H2.1: the first run's round ‹ back sits at the left of the title
+ * row, the title right beside it (the row is space-between for the ×).
+ */
+.spick__head {
+  gap: 10px;
+}
+.spick__back + .spick__title {
+  flex: 1;
+  min-width: 0;
+}

@@ -14,7 +14,7 @@ import { judgeFix, locatedName } from '../core/locatedSpot.ts'
 import { bundledPlaceName } from '../core/nearestPlace.ts'
 import { bundledPlaces } from '../lib/useBundledPlaceName.ts'
 import { PINNED_PLACEHOLDER } from '../lib/search.ts'
-import { PICKER_FIRST_MIDSCREEN, PICKER_TABS, PICKER_TRY_CHIPS } from '../config/flags.ts'
+import { PICKER_FIRST_MIDSCREEN, PICKER_LOCATE_LIST, PICKER_TABS, PICKER_TRY_CHIPS } from '../config/flags.ts'
 import { spotLiveLine } from '../core/spotLiveLine.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 
@@ -53,9 +53,16 @@ interface SpotPickerProps {
   onClose?: () => void
   /** "Drop a pin on the map" when nothing is found: opens the map where a long press drops one. Absent: the button is not shown. */
   onDropPin?: () => void
+  /** SIMPLE-6, H2: the first run's ‹ back, to the landing page. Absent: no back (the switcher has its ×). */
+  onBack?: () => void
 }
 
-export function SpotPicker({ title, saved, around, initialQuery = '', onPick, onClose, onDropPin }: SpotPickerProps) {
+/* SIMPLE-6, H2.3: general first; a beach is one of the places, not the lead. */
+export const PICKER_PLACEHOLDER = 'Town, address, beach or park'
+/* SIMPLE-6, H2.4: the first run's empty Your spots, word for word. */
+export const PICKER_EMPTY_FIRST = "No spots yet. Search above, or use your location once to see what's near you."
+
+export function SpotPicker({ title, saved, around, initialQuery = '', onPick, onClose, onDropPin, onBack }: SpotPickerProps) {
   const [query, setQuery] = useState(initialQuery)
   /* Batch 3D, Section 2: the map's spots already kept on this phone, read once, searched by name; nothing is asked. */
   const [osm, setOsm] = useState<SpotIn[]>([])
@@ -136,6 +143,11 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
       .then(({ spots, towns }) => bundledPlaceName(at, spots, towns))
       .catch(() => null)
     setLocating(null)
+    /* SIMPLE-6, H3: straight to the home at the place itself; its spot ⌄ holds the spots near it (Nearby). The list step is behind PICKER_LOCATE_LIST. */
+    if (!PICKER_LOCATE_LIST) {
+      onPick(at, locatedName(at, named))
+      return
+    }
     setCentre({ at, label: 'your location', name: locatedName(at, named) })
   }
 
@@ -157,10 +169,90 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   /* Either way the paste-a-link way in stays: it needs no signal. */
   const nothingFound = lookedAndNone || couldNotLook
 
+  /*
+   * SIMPLE-6, H3: the home's spot ⌄ (a place to look around): Nearby first, then Your spots, then
+   * the search; typing puts the answers under the box and the two lists step aside (your own spots
+   * are searched with the rest). The first run keeps title, search, location once, Your spots (G4).
+   */
+  const switcher = around !== null
+  const nearBlock =
+    centre === null || (centre.label === 'here' && near.length === 0) ? null : (
+      <>
+        <p className="spick__label">{centre.label === 'here' ? 'Nearby' : `Spots near ${centre.label}`}</p>
+        <ul className="spick__list" aria-label="Nearby" data-nearby="">
+          {near.map((s) => {
+            const line = live(s.spot.at)
+            return (
+              <li key={s.spot.id}>
+                <button type="button" className="spick__row" onClick={() => onPick(s.spot.at, s.spot.name)}>
+                  <span className="spick__name">{s.spot.name}</span>
+                  <span className="spick__sub">
+                    {s.kind} · {miles(s.km)}
+                    {s.facingWord === null ? '' : ` · ${s.facingWord}`}
+                  </span>
+                  {line === null ? null : (
+                    <span className="spick__sub spick__live" data-live-line="">
+                      {line}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+          {centre.label === 'here' ? null : (
+            <li>
+              <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.name ?? centre.label)}>
+                <span className="spick__name">{centre.label === 'your location' ? 'Right here' : centre.label}</span>
+                <span className="spick__sub">{[centre.name, near.length === 0 ? 'no known spots within 25 mi' : 'the place itself'].filter((x) => x !== undefined).join(' · ')}</span>
+              </button>
+            </li>
+          )}
+        </ul>
+      </>
+    )
+  /* G4: Your spots, always there until typing: nearest first with a location, each with its distance and live line; empty, what to do. */
+  const yoursBlock = (
+    <>
+      <p className="spick__label">Your spots</p>
+      {yours.length === 0 ? (
+        <p className="spick__note spick__empty" data-empty="your-spots">
+          {centre === null ? PICKER_EMPTY_FIRST : 'No spots kept yet.'}
+        </p>
+      ) : (
+        <ul className="spick__list" aria-label="Your spots">
+          {yours.slice(0, 5).map(({ spot: s, km }) => {
+            const line = live(s.at)
+            return (
+              <li key={s.id}>
+                <button type="button" className="spick__row" onClick={() => onPick(s.at, s.name)}>
+                  <span className="spick__name">{s.name}</span>
+                  {km === null ? null : <span className="spick__sub">{miles(km)}</span>}
+                  {line === null ? null : (
+                    <span className="spick__sub spick__live" data-live-line="">
+                      {line}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+
   return (
     /* Batch DRONE, Section 6.6: the first run (nothing searched, saved or near): the block sits in the middle, not over an empty two-thirds. No "nearest" spots: with no location there is no nearest. */
-    <div className={`spick${firstRun ? ' spick--first' : ''}`} role="dialog" aria-label={title}>
+    <div className={`spick${firstRun ? ' spick--first' : ''}${switcher ? ' spick--switch' : ''}`} role="dialog" aria-label={title}>
       <div className="spick__head">
+        {/* SIMPLE-6, H2.1: the first run's way back to the landing page, the pages' own round ‹ (src/lib/systemBack.ts finds it, so the system Back presses it). */}
+        {onBack === undefined ? null : (
+          <button type="button" className="dpage__back spick__back" aria-label="Back" onClick={onBack}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        )}
         <p className="spick__title">{title}</p>
         {onClose === undefined ? null : (
           <button type="button" className="spick__x" aria-label="Close" onClick={onClose}>
@@ -168,7 +260,9 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
           </button>
         )}
       </div>
-      <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder="Search a beach, town or spot" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search a beach, town or spot" />
+      {switcher && !searching ? nearBlock : null}
+      {switcher && !searching ? yoursBlock : null}
+      <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder={PICKER_PLACEHOLDER} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={PICKER_PLACEHOLDER} />
       <button type="button" className="spick__locate" onClick={() => void askLocation()}>
         Use my location once
       </button>
@@ -251,71 +345,8 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
       ) : null}
       {searching ? <p className="spick__foot">Only the words you type are sent. Your own and our spots are found on your phone first. Businesses show when their name matches.</p> : null}
 
-      {centre === null ? null : (
-        <>
-          <p className="spick__label">Spots near {centre.label}</p>
-          <ul className="spick__list" aria-label="Spots">
-            {near.map((s) => {
-              const line = live(s.spot.at)
-              return (
-                <li key={s.spot.id}>
-                  <button type="button" className="spick__row" onClick={() => onPick(s.spot.at, s.spot.name)}>
-                    <span className="spick__name">{s.spot.name}</span>
-                    <span className="spick__sub">
-                      {s.kind} · {miles(s.km)}
-                      {s.facingWord === null ? '' : ` · ${s.facingWord}`}
-                    </span>
-                    {line === null ? null : (
-                      <span className="spick__sub spick__live" data-live-line="">
-                        {line}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              )
-            })}
-            {centre.label === 'here' ? null : (
-              <li>
-                <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.name ?? centre.label)}>
-                  <span className="spick__name">{centre.label === 'your location' ? 'Right here' : centre.label}</span>
-                  <span className="spick__sub">{[centre.name, near.length === 0 ? 'no known spots within 25 mi' : 'the place itself'].filter((x) => x !== undefined).join(' · ')}</span>
-                </button>
-              </li>
-            )}
-          </ul>
-        </>
-      )}
-
-      {/* G4: Your spots, always there until typing: nearest first with a location, each with its distance and live line; empty, what to do. */}
-      {searching && yours.length === 0 ? null : (
-        <>
-          <p className="spick__label">Your spots</p>
-          {yours.length === 0 ? (
-            <p className="spick__note spick__empty" data-empty="your-spots">
-              {centre === null ? 'No spots kept yet. Search a beach or town above, or use your location once for the spots near you.' : 'No spots kept yet.'}
-            </p>
-          ) : (
-            <ul className="spick__list" aria-label="Your spots">
-              {yours.slice(0, 5).map(({ spot: s, km }) => {
-                const line = live(s.at)
-                return (
-                  <li key={s.id}>
-                    <button type="button" className="spick__row" onClick={() => onPick(s.at, s.name)}>
-                      <span className="spick__name">{s.name}</span>
-                      {km === null ? null : <span className="spick__sub">{miles(km)}</span>}
-                      {line === null ? null : (
-                        <span className="spick__sub spick__live" data-live-line="">
-                          {line}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </>
-      )}
+      {!switcher ? nearBlock : null}
+      {switcher || (searching && yours.length === 0) ? null : yoursBlock}
       <p className="spick__foot">Kept on this phone only. Forecasts are asked for the spot rounded to about 0.7 mi.</p>
     </div>
   )
