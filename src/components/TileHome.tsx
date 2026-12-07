@@ -1,9 +1,9 @@
 import '../styles/home-tiles.css'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windSideWords, windTileLine } from '../core/homeDay.ts'
-import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_REFRESHING_PILL, HOME_WARNING_MOMENT } from '../config/flags.ts'
+import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -24,6 +24,9 @@ import { markHomeNumber, markHomeTiles } from '../lib/homeSpeed.ts'
 import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
 import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
 import { RefreshLine } from './RefreshLine.tsx'
+import { PullIndicator } from './PullIndicator.tsx'
+import { usePullRefresh } from '../lib/usePullRefresh.ts'
+import { isInstalled } from '../lib/displayMode.ts'
 import { AlertStrip } from './AlertStrip.tsx'
 import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
 import { fogSay, type FogSay } from '../core/fogRisk.ts'
@@ -417,8 +420,13 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     if (anyShown) markHomeNumber()
     if (allShown) markHomeTiles()
   }, [anyShown, allShown])
-  /* Pull to refresh (Section 1.1): a pull down on the home asks every store again. */
-  const pull = usePull(requestRefresh)
+  /* Pull to refresh (Section 1.1): a pull down on the home asks every store again. Batch SIMPLE-6, H5: the page slides down and one spinner sits in the gap above it (src/core/pullGesture.ts), in the installed app only (src/lib/displayMode.ts); the old pill and its words are behind HOME_PULL_WORDS. */
+  const engine = useEngineView()
+  const [installed] = useState(() => HOME_PULL_IN_TAB || isInstalled())
+  const pulled = usePullRefresh(requestRefresh, engine, installed)
+  const pull = usePull(HOME_PULL_WORDS && installed ? requestRefresh : null)
+  const pullHandlers = HOME_PULL_WORDS ? pull.handlers : pulled.handlers
+  const slide = pulled.state.phase === 'idle' ? undefined : pulled.state.phase === 'pulling' || pulled.state.phase === 'ready' ? 'drag' : 'settle'
 
   /* ----------------------------------------------------- the moment, from what is shown */
   const sky = shown.sky === null || !skyLive(shown.sky.data, now.getTime()) ? null : shown.sky.data
@@ -458,7 +466,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
    * the saved forecast is behind a tap. The age is the oldest source's last answer, the time the
    * one line says.
    */
-  const savedAt = useEngineView().shownAt
+  const savedAt = engine.shownAt
   const age = forecastAge(savedAt, now, online)
   const [showOld, setShowOld] = useState(false)
   const held = age === 'old' && !showOld && savedAt !== null
@@ -466,8 +474,19 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const strip = alertStrip(stripAlerts, stripFog === null ? null : { words: stripFog, now: shown.weather?.data.fog?.say === 'now' }, now, timeZone)
 
   return (
-    <div className={`home homep home--${ground}`} role="dialog" aria-label="Home" data-persona={persona ?? 'none'} data-aged={age === 'fresh' ? undefined : age} {...pull.handlers} onClickCapture={() => void nudgeFresh()}>
-      {pull.state === null ? null : (
+    <div
+      className={`home homep home--${ground}`}
+      role="dialog"
+      aria-label="Home"
+      data-persona={persona ?? 'none'}
+      data-aged={age === 'fresh' ? undefined : age}
+      data-pull={slide}
+      style={slide === undefined ? undefined : ({ '--pull-y': `${Math.round(pulled.state.offset)}px` } as CSSProperties)}
+      {...pullHandlers}
+      onClickCapture={() => void nudgeFresh()}
+    >
+      <PullIndicator pull={pulled.state} timeZone={timeZone} />
+      {!HOME_PULL_WORDS || pull.state === null ? null : (
         <p className="homep__pull" role="status" data-pull={pull.state} style={{ transform: `translate(-50%, ${Math.round(pull.dy)}px)` }}>
           {pull.state === 'ready' ? 'Release to refresh' : pull.state === 'pulling' ? 'Pull to refresh' : 'Refreshing'}
         </p>
@@ -728,11 +747,15 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
  * refresh", and a release asks every store again (src/lib/freshness.ts
  * requestRefresh). A sideways move (the hour strip) or an upward one is left
  * alone, and a tap never moves far enough to start one.
+ *
+ * Batch SIMPLE-6, H5: kept behind HOME_PULL_WORDS (off; null turns it off).
+ * Its pill moved down over a page that stayed still, onto the Weather tile's
+ * hour strip; the pull is now src/lib/usePullRefresh.ts.
  */
 const PULL_START_PX = 12
 const PULL_READY_PX = 80
 type PullState = 'pulling' | 'ready' | 'refreshing'
-function usePull(onRefresh: () => void): { state: PullState | null; dy: number; handlers: Pick<HTMLAttributes<HTMLDivElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'> } {
+function usePull(onRefresh: (() => void) | null): { state: PullState | null; dy: number; handlers: Pick<HTMLAttributes<HTMLDivElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'> } {
   /* `ready` lives with the gesture, not in render state: a release read a stale "pulling" when the moves and the release came before a render (Batch SIMPLE-5, S0: the refresh audit's pull never refreshed). */
   const start = useRef<{ x: number; y: number; on: boolean; ready: boolean } | null>(null)
   const [dy, setDy] = useState(0)
@@ -756,7 +779,7 @@ function usePull(onRefresh: () => void): { state: PullState | null; dy: number; 
         /* Batch SIMPLE-6, H1.1: in the Just-weather home's scroll, a drag down is the scroll going back up until it is at its top; only then a pull. */
         const scroller = e.target instanceof Element ? e.target.closest('.homep__body--weather') : null
         const scrolled = scroller !== null && scroller.scrollTop > 0
-        start.current = e.touches.length === 1 && t !== undefined && !scrolled ? { x: t.clientX, y: t.clientY, on: false, ready: false } : null
+        start.current = onRefresh !== null && e.touches.length === 1 && t !== undefined && !scrolled ? { x: t.clientX, y: t.clientY, on: false, ready: false } : null
       },
       onTouchMove: (e: ReactTouchEvent<HTMLDivElement>) => {
         const s = start.current
@@ -781,7 +804,7 @@ function usePull(onRefresh: () => void): { state: PullState | null; dy: number; 
         if (go) {
           /* Addendum 5, F1 + E5: one refresh indicator, the thin line at the top (RefreshLine); the pill's "Refreshing" is behind HOME_PULL_REFRESHING_PILL. */
           if (HOME_PULL_REFRESHING_PILL) setState('refreshing')
-          onRefresh()
+          onRefresh?.()
         }
       },
       onTouchCancel: reset,

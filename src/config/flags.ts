@@ -268,3 +268,19 @@ export const HOME_PULL_REFRESHING_PILL = false
  * and the nowcast looked clean. Off: the Clouds layer is where the satellite is.
  */
 export const RADAR_CLOUD_UNDER = false
+
+/**
+ * Batch SIMPLE-6, H5: the pull's words, "Pull to refresh" / "Release to
+ * refresh", the pill that moved down OVER the Weather tile's hour strip while
+ * the page stayed still (6 Dec 4:17 PM). OFF: the page slides down and one
+ * small spinner turns in the gap above it (src/core/pullGesture.ts,
+ * src/components/PullIndicator.tsx). On, the pill comes back as well.
+ */
+export const HOME_PULL_WORDS = false
+
+/**
+ * Batch SIMPLE-6, H5: the app's own pull in a Safari or Chrome TAB. OFF: the
+ * pull is the installed app's only (src/lib/displayMode.ts); a tab relies on
+ * the refresh on open, on return and every 10 min (src/lib/freshness.ts).
+ */
+export const HOME_PULL_IN_TAB = false

@@ -706,6 +706,78 @@
   font-weight: 700;
   pointer-events: none;
 }
+/*
+ * Batch SIMPLE-6, H5: pull to refresh, the standard way. The home itself stays
+ * put (its sky ground fills the gap); everything on it but the sky, the thin
+ * top line and the indicator slides down by --pull-y (src/core/pullGesture.ts).
+ * The indicator sits in the gap, never over a tile.
+ */
+.homep[data-pull] > :not(.homep__pullind, .homep__progress, .lsky, .homep__pull) {
+  transform: translateY(var(--pull-y, 0px));
+}
+.homep[data-pull='settle'] > :not(.homep__pullind, .homep__progress, .lsky, .homep__pull) {
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.homep__pullind {
+  position: absolute;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+  color: var(--white);
+  pointer-events: none;
+}
+.homep__spinner {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.homep__pullind[data-pull-phase='ready'] .homep__spinner {
+  stroke-width: 2.8;
+}
+.homep__pullind[data-pull-phase='refreshing'] .homep__spinner {
+  animation: homep-spin 0.8s linear infinite;
+}
+@keyframes homep-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.homep__updated {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  opacity: 0.85;
+  animation: homep-updated 1s ease-in forwards;
+}
+/* ux-rules 16: the fade itself is the last 300 ms of the second. */
+@keyframes homep-updated {
+  0%,
+  70% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Reduced motion: the page still follows the finger (it is the finger), but it does not glide back, the spinner holds still and the line goes without a fade. */
+  .homep[data-pull='settle'] > :not(.homep__pullind, .homep__progress, .lsky, .homep__pull) {
+    transition: none;
+  }
+  .homep__pullind[data-pull-phase='refreshing'] .homep__spinner {
+    animation: none;
+  }
+  .homep__updated {
+    animation: none;
+  }
+}
 .htile__value {
   font-size: 1.3125rem;
   font-weight: 800;

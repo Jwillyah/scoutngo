@@ -26,8 +26,13 @@
  *   offline   offline: ONE line "Offline · forecast from … · may have changed" (A4); back online: fresh
  *             again by itself, no tap
  *   slow3g    every answer 3 s late: fresh, never failed on the way
- *   pull      a pull down on the home asks Sky's sources too (its 20-point
- *             sky request and the observations) and the home is fresh after
+ *   pull      in the installed app (emulated: navigator.standalone, 47/34 px
+ *             insets), at 390x844, 390x664 and 412x915: mid-pull the page has
+ *             slid down and the one indicator is in the gap above it, over no
+ *             tile, no words (H5, 6 Dec 4:17 PM); the release starts ONE
+ *             refresh that asks Sky's sources too (its 20-point sky request
+ *             and the observations); the page settles back after
+ *   pulltab   in a Safari tab the app has no pull of its own (H5.5)
  *   failed    Open-Meteo refusing throughout: ONE line "Couldn't refresh ·
  *             showing 4:02 PM · Retry", no tile says it, the values and the
  *             Wind numbers stay
@@ -70,7 +75,19 @@ const browser = await webkit.launch()
 
 /** One case: a fresh phone with the spot saved, the home open at 4:02 PM, settled. */
 async function open(name, opts = {}) {
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...(opts.reducedMotion ? { reducedMotion: 'reduce' } : {}) })
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: opts.viewport ?? { width: 390, height: 844 }, serviceWorkers: 'block', ...(opts.reducedMotion ? { reducedMotion: 'reduce' } : {}) })
+  /* Batch SIMPLE-6, H5: the installed app, emulated as audit-standalone.mjs does (WebKit here has no home-screen mode): Safari's own navigator.standalone, and the iPhone 13's insets where the app reads them. */
+  if (opts.standalone)
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true })
+      const add = () => {
+        const st = document.createElement('style')
+        st.textContent = ':root{--safe-top:47px!important;--safe-bottom:34px!important}'
+        document.head.appendChild(st)
+      }
+      if (document.head) add()
+      else document.addEventListener('DOMContentLoaded', add)
+    })
   const net = { offline: false, pageNow: START.getTime(), om: [], refuseOm: 0, refuseAll: false, retryAfter: null, delayMs: 0, resetUntil: 0, sky: 0, obs: 0, other: 0, api: 'pass', apiAsked: 0 }
   await ctx.addInitScript(([spot]) => {
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
@@ -379,47 +396,150 @@ const CASES = {
     await c.ctx.close()
   },
   async pull() {
-    const c = await open('pull')
+    /*
+     * Batch SIMPLE-6, H5 (6 Dec 4:17 PM: a "Release to refresh" pill floated on the Weather tile's hour strip).
+     * In the installed app: mid-pull the page has slid down and the one indicator is in the gap above it, over
+     * no tile; released, the refresh fires once, the page holds with the spinner, then settles. At three sizes;
+     * the refresh itself is looked at on the first. In a tab: no pull of the app's own at all (pulltab).
+     */
+    const SIZES = [
+      { width: 390, height: 844 },
+      { width: 390, height: 664 },
+      { width: 412, height: 915 },
+    ]
+    for (const [i, viewport] of SIZES.entries()) {
+      const tag = `${viewport.width}x${viewport.height}`
+      const c = await open(`pull ${tag}`, { standalone: true, viewport })
+      if (c === null) continue
+      const first = i === 0
+      if (first) {
+        /* 15 min on (no tick yet at 10 min? the tick runs: let it), then a pull. */
+        await c.forward(15 * 60_000)
+        await waitFor(c.page, ENGINE_OK, 15_000)
+      }
+      const sky0 = c.net.sky
+      const obs0 = c.net.obs
+      const before = await c.page.evaluate(() => Date.now())
+      /* A finger: start, four moves and a release, each its own task with a frame between (as a phone delivers them). WebKit here has no Touch constructor: an event carrying the touch list React reads. */
+      const send = (type, y) =>
+        c.page.evaluate(([type, y]) => {
+          const home = document.querySelector('.home.homep')
+          if (home === null) return false
+          const e = new Event(type, { bubbles: true, cancelable: true })
+          const list = y === null ? [] : [{ identifier: 1, target: home, clientX: 195, clientY: y }]
+          Object.defineProperty(e, 'touches', { value: list })
+          Object.defineProperty(e, 'changedTouches', { value: list })
+          home.dispatchEvent(e)
+          return true
+        }, [type, y])
+      /* The indicator, the content's top (everything that slides), and every card it could cover. */
+      const look = () =>
+        c.page.evaluate(() => {
+          const home = document.querySelector('.home.homep')
+          const ind = document.querySelector('.homep__pullind')
+          const r = ind?.getBoundingClientRect() ?? null
+          const slid = [...(home?.children ?? [])].filter((el) => !el.matches('.homep__pullind, .homep__progress, .lsky, .homep__pull'))
+          const tops = slid.map((el) => el.getBoundingClientRect()).filter((b) => b.height > 0).map((b) => b.top)
+          const cards = [...document.querySelectorAll('.home [data-tile], .home .hmoment, .home .homep__head, .home [data-refresh-line]')].map((el) => ({ k: el.getAttribute('data-tile') ?? String(el.className).split(' ')[0], b: el.getBoundingClientRect() }))
+          const over = r === null || r.height === 0 ? [] : cards.filter(({ b }) => b.height > 0 && r.top < b.bottom && r.bottom > b.top && r.left < b.right && r.right > b.left).map(({ k }) => k)
+          return {
+            phase: ind?.getAttribute('data-pull-phase') ?? null,
+            slide: home?.getAttribute('data-pull') ?? null,
+            ind: r === null ? null : { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), h: +r.height.toFixed(1) },
+            contentTop: tops.length === 0 ? null : Math.min(...tops),
+            mainTop: document.querySelector('.homep__body')?.getBoundingClientRect().top ?? NaN,
+            over,
+            pill: document.querySelector('.homep__pull')?.textContent ?? null,
+            words: ind?.textContent ?? '',
+          }
+        })
+      const rest = await look()
+      let pulled = await send('touchstart', 200)
+      for (const y of [230, 260, 300, 340]) {
+        await c.page.waitForTimeout(50)
+        pulled = (await send('touchmove', y)) && pulled
+      }
+      await c.page.waitForTimeout(100)
+      const mid = await look()
+      await c.page.screenshot({ path: join(OUT, `pull-mid-${tag}.png`) })
+      console.log(`    ${tag} mid-pull: phase ${mid.phase}, indicator ${JSON.stringify(mid.ind)}, content top ${mid.contentTop?.toFixed(1)} (at rest ${rest.contentTop?.toFixed(1)}), body moved ${(mid.mainTop - rest.mainTop).toFixed(1)} px, over ${JSON.stringify(mid.over)}, pill ${JSON.stringify(mid.pill)}`)
+      if (!pulled) {
+        fail('pull: could not pull (no Touch in this WebKit)')
+        await c.ctx.close()
+        continue
+      }
+      if (mid.phase !== 'ready') fail(`pull ${tag}: pulled 140 px down and the indicator is "${mid.phase}", not ready`)
+      if (mid.pill !== null || /refresh/i.test(mid.words)) fail(`pull ${tag}: words while pulling ("${mid.pill ?? mid.words}"): one spinner, no pill (H5)`)
+      if (mid.ind === null || mid.ind.h <= 0) fail(`pull ${tag}: no indicator while pulling`)
+      else if (mid.contentTop === null || mid.ind.bottom > mid.contentTop) fail(`pull ${tag}: the indicator (to ${mid.ind.bottom}) reaches the content (from ${mid.contentTop?.toFixed(1)}): it must sit in the gap above`)
+      if (mid.over.length > 0) fail(`pull ${tag}: the indicator is over ${mid.over.join(', ')} (4:17 PM: the pill on the Weather tile's hour strip)`)
+      if (!(mid.mainTop - rest.mainTop >= 60)) fail(`pull ${tag}: the page did not slide down with the pull (body moved ${(mid.mainTop - rest.mainTop).toFixed(1)} px)`)
+      /* Count the refreshes the release starts: the engine going to refreshing, from now on; and the line after. */
+      await c.page.evaluate(() => {
+        window.__refreshes = 0
+        window.__updated = null
+        let was = document.querySelector('.homep__progress')?.dataset.engine
+        new MutationObserver(() => {
+          const now = document.querySelector('.homep__progress')?.dataset.engine
+          if (now === 'refreshing' && was !== 'refreshing') window.__refreshes += 1
+          was = now
+          const u = document.querySelector('.homep__updated')?.textContent
+          if (u) window.__updated = u
+        }).observe(document.querySelector('.home.homep'), { subtree: true, childList: true, attributes: true, characterData: true })
+      })
+      await send('touchend', null)
+      /* A stray second release: never a second refresh. */
+      await send('touchend', null)
+      await c.page.waitForTimeout(350)
+      const held = await look()
+      await c.page.screenshot({ path: join(OUT, `pull-released-${tag}.png`) })
+      console.log(`    ${tag} released: phase ${held.phase}, slide ${held.slide}, indicator ${JSON.stringify(held.ind)}, content top ${held.contentTop?.toFixed(1)}, over ${JSON.stringify(held.over)}`)
+      if (held.pill !== null) fail(`pull ${tag}: after the release a pill says "${held.pill}"; no text pill (H5)`)
+      if (held.ind !== null && held.contentTop !== null && held.ind.bottom > held.contentTop) fail(`pull ${tag}: released, the indicator reaches the content`)
+      if (held.over.length > 0) fail(`pull ${tag}: released, the indicator is over ${held.over.join(', ')}`)
+      if (first) {
+        const r = await freshWithin('pull to refresh', c, before, 15_000)
+        console.log(`    sky lines asked ${c.net.sky - sky0}, observation profiles ${c.net.obs - obs0}; Sky tile "${r.sky.slice(0, 60)}"`)
+        if (c.net.sky - sky0 === 0) fail('pull: the Sky tile\'s sky request was not asked again (4 Dec 4:24: Sky stayed "3 h ago")')
+      } else await waitFor(c.page, ENGINE_OK, 15_000)
+      await c.page.waitForTimeout(2_000)
+      const end = await look()
+      const fired = await c.page.evaluate(() => ({ n: window.__refreshes, updated: window.__updated }))
+      console.log(`    ${tag}: the release started ${fired.n} refresh${fired.n === 1 ? '' : 'es'}; line after ${JSON.stringify(fired.updated)}; then the indicator ${end.phase ?? 'gone'}, the page ${end.slide ?? 'at rest'}, body ${(end.mainTop - rest.mainTop).toFixed(1)} px from rest`)
+      if (fired.n !== 1) fail(`pull ${tag}: the release started ${fired.n} refreshes, not one`)
+      if (fired.updated !== null && !/^Updated \d{1,2}:\d{2}\s?[AP]M$/.test(fired.updated)) fail(`pull ${tag}: the line after says "${fired.updated}"`)
+      if (end.phase !== null || end.slide !== null || Math.abs(end.mainTop - rest.mainTop) > 0.5) fail(`pull ${tag}: 2 s after the data landed the page has not settled back (indicator ${end.phase}, ${end.slide}, ${(end.mainTop - rest.mainTop).toFixed(1)} px)`)
+      await c.ctx.close()
+    }
+  },
+  async pulltab() {
+    /* H5.5: in a Safari tab the browser owns the pull; the app adds none (it refreshes on open, on return and every 10 min). */
+    const c = await open('pull in a tab')
     if (c === null) return
-    /* 15 min on (no tick yet at 10 min? the tick runs: let it), then a pull. */
-    await c.forward(15 * 60_000)
-    await waitFor(c.page, ENGINE_OK, 15_000)
-    const sky0 = c.net.sky
-    const obs0 = c.net.obs
-    const before = await c.page.evaluate(() => Date.now())
-    /* A finger: start, four moves and a release, each its own task with a frame between (as a phone delivers them). WebKit here has no Touch constructor: an event carrying the touch list React reads. */
+    await c.page.waitForTimeout(1500)
+    const om0 = c.net.om.length
     const send = (type, y) =>
       c.page.evaluate(([type, y]) => {
         const home = document.querySelector('.home.homep')
-        if (home === null) return false
         const e = new Event(type, { bubbles: true, cancelable: true })
         const list = y === null ? [] : [{ identifier: 1, target: home, clientX: 195, clientY: y }]
         Object.defineProperty(e, 'touches', { value: list })
         Object.defineProperty(e, 'changedTouches', { value: list })
-        home.dispatchEvent(e)
-        return true
+        home?.dispatchEvent(e)
       }, [type, y])
-    let pulled = await send('touchstart', 200)
+    await send('touchstart', 200)
     for (const y of [230, 260, 300, 340]) {
       await c.page.waitForTimeout(50)
-      pulled = (await send('touchmove', y)) && pulled
+      await send('touchmove', y)
     }
-    const pill = await c.page.evaluate(() => document.querySelector('.homep__pull')?.textContent ?? null)
+    const mid = await c.page.evaluate(() => ({ ind: document.querySelector('.homep__pullind') !== null, pill: document.querySelector('.homep__pull')?.textContent ?? null, slide: document.querySelector('.home.homep')?.getAttribute('data-pull') ?? null }))
     await send('touchend', null)
-    const after = await c.page.evaluate(() => document.querySelector('.homep__pull')?.textContent ?? null)
-    console.log(`    the pull said "${pill}", then "${after}"`)
-    if (pill !== 'Release to refresh') fail(`pull: pulled 140 px down and the home said "${pill}", not "Release to refresh"`)
-    /* Addendum 5, F1 + E5: one refresh indicator, the thin line; no "Refreshing" pill after the release (src/config/flags.ts HOME_PULL_REFRESHING_PILL). */
-    if (after !== null) fail(`pull: after the release a pill says "${after}"; the thin line is the one refresh indicator`)
-    if (!pulled) {
-      fail('pull: could not pull (no Touch in this WebKit)')
-      await c.ctx.close()
-      return
-    }
-    await c.page.waitForTimeout(500)
-    const r = await freshWithin('pull to refresh', c, before, 15_000)
-    console.log(`    sky lines asked ${c.net.sky - sky0}, observation profiles ${c.net.obs - obs0}; Sky tile "${r.sky.slice(0, 60)}"`)
-    if (c.net.sky - sky0 === 0) fail('pull: the Sky tile\'s sky request was not asked again (4 Dec 4:24: Sky stayed "3 h ago")')
+    await c.page.waitForTimeout(1500)
+    looked += 1
+    const asked = c.net.om.length - om0
+    console.log(`  pull in a tab: indicator ${mid.ind}, pill ${JSON.stringify(mid.pill)}, page ${mid.slide ?? 'still'}; Open-Meteo asked ${asked} times after`)
+    if (mid.ind || mid.pill !== null || mid.slide !== null) fail('pull in a tab: the app drew its own pull; in a tab the browser owns it (H5.5)')
+    if (asked > 0) fail(`pull in a tab: the release asked Open-Meteo ${asked} times; in a tab the app's pull is off`)
     await c.ctx.close()
   },
   async failed() {
@@ -507,17 +627,27 @@ const CASES = {
           const cs = getComputedStyle(p)
           window.__line.push({ t: Math.round(performance.now() - t0), on: p.hasAttribute('data-refreshing'), o: Number(cs.opacity), h: p.getBoundingClientRect().height })
         }, 25)
+        /*
+         * The moment the refresh mark goes on, from the change itself (SIMPLE-6, run 5): a 25 ms sampler
+         * starved by a loaded machine saw the mark first a few hundred ms late, so the line's own 400 ms
+         * appearance fell inside its "first 350 ms" (gate failures at load 12-13, never alone).
+         */
+        window.__lineOn = null
+        new MutationObserver(() => {
+          if (window.__lineOn === null && p.hasAttribute('data-refreshing')) window.__lineOn = Math.round(performance.now() - t0)
+        }).observe(p, { attributes: true, attributeFilter: ['data-refreshing'] })
       })
       await foreground(c)
       await waitFor(c.page, ENGINE_OK, 30_000)
       await c.page.waitForTimeout(800)
-      const xs = await c.page.evaluate(() => {
+      const { xs, on } = await c.page.evaluate(() => {
         clearInterval(window.__lineTimer)
-        return window.__line
+        return { xs: window.__line, on: window.__lineOn }
       })
       c.net.delayMs = 0
       looked += 1
-      const start = xs.find((x) => x.on)
+      const seen = xs.find((x) => x.on)
+      const start = seen === undefined ? undefined : { ...seen, t: on ?? seen.t }
       const end = start === undefined ? undefined : xs.find((x) => x.t > start.t && !x.on)
       if (start === undefined || end === undefined) {
         fail(`${name}: no refresh seen on the line (${xs.length} samples)`)

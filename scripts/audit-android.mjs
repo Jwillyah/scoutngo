@@ -26,11 +26,14 @@
  *                wrongly land on
  *   menu, map    Menu opens and Back closes it; the map opens and Back is the home
  *   leaving      from the home Back does leave (the app is not a trap)
- *   pull         a touch pull down on the home shows the app's own
- *                "Pull to refresh"; the document did not reload (a marker
- *                survives, no new navigation entry in performance); html and
- *                body both carry overscroll-behavior: none, which is how a
- *                page tells Chrome the pull is not its own
+ *   pull         in a Chrome TAB a touch pull down on the home draws no
+ *                pull of the app's own (Batch SIMPLE-6, H5.5: the browser
+ *                owns it there) and the document did not reload (a marker
+ *                survives); html and body both carry overscroll-behavior:
+ *                none. In the INSTALLED app (display-mode standalone,
+ *                emulated) a real touch pull (CDP touch events) slides the
+ *                page down with the one spinner in the gap above it, over no
+ *                tile; the release refreshes without reloading the document
  *
  * NOT LOOKED AT, SAID PLAINLY: the real Back gesture and button of an Android
  * phone, Chrome's pull-to-refresh UI (headless Chromium has none: the CSS that
@@ -220,14 +223,15 @@ try {
   for (let y = 300; y <= 620; y += 20) {
     await touch('touchMove', y)
     await wait(30)
-    seen = (await ev(`document.querySelector('.homep__pull')?.dataset.pull ?? null`)) ?? seen
+    seen = (await ev(`document.querySelector('.homep__pull')?.dataset.pull ?? document.querySelector('.homep__pullind')?.dataset.pullPhase ?? document.querySelector('.home.homep')?.dataset.pull ?? null`)) ?? seen
   }
   await shot('pull')
   await touch('touchEnd', 620)
   await wait(1500)
   const marker = await ev(`window.__marker ?? null`)
-  if (seen === null) fail('a touch pull down on the home showed no "Pull to refresh": the pull was not looked at')
-  else pass(`pull: the app's own pull showed (${seen})`)
+  /* Batch SIMPLE-6, H5.5: in a tab the browser owns the pull; the installed app's pull is looked at below. */
+  if (seen !== null) fail(`a touch pull in a Chrome tab drew the app's own pull (${seen}); in a tab the browser owns it`)
+  else pass('pull: in a tab the app draws no pull of its own')
   if (marker !== 'same document') fail('the pull reloaded the document')
   else pass('pull: the document did not reload')
 
@@ -286,6 +290,9 @@ try {
     } catch {
       /* about:blank */
     }
+    /* Batch SIMPLE-6, H5: launched from the icon, display-mode standalone (src/lib/displayMode.ts reads it). */
+    const mm = window.matchMedia.bind(window)
+    window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false } : mm(q))
     const add = () => {
       const s = document.createElement('style')
       s.textContent = ':root{--safe-top:24px!important;--safe-bottom:0px!important}'
@@ -301,6 +308,57 @@ try {
   await ip.locator('.home [data-tile]').first().waitFor({ timeout: 20_000 })
   await ip.waitForTimeout(2500)
   await ip.screenshot({ path: join(OUT, 'installed-home.png') })
+  /* Batch SIMPLE-6, H5: the installed app's own pull, with real touch events (CDP). */
+  {
+    const icdp = await inst.newCDPSession(ip)
+    await ip.evaluate(() => {
+      window.__marker = 'same document'
+    })
+    const restTop = await ip.evaluate(() => document.querySelector('.homep__body')?.getBoundingClientRect().top ?? NaN)
+    const itouch = (type, y) => icdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 206, y }] })
+    await itouch('touchStart', 300)
+    for (let y = 300; y <= 500; y += 20) {
+      await itouch('touchMove', y)
+      await ip.waitForTimeout(30)
+    }
+    await ip.waitForTimeout(150)
+    const mid = await ip.evaluate(() => {
+      const ind = document.querySelector('.homep__pullind')
+      const r = ind?.getBoundingClientRect() ?? null
+      const cards = [...document.querySelectorAll('.home [data-tile], .home .hmoment, .home .homep__head')].map((el) => el.getBoundingClientRect())
+      const over = r === null ? 0 : cards.filter((b) => b.height > 0 && r.top < b.bottom && r.bottom > b.top).length
+      const headTop = document.querySelector('.homep__head')?.getBoundingClientRect().top ?? NaN
+      return { phase: ind?.dataset.pullPhase ?? null, bottom: r?.bottom ?? null, headTop, bodyTop: document.querySelector('.homep__body')?.getBoundingClientRect().top ?? NaN, over, pill: document.querySelector('.homep__pull')?.textContent ?? null }
+    })
+    await ip.screenshot({ path: join(OUT, 'installed-pull.png') })
+    await itouch('touchEnd', 500)
+    /*
+     * What the release did, sampled every 50 ms for 1.5 s: it must have started the refresh (the spinner
+     * spinning, or "Updated"). Data only seconds old can come back at once, and when a source stays older
+     * than the pull the gap just closes (src/core/pullGesture.ts), so one look at 400 ms could miss it.
+     */
+    const phases = await ip.evaluate(async () => {
+      const seen = []
+      for (let i = 0; i < 30; i += 1) {
+        seen.push(document.querySelector('.homep__pullind')?.dataset.pullPhase ?? null)
+        await new Promise((r) => setTimeout(r, 50))
+      }
+      return seen
+    })
+    const rel = phases.find((p) => p === 'refreshing' || p === 'updated') ?? phases[0] ?? null
+    await ip.waitForTimeout(2900)
+    const after = await ip.evaluate(() => ({ marker: window.__marker ?? null, slide: document.querySelector('.home.homep')?.dataset.pull ?? null, bodyTop: document.querySelector('.homep__body')?.getBoundingClientRect().top ?? NaN }))
+    console.log(`  installed pull: mid ${JSON.stringify(mid)}, body moved ${(mid.bodyTop - restTop).toFixed(1)} px; released ${rel}; after ${JSON.stringify(after)}`)
+    if (mid.phase !== 'ready') fail(`installed pull: a 200 px touch pull showed the indicator "${mid.phase}", not ready`)
+    else if (mid.bottom === null || mid.bottom > mid.headTop || mid.over > 0) fail(`installed pull: the indicator (to ${mid.bottom}) is not in the gap above the content (from ${mid.headTop}), or over ${mid.over} cards`)
+    else if (mid.pill !== null) fail(`installed pull: a pill says "${mid.pill}"`)
+    else if (!(mid.bodyTop - restTop >= 60)) fail(`installed pull: the page did not slide down (${(mid.bodyTop - restTop).toFixed(1)} px)`)
+    else pass(`installed pull: the page slid ${(mid.bodyTop - restTop).toFixed(0)} px, the spinner in the gap above it, over no card`)
+    if (rel !== 'refreshing' && rel !== 'updated') fail(`installed pull: released, the indicator is "${rel}", not refreshing`)
+    else if (after.marker !== 'same document') fail('installed pull: the release reloaded the document')
+    else if (after.slide !== null || Math.abs(after.bodyTop - restTop) > 0.5) fail(`installed pull: 4 s after the release the page has not settled back (${after.slide}, ${(after.bodyTop - restTop).toFixed(1)} px)`)
+    else pass(`installed pull: released, ${rel}; the page settled back, the same document`)
+  }
   for (const kind of ['weather', 'sky']) {
     await ip.locator(kind === 'weather' ? '.home .hwtile__main' : `.home [data-tile="${kind}"] .htile__open`).first().tap({ timeout: 5000 })
     await ip.waitForTimeout(2500)
