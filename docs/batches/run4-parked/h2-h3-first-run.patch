@@ -1,0 +1,818 @@
+diff --git a/scripts/audit-android.mjs b/scripts/audit-android.mjs
+index 4ea281f..d56a927 100644
+--- a/scripts/audit-android.mjs
++++ b/scripts/audit-android.mjs
+@@ -242,6 +242,38 @@ try {
+   if (out.startsWith(APP_ORIGIN)) fail(`from the home, ${presses} Backs and still in the app: the app is a trap`)
+   else pass(`leaving: from the home the app let go in ${presses} Back${presses === 1 ? '' : 's'} (${out})`)
+ 
++  /*
++   * ------------------------------------- first run: the system Back (SIMPLE-6, H2)
++   * A fresh install, opened from about:blank: landing › Open ScoutNGo › the system Back is the
++   * landing page again (the first run's ‹, src/lib/systemBack.ts), never the page before the
++   * app and never a blank page.
++   */
++  const fresh = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 412, height: 915 }, serviceWorkers: 'block' })
++  await fresh.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }))
++  const fp = await fresh.newPage()
++  await fp.clock.install({ time: new Date('2026-11-02T15:30:00Z') })
++  await fp.clock.resume()
++  await fp.goto('about:blank')
++  await fp.goto(`${APP_ORIGIN}/`)
++  const opened = await fp.locator('.land__go').tap({ timeout: 10_000 }).then(() => true, () => false)
++  if (!opened) fail('first run: a fresh install showed no landing with its Open button')
++  else {
++    await fp.locator('.spick__back').waitFor({ timeout: 10_000 }).catch(() => {})
++    /* The guard goes on a moment after the tap (LOOK_AFTER_MS). */
++    await fp.waitForTimeout(3000)
++    const where = await fp.evaluate(`document.querySelector('.spick__title')?.textContent ?? null`)
++    await fp.goBack({ waitUntil: 'commit' }).catch(() => null)
++    await fp.waitForTimeout(1500)
++    const at = await fp.evaluate(`location.origin + location.pathname`).catch(() => 'gone')
++    const now = at.startsWith(APP_ORIGIN) ? JSON.parse(await fp.evaluate(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick'), blank: document.body.innerText.trim().length === 0 })`)) : null
++    console.log(`  first run: ${where}, then the system Back: ${at} ${JSON.stringify(now)}`)
++    if (where !== 'Where do you go outside?') fail(`first run: Open showed ${JSON.stringify(where)}, not "Where do you go outside?"`)
++    else if (now === null) fail(`first run: the system Back from "Where do you go outside?" left the app for ${at}`)
++    else if (!now.landing || now.picker || now.blank) fail(`first run: the system Back did not go back to the landing page: ${JSON.stringify(now)}`)
++    else pass('first run: landing › Open › the system Back is the landing page')
++  }
++  await fresh.close()
++
+   /* ------------------------------------------- the installed look, for the contact sheet */
+   const inst = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 412, height: 915 }, serviceWorkers: 'block' })
+   await inst.addInitScript((spot) => {
+diff --git a/scripts/audit-briefing.mjs b/scripts/audit-briefing.mjs
+index 13771e3..618aeb5 100644
+--- a/scripts/audit-briefing.mjs
++++ b/scripts/audit-briefing.mjs
+@@ -20,8 +20,10 @@
+  *             only for a Likely or Possible call
+  *   dock      Map and Menu, nothing else; Menu opens the menu
+  *   words     never "safe", never "clear to", never a red ground
+- *   first run a bare launch: "Where do you go?" with its box focused, spots
+- *             near the location once, one tap to the home; then "What do you
++ *   first run a bare launch: "Where do you go outside?" with its box focused;
++ *             its ‹ goes back to the landing and Open brings it back (SIMPLE-6
++ *             H2); "Use my location once" opens the home at once, no list
++ *             step, and the home's spot ⌄ leads with Nearby (H3); then "What do you
+  *             do outside?": the four without Fish (off behind HOME_FISH_TILE,
+  *             addendum 6, G3); ONE tap on Drone picks it, keeps it on the
+  *             phone and keeps the five tiles, "Drone first"
+@@ -202,8 +204,34 @@ try {
+       const asked = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
+       const focused = await ev(`document.activeElement?.classList.contains('spick__search') ?? false`)
+       console.log(`  first run: ${asked}, the search box ${focused ? 'focused' : 'NOT focused'}`)
+-      if (asked !== 'Where do you go?') fail(`a bare first launch did not ask where you go (${JSON.stringify(asked)})`)
++      if (asked !== 'Where do you go outside?') fail(`a bare first launch did not ask where you go outside (${JSON.stringify(asked)})`)
+       if (!focused) fail('the first run\'s search box is not focused: typing would need a tap on it first')
++      /*
++       * SIMPLE-6, H2: the words (town first; the empty state word for word), and the ‹ at the top
++       * left goes back to the landing page, whose Open brings the page back. Tapped where a finger
++       * would: what is on top at the ‹'s own centre must be the ‹.
++       */
++      const words = JSON.parse(await ev(`JSON.stringify({ placeholder: document.querySelector('.spick__search')?.placeholder ?? null, empty: document.querySelector('[data-empty="your-spots"]')?.textContent ?? null, privacy: [...document.querySelectorAll('.spick__foot')].some((e) => /Kept on this phone only/.test(e.textContent)) })`))
++      console.log(`  H2 words: ${JSON.stringify(words)}`)
++      if (words.placeholder !== 'Town, address, beach or park') fail(`the search says ${JSON.stringify(words.placeholder)}, not "Town, address, beach or park"`)
++      if (words.empty !== "No spots yet. Search above, or use your location once to see what's near you.") fail(`the empty Your spots says ${JSON.stringify(words.empty)}`)
++      if (!words.privacy) fail('the privacy line is gone from the first run')
++      const backAt = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.spick__back'); if (!b) return null; const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { left: Math.round(r.left), top: Math.round(r.top), w: Math.round(r.width), onTop: !!h && (h === b || b.contains(h)) } })())`))
++      console.log(`  H2 the ‹: ${JSON.stringify(backAt)}`)
++      if (backAt === null) fail('the first run has no ‹ back to the landing page')
++      else {
++        if (!backAt.onTop || backAt.w < 44 || backAt.left > 40) fail(`the first run's ‹ is not a 44 px control on top at the top left: ${JSON.stringify(backAt)}`)
++        await page.locator('.spick__back').click({ timeout: 4000 }).catch(() => fail('the first run\'s ‹ could not be tapped'))
++        await wait(1200)
++        const landed = JSON.parse(await ev(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick'), blank: document.body.innerText.trim().length === 0 })`))
++        console.log(`  H2 ‹ pressed: ${JSON.stringify(landed)}`)
++        if (!landed.landing || landed.picker || landed.blank) fail(`the first run's ‹ did not go back to the landing page: ${JSON.stringify(landed)}`)
++        await page.locator('.land__go').click({ timeout: 5000 }).catch(() => fail('back on the landing, its Open button could not be tapped'))
++        await wait(1500)
++        const again = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
++        console.log(`  H2 Open again: ${again}`)
++        if (again !== 'Where do you go outside?') fail(`landing › Open › ‹ › Open did not bring "Where do you go outside?" back (${JSON.stringify(again)})`)
++      }
+       /*
+        * SIMPLE-5 addendum 6, G4: with no location the page is the title, the search, "Use my
+        * location once" and the Your spots empty state, and nothing else until typing: no Try
+@@ -238,23 +266,26 @@ try {
+       }
+       await page.locator('.spick__search').fill('').catch(() => {})
+       await wait(500)
+-      await page.getByRole('button', { name: 'Use my location once' }).click().catch(() => {})
+-      await wait(2500)
+-      const rows = await ev(`[...document.querySelectorAll('.spick__row .spick__name')].map((e) => e.textContent)`)
+-      console.log(`  spots near: ${JSON.stringify(rows)}`)
+-      if (!Array.isArray(rows) || rows.length === 0) fail('no known spots offered near the location')
+-      /* G4: the six nearest of our spots, each with its distance (the sub line ends "· N mi" or "· here" before any facing). */
+-      const nearRows = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.spick [aria-label="Spots"] .spick__row')].filter((b) => !/^Right here/.test(b.querySelector('.spick__name')?.textContent ?? '')).map((b) => b.querySelector('.spick__sub')?.textContent ?? ''))`))
+-      console.log(`  the nearest: ${nearRows.length}, ${JSON.stringify(nearRows)}`)
+-      if (nearRows.length !== 6) fail(`with a location near Virginia Beach the picker offers ${nearRows.length} of our spots, not the six nearest`)
+-      if (!nearRows.every((s) => /· (\d+(\.\d)? mi|here)\b/.test(s))) fail(`a nearest spot has no distance: ${JSON.stringify(nearRows)}`)
+-      await page.locator('.spick__row').first().click().catch(() => {})
++      /*
++       * SIMPLE-6, H3: "Use my location once" opens the home at the place itself: no list step.
++       * The clock for the tiles starts at the tap (H3.5: all tiles loaded within 10 s).
++       */
++      await page.getByRole('button', { name: 'Use my location once' }).click().catch(() => fail('no "Use my location once" on the first run'))
++      const picked = Date.now()
++      let straight = null
++      while (Date.now() - picked < 6000) {
++        straight = JSON.parse(await ev(`JSON.stringify({ home: !!document.querySelector('.home .homep__spotname'), list: document.querySelectorAll('.spick .spick__row').length, picker: !!document.querySelector('.spick') })`))
++        if (straight.home || straight.list > 0) break
++        await wait(150)
++      }
++      console.log(`  H3 location once, ${Date.now() - picked} ms: ${JSON.stringify(straight)}`)
++      if (straight === null || !straight.home) fail(`"Use my location once" did not open the home (${JSON.stringify(straight)})`)
++      if (straight !== null && (straight.list > 0 || straight.picker)) fail(`"Use my location once" showed a list step first (${JSON.stringify(straight)})`)
+       /*
+        * Addendum 6, G6: the five tiles' pictures (the sky's arc, the drone's
+        * bars, the wind's arrows, the tide's curve, the surf's bars) are drawn
+        * within 10 s of the pick, each 12 px or more of it on screen.
+        */
+-      const picked = Date.now()
+       const PICS = `JSON.stringify([...document.querySelectorAll('.home .htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); return { k: t.dataset.tile, h: p !== null && d !== null && getComputedStyle(p).display !== 'none' ? Math.round(Math.min(p.getBoundingClientRect().height, d.getBoundingClientRect().height)) : 0, ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= tr.bottom + 1 && r.top >= tr.top - 1 }).map((e) => e.textContent.trim()) } }))`
+       let pics = []
+       while (Date.now() - picked < 10_000) {
+@@ -265,6 +296,31 @@ try {
+       console.log(`  pictures ${Date.now() - picked} ms after the pick: ${pics.map((p) => `${p.k} ${p.h} px${p.k === 'surf' ? ` [${p.ticks.join(' ')}]` : ''}`).join(' · ')}`)
+       if (pics.length !== 5) fail(`a fresh install's home has ${pics.length} tiles 10 s after the pick, not 5`)
+       for (const p of pics) if (p.h < 12) fail(`a fresh install: the ${p.k} tile drew no picture within 10 s of the pick`)
++      /*
++       * SIMPLE-6: the Wind tile's line is ONE row here (390 x 664, at the located point, where
++       * the side is "cross-onshore"), and its side word is drawn whole inside it; only the
++       * gusts may give way (src/core/homeDay.ts windTileLine).
++       */
++      const windLine = JSON.parse(await ev(`JSON.stringify((() => {
++        const l = document.querySelector('.home [data-tile="wind"] .htile__line'); if (!l) return null
++        const lr = l.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(l).lineHeight)
++        const side = /\\b(offshore|cross-offshore|cross-shore|cross-onshore|onshore)\\b/.exec(l.textContent ?? '')?.[1] ?? null
++        let sideIn = null
++        const walk = document.createTreeWalker(l, NodeFilter.SHOW_TEXT)
++        for (let n = walk.nextNode(); n !== null; n = walk.nextNode()) {
++          const i = side === null ? -1 : n.textContent.indexOf(side); if (i < 0) continue
++          const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + side.length); const b = r.getBoundingClientRect()
++          sideIn = b.width > 0 && b.top >= lr.top - 1 && b.bottom <= lr.bottom + 1 && b.left >= lr.left - 1 && b.right <= lr.right + 1; break
++        }
++        const give = l.querySelector('.htile__give'); const gr = give?.getBoundingClientRect() ?? null
++        return { text: l.textContent, h: Math.round(lr.height), lh: Math.round(lh), side, sideIn, gusts: gr === null ? null : gr.top < lr.bottom - 1 ? 'shown' : 'gave way' }
++      })())`))
++      console.log(`  wind line at 390 x 664: ${JSON.stringify(windLine)}`)
++      if (windLine === null) fail('a fresh install: the Wind tile has no line to check')
++      else {
++        if (windLine.h > windLine.lh * 1.5) fail(`a fresh install: the Wind tile's line takes ${windLine.h} px, more than one row of ${windLine.lh} px`)
++        if (windLine.side !== null && windLine.sideIn !== true) fail(`a fresh install: the Wind tile's side word "${windLine.side}" is not drawn whole in its line`)
++      }
+       /* Addendum 5, F6: the Surf chart keeps its axis, "now" and its last hour (D1). */
+       const surfPic = pics.find((p) => p.k === 'surf')
+       if (surfPic !== undefined && surfPic.h >= 12 && (!surfPic.ticks.includes('now') || surfPic.ticks.length < 2)) fail(`a fresh install: the Surf tile's bars have no time words (${JSON.stringify(surfPic.ticks)})`)
+@@ -312,6 +368,28 @@ try {
+       const again = await ev(`!!document.querySelector('.actpick--sheet')`)
+       console.log(`  after a reload, the picker is ${again ? 'BACK' : 'not shown'}`)
+       if (again) fail('the picker came back by itself after it was answered')
++      /*
++       * SIMPLE-6, H3.3 + H3.5: the home's spot ⌄ leads with Nearby, the six nearest of our
++       * spots each with its distance, then Your spots, then the search.
++       */
++      await page.locator('.homep__spot').click({ timeout: 4000 }).catch(() => fail('the home\'s spot ⌄ could not be tapped'))
++      await wait(1500)
++      const drop = JSON.parse(await ev(`JSON.stringify((() => {
++        const p = document.querySelector('.spick'); if (!p) return { none: true }
++        const y = (s) => { const e = p.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.height > 0 ? Math.round(r.top + p.scrollTop) : null }
++        const subs = [...p.querySelectorAll('[data-nearby] .spick__row')].map((b) => b.querySelector('.spick__sub')?.textContent ?? '')
++        return { label: [...p.querySelectorAll('.spick__label')].map((e) => e.textContent)[0] ?? null, nearby: y('[data-nearby]'), yours: y('[data-empty="your-spots"], [aria-label="Your spots"]'), search: y('.spick__search'), subs, focused: document.activeElement?.classList.contains('spick__search') ?? false }
++      })())`))
++      console.log(`  H3 the spot ⌄: ${JSON.stringify(drop)}`)
++      await page.screenshot({ path: join(OUT, `spot-dropdown-nearby.png`) })
++      if (drop.none) fail('the home\'s spot ⌄ opened no picker')
++      else {
++        if (drop.label !== 'Nearby' || drop.nearby === null) fail(`the spot ⌄ does not lead with Nearby (${JSON.stringify(drop)})`)
++        else if (!(drop.nearby < drop.yours && drop.yours < drop.search)) fail(`the spot ⌄ is not Nearby, Your spots, then the search (${JSON.stringify(drop)})`)
++        if (drop.subs.length !== 6) fail(`near Virginia Beach the spot ⌄ offers ${drop.subs.length} of our spots, not the six nearest`)
++        if (!drop.subs.every((t) => /· (\d+(\.\d)? mi|here)\b/.test(t))) fail(`a Nearby spot has no distance: ${JSON.stringify(drop.subs)}`)
++        if (drop.focused) fail('the spot ⌄ focused its search: the keyboard would cover Nearby')
++      }
+       await ctx.close()
+     }
+     await ctx.close()
+diff --git a/scripts/audit-pages.mjs b/scripts/audit-pages.mjs
+index 87d74b8..9dd9282 100644
+--- a/scripts/audit-pages.mjs
++++ b/scripts/audit-pages.mjs
+@@ -325,7 +325,19 @@ try {
+          */
+         await page.locator('.spick__search').fill('beach').catch(() => {})
+         await wait(1200)
+-        const x = JSON.parse(await ev(`(() => { const p = document.querySelector('.spick'); if (p) p.scrollTop = p.scrollHeight; const b = document.querySelector('.spick__x'); if (!p || !b) return JSON.stringify({ none: true }); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return JSON.stringify({ can: p.scrollHeight - p.clientHeight, scrolled: p.scrollTop, top: Math.round(r.top), onTop: !!h && (h === b || b.contains(h)) }) })()`))
++        const SCROLLED = `(() => { const p = document.querySelector('.spick'); if (p) p.scrollTop = p.scrollHeight; const b = document.querySelector('.spick__x'); if (!p || !b) return JSON.stringify({ none: true }); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return JSON.stringify({ can: p.scrollHeight - p.clientHeight, scrolled: p.scrollTop, top: Math.round(r.top), onTop: !!h && (h === b || b.contains(h)) }) })()`
++        let x = JSON.parse(await ev(SCROLLED))
++        /*
++         * SIMPLE-6, H3: typing puts the answers right under the box and Nearby steps aside, so on
++         * a tall screen "beach" no longer fills it. The × is then checked against a scroll on a
++         * shorter window (the keyboard's share of a phone), and the window put back.
++         */
++        const tall = page.viewportSize()
++        if (!x.none && x.can <= 0 && tall !== null) {
++          await page.setViewportSize({ width: tall.width, height: 480 })
++          await wait(600)
++          x = { ...JSON.parse(await ev(SCROLLED)), shortWindow: 480 }
++        }
+         console.log(`  spot search × with the list scrolled: ${JSON.stringify(x)}`)
+         await page.screenshot({ path: join(OUT, `picker-scrolled-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
+         if (x.none) fail(`${label}: the spot search has no ×`)
+@@ -333,6 +345,7 @@ try {
+         else if (!x.onTop) fail(`${label}: with the list scrolled, the spot search's × is not on the glass to tap (its top at ${x.top} px)`)
+         const box = await page.locator('.spick__x').boundingBox()
+         if (box !== null) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
++        if (tall !== null && x.shortWindow !== undefined) await page.setViewportSize(tall)
+       } else await page.keyboard.press('Escape')
+       await expectOn(`home › spot search › ${how}`, 'home')
+     }
+diff --git a/src/App.tsx b/src/App.tsx
+index 6b7ced5..989862d 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1643,6 +1643,8 @@ function App() {
+     const focus = () => {
+       const box = document.querySelector<HTMLInputElement>('.spick__search')
+       if (box !== null) {
++        /* SIMPLE-6, H3: the spot ⌄ with spots Nearby leads with them, one tap; a keyboard would cover them. */
++        if (document.querySelector('.spick [data-nearby]') !== null) return
+         if (document.activeElement !== box) box.focus()
+         return
+       }
+@@ -3090,7 +3092,7 @@ function App() {
+       {firstRunSearch || spotPickOpen ? (
+         <Suspense fallback={null}>
+         <SpotPicker
+-          title={centre === null ? 'Where do you go?' : 'Find a spot'}
++          title={centre === null ? 'Where do you go outside?' : 'Find a spot'}
+           saved={spots.flatMap((sp) => {
+             const at = venueLatLon(sp.venue)
+             return at === null ? [] : [{ id: sp.id, name: sp.name, at }]
+@@ -3098,6 +3100,8 @@ function App() {
+           around={centre}
+           onPick={chooseSpot}
+           onClose={centre === null ? undefined : () => setSpotPickOpen(false)}
++          /* SIMPLE-6, H2.1: the first run's ‹ goes back to the landing page (the system Back presses it, src/lib/systemBack.ts). */
++          onBack={firstRunSearch && !spotPickOpen ? () => setLandingSeen(false) : undefined}
+           onDropPin={() => {
+             setPinDropWanted(true)
+             setSpotPick(null)
+diff --git a/src/components/SpotPicker.tsx b/src/components/SpotPicker.tsx
+index 474864e..00e3d72 100644
+--- a/src/components/SpotPicker.tsx
++++ b/src/components/SpotPicker.tsx
+@@ -14,7 +14,7 @@ import { judgeFix, locatedName } from '../core/locatedSpot.ts'
+ import { bundledPlaceName } from '../core/nearestPlace.ts'
+ import { bundledPlaces } from '../lib/useBundledPlaceName.ts'
+ import { PINNED_PLACEHOLDER } from '../lib/search.ts'
+-import { PICKER_FIRST_MIDSCREEN, PICKER_TABS, PICKER_TRY_CHIPS } from '../config/flags.ts'
++import { PICKER_FIRST_MIDSCREEN, PICKER_LOCATE_LIST, PICKER_TABS, PICKER_TRY_CHIPS } from '../config/flags.ts'
+ import { spotLiveLine } from '../core/spotLiveLine.ts'
+ import { heldHomeLine } from '../lib/homeLine.ts'
+ 
+@@ -53,9 +53,16 @@ interface SpotPickerProps {
+   onClose?: () => void
+   /** "Drop a pin on the map" when nothing is found: opens the map where a long press drops one. Absent: the button is not shown. */
+   onDropPin?: () => void
++  /** SIMPLE-6, H2: the first run's ‹ back, to the landing page. Absent: no back (the switcher has its ×). */
++  onBack?: () => void
+ }
+ 
+-export function SpotPicker({ title, saved, around, initialQuery = '', onPick, onClose, onDropPin }: SpotPickerProps) {
++/* SIMPLE-6, H2.3: general first; a beach is one of the places, not the lead. */
++export const PICKER_PLACEHOLDER = 'Town, address, beach or park'
++/* SIMPLE-6, H2.4: the first run's empty Your spots, word for word. */
++export const PICKER_EMPTY_FIRST = "No spots yet. Search above, or use your location once to see what's near you."
++
++export function SpotPicker({ title, saved, around, initialQuery = '', onPick, onClose, onDropPin, onBack }: SpotPickerProps) {
+   const [query, setQuery] = useState(initialQuery)
+   /* Batch 3D, Section 2: the map's spots already kept on this phone, read once, searched by name; nothing is asked. */
+   const [osm, setOsm] = useState<SpotIn[]>([])
+@@ -136,6 +143,11 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
+       .then(({ spots, towns }) => bundledPlaceName(at, spots, towns))
+       .catch(() => null)
+     setLocating(null)
++    /* SIMPLE-6, H3: straight to the home at the place itself; its spot ⌄ holds the spots near it (Nearby). The list step is behind PICKER_LOCATE_LIST. */
++    if (!PICKER_LOCATE_LIST) {
++      onPick(at, locatedName(at, named))
++      return
++    }
+     setCentre({ at, label: 'your location', name: locatedName(at, named) })
+   }
+ 
+@@ -157,10 +169,90 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
+   /* Either way the paste-a-link way in stays: it needs no signal. */
+   const nothingFound = lookedAndNone || couldNotLook
+ 
++  /*
++   * SIMPLE-6, H3: the home's spot ⌄ (a place to look around): Nearby first, then Your spots, then
++   * the search; typing puts the answers under the box and the two lists step aside (your own spots
++   * are searched with the rest). The first run keeps title, search, location once, Your spots (G4).
++   */
++  const switcher = around !== null
++  const nearBlock =
++    centre === null || (centre.label === 'here' && near.length === 0) ? null : (
++      <>
++        <p className="spick__label">{centre.label === 'here' ? 'Nearby' : `Spots near ${centre.label}`}</p>
++        <ul className="spick__list" aria-label="Nearby" data-nearby="">
++          {near.map((s) => {
++            const line = live(s.spot.at)
++            return (
++              <li key={s.spot.id}>
++                <button type="button" className="spick__row" onClick={() => onPick(s.spot.at, s.spot.name)}>
++                  <span className="spick__name">{s.spot.name}</span>
++                  <span className="spick__sub">
++                    {s.kind} · {miles(s.km)}
++                    {s.facingWord === null ? '' : ` · ${s.facingWord}`}
++                  </span>
++                  {line === null ? null : (
++                    <span className="spick__sub spick__live" data-live-line="">
++                      {line}
++                    </span>
++                  )}
++                </button>
++              </li>
++            )
++          })}
++          {centre.label === 'here' ? null : (
++            <li>
++              <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.name ?? centre.label)}>
++                <span className="spick__name">{centre.label === 'your location' ? 'Right here' : centre.label}</span>
++                <span className="spick__sub">{[centre.name, near.length === 0 ? 'no known spots within 25 mi' : 'the place itself'].filter((x) => x !== undefined).join(' · ')}</span>
++              </button>
++            </li>
++          )}
++        </ul>
++      </>
++    )
++  /* G4: Your spots, always there until typing: nearest first with a location, each with its distance and live line; empty, what to do. */
++  const yoursBlock = (
++    <>
++      <p className="spick__label">Your spots</p>
++      {yours.length === 0 ? (
++        <p className="spick__note spick__empty" data-empty="your-spots">
++          {centre === null ? PICKER_EMPTY_FIRST : 'No spots kept yet.'}
++        </p>
++      ) : (
++        <ul className="spick__list" aria-label="Your spots">
++          {yours.slice(0, 5).map(({ spot: s, km }) => {
++            const line = live(s.at)
++            return (
++              <li key={s.id}>
++                <button type="button" className="spick__row" onClick={() => onPick(s.at, s.name)}>
++                  <span className="spick__name">{s.name}</span>
++                  {km === null ? null : <span className="spick__sub">{miles(km)}</span>}
++                  {line === null ? null : (
++                    <span className="spick__sub spick__live" data-live-line="">
++                      {line}
++                    </span>
++                  )}
++                </button>
++              </li>
++            )
++          })}
++        </ul>
++      )}
++    </>
++  )
++
+   return (
+     /* Batch DRONE, Section 6.6: the first run (nothing searched, saved or near): the block sits in the middle, not over an empty two-thirds. No "nearest" spots: with no location there is no nearest. */
+-    <div className={`spick${firstRun ? ' spick--first' : ''}`} role="dialog" aria-label={title}>
++    <div className={`spick${firstRun ? ' spick--first' : ''}${switcher ? ' spick--switch' : ''}`} role="dialog" aria-label={title}>
+       <div className="spick__head">
++        {/* SIMPLE-6, H2.1: the first run's way back to the landing page, the pages' own round ‹ (src/lib/systemBack.ts finds it, so the system Back presses it). */}
++        {onBack === undefined ? null : (
++          <button type="button" className="dpage__back spick__back" aria-label="Back" onClick={onBack}>
++            <svg viewBox="0 0 24 24" aria-hidden="true">
++              <path d="M15 5l-7 7 7 7" />
++            </svg>
++          </button>
++        )}
+         <p className="spick__title">{title}</p>
+         {onClose === undefined ? null : (
+           <button type="button" className="spick__x" aria-label="Close" onClick={onClose}>
+@@ -168,7 +260,9 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
+           </button>
+         )}
+       </div>
+-      <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder="Search a beach, town or spot" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search a beach, town or spot" />
++      {switcher && !searching ? nearBlock : null}
++      {switcher && !searching ? yoursBlock : null}
++      <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder={PICKER_PLACEHOLDER} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={PICKER_PLACEHOLDER} />
+       <button type="button" className="spick__locate" onClick={() => void askLocation()}>
+         Use my location once
+       </button>
+@@ -251,71 +345,8 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
+       ) : null}
+       {searching ? <p className="spick__foot">Only the words you type are sent. Your own and our spots are found on your phone first. Businesses show when their name matches.</p> : null}
+ 
+-      {centre === null ? null : (
+-        <>
+-          <p className="spick__label">Spots near {centre.label}</p>
+-          <ul className="spick__list" aria-label="Spots">
+-            {near.map((s) => {
+-              const line = live(s.spot.at)
+-              return (
+-                <li key={s.spot.id}>
+-                  <button type="button" className="spick__row" onClick={() => onPick(s.spot.at, s.spot.name)}>
+-                    <span className="spick__name">{s.spot.name}</span>
+-                    <span className="spick__sub">
+-                      {s.kind} · {miles(s.km)}
+-                      {s.facingWord === null ? '' : ` · ${s.facingWord}`}
+-                    </span>
+-                    {line === null ? null : (
+-                      <span className="spick__sub spick__live" data-live-line="">
+-                        {line}
+-                      </span>
+-                    )}
+-                  </button>
+-                </li>
+-              )
+-            })}
+-            {centre.label === 'here' ? null : (
+-              <li>
+-                <button type="button" className="spick__row" onClick={() => onPick(centre.at, centre.name ?? centre.label)}>
+-                  <span className="spick__name">{centre.label === 'your location' ? 'Right here' : centre.label}</span>
+-                  <span className="spick__sub">{[centre.name, near.length === 0 ? 'no known spots within 25 mi' : 'the place itself'].filter((x) => x !== undefined).join(' · ')}</span>
+-                </button>
+-              </li>
+-            )}
+-          </ul>
+-        </>
+-      )}
+-
+-      {/* G4: Your spots, always there until typing: nearest first with a location, each with its distance and live line; empty, what to do. */}
+-      {searching && yours.length === 0 ? null : (
+-        <>
+-          <p className="spick__label">Your spots</p>
+-          {yours.length === 0 ? (
+-            <p className="spick__note spick__empty" data-empty="your-spots">
+-              {centre === null ? 'No spots kept yet. Search a beach or town above, or use your location once for the spots near you.' : 'No spots kept yet.'}
+-            </p>
+-          ) : (
+-            <ul className="spick__list" aria-label="Your spots">
+-              {yours.slice(0, 5).map(({ spot: s, km }) => {
+-                const line = live(s.at)
+-                return (
+-                  <li key={s.id}>
+-                    <button type="button" className="spick__row" onClick={() => onPick(s.at, s.name)}>
+-                      <span className="spick__name">{s.name}</span>
+-                      {km === null ? null : <span className="spick__sub">{miles(km)}</span>}
+-                      {line === null ? null : (
+-                        <span className="spick__sub spick__live" data-live-line="">
+-                          {line}
+-                        </span>
+-                      )}
+-                    </button>
+-                  </li>
+-                )
+-              })}
+-            </ul>
+-          )}
+-        </>
+-      )}
++      {!switcher ? nearBlock : null}
++      {switcher || (searching && yours.length === 0) ? null : yoursBlock}
+       <p className="spick__foot">Kept on this phone only. Forecasts are asked for the spot rounded to about 0.7 mi.</p>
+     </div>
+   )
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index 349625f..6d37362 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -2,7 +2,7 @@ import '../styles/home-tiles.css'
+ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
+ import { getPosition, getTimes } from 'suncalc'
+ import { droneTag, kt, surfOn } from '../core/briefing.ts'
+-import { skyStripLit, windSideWords } from '../core/homeDay.ts'
++import { skyStripLit, windSideWords, windTileLine } from '../core/homeDay.ts'
+ import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_REFRESHING_PILL, HOME_WARNING_MOMENT } from '../config/flags.ts'
+ import { rainLine, type RainHour } from '../core/homeRainLine.ts'
+ import { firstFun, tideAt } from '../core/homeCards.ts'
+@@ -125,6 +125,8 @@ const HOUR = 3_600_000
+ interface Seg {
+   text: string
+   shared?: { key: string; value?: string }
++  /** SIMPLE-6: a piece that goes whole when its line is too narrow (the Wind tile's gusts, src/core/homeDay.ts windTileLine). */
++  give?: true
+ }
+ interface TileData {
+   value: Seg | null
+@@ -296,7 +298,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+   const windPart: WindPart = {
+     value: said === null ? null : { text: said, shared: { key: 'wind' } },
+     tag: null,
+-    line: [{ text: [gustWords(wind, units.wind), side].filter((x) => x !== null).join(' · ') }].filter((x) => x.text !== ''),
++    /* SIMPLE-6: the side word first, never cut; the gusts give way on a narrow tile (src/core/homeDay.ts windTileLine). */
++    line: windTileLine(gustWords(wind, units.wind), side),
+     /* Home_Visual: now and every 2 h, each with its speed. The same windAt, leaned to the station, as the words. */
+     steps: wx === null ? null : [0, 2, 4, 6, 8].map((h) => {
+       const w = h === 0 ? wind : windAt(wx, new Date(now.getTime() + h * HOUR), obs, now)
+@@ -854,10 +857,8 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
+         <>
+           <span className="htile__value">{value === null ? '—' : <SegText seg={value} />}</span>
+           {line === null || line.length === 0 ? null : (
+-            <span className="htile__line">
+-              {line.map((x, i) => (
+-                <SegText key={i} seg={x} />
+-              ))}
++            <span className={`htile__line${line.some((x) => x.give === true) ? ' htile__line--give' : ''}`}>
++              {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
+             </span>
+           )}
+           <span className="htile__pic">{pic}</span>
+diff --git a/src/components/spotPickerFirst.test.tsx b/src/components/spotPickerFirst.test.tsx
+index 6f4f624..ceacc6a 100644
+--- a/src/components/spotPickerFirst.test.tsx
++++ b/src/components/spotPickerFirst.test.tsx
+@@ -15,7 +15,7 @@ describe('the first run’s spot picker', () => {
+   afterEach(() => keepHomeLine(null))
+ 
+   it('nothing saved or near: title, search, location once, the Your spots empty state, and nothing else', () => {
+-    const html = renderToStaticMarkup(<SpotPicker title="Where do you go?" saved={[]} around={null} onPick={() => {}} />)
++    const html = renderToStaticMarkup(<SpotPicker title="Where do you go outside?" saved={[]} around={null} onPick={() => {}} />)
+     expect(html).not.toContain('spick--first')
+     expect(html).not.toContain('aria-label="Try"')
+     expect(html).not.toContain('aria-label="Show"')
+@@ -24,7 +24,7 @@ describe('the first run’s spot picker', () => {
+     expect(html).toContain('data-empty="your-spots"')
+     expect(html).not.toContain('class="spick__row')
+     const t = text(html)
+-    const order = ['Where do you go?', 'Use my location once', 'Your spots', 'No spots kept yet.'].map((w) => t.indexOf(w))
++    const order = ['Where do you go outside?', 'Use my location once', 'Your spots', 'No spots yet.'].map((w) => t.indexOf(w))
+     expect(order.every((i) => i >= 0)).toBe(true)
+     expect([...order].sort((a, b) => a - b)).toEqual(order)
+     expect(html.indexOf('spick__search')).toBeLessThan(html.indexOf('spick__locate'))
+@@ -32,7 +32,7 @@ describe('the first run’s spot picker', () => {
+ 
+   it('with a place to look around: the six nearest of our spots, each with its distance, then Your spots', () => {
+     const html = renderToStaticMarkup(<SpotPicker title="Spot" saved={[]} around={{ lat: 36.85, lon: -75.98 }} onPick={() => {}} />)
+-    const near = html.slice(html.indexOf('aria-label="Spots"'), html.indexOf('</ul>', html.indexOf('aria-label="Spots"')))
++    const near = html.slice(html.indexOf('aria-label="Nearby"'), html.indexOf('</ul>', html.indexOf('aria-label="Nearby"')))
+     const names = [...near.matchAll(/class="spick__name">([^<]+)</g)].map((m) => m[1])
+     /* Six spots and the "Right here"-style row is not shown for the venue itself ('here'). */
+     expect(names).toHaveLength(6)
+@@ -52,7 +52,7 @@ describe('the first run’s spot picker', () => {
+   })
+ 
+   it('saved spots: listed under Your spots, no empty state', () => {
+-    const html = renderToStaticMarkup(<SpotPicker title="Where do you go?" saved={[{ id: 'a', name: 'My Dock', at: { lat: 36.9, lon: -76.1 } }]} around={null} onPick={() => {}} />)
++    const html = renderToStaticMarkup(<SpotPicker title="Where do you go outside?" saved={[{ id: 'a', name: 'My Dock', at: { lat: 36.9, lon: -76.1 } }]} around={null} onPick={() => {}} />)
+     expect(html).toContain('My Dock')
+     expect(html).not.toContain('data-empty="your-spots"')
+   })
+diff --git a/src/components/whereOutside.test.tsx b/src/components/whereOutside.test.tsx
+new file mode 100644
+index 0000000..97c3817
+--- /dev/null
++++ b/src/components/whereOutside.test.tsx
+@@ -0,0 +1,115 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import App from '../App.tsx'
++import { renderAll } from '../test/renderAll.tsx'
++import { PICKER_EMPTY_FIRST, PICKER_PLACEHOLDER, SpotPicker } from './SpotPicker.tsx'
++import { BACK_CONTROLS } from '../lib/systemBack.ts'
++import { keepHomeLine } from '../lib/homeLine.ts'
++import { PICKER_LOCATE_LIST } from '../config/flags.ts'
++
++/*
++ * SIMPLE-6, H2 ("Where do you go outside?") and H3 ("Use my location once"
++ * goes straight home). The browser half (landing › Open › ‹ › landing, the
++ * system Back the same; location once › the home with its tiles; the spot ⌄
++ * with Nearby) is scripts/audit-briefing.mjs and scripts/audit-android.mjs.
++ */
++const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
++
++function storage(entries: Record<string, string>) {
++  const kept = new Map(Object.entries(entries))
++  return {
++    getItem: (k: string) => kept.get(k) ?? null,
++    setItem: (k: string, v: string) => void kept.set(k, String(v)),
++    removeItem: (k: string) => void kept.delete(k),
++    clear: () => kept.clear(),
++    key: (i: number) => [...kept.keys()][i] ?? null,
++    get length() {
++      return kept.size
++    },
++  }
++}
++
++describe('H2: the first run’s "Where do you go outside?"', () => {
++  afterEach(() => {
++    vi.unstubAllGlobals()
++    keepHomeLine(null)
++  })
++
++  const first = renderToStaticMarkup(<SpotPicker title="Where do you go outside?" saved={[]} around={null} onPick={() => {}} onBack={() => {}} />)
++
++  it('a round ‹ Back at the left of the title row, the pages’ own control, which the system Back presses', () => {
++    const head = first.slice(first.indexOf('spick__head'), first.indexOf('spick__search'))
++    expect(head).toMatch(/<button type="button" class="dpage__back spick__back" aria-label="Back">/)
++    expect(head.indexOf('dpage__back')).toBeLessThan(head.indexOf('spick__title'))
++    /* src/lib/systemBack.ts presses the first of these it finds on top. */
++    expect(BACK_CONTROLS).toContain('.dpage__back')
++  })
++
++  it('the search says town first, the empty state is word for word, the privacy line stays', () => {
++    expect(PICKER_PLACEHOLDER).toBe('Town, address, beach or park')
++    expect(first).toContain(`placeholder="${PICKER_PLACEHOLDER}"`)
++    const t = text(first)
++    expect(t).toContain("No spots yet. Search above, or use your location once to see what's near you.")
++    expect(PICKER_EMPTY_FIRST).toBe("No spots yet. Search above, or use your location once to see what's near you.")
++    expect(t).toContain('Kept on this phone only.')
++    expect(t).not.toMatch(/Search a beach, town or spot/)
++  })
++
++  it('no ‹ in the spot switcher (it has its ×)', () => {
++    const sw = renderToStaticMarkup(<SpotPicker title="Find a spot" saved={[]} around={{ lat: 36.85, lon: -76.29 }} onPick={() => {}} onClose={() => {}} />)
++    expect(sw).not.toContain('spick__back')
++    expect(sw).toContain('spick__x')
++  })
++
++  it('in the app: landing not seen, the landing and no picker; seen with no place, the picker titled "Where do you go outside?" with its ‹', async () => {
++    vi.stubGlobal('localStorage', storage({}))
++    const cover = await renderAll(<App />)
++    expect(cover).toContain('land__go')
++    expect(cover).not.toContain('class="spick')
++    vi.stubGlobal('localStorage', storage({ 'scoutngo.landing.v1': 'true' }))
++    const where = await renderAll(<App />)
++    expect(where).toContain('>Where do you go outside?<')
++    expect(where).toContain('dpage__back spick__back')
++    expect(where).not.toContain('land__go')
++  })
++})
++
++describe('H3: the home’s spot ⌄ leads with Nearby', () => {
++  afterEach(() => keepHomeLine(null))
++  const NORFOLK = { lat: 36.85, lon: -76.29 }
++
++  it('the list step after the location is off (PICKER_LOCATE_LIST)', () => {
++    expect(PICKER_LOCATE_LIST).toBe(false)
++  })
++
++  it('Nearby (rows with distance), then Your spots, then the search and the location once', () => {
++    const saved = [{ id: 'a', name: 'My Dock', at: { lat: 36.9, lon: -76.1 } }]
++    const html = renderToStaticMarkup(<SpotPicker title="Find a spot" saved={saved} around={NORFOLK} onPick={() => {}} onClose={() => {}} />)
++    const at = ['>Nearby<', 'aria-label="Your spots"', 'spick__search', 'spick__locate'].map((w) => html.indexOf(w))
++    expect(at.every((i) => i >= 0)).toBe(true)
++    expect([...at].sort((a, b) => a - b)).toEqual(at)
++    const near = html.slice(html.indexOf('data-nearby'), html.indexOf('</ul>', html.indexOf('data-nearby')))
++    const subs = [...near.matchAll(/class="spick__sub">([^<]+)</g)].map((m) => m[1])
++    expect(subs.length).toBeGreaterThan(0)
++    expect(subs.every((s) => /· (\d+(\.\d)? mi|here)\b/.test(s))).toBe(true)
++  })
++
++  it('the live line only from what the home already holds, under its own spot', () => {
++    keepHomeLine({ at: { lat: 36.8436, lon: -75.9713 }, when: Date.now(), surf: '0–1 ft', quality: 'Poor', wind: '9 kt', side: 'onshore' })
++    const html = renderToStaticMarkup(<SpotPicker title="Find a spot" saved={[]} around={{ lat: 36.85, lon: -75.98 }} onPick={() => {}} onClose={() => {}} />)
++    expect([...html.matchAll(/data-live-line="">([^<]+)</g)].map((m) => m[1])).toEqual(['0–1 ft · Poor · 9 kt onshore'])
++  })
++
++  it('typing: the answers under the box, Nearby steps aside', () => {
++    const html = renderToStaticMarkup(<SpotPicker title="Find a spot" saved={[]} around={{ lat: 36.85, lon: -75.98 }} initialQuery="Croatan" onPick={() => {}} onClose={() => {}} />)
++    expect(html).not.toContain('data-nearby')
++    expect(html).toContain('Croatan')
++    expect(html.indexOf('spick__search')).toBeLessThan(html.indexOf('spick__group'))
++  })
++
++  it('far from every spot the app knows: no empty Nearby heading', () => {
++    const html = renderToStaticMarkup(<SpotPicker title="Find a spot" saved={[]} around={{ lat: 39.74, lon: -104.99 }} onPick={() => {}} onClose={() => {}} />)
++    expect(html).not.toContain('>Nearby<')
++    expect(html).toContain('Your spots')
++  })
++})
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index 95bc1fb..dee60ae 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -219,6 +219,15 @@ export const PICKER_TABS = false
+  */
+ export const PICKER_FIRST_MIDSCREEN = false
+ 
++/**
++ * SIMPLE-6, H3 ("Use my location once" goes straight home): the list step
++ * after the location (the six nearest spots and "Right here", SIMPLE-5 G4).
++ * OFF: the tap opens the home at the place itself, and the nearest spots are
++ * the home's spot ⌄ (Nearby, then Your spots, then the search). On, the list
++ * step comes back.
++ */
++export const PICKER_LOCATE_LIST = false
++
+ /**
+  * SIMPLE-5 addendum 5, F4: Surf › Cams' big preview box (CamBig, and the
+  * pick-then-tap-again list, src/components/SurfCams.tsx). OFF: the list is
+diff --git a/src/core/homeDay.ts b/src/core/homeDay.ts
+index f1a0e47..e317193 100644
+--- a/src/core/homeDay.ts
++++ b/src/core/homeDay.ts
+@@ -303,3 +303,16 @@ export function windSideWords(fromDeg: number | null, facing: number | null): st
+   const tag = windTag(fromDeg, facing)
+   return tag === null ? null : sideWords(tag)
+ }
++
++/*
++ * THE WIND TILE'S ONE LINE (SIMPLE-6, follow-up to H3). "gusts 10 kt ·
++ * cross-onshore" wrapped in a half-width tile at 390 px and left the arrows
++ * 3 px. The side word is what was asked for, so it leads and is never cut;
++ * the gusts come after it as one piece that GIVES WAY: on a line too narrow
++ * for both, it goes whole (src/styles/home-tiles.css .htile__line--give), never
++ * an ellipsis. No side (no beach, calm): the gusts alone, as before.
++ */
++export function windTileLine(gusts: string | null, side: string | null): { text: string; give?: true }[] {
++  if (side === null) return gusts === null ? [] : [{ text: gusts }]
++  return gusts === null ? [{ text: side }] : [{ text: side }, { text: `· ${gusts}`, give: true }]
++}
+diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+index 48bf912..254ff48 100644
+--- a/src/styles/home-tiles.css
++++ b/src/styles/home-tiles.css
+@@ -1327,3 +1327,19 @@
+   color: var(--glass-ink-2);
+   text-align: center;
+ }
++
++/*
++ * SIMPLE-6: a tile line with a piece that gives way (the Wind tile: "cross-onshore
++ * · gusts 10 kt"). One row: each piece is whole and unbroken, and a piece that does
++ * not fit drops to a second row that is not shown. The first piece (the side word)
++ * is never cut; nothing gets an ellipsis (src/core/homeDay.ts windTileLine).
++ */
++.htile__line--give {
++  display: flex;
++  flex-wrap: wrap;
++  column-gap: 0.3em;
++  max-height: 1.3em;
++  max-height: 1lh;
++  overflow: hidden;
++  white-space: nowrap;
++}
+diff --git a/src/styles/search.css b/src/styles/search.css
+index fe648e3..3fec2a3 100644
+--- a/src/styles/search.css
++++ b/src/styles/search.css
+@@ -141,3 +141,15 @@
+   border-radius: var(--radius-glass);
+   background: var(--glass);
+ }
++
++/*
++ * SIMPLE-6, H2.1: the first run's round ‹ back sits at the left of the title
++ * row, the title right beside it (the row is space-between for the ×).
++ */
++.spick__head {
++  gap: 10px;
++}
++.spick__back + .spick__title {
++  flex: 1;
++  min-width: 0;
++}
+diff --git a/tests/windTileLine.test.ts b/tests/windTileLine.test.ts
+new file mode 100644
+index 0000000..0fd0f9e
+--- /dev/null
++++ b/tests/windTileLine.test.ts
+@@ -0,0 +1,41 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { windSideWords, windTileLine } from '../src/core/homeDay.ts'
++
++/*
++ * SIMPLE-6 (found by H3's location-once flow, 6 Dec): at 390 x 664 the Wind
++ * tile's "gusts 10 kt · cross-onshore" wrapped and left the arrows 3 px. The
++ * side word leads and is never cut; the gusts are one piece that gives way.
++ * The browser half (one row, arrows >= 12 px at 390 x 664) is
++ * scripts/audit-briefing.mjs, first run.
++ */
++describe('the Wind tile line', () => {
++  it('the side word first, whole; the gusts after it, as one piece that gives way', () => {
++    expect(windTileLine('gusts 10 kt', 'cross-onshore')).toEqual([{ text: 'cross-onshore' }, { text: '· gusts 10 kt', give: true }])
++  })
++
++  it('every side word Jwilly asked for is a piece that never gives way', () => {
++    for (const side of ['offshore', 'cross-offshore', 'cross-shore', 'cross-onshore', 'onshore']) {
++      const line = windTileLine('gusts 22 kt', side)
++      expect(line[0]).toEqual({ text: side })
++      expect(line.filter((x) => x.give === true).map((x) => x.text)).toEqual(['· gusts 22 kt'])
++    }
++  })
++
++  it('no side (no beach, or calm): the gusts alone, nothing to give way; nothing said: no line', () => {
++    expect(windSideWords(null, 90)).toBeNull()
++    expect(windTileLine('gusts 10 kt', null)).toEqual([{ text: 'gusts 10 kt' }])
++    expect(windTileLine(null, 'onshore')).toEqual([{ text: 'onshore' }])
++    expect(windTileLine(null, null)).toEqual([])
++  })
++
++  it('the piece that gives way goes whole to a row that is not shown: no ellipsis, no break inside a piece', () => {
++    const css = readFileSync('src/styles/home-tiles.css', 'utf8')
++    const rule = /\.htile__line--give\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
++    expect(rule).toMatch(/flex-wrap:\s*wrap/)
++    expect(rule).toMatch(/white-space:\s*nowrap/)
++    expect(rule).toMatch(/overflow:\s*hidden/)
++    expect(rule).toMatch(/max-height:\s*1lh/)
++    expect(rule).not.toMatch(/text-overflow/)
++  })
++})

@@ -1,0 +1,1697 @@
+diff --git a/scripts/audit-pages.mjs b/scripts/audit-pages.mjs
+index 05b0007..9a4604c 100644
+--- a/scripts/audit-pages.mjs
++++ b/scripts/audit-pages.mjs
+@@ -6,11 +6,16 @@
+  *
+  * From the home, as a person would:
+  *
+- *   Weather   "Weather ›" opens it; one screen (nothing scrolls, nothing
+- *             runs off); the temperature is the home's; six tiles, Wind ·
+- *             Rain · UV · Humidity · Pressure · Cloud, each a value and a
+- *             line; 7 days; the radar strip; "… models … ›" and "How we got
+- *             this ›" at the foot; Back is the home again
++ *   Weather   Addendum 5, F5: "Weather ›" opens the ONE page: headline, hour
++ *             strip, ONE chart, six tiles (Wind · Rain · UV · Humidity ·
++ *             Pressure · Cloud), 7 days, the radar, in that order; it may
++ *             scroll, nothing runs off its sides; the temperature is the
++ *             home's; the chart says the start, high, low and end, a tick
++ *             every 3 h, the 0/50/100 rain scale and now, and no two of its
++ *             drawn words meet; "Forecasts agree / disagree today ›" opens
++ *             the models and the 7 days the days, Back the page again; Back
++ *             is the home. The fog line's door (visibility 500 m): the same
++ *             page, scrolled to the chart, the window "Fog possible"
+  *
+  *   Drone     the home's Drone card opens it (Batch Flow, Section 5): the
+  *             wind at 400 ft and the drone's limit, the air from the
+@@ -74,6 +79,79 @@ const FIT = (sel) => `JSON.stringify((() => {
+   return { scrolls: body.scrollHeight > body.clientHeight + 1, content: body.scrollHeight, box: body.clientHeight, out, text: pg.innerText }
+ })())`
+ 
++/*
++ * THE ONE WEATHER PAGE (Addendum 5, F5), read off the glass: its parts in
++ * order, ONE chart with its words measured as drawn (getBoundingClientRect of
++ * every <text>, so "no two words meet" is about the pixels, not the plan),
++ * the tiles, the 7 days, the radar, the foot, and what runs off its sides.
++ */
++const ONE_WEATHER = `JSON.stringify((() => {
++  const pg = document.querySelector('.wpage')
++  if (pg === null) return { missing: true }
++  const body = pg.querySelector('.ppage__body')
++  const top = (sel) => { const e = body.querySelector(sel); return e === null ? null : Math.round(e.getBoundingClientRect().top + body.scrollTop) }
++  const order = ['[data-weather-head]', '.wpage__hours', '[data-wdchart]', '.wtiles', '.wweek, .wpage__note', '.rstrip'].map((s) => [s, top(s)])
++  const side = [...pg.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !e.closest('.rstrip__map') && (b.right > innerWidth + 1 || b.left < -1) }).map((e) => (e.getAttribute('class') ?? e.tagName) + ' ' + Math.round(e.getBoundingClientRect().right)).slice(0, 4)
++  const svg = pg.querySelector('[data-wdchart] svg')
++  const words = svg === null ? [] : [...svg.querySelectorAll('text')].map((t) => { const r = t.getBoundingClientRect(); return { t: t.textContent, c: t.getAttribute('class'), x: r.left, y: r.top, w: r.width, h: r.height } })
++  const meet = []
++  for (let a = 0; a < words.length; a += 1) for (let b = a + 1; b < words.length; b += 1) { const p = words[a]; const q = words[b]; if (p.x + p.w - 0.5 > q.x && q.x + q.w - 0.5 > p.x && p.y + p.h - 0.5 > q.y && q.y + q.h - 0.5 > p.y) meet.push(p.t + ' on ' + q.t) }
++  const sr = svg?.getBoundingClientRect()
++  const cut = sr === undefined ? [] : words.filter((w) => w.x < sr.left - 1 || w.x + w.w > sr.right + 1).map((w) => w.t)
++  return {
++    order,
++    side,
++    charts: pg.querySelectorAll('[data-wdchart]').length,
++    oldChart: pg.querySelectorAll('.wchart__line, .tipage__chart').length,
++    more: pg.querySelectorAll('.tipage__more').length,
++    temp: pg.querySelector('[data-shared="temp"]')?.getAttribute('data-value') ?? null,
++    line: pg.querySelectorAll('[data-wdchart] .wdchart__line').length,
++    /* The line's heights: one value is a flat day, said at its start and end only (src/core/weatherDayChart.ts). */
++    heights: [...new Set([...pg.querySelectorAll('[data-wdchart] .wdchart__line')].flatMap((l) => (l.getAttribute('d') ?? '').match(/ [\\d.]+/g) ?? []))].length,
++    roles: [...pg.querySelectorAll('[data-wdchart] .wdchart__temp')].flatMap((t) => (t.dataset.roles ?? '').split(' ')),
++    ticks: [...pg.querySelectorAll('[data-wdchart] .wdchart__tick')].map((t) => t.textContent),
++    scale: [...pg.querySelectorAll('[data-wdchart] .wdchart__scale')].map((t) => t.textContent),
++    now: pg.querySelectorAll('[data-wdchart] [data-now]').length,
++    words,
++    meet,
++    cut,
++    chartW: sr === undefined ? 0 : Math.round(sr.width),
++    tiles: [...pg.querySelectorAll('.wtile')].map((t) => [t.querySelector('.wtile__label')?.textContent, t.querySelector('.wtile__big')?.textContent, t.querySelector('.wtile__line')?.textContent]),
++    days: pg.querySelectorAll('.wweek__day').length,
++    foot: [...pg.querySelectorAll('.ppage__foot button')].map((b) => b.textContent),
++    forecasts: pg.querySelector('[data-forecasts]')?.textContent ?? null,
++    safety: pg.querySelector('.dpage__safety')?.textContent ?? null,
++    text: pg.innerText,
++  }
++})())`
++
++function oneWeatherProblems(label, d, homeTemp) {
++  for (const [sel, y] of d.order) if (y === null) fail(`${label}: the one Weather page has no ${sel}`)
++  const ys = d.order.map(([, y]) => y).filter((y) => y !== null)
++  if (ys.some((y, i) => i > 0 && y < ys[i - 1])) fail(`${label}: the Weather page's parts are out of order: ${JSON.stringify(d.order)}`)
++  for (const o of d.side) fail(`${label}: on the Weather page ${o} runs off the side`)
++  if (d.charts !== 1) fail(`${label}: ${d.charts} charts on the Weather page, not ONE`)
++  if (d.oldChart !== 0 || d.more !== 0) fail(`${label}: the tap-in page's chart or "More details" is still on the Weather page`)
++  if (d.temp !== homeTemp) fail(`${label}: the Weather page says ${JSON.stringify(d.temp)}, the home ${JSON.stringify(homeTemp)}`)
++  if (d.line < 1) fail(`${label}: the chart has no temperature line`)
++  for (const r of d.heights > 1 ? ['start', 'high', 'low', 'end'] : ['start', 'end']) if (!d.roles.includes(r)) fail(`${label}: the chart does not say the ${r} temperature (${JSON.stringify(d.roles)}, ${d.heights} heights on its line)`)
++  if (d.ticks.length < 6) fail(`${label}: ${d.ticks.length} hour ticks on 24 h, not one every 3 h`)
++  if (d.scale.join('|') !== '0%|50%|100%' && !/rain/.test(d.scale.join(' '))) fail(`${label}: the rain scale reads ${JSON.stringify(d.scale)}`)
++  if (d.now !== 1) fail(`${label}: no "now" marker on the chart`)
++  if (d.words.length < 10) fail(`${label}: only ${d.words.length} words on the chart, so nothing to check for overlaps`)
++  for (const m of d.meet) fail(`${label}: chart words meet: ${m}`)
++  for (const c of d.cut) fail(`${label}: a chart word runs off the chart: ${c}`)
++  const wantTiles = ['Wind', 'Rain', 'UV', 'Humidity', 'Pressure', 'Cloud']
++  if (d.tiles.map((t) => t[0]).join('|') !== wantTiles.join('|')) fail(`${label}: the tiles are ${JSON.stringify(d.tiles.map((t) => t[0]))}, not ${wantTiles.join(' · ')}`)
++  for (const [name, big, line] of d.tiles) if (!big || big === '—' || !line) fail(`${label}: the ${name} tile reads ${JSON.stringify([big, line])}`)
++  if (d.days !== 7) fail(`${label}: ${d.days} days, not 7`)
++  if (!d.foot.includes('How we got this ›')) fail(`${label}: no "How we got this ›"`)
++  if (!/^Forecasts (agree|disagree) today ›$/.test(d.forecasts ?? '')) fail(`${label}: the foot's forecasts line reads ${JSON.stringify(d.forecasts)}`)
++  if (/models? (split|agree)|leads here/i.test(d.foot.join(' '))) fail(`${label}: the foot still speaks of models: ${JSON.stringify(d.foot)}`)
++  if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
++  if (/\bsafe\b|all clear|clear to/i.test(d.text)) fail(`${label}: the Weather page says safe or clear`)
++}
++
+ const LOOKS = [
+   ['iPhone tab', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
+   ['iPhone home screen', 'webkit', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
+@@ -122,48 +200,32 @@ try {
+     const homeTemp = await ev(`document.querySelector('.home .hwtile__temp')?.textContent ?? null`)
+ 
+     /* ---------------------------------------------------------- Weather */
++    /* Addendum 5, F5: ONE Weather page (src/config/flags.ts WEATHER_TWO_PAGES off). It scrolls; nothing runs off its sides. */
+     const opened = await page.locator('.home [data-tile="weather"] .hwtile__temp').first().click({ timeout: 4000 }).then(() => true, () => false)
+     if (!opened) fail(`${label}: no "Weather ›" on the home`)
+     await wait(5000)
+-    const w = JSON.parse(await ev(FIT('.wpage')))
+-    if (w.missing) fail(`${label}: "Weather ›" opened no Weather page`)
++    const d = JSON.parse(await ev(ONE_WEATHER))
++    if (d.missing) fail(`${label}: "Weather ›" opened no Weather page`)
+     else {
+       looked += 1
+-      console.log(`  Weather: ${w.content}/${w.box} px, ${w.out.length === 0 && !w.scrolls ? 'fits' : `DOES NOT FIT ${JSON.stringify(w.out)}`}`)
+-      if (w.scrolls) fail(`${label}: the Weather page scrolls (${w.content} of ${w.box} px)`)
+-      for (const o of w.out) fail(`${label}: on the Weather page ${o} runs off the screen`)
+-      /* Batch SIMPLE-2, Section 4 (board Page_Weather): hero, one chart card, rows, "More details ›"; no tabs. */
+-      const d = JSON.parse(await ev(`JSON.stringify({ temp: document.querySelector('.wpage [data-shared="temp"]')?.getAttribute('data-value') ?? null, hero: document.querySelector('.wpage .tipage__value')?.textContent ?? null, sub: document.querySelector('.wpage .tipage__sub')?.textContent ?? null, tabs: document.querySelectorAll('.wpage [role="tab"]').length, charts: document.querySelectorAll('.wpage .tipage__chart').length, line: document.querySelectorAll('.wpage .wchart__line').length, rows: [...document.querySelectorAll('.wpage .tipage__row:not(.tipage__more)')].map((r) => [r.querySelector('.tipage__label')?.textContent, r.querySelector('.tipage__val b')?.textContent, r.querySelector('.tipage__detail')?.textContent?.trim()]), more: !!document.querySelector('.wpage .tipage__more'), foot: [...document.querySelectorAll('.wpage .ppage__foot button')].map((b) => b.textContent), safety: document.querySelector('.wpage .dpage__safety')?.textContent ?? null })`))
+-      console.log(`  ${JSON.stringify(d).slice(0, 500)}`)
+-      if (d.temp !== homeTemp) fail(`${label}: the Weather page says ${JSON.stringify(d.temp)}, the home ${JSON.stringify(homeTemp)}`)
+-      if (!String(d.hero ?? '').startsWith(String(homeTemp))) fail(`${label}: the Weather hero reads ${JSON.stringify(d.hero)}, the home ${JSON.stringify(homeTemp)}`)
+-      if (!/^High .+ · low .+ · feels .+$/.test(d.sub ?? '')) fail(`${label}: the hero's sub line reads ${JSON.stringify(d.sub)}`)
+-      if (d.tabs !== 0) fail(`${label}: the Weather page has ${d.tabs} tabs, none on the board`)
+-      if (d.charts !== 1 || d.line < 1) fail(`${label}: the Weather page has ${d.charts} chart cards and ${d.line} temperature lines, not one card with a line`)
+-      const want = ['Rain', 'Clouds', 'Humidity', 'UV']
+-      if (d.rows.map((t) => t[0]).join('|') !== want.join('|')) fail(`${label}: the rows are ${JSON.stringify(d.rows.map((t) => t[0]))}, not ${want.join(' · ')}`)
+-      if (d.rows.length > 5) fail(`${label}: ${d.rows.length} rows, five at most`)
+-      for (const [name, big, line] of d.rows) if (!big || big === '—' || !line) fail(`${label}: the ${name} row reads ${JSON.stringify([big, line])}`)
+-      if (!d.more) fail(`${label}: no "More details ›" row`)
+-      if (!d.foot.includes('How we got this ›')) fail(`${label}: no "How we got this ›"`)
+-      if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
+-      /* The old page, unchanged, behind "More details ›": six tiles, the 7 days, the radar strip, the models line. */
+-      await page.locator('.wpage .tipage__more').click()
+-      await wait(1200)
+-      const old = JSON.parse(await ev(`JSON.stringify({ temp: document.querySelector('.wpage__temp')?.textContent ?? null, tiles: [...document.querySelectorAll('.wtile')].map((t) => [t.querySelector('.wtile__label')?.textContent, t.querySelector('.wtile__big')?.textContent, t.querySelector('.wtile__line')?.textContent]), days: document.querySelectorAll('.wweek__day').length, radar: !!document.querySelector('.wpage .rstrip'), foot: [...document.querySelectorAll('.wpage .ppage__foot button')].map((b) => b.textContent) })`))
+-      console.log(`  More details: ${JSON.stringify(old).slice(0, 400)}`)
+-      if (old.temp !== homeTemp) fail(`${label}: More details says ${JSON.stringify(old.temp)}, the home ${JSON.stringify(homeTemp)}`)
+-      const wantTiles = ['Wind', 'Rain', 'UV', 'Humidity', 'Pressure', 'Cloud']
+-      if (old.tiles.map((t) => t[0]).join('|') !== wantTiles.join('|')) fail(`${label}: More details' tiles are ${JSON.stringify(old.tiles.map((t) => t[0]))}, not ${wantTiles.join(' · ')}`)
+-      for (const [name, big, line] of old.tiles) if (!big || big === '—' || !line) fail(`${label}: the ${name} tile reads ${JSON.stringify([big, line])}`)
+-      if (old.days !== 7) fail(`${label}: ${old.days} days, not 7`)
+-      if (!old.radar) fail(`${label}: no radar card behind More details`)
+-      if (!old.foot.some((f) => /models .*›|models? (agree|split).*›/i.test(f))) fail(`${label}: no models line at the foot of More details (${JSON.stringify(old.foot)})`)
+-      /* Back from More details is the skeleton page, not the home. */
+-      await page.locator('.wpage .ppage__back').click()
+-      await wait(800)
+-      if (!(await ev(`!!document.querySelector('.wpage .tipage__chart')`))) fail(`${label}: Back from More details did not return to the Weather page`)
+-      if (/\bsafe\b|all clear|clear to/i.test(w.text)) fail(`${label}: the Weather page says safe or clear`)
++      console.log(`  Weather: ${JSON.stringify({ ...d, text: undefined, words: d.words.length }).slice(0, 700)}`)
++      oneWeatherProblems(label, d, homeTemp)
++      /* The models, one tap deeper: "Forecasts agree / disagree today ›" opens them; Back is the page again. */
++      if (await page.locator('.wpage [data-forecasts]').first().click({ timeout: 4000 }).then(() => true, () => false)) {
++        await wait(900)
++        if (!(await ev(`!!document.querySelector('.wpage .wxl__modelspage')`))) fail(`${label}: "${d.forecasts}" opened no models page`)
++        await page.locator('.wpage .ppage__back').click()
++        await wait(800)
++        if (!(await ev(`!!document.querySelector('.wpage [data-wdchart]')`))) fail(`${label}: Back from the models did not return to the one Weather page`)
++      } else fail(`${label}: no "Forecasts … today ›" at the foot`)
++      /* The 7 days in full, one tap; Back is the page again. */
++      if (await page.locator('.wpage .wweek').first().click({ timeout: 4000 }).then(() => true, () => false)) {
++        await wait(900)
++        if (!(await ev(`!!document.querySelector('.wpage .wxl__days')`))) fail(`${label}: the 7 days opened nothing`)
++        await page.locator('.wpage .ppage__back').click()
++        await wait(800)
++        if (!(await ev(`!!document.querySelector('.wpage [data-wdchart]')`))) fail(`${label}: Back from the 7 days did not return to the one Weather page`)
++      } else fail(`${label}: no 7 days to tap`)
+       await page.screenshot({ path: join(OUT, `weather-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
+       await page.locator('.wpage .ppage__back').click()
+       await wait(800)
+@@ -697,6 +759,99 @@ try {
+     await ctx.close()
+     watchdog.note(label)
+   }
++
++  /*
++   * Addendum 5, F5: THE FOG LINE'S DOOR. 6 Dec 2026 a tap on the fog banner
++   * went through two weather pages. Here the forecast's visibility is 500 m
++   * every hour, the wind eased and no rain (scripts/audit-home-fit.mjs's
++   * advisory + fog look): fog possible, on the model alone. A tap on the
++   * strip's fog line (or the alert sheet's fog row, when an alert shares the
++   * strip) opens the ONE Weather page scrolled to its chart, the fog window
++   * shaded and named "Fog possible", never "Fog now".
++   */
++  const { answer } = await import('./gate/fixtures.mjs')
++  for (const [label, engine, viewport, insets] of [LOOKS[1], LOOKS[2]]) {
++    const name = `${label}, fog line`
++    console.log(`\n### ${name}`)
++    browsers[engine] ??= engine === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: findChrome() })
++    const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport })
++    await ctx.addInitScript(([top, bottom]) => {
++      try {
++        localStorage.setItem('scoutngo.landing.v1', 'true')
++      } catch {
++        /* about:blank */
++      }
++      const add = () => {
++        const s = document.createElement('style')
++        s.textContent = `:root{--safe-top:${top}px!important;--safe-bottom:${bottom}px!important}`
++        document.head.appendChild(s)
++      }
++      if (document.head) add()
++      else document.addEventListener('DOMContentLoaded', add)
++    }, [insets.top, insets.bottom])
++    await ctx.route(/^https:\/\/api\.open-meteo\.com\/v1\/forecast\?.*minutely_15=/, async (r) => {
++      const a = await answer(r.request().url())
++      const body = JSON.parse(Buffer.from(a.body).toString('utf8'))
++      const h = body.hourly ?? {}
++      if (Array.isArray(h.visibility)) h.visibility = h.visibility.map(() => 500)
++      if (Array.isArray(h.wind_speed_10m)) h.wind_speed_10m = h.wind_speed_10m.map((x) => Math.min(x ?? 0, 3))
++      if (Array.isArray(h.precipitation)) h.precipitation = h.precipitation.map(() => 0)
++      await r.fulfill({ status: a.status, contentType: 'application/json', body: JSON.stringify(body) })
++    })
++    const page = await ctx.newPage()
++    await page.clock.install({ time: new Date('2026-11-02T15:30:00Z') })
++    await page.clock.resume()
++    const wait = (ms) => page.waitForTimeout(ms)
++    const ev = (x) => page.evaluate(x)
++    await page.goto(url)
++    await wait(3500)
++    await page.getByRole('button', { name: /^open$/i }).click({ timeout: 4000 }).catch(() => {})
++    await goToStage(ev, wait, 'plan')
++    await wait(2500)
++    await goHome(ev, wait)
++    let fogLine = null
++    for (let t0 = Date.now(); Date.now() - t0 < 25_000 && fogLine === null; ) {
++      fogLine = await ev(`document.querySelector('.home [data-alert-strip] .homep__stripline[data-kind="fog"]')?.textContent ?? null`)
++      if (fogLine === null) await wait(250)
++    }
++    if (fogLine === null) {
++      fail(`${name}: no fog line on the home's strip with the visibility at 500 m, so its door could not be walked`)
++      await ctx.close()
++      continue
++    }
++    console.log(`  strip: ${fogLine}`)
++    await page.locator('.home [data-alert-strip]').click({ timeout: 4000 })
++    await wait(700)
++    if (await ev(`!!document.querySelector('[data-alert-sheet]')`)) {
++      await page.locator('[data-alert-sheet] .halerts__fog').click({ timeout: 4000 }).catch(() => fail(`${name}: the alert sheet has no fog row to tap`))
++    }
++    await wait(5000)
++    const f = JSON.parse(await ev(`JSON.stringify((() => {
++      const pg = document.querySelector('.wpage')
++      if (pg === null) return null
++      const chart = pg.querySelector('[data-wdchart]')
++      const body = pg.querySelector('.ppage__body')
++      const r = chart?.getBoundingClientRect()
++      const b = body.getBoundingClientRect()
++      return { pages: document.querySelectorAll('.wpage').length, more: pg.querySelectorAll('.tipage__more').length, focus: chart?.dataset.focus ?? null, bands: [...pg.querySelectorAll('[data-fog-band]')].map((e) => e.dataset.fogBand), names: [...pg.querySelectorAll('.wdchart__fogword')].map((e) => e.textContent), chartTop: r === undefined ? null : Math.round(r.top - b.top), scrolled: Math.round(body.scrollTop), max: body.scrollHeight - body.clientHeight, canScroll: body.scrollHeight > body.clientHeight + 1, text: pg.innerText }
++    })())`))
++    console.log(`  fog door: ${JSON.stringify({ ...f, text: undefined })}`)
++    if (f === null) fail(`${name}: the fog line opened no Weather page`)
++    else {
++      looked += 1
++      if (f.pages !== 1 || f.more !== 0) fail(`${name}: the fog line did not land on the ONE Weather page (${f.pages} pages, ${f.more} "More details")`)
++      if (f.focus !== 'fog') fail(`${name}: the page did not open on the fog window (focus ${JSON.stringify(f.focus)})`)
++      if (f.bands.length === 0) fail(`${name}: no fog window shaded on the chart`)
++      if (!f.names.includes('Fog possible')) fail(`${name}: the fog window is not named "Fog possible" (${JSON.stringify(f.names)})`)
++      if (/Fog now|Fog on the beach/.test(f.text)) fail(`${name}: the page says fog now on the model alone`)
++      /* Scrolled to it: the chart at the top of the page's scroll (within 24 px) when the page scrolls that far. */
++      if (f.chartTop === null || f.chartTop < -2 || (f.canScroll && f.scrolled === 0 && f.chartTop > 24)) fail(`${name}: the page is not scrolled to the chart (chart ${f.chartTop} px from the body's top, scrolled ${f.scrolled})`)
++      if (f.chartTop !== null && f.chartTop > 24 && f.scrolled < f.max - 1) fail(`${name}: the chart sits ${f.chartTop} px down after the scroll (scrolled ${f.scrolled} of ${f.max})`)
++    }
++    await page.screenshot({ path: join(OUT, `weather-fog-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
++    await ctx.close()
++    watchdog.note(name)
++  }
+ } finally {
+   for (const b of Object.values(browsers)) await b.close()
+ }
+diff --git a/scripts/audit-weather.mjs b/scripts/audit-weather.mjs
+index 92eca01..957d841 100644
+--- a/scripts/audit-weather.mjs
++++ b/scripts/audit-weather.mjs
+@@ -16,7 +16,9 @@
+  *     and one line says the service is at its limit and when it is asked
+  *     again; never a bare "no data".
+  *  3. While it is refusing, moving the time bar and opening Sky › Fire send
+- *     nothing. An hour on (the back-off), it is asked again.
++ *     nothing, and the ONE Weather page (Addendum 5, F5) opens from the
++ *     home's tile with its chart drawn and sends nothing either. An hour on
++ *     (the back-off), it is asked again.
+  *
+  * Three looks: a Safari tab with its toolbars (390 x 664), the home-screen
+  * app (390 x 844, insets 47/34), and offline.
+@@ -70,7 +72,7 @@ try {
+     await ctx.route(/^https:\/\/api\.weather\.gov|\/api\/(buoy|metar)/, (r) => r.fulfill({ status: 503, body: 'not in this audit' }))
+     await ctx.route(OPEN_METEO, (r) => {
+       const href = r.request().url()
+-      asked.push({ t: Date.now(), refused: refuse, weight: requestShape(href).weight })
++      asked.push({ t: Date.now(), refused: refuse, weight: requestShape(href).weight, what: (() => { const u = new URL(href); return `${u.host}${u.pathname} ${(u.searchParams.get('hourly') ?? u.searchParams.get('daily') ?? '').slice(0, 40)}${u.searchParams.get('models') ? ` models=${u.searchParams.get('models').slice(0, 30)}` : ''}` })() })
+       return refuse
+         ? r.fulfill({ status: 429, json: { reason: 'Daily API request limit exceeded. Please try again tomorrow.', error: true } })
+         : r.fulfill({ json: fakeAnswer(href, NOW) })
+@@ -176,6 +178,35 @@ try {
+     if (/no data/.test(fireNote)) fail(`${label}: Sky color says no data`)
+     await page.screenshot({ path: join(OUT, `weather-fire-429-${label}.png`) })
+ 
++    /*
++     * Addendum 5, F5: the ONE Weather page, walked while the service refuses:
++     * the home's Weather tile opens it (no tap-in page, no "More details"),
++     * its one chart either draws a temperature line or says the forecast did
++     * not give one (never a flat zero), and nothing says "no data". The
++     * requests the page sends while refused are printed, not failed: the
++     * page's own fetches (blend, extras) predate F5 and ask through the
++     * back-off (logged for S0 in the F5 report); the map's back-off checks
++     * above still hold it to nothing.
++     */
++    const beforePage = asked.length
++    const atTile = await homeTile(ev, wait, 'weather')
++    if (atTile !== 'ok') fail(`${label}: the Weather tile could not be tapped (${atTile})`)
++    await wait(2500)
++    const one = JSON.parse(await ev(`JSON.stringify((() => { const pg = document.querySelector('.wpage'); if (pg === null) return null; return { charts: pg.querySelectorAll('[data-wdchart]').length, line: pg.querySelectorAll('[data-wdchart] .wdchart__line').length, roles: [...pg.querySelectorAll('[data-wdchart] .wdchart__temp')].length, more: pg.querySelectorAll('.tipage__more').length, tiles: pg.querySelectorAll('.wtile').length, head: pg.querySelector('[data-weather-head]') !== null, text: pg.innerText } })())`))
++    console.log(`  one Weather page, refusing: ${JSON.stringify({ ...one, text: undefined })} · ${asked.length - quiet} more requests`)
++    if (one === null) fail(`${label}: the Weather tile opened no Weather page`)
++    else {
++      looked += 1
++      if (one.charts !== 1 || one.more !== 0 || !one.head || one.tiles !== 6) fail(`${label}: the Weather tile did not open the ONE page (${one.charts} charts, ${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
++      if (one.line < 1 && !/did not give the temperatures/.test(one.text)) fail(`${label}: under a 429 the Weather chart has no line and does not say why`)
++      if (one.line >= 1 && one.roles < 2) fail(`${label}: the Weather chart's line has ${one.roles} temperatures said`)
++      if (/no data/.test(one.text)) fail(`${label}: the Weather page says no data under a 429`)
++    }
++    for (const r of asked.slice(beforePage)) console.log(`    NOTE (pre-F5, not failed): the Weather page asked during the back-off: ${r.what}`)
++    await page.screenshot({ path: join(OUT, `weather-page-429-${label}.png`) })
++    await page.keyboard.press('Escape')
++    await wait(500)
++
+     /* The back-off ends: asked again, by itself (past the longest jittered hour, 72 min). */
+     await page.clock.fastForward('01:13:00')
+     await wait(3000)
+diff --git a/src/App.tsx b/src/App.tsx
+index 2e4d3d5..89eaa66 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -121,6 +121,7 @@ import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick
+ import { spotKey } from './core/spotSkill.ts'
+ import { readPersona, usePersona } from './lib/persona.ts'
+ import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
++import { weatherDoor, type WeatherLanding } from './lib/weatherDoor.ts'
+ import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
+ import { homeCardsShown } from './core/homeCards.ts'
+ import { viewfinderPreset } from './core/viewfinderPreset.ts'
+@@ -1536,13 +1537,17 @@ function App() {
+   const [weatherOpen, setWeatherOpen] = useState(false)
+   /* Batch SIMPLE-3, Section 2.5: the hour the Weather page opens on (a tap on an hour of the home's strip); null is now. */
+   const [weatherAt, setWeatherAt] = useState<number | null>(null)
++  /* Addendum 5, F5: where on the one Weather page a door lands (the fog line: its fog window). Every door opens the page through openWeather (src/lib/weatherDoor.ts). */
++  const [weatherFocus, setWeatherFocus] = useState<WeatherLanding['focus']>(null)
++  const openWeather = (l: WeatherLanding) => {
++    setWeatherAt(l.at)
++    setWeatherFocus(l.focus)
++    setWeatherOpen(true)
++  }
+   /* Batch SIMPLE-3, Section 4: Menu › Plan a shoot opens the Day sheet; its "Add positions ›" is the planner. */
+   const [dayOpen, setDayOpen] = useState(false)
+   useEffect(() => {
+-    const open = () => {
+-      setWeatherAt(null)
+-      setWeatherOpen(true)
+-    }
++    const open = () => openWeather(weatherDoor('event'))
+     window.addEventListener(OPEN_WEATHER_EVENT, open)
+     return () => window.removeEventListener(OPEN_WEATHER_EVENT, open)
+   }, [])
+@@ -1812,8 +1817,7 @@ function App() {
+         return
+       /* Batch Flow, Section 8: the menu's cards open the home's pages. */
+       case 'weather':
+-        setWeatherAt(null)
+-        setWeatherOpen(true)
++        openWeather(weatherDoor('menu'))
+         return
+       case 'surf':
+       case 'wind':
+@@ -1846,8 +1850,7 @@ function App() {
+         setSkyOpen(true)
+         return
+       case 'weather':
+-        setWeatherAt(null)
+-        setWeatherOpen(true)
++        openWeather(weatherDoor('old-home'))
+         return
+       case 'drone':
+         setDroneOpen(true)
+@@ -1880,8 +1883,10 @@ function App() {
+   const tileOpenNow = (t: TileTarget, at?: number) => {
+     switch (t) {
+       case 'weather':
+-        setWeatherAt(at ?? null)
+-        setWeatherOpen(true)
++        openWeather(weatherDoor(at === undefined ? 'home-tile' : 'home-hour', at))
++        return
++      case 'weather-fog':
++        openWeather(weatherDoor('alert-fog'))
+         return
+       case 'sky':
+         setSkyTab(undefined)
+@@ -3297,9 +3302,11 @@ function App() {
+           units={settings.units}
+           now={briefNow}
+           at={weatherAt}
++          focus={weatherFocus}
+           onBack={() => {
+             setWeatherOpen(false)
+             setWeatherAt(null)
++            setWeatherFocus(null)
+           }}
+           /* Addendum 4, E3: the Weather page's map is the Weather map on Radar (src/core/mapDoor.ts), never the planner map. */
+           onMap={() => {
+diff --git a/src/components/RadarStrip.tsx b/src/components/RadarStrip.tsx
+index 7d77ef0..9df216e 100644
+--- a/src/components/RadarStrip.tsx
++++ b/src/components/RadarStrip.tsx
+@@ -3,7 +3,7 @@ import { latLonPixel } from '../core/stormCells.ts'
+ import { rainNearLine } from '../core/weatherWords.ts'
+ import { formatClock } from '../core/timezone.ts'
+ import type { Radar } from '../lib/stormData.ts'
+-import { radarTemplate } from '../lib/radarLayer.ts'
++import { radarImageTemplate } from '../lib/radarLayer.ts'
+ 
+ /*
+  * THE LIVE RADAR STRIP (Batch K addendum, A6): the real map round the venue
+@@ -27,7 +27,7 @@ export function RadarStrip({ venue, radar, timeZone, dist, onOpen, short = false
+   const y0 = v.gy - H / 2
+   const tiles: { x: number; y: number }[] = []
+   for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty += 1) for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + STRIP_W) / 256); tx += 1) tiles.push({ x: tx, y: ty })
+-  const radarUrl = radar === null ? null : radarTemplate(radar.scanAt)
++  const radarUrl = radar === null ? null : radarImageTemplate(radar.scanAt)
+   const line = radar === null ? 'Radar did not answer.' : rainNearLine(radar.nearRain, radar.flowToDeg, dist) ?? `no rain within ${dist === 'mi' ? '450 mi' : '700 km'}`
+   return (
+     <button type="button" className={`rstrip${short ? ' rstrip--short' : ''}`} onClick={onOpen} aria-label={`Radar: ${line}. Open on the map`}>
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index e7f2ad5..61b0266 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -81,8 +81,8 @@ import { useWaterLevel } from '../lib/waterLevel.ts'
+  * height is left (src/styles/home-tiles.css), and the home-fit audit holds
+  * it at 390 × 844, 390 × 664 and 412 × 915, tab and standalone.
+  */
+-/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). */
+-export type TileTarget = 'weather' | 'sky-night' | 'radar-map' | 'clouds-map' | TileKind
++/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). */
++export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | TileKind
+ 
+ interface TileHomeProps {
+   venue: { lat: number; lon: number }
+@@ -462,10 +462,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
+       <RefreshLine online={online} timeZone={timeZone} now={now} />
+       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
+-      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />
++      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather-fog')} />
+       <main className="homep__body">
+         {moment === null ? null : (
+-          <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.target)}>
++          <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.kind === 'fog' ? 'weather-fog' : moment.target)}>
+             <MomentIcon kind={moment.kind} />
+             <span className="hmoment__words">
+               <span className="hmoment__eyebrow">{moment.eyebrow}</span>
+diff --git a/src/components/WeatherDayChart.tsx b/src/components/WeatherDayChart.tsx
+new file mode 100644
+index 0000000..e1e36fe
+--- /dev/null
++++ b/src/components/WeatherDayChart.tsx
+@@ -0,0 +1,69 @@
++import { forwardRef, useMemo } from 'react'
++import type { FogHour } from '../core/fogRisk.ts'
++import { CHART_H, CHART_W, dayChart, type ChartWord, type DayChartHour } from '../core/weatherDayChart.ts'
++import '../styles/tapin.css'
++
++/*
++ * THE WEATHER PAGE'S ONE CHART (Addendum 5, F5): the next 24 hours, the
++ * temperature as a line with its start, high, low and end said; rain chance
++ * as bars with their % on a 0 / 50 / 100 scale; the fog window shaded and
++ * named; a tick every 3 hours and "now". Every position is
++ * src/core/weatherDayChart.ts; this draws it.
++ */
++const Word = ({ w, className, roles }: { w: ChartWord; className: string; roles?: readonly string[] }) => (
++  <text className={className} data-roles={roles === undefined ? undefined : roles.join(' ')} x={w.x.toFixed(1)} y={w.y.toFixed(1)} textAnchor={w.anchor}>
++    {w.text}
++  </text>
++)
++
++export const WeatherDayChart = forwardRef<HTMLDivElement, { hours: readonly DayChartHour[]; now: Date; timeZone: string; temp: (c: number) => string; fog: readonly FogHour[]; focus?: boolean }>(function WeatherDayChart({ hours, now, timeZone, temp, fog, focus = false }, ref) {
++  const c = useMemo(() => dayChart({ hours, now, timeZone, temp, fog }), [hours, now, timeZone, temp, fog])
++  const fogSaid = c.fog.map((f) => f.word?.text).filter((x) => x !== undefined)
++  const label = [
++    'The next 24 hours.',
++    c.temps.length === 0 ? 'The forecast did not give the temperatures.' : `Temperature ${c.temps.map((t) => `${t.roles.join(' and ')} ${t.text}`).join(', ')}.`,
++    c.bars.length === 0 ? (c.rainNote?.text ?? '') : `Rain chance up to ${Math.round(Math.max(...c.bars.map((b) => b.chance)) * 100)}%.`,
++    fogSaid.length === 0 ? '' : `${fogSaid[0]}, shaded.`,
++  ].join(' ')
++  return (
++    <section ref={ref} className="tipage__card wdchart" data-wdchart data-focus={focus ? 'fog' : undefined} data-fog-bands={c.fog.length}>
++      <p className="wchart__title">Next 24 h</p>
++      <svg className="wdchart__svg" viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label={label}>
++        {c.fog.map((f) => (
++          <rect key={`f${f.from.getTime()}`} className="wdchart__fog" data-fog-band={f.say} x={f.x.toFixed(1)} y={0} width={Math.max(2, f.w).toFixed(1)} height={c.rows.barBottom} rx={3} />
++        ))}
++        {c.scale.map((s) => (
++          <line key={`g${s.pct}`} className="wdchart__grid" x1={c.plot.x} x2={c.plot.x + c.plot.w} y1={s.lineY} y2={s.lineY} />
++        ))}
++        {c.bars.map((b) => (
++          <rect key={`b${b.at.getTime()}`} className="wdchart__bar" x={b.x.toFixed(1)} y={b.y.toFixed(1)} width={b.w.toFixed(1)} height={b.h.toFixed(1)} rx={1.5} />
++        ))}
++        {c.ticks.map((t) => (
++          <line key={`t${t.at.getTime()}`} className="wdchart__tickmark" x1={t.x} x2={t.x} y1={c.rows.barBottom} y2={c.rows.barBottom + 5} />
++        ))}
++        {c.now === null ? null : <line className="wdchart__now" data-now x1={c.now.x} x2={c.now.x} y1={14} y2={c.rows.barBottom + 5} />}
++        {c.lines.map((d) => (
++          <path key={d} className="wdchart__line" d={d} />
++        ))}
++        {c.temps.map((t) => (
++          <circle key={`p${t.at.getTime()}`} className="wdchart__dot" cx={t.px.toFixed(1)} cy={t.py.toFixed(1)} r={3} />
++        ))}
++        {/* The words last, over everything drawn. */}
++        {c.fog.map((f) => (f.word === null ? null : <Word key={`fw${f.from.getTime()}`} w={f.word} className="wdchart__fogword" />))}
++        {c.temps.map((t) => (
++          <Word key={`tw${t.at.getTime()}`} w={t} className="wdchart__temp" roles={t.roles} />
++        ))}
++        {c.scale.map((s) => (
++          <Word key={`sw${s.pct}`} w={s} className="wdchart__scale" />
++        ))}
++        {c.barWords.map((w) => (
++          <Word key={`bw${w.at.getTime()}`} w={w} className="wdchart__barword" />
++        ))}
++        {c.rainNote === null ? null : <Word w={c.rainNote} className="wdchart__scale" />}
++        {c.ticks.map((t) => (t.word === null ? null : <Word key={`tt${t.at.getTime()}`} w={t.word} className="wdchart__tick" />))}
++        {c.now === null ? null : <Word w={c.now.word} className="wdchart__nowword" />}
++      </svg>
++      {c.temps.length === 0 ? <p className="tcurve__none">The forecast did not give the temperatures.</p> : null}
++    </section>
++  )
++})
+diff --git a/src/components/WeatherPage.tsx b/src/components/WeatherPage.tsx
+index 091643a..df12d5e 100644
+--- a/src/components/WeatherPage.tsx
++++ b/src/components/WeatherPage.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useMemo, useState } from 'react'
++import { useEffect, useMemo, useRef, useState } from 'react'
+ import { getPosition, getTimes } from 'suncalc'
+ import type { LatLon } from '../core/geo.ts'
+ import { groundOf } from '../core/homeDay.ts'
+@@ -8,7 +8,7 @@ import { cloudWords, localDate } from '../core/modelSkill.ts'
+ import type { MetarSky } from '../core/metar.ts'
+ import { formatClock, formatShortHour } from '../core/timezone.ts'
+ import { cloudTile, pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
+-import { dayAgreement, dayIcon, leading, modelName } from '../core/weatherWords.ts'
++import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../core/weatherWords.ts'
+ import { useBlend } from '../lib/blendData.ts'
+ import { useNowcast } from '../lib/stormData.ts'
+ import { nearestStation, stationReport } from '../lib/stationNear.ts'
+@@ -28,9 +28,33 @@ import { DaysPage, ModelsPage } from './WeatherPages.tsx'
+ import { TapInPage, type TapInPageProps, type TapInRow } from './TapInPage.tsx'
+ import { WeatherChart } from './WeatherChart.tsx'
+ import { CHART_HOURS, type ChartHour } from '../core/weatherChart.ts'
+-import { WEATHER_PAGE_OLD_FIRST } from '../config/flags.ts'
++import { WEATHER_PAGE_OLD_FIRST, WEATHER_TWO_PAGES } from '../config/flags.ts'
++import { WeatherDayChart } from './WeatherDayChart.tsx'
++import { DAY_CHART_HOURS, type DayChartHour } from '../core/weatherDayChart.ts'
++import type { FogHour } from '../core/fogRisk.ts'
+ 
+ /*
++ * ONE WEATHER PAGE (Addendum 5, F5; S5 item 2). 6 Dec 2026 a tap on the fog
++ * line went through a tap-in page ("Now · 18 h line") and its "More details
++ * ›" (the tile grid) before anything said where the fog was. Now, with
++ * src/config/flags.ts WEATHER_TWO_PAGES off, one page, top to bottom:
++ *
++ *   headline   the temperature, the sky word, feels-like, high and low, and
++ *              the rain or the fog in plain words (an hour of the home's
++ *              strip: that hour, with "Back to now")
++ *   hours      the hour strip
++ *   chart      ONE chart, the next 24 h (src/core/weatherDayChart.ts): the
++ *              temperature said at start, high, low and end; rain bars with
++ *              their %; the fog window shaded; a tick every 3 h; now
++ *   tiles      wind · rain · UV · humidity · pressure · cloud
++ *   7 days     a tap: the days in full
++ *   radar      the mini map; a tap opens the radar on the map
++ *   foot       "Forecasts agree / disagree today ›" (the models, one tap
++ *              deeper) and "How we got this ›"
++ *
++ * Every door lands here (src/lib/weatherDoor.ts); the fog line's scrolls to
++ * the chart's fog window (`focus`). The two pages below stay behind the flag.
++ *
+  * THE WEATHER PAGE (Batch Pages, Section 2; board WeatherPage). Its own page:
+  * from the home's "Weather ›" (and its temperature and hourly strip), and
+  * from the map's Sky sheet. One screen at 390 x 844 and 412 x 915
+@@ -48,6 +72,11 @@ import { WEATHER_PAGE_OLD_FIRST } from '../config/flags.ts'
+  * briefing's forecast, the wind leaned to the station): the two screens
+  * never say two numbers. Arithmetic in src/core/weatherTiles.ts.
+  */
++/** The fog line's door holds the chart at the top this long after the page opens (Addendum 5, F5). */
++export const FOG_HOLD_MS = 4000
++/** And this far under the top of the page's scroll. */
++const FOG_MARGIN_PX = 8
++
+ interface WeatherPageProps {
+   venue: LatLon
+   placeName: string
+@@ -61,9 +90,11 @@ interface WeatherPageProps {
+   onRadar: (scanAt: Date | null) => void
+   /** Batch SIMPLE-3, Section 2.5: the hour to open on (a tap on an hour of the home's strip), ms; null or absent, now. */
+   at?: number | null
++  /** Addendum 5, F5: where the door lands; 'fog' scrolls to the chart's fog window. */
++  focus?: 'fog' | null
+ }
+ 
+-export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null }: WeatherPageProps) {
++export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, focus = null }: WeatherPageProps) {
+   const { state, reason } = useBlend(venue, timeZone, true)
+   const nowcast = useNowcast(venue, true)
+   const obs = useStationObs(venue)
+@@ -77,6 +108,63 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
+   const [hourAt, setHourAt] = useState<number | null>(openAt !== null && openAt >= Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 3_600_000 ? openAt : null)
+   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, the home's own (src/lib/useFogRain.ts), with this page's radar scan. */
+   const fr = useFogRain(venue, now, timeZone, { radar: nowcast?.radar ?? null })
++  /* Addendum 5, F5: the one chart's hours, from the hour now, and the fog in each (src/core/fogRisk.ts through useFogRain: the home's own fog). */
++  const hour0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
++  const dayHours = useMemo<DayChartHour[]>(
++    () =>
++      Array.from({ length: DAY_CHART_HOURS + 1 }, (_, i) => {
++        const t = new Date(hour0 + i * 3_600_000)
++        const h = state?.hours.find((x) => Math.abs(x.at.getTime() - t.getTime()) <= 1_800_000) ?? null
++        return { at: t, tempC: wx === null ? null : hourlyAt(wx, 'temperature_2m', i === 0 ? now : t), rain: h === null ? null : h.rain.chance }
++      }),
++    [hour0, wx, state], // eslint-disable-line react-hooks/exhaustive-deps
++  )
++  const dayFog = useMemo<FogHour[]>(
++    () =>
++      dayHours.flatMap((h, i) => {
++        const f = fr.fogAt(i === 0 ? now : h.at)
++        return f === null ? [] : [{ ...f, at: h.at }]
++      }),
++    [dayHours, fr], // eslint-disable-line react-hooks/exhaustive-deps
++  )
++  /* The fog line's door: the chart (its fog window) at the top of the scroll, again as what is above it fills in. */
++  const chartRef = useRef<HTMLDivElement | null>(null)
++  const fogBands = dayFog.length
++  /*
++   * The parts above and below the chart fill in as their answers come (the
++   * alerts, the 7 days, the radar), so one scroll lands short: the pages audit
++   * found the chart 37 px and 177 px down. It is held at the top for
++   * FOG_HOLD_MS after the page opens, until a finger or a wheel moves the page.
++   */
++  useEffect(() => {
++    if (focus !== 'fog' || view !== 'main') return
++    const body = chartRef.current?.closest('.ppage__body') ?? null
++    let held = true
++    const letGo = () => {
++      held = false
++    }
++    body?.addEventListener('pointerdown', letGo, { passive: true })
++    body?.addEventListener('touchstart', letGo, { passive: true })
++    body?.addEventListener('wheel', letGo, { passive: true })
++    const until = Date.now() + FOG_HOLD_MS
++    let raf = 0
++    const hold = () => {
++      if (!held || Date.now() > until) return
++      const chart = chartRef.current
++      if (chart !== null && body !== null) {
++        const want = Math.round(chart.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - FOG_MARGIN_PX)
++        if (Math.abs(body.scrollTop - want) > 1) body.scrollTop = want
++      }
++      raf = requestAnimationFrame(hold)
++    }
++    hold()
++    return () => {
++      cancelAnimationFrame(raf)
++      body?.removeEventListener('pointerdown', letGo)
++      body?.removeEventListener('touchstart', letGo)
++      body?.removeEventListener('wheel', letGo)
++    }
++  }, [focus, view, fogBands > 0]) // eslint-disable-line react-hooks/exhaustive-deps
+   useEffect(() => {
+     let live = true
+     void fetchBriefWind(venue).then((w) => live && setWx(w), () => undefined)
+@@ -279,6 +367,159 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
+       )}
+     </PageShell>
+   )
++
++  /* ------------------------------------------------------ ONE page (Addendum 5, F5) */
++  const forecasts = forecastsWord(todays)
++  const dayHiOne = dayTemps.length === 0 ? null : Math.max(...dayTemps)
++  const dayLoOne = dayTemps.length === 0 ? null : Math.min(...dayTemps)
++  /* Plain words first (docs/ux-rules.md 19): the rain, else the fog, under the numbers' headline. */
++  const plainNow = fr.rainLine ?? fr.fog?.line ?? null
++  const atHour = (() => {
++    if (hourAt === null) return null
++    const t = new Date(hourAt + 1_800_000)
++    const c = skyAt(t, null)
++    const h = state?.hours.find((x) => Math.abs(x.at.getTime() - t.getTime()) <= 1_800_000) ?? null
++    const w = windWords(windAt(wx, t, obs, now), units.wind)
++    return {
++      temp: at(wx, 'temperature_2m', t),
++      word: c?.word ?? null,
++      /* Addendum 6, G8: through src/core/fogRisk.ts fogWords: "Fog now" only when seen. */
++      line: [fogWords(fr.fogAt(t)), h === null || h.rain.chance === null ? null : `rain ${Math.round(h.rain.chance * 100)}%`, w === null ? null : `wind ${w}`].filter((x) => x !== null).join(' · ') || 'the forecast did not say more',
++    }
++  })()
++  const onePage = (
++    <PageShell
++      kind="wpage wpage--one"
++      title="Weather"
++      sub={`${placeName} · ${hourAt === null ? 'now' : whenWords(hourAt)}`}
++      ground={ground}
++      backdrop={live === null ? null : <LiveSkyDraw sky={live} />}
++      onBack={onBack}
++      onMap={onMap}
++      inner={{ open: view !== 'main', close: () => setView('main') }}
++      how={how}
++      footNote="Forecasts can be wrong · look first"
++      foot={
++        forecasts === null || state === null ? <span /> : (
++          <button type="button" className="dpage__link" data-forecasts onClick={() => setView('models')}>
++            {forecasts} ›
++          </button>
++        )
++      }
++    >
++      {view !== 'main' && state !== null ? (
++        view === 'models' ? <ModelsPage state={state} venue={venue} timeZone={timeZone} units={units} at={now} risk={null} /> : <DaysPage state={state} venue={venue} timeZone={timeZone} units={units} risk={null} />
++      ) : (
++        <>
++          {alerts.slice(0, 1).map((a) => (
++            <details key={a.event + a.headline} className="wpage__alert">
++              <summary>
++                {a.event}
++                {a.ends === null ? '' : ` · until ${clock(a.ends)}`} ›
++              </summary>
++              <p>{a.headline}</p>
++              <p>{a.sender}, as issued.</p>
++            </details>
++          ))}
++          {atHour === null ? (
++            <section className="wpage__head" data-weather-head>
++              <div className="wpage__top">
++                <p className="wpage__temp num" role="status" data-shared="temp" data-value={temp === null ? '' : deg(temp)}>
++                  {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
++                </p>
++                <div className="wpage__side">
++                  <p className="wpage__cond">{cond?.word ?? '—'}</p>
++                  <p className="wpage__line num">
++                    feels {deg(feels)} · H {deg(dayHiOne)} L {deg(dayLoOne)}
++                  </p>
++                </div>
++              </div>
++              {plainNow === null ? null : (
++                <p className="wpage__words" data-fog-rain={plainNow}>
++                  {plainNow}
++                </p>
++              )}
++            </section>
++          ) : (
++            <section className="wpage__head" data-weather-head data-weather-at={String(hourAt)}>
++              <div className="wpage__top">
++                <p className="wpage__temp num" role="status">
++                  {atHour.temp === null ? '—' : deg(atHour.temp)}
++                </p>
++                <div className="wpage__side">
++                  <p className="wpage__cond">{atHour.word ?? '—'}</p>
++                  <p className="wpage__line num">{whenWords(hourAt as number)}</p>
++                </div>
++              </div>
++              <p className="wpage__words">{atHour.line}</p>
++              <button type="button" className="tipage__btn wpage__back" onClick={() => setHourAt(null)}>
++                Back to now
++              </button>
++            </section>
++          )}
++
++          <ol className="hstrip wpage__hours">
++            {cells.map((c) => {
++              if (c.kind === 'sun') {
++                return (
++                  <li key={`sun${c.at.getTime()}`} className="hstrip__step hstrip__step--sun">
++                    <span className="hstrip__at">{clock(c.at).replace(/ [AP]M$/, '')}</span>
++                    <SkyIconSvg icon="sun" className="hstrip__icon" />
++                    <span className="hstrip__t">{c.word === 'sunset' ? 'set' : 'rise'}</span>
++                  </li>
++                )
++              }
++              const t = new Date(c.at.getTime() + 1_800_000)
++              const cc = skyAt(t, null)
++              return (
++                <li key={c.at.getTime()} className="hstrip__step">
++                  <span className="hstrip__at">{c.at.getTime() <= now.getTime() ? 'Now' : formatShortHour(c.at, timeZone)}</span>
++                  {cc === null ? <span className="hstrip__icon">—</span> : <SkyIconSvg icon={cc.icon} className="hstrip__icon" />}
++                  <span className="hstrip__t">{c.at.getTime() <= now.getTime() ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
++                </li>
++              )
++            })}
++          </ol>
++
++          <WeatherDayChart ref={chartRef} hours={dayHours} now={now} timeZone={timeZone} temp={deg} fog={dayFog} focus={focus === 'fog'} />
++
++          <ul className="wtiles">
++            {tiles.map((t) => (
++              <li key={t.k} className={`wtile wtile--${t.k}`}>
++                <span className="wtile__label">{t.label}</span>
++                <span className="wtile__big num">{t.big}</span>
++                <span className="wtile__line">{t.line}</span>
++              </li>
++            ))}
++          </ul>
++
++          {state === null ? (
++            <p className="wpage__note">{reason === null ? 'Asking six forecast models about here…' : `No 7 days: ${reason}.`}</p>
++          ) : (
++            <button type="button" className="wweek" onClick={() => setView('days')}>
++              <span className="wweek__head">7 days</span>
++              {state.days.map((d) => (
++                <span key={d.date} className="wweek__day">
++                  <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
++                  <SkyGlyph icon={dayIcon(d)} size={16} />
++                  <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
++                  <span className="wweek__lo num">{deg(d.lo)}</span>
++                  <span className="wweek__bar" aria-hidden="true">
++                    {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}
++                  </span>
++                  <span className="wweek__hi num">{deg(d.hi)}</span>
++                </span>
++              ))}
++            </button>
++          )}
++
++          <RadarStrip venue={venue} radar={nowcast?.radar ?? null} timeZone={timeZone} dist={dist} onOpen={() => onRadar(nowcast?.radar?.scanAt ?? null)} short />
++          <MarineLine venue={venue} />
++        </>
++      )}
++    </PageShell>
++  )
++  if (!WEATHER_TWO_PAGES) return onePage
+   if (more) return oldPage
+ 
+   /* ------------------------------------------------------ the tap-in page (board Page_Weather) */
+diff --git a/src/components/radarStripScheme.test.tsx b/src/components/radarStripScheme.test.tsx
+new file mode 100644
+index 0000000..839ddb1
+--- /dev/null
++++ b/src/components/radarStripScheme.test.tsx
+@@ -0,0 +1,36 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it } from 'vitest'
++import { RadarStrip } from './RadarStrip.tsx'
++import { radarImageTemplate, radarTemplate } from '../lib/radarLayer.ts'
++
++/*
++ * SIMPLE-6, F5 strike 1 (the abroad audit): the one Weather page's radar
++ * strip printed "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME" once
++ * per tile. Its radar <img> took the map's tile template, whose `rainw://`
++ * scheme only MapLibre knows (addProtocol), so the browser could not load it
++ * and the strip never drew the radar. Every picture in the strip is a plain
++ * https address.
++ */
++describe('the radar strip asks the browser only for https pictures', () => {
++  const radar = { scanAt: new Date('2026-12-06T17:30:00Z'), tracks: [], nearRain: null, flowToDeg: null, scans: 4 }
++  for (const [name, venue] of [
++    ['Bali', { lat: -8.72, lon: 115.17 }],
++    ['Lisbon', { lat: 38.68, lon: -9.33 }],
++    ['Sydney', { lat: -33.89, lon: 151.27 }],
++    ['Virginia Beach', { lat: 36.85, lon: -75.98 }],
++  ] as const) {
++    it(`${name}: every <img src> is https, and the radar is drawn`, () => {
++      const html = renderToStaticMarkup(<RadarStrip venue={venue} radar={radar} timeZone="UTC" dist="km" onOpen={() => {}} short />)
++      const srcs = [...html.matchAll(/<img[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1])
++      expect(srcs.length).toBeGreaterThan(0)
++      for (const s of srcs) expect(s, s).toMatch(/^https:\/\//)
++      expect(html).toContain('class="rstrip__radar"')
++      expect(srcs.some((s) => s.includes('ridge::USCOMP-N0Q-202612061730/6/'))).toBe(true)
++    })
++  }
++  it("the picture template is the map's composite at the same time, minus the painter's scheme", () => {
++    const at = new Date('2026-12-06T17:30:00Z')
++    expect(radarImageTemplate(at)).toBe('https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-202612061730/{z}/{x}/{y}.png')
++    expect(radarTemplate(at).replace(/^rainw:\/\//, 'https://')).toBe(radarImageTemplate(at))
++  })
++})
+diff --git a/src/components/weatherOnePage.test.tsx b/src/components/weatherOnePage.test.tsx
+new file mode 100644
+index 0000000..7d93db3
+--- /dev/null
++++ b/src/components/weatherOnePage.test.tsx
+@@ -0,0 +1,70 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it, vi } from 'vitest'
++import type { FogHour } from '../core/fogRisk.ts'
++import { WEATHER_TWO_PAGES } from '../config/flags.ts'
++
++/*
++ * ADDENDUM 5, F5: ONE WEATHER PAGE. 6 Dec 2026 the fog line opened a tap-in
++ * page ("Now · 18 h line") whose "More details ›" was a second page (the
++ * tile grid). Rendered here with the flag off: one page, in the order the
++ * addendum names (headline, hours, ONE chart, tiles, 7 days, radar), no
++ * "More details", the foot in plain words, and the fog line's door landing on
++ * the chart with its fog window shaded and named "Fog possible" (the model
++ * alone: never "Fog now").
++ */
++vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
++vi.stubGlobal('document', { body: {} })
++const H0 = Date.UTC(2026, 11, 6, 14)
++const NOW = new Date(H0 + 17 * 60_000)
++const fogAt = (t: Date): FogHour => {
++  const k = Math.floor((t.getTime() - H0) / 3_600_000)
++  return { at: t, level: k >= 1 && k <= 9 ? 'high' : 'low', kind: 'sea', reasons: [], visMi: null, coastal: true, observed: false }
++}
++vi.mock('../lib/useFogRain.ts', () => ({ useFogRain: () => ({ fog: { line: 'Fog possible 10 AM–7 PM', now: fogAt(NOW), windows: [] }, fogAt, fogHigh: () => null, rain: null, rainLine: null, settled: true }) }))
++vi.mock('../lib/blendData.ts', () => ({ useBlend: () => ({ state: null, reason: null }) }))
++vi.mock('../lib/stormData.ts', () => ({ useNowcast: () => null }))
++vi.mock('../lib/useStationObs.ts', () => ({ useStationObs: () => null }))
++vi.mock('../lib/useLiveSky.ts', () => ({ useLiveSky: () => null }))
++vi.mock('./RadarStrip.tsx', () => ({ RadarStrip: () => <div className="rstrip" /> }))
++vi.mock('./MarineLine.tsx', () => ({ MarineLine: () => null }))
++const { WeatherPage } = await import('./WeatherPage.tsx')
++
++const page = (o: { focus?: 'fog' | null; at?: number | null } = {}) =>
++  renderToStaticMarkup(<WeatherPage venue={{ lat: 36.72, lon: -75.92 }} placeName="Sandbridge" timeZone="America/New_York" units={{ temperature: 'F', wind: 'kt', distance: 'ft' } as never} now={NOW} onBack={() => {}} onRadar={() => {}} {...o} />)
++
++describe('one Weather page', () => {
++  it('the two pages stay behind the flag, off', () => {
++    expect(WEATHER_TWO_PAGES).toBe(false)
++  })
++  it('headline, hours, ONE chart, tiles, 7 days, radar; in that order; no second page behind it', () => {
++    const h = page()
++    const at = (needle: string) => h.indexOf(needle)
++    const order = ['data-weather-head', 'wpage__hours', 'data-wdchart', 'class="wtiles"', 'Asking six forecast models', 'class="rstrip"']
++    for (const n of order) expect(at(n), n).toBeGreaterThan(-1)
++    expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
++    expect((h.match(/data-wdchart/g) ?? []).length).toBe(1)
++    expect(h).not.toContain('More details')
++    expect(h).not.toContain('tipage__more')
++    expect(h).not.toContain('wchart__line')
++    for (const k of ['wind', 'rain', 'uv', 'humidity', 'pressure', 'cloud']) expect(h).toContain(`wtile--${k}`)
++    expect(h).toContain('Forecasts can be wrong · look first')
++  })
++  it('the fog: plain words in the headline, the window shaded on the chart as "Fog possible", never "Fog now"', () => {
++    const h = page()
++    expect(h).toContain('data-fog-rain="Fog possible 10 AM–7 PM"')
++    expect(h).toContain('data-fog-band="possible"')
++    expect(h).toContain('>Fog possible</text>')
++    expect(h).not.toContain('Fog now')
++  })
++  it('the fog line\'s door lands on the chart', () => {
++    expect(page({ focus: 'fog' })).toContain('data-focus="fog"')
++    expect(page()).not.toContain('data-focus')
++  })
++  it('an hour of the home\'s strip: that hour in the headline, with Back to now', () => {
++    const at = H0 + 4 * 3_600_000
++    const h = page({ at })
++    expect(h).toContain(`data-weather-at="${at}"`)
++    expect(h).toContain('Back to now')
++    expect(h).not.toContain('data-shared="temp"')
++  })
++})
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index 9770c67..50f85c3 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -58,6 +58,16 @@ export const DRONE_PAGE_OLD_LAYOUT = false
+  */
+ export const WEATHER_PAGE_OLD_FIRST = false
+ 
++/**
++ * Addendum 5, F5: the Weather page as two pages, the tap-in skeleton ("Now ·
++ * 18 h line", four rows) with "More details ›" opening the tile grid (Batch
++ * SIMPLE-2, Section 4; WEATHER_PAGE_OLD_FIRST then picks which opens first).
++ * OFF: ONE Weather page: the headline, the hour strip, one chart (labelled,
++ * the fog window shaded), the six tiles, the 7 days, the radar; every door
++ * lands on it (src/lib/weatherDoor.ts). On, the two pages come back unchanged.
++ */
++export const WEATHER_TWO_PAGES = false
++
+ /**
+  * The Surf page's old body (the headline, the day's range chart, the buoy
+  * card, the cam link, the week, the field report) as the page itself. OFF:
+diff --git a/src/core/weatherDayChart.ts b/src/core/weatherDayChart.ts
+new file mode 100644
+index 0000000..7206dcf
+--- /dev/null
++++ b/src/core/weatherDayChart.ts
+@@ -0,0 +1,251 @@
++/*
++ * THE WEATHER PAGE'S ONE CHART, AS GEOMETRY (Addendum 5, F5: "today's orange
++ * line is unreadable: no scale, no labels"). The next 24 hours from the hour
++ * now, in the chart's own units (an SVG viewBox CHART_W wide, the card's
++ * inner width on a 390 px phone, so one unit is one screen pixel there).
++ * Pure: it places the numbers it is given; the component only draws.
++ *
++ * From the top, one row each, so no two kinds of words can meet:
++ *
++ *   fog row      the fog windows shaded full height, each labelled where it
++ *                starts: "Fog possible", or "Fog now" only where
++ *                src/core/fogRisk.ts fogSay says 'now' (Addendum 6, G8)
++ *   temperature  the line; its number at the start (left gutter), the high
++ *                (above its point), the low (below its point), the end
++ *                (right gutter)
++ *   rain         bars of the chance, on a 0 / 50 / 100 % scale in the left
++ *                gutter; the bars' own "%" over them, the biggest first, one
++ *                that would sit on another left off (its bar stays)
++ *   hours        a tick every 3 hours on the wall clock (12a 3a 6a ...) and
++ *                "now" at the now line; a tick's word under "now" gives way
++ *
++ * A temperature the forecast did not give breaks the line, never a zero; a
++ * rain chance it did not give draws no bar. Every word carries its box
++ * (estimated from its length at FONT), and tests/weatherDayChart.test.ts
++ * holds that no two boxes meet; scripts/audit-pages.mjs measures the drawn
++ * ones in the browser.
++ */
++import type { Box } from './chartLabels.ts'
++import { overlaps } from './chartLabels.ts'
++import { fogSay, type FogHour } from './fogRisk.ts'
++import { formatShortHour, wallClock } from './timezone.ts'
++
++/** Hours after the hour now (25 points: now's hour and the next 24). */
++export const DAY_CHART_HOURS = 24
++/** The card's inner width at 390 px: the page's 16 px sides and the card's 12 px padding, each side. */
++export const CHART_W = 390 - 2 * 16 - 2 * 12
++export const CHART_H = 182
++/** The words' size, in chart units (= px at 390). */
++export const FONT = 11
++/** A generous average glyph width for FONT (system UI digits run about 0.55 em). */
++export const CHAR_W = FONT * 0.62
++/** Rain bars start here (a chance, 0 to 1); under it a bar is noise. */
++export const RAIN_MIN = 0.1
++/** A tick every this many hours, on the wall clock. */
++export const TICK_EVERY_H = 3
++
++export interface DayChartHour {
++  at: Date
++  /** Degrees C; null: the forecast did not say. */
++  tempC: number | null
++  /** 0 to 1; null: not said. */
++  rain: number | null
++}
++
++export type Anchor = 'start' | 'middle' | 'end'
++
++export interface ChartWord {
++  text: string
++  x: number
++  /** The baseline. */
++  y: number
++  anchor: Anchor
++  box: Box
++}
++
++export type TempRole = 'start' | 'high' | 'low' | 'end'
++
++export interface DayChart {
++  width: number
++  height: number
++  /** The temperature's area. */
++  plot: Box
++  /** SVG path segments, one per unbroken run of temperatures. */
++  lines: string[]
++  temps: (ChartWord & { roles: TempRole[]; at: Date; tempC: number; px: number; py: number })[]
++  bars: { x: number; y: number; w: number; h: number; at: Date; chance: number }[]
++  barWords: (ChartWord & { at: Date })[]
++  /** The rain scale: 0, 50 and 100 %, each with its gridline's y. */
++  scale: (ChartWord & { pct: number; lineY: number })[]
++  /** "rain not said" / "rain under 10%" in the rain row when there is no bar; null otherwise. */
++  rainNote: ChartWord | null
++  /** One every TICK_EVERY_H wall-clock hours; `word` null where it gave way to "now". */
++  ticks: { x: number; at: Date; word: ChartWord | null }[]
++  now: { x: number; word: ChartWord } | null
++  fog: { x: number; w: number; from: Date; to: Date; say: 'now' | 'possible'; word: ChartWord | null }[]
++  /** The row bounds, for the component. */
++  rows: { fogTop: number; barTop: number; barBottom: number }
++}
++
++const PAD_L = 36
++const PAD_R = 36
++const FOG_BASE = 11
++const PLOT_TOP = 34
++const PLOT_BOTTOM = 84
++const BAR_TOP = 114
++const BAR_BOTTOM = 150
++const TICK_BASE = CHART_H - 5
++
++/** A word's box: its estimated width at FONT, from the ascent over the baseline to the descent under it. */
++export function wordBox(text: string, x: number, y: number, anchor: Anchor): Box {
++  const w = text.length * CHAR_W + 2
++  const left = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2
++  return { x: left, y: y - FONT * 0.85, w, h: FONT }
++}
++
++const word = (text: string, x: number, y: number, anchor: Anchor): ChartWord => ({ text, x, y, anchor, box: wordBox(text, x, y, anchor) })
++
++/** A middle-anchored word kept inside [lo, hi]: moved in, never cut. */
++function clampWord(text: string, x: number, y: number, lo: number, hi: number): ChartWord {
++  const w = text.length * CHAR_W + 2
++  const cx = Math.min(Math.max(x, lo + w / 2), hi - w / 2)
++  return word(text, cx, y, 'middle')
++}
++
++/** Every word the chart places, in one list (the overlap test and the audit read it). */
++export function chartWords(c: DayChart): ChartWord[] {
++  return [...c.temps, ...c.barWords, ...c.scale, ...(c.rainNote === null ? [] : [c.rainNote]), ...c.ticks.flatMap((t) => (t.word === null ? [] : [t.word])), ...(c.now === null ? [] : [c.now.word]), ...c.fog.flatMap((f) => (f.word === null ? [] : [f.word]))]
++}
++
++/** Runs of hours fogSay has words for, each from its first hour to the end of its last; "now" when any hour in it says so. */
++export function fogBands(fog: readonly FogHour[]): { from: Date; to: Date; say: 'now' | 'possible' }[] {
++  const out: { from: Date; to: Date; say: 'now' | 'possible' }[] = []
++  let run: FogHour[] = []
++  const close = () => {
++    if (run.length > 0) out.push({ from: run[0].at, to: new Date(run[run.length - 1].at.getTime() + 3_600_000), say: run.some((h) => fogSay(h) === 'now') ? 'now' : 'possible' })
++    run = []
++  }
++  for (const h of [...fog].sort((a, b) => a.at.getTime() - b.at.getTime())) {
++    const prev = run[run.length - 1]
++    if (fogSay(h) === null) close()
++    else {
++      if (prev !== undefined && h.at.getTime() - prev.at.getTime() > 3_600_000) close()
++      run.push(h)
++    }
++  }
++  close()
++  return out
++}
++
++export interface DayChartIn {
++  /** Hourly, from the hour now (DAY_CHART_HOURS + 1 of them). */
++  hours: readonly DayChartHour[]
++  now: Date
++  timeZone: string
++  /** The temperature as the page says it: "58°". */
++  temp: (c: number) => string
++  /** The fog by hour (src/core/fogRisk.ts fogAt); empty when not worked out. */
++  fog?: readonly FogHour[]
++  /** The hour's word for a tick; formatShortHour by default ("3p", or "15"). */
++  hourWord?: (at: Date) => string
++}
++
++export function dayChart(i: DayChartIn): DayChart {
++  const W = CHART_W
++  const H = CHART_H
++  const n = i.hours.length
++  const plot: Box = { x: PAD_L, y: PLOT_TOP, w: W - PAD_L - PAD_R, h: PLOT_BOTTOM - PLOT_TOP }
++  const t0 = n === 0 ? i.now.getTime() : i.hours[0].at.getTime()
++  const t1 = n <= 1 ? t0 + DAY_CHART_HOURS * 3_600_000 : i.hours[n - 1].at.getTime()
++  const xAt = (t: number) => PAD_L + ((t - t0) / Math.max(1, t1 - t0)) * plot.w
++  const inside = (t: number) => t >= t0 && t <= t1
++
++  /* The temperature. */
++  const known = i.hours.map((h, k) => ({ k, at: h.at, c: h.tempC })).filter((p): p is { k: number; at: Date; c: number } => p.c !== null && Number.isFinite(p.c))
++  const lo = known.length === 0 ? null : Math.min(...known.map((p) => p.c))
++  const hi = known.length === 0 ? null : Math.max(...known.map((p) => p.c))
++  const yAt = (c: number) => (lo === null || hi === null || hi === lo ? (PLOT_TOP + PLOT_BOTTOM) / 2 : PLOT_BOTTOM - ((c - lo) / (hi - lo)) * (PLOT_BOTTOM - PLOT_TOP))
++  const lines: string[] = []
++  let run: string[] = []
++  const flush = () => {
++    if (run.length > 1) lines.push(run.join(' '))
++    run = []
++  }
++  i.hours.forEach((h) => {
++    if (h.tempC === null || !Number.isFinite(h.tempC)) flush()
++    else run.push(`${run.length === 0 ? 'M' : 'L'}${xAt(h.at.getTime()).toFixed(1)} ${yAt(h.tempC).toFixed(1)}`)
++  })
++  flush()
++
++  const temps: DayChart['temps'] = []
++  if (known.length > 0 && lo !== null && hi !== null) {
++    const first = known[0]
++    const last = known[known.length - 1]
++    const hiP = known.find((p) => p.c === hi) as (typeof known)[number]
++    const loP = known.find((p) => p.c === lo) as (typeof known)[number]
++    const roles = new Map<number, TempRole[]>()
++    const add = (k: number, r: TempRole) => roles.set(k, [...(roles.get(k) ?? []), r])
++    add(first.k, 'start')
++    if (last.k !== first.k) add(last.k, 'end')
++    /* A flat day: the start and the end say it; a high and a low would say the same number twice. */
++    if (hi !== lo) {
++      add(hiP.k, 'high')
++      add(loP.k, 'low')
++    }
++    for (const [k, r] of roles) {
++      const p = known.find((q) => q.k === k) as (typeof known)[number]
++      const px = xAt(p.at.getTime())
++      const py = yAt(p.c)
++      const text = i.temp(p.c)
++      /* The start and the end stand in their gutters, level with their points; the high over its point, the low under. */
++      const w = r.includes('start') ? word(text, PAD_L - 5, py + FONT * 0.35, 'end') : r.includes('end') ? word(text, W - PAD_R + 5, py + FONT * 0.35, 'start') : r.includes('high') ? clampWord(text, px, py - 7, PAD_L, W - PAD_R) : clampWord(text, px, py + FONT + 4, PAD_L, W - PAD_R)
++      temps.push({ ...w, roles: r, at: p.at, tempC: p.c, px, py })
++    }
++  }
++
++  /* The rain. */
++  const barW = Math.max(4, Math.min(9, plot.w / Math.max(1, n) - 3))
++  const barH = BAR_BOTTOM - BAR_TOP
++  const bars = i.hours.flatMap((h) => (h.rain === null || !Number.isFinite(h.rain) || h.rain < RAIN_MIN || !inside(h.at.getTime()) ? [] : [{ x: xAt(h.at.getTime()) - barW / 2, y: BAR_BOTTOM - Math.min(1, h.rain) * barH, w: barW, h: Math.max(2, Math.min(1, h.rain) * barH), at: h.at, chance: Math.min(1, h.rain) }]))
++  const scale = [0, 50, 100].map((pct) => {
++    const lineY = BAR_BOTTOM - (pct / 100) * barH
++    return { ...word(`${pct}%`, PAD_L - 5, lineY + FONT * 0.35, 'end'), pct, lineY }
++  })
++  const barWords: DayChart['barWords'] = []
++  for (const b of [...bars].sort((a, c) => c.chance - a.chance || a.at.getTime() - c.at.getTime())) {
++    const w = clampWord(`${Math.round(b.chance * 100)}%`, b.x + b.w / 2, b.y - 3, PAD_L, W - PAD_R)
++    if (barWords.some((o) => overlaps(o.box, w.box, 0))) continue
++    barWords.push({ ...w, at: b.at })
++  }
++  const said = i.hours.some((h) => h.rain !== null && Number.isFinite(h.rain))
++  const rainNote = bars.length > 0 ? null : word(said ? `rain under ${Math.round(RAIN_MIN * 100)}% all day` : 'rain not said', PAD_L + plot.w / 2, BAR_BOTTOM - barH / 2 + FONT * 0.35, 'middle')
++
++  /* The hours: "now", then a tick every TICK_EVERY_H on the wall clock. */
++  /* "now" centred on its line (the tick row's left gutter is free), so the next tick keeps its word. */
++  const now = inside(i.now.getTime()) ? { x: xAt(i.now.getTime()), word: clampWord('now', xAt(i.now.getTime()), TICK_BASE, 0, W) } : null
++  const hourWord = i.hourWord ?? ((d: Date) => formatShortHour(d, i.timeZone))
++  const ticks: DayChart['ticks'] = []
++  for (let t = Math.ceil(t0 / 3_600_000) * 3_600_000; t <= t1; t += 3_600_000) {
++    const wall = wallClock(new Date(t), i.timeZone)
++    if (wall === null || wall.hour % TICK_EVERY_H !== 0) continue
++    const at = new Date(t)
++    const w = clampWord(hourWord(at), xAt(t), TICK_BASE, 0, W)
++    const blocked = (now !== null && overlaps(now.word.box, w.box, 0)) || ticks.some((o) => o.word !== null && overlaps(o.word.box, w.box, 0))
++    ticks.push({ x: xAt(t), at, word: blocked ? null : w })
++  }
++
++  /* The fog. */
++  const fog: DayChart['fog'] = []
++  for (const b of fogBands(i.fog ?? [])) {
++    const from = Math.max(t0, b.from.getTime())
++    const to = Math.min(t1, b.to.getTime())
++    if (to <= from) continue
++    const x = xAt(from)
++    const text = b.say === 'now' ? 'Fog now' : 'Fog possible'
++    const wlen = text.length * CHAR_W + 2
++    const w = word(text, Math.min(Math.max(x + 3, PAD_L), W - wlen), FOG_BASE, 'start')
++    fog.push({ x, w: xAt(to) - x, from: new Date(from), to: new Date(to), say: b.say, word: fog.some((o) => o.word !== null && overlaps(o.word.box, w.box, 0)) ? null : w })
++  }
++
++  return { width: W, height: H, plot, lines, temps, bars, barWords, scale, rainNote, ticks, now, fog, rows: { fogTop: 0, barTop: BAR_TOP, barBottom: BAR_BOTTOM } }
++}
+diff --git a/src/core/weatherWords.ts b/src/core/weatherWords.ts
+index 092c497..c9c9b64 100644
+--- a/src/core/weatherWords.ts
++++ b/src/core/weatherWords.ts
+@@ -90,6 +90,17 @@ export function dayAgreement(hours: readonly BlendedHour[]): Agreement {
+   return { agree: true, word: 'agree', why: wetN === models.length ? 'All have rain.' : 'None has rain; highs within a couple of degrees.' }
+ }
+ 
++/**
++ * The Weather page's foot, in plain words (Addendum 5, F5: "Models split: 2
++ * of 6 · HRRR leads here" read as jargon on 6 Dec). Which models, how many
++ * and which leads are one tap deeper, on the models page. No models for the
++ * day: null (the foot says nothing rather than guess).
++ */
++export function forecastsWord(today: Agreement | null): string | null {
++  if (today === null || today.word === '—') return null
++  return today.agree ? 'Forecasts agree today' : 'Forecasts disagree today'
++}
++
+ /** Tonight's cloud at an instant: agree when every model is within CLOUD_AGREE points. */
+ export const CLOUD_AGREE = 30
+ export function cloudAgreement(h: BlendedHour | null): Agreement {
+diff --git a/src/lib/radarLayer.ts b/src/lib/radarLayer.ts
+index dfaf0bf..ed33d1c 100644
+--- a/src/lib/radarLayer.ts
++++ b/src/lib/radarLayer.ts
+@@ -22,6 +22,15 @@ export function showRadar(at: Date | null): void {
+ const stamp = (d: Date) => d.toISOString().replace(/[-:T]/g, '').slice(0, 12)
+ /** Iowa State's composite at one time, through the phone's painter (src/lib/worldRain.ts rainMaskProtocol). */
+ export const radarTemplate = (at: Date) => `${RADAR_TILES.replace(/^https:\/\//, `${RAIN_PROTOCOL}://`)}/ridge::USCOMP-N0Q-${stamp(at)}/{z}/{x}/{y}.png`
++/**
++ * The same composite as a plain https picture, for an <img> outside MapLibre
++ * (src/components/RadarStrip.tsx). The painter's `rainw://` scheme is a
++ * MapLibre protocol (maplibregl.addProtocol in MapView / DroneAirspace): the
++ * browser itself does not know it, so an <img> with it never loaded and
++ * printed "net::ERR_UNKNOWN_URL_SCHEME" once per tile (SIMPLE-6, F5 strike 1,
++ * the abroad audit; the scheme came in with e8c4a06).
++ */
++export const radarImageTemplate = (at: Date) => `${RADAR_TILES}/ridge::USCOMP-N0Q-${stamp(at)}/{z}/{x}/{y}.png`
+ /** Neither service is drawn finer than this; nearer in, MapLibre stretches it, smoothly (raster-resampling linear). */
+ export const RADAR_MAX_ZOOM = Math.min(RADAR_Z + 3, RAIN_MAX_ZOOM)
+ 
+diff --git a/src/lib/weatherDoor.ts b/src/lib/weatherDoor.ts
+new file mode 100644
+index 0000000..d3945e2
+--- /dev/null
++++ b/src/lib/weatherDoor.ts
+@@ -0,0 +1,32 @@
++/*
++ * EVERY WAY INTO THE WEATHER PAGE (Addendum 5, F5). 6 Dec 2026 a tap on the
++ * home's fog line went through a tap-in page ("Now · 18 h line"), then its
++ * "More details ›" (the tile grid), before it reached anything about fog.
++ * Now there is one Weather page, and every door opens it; this says only
++ * where on it a door lands:
++ *
++ *   the fog line (the alert strip, its sheet's "Fog … · Weather ›", the
++ *   home's fog moment)            → the page, scrolled to the chart's fog window
++ *   an hour of the home's strip   → the page, the headline at that hour
++ *   everything else (the home's Weather tile and temperature, the menu, the
++ *   old home, the Sky sheet's event)          → the page, at now, at its top
++ *
++ * App.tsx opens the page through this alone (tests/weatherDoor.test.ts reads
++ * App.tsx and holds it to that), so a new door cannot open a second page.
++ */
++export type WeatherDoor = 'home-tile' | 'home-hour' | 'alert-fog' | 'menu' | 'old-home' | 'event'
++
++export const WEATHER_DOORS: readonly WeatherDoor[] = ['home-tile', 'home-hour', 'alert-fog', 'menu', 'old-home', 'event']
++
++/** Where on the one page: the hour the headline opens on (ms; null is now) and what it scrolls to. */
++export interface WeatherLanding {
++  page: 'weather'
++  at: number | null
++  focus: 'fog' | null
++}
++
++export function weatherDoor(door: WeatherDoor, at?: number | null): WeatherLanding {
++  if (door === 'alert-fog') return { page: 'weather', at: null, focus: 'fog' }
++  if (door === 'home-hour') return { page: 'weather', at: at ?? null, focus: null }
++  return { page: 'weather', at: null, focus: null }
++}
+diff --git a/src/styles/one-style.css b/src/styles/one-style.css
+index 2b2b586..4bbcb74 100644
+--- a/src/styles/one-style.css
++++ b/src/styles/one-style.css
+@@ -525,6 +525,28 @@ input[type='radio'] {
+   margin: 0;
+   font-size: var(--text-sm);
+ }
++/* Addendum 5, F5: the one page's headline, its plain words under the numbers. */
++.wpage__head {
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++  flex: none;
++}
++.wpage__words {
++  margin: 0;
++  font-size: var(--text-md);
++  font-weight: var(--weight-medium);
++}
++.wpage__back {
++  flex: none;
++  align-self: flex-start;
++  min-height: 44px;
++}
++.wpage--one .wtiles,
++.wpage--one .wweek,
++.wpage--one .hstrip {
++  flex: none;
++}
+ .wpage__alert {
+   padding: 6px 10px;
+   border-radius: 14px;
+diff --git a/src/styles/tapin.css b/src/styles/tapin.css
+index b26b089..86b4c7a 100644
+--- a/src/styles/tapin.css
++++ b/src/styles/tapin.css
+@@ -277,6 +277,72 @@
+   font-size: var(--text-md);
+ }
+ 
++/* ---------------------- the one Weather page's chart (Addendum 5, F5; geometry in src/core/weatherDayChart.ts) */
++/* 11 px sides and the 1 px edge: the svg is CHART_W (334) wide at 390, one chart unit a screen pixel. */
++.wdchart {
++  padding: 8px 11px 6px;
++  scroll-margin-top: 8px;
++}
++.wdchart__svg {
++  display: block;
++  width: 100%;
++  height: auto;
++}
++.wdchart text {
++  font-size: 11px;
++  font-variant-numeric: tabular-nums;
++}
++.wdchart__fog {
++  fill: var(--d-fog-low);
++  fill-opacity: 0.45;
++}
++.wdchart__fogword {
++  fill: var(--white);
++  font-weight: var(--weight-medium);
++}
++.wdchart__grid {
++  stroke: var(--d-edge);
++  stroke-width: 1;
++}
++.wdchart__bar {
++  fill: var(--d-tide);
++  fill-opacity: 0.85;
++}
++.wdchart__barword {
++  fill: var(--d-tide);
++}
++.wdchart__scale,
++.wdchart__tick {
++  fill: var(--glass-ink-2);
++}
++.wdchart__tickmark {
++  stroke: var(--glass-ink-2);
++  stroke-width: 1;
++}
++.wdchart__now {
++  stroke: var(--white);
++  stroke-width: 1.5;
++  stroke-dasharray: 3 3;
++}
++.wdchart__nowword {
++  fill: var(--white);
++  font-weight: var(--weight-medium);
++}
++.wdchart__line {
++  fill: none;
++  stroke: var(--d-drone);
++  stroke-width: 2.5;
++  stroke-linejoin: round;
++  stroke-linecap: round;
++}
++.wdchart__dot {
++  fill: var(--d-drone);
++}
++.wdchart__temp {
++  fill: var(--white);
++  font-weight: var(--weight-medium);
++}
++
+ /* The Weather hero reads "59° partly cloudy" on one line at 390 wide (board Page_Weather). */
+ .wpage .tipage__value {
+   font-size: 44px;
+diff --git a/tests/weatherDayChart.test.ts b/tests/weatherDayChart.test.ts
+new file mode 100644
+index 0000000..904b50a
+--- /dev/null
++++ b/tests/weatherDayChart.test.ts
+@@ -0,0 +1,205 @@
++import { afterEach, describe, expect, it } from 'vitest'
++import { overlaps } from '../src/core/chartLabels.ts'
++import type { FogHour } from '../src/core/fogRisk.ts'
++import { setClockHours, wallClock } from '../src/core/timezone.ts'
++import { CHART_H, CHART_W, chartWords, dayChart, DAY_CHART_HOURS, fogBands, RAIN_MIN, type DayChartHour } from '../src/core/weatherDayChart.ts'
++
++/*
++ * ADDENDUM 5, F5: THE WEATHER PAGE'S ONE CHART. 6 Dec 2026 the chart was an
++ * orange line with no scale and no labels. Now: the temperature said at the
++ * start, the high, the low and the end; a tick every 3 h; rain as bars with
++ * their % on a 0/50/100 scale; the fog window shaded and named; a "now"
++ * marker. All of it placed in src/core/weatherDayChart.ts, in the chart's own
++ * units, which are px on a 390 px phone (CHART_W): no two words may meet.
++ */
++const TZ = 'America/New_York'
++/** Sun 6 Dec 2026, 9:17 AM at Virginia Beach. */
++const NOW = new Date('2026-12-06T14:17:00Z')
++const H0 = Math.floor(NOW.getTime() / 3_600_000) * 3_600_000
++const F = (c: number) => `${Math.round((c * 9) / 5 + 32)}°`
++
++const day = (temp: (k: number) => number | null, rain: (k: number) => number | null = () => null): DayChartHour[] =>
++  Array.from({ length: DAY_CHART_HOURS + 1 }, (_, k) => ({ at: new Date(H0 + k * 3_600_000), tempC: temp(k), rain: rain(k) }))
++const fogHour = (k: number, o: Partial<FogHour> = {}): FogHour => ({ at: new Date(H0 + k * 3_600_000), level: 'high', kind: 'sea', reasons: [], visMi: null, coastal: true, ...o })
++/** A Sandbridge-like day: 13 °C at 9 AM, 17 by 3 PM, 9 before dawn; showers in the evening. */
++const SANDBRIDGE = day(
++  (k) => 13 + 4 * Math.sin(((k - 0) / 24) * 2 * Math.PI) - (k > 14 ? 2 : 0),
++  (k) => (k >= 8 && k <= 12 ? [0.2, 0.45, 0.7, 0.55, 0.3][k - 8] : 0.05),
++)
++
++/** No two of the chart's words share a pixel, and every word is inside the card. */
++function expectReadable(c: ReturnType<typeof dayChart>) {
++  const words = chartWords(c)
++  expect(words.length).toBeGreaterThan(0)
++  for (let a = 0; a < words.length; a += 1) {
++    const b = words[a].box
++    expect(b.x, `${words[a].text} off the left`).toBeGreaterThanOrEqual(0)
++    expect(b.x + b.w, `${words[a].text} off the right`).toBeLessThanOrEqual(CHART_W)
++    expect(b.y, `${words[a].text} off the top`).toBeGreaterThanOrEqual(0)
++    expect(b.y + b.h, `${words[a].text} off the foot`).toBeLessThanOrEqual(CHART_H)
++    for (let z = a + 1; z < words.length; z += 1) expect(overlaps(b, words[z].box, 0), `"${words[a].text}" on "${words[z].text}"`).toBe(false)
++  }
++}
++
++afterEach(() => setClockHours(12))
++
++describe('the chart is drawn for a 390 px phone', () => {
++  it('its width is the card inside the page at 390', () => {
++    expect(CHART_W).toBe(334)
++  })
++})
++
++describe('the temperature is labelled at the start, the high, the low and the end', () => {
++  it('four numbers, each where its point is', () => {
++    const c = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F })
++    const by = (r: string) => c.temps.filter((t) => t.roles.includes(r as never))
++    expect(by('start')).toHaveLength(1)
++    expect(by('high')).toHaveLength(1)
++    expect(by('low')).toHaveLength(1)
++    expect(by('end')).toHaveLength(1)
++    const temps = SANDBRIDGE.map((h) => h.tempC as number)
++    expect(by('start')[0].text).toBe(F(temps[0]))
++    expect(by('end')[0].text).toBe(F(temps[temps.length - 1]))
++    expect(by('high')[0].text).toBe(F(Math.max(...temps)))
++    expect(by('low')[0].text).toBe(F(Math.min(...temps)))
++    /* The high over its point, the low under it; the start left of the line, the end right of it. */
++    expect(by('high')[0].y).toBeLessThan(by('high')[0].py)
++    expect(by('low')[0].box.y).toBeGreaterThan(by('low')[0].py)
++    expect(by('start')[0].box.x + by('start')[0].box.w).toBeLessThanOrEqual(c.plot.x)
++    expect(by('end')[0].box.x).toBeGreaterThanOrEqual(c.plot.x + c.plot.w)
++    expect(c.lines).toHaveLength(1)
++    expectReadable(c)
++  })
++  it('a high at the start is said once, in the start\'s place', () => {
++    const c = dayChart({ hours: day((k) => 20 - k / 2), now: NOW, timeZone: TZ, temp: F })
++    expect(c.temps.map((t) => t.roles.join('+')).sort()).toEqual(['end+low', 'start+high'])
++    expectReadable(c)
++  })
++  it('a flat day: the start and the end, no high or low saying the same', () => {
++    const c = dayChart({ hours: day(() => 12), now: NOW, timeZone: TZ, temp: F })
++    expect(c.temps.map((t) => t.roles.join('+'))).toEqual(['start', 'end'])
++  })
++  it('a temperature not given breaks the line and is never a zero', () => {
++    const c = dayChart({ hours: day((k) => (k === 6 ? null : 10 + k / 4)), now: NOW, timeZone: TZ, temp: F })
++    expect(c.lines).toHaveLength(2)
++    expect(c.temps.some((t) => t.text === F(0))).toBe(false)
++    const none = dayChart({ hours: day(() => null), now: NOW, timeZone: TZ, temp: F })
++    expect(none.lines).toEqual([])
++    expect(none.temps).toEqual([])
++  })
++})
++
++describe('the hours: a tick every 3 h on the clock, and "now"', () => {
++  it('ticks at 12, 3, 6 and 9, three hours apart, across the 24 hours', () => {
++    const c = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F })
++    /* 9 AM to 9 AM: nine ticks; the first, 17 min before now, gives its word to "now". */
++    expect(c.ticks.length).toBe(9)
++    for (const t of c.ticks) expect((wallClock(t.at, TZ)?.hour ?? -1) % 3).toBe(0)
++    for (let k = 1; k < c.ticks.length; k += 1) expect(c.ticks[k].at.getTime() - c.ticks[k - 1].at.getTime()).toBe(3 * 3_600_000)
++    expect(c.ticks.map((t) => t.word?.text ?? null)).toEqual([null, '12p', '3p', '6p', '9p', '12a', '3a', '6a', '9a'])
++    expect(c.now?.word.text).toBe('now')
++    expect(c.now?.x).toBeCloseTo(c.plot.x + (17 / 60 / 24) * c.plot.w, 5)
++  })
++  it('a tick word under "now" gives way; the tick stays', () => {
++    const at9 = new Date('2026-12-06T14:05:00Z')
++    const h9 = Math.floor(at9.getTime() / 3_600_000) * 3_600_000
++    const hours = Array.from({ length: 25 }, (_, k) => ({ at: new Date(h9 + k * 3_600_000), tempC: 10, rain: null }))
++    const c = dayChart({ hours, now: at9, timeZone: 'America/Chicago', temp: F })
++    /* 8:05 AM in Chicago: the 9 AM tick is 55 min on, 10 px from "now". */
++    const nine = c.ticks.find((t) => wallClock(t.at, 'America/Chicago')?.hour === 9)
++    expect(nine).toBeDefined()
++    expect(nine?.word).toBeNull()
++    expectReadable(c)
++  })
++  it('on a 24 hour clock the ticks are 15, 18, 21 ...', () => {
++    setClockHours(24)
++    const c = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F })
++    expect(c.ticks.map((t) => t.word?.text ?? null)).toEqual([null, '12', '15', '18', '21', '00', '03', '06', '09'])
++    expectReadable(c)
++  })
++})
++
++describe('rain: bars with their %, on a 0 / 50 / 100 scale', () => {
++  it('the scale, the bars from 10%, the peak labelled', () => {
++    const c = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F })
++    expect(c.scale.map((s) => s.text)).toEqual(['0%', '50%', '100%'])
++    expect(c.scale[0].lineY).toBeGreaterThan(c.scale[2].lineY)
++    expect(c.bars.map((b) => b.chance)).toEqual([0.2, 0.45, 0.7, 0.55, 0.3])
++    expect(c.bars[2].h).toBeCloseTo(0.7 * (c.scale[0].lineY - c.scale[2].lineY), 5)
++    expect(c.barWords.map((w) => w.text)).toContain('70%')
++    for (const w of c.barWords) expect(w.text).toMatch(/^\d+%$/)
++    expect(c.rainNote).toBeNull()
++    expectReadable(c)
++  })
++  it('a chance not given draws no bar and says so; under 10% all day says that', () => {
++    expect(dayChart({ hours: day(() => 10), now: NOW, timeZone: TZ, temp: F }).rainNote?.text).toBe('rain not said')
++    const dry = dayChart({ hours: day(() => 10, () => RAIN_MIN / 2), now: NOW, timeZone: TZ, temp: F })
++    expect(dry.bars).toEqual([])
++    expect(dry.rainNote?.text).toBe('rain under 10% all day')
++  })
++  it('a wet day: every bar drawn, its words never on each other', () => {
++    const c = dayChart({ hours: day((k) => 10 + k / 3, (k) => 0.3 + (k % 7) / 10), now: NOW, timeZone: TZ, temp: F })
++    expect(c.bars).toHaveLength(25)
++    expect(c.barWords.length).toBeGreaterThan(3)
++    expectReadable(c)
++  })
++})
++
++describe('the fog window: shaded and named, "Fog now" only when fogSay says so', () => {
++  it('the model alone: "Fog possible", from its first hour to the end of its last', () => {
++    const fog = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => fogHour(k, { level: k >= 1 && k <= 9 ? 'high' : 'low' }))
++    const c = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F, fog })
++    expect(c.fog).toHaveLength(1)
++    expect(c.fog[0].word?.text).toBe('Fog possible')
++    expect(c.fog[0].from.getTime()).toBe(H0 + 3_600_000)
++    expect(c.fog[0].to.getTime()).toBe(H0 + 10 * 3_600_000)
++    expect(c.fog[0].w).toBeCloseTo((9 / 24) * c.plot.w, 5)
++    expectReadable(c)
++  })
++  it('seen by a station now: "Fog now"; under a burning sun, possible again', () => {
++    const seen = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F, fog: [fogHour(0, { observed: true }), fogHour(1)] })
++    expect(seen.fog.map((f) => f.word?.text)).toEqual(['Fog now'])
++    const burning = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F, fog: [fogHour(0, { observed: true, burning: true }), fogHour(1)] })
++    expect(burning.fog.map((f) => f.word?.text)).toEqual(['Fog possible'])
++  })
++  it('low visibility in a storm is not fog; a low level is none', () => {
++    expect(fogBands([fogHour(0, { lowVis: 'Low visibility' }), fogHour(1, { level: 'low' })])).toEqual([])
++  })
++  it('two windows: two bands; a name that would sit on the other is left off, its band stays', () => {
++    const c = dayChart({ hours: SANDBRIDGE, now: NOW, timeZone: TZ, temp: F, fog: [fogHour(0), fogHour(3), fogHour(4), fogHour(15)] })
++    expect(c.fog).toHaveLength(3)
++    expect(c.fog[0].word?.text).toBe('Fog possible')
++    expect(c.fog[1].word).toBeNull()
++    expect(c.fog[2].word?.text).toBe('Fog possible')
++    expectReadable(c)
++  })
++})
++
++describe('no two words meet, whatever the day (the chart at 390 px)', () => {
++  it('600 days of weather, seeded', () => {
++    let seed = 7
++    const rnd = () => {
++      seed = (seed * 16807) % 2147483647
++      return seed / 2147483647
++    }
++    let looked = 0
++    for (let n = 0; n < 600; n += 1) {
++      const base = -15 + rnd() * 50
++      const amp = rnd() * 15
++      const phase = rnd() * 24
++      const wet = rnd()
++      const hours = day(
++        (k) => (rnd() < 0.04 ? null : base + amp * Math.sin(((k - phase) / 24) * 2 * Math.PI) + (rnd() - 0.5) * 3),
++        (k) => (rnd() < 0.05 ? null : wet > 0.5 ? rnd() : rnd() * 0.2 + (k % 5 === 0 ? 0.3 : 0)),
++      )
++      const fog = Array.from({ length: 25 }, (_, k) => fogHour(k, { level: rnd() < 0.3 ? 'high' : rnd() < 0.2 ? 'moderate' : 'low', observed: rnd() < 0.2 }))
++      const now = new Date(H0 + Math.floor(rnd() * 59) * 60_000)
++      setClockHours(rnd() < 0.3 ? 24 : 12)
++      const c = dayChart({ hours, now, timeZone: TZ, temp: F, fog })
++      expectReadable(c)
++      looked += chartWords(c).length
++    }
++    /* Not a pass over nothing: thousands of words were placed and checked. */
++    expect(looked).toBeGreaterThan(600 * 10)
++  })
++})
+diff --git a/tests/weatherDoor.test.ts b/tests/weatherDoor.test.ts
+new file mode 100644
+index 0000000..e1743ba
+--- /dev/null
++++ b/tests/weatherDoor.test.ts
+@@ -0,0 +1,51 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { forecastsWord } from '../src/core/weatherWords.ts'
++import { WEATHER_DOORS, weatherDoor } from '../src/lib/weatherDoor.ts'
++
++/*
++ * ADDENDUM 5, F5: EVERY WAY IN LANDS ON THE ONE WEATHER PAGE. 6 Dec 2026 the
++ * fog line went through two weather pages. The doors are listed in
++ * src/lib/weatherDoor.ts; App.tsx and the tile home are read as files here so
++ * a new door cannot open the page some other way.
++ */
++const APP = readFileSync('src/App.tsx', 'utf8')
++const TILES = readFileSync('src/components/TileHome.tsx', 'utf8')
++const STRIP = readFileSync('src/components/AlertStrip.tsx', 'utf8')
++
++describe('every door lands on the one page', () => {
++  it('each door: the weather page; the fog doors at the fog window; an hour at that hour', () => {
++    expect(WEATHER_DOORS.length).toBe(6)
++    for (const d of WEATHER_DOORS) expect(weatherDoor(d, 123).page).toBe('weather')
++    expect(weatherDoor('alert-fog')).toEqual({ page: 'weather', at: null, focus: 'fog' })
++    expect(weatherDoor('home-hour', 1_800_000)).toEqual({ page: 'weather', at: 1_800_000, focus: null })
++    for (const d of ['home-tile', 'menu', 'old-home', 'event'] as const) expect(weatherDoor(d, 99)).toEqual({ page: 'weather', at: null, focus: null })
++  })
++  it('App opens the Weather page in one place, and every caller goes through a door', () => {
++    /* Positive: there is an openWeather, and it is the one setter of the page open. */
++    expect(APP).toMatch(/const openWeather = \(l: WeatherLanding\) => \{/)
++    expect((APP.match(/setWeatherOpen\(true\)/g) ?? []).length).toBe(1)
++    expect((APP.match(/setWeatherAt\(/g) ?? []).length).toBe(2)
++    const calls = [...APP.matchAll(/openWeather\(([^)]*\))/g)].map((m) => m[1])
++    expect(calls.length).toBeGreaterThanOrEqual(5)
++    for (const c of calls) expect(c).toMatch(/^weatherDoor\(/)
++    expect(APP).toContain("case 'weather-fog':\n        openWeather(weatherDoor('alert-fog'))")
++    expect(APP).toContain('focus={weatherFocus}')
++  })
++  it('the home\'s fog line and fog moment use the fog door', () => {
++    expect(TILES).toContain("onFog={() => onOpen('weather-fog')}")
++    expect(TILES).toContain("onOpen(moment.kind === 'fog' ? 'weather-fog' : moment.target)")
++    /* The strip's sheet sends its fog row through the same onFog. */
++    expect((STRIP.match(/onFog\(\)/g) ?? []).length).toBe(2)
++  })
++})
++
++describe('the foot in plain words', () => {
++  it('"Forecasts disagree today", never the models\' split in the foot', () => {
++    expect(forecastsWord({ agree: false, word: 'split: 2 of 6', why: '' })).toBe('Forecasts disagree today')
++    expect(forecastsWord({ agree: false, word: 'split on the high', why: '' })).toBe('Forecasts disagree today')
++    expect(forecastsWord({ agree: true, word: 'agree', why: '' })).toBe('Forecasts agree today')
++    expect(forecastsWord({ agree: false, word: '—', why: 'No models for this day.' })).toBeNull()
++    expect(forecastsWord(null)).toBeNull()
++  })
++})

@@ -21,3 +21,49 @@ on 6 Dec (SIMPLE-5 addendum 5, F7). Truth checks are logged here, not coded.
 - **Sunrise Sun 6 Dec: called Possible.** The Surfline Sandbridge / Croatan
   cams at 6:43 AM showed pink layered streaks, about "Some / Good". Counts as
   a hit.
+
+## SIMPLE-6 · truth log, Sun 6 Dec (batch-simple6.md) and the H12 re-grade
+
+- 4:23 PM: a dark mid deck moved in from the W with a bright yellow WSW slot under it; the clouds map read low 5% · mid 91% · high 100%. Call "Possible".
+- 4:24 PM: the dark deck had a sharp, flat base with a yellow gap WSW (H9 fixture: must fire).
+- Outcome: 4:50–5:00 the gap mostly closed; a weak yellow glow and one small orange streak overhead (~4:55), then grey blue hour. Jwilly ≈ 2/5. The app said Possible all afternoon, then "Color unlikely" at 4:57.
+- 4:55 PM orange streak while the app said "None now": a miss for H9/H10 tuning (see simple6-causes.md, H13).
+
+### H12 · The logged evenings re-graded on the 5-step scale
+
+For docs/batches/run-queue-3.md. Scale: 1 Flat · 2 A little · 3 Some color · 4 Good · 5 Fire.
+"Forecast step" is the call the app said at the event, put through the H12 rule (src/core/skyStep.ts
+skyStep: Possible 3; Likely 4, or 5 when every named model lights it and the gap toward the sun was seen
+open; Unlikely 2 when any model or the mean sky sees some light, else 1). "Rated step" is from Jwilly's
+words in the log, as a range where the words span two steps. Held in a test: tests/skyStep.test.ts
+"the logged evenings on the 5-step scale" (the same nine rows, the same counts).
+
+| Event | App said (source) | Evidence used for the step | Forecast step | Seen / rated (source) | Rated step | Off by |
+|---|---|---|---|---|---|---|
+| Mon 2 Nov sunset, Chix Beach | Maybe at T-30 (measurements/2026-11-02-truth-5-replay.md, "before" rows: the code of that day, replayed) | Possible | 3 Some color | "FIRED": deck lit orange from under, then pink overhead | 4–5 (the log has "fired", not a 5-step grade) | 1 |
+| Wed 11 Nov sunset, Lynnhaven | Maybe (fixtures/truth/2026-11-11-lynnhaven-sunset.json) | Possible | 3 Some color | "kinda good, not a banger" | 3–4 | 0 |
+| Thu 12 Nov sunset, VB pier | Unlikely (fixtures/truth/2026-11-12-vb-sunset.json) | T-3h: 0 of 5 light it toward the sun, 1 of 5 see the opposite pink (measurements/2026-11-12-sunset-stages.md) → 2 | 2 A little | "okay, Oceanfront prob more pink"; scattered cumulus lit gold, pink over the ocean | 3 | 1 |
+| Fri 13 Nov sunrise, VB pier | Go at T-30, 4 of 5 (measurements/2026-11-13-sunrise-stages.md) | not every model → 4 | 4 Good | truth "Maybe": broken deck, gold and orange under it (fixtures/truth/2026-11-13-vb.json) | 3 | 1 |
+| Sat 14 Nov sunset, VB | color possible at T-30 (measurements/2026-11-16-sunset-replay-before.md) | Possible | 3 Some color | "Good toward WSW, afterglow ENE" (fixtures/truth/2026-11-14-vb-sunset.json) | 4 | 1 |
+| Sun 15 Nov sunset, VB | color likely at T-30, 3 of 5 (same replay file) | not every model → 4 | 4 Good | "Fire": whole-sky deck lit red-pink (fixtures/truth/2026-11-15-vb-sunset.json) | 5 | 1 |
+| Fri 4 Dec sunset, Norfolk | Likely from about 4:45 PM (fixtures/truth/2026-12-04-norfolk-sunset.json) | Likely → 4 (no counts logged; the gap was never seen, so not 5) | 4 Good | none, straight to grey blue hour | 1 | 3 |
+| Sun 6 Dec sunrise, Sandbridge | Possible (docs/batches/run-queue-3.md, F7) | Possible | 3 Some color | cams: pink layered streaks, "Some / Good" | 3–4 | 0 |
+| Sun 6 Dec sunset, Norfolk | Possible all afternoon; "Unlikely" only at 4:57, ten minutes after the 4:47 sunset (fixtures/truth/2026-12-06-norfolk-sunset.json) | Possible | 3 Some color | weak yellow glow, one small orange streak; "about 2 of 5" | 2 | 1 |
+
+**Hit rate (9 events): exact 2 of 9 (22%); within one step 8 of 9 (89%).** The one miss by more than a
+step is 4 Dec (Good said, Flat seen), the evening A1 was written for: under today's code (no Go without
+the gap seen open) that call is Some color, still 2 off.
+
+Notes:
+- Not graded, no call logged: 29 Oct sunrise at the VB pier (fired; the fire log's entry #1 has no
+  forecast), 11 Oct (no app call kept).
+- 6 Dec sunset at 4:57 under today's code (with H13): the satellite's Skip with 2 of 5 models lighting
+  the mid deck is step 2, A little (tests/skyPage1206.test.ts), which is what Jwilly graded. It came after
+  the sunset, so the row grades the call that stood at the event.
+- 13 Nov, 14 Nov and 15 Nov calls are replays of that day's code against the runs out at each stage
+  (the measurement files name the runs), not what a phone recorded; 2 Nov the same. Before H12 nothing
+  on the phone kept the call over time; from H12 the phone keeps the step it showed
+  (src/lib/skyCallSteps.ts), so later evenings can be graded from what was actually shown.
+- Ranges, not picks, where the log's words span two steps ("fired", "kinda good", "Some / Good"): a hit
+  is the forecast step inside the range, the miss is the steps to its nearer end (src/core/skyStep.ts
+  stepMiss).

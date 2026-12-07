@@ -1,0 +1,2974 @@
+diff --git a/fixtures/truth/2026-12-06-norfolk-sunset.json b/fixtures/truth/2026-12-06-norfolk-sunset.json
+index 61ca2d6..cff0bfa 100644
+--- a/fixtures/truth/2026-12-06-norfolk-sunset.json
++++ b/fixtures/truth/2026-12-06-norfolk-sunset.json
+@@ -12,7 +12,9 @@
+     "photos": "Jwilly's 4257-4260 set and the 4:55 PM streak"
+   },
+   "appSaid": {
+-    "allAfternoon": { "call": "Possible" },
++    "allAfternoon": {
++      "call": "Possible"
++    },
+     "at1657": {
+       "sunsetTab": {
+         "headline": "Color unlikely",
+@@ -29,11 +31,24 @@
+   "inputs": {
+     "recorded": false,
+     "note": "Nothing the app read was recorded that evening. The KNTU reports are the station's own, fetched from aviationweather.gov at 5:45 PM the same day; the clouds map's layers are what the 4:23 PM screen showed (docs/batches/batch-simple6.md, truth log). The models' verdict and the satellite read are built from that: the models' mean sky lighting the mid deck and the high cloud with the gap toward the sun open (the why line the page drew from them), and at 4:57 the satellite's line toward the sun deep cloud (the mid deck that closed the gap), which is one way the call reads Skip under a lit mean sky; the other is a verdict of 'unlikely' because too few models agree. Both are tested.",
+-    "cloudsMapAt1623": { "low": 5, "mid": 91, "high": 100 },
++    "cloudsMapAt1623": {
++      "low": 5,
++      "mid": 91,
++      "high": 100
++    },
+     "kntu": [
+-      { "at": "2026-12-06T19:56:00Z", "metar": "KNTU 061956Z 11007KT 10SM FEW025 FEW080 OVC250 19/15 A3003" },
+-      { "at": "2026-12-06T20:56:00Z", "metar": "KNTU 062056Z 13009KT 10SM SCT075 BKN200 OVC250 18/15 A3003" },
+-      { "at": "2026-12-06T21:56:00Z", "metar": "KNTU 062156Z 14009KT 10SM SCT038 BKN048 BKN200 OVC250 18/15 A3001" }
++      {
++        "at": "2026-12-06T19:56:00Z",
++        "metar": "KNTU 061956Z 11007KT 10SM FEW025 FEW080 OVC250 19/15 A3003"
++      },
++      {
++        "at": "2026-12-06T20:56:00Z",
++        "metar": "KNTU 062056Z 13009KT 10SM SCT075 BKN200 OVC250 18/15 A3003"
++      },
++      {
++        "at": "2026-12-06T21:56:00Z",
++        "metar": "KNTU 062156Z 14009KT 10SM SCT038 BKN048 BKN200 OVC250 18/15 A3001"
++      }
+     ],
+     "airC": 18,
+     "satellite": {
+@@ -41,6 +56,190 @@
+       "overColdC": -25,
+       "farColdC": -38,
+       "note": "built: cold (mid and high) cloud over you and deep cloud (colder than -30 C) the whole way to the sun, 100-400 km"
++    },
++    "nearby": {
++      "note": "Batch SIMPLE-6, H9/H10. Fetched 6 Dec 2026 about 10:30 PM EST: aviationweather.gov's own reports and station positions round Norfolk, and Open-Meteo's forecast of that day at the app's own profile URL shape (src/lib/skyObsData.ts profileUrl: 850, 700 and 500 hPa, m/s, best match). Only KCPK (Chesapeake, about 21 km SSW) reported a broken deck under 8,000 ft between 4:15 and 4:45 PM; KNGU, KORF and KNTU, the nearer stations, did not until 4:56-4:59 PM.",
++      "metars": [
++        {
++          "at": "2026-12-06T20:55:00Z",
++          "metar": "KCPK 062055Z AUTO 11005KT 10SM SCT040 SCT046 SCT070 20/15 A3004"
++        },
++        {
++          "at": "2026-12-06T21:15:00Z",
++          "metar": "KCPK 062115Z AUTO 13005KT 10SM BKN040 BKN046 BKN070 20/15 A3004"
++        },
++        {
++          "at": "2026-12-06T21:35:00Z",
++          "metar": "KCPK 062135Z AUTO 10004KT 10SM BKN040 BKN048 19/15 A3003"
++        },
++        {
++          "at": "2026-12-06T21:55:00Z",
++          "metar": "KCPK 062155Z AUTO 11003KT 10SM BKN042 19/15 A3002"
++        },
++        {
++          "at": "2026-12-06T20:59:00Z",
++          "metar": "KNGU 062059Z 11007KT 10SM FEW040 SCT070 BKN210 OVC300 20/15 A3005"
++        },
++        {
++          "at": "2026-12-06T21:59:00Z",
++          "metar": "KNGU 062159Z 12005KT 10SM SCT043 BKN070 OVC250 19/15 A3002"
++        },
++        {
++          "at": "2026-12-06T20:51:00Z",
++          "metar": "KORF 062051Z 13006KT 10SM FEW075 20/16 A3003"
++        },
++        {
++          "at": "2026-12-06T21:51:00Z",
++          "metar": "KORF 062151Z 13007KT 10SM FEW041 SCT049 19/15 A3000"
++        }
++      ],
++      "stations": {
++        "KCPK": [
++          36.6631,
++          -76.32643
++        ],
++        "KNGU": [
++          36.937,
++          -76.281
++        ],
++        "KORF": [
++          36.90371,
++          -76.19266
++        ],
++        "KNTU": [
++          36.8209,
++          -76.0277
++        ]
++      },
++      "windsAloft": [
++        {
++          "at": "2026-12-06T19:00:00Z",
++          "winds": [
++            {
++              "hPa": 850,
++              "heightM": 1524.0,
++              "mps": 7.78,
++              "fromDeg": 171
++            },
++            {
++              "hPa": 700,
++              "heightM": 3111.0,
++              "mps": 11.14,
++              "fromDeg": 228
++            },
++            {
++              "hPa": 500,
++              "heightM": 5787.0,
++              "mps": 16.83,
++              "fromDeg": 250
++            }
++          ]
++        },
++        {
++          "at": "2026-12-06T20:00:00Z",
++          "winds": [
++            {
++              "hPa": 850,
++              "heightM": 1523.0,
++              "mps": 10.13,
++              "fromDeg": 192
++            },
++            {
++              "hPa": 700,
++              "heightM": 3109.0,
++              "mps": 11.91,
++              "fromDeg": 228
++            },
++            {
++              "hPa": 500,
++              "heightM": 5779.0,
++              "mps": 18.19,
++              "fromDeg": 242
++            }
++          ]
++        },
++        {
++          "at": "2026-12-06T21:00:00Z",
++          "winds": [
++            {
++              "hPa": 850,
++              "heightM": 1523.0,
++              "mps": 9.62,
++              "fromDeg": 193
++            },
++            {
++              "hPa": 700,
++              "heightM": 3117.0,
++              "mps": 13.54,
++              "fromDeg": 252
++            },
++            {
++              "hPa": 500,
++              "heightM": 5785.0,
++              "mps": 18.19,
++              "fromDeg": 242
++            }
++          ]
++        },
++        {
++          "at": "2026-12-06T22:00:00Z",
++          "winds": [
++            {
++              "hPa": 850,
++              "heightM": 1515.0,
++              "mps": 10.92,
++              "fromDeg": 189
++            },
++            {
++              "hPa": 700,
++              "heightM": 3113.0,
++              "mps": 15.21,
++              "fromDeg": 265
++            },
++            {
++              "hPa": 500,
++              "heightM": 5782.0,
++              "mps": 20.51,
++              "fromDeg": 238
++            }
++          ]
++        },
++        {
++          "at": "2026-12-06T23:00:00Z",
++          "winds": [
++            {
++              "hPa": 850,
++              "heightM": 1514.0,
++              "mps": 12.31,
++              "fromDeg": 197
++            },
++            {
++              "hPa": 700,
++              "heightM": 3117.0,
++              "mps": 15.08,
++              "fromDeg": 252
++            },
++            {
++              "hPa": 500,
++              "heightM": 5788.0,
++              "mps": 22.4,
++              "fromDeg": 236
++            }
++          ]
++        }
++      ]
++    },
++    "colorClock": {
++      "note": "Batch SIMPLE-6, H10, built (nothing was recorded): the high cloud's lit edge 50 km toward the sun, the app's default aerosol (AOD 0.1, src/core/fireOutlook.ts readModel). The colour clock (src/core/skyColour.ts strip + stripTimes) then puts the high cloud's deepest red at 5:00 PM, which is the batch's 'peak ~4:55-5:05'.",
++      "high": {
++        "heightM": 8000,
++        "reachKm": 50
++      },
++      "mid": {
++        "heightM": 3000,
++        "reachKm": 50
++      },
++      "aod": 0.1
+     }
+   }
+ }
+diff --git a/scripts/audit-bestsky.mjs b/scripts/audit-bestsky.mjs
+index 9daaeff..9df0d2b 100644
+--- a/scripts/audit-bestsky.mjs
++++ b/scripts/audit-bestsky.mjs
+@@ -162,7 +162,7 @@ try {
+     if (m.tiles < 1 || m.tiles > 16) fail(`${label}: ${m.tiles} imagery tiles under the map (1 to 16)`)
+     if (m.wash < 1) fail(`${label}: no wash on the 11 Nov patch`)
+     if (!(m.pins.includes('1. Lynnhaven Inlet'))) fail(`${label}: pin 1 is not Lynnhaven Inlet (${JSON.stringify(m.pins)})`)
+-    if (!/^Best: Lynnhaven Inlet · \d+ mi [NESW]+Likely$/.test(m.best ?? '')) fail(`${label}: the sheet reads ${JSON.stringify(m.best)}`)
++    if (!/^Best: Lynnhaven Inlet · \d+ mi [NESW]+Good$/.test(m.best ?? '')) fail(`${label}: the sheet reads ${JSON.stringify(m.best)}`)
+     if (m.radii.join('|') !== '5 mi|15 mi*|30 mi|60 mi') fail(`${label}: the radii read ${JSON.stringify(m.radii)}`)
+     const p1 = JSON.parse(await ev(SEEN(0)))
+     if (p1.off.length > 0) fail(`${label}: page 1 runs off the side: ${JSON.stringify(p1.off)}`)
+@@ -201,7 +201,7 @@ try {
+     console.log(`  page 2: ${JSON.stringify(l)}`)
+     if (l.sub !== 'near you · tonight') fail(`${label}: page 2's line reads ${JSON.stringify(l.sub)}`)
+     if (!/^Best \d+ mi [NESW]+$/.test(l.big ?? '')) fail(`${label}: page 2's headline reads ${JSON.stringify(l.big)}`)
+-    if (l.rows.length !== 3 || l.rows[0] !== 'Lynnhaven Inlet Likely') fail(`${label}: the ranked rows are ${JSON.stringify(l.rows)}`)
++    if (l.rows.length !== 3 || l.rows[0] !== 'Lynnhaven Inlet Good') fail(`${label}: the ranked rows are ${JSON.stringify(l.rows)}`)
+     if (!/^Where you are · /.test(l.here ?? '')) fail(`${label}: no "Where you are" row`)
+     if (!l.show) fail(`${label}: no "Show on map"`)
+     if (!/^Remind me \d+:\d\d [AP]M$/.test(l.remind ?? '')) fail(`${label}: the reminder button reads ${JSON.stringify(l.remind)}`)
+@@ -232,7 +232,7 @@ try {
+     const scene = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelectorAll('.bsky__page')[2]?.querySelector('.bsky__scene')?.getBoundingClientRect(); return b ? { top: b.top, h: b.height, w: b.width } : null })())`))
+     if (scene === null || scene.top < 0 || scene.h < scene.w * 0.5) fail(`${label}: page 3's view is ${JSON.stringify(scene)}, not whole and in sight`)
+     if (sp.name !== 'Lesner Bridge') fail(`${label}: page 3 shows ${JSON.stringify(sp.name)}, not the spot picked (Lesner Bridge)`)
+-    if (!/^(Likely|Possible|Little)$/.test(sp.word ?? '')) fail(`${label}: page 3's word is ${JSON.stringify(sp.word)}`)
++    if (!/^(Good|Some color|Flat to a little)$/.test(sp.word ?? '')) fail(`${label}: page 3's word is ${JSON.stringify(sp.word)}`)
+     if (!sp.scene || !sp.glow) fail(`${label}: no view from the spot`)
+     if (!sp.tags.some((t) => /^faces [NESW]+$/.test(t)) || !sp.tags.includes('water in front')) fail(`${label}: the tags read ${JSON.stringify(sp.tags)}`)
+     if (!sp.why) fail(`${label}: no "Why here"`)
+diff --git a/scripts/audit-briefing.mjs b/scripts/audit-briefing.mjs
+index 13771e3..09b6210 100644
+--- a/scripts/audit-briefing.mjs
++++ b/scripts/audit-briefing.mjs
+@@ -17,7 +17,7 @@
+  *             value (or a dash), one line and ›; their pictures live: the
+  *             wind's arrows point the way the Wind tile's words say, the
+  *             tide is a curve when there is a turn, the sky's art is warm
+- *             only for a Likely or Possible call
++ *             only for a call of Some color or better (H12; the old Likely or Possible)
+  *   dock      Map and Menu, nothing else; Menu opens the menu
+  *   words     never "safe", never "clear to", never a red ground
+  *   first run a bare launch: "Where do you go?" with its box focused, spots
+@@ -65,7 +65,7 @@ const READ = `JSON.stringify((() => {
+   /* Batch SIMPLE-3, Section 2.5: an hour scrolled out of the weather strip is clipped by the strip, not off the side. */
+   const side = [...home.querySelectorAll('*')].filter((e) => vis(e) && !e.closest('.lsky') && !e.closest('.hwtile__hours') && (e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().left < r.left - 1)).map(cls).slice(0, 4)
+   const scrolls = [home, ...home.querySelectorAll('*')].some((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1)
+-  const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev, .htile__maphint'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null }))
++  const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev, .htile__maphint'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null, tag: t.querySelector('.htile__tag')?.textContent ?? null }))
+   const w = home.querySelector('.hwtile')
+   const tileBox = home.querySelector('.htiles')?.getBoundingClientRect()
+   return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
+@@ -163,7 +163,10 @@ try {
+     const tide = h.tiles.find((t) => t.kind === 'tide')
+     if (tide !== undefined && /^(High|Low) /.test(tide.value) && tide.curve !== 'strip') fail(`${label}: the Tide tile says ${tide.value} and draws no curve`)
+     const sky = h.tiles.find((t) => t.kind === 'sky')
+-    if (sky !== undefined && sky.sky !== null && (sky.sky === 'lit') !== /^(Likely|Possible)$/.test(sky.value.trim())) fail(`${label}: the Sky tile says ${sky.value} and its art is ${sky.sky}`)
++    /* Batch SIMPLE-6, H12: lit art for a call of Some color or better (a Maybe or a Go), the step's five dots beside the label. */
++    if (sky !== undefined && sky.sky !== null && (sky.sky === 'lit') !== /^(Some color|Good|Fire)$/.test(sky.value.trim())) fail(`${label}: the Sky tile says ${sky.value} and its art is ${sky.sky}`)
++    const skyStepOf = sky === undefined ? null : ({ Flat: 1, 'A little': 2, 'Some color': 3, Good: 4, Fire: 5 }[sky.value.trim()] ?? null)
++    if (skyStepOf !== null && sky.tag !== '●'.repeat(skyStepOf) + '○'.repeat(5 - skyStepOf)) fail(`${label}: the Sky tile says ${sky.value} and its dots ${JSON.stringify(sky.tag)}`)
+     if (JSON.stringify(h.dock) !== JSON.stringify(['Open the map', 'Menu'])) fail(`${label}: the dock is ${JSON.stringify(h.dock)}, not Map and Menu alone`)
+     await page.screenshot({ path: join(OUT, `home-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
+     const ground = await ev(`getComputedStyle(document.querySelector('.home')).backgroundImage`)
+diff --git a/scripts/audit-pages.mjs b/scripts/audit-pages.mjs
+index 87d74b8..62cbd84 100644
+--- a/scripts/audit-pages.mjs
++++ b/scripts/audit-pages.mjs
+@@ -16,8 +16,8 @@
+  *             wind at 400 ft and the drone's limit, the air from the
+  *             ground to 400 ft, the best time to fly, Airspace · Battery ·
+  *             GPS, Preflight check and Plan the flight (Batch DRONE: the 3D view's button, renamed)
+- *   Sky       the home's Sky card opens it; Sunset · Sunrise; "Color
+- *             likely / possible / unlikely" and a reason; the three plain
++ *   Sky       the home's Sky card opens it; Sunset · Sunrise; the call
++ *             on the 5-step scale (H12: Flat ... Fire) and a reason; the three plain
+  *             checks by name; Golden · Set · Blue · Dark with times; RARE
+  *             LIGHT THIS WEEK (rows or its own "nothing" line), never the
+  *             icon-only week grid; Viewfinder and Calendar ›; the map's
+@@ -214,14 +214,14 @@ try {
+       if (nowTab.seg[0]?.on !== true) fail(`${label}: Now did not open (${JSON.stringify(nowTab.seg)})`)
+       if (!/^(Fog [^·]+ · )?(Textured clouds now|Light rays now|Iridescence now|A halo now|Color now|Afterglow now|Nothing special now)/.test(nowTab.sub ?? '')) fail(`${label}: Now's line reads ${JSON.stringify(nowTab.sub)}`)
+       if (!/^Clouds /.test(nowTab.rows[0] ?? '') || /^Clouds\s*$/.test(nowTab.rows[0] ?? '')) fail(`${label}: Now does not say the clouds (${JSON.stringify(nowTab.rows[0])})`)
+-      if (!nowTab.rows.some((r) => /^Next (Sunset|Sunrise) \d+:\d\d [AP]M ?(Color (likely|possible|unlikely)|No call yet)/.test(r))) fail(`${label}: Now's Next row reads ${JSON.stringify(nowTab.rows)}`)
++      if (!nowTab.rows.some((r) => /^Next (Sunset|Sunrise) \d+:\d\d [AP]M ?(Flat|A little|Some color|Good|Fire|No call yet)/.test(r))) fail(`${label}: Now's Next row reads ${JSON.stringify(nowTab.rows)}`)
+       /* Batch SIMPLE-3, Section 3.1: the fixed pills, Sunset third. */
+       await ev(`${TABS}[2]?.click()`)
+       await wait(800)
+       const d = JSON.parse(await ev(READ))
+       console.log(`  ${JSON.stringify(d).slice(0, 500)}`)
+       if (d.seg[2]?.on !== true) fail(`${label}: Sunset did not open (${JSON.stringify(d.seg)})`)
+-      if (!/^(Color (likely|possible|unlikely)|No call yet)$/.test(d.value ?? '')) fail(`${label}: the call reads ${JSON.stringify(d.value)}`)
++      if (!/^(Flat|A little|Some color|Good|Fire|No call yet)$/.test(d.value ?? '')) fail(`${label}: the call reads ${JSON.stringify(d.value)}`)
+       if (!d.why || d.why === '…') fail(`${label}: no reason under the call`)
+       if (!d.picture) fail(`${label}: no drawn sky toward the sun`)
+       if (!/^Golden \d+:\d\d [AP]M–\d+:\d\d [AP]M/.test(d.rows[0] ?? '') || !/^Color \d+:\d\d [AP]M–/.test(d.rows[1] ?? '') || !/^Blue hour \d+:\d\d [AP]M–/.test(d.rows[2] ?? '') || !/^(Moon \d+% · (up|down)|Fog (Likely|Possible))/.test(d.rows[3] ?? '')) fail(`${label}: Sunset's rows read ${JSON.stringify(d.rows)}`)
+diff --git a/scripts/audit-sky.mjs b/scripts/audit-sky.mjs
+index 853f74a..dcb8f34 100644
+--- a/scripts/audit-sky.mjs
++++ b/scripts/audit-sky.mjs
+@@ -17,7 +17,7 @@
+  *             of a cam anywhere (nothing fetched or kept by us); rows Clouds
+  *             (the station and its age) · Moving · Rare light · Next, then
+  *             More details
+- *   Tonight   the call (Color likely / possible / unlikely, or No call yet),
++ *   Tonight   the call (Flat / A little / Some color / Good / Fire and its five dots, or No call yet),
+  *             the drawn sky (an SVG, never an image), rows Golden · Color ·
+  *             Blue hour · Moon, "Best spot near me ›" and "Viewfinder ›"
+  *   Sunrise   the same, the rows in the morning's order
+@@ -60,6 +60,13 @@ const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(SPOT.lat), St
+ const kit = { bodyIds: ['sony-a7iv'], lensIds: ['zoom-24-70-f2.8'], droneIds: [], styleNotes: '' }
+ const url = new URL(await shareLink(`${APP_ORIGIN}/`, { id: 'sky', name: 'Sky check', savedAt: '2026-11-19T00:00:00Z', venue, kit, positions: [] }))
+ const NWS = 'https://api.weather.gov'
++/*
++ * Batch SIMPLE-6, H12: two steps this phone "showed" earlier today for the sunset, kept as the app keeps them
++ * (src/lib/skyCallSteps.ts): 8:10 AM Some color, 9:40 AM A little. Sunset's strip says those two hours and
++ * now, nothing else; the Sunrise (none kept) draws no strip.
++ */
++const SUNSET_MS = getTimes(new Date('2026-11-19T17:00:00Z'), SPOT.lat, SPOT.lon).sunset.getTime()
++const KEPT_STEPS = JSON.stringify({ [`${SPOT.lat.toFixed(3)},${SPOT.lon.toFixed(3)}|sunset|${SUNSET_MS}`]: { event: SUNSET_MS, marks: [{ at: Date.parse('2026-11-19T13:10:00Z'), step: 3 }, { at: Date.parse('2026-11-19T14:40:00Z'), step: 2 }] } })
+ const OBS = { properties: { rawMessage: 'KNTU 191518Z 20008KT 10SM BKN055 BKN250 15/12 A3001', timestamp: '2026-11-19T15:18:00Z' } }
+ 
+ const LOOKS = [
+@@ -109,6 +116,8 @@ const LOOK = `(() => {
+     kind: root.className,
+     eyebrow: root.querySelector('.tipage__eyebrow')?.textContent ?? null,
+     value: root.querySelector('.tipage__value')?.textContent ?? null,
++    dots: root.querySelector('.tipage__hero [data-sky-dots]')?.textContent ?? null,
++    callStrip: [...root.querySelectorAll('[data-call-strip] li')].map((li) => li.textContent.replace(/\\s+/g, ' ').trim()),
+     shared: root.querySelector('.tipage__value')?.getAttribute('data-shared') ?? null,
+     line: root.querySelector('.tipage__sub')?.textContent ?? null,
+     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
+@@ -150,8 +159,9 @@ try {
+       return r.fulfill({ status: 503, body: 'not in this audit' })
+     })
+     await ctx.addInitScript(
+-      ([top, bottom]) => {
++      ([top, bottom, kept]) => {
+         try {
++          localStorage.setItem('scoutngo.skySteps.v1', kept)
+           localStorage.setItem('scoutngo.landing.v1', 'true')
+           localStorage.setItem('scoutngo.activities.v1', JSON.stringify(['surf', 'fish', 'shoot']))
+         } catch {
+@@ -193,7 +203,7 @@ try {
+         })
+         Object.defineProperty(MediaDevices.prototype, 'enumerateDevices', { configurable: true, writable: true, value: async () => [{ kind: 'videoinput', deviceId: 'back', label: 'Back Camera' }] })
+       },
+-      [look.top, look.bottom],
++      [look.top, look.bottom, KEPT_STEPS],
+     )
+     const page = await ctx.newPage()
+     await page.clock.install({ time: NOW })
+@@ -278,7 +288,19 @@ try {
+         }
+       }
+       if (tab.id === 'sunset' || tab.id === 'sunrise') {
+-        if (!/^(Color (likely|possible|unlikely)|No call yet)$/.test(t.value ?? '')) fail(`${k}: the call reads ${JSON.stringify(t.value)}`)
++        /* Batch SIMPLE-6, H12: the call on the 5-step scale, its word and five dots filled to the step (src/core/skyStep.ts). */
++        if (!/^(Flat|A little|Some color|Good|Fire|No call yet)$/.test(t.value ?? '')) fail(`${k}: the call reads ${JSON.stringify(t.value)}`)
++        const stepOf = { Flat: 1, 'A little': 2, 'Some color': 3, Good: 4, Fire: 5 }[t.value ?? ''] ?? null
++        if (stepOf !== null && t.dots !== '●'.repeat(stepOf) + '○'.repeat(5 - stepOf)) fail(`${k}: the call reads ${JSON.stringify(t.value)} and its dots ${JSON.stringify(t.dots)}`)
++        /* H12: how the call moved, only from the steps kept on the phone: the two seeded hours and now on Sunset; none on Sunrise. */
++        const wantStrip = tab.id === 'sunset' && t.dots !== null ? ['8a ●●●○○', '9a ●●○○○', `now ${t.dots}`] : []
++        if (JSON.stringify(t.callStrip) !== JSON.stringify(wantStrip)) fail(`${k}: the call's strip reads ${JSON.stringify(t.callStrip)}, not ${JSON.stringify(wantStrip)}`)
++        /* And the app keeps what it shows: a mark for the sunset at the step on screen, made in this run (the seeded two are before NOW). */
++        if (tab.id === 'sunset' && stepOf !== null) {
++          const kept = await ev(`JSON.parse(localStorage.getItem('scoutngo.skySteps.v1') ?? '{}')`)
++          const marks = kept[`${SPOT.lat.toFixed(3)},${SPOT.lon.toFixed(3)}|sunset|${SUNSET_MS}`]?.marks ?? []
++          if (!marks.some((m) => m.at >= NOW.getTime() && m.step === stepOf)) fail(`${k}: the step shown (${stepOf}) was not kept on the phone: ${JSON.stringify(marks)}`)
++        }
+         if (!t.picture) fail(`${k}: no drawn sky and no words saying why`)
+         /* The eyebrow says the event's day, the pill never does (S3.1). */
+         if (!/^(Tonight|This morning|Tomorrow AM|Tomorrow PM|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}) · (Sunset|Sunrise) \d{1,2}:\d\d [AP]M$/.test(t.eyebrow ?? '')) fail(`${k}: the eyebrow reads ${JSON.stringify(t.eyebrow)}, not the day and the event`)
+diff --git a/scripts/audit-skyfire.mjs b/scripts/audit-skyfire.mjs
+index f48729a..265f2b3 100644
+--- a/scripts/audit-skyfire.mjs
++++ b/scripts/audit-skyfire.mjs
+@@ -211,8 +211,8 @@ try {
+       if (fire === null || fire.verdict === null) fail(`${label} ${phase}: no verdict on the Sky color tab`)
+       else {
+         /* Batch I, one screen: the verdict big, "N of 5" beside it, the agreement by layer behind Why. */
+-        /* Batch QA, Section 0: the call in the one word set, "Color possible" or "Color likely" (src/core/skyPage.ts colorHeadline). */
+-        if (!/^Color (possible|likely)$/.test(fire.verdict)) fail(`${label} ${phase}: 29 Oct reads "${fire.verdict}", and it fired`)
++        /* Batch QA, Section 0: the call in the one word set (src/core/skyPage.ts colorHeadline); Batch SIMPLE-6, H12: on the 5-step scale, Some color or better. */
++        if (!/^(Some color|Good|Fire)$/.test(fire.verdict)) fail(`${label} ${phase}: 29 Oct reads "${fire.verdict}", and it fired`)
+         /* Batch SIMPLE-4, Section 5.8: the "N of 5" badge is gone (src/config/flags.ts SKY_AGREE_BADGE); how many agree is said in Why. */
+         if (fire.chip !== null) fail(`${label} ${phase}: an agreement badge beside the verdict (${fire.chip}); it was removed`)
+         if (!/\d of \d see lit low deck/.test(fire.agreement)) fail(`${label} ${phase}: Why does not say how many models see the low deck lit`)
+@@ -280,7 +280,7 @@ try {
+           const glow = /^Best (\d{1,2}):(\d{2})/.exec(prev.words)
+           if (glow === null) fail(`${label}: the page does not say when the glow starts: "${prev.words}"`)
+           else if (Number(glow[1]) * 60 + Number(glow[2]) >= 7 * 60 + 20) fail(`${label}: the low deck glows from ${glow[1]}:${glow[2]}, and it was seen about 7:15`)
+-          if (prev.verdict === null || !/^Color (possible|likely)/.test(prev.verdict)) fail(`${label}: Sky color's verdict is not on top (${prev.verdict})`)
++          if (prev.verdict === null || !/^(Some color|Good|Fire)/.test(prev.verdict)) fail(`${label}: Sky color's verdict is not on top (${prev.verdict})`)
+           if (prev.strips < 1 || prev.cells.some((n) => n !== 91) || prev.coloured.some((n) => n < 10)) fail(`${label}: the strips are ${JSON.stringify({ cells: prev.cells, coloured: prev.coloured })}`)
+           /* Pages that only said "coming" went in Batch E; pages 2 and 3 came back with pictures in Batch F: one dot a page, and each picture page says its clouds are illustrative. */
+           if (prev.soon.length !== 0) fail(`${label}: pages that only say they are coming: ${JSON.stringify(prev.soon)}`)
+@@ -298,16 +298,16 @@ try {
+       } else {
+         if (!fire?.log) fail(`${label}: after sunrise there is no "How was it?"`)
+         else {
+-          /* Batch SIMPLE-3, Section 3.5: five steps, Nothing · A little · Some · Good · Fired; one tap, changeable. */
++          /* Batch SIMPLE-3, Section 3.5: five steps; one tap, changeable. Batch SIMPLE-6, H12: the call's own five, Flat · A little · Some color · Good · Fire. */
+           const steps = await ev(`[...document.querySelectorAll('.fire__log [data-rating]')].map((b) => b.textContent.trim())`)
+-          if (steps.join('|') !== 'Nothing|A little|Some|Good|Fired') fail(`${label}: the rating reads ${JSON.stringify(steps)}, not Nothing · A little · Some · Good · Fired`)
++          if (steps.join('|') !== 'Flat|A little|Some color|Good|Fire') fail(`${label}: the rating reads ${JSON.stringify(steps)}, not Flat · A little · Some color · Good · Fire`)
+           await page.locator('.fire__log [data-rating="some"]').tap()
+           await wait(200)
+           await page.locator('.fire__log [data-rating="fired"]').tap()
+           await wait(300)
+           const kept = await ev(`JSON.parse(localStorage.getItem('scoutngo.fireLog.v1') ?? '[]').map((e) => e.date + ' ' + e.event + ' ' + e.outcome + ' ' + (e.rating ?? ''))`)
+           console.log(`  log: ${JSON.stringify(kept)}`)
+-          if (!kept.includes('2026-10-29 sunrise fired fired')) fail(`${label}: "Fired" was not kept`)
++          if (!kept.includes('2026-10-29 sunrise fired fired')) fail(`${label}: "Fire" was not kept`)
+           if (kept.filter((k) => k.startsWith('2026-10-29 sunrise') && !k.endsWith(' ')).length !== 1) fail(`${label}: changing the rating made a second entry`)
+           if (!(await ev(`!!document.querySelector('.fire__log [data-add-photo]') && !document.querySelector('.fire__log input[type=file]:not([hidden])')`))) fail(`${label}: no "Add photo" button, or the raw file input shows`)
+           await ev(`document.querySelector('.fire__log')?.scrollIntoView({ block: 'center' })`)
+@@ -326,12 +326,12 @@ try {
+           await wait(800)
+           const row = await ev(`document.querySelector('.truth__list li')?.textContent ?? null`)
+           console.log(`  after the shoot: ${row}`)
+-          if (row === null || !/min after sunrise/.test(row) || !/backlit/.test(row) || !/golden hour/.test(row) || !/it said Color (likely|possible)/.test(row)) fail(`${label}: the photo's row reads ${JSON.stringify(row)}`)
++          if (row === null || !/min after sunrise/.test(row) || !/backlit/.test(row) || !/golden hour/.test(row) || !/it said (Some color|Good|Fire) · [345]\/5/.test(row)) fail(`${label}: the photo's row reads ${JSON.stringify(row)}`)
+           await page.locator('.truth [role="group"] button', { hasText: 'It fired' }).tap()
+           await wait(300)
+           const rate = await ev(`[...document.querySelectorAll('.truth .fire__note')].map((p) => p.textContent).join(' | ')`)
+           console.log(`  hit rate: ${rate}`)
+-          if (!/1 shoot logged\. When Sky color said possible or likely it fired 1 of 1 times\./.test(rate)) fail(`${label}: the hit rate reads "${rate}"`)
++          if (!/1 shoot logged\. When Sky color said Some color or better it fired 1 of 1 times\./.test(rate)) fail(`${label}: the hit rate reads "${rate}"`)
+           const stored = await ev(`localStorage.getItem('scoutngo.truthLog.v1') ?? ''`)
+           if (/data:image|base64/.test(stored)) fail(`${label}: the log kept the picture, not only its numbers`)
+           await ev(`document.querySelector('.truth')?.scrollIntoView({ block: 'center' })`)
+diff --git a/src/components/BestSkyList.tsx b/src/components/BestSkyList.tsx
+index f272084..9ab5c07 100644
+--- a/src/components/BestSkyList.tsx
++++ b/src/components/BestSkyList.tsx
+@@ -5,7 +5,7 @@ import { formatClock } from '../core/timezone.ts'
+ import { saveText } from '../lib/saveText.ts'
+ import '../styles/bestsky-list.css'
+ import type { BestSky, BestSkyEvent } from '../lib/useBestSky.ts'
+-import { clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
++import { BEST_WORD, clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
+ import { RadiusChips, WordPill } from './bestSkyBits.tsx'
+ 
+ /*
+@@ -21,7 +21,7 @@ export function BestSkyList({ venue, placeName, radius, sky, top, miles, timeZon
+     <section className="bsky__page" aria-label="List">
+       <p className="bsky__event">{ev === null ? '' : `${ev.kind === 'sunset' ? 'Sunset' : 'Sunrise'} ${formatClock(ev.at, timeZone)} · color ${clockSpan(ev.colorFrom, ev.colorTo, timeZone)}`}</p>
+       <p className="bsky__big" data-bsky-best>
+-        {best === null ? (sky.status === 'loading' ? '…' : 'Little anywhere') : distanceMeters(venue, best.spot.at) / 1000 < BETTER_FROM_KM ? 'Best right here' : `Best ${distanceWords(venue, best.spot.at, miles)}`}
++        {best === null ? (sky.status === 'loading' ? '…' : 'Flat to a little anywhere') : distanceMeters(venue, best.spot.at) / 1000 < BETTER_FROM_KM ? 'Best right here' : `Best ${distanceWords(venue, best.spot.at, miles)}`}
+       </p>
+       <p className="bsky__sum">{gridSummary(sky.ranked, sky.station ?? null)}</p>
+       <RadiusChips radius={radius} miles={miles} onRadius={onRadius} />
+@@ -78,6 +78,6 @@ export function BestSkyActions({ sky, chosen, timeZone, now, onShowOnMap }: { sk
+ }
+ 
+ function remind(ev: BestSkyEvent, r: RankedSpot): void {
+-  const input = { kind: ev.kind, spotName: r.spot.name, word: r.word, setUp: ev.setUp, colorFrom: ev.colorFrom, colorTo: ev.colorTo, stamp: new Date() }
++  const input = { kind: ev.kind, spotName: r.spot.name, word: BEST_WORD[r.word], setUp: ev.setUp, colorFrom: ev.colorFrom, colorTo: ev.colorTo, stamp: new Date() }
+   saveText(bestSkyIcs(input), 'text/calendar;charset=utf-8', bestSkyIcsFilename(input))
+ }
+diff --git a/src/components/BestSkyMap.tsx b/src/components/BestSkyMap.tsx
+index 0298f78..399f93a 100644
+--- a/src/components/BestSkyMap.tsx
++++ b/src/components/BestSkyMap.tsx
+@@ -6,7 +6,7 @@ import { inView } from '../core/tileView.ts'
+ import { IMAGERY_TEMPLATE } from '../lib/offlineSources.ts'
+ import { tileUrl } from '../lib/tileRange.ts'
+ import type { BestSky } from '../lib/useBestSky.ts'
+-import { clockSpan, radiusWords } from '../core/bestSkyWords.ts'
++import { BEST_WORD, clockSpan, radiusWords } from '../core/bestSkyWords.ts'
+ import { formatClock } from '../core/timezone.ts'
+ import { RadiusChips, WordPill } from './bestSkyBits.tsx'
+ 
+@@ -33,7 +33,7 @@ export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, o
+         ) : sky.status === 'failed' ? (
+           <p className="bsky__best">The forecast did not answer for the area.</p>
+         ) : best === null ? (
+-          <p className="bsky__best">Little color likely anywhere within {radiusWords(radius, miles)}</p>
++          <p className="bsky__best">Flat to a little anywhere within {radiusWords(radius, miles)}</p>
+         ) : (
+           <>
+             <p className="bsky__best">
+@@ -68,7 +68,7 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue:
+   const spread = spreadPins([...truePins, you])
+   const pins = top.map((r, i) => ({ r, p: spread[i], at: truePins[i] }))
+   const youAt = spread[spread.length - 1]
+-  const youText = `You · ${sky.here === null ? '…' : sky.here.word === 'Little' ? 'little here' : `${sky.here.word.toLowerCase()} here`}`
++  const youText = `You · ${sky.here === null ? '…' : `${BEST_WORD[sky.here.word].toLowerCase()} here`}`
+   const labels = [...pins.map(({ r, p }) => ({ text: r.spot.name, p })), { text: youText, p: youAt }]
+   const sunLab =
+     sun === null || ev === null
+diff --git a/src/components/BestSkyPage.tsx b/src/components/BestSkyPage.tsx
+index 898558f..f9c1aab 100644
+--- a/src/components/BestSkyPage.tsx
++++ b/src/components/BestSkyPage.tsx
+@@ -18,7 +18,7 @@ import '../styles/bestsky.css'
+  * Sky page: 1 the map (src/components/BestSkyMap.tsx), 2 the ranked list
+  * (BestSkyList.tsx), 3 one spot (BestSkySpot.tsx). It opens on page 1; the
+  * radius is shared by all three; page 3 shows the spot picked on 1 or 2 (the
+- * first by default). Words are facts on a scale: Likely, Possible, Little.
++ * first by default). Words are facts on a scale: Good, Some color, Flat to a little (the Sky call's steps, H12).
+  */
+ interface Props {
+   venue: LatLon
+@@ -111,13 +111,13 @@ function BestSkyHow({ asked, satAt, timeZone }: { asked: number; satAt: Date | n
+         Every point of a grid round you (about 5 km apart, on the forecast cache's own grid) is scored the Sky color way: mid and high cloud 25–80% overhead or within about 50 km toward the sun to light; the low cloud toward the sun mostly clear; no thick low deck overhead. A patch toward the sun is a low glow on the horizon at most. Within 3 hours of the color, the satellite's cold cloud tops mark the real patches the models smear, carried to the color's time with the wind at 500 hPa (about 18,000 ft). After the sunset (before a sunrise) the clouds on the opposite side of the sky turn pink too: spots facing them score for it.
+       </p>
+       <p>
+-        <b>The map's wash</b>: a soft glow on every grid point that scores Possible or better, as strong as its score. No glow where the sky is clear or a low deck shuts it.
++        <b>The map's wash</b>: a soft glow on every grid point that scores Some color or better, as strong as its score. No glow where the sky is clear or a low deck shuts it.
+       </p>
+       <p>
+         <b>Who sees it</b>: cloud overhead lights up for anyone under it; the glow toward the sun needs a view open that way. When two spots score the same, the one facing the sun more directly ranks first, then the one with more of the patch in its view, then water in front, then the nearer to you.
+       </p>
+       <p>
+-        Each question names a tile of 25 points and the day, never you: {asked} {asked === 1 ? 'question' : 'questions'} for this area, each kept an hour. {satAt === null ? '' : `Satellite: GOES-East, ${formatClock(satAt, timeZone)}.`} Distances are straight lines from your spot, worked out on the phone. Likely and Possible are odds, never a promise.
++        Each question names a tile of 25 points and the day, never you: {asked} {asked === 1 ? 'question' : 'questions'} for this area, each kept an hour. {satAt === null ? '' : `Satellite: GOES-East, ${formatClock(satAt, timeZone)}.`} Distances are straight lines from your spot, worked out on the phone. Good and Some color are odds, never a promise.
+       </p>
+     </div>
+   )
+diff --git a/src/components/CalendarPage.tsx b/src/components/CalendarPage.tsx
+index 65541a2..ddb0fd7 100644
+--- a/src/components/CalendarPage.tsx
++++ b/src/components/CalendarPage.tsx
+@@ -266,8 +266,9 @@ export function CalendarPage({ venue, timeZone, stationId, tideData, windUnit, o
+             {/* Batch LIVE, Section 3.4: the whole day, not just its marks. */}
+             <ul className="cal2__full" data-day-full>
+               {dayFull(pickedDay, clock, speed, (tides !== null && tides.key === tideKey ? (tides.list ?? []) : []).filter((t) => localDate(t.at, timeZone) === pickedDay.date), {
+-                rise: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-rise') ? 'color possible' : 'color unlikely',
+-                set: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-set') ? 'color possible' : 'color unlikely',
++                /* Batch SIMPLE-6, H12: the day's colour mark on the call's 5-step scale: Some color (the old possible); no mark, Flat to A little (the old unlikely, 1-2). */
++                rise: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-rise') ? 'Some color' : 'Flat to a little',
++                set: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-set') ? 'Some color' : 'Flat to a little',
+               }, phaseName(pickedDay.moon.phase)).map((t) => (
+                 <li key={t}>{t}</li>
+               ))}
+diff --git a/src/components/Home.tsx b/src/components/Home.tsx
+index b1c5470..1c55ad7 100644
+--- a/src/components/Home.tsx
++++ b/src/components/Home.tsx
+@@ -815,8 +815,8 @@ function Card({ kind, layout, which, day, brief, units, drone, now, venue, timeZ
+     const next = past ? (brief.days[1] ?? null) : null
+     const read = past ? (next?.reads.sunrise ?? null) : (day?.reads.sunset ?? null)
+     const at = past ? (next?.events.sunrise ?? null) : (day?.events.sunset ?? null)
+-    const said = colorWords(read?.call ?? null)
+-    big = said === null ? '—' : <span data-shared={which === 'today' ? 'skycall' : 'skycall-tomorrow'} data-value={said}>{said.replace(/^color /, '').replace(/^./, (c) => c.toUpperCase())}</span>
++    const said = colorWords(read)
++    big = said === null ? '—' : <span data-shared={which === 'today' ? 'skycall' : 'skycall-tomorrow'} data-value={said}>{said}</span>
+     line = at == null ? null : `${past ? 'rise' : 'set'} ${clock(at)}`
+     /* Batch QA, Section 3: the sunset the card says, compared with every screen that says it. */
+     if (which === 'today' && !past && at != null) shared = { key: 'sunset', value: `sunset ${clock(at)}`.toLowerCase() }
+diff --git a/src/components/Menu.tsx b/src/components/Menu.tsx
+index c5e634d..8f9be49 100644
+--- a/src/components/Menu.tsx
++++ b/src/components/Menu.tsx
+@@ -215,8 +215,8 @@ function MenuSheet({ venue, placeShort, timeZone, units, drone, rows, photoTools
+       const d = past ? (brief.days[1] ?? null) : day
+       const read = past ? (d?.reads.sunrise ?? null) : (d?.reads.sunset ?? null)
+       const ev = past ? (d?.events.sunrise ?? null) : (d?.events.sunset ?? null)
+-      const said = colorWords(read?.call ?? null)
+-      return { title: 'Sky', big: said === null ? '—' : said.replace(/^./, (c) => c.toUpperCase()), line: ev == null ? '' : `${past ? 'sunrise' : 'sunset'} ${clock(ev)}`, target: 'sky' }
++      const said = colorWords(read)
++      return { title: 'Sky', big: said ?? '—', line: ev == null ? '' : `${past ? 'sunrise' : 'sunset'} ${clock(ev)}`, target: 'sky' }
+     }
+     if (k === 'surf') return { title: 'Surf', big: surf.nowWords ?? '—', line: surf.away !== null ? `nearest: ${surf.away.name}` : surf.now === null ? '' : `${(surf.now.quality ?? surf.now.tag).toLowerCase()} now`, target: 'surf' }
+     if (k === 'wind') {
+diff --git a/src/components/SkyFire.tsx b/src/components/SkyFire.tsx
+index d066c8b..67aa7ae 100644
+--- a/src/components/SkyFire.tsx
++++ b/src/components/SkyFire.tsx
+@@ -16,6 +16,7 @@ import { useSkyCalls } from '../lib/useSkyCalls.ts'
+ import { eventCall } from '../core/briefing.ts'
+ import { colorWords } from '../core/homeDay.ts'
+ import { colorHeadline } from '../core/skyPage.ts'
++import { skyStep, stepStored } from '../core/skyStep.ts'
+ import { litUntilDeg } from '../core/underLight.ts'
+ import { showGuide, useBestView } from '../lib/useBestView.ts'
+ import { bestViewOnMap, bestViewPlace } from '../core/bestView.ts'
+@@ -133,8 +134,11 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
+   const one = useSkyCalls(brief, venue, realNow, timeZone)[kind]
+   const same = one !== null && event !== null && one.event.getTime() === event.getTime()
+   /* When the one call has no word for that event yet (no forecast for its day, as on a logged past day), this page's own read stands. */
+-  const call = same && one.call !== null ? one.call : (seen?.call ?? (verdict === null || event === null ? null : eventCall(verdict, kind, event, realNow).call))
+-  const said = colorWords(call)
++  const callRead = same && one.call !== null ? (one.read ?? { call: one.call, agree: 0, of: 0 }) : seen !== null && seen.call !== null ? seen : verdict === null || event === null ? null : eventCall(verdict, kind, event, realNow)
++  const said = colorWords(callRead)
++  /* Batch SIMPLE-6, H12: the step's tone class keeps the old three (likely 4-5, possible 3, unlikely 1-2 and none). */
++  const step = skyStep(callRead)
++  const tone = step === null || step <= 2 ? 'unlikely' : step === 3 ? 'possible' : 'likely'
+   /* Batch J, Section 5: the best view tonight, a tap draws the wedge and the spots on the map. */
+   const view = useBestView(event === null ? null : venue, event)
+   /* Batch SIMPLE-4, Section 5.8: the line only with a named place and its distance (src/core/bestView.ts bestViewPlace). */
+@@ -169,8 +173,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
+       place: placeName,
+       outcome: OUTCOME_OF_RATING[rating],
+       rating,
+-      /* What the page said for that event, when it is the one on it. Stored as the call is named, "Color likely" (src/lib/fireLog.ts reads it back). */
+-      forecast: event !== null && Math.abs(event.getTime() - toLog.at.getTime()) < 60_000 ? (said === null ? (verdict?.line ?? null) : said.charAt(0).toUpperCase() + said.slice(1)) : (had?.forecast ?? null),
++      /* What the page said for that event, when it is the one on it. Stored as the step, "Good · 4/5" (Batch SIMPLE-6 H12; src/core/skyStep.ts stepsOfWords reads it back, and the old words too). */
++      forecast: event !== null && Math.abs(event.getTime() - toLog.at.getTime()) < 60_000 ? (step === null ? (verdict?.line ?? null) : stepStored(step)) : (had?.forecast ?? null),
+       photo: photo?.data ?? had?.photo ?? null,
+       photoAt: photo === undefined ? (had?.photoAt ?? null) : photo.at,
+     }
+@@ -266,8 +270,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
+       <p className="fire__head">Your log</p>
+       <p className="fire__note">
+         {log.length} {log.length === 1 ? 'entry' : 'entries'}, kept on this phone only.
+-        {record.said === 0 ? '' : ` It fired ${record.fired} of ${record.said} times the forecast said possible or likely.`}
+-        {record.rated === 0 ? '' : ` Your rating sat on the call's step ${record.hits} of ${record.rated} times.`}
++        {record.said === 0 ? '' : ` It fired ${record.fired} of ${record.said} times the forecast said Some color or better.`}
++        {record.rated === 0 ? '' : ` Your rating sat on the call's step ${record.hits} of ${record.rated} times, within one step ${record.near} of ${record.rated}.`}
+       </p>
+       <ul className="fire__entries">
+         {log.slice(0, 3).map((e) => (
+@@ -325,8 +329,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
+       ) : data === 'loading' && same && one.call !== null ? (
+         /* Batch SIMPLE-4, Section 5.8: no blank wait. The one sky call (kept from the last forecast) stands while this page's own read is asked. */
+         <div className="fire__top" data-fire-cached>
+-          <p className={`fire__big fire__verdict--${said === null ? 'unlikely' : said.replace(/^color /, '')}`} role="status" data-shared="skycall" data-value={said ?? ''}>
+-            {colorHeadline(call)}
++          <p className={`fire__big fire__verdict--${tone}`} role="status" data-shared="skycall" data-value={said ?? ''}>
++            {colorHeadline(callRead)}
+           </p>
+           <p className="fire__when num">{one.from !== null && one.to !== null ? `Best ${clock(one.from)}–${clock(one.to)}` : `${kind === 'sunrise' ? 'Sunrise' : 'Sunset'} ${clock(event)}`} · updating</p>
+         </div>
+@@ -346,8 +350,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
+             * Everything else is a row away.
+             */}
+           <div className="fire__top">
+-            <p className={`fire__big fire__verdict--${said === null ? 'unlikely' : said.replace(/^color /, '')}`} role="status" data-shared="skycall" data-value={said ?? ''}>
+-              {colorHeadline(call)}
++            <p className={`fire__big fire__verdict--${tone}`} role="status" data-shared="skycall" data-value={said ?? ''}>
++              {colorHeadline(callRead)}
+             </p>
+             {SKY_AGREE_BADGE ? (
+               <span className="fire__chip num">
+diff --git a/src/components/SkyPage.tsx b/src/components/SkyPage.tsx
+index 67c2ac6..45f7540 100644
+--- a/src/components/SkyPage.tsx
++++ b/src/components/SkyPage.tsx
+@@ -1,7 +1,7 @@
+ import '../styles/sky.css'
+ import { colourNowWords } from '../core/skyCall.ts'
+ import { fogSay, fogWords as fogWords_ } from '../core/fogRisk.ts'
+-import { useSkyCalls } from '../lib/useSkyCalls.ts'
++import { skyPlace, useSkyCalls } from '../lib/useSkyCalls.ts'
+ import { useFogRain } from '../lib/useFogRain.ts'
+ import { stationNowAnswered } from '../lib/useStationNow.ts'
+ import { useEffect, useMemo, useRef, useState } from 'react'
+@@ -21,14 +21,18 @@ import { DECK_HEIGHT_M } from '../core/skyFire.ts'
+ import { eventDayWord, SKY_TAB_LABEL, skyDayTimes, skyOpenTab, type SkyTabId } from '../core/skyTabs.ts'
+ import type { Special } from '../core/specialLight.ts'
+ import { dayRangeWords } from '../core/sunMoonNight.ts'
+-import { formatClock } from '../core/timezone.ts'
++import { formatClock, formatShortHour, wallClock } from '../core/timezone.ts'
++import { callStrip, skyStep } from '../core/skyStep.ts'
++import { peakOf, skyTrend } from '../core/skyTrend.ts'
++import { stepMarks, stepsKey } from '../lib/skyCallSteps.ts'
++import { CallStrip, StepMeter } from './SkyStep.tsx'
+ import { SKY_PICTURE_FLAT, SKY_SUN_MOON_NIGHT_PAGE } from '../config/flags.ts'
+ import { skyNowCams, camKind, type SkyNowCams } from '../lib/skyNowCams.ts'
+ import { fetchGlassWeek, fetchSpecialWeek, specialsFrom } from '../lib/specialLightData.ts'
+ import { hourlyAt } from '../lib/tideSheetData.ts'
+ import { CAM_MAX_KM } from '../core/skyCams.ts'
+ import { useLiveSky } from '../lib/useLiveSky.ts'
+-import { satFor, useBriefing } from '../lib/useBriefing.ts'
++import { gapClosingAt, satFor, useBriefing } from '../lib/useBriefing.ts'
+ import { useStationNow } from '../lib/useStationNow.ts'
+ import { stationWord } from '../core/skyWord.ts'
+ import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
+@@ -254,6 +258,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+     const read = skyNow(nowSt?.sky ?? null, model, sunNow.altitude, compassPoint(sunNow.azimuth))
+     const named = nowHeadline(read.worth)
+     const colourNow = colourNowWords(one.now, realNow, nowDeckOverhead)
++    /* Batch SIMPLE-6, H10: now or wait, one phrase from the sun and the call's peak (src/core/skyTrend.ts); the home Sky tile says the same. */
++    const trend = one.now === null ? null : skyTrend({ kind: one.now.kind, event: one.now.event, step: skyStep(one.now.read), peak: peakOf(one.now.read, one.now.verdict), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, one.now.event.getTime()) }, realNow, clock)
+     /* Batch SIMPLE-4, Section 4.3: the afterglow on show is named, never "Nothing special now" (src/core/skyNowWords.ts). The call is the event's only within the hour round it. */
+     const nearCall = one.now !== null && Math.abs(one.now.event.getTime() - realNow.getTime()) <= 3_600_000 ? one.now : null
+     const glow = afterglowNow({ sunAltDeg: sunNow.altitude, stationDeck: nowSt === null ? null : nowDeckOverhead, model: model === null ? null : { mid: model.mid, high: model.high }, call: nearCall?.call ?? null, afterglowFires: nearCall?.verdict?.afterglow?.sky.fires ?? null, layerFires: nearCall?.verdict == null ? null : nearCall.verdict.sky.layers.some((l) => l.fires) })
+@@ -280,14 +286,14 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+       },
+       next.event === null
+         ? { label: 'Next', value: '—', detail: 'no sunrise or sunset ahead' }
+-        : { label: 'Next', value: `${soonest === 'sunset' ? 'Sunset' : 'Sunrise'} ${clock(next.event)}`, detail: colorHeadline(next.read?.call ?? null), onClick: () => goTab(soonest) },
++        : { label: 'Next', value: `${soonest === 'sunset' ? 'Sunset' : 'Sunrise'} ${clock(next.event)}`, detail: colorHeadline(next.read), onClick: () => goTab(soonest) },
+     ]
+     return {
+       hero: {
+         eyebrow: sky.from === 'satellite' ? 'Looking like · now · satellite' : sky.from === 'forecast' ? 'Looking like · now · forecast' : 'Looking like · now',
+         value: word ?? '—',
+-        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}` : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || nowDeck === null ? '' : ` · deck moving ${moving}`}`,
+-        subData: { 'data-now-head': '' },
++        sub: `${fogLineNow === null ? '' : `${fogLineNow} · `}${colourNow !== null ? `Color now · ${colourNow}${trend === null ? '' : ` · ${trend.rest}`}` : trend !== null ? trend.text : glow !== null ? `${glow.head} · ${glow.line}` : (named?.head ?? 'Nothing special now')}${moving === null || nowDeck === null ? '' : ` · deck moving ${moving}`}`,
++        subData: { 'data-now-head': '', ...(trend === null ? {} : { 'data-sky-trend': trend.phase }) },
+       },
+       /* Batch SIMPLE-5, C2: the conditions first, then the cams in a row; no cam is the hero. */
+       rowsFirst: true,
+@@ -376,7 +382,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+     /* The colour span is the afterglow, sunset to −4° (src/core/sunBand.ts): its peak when the call has one, else which side of the event it is. */
+     const colour: TapInRow = { label: 'Color', value: span('color'), detail: peak !== null ? `peak ${clock(peak)}` : kind === 'sunset' ? 'after sunset' : 'before sunrise' }
+     const blue: TapInRow = { label: 'Blue hour', value: span('blue') }
+-    const shared = { key: kind === soonest ? 'skycall' : 'skycall-picked', value: colorWords(read?.call ?? null) ?? '' }
++    const shared = { key: kind === soonest ? 'skycall' : 'skycall-picked', value: colorWords(read) ?? '' }
+     const actions = [
+       ...(onBestSky === undefined ? [] : [{ label: 'Best spot near me', onClick: onBestSky, primary: true }]),
+       ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', onClick: onViewfinder }]),
+@@ -394,16 +400,21 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+      */
+     const whyLine = face.why
+     const whyFrom = face.whyFrom
++    /* Batch SIMPLE-6, H12: how the call moved, from the steps this phone showed (src/lib/skyCallSteps.ts); none kept, no strip. */
++    const hourStart = (d: Date) => new Date(Math.floor(d.getTime() / 60_000) * 60_000 - (wallClock(d, timeZone)?.minute ?? 0) * 60_000)
++    const strip = event === null ? [] : callStrip(stepMarks(stepsKey(skyPlace(venue), kind, event)), skyStep(read), realNow, (d) => formatShortHour(d, timeZone), hourStart)
+     const label = scene === null ? 'No sun position for this event' : `The sky toward the ${kind}: ${scene.layers.map((l) => `${l.label}${l.lit ? ', lit' : ''}`).join('; ') || 'no cloud to light'}${scene.fog === null ? '' : '; fog on the horizon'}, the sun ${scene.sun.label}`
+     return {
+       hero: {
+         eyebrow: event === null ? word : `${eventDayWord(kind, event, realNow, timeZone)} · ${word} ${clock(event)}`,
+-        value: brief.status === 'loading' && read === null ? '…' : colorHeadline(read?.call ?? null),
++        value: brief.status === 'loading' && read === null ? '…' : colorHeadline(read),
+         sub,
+         shared,
++        after: <StepMeter read={read} />,
+       },
+       children: (
+         <div className="spage__callwhy">
++          <CallStrip cells={strip} />
+           <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
+             {whyLine}
+           </p>
+diff --git a/src/components/SkyPreview.tsx b/src/components/SkyPreview.tsx
+index 54a851d..eae7d01 100644
+--- a/src/components/SkyPreview.tsx
++++ b/src/components/SkyPreview.tsx
+@@ -3,7 +3,7 @@ import { keptVerdict } from '../lib/keptVerdict.ts'
+ import { getPosition } from 'suncalc'
+ import type { LatLon } from '../core/geo.ts'
+ import { nextEvents } from '../core/skyFire.ts'
+-import { clockStrips, leadLayer, WHY_WORDS } from '../core/fireOutlook.ts'
++import { clockStrips, leadLayer, WHY_WORDS, type FireVerdict } from '../core/fireOutlook.ts'
+ import { layerWords } from '../core/layerTruth.ts'
+ import { useSkyObs } from '../lib/useSkyObs.ts'
+ import {
+@@ -24,6 +24,7 @@ import { fourSkies, weekOfSkies, type ModelSky } from '../core/skyPages.ts'
+ import { skyWords } from '../core/metar.ts'
+ import { fetchSkyHours, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
+ import { fetchAerosol, fetchFirePaths, fetchStationSkies, nearestHour, pathsAt, type FirePaths, type StationSky } from '../lib/skyFireData.ts'
++import { skyStep, STEP_WORD } from '../core/skyStep.ts'
+ 
+ /*
+  * SKY › PREVIEW: what colour the clouds will go, minute by minute.
+@@ -251,7 +252,7 @@ export function SkyPreview({ venue, timeZone, at, now = () => new Date(), kind:
+             <p className="prev__note">The forecast for the sun’s line did not arrive, so there is no colour to work out.</p>
+           ) : (
+             <>
+-              {embedded ? null : <p className={`prev__verdict fire__verdict--${verdict.word}`}>{verdict.line}</p>}
++              {embedded ? null : <p className={`prev__verdict fire__verdict--${verdict.word}`}>{modelsStepLine(verdict)}</p>}
+               {strips.length === 0 ? (
+                 <p className="prev__note">Nothing lit that you could see: {WHY_WORDS[verdict.why ?? 'none']}.</p>
+               ) : (
+@@ -339,3 +340,13 @@ export function SkyPreview({ venue, timeZone, at, now = () => new Date(), kind:
+     </div>
+   )
+ }
++
++/**
++ * Batch SIMPLE-6, H12: the models' line on the 5-step scale: their word read as the call's would be (likely 4,
++ * possible 3, unlikely 1 or 2 by whether any model or the mean sky sees light; no gap read here, so never 5),
++ * "Some color", "A little: only 1 of 5 models see lit mid deck".
++ */
++function modelsStepLine(v: FireVerdict): string {
++  const step = skyStep({ call: v.word === 'likely' ? 'Go' : v.word === 'possible' ? 'Maybe' : 'Skip', agree: v.agree, of: v.of, glowAgree: v.afterglow?.agree ?? 0, meanLit: v.sky.layers.some((l) => l.fires) })
++  return step === null ? v.line : v.line.replace(/^Color (likely|possible|unlikely)/, STEP_WORD[step])
++}
+diff --git a/src/components/SkyStep.tsx b/src/components/SkyStep.tsx
+new file mode 100644
+index 0000000..6751571
+--- /dev/null
++++ b/src/components/SkyStep.tsx
+@@ -0,0 +1,46 @@
++import { confidenceLine, skyStep, stepDots, type SkyStep, type StepEvidence, type StripCell } from '../core/skyStep.ts'
++
++/*
++ * THE SKY CALL'S STEP, DRAWN (Batch SIMPLE-6, H12; src/core/skyStep.ts):
++ * five dots, "●●●○○", read out as "3 of 5"; "could go 2–4" under them when
++ * the models split; and on Sky › Sunset the steps this phone showed over
++ * the afternoon (src/lib/skyCallSteps.ts), never filled in.
++ */
++export function StepDots({ step }: { step: SkyStep }) {
++  return (
++    <span className="skystep__dots" data-sky-dots={step} role="img" aria-label={`${step} of 5`}>
++      {stepDots(step)}
++    </span>
++  )
++}
++
++/** The dots and the confidence line for a call; nothing with no call. */
++export function StepMeter({ read }: { read: StepEvidence | null | undefined }) {
++  const step = skyStep(read)
++  if (step === null) return null
++  const could = confidenceLine(read)
++  return (
++    <p className="skystep" data-sky-step={step}>
++      <StepDots step={step} />
++      {could === null ? null : (
++        <span className="skystep__could" data-could>
++          {could}
++        </span>
++      )}
++    </p>
++  )
++}
++
++/** "3p ●●●○○ · 4p ●●●○○ · now ●●○○○"; nothing when nothing was kept. */
++export function CallStrip({ cells }: { cells: readonly StripCell[] }) {
++  if (cells.length === 0) return null
++  return (
++    <ol className="skystep__strip" data-call-strip aria-label="How the call moved, as this phone showed it">
++      {cells.map((c) => (
++        <li key={`${c.label}-${c.at}`} className="skystep__cell" data-step={c.step}>
++          <span className="skystep__when">{c.label}</span> <StepDots step={c.step} />
++        </li>
++      ))}
++    </ol>
++  )
++}
+diff --git a/src/components/SunMoonNightPage.tsx b/src/components/SunMoonNightPage.tsx
+index ab523d3..c3e0571 100644
+--- a/src/components/SunMoonNightPage.tsx
++++ b/src/components/SunMoonNightPage.tsx
+@@ -382,7 +382,7 @@ export function SunMoonNightPageOld({ venue, placeName, timeZone, now, initial,
+   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), as the home and Sky Tonight read it. */
+   const calls = useSkyCalls(brief, venue, now, timeZone)
+-  const callWord = (k: 'sunset' | 'sunrise') => colorWords(calls[k]?.call ?? null)
++  const callWord = (k: 'sunset' | 'sunrise') => colorWords(calls[k]?.read)
+   const how = (
+     <>
+       <p>The light: the sun&rsquo;s height, golden from +6°, blue hour from −4°, dark from −6°, as on the Sky page. Sunrise and sunset are the sun&rsquo;s centre at −0.833°.</p>
+diff --git a/src/components/TapInPage.tsx b/src/components/TapInPage.tsx
+index 4f83948..16cd5cf 100644
+--- a/src/components/TapInPage.tsx
++++ b/src/components/TapInPage.tsx
+@@ -66,7 +66,7 @@ export interface TapInPageProps {
+   /** Controlled: the open tab, when the caller must move it itself (Drone: a tap on the Airspace row). */
+   tab?: string
+   /** Leave out for a tab that is its own picture (Drone's Wind and Airspace tabs keep their content). */
+-  hero?: { eyebrow: string; value: string; sub?: string; shared?: { key: string; value: string }; /** Extra data-* attributes for the sub line (an audit reads them). */ subData?: Record<string, string> }
++  hero?: { eyebrow: string; value: string; sub?: string; shared?: { key: string; value: string }; /** Extra data-* attributes for the sub line (an audit reads them). */ subData?: Record<string, string>; /** Right under the value, before the sub (Sky: the step's dots and "could go 2–4", Batch SIMPLE-6 H12). */ after?: ReactNode }
+   /** The chart card's content; leave out for a page with no picture. */
+   chart?: ReactNode
+   rows?: readonly TapInRow[]
+@@ -171,6 +171,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
+             <p className="tipage__value" {...(hero.shared === undefined ? {} : { 'data-shared': hero.shared.key, 'data-value': hero.shared.value })}>
+               {hero.value}
+             </p>
++            {hero.after}
+             {hero.sub === undefined ? null : (
+               <p className="tipage__sub" {...hero.subData}>
+                 {hero.sub}
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index 349625f..54da8d6 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -11,7 +11,8 @@ import { bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel
+ import { moonPass } from '../core/moonPass.ts'
+ import { localDate } from '../core/moonTimes.ts'
+ import { moonHomeMoment } from '../core/moonMoment.ts'
+-import { colorWords } from '../core/homeDay.ts'
++import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
++import { peakOf, skyTrend } from '../core/skyTrend.ts'
+ import { EVENT_LINGER_MS } from '../core/skyCall.ts'
+ import { cloudRange, freshSky, skyCondition } from '../core/skyWord.ts'
+ import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
+@@ -40,7 +41,7 @@ const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ defaul
+ import { shareSkyWordNow } from '../lib/skyWordNow.ts'
+ import { hourlyAt } from '../lib/tideSheetData.ts'
+ import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
+-import { useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
++import { gapClosingAt, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
+ import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
+ import { airspaceBlocker } from '../core/droneAirRead.ts'
+ import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
+@@ -125,6 +126,8 @@ const HOUR = 3_600_000
+ interface Seg {
+   text: string
+   shared?: { key: string; value?: string }
++  /** Batch SIMPLE-6, H10: the Sky tile's trend phrase, marked with its phase (data-sky-trend) for the audits. */
++  trend?: string
+ }
+ interface TileData {
+   value: Seg | null
+@@ -146,6 +149,13 @@ interface SkyPart {
+   band?: string | null
+   /** When the band's turn ("clears 4p") is, ms; null: no turn. Absent on a band kept by an older build (src/core/homeWeather.ts bandNow). */
+   bandTurnAt?: number | null
++  /** Batch SIMPLE-6, H12: the call's step, 1-5 (src/core/skyStep.ts skyStep); null with no call. Absent on a snapshot kept by an older build: no word until the live call. */
++  step?: SkyStep | null
++  /**
++   * Batch SIMPLE-6, H10: the call's peak minute, ms (src/core/skyTrend.ts peakOf); null: none known. The trend phrase
++   * ("peak now · next 10 min") is worked out from it at the minute shown, never kept as words.
++   */
++  peak?: number | null
+ }
+ interface SurfPart extends TileData {
+   bars: { v: number | null; on: boolean; at?: number }[]
+@@ -281,7 +291,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+     const t = new Date(Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR)
+     return { at: t, pct: at('cloud_cover', new Date(t.getTime() + HOUR / 2)) }
+   }), timeZone)
+-  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null }
++  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), peak: peakOf(call.read, call.verdict)?.getTime() ?? null }
+   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
+   const said = windWords(wind, units.wind)
+   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
+@@ -427,7 +437,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+     const swell = coast ? swellMoment(fun === null || fun === 'now' ? fun : new Date(fun), null, now, timeZone) : null
+     /* Batch SIMPLE-3, Section 2b: the moon's one moment (Supermoon, Big moonrise, Moonset at sunrise; src/core/moonMoment.ts). */
+     const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
+-    const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt) }, now, timeZone)
++    const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
+     const r = wShown?.rain ?? null
+     const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
+     const f = wShown?.fog ?? null
+@@ -536,7 +546,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+         )}
+         <div className="htiles" data-tiles={order.join(' ')}>
+           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
+-            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? { words: 'clouds map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
++            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? /* H12: "map ›", as Wind and Weather say it, so the step's dots fit beside "Sky" ("clouds map ›" was cut to "clouds ma"); the button is still named "Open the Weather map on Clouds". */ { words: 'map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
+           ))}
+         </div>
+       </main>
+@@ -649,15 +659,20 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+       const p = shown.sky
+       if (p === null) return { label: 'Sky', value: null, line: null, pic: null, skeleton: true }
+       const c = sky
+-      const word = colorWords(c?.call ?? null)
++      /* Batch SIMPLE-6, H12: the step's word, its five dots beside the label, and H10's trend after the line when it has one. */
++      const step = c?.step ?? null
++      const word = stepWord(step)
+       const ev = c === null ? null : new Date(c.event)
++      /* H10: now or wait, at this minute (src/core/skyTrend.ts); the tile's word already says the step, so the phrase goes without it. */
++      const trend = c === null || ev === null ? null : skyTrend({ kind: c.kind, event: ev, step, peak: c.peak == null ? null : new Date(c.peak), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, c.event) }, now, short)
+       return {
+         label: 'Sky',
+-        value: word === null ? null : { text: word.replace(/^color /, '').replace(/^./, (x) => x.toUpperCase()), shared: { key: 'skycall', value: word } },
++        tag: step === null ? null : stepDots(step),
++        value: word === null ? null : { text: word, shared: { key: 'skycall', value: word } },
+         line:
+           ev === null || c === null
+             ? null
+-            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }],
++            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }, ...(trend === null ? [] : [{ text: ` · ${trend.rest}`, trend: trend.phase }])],
+         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
+       }
+     }
+@@ -815,6 +830,7 @@ function Chev() {
+ 
+ /** Words, with the one-number audit's marks where a word is a value other screens say too (scripts/audit-one-number.mjs). */
+ function SegText({ seg }: { seg: Seg }) {
++  if (seg.trend !== undefined) return <span data-sky-trend={seg.trend}>{seg.text}</span>
+   return seg.shared === undefined ? <>{seg.text}</> : <span data-shared={seg.shared.key} {...(seg.shared.value === undefined ? {} : { 'data-value': seg.shared.value })}>{seg.text}</span>
+ }
+ 
+@@ -829,7 +845,8 @@ function Skel({ wide = false }: { wide?: boolean }) {
+  * above that: a button cannot hold another button.
+  */
+ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+-  const named = skeleton ? `${label}: on its way` : [label, tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
++  /* H12: the sky's dots are read out as "3 of 5". */
++  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
+   return (
+     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
+       <button type="button" className="htile__open" aria-label={named} />
+diff --git a/src/components/TruthLoop.tsx b/src/components/TruthLoop.tsx
+index 7f79216..5ee3141 100644
+--- a/src/components/TruthLoop.tsx
++++ b/src/components/TruthLoop.tsx
+@@ -256,7 +256,7 @@ export function TruthLoop({ timeZone, venue, placeName, target, onPickTarget, on
+       <p className="fire__note">
+         {r.shoots === 0
+           ? 'No shoots logged yet. Pick the photos after a sunrise or sunset to start.'
+-          : `${r.shoots} ${r.shoots === 1 ? 'shoot' : 'shoots'} logged. ${r.firesaid === 0 ? 'Sky color was not shown for any of them.' : `When Sky color said possible or likely it fired ${r.firedWhenSaid} of ${r.firesaid} times.`}${r.unlikelySaid === 0 ? '' : ` When it said unlikely it fired ${r.firedWhenUnlikely} of ${r.unlikelySaid}.`} ${r.golden} of ${r.photos} photos in golden hour.`}
++          : `${r.shoots} ${r.shoots === 1 ? 'shoot' : 'shoots'} logged. ${r.firesaid === 0 ? 'Sky color was not shown for any of them.' : `When Sky color said Some color or better it fired ${r.firedWhenSaid} of ${r.firesaid} times.`}${r.unlikelySaid === 0 ? '' : ` When it said Flat or A little it fired ${r.firedWhenUnlikely} of ${r.unlikelySaid}.`} ${r.golden} of ${r.photos} photos in golden hour.`}
+       </p>
+       {log.length === 0 && undo === null ? null : (
+         <div className="btn-row">
+diff --git a/src/components/bestSkyBits.tsx b/src/components/bestSkyBits.tsx
+index 4de6158..7effa42 100644
+--- a/src/components/bestSkyBits.tsx
++++ b/src/components/bestSkyBits.tsx
+@@ -1,13 +1,14 @@
+ import { RADII_MI, type ColorWord, type RadiusMi } from '../core/bestSky.ts'
+-import { radiusWords } from '../core/bestSkyWords.ts'
++import { BEST_WORD, radiusWords } from '../core/bestSkyWords.ts'
+ 
+ /*
+  * WHERE'S THE COLOR? THE PIECES ALL THREE PAGES SHARE (Batch BEST SKY,
+  * Sections 3-5): the word on a scale and the radius, which is one choice for
+  * the three pages.
+  */
++
+ export function WordPill({ word }: { word: ColorWord }) {
+-  return <span className={`bsky__pill bsky__pill--${word.toLowerCase()}`}>{word}</span>
++  return <span className={`bsky__pill bsky__pill--${word.toLowerCase()}`}>{BEST_WORD[word]}</span>
+ }
+ 
+ export function RadiusChips({ radius, miles, onRadius }: { radius: RadiusMi; miles: boolean; onRadius: (r: RadiusMi) => void }) {
+diff --git a/src/components/skyStep.test.tsx b/src/components/skyStep.test.tsx
+new file mode 100644
+index 0000000..b2cbf81
+--- /dev/null
++++ b/src/components/skyStep.test.tsx
+@@ -0,0 +1,32 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it } from 'vitest'
++import { CallStrip, StepMeter } from './SkyStep.tsx'
++
++/* Batch SIMPLE-6, H12: the step drawn on Sky › Sunset (src/components/SkyStep.tsx). */
++const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
++
++describe('the step under the Sky call', () => {
++  it('five dots filled to the step, read out as "3 of 5", and "could go 2–4" when the models split', () => {
++    const html = renderToStaticMarkup(<StepMeter read={{ call: 'Maybe', agree: 2, of: 5 }} />)
++    expect(text(html)).toBe('●●●○○ could go 2–4')
++    expect(html).toContain('aria-label="3 of 5"')
++    expect(html).toContain('data-sky-step="3"')
++  })
++  it('no confidence line when the models agree', () => {
++    expect(text(renderToStaticMarkup(<StepMeter read={{ call: 'Skip', agree: 0, of: 5 }} />))).toBe('●○○○○')
++  })
++  it('nothing at all with no call', () => {
++    expect(renderToStaticMarkup(<StepMeter read={null} />)).toBe('')
++  })
++})
++
++describe('the strip of what this phone showed', () => {
++  it('each kept hour, then now', () => {
++    const html = renderToStaticMarkup(<CallStrip cells={[{ label: '3p', step: 3, at: 1 }, { label: '4p', step: 3, at: 2 }, { label: 'now', step: 2, at: 3 }]} />)
++    expect(text(html)).toBe('3p ●●●○○ 4p ●●●○○ now ●●○○○')
++    expect(html).toContain('data-call-strip')
++  })
++  it('none kept: no strip', () => {
++    expect(renderToStaticMarkup(<CallStrip cells={[]} />)).toBe('')
++  })
++})
+diff --git a/src/core/bestSkyIcs.ts b/src/core/bestSkyIcs.ts
+index 52f0c44..1b5f9f2 100644
+--- a/src/core/bestSkyIcs.ts
++++ b/src/core/bestSkyIcs.ts
+@@ -16,7 +16,7 @@ export const BEST_SKY_NOTE = 'A reminder to look, not a promise. The sun times a
+ export interface BestSkyIcsInput {
+   kind: 'sunrise' | 'sunset'
+   spotName: string
+-  /** "Likely", "Possible": the word when the file was made. */
++  /** "Good", "Some color": the word when the file was made (Batch SIMPLE-6, H12). */
+   word: string
+   setUp: Date
+   colorFrom: Date
+diff --git a/src/core/bestSkyWords.ts b/src/core/bestSkyWords.ts
+index 653ad97..20072b4 100644
+--- a/src/core/bestSkyWords.ts
++++ b/src/core/bestSkyWords.ts
+@@ -2,9 +2,16 @@
+  * WHERE'S THE COLOR? THE PAGE'S WORDS (Batch BEST SKY, Sections 3-5): the
+  * radius, a window of time, what the grid says in a line.
+  */
+-import type { RadiusMi, RankedSpot } from './bestSky.ts'
++import type { ColorWord, RadiusMi, RankedSpot } from './bestSky.ts'
+ import { formatClock } from './timezone.ts'
+ 
++/**
++ * Batch SIMPLE-6, H12: the spot's word said on the Sky call's 5-step scale (src/core/skyStep.ts), as H12 maps
++ * the old words: Likely 4 Good, Possible 3 Some color, Little (under Possible, the old Unlikely) 1-2, "Flat to a
++ * little". The score's bands (src/core/bestSky.ts) are unchanged; only what is said moved.
++ */
++export const BEST_WORD: Record<ColorWord, string> = { Likely: 'Good', Possible: 'Some color', Little: 'Flat to a little' }
++
+ export const radiusWords = (r: RadiusMi, miles: boolean): string => (miles ? `${r} mi` : `${Math.round(r * 1.609344)} km`)
+ 
+ /** "4:51 PM–5:13 PM": a window, each end with its AM or PM (or on the 24 hour clock), as every time on screen. */
+diff --git a/src/core/briefing.ts b/src/core/briefing.ts
+index 9ddfbc8..afcee12 100644
+--- a/src/core/briefing.ts
++++ b/src/core/briefing.ts
+@@ -85,6 +85,14 @@ export interface CallRead {
+   /** Models agreeing that it fires, for the week's certainty dots. */
+   agree: number
+   of: number
++  /**
++   * Batch SIMPLE-6, H12: the rest of what picks a Skip's step, 1 or 2
++   * (src/core/skyStep.ts): how many named models see the opposite sky's
++   * pink, and whether the models' mean sky lights a layer. Left out (an
++   * older read, a test): none.
++   */
++  glowAgree?: number
++  meanLit?: boolean
+ }
+ 
+ const firing = (v: FireVerdict) => [...v.perLayer].sort((a, b) => b.agree - a.agree)[0]
+@@ -235,7 +243,7 @@ export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: D
+ }
+ 
+ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat: SatRead | null, obs: CallObs | null): CallRead {
+-  const base = { kind, event, confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 0, of: 0, gapLine: obs?.gap?.state == null ? null : obs.gap.line }
++  const base = { kind, event, confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 0, of: 0, gapLine: obs?.gap?.state == null ? null : obs.gap.line, glowAgree: v?.afterglow?.agree ?? 0, meanLit: v?.sky.layers.some((l) => l.fires) ?? false }
+   const near = Math.abs(event.getTime() - now.getTime()) <= CONFIRM_WITHIN_MS
+   if (sat !== null && sat.blocked) return { ...base, agree: v?.agree ?? 0, of: v?.of ?? 0, call: 'Skip', why: `${sat.line}.` }
+   if (sat !== null && near && sat.canvas && v?.station?.lowClear === true && (v === null || v.word === 'unlikely')) {
+@@ -312,7 +320,7 @@ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat:
+   /* Batch SIMPLE-4, 3.2: "nothing under the light" from a report the cloud has moved on from is not a confirmation. */
+   if (v.word === 'likely' && confirmed && movedOn !== null && v.station?.station === obs?.sky?.sky.station) return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Not confirmed: ${movedOn.line}.` }
+   if (v.word === 'likely' && confirmed) return { ...base, ...timing, by: v.station?.station ?? null, confirmed, call: 'Go', why: `${lit ?? 'The models see a lit layer'}; ${v.station?.station ?? 'the station'} shows nothing under the light${sat !== null && sat.canvas ? '; the satellite sees the high cloud' : ''}.` }
+-  if (v.word === 'likely' && !satAgrees) return { ...base, ...timing, call: 'Maybe', why: `Likely by the models, but ${sat?.line.replace(/^The /, 'the ') ?? ''}.` }
++  if (v.word === 'likely' && !satAgrees) return { ...base, ...timing, call: 'Maybe', why: `The models see color, but ${sat?.line.replace(/^The /, 'the ') ?? ''}.` }
+   if (v.word === 'likely') return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Final call within the hour, from the stations.` }
+   return { ...base, ...timing, call: 'Maybe', why: `Possible: ${lit ?? 'some models see a lit layer'}.` }
+ }
+diff --git a/src/core/calendarV2.ts b/src/core/calendarV2.ts
+index 0b3e115..01d58ba 100644
+--- a/src/core/calendarV2.ts
++++ b/src/core/calendarV2.ts
+@@ -72,7 +72,7 @@ export function dayLines(d: CalendarDay, clock: (t: Date | null) => string, spee
+     if (c === 'surf') out.push({ cat: c, text: `Surf ${d.facts.surfFt === null ? '' : `${Math.round(d.facts.surfFt)} ft `}at sunrise ${clock(d.sunrise)}` })
+     if (c === 'sky') {
+       const at = d.marks.includes('colour-set') ? 'sunset' : 'sunrise'
+-      out.push({ cat: c, text: `Color possible at ${at} ${clock(at === 'sunset' ? d.sunset : d.sunrise)}: cloud up high to catch it, little low cloud` })
++      out.push({ cat: c, text: `Some color at ${at} ${clock(at === 'sunset' ? d.sunset : d.sunrise)}: cloud up high to catch it, little low cloud` })
+     }
+     if (c === 'glassy') {
+       const w = d.facts.windAtSunrise
+diff --git a/src/core/colorNow.ts b/src/core/colorNow.ts
+index 204db35..8095bbe 100644
+--- a/src/core/colorNow.ts
++++ b/src/core/colorNow.ts
+@@ -11,6 +11,7 @@ import { getPosition } from 'suncalc'
+ import { gapConfirmed, type CallRead } from './briefing.ts'
+ import { compassPoint, compassPoint8 } from './field.ts'
+ import { formatClock } from './timezone.ts'
++import { skyStep, STEP_WORD, type SkyStep } from './skyStep.ts'
+ 
+ export const COLOR_NOW_BEFORE_MS = 30 * 60_000
+ export const COLOR_NOW_AFTER_MS = 20 * 60_000
+@@ -31,13 +32,16 @@ export const windowNow = (kind: 'sunrise' | 'sunset'): string => `${kind === 'su
+ 
+ /**
+  * What is known in the window when "Color now" can't be said: the gap toward
+- * the sun seen in the last 30 min but the call short of Likely, "color
+- * possible"; seen open once but not since, "color not confirmed" (an old read
+- * is not a shut gap); never seen open, "color unlikely".
++ * the sun seen in the last 30 min, the call's own step (Batch SIMPLE-6, H12:
++ * "Some color", "Good"; `step` when the caller has it, else Go's lower step,
++ * Good, and Maybe's, Some color); seen open once but not since, "color not
++ * confirmed" (an old read is not a shut gap); never seen open, "no gap seen
++ * toward the sun", a fact, where the old words said "color unlikely" under
++ * a call of Some color.
+  */
+-export function windowWord(r: { call: CallRead['call']; event: Date; gapAt?: Date | null }, now: Date): string {
+-  if (gapConfirmed(r.gapAt, now, r.event)) return r.call === 'Go' ? 'color likely' : 'color possible'
+-  return r.gapAt != null ? 'color not confirmed' : 'color unlikely'
++export function windowWord(r: { call: CallRead['call']; event: Date; gapAt?: Date | null; step?: SkyStep | null }, now: Date): string {
++  if (gapConfirmed(r.gapAt, now, r.event)) return STEP_WORD[r.step ?? (r.call === 'Go' ? 4 : 3)]
++  return r.gapAt != null ? 'color not confirmed' : 'no gap seen toward the sun'
+ }
+ 
+ /** `best`: the best spot near, when it beats here (Batch BEST SKY, Section 6): "Lynnhaven 6 mi NW". */
+@@ -65,5 +69,5 @@ export function colorNowLine(reads: readonly (CallRead | null)[], now: Date, ven
+    * otherwise the window is said, and what is known about it.
+    */
+   if (live.call === 'Go' && gapConfirmed(live.gapAt, now, live.event)) return `Color now · ${live.kind} ${clock} · look ${look}${best === null ? '' : ` · best ${best}`}`
+-  return `${windowNow(live.kind)} · ${windowWord(live, now)} · look ${look}`
++  return `${windowNow(live.kind)} · ${windowWord({ ...live, step: skyStep(live) }, now)} · look ${look}`
+ }
+diff --git a/src/core/dramaticSky.ts b/src/core/dramaticSky.ts
+new file mode 100644
+index 0000000..4691a39
+--- /dev/null
++++ b/src/core/dramaticSky.ts
+@@ -0,0 +1,112 @@
++/*
++ * "DRAMATIC SKY NOW" (Batch SIMPLE-6, H9; 6 Dec, 4:24 PM near Norfolk: a
++ * dark, low-hanging deck with a sharp edge and a bright yellow gap under it
++ * toward the sun, moving fast. "Crazy… you don't see these often." The app
++ * had no way to say so).
++ *
++ * One more plain label on the rare-light row (Sky › Now, the home Sky tile):
++ * "Dramatic sky now · dark deck, bright gap WSW". It fires only on computed
++ * evidence, ALL of it at once; no model is asked whether the sky is dramatic:
++ *
++ *   a deck      a station within NEAR_KM reports broken or overcast at or
++ *               under CEILING_FT, the report no older than NOW_STATION_MS
++ *               (H13's rule for what may say the sky now)
++ *   the gap     the satellite's line toward the sun reads open
++ *               (src/core/gapWatch.ts fromSatellite), the line within
++ *               GAP_TOWARD_SUN_DEG of the sun's azimuth now, the frame no
++ *               older than NOW_SAT_MS
++ *   motion      the forecast wind at the deck's base height (the models'
++ *               pressure levels, src/core/deckMotion.ts windAtHeight, the
++ *               hour nearest now) at FAST_CLOUD_KT or more
++ *   low sun     the sun under SUN_UNDER_DEG
++ *
++ * "Shelf-like edge" needs a gust-front or outflow signal. The app has none,
++ * so it never says it (`outflow` stays false until one exists). The cloud's
++ * name (stratocumulus, altocumulus: by the deck's height) is in the why,
++ * never on the face.
++ */
++import { GAP_TOWARD_SUN_DEG } from './briefing.ts'
++import { windAtHeight, FAST_CLOUD_KT, type LevelWind } from './deckMotion.ts'
++import { compassPoint } from './field.ts'
++import { fromSatellite } from './gapWatch.ts'
++import type { SatRead } from './goesNowcast.ts'
++import { LOW_TOP_FT } from './layerTruth.ts'
++import type { MetarSky } from './metar.ts'
++import { NOW_SAT_MS, NOW_STATION_MS } from './skyFace.ts'
++
++export const CEILING_FT = 8000
++/** "Nearby": the gap watch's own corridor (src/core/gapWatch.ts GAP_CORRIDOR_KM). */
++export const NEAR_KM = 25
++export const SUN_UNDER_DEG = 15
++const KT_PER_MPS = 3600 / 1852
++const FT_PER_M = 1 / 0.3048
++
++export interface DramaStation {
++  sky: MetarSky
++  at: Date
++  /** From the spot, km; null when not known (then it does not count). */
++  km: number | null
++  /** From the spot, degrees; for the why only. */
++  bearingDeg?: number | null
++}
++
++export interface DramaIn {
++  now: Date
++  stations: readonly DramaStation[]
++  /** The satellite's read of the line toward the sun, and that line's azimuth. */
++  sat: { read: SatRead; azimuthDeg: number } | null
++  /** The forecast winds by height for the hour nearest now (deckMotion.ts windsNear); null: not known, nothing fires. */
++  winds: readonly LevelWind[] | null
++  sunAltDeg: number
++  sunAzDeg: number
++  /** A gust-front or outflow signal: none in the app, so false. */
++  outflow?: boolean
++}
++
++export interface Drama {
++  /** "Dramatic sky now". */
++  head: string
++  /** "dark deck, bright gap WSW". */
++  line: string
++  /** The evidence, cloud names included: what "why" shows. */
++  why: string
++}
++
++const apart = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540) % 360) - 180)
++const ftWords = (n: number) => `${(Math.round(n / 100) * 100).toLocaleString('en-US')} ft`
++/** The deck's name by its base: a low deck under LOW_TOP_FT is stratocumulus, a mid one altocumulus. */
++export const deckName = (baseFt: number): string => (baseFt < LOW_TOP_FT ? 'stratocumulus' : 'altocumulus')
++
++export function dramaticSky(i: DramaIn): Drama | null {
++  if (!(i.sunAltDeg < SUN_UNDER_DEG)) return null
++  const n = i.now.getTime()
++  /* The deck: the lowest broken or overcast base at or under CEILING_FT, from the nearest fresh report that has one. */
++  const decks = i.stations
++    .filter((s) => s.km !== null && s.km <= NEAR_KM && n - s.at.getTime() <= NOW_STATION_MS && s.at.getTime() <= n + 5 * 60_000)
++    .flatMap((s) => {
++      const g = s.sky.groups.find((x) => (x.amount === 'BKN' || x.amount === 'OVC') && x.baseFt <= CEILING_FT)
++      return g === undefined ? [] : [{ s, g }]
++    })
++    .sort((a, b) => (a.s.km as number) - (b.s.km as number))
++  const deck = decks[0]
++  if (deck === undefined) return null
++  /* The gap toward the sun, from the satellite. */
++  if (i.sat === null || n - i.sat.read.at.getTime() > NOW_SAT_MS || apart(i.sat.azimuthDeg, i.sunAzDeg) > GAP_TOWARD_SUN_DEG) return null
++  const gap = fromSatellite(i.sat.read.samples, i.sat.read.groundC)
++  if (gap.says !== 'open') return null
++  /* The deck's motion: the forecast wind at its base. */
++  const w = i.winds === null ? null : windAtHeight(i.winds, deck.g.baseFt / FT_PER_M)
++  if (w === null) return null
++  const kt = w.mps * KT_PER_MPS
++  if (kt < FAST_CLOUD_KT) return null
++  const toward = compassPoint(i.sunAzDeg)
++  const amount = deck.g.amount === 'BKN' ? 'Broken' : 'Overcast'
++  const where = `${deck.s.sky.station}${deck.s.km === null ? '' : `, ${Math.round(deck.s.km)} km${deck.s.bearingDeg == null ? '' : ` ${compassPoint(deck.s.bearingDeg)}`}`}, ${Math.max(0, Math.round((n - deck.s.at.getTime()) / 60_000))} min old`
++  const why = [
++    `${amount} ${ftWords(deck.g.baseFt)} (${deckName(deck.g.baseFt)}) at ${where}`,
++    `the satellite sees the way to the ${toward} clear past ${Math.round(gap.edgeKm ?? 0)} km`,
++    `the deck moving ${Math.round(kt)} kt (the forecast wind at ${ftWords(deck.g.baseFt)})`,
++    `the sun ${Math.max(0, Math.round(i.sunAltDeg))}° up`,
++  ].join(' · ')
++  return { head: 'Dramatic sky now', line: `${i.outflow === true ? 'shelf-like edge' : 'dark deck'}, bright gap ${toward}`, why }
++}
+diff --git a/src/core/fogRisk.ts b/src/core/fogRisk.ts
+index 40b5fbe..ca2febf 100644
+--- a/src/core/fogRisk.ts
++++ b/src/core/fogRisk.ts
+@@ -521,5 +521,5 @@ export function fogSkyCallAt(call: SkyCall, fog: FogHour): FogSkyCall {
+   /* Addendum 6, G8: "Fog on the beach" only when seen (fogSay); at an event ahead it is possible. */
+   const why = `${fogSay(fog) === 'now' ? 'Fog on the beach' : 'Fog possible on the beach'} at the ${call.kind}: ${fog.reasons.join(', ')}.`
+   const read = call.read === null ? null : { ...call.read, call: next, why: `${why} ${call.read.why}` }
+-  return { call: { ...call, call: next, word: colorWords(next), read }, dropped: true, fog, line: ABOVE_FOG_LINE }
++  return { call: { ...call, call: next, word: colorWords(read ?? { call: next, agree: 0, of: 0 }), read }, dropped: true, fog, line: ABOVE_FOG_LINE }
+ }
+diff --git a/src/core/goAlert.ts b/src/core/goAlert.ts
+index 94e6034..196dda1 100644
+--- a/src/core/goAlert.ts
++++ b/src/core/goAlert.ts
+@@ -1,8 +1,8 @@
+ /*
+  * THE GO ALERT (Batch CORE, Section 1.4). When the one sky call (src/core/
+  * skyCall.ts) reaches Likely inside GO_ALERT_WITHIN_MS of the event and the
+- * colour is not over, the phone says so once: "Go now · color likely ·
+- * 4:44–5:10 · look WSW". Local only, opt-in (Settings), nothing leaves the
++ * colour is not over, the phone says so once: "Go now · Good ·
++ * 4:44–5:10 · look WSW" (the step, Batch SIMPLE-6 H12). Local only, opt-in (Settings), nothing leaves the
+  * phone. On 15 Nov nothing fired because no build has ever had an alert.
+  *
+  * A web app can show a notification only while it runs (or just after it
+@@ -15,6 +15,7 @@ import type { RainNow } from './rainNow.ts'
+ import { colourOver, type SkyCall } from './skyCall.ts'
+ import { compassPoint } from './field.ts'
+ import { formatClock } from './timezone.ts'
++import { skyStep, STEP_WORD } from './skyStep.ts'
+ 
+ export const GO_ALERT_WITHIN_MS = 45 * 60_000
+ 
+@@ -49,7 +50,8 @@ export function goAlertDue(c: SkyCall | null, now: Date, sent: readonly string[]
+   if (from.getTime() - now.getTime() > GO_ALERT_WITHIN_MS) return null
+   if (now.getTime() >= to.getTime()) return null
+   if (sent.includes(goAlertKey(c))) return null
+-  return `Go now · color likely · ${formatClock(from, timeZone)}–${formatClock(to, timeZone)} · look ${compassPoint(c.sunDeg)}`
++  /* Batch SIMPLE-6, H12: the Go's step on the 5-step scale, Good or Fire (src/core/skyStep.ts); no read, Go's lower step. */
++  return `Go now · ${STEP_WORD[skyStep(c.read) ?? 4]} · ${formatClock(from, timeZone)}–${formatClock(to, timeZone)} · look ${compassPoint(c.sunDeg)}`
+ }
+ 
+ /* ------------------------------------------------------------ rain and moon */
+diff --git a/src/core/homeDay.ts b/src/core/homeDay.ts
+index f1a0e47..e79e557 100644
+--- a/src/core/homeDay.ts
++++ b/src/core/homeDay.ts
+@@ -9,6 +9,7 @@
+  */
+ import type { SurfCall } from './surfCall.ts'
+ import { windTag, type WindTag } from './briefing.ts'
++import { skyStep, stepWord, type StepEvidence } from './skyStep.ts'
+ import { getTimes } from 'suncalc'
+ import { formatClock, formatShortHour, wallClock } from './timezone.ts'
+ import { surfOn, surfTag, type SurfShape } from './surf.ts'
+@@ -242,9 +243,15 @@ export function cardList(order: readonly Activity[], drone: boolean, max = HOME_
+   return list.filter((c) => c !== 'drone' || drone).slice(0, max)
+ }
+ 
+-/** The colour call in words (board HomeV9 / SkyPage): Go is likely, Maybe possible, Skip unlikely; no call, null. */
+-export function colorWords(call: 'Go' | 'Maybe' | 'Skip' | null): string | null {
+-  return call === 'Go' ? 'color likely' : call === 'Maybe' ? 'color possible' : call === 'Skip' ? 'color unlikely' : null
++/**
++ * The colour call in words, the one set every screen uses (Batch QA, Section
++ * 0). Batch SIMPLE-6, H12: the call's step on the 5-step scale (src/core/
++ * skyStep.ts), "Flat", "A little", "Some color", "Good", "Fire"; no call,
++ * null. It takes the read, not the bare call: a Skip is 1 or 2 by its
++ * evidence.
++ */
++export function colorWords(read: StepEvidence | null | undefined): string | null {
++  return stepWord(skyStep(read))
+ }
+ 
+ /** The wind to the beach in words: "cross-shore", never the bare "cross" (Batch Pages, Section 1); five bands since Batch TRUTH ("cross-offshore"). */
+diff --git a/src/core/homeTiles.ts b/src/core/homeTiles.ts
+index 6251b60..0ccc420 100644
+--- a/src/core/homeTiles.ts
++++ b/src/core/homeTiles.ts
+@@ -23,6 +23,7 @@ import type { BigMoonriseMoment, MoonMoment } from './moonNights.ts'
+ import { EVENT_LINGER_MS } from './skyCall.ts'
+ import { gapConfirmed } from './briefing.ts'
+ import { windowNow, windowWord } from './colorNow.ts'
++import { skyStep, STEP_WORD, type SkyStep, type StepEvidence } from './skyStep.ts'
+ 
+ export type Persona = Activity
+ export type TileKind = 'surf' | 'tide' | 'wind' | 'sky' | 'fish' | 'drone' | 'water'
+@@ -162,12 +163,13 @@ export function leadWords(ms: number): string {
+  * - "Color on now" can't be measured. It is said only for a Likely whose gap
+  *   toward the sun was seen open in the last 30 min (`gapAt`,
+  *   src/core/briefing.ts gapConfirmed); otherwise "Sunset window now ·
+- *   color unlikely".
++ *   no gap seen toward the sun" (Batch SIMPLE-6, H12: the old "color
++ *   unlikely" under a call of Some color said two things).
+  * - A time that has passed is never said as if it is coming: "Sunset was
+  *   4:47 PM".
+  * - Look is the sun's azimuth at the event (`sunDeg`), always (A2).
+  */
+-export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'Go' | 'Maybe' | 'Skip' | null; from: Date | null; to?: Date | null; sunDeg: number; gapAt?: Date | null; read?: { gapAt?: Date | null } | null } | null, now: Date, timeZone: string): Moment | null {
++export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'Go' | 'Maybe' | 'Skip' | null; from: Date | null; to?: Date | null; sunDeg: number; gapAt?: Date | null; read?: StepEvidence | { gapAt?: Date | null } | null; step?: SkyStep | null } | null, now: Date, timeZone: string): Moment | null {
+   if (c === null || c.call !== 'Go') return null
+   const start = c.from ?? c.event
+   const lead = c.event.getTime() - now.getTime()
+@@ -181,12 +183,14 @@ export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'G
+   const look = `look ${compassPoint(c.sunDeg)}`
+   const passed = now.getTime() >= c.event.getTime()
+   const gapAt = c.gapAt ?? c.read?.gapAt ?? null
+-  if (on && !gapConfirmed(gapAt, now, c.event)) return { kind: 'sky', at: c.event, eyebrow: windowNow(c.kind), line: `${windowWord({ call: c.call, event: c.event, gapAt }, now)} · ${look}`, target: 'sky', until }
++  /* Batch SIMPLE-6, H12: the Go's step, 4 or 5 (src/core/skyStep.ts); with neither the step nor the read, Go's lower step, Good. */
++  const step = c.step ?? (c.read != null && 'call' in c.read ? skyStep(c.read) : null) ?? 4
++  if (on && !gapConfirmed(gapAt, now, c.event)) return { kind: 'sky', at: c.event, eyebrow: windowNow(c.kind), line: `${windowWord({ call: c.call, event: c.event, gapAt, step }, now)} · ${look}`, target: 'sky', until }
+   return {
+     kind: 'sky',
+     at: c.event,
+     eyebrow: on ? 'Color on now' : `Coming up · ${leadWords(lead)}`,
+-    line: passed ? `${name} was ${clock(c.event, timeZone)} · ${look}` : `${name} color likely ${clock(c.event, timeZone)} · ${look}`,
++    line: passed ? `${name} was ${clock(c.event, timeZone)} · ${look}` : `${name} ${clock(c.event, timeZone)} · ${STEP_WORD[step]} · ${look}`,
+     target: 'sky',
+     until,
+   }
+diff --git a/src/core/skyCall.ts b/src/core/skyCall.ts
+index c23fd8c..73ce243 100644
+--- a/src/core/skyCall.ts
++++ b/src/core/skyCall.ts
+@@ -38,7 +38,7 @@ export interface SkyCall {
+   event: Date
+   read: CallRead | null
+   call: CallRead['call']
+-  /** "color likely", "color possible", "color unlikely"; null with no call. */
++  /** The call's step in words (src/core/skyStep.ts, Batch SIMPLE-6 H12): "Flat", "A little", "Some color", "Good", "Fire"; null with no call. */
+   word: string | null
+   /** The colour's window, when the call has one. */
+   from: Date | null
+@@ -68,7 +68,7 @@ export function skyCallNow(days: readonly SkyDayIn[], now: Date, venue: { lat: n
+       if (colourOver(event, read).getTime() <= now.getTime()) continue
+       if (best !== null && best.event.getTime() <= event.getTime()) continue
+       const sunDeg = getPosition(event, venue.lat, venue.lon).azimuth
+-      best = { kind, event, read, call: read?.call ?? null, word: colorWords(read?.call ?? null), from: read?.colorFrom ?? null, to: read?.colorTo ?? null, sunDeg, dayIndex }
++      best = { kind, event, read, call: read?.call ?? null, word: colorWords(read), from: read?.colorFrom ?? null, to: read?.colorTo ?? null, sunDeg, dayIndex }
+     }
+   })
+   return best
+diff --git a/src/core/skyPage.ts b/src/core/skyPage.ts
+index 001739f..4d87aba 100644
+--- a/src/core/skyPage.ts
++++ b/src/core/skyPage.ts
+@@ -9,6 +9,7 @@ import { getPosition } from 'suncalc'
+ import type { LatLon } from './geo.ts'
+ import type { LayerRead } from './fireOutlook.ts'
+ import { colorWords } from './homeDay.ts'
++import type { StepEvidence } from './skyStep.ts'
+ import type { Special, SpecialKind } from './specialLight.ts'
+ 
+ /* ------------------------------------------------------------ the checks */
+@@ -56,10 +57,9 @@ export function plainChecks(l: LayerRead | null, toward: string, seen: string |
+   ]
+ }
+ 
+-/** "Color likely" from the call; the page's headline. The words are colorWords' (src/core/homeDay.ts), the one set every screen uses (Batch QA, Section 0). */
+-export function colorHeadline(call: 'Go' | 'Maybe' | 'Skip' | null): string {
+-  const said = colorWords(call)
+-  return said === null ? 'No call yet' : said.charAt(0).toUpperCase() + said.slice(1)
++/** "Some color" from the call; the page's headline. The words are colorWords' (src/core/homeDay.ts), the one set every screen uses (Batch QA, Section 0), on the 5-step scale since Batch SIMPLE-6, H12 (src/core/skyStep.ts). */
++export function colorHeadline(read: StepEvidence | null | undefined): string {
++  return colorWords(read) ?? 'No call yet'
+ }
+ 
+ /** The call's own why, its first sentence, without the verdict word in front: "5 of 5 models see lit low deck." */
+diff --git a/src/core/skyStep.ts b/src/core/skyStep.ts
+new file mode 100644
+index 0000000..2373dbb
+--- /dev/null
++++ b/src/core/skyStep.ts
+@@ -0,0 +1,146 @@
++/*
++ * THE SKY CALL ON ONE 5-STEP SCALE (Batch SIMPLE-6, H12). "Possible" for
++ * hours told nobody anything. The call is now said in the same five steps
++ * as the "How was it?" rating (src/lib/fireLog.ts), so every evening grades
++ * itself:
++ *
++ *   1 Flat · 2 A little · 3 Some color · 4 Good · 5 Fire
++ *
++ * shown as the word and five dots (●●●○○). No 0-100: a model's number to
++ * the unit is false precision.
++ *
++ * THE STEP IS COMPUTED, never a model's claim, from the one call (src/core/
++ * briefing.ts eventCall, then the doubt, the fog and the hold in
++ * src/core/skyCall.ts and skyCallHold.ts) and the evidence the read carries:
++ *
++ *   Skip  -> 2 when anything computed sees some light: at least one named
++ *            model lights a layer toward the sun (`agree` >= 1), or at least
++ *            one sees the opposite sky's pink (`glowAgree` >= 1), or the
++ *            models' mean sky lights a layer (`meanLit`). Else 1.
++ *   Maybe -> 3.
++ *   Go    -> 5 when every named model lights it (agree === of, of >= 3) AND
++ *            the gap toward the sun was seen open (`gapAt`, A1). Else 4.
++ *   none  -> no step: a dash, "the forecast did not say".
++ *
++ * The old words map onto it: Unlikely 1-2 (by the rule above), Possible 3,
++ * Likely 4, Fire 5. Logged words with no evidence left (a fire-log entry's
++ * "Color unlikely") stay a range, 1-2, never a guess (stepsOfWords).
++ *
++ * THE CONFIDENCE LINE, "could go 2-4": only when the models disagree (some
++ * but not all named models light it toward the sun, or see the opposite
++ * pink); one step either side of the call, inside 1-5. When they agree, no
++ * line.
++ */
++import type { CallRead } from './briefing.ts'
++
++export type SkyStep = 1 | 2 | 3 | 4 | 5
++
++export const SKY_STEPS: readonly SkyStep[] = [1, 2, 3, 4, 5]
++export const STEP_WORD: Record<SkyStep, string> = { 1: 'Flat', 2: 'A little', 3: 'Some color', 4: 'Good', 5: 'Fire' }
++
++/** What the step reads from a call; every field the rule above names, nothing else. */
++export type StepEvidence = Pick<CallRead, 'call' | 'agree' | 'of'> & Partial<Pick<CallRead, 'gapAt' | 'glowAgree' | 'meanLit'>>
++
++/** The call's step; null with no call. */
++export function skyStep(read: StepEvidence | null | undefined): SkyStep | null {
++  if (read == null || read.call === null) return null
++  if (read.call === 'Maybe') return 3
++  if (read.call === 'Go') return read.of >= 3 && read.agree === read.of && read.gapAt != null ? 5 : 4
++  return read.agree >= 1 || (read.glowAgree ?? 0) >= 1 || read.meanLit === true ? 2 : 1
++}
++
++/** "●●●○○". */
++export function stepDots(step: SkyStep): string {
++  return '●'.repeat(step) + '○'.repeat(5 - step)
++}
++
++/** "Some color" for 3; null for no step. */
++export function stepWord(step: SkyStep | null): string | null {
++  return step === null ? null : STEP_WORD[step]
++}
++
++/** The models split: some but not all named models light it toward the sun, or see the opposite sky's pink. */
++export function modelsSplit(read: StepEvidence): boolean {
++  if (read.of < 2) return false
++  const glow = read.glowAgree ?? 0
++  return (read.agree > 0 && read.agree < read.of) || (glow > 0 && glow < read.of)
++}
++
++/** The range the call could go when the models split: one step either side, inside 1-5; null when they agree or there is no call. */
++export function stepRange(read: StepEvidence | null | undefined): { lo: SkyStep; hi: SkyStep } | null {
++  const step = skyStep(read)
++  if (step === null || read == null || !modelsSplit(read)) return null
++  return { lo: Math.max(1, step - 1) as SkyStep, hi: Math.min(5, step + 1) as SkyStep }
++}
++
++/** "could go 2–4"; null when the models agree. */
++export function confidenceLine(read: StepEvidence | null | undefined): string | null {
++  const r = stepRange(read)
++  return r === null ? null : `could go ${r.lo}–${r.hi}`
++}
++
++/** What a fire-log entry stores for the call: "Good · 4/5" (stepsOfWords reads it back). */
++export function stepStored(step: SkyStep): string {
++  return `${STEP_WORD[step]} · ${step}/5`
++}
++
++/**
++ * The steps a stored forecast's words name, low to high; null when they name
++ * none. New entries carry the step ("Good · 4/5"). Older ones carry the old
++ * words, mapped as H12 says: Unlikely 1-2 (the evidence that picks 1 or 2 was
++ * not kept, so the range stands), Possible 3, Likely 4, Fire 5.
++ */
++export function stepsOfWords(words: string | null | undefined): { lo: SkyStep; hi: SkyStep } | null {
++  if (words == null) return null
++  const n = /·\s*([1-5])\/5\s*$/.exec(words)
++  if (n !== null) {
++    const s = Number(n[1]) as SkyStep
++    return { lo: s, hi: s }
++  }
++  if (/\bunlikely\b/i.test(words)) return { lo: 1, hi: 2 }
++  if (/\blikely\b/i.test(words)) return { lo: 4, hi: 4 }
++  if (/\bpossible\b/i.test(words)) return { lo: 3, hi: 3 }
++  if (/^\s*fire\s*$/i.test(words)) return { lo: 5, hi: 5 }
++  return null
++}
++
++/** How far a rated step sits from a forecast's steps: 0 inside the range, else the steps to its nearer end. */
++export function stepMiss(rated: SkyStep, said: { lo: SkyStep; hi: SkyStep }): number {
++  return rated < said.lo ? said.lo - rated : rated > said.hi ? rated - said.hi : 0
++}
++
++/*
++ * HOW THE CALL MOVED (H12, Sky › Sunset): "3p ●●●○○ · 4p ●●●○○ · now ●●○○○",
++ * only from the steps this phone recorded while it showed the call
++ * (src/lib/skyCallSteps.ts). Each whole hour of the last STRIP_HOURS before
++ * now's hour takes the last step recorded inside it; an hour with nothing
++ * recorded is left out, never filled. No recorded hour: no strip.
++ */
++export const STRIP_HOURS = 3
++const HOUR_MS = 3_600_000
++
++export interface StepMark {
++  at: number
++  step: SkyStep
++}
++
++export interface StripCell {
++  label: string
++  step: SkyStep
++  /** The recorded instant the cell shows (now for the last). */
++  at: number
++}
++
++export function callStrip(marks: readonly StepMark[], nowStep: SkyStep | null, now: Date, hourLabel: (d: Date) => string, hourStart: (d: Date) => Date): StripCell[] {
++  if (nowStep === null) return []
++  const thisHour = hourStart(now).getTime()
++  const cells: StripCell[] = []
++  for (let k = STRIP_HOURS; k >= 1; k -= 1) {
++    const from = thisHour - k * HOUR_MS
++    const to = from + HOUR_MS
++    const last = [...marks].filter((m) => m.at >= from && m.at < to).sort((a, b) => a.at - b.at).pop()
++    if (last !== undefined) cells.push({ label: hourLabel(new Date(from)), step: last.step, at: last.at })
++  }
++  if (cells.length === 0) return []
++  return [...cells, { label: 'now', step: nowStep, at: now.getTime() }]
++}
+diff --git a/src/core/skyTrend.ts b/src/core/skyTrend.ts
+new file mode 100644
+index 0000000..4651a3e
+--- /dev/null
++++ b/src/core/skyTrend.ts
+@@ -0,0 +1,138 @@
++/*
++ * NOW OR WAIT (Batch SIMPLE-6, H10; 6 Dec, 4:26 PM near Norfolk: "who knows
++ * if that's the best of the night or just getting better").
++ *
++ * When the sky is good now, one phrase says where in the colour we are:
++ *
++ *   before the peak   "Some color now · still building · peak ~4:55–5:05 PM"
++ *   in it             "Peak now · next 10 min"
++ *   after it          "Fading · blue hour until 5:17 PM"
++ *   the deck closing  "Some color now · gap closing, go now"
++ *
++ * "Good now" is the step's own word (src/core/skyStep.ts): under a call of
++ * Some color the phrase says Some color, never a word the call does not.
++ *
++ * WHEN. Only when the sky is good now: the call at step 3 or better inside the
++ * event's golden window (sunset: the sun 6° up to civil dusk; sunrise: civil
++ * dawn to the sun 6° up), or the dramatic sky (src/core/dramaticSky.ts,
++ * H9) firing.
++ *
++ * THE PEAK is the minute the Sky page's light steps already call Peak
++ * (src/core/briefing.ts lightSteps): the reported deck's under-lit peak when
++ * the stations timed it, else the colour clock's deepest red of the first
++ * layer that fires (src/core/skyColour.ts stripTimes, the sunset plus the
++ * deepest colour's offset). The peak window is PEAK_HALF_MS either side of
++ * it. Without a peak, nothing is said: no time is made up.
++ *
++ * THE GAP CLOSING is said only from two satellite frames of the line toward
++ * the sun (gapClosing): both open, the cloud's edge at least CLOSING_KM
++ * further toward the sun in the newer. With one frame, never.
++ *
++ * Code computes every time here; no model is asked for one.
++ */
++import { getPosition, getTimes } from 'suncalc'
++import type { CallRead } from './briefing.ts'
++import type { FireVerdict } from './fireOutlook.ts'
++import { fromSatellite } from './gapWatch.ts'
++import type { SatRead } from './goesNowcast.ts'
++import { STEP_WORD, type SkyStep } from './skyStep.ts'
++
++/** The peak window runs this long either side of the peak minute. */
++export const PEAK_HALF_MS = 5 * 60_000
++/** The golden window opens (sunset) or closes (sunrise) with the sun this high: suncalc's golden hour. */
++export const GOLDEN_DEG = 6
++/** The call's step that counts as good now: Some color or better. */
++export const GOOD_STEP: SkyStep = 3
++/** The cloud's edge toward the sun has moved at least this far sunward between two frames: the deck is closing the gap (two satellite samples). */
++export const CLOSING_KM = 20
++/** Two frames this close or this far apart are not compared. */
++export const CLOSING_MIN_APART_MS = 5 * 60_000
++export const CLOSING_MAX_APART_MS = 60 * 60_000
++
++type Kind = 'sunrise' | 'sunset'
++
++/** The peak minute the Sky page's light steps say (briefing.ts lightSteps): the under-lit peak, else the first firing layer's deepest red. */
++export function peakOf(read: Pick<CallRead, 'peak'> | null | undefined, verdict: FireVerdict | null | undefined): Date | null {
++  if (read?.peak instanceof Date) return read.peak
++  const lead = verdict?.sky.layers.find((l) => l.fires && l.times?.deepest != null)
++  return lead?.times?.deepest ?? null
++}
++
++/** The golden window round the event and where blue hour ends: suncalc's, at the spot. */
++export function goldenWindow(kind: Kind, event: Date, lat: number, lon: number): { from: Date; to: Date } | null {
++  const t = getTimes(event, lat, lon)
++  const ok = (d: Date | null | undefined) => (d instanceof Date && !Number.isNaN(d.getTime()) ? d : null)
++  const [from, to] = kind === 'sunset' ? [ok(t.goldenHour), ok(t.dusk)] : [ok(t.dawn), ok(t.goldenHourEnd)]
++  return from === null || to === null ? null : { from, to }
++}
++
++/**
++ * The deck closing the gap toward the sun, from two frames of the same line:
++ * both read open, and the last cold cloud on the way to the sun at least
++ * CLOSING_KM further out in the newer frame. Null frames, a frame that cannot
++ * say, or frames too close or too far apart in time: false.
++ */
++export function gapClosing(older: SatRead | null | undefined, newer: SatRead | null | undefined): boolean {
++  if (older == null || newer == null) return false
++  const apart = newer.at.getTime() - older.at.getTime()
++  if (apart < CLOSING_MIN_APART_MS || apart > CLOSING_MAX_APART_MS) return false
++  const a = fromSatellite(older.samples, older.groundC)
++  const b = fromSatellite(newer.samples, newer.groundC)
++  if (a.says !== 'open' || b.says !== 'open' || a.edgeKm === null || b.edgeKm === null) return false
++  return b.edgeKm - a.edgeKm >= CLOSING_KM
++}
++
++export interface TrendIn {
++  kind: Kind
++  event: Date
++  /** The call's step as shown (H12); null with no call. */
++  step: SkyStep | null
++  /** peakOf's minute; null: no peak known, nothing said. */
++  peak: Date | null
++  lat: number
++  lon: number
++  /** H9's dramatic sky is on now. */
++  dramatic?: boolean
++  /** gapClosing from two frames. */
++  closing?: boolean
++}
++
++export type TrendPhase = 'building' | 'closing' | 'peak' | 'fading'
++
++export interface Trend {
++  phase: TrendPhase
++  /** "Some color now", when the step says the sky is good; null when only the dramatic sky does (its own chip says so). */
++  lead: string | null
++  /** The phrase without its lead: "still building · peak ~4:55–5:05 PM". */
++  rest: string
++  /** The whole phrase: "Some color now · still building · peak ~4:55–5:05 PM". */
++  text: string
++}
++
++const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
++
++/** The one phrase, or null when the sky is not good now, outside the golden window, or with no peak. `clock` writes a time (src/core/timezone.ts). */
++export function skyTrend(t: TrendIn, now: Date, clock: (d: Date) => string): Trend | null {
++  const good = t.step !== null && t.step >= GOOD_STEP
++  if (!good && t.dramatic !== true) return null
++  const w = goldenWindow(t.kind, t.event, t.lat, t.lon)
++  if (w === null || t.peak === null) return null
++  const n = now.getTime()
++  if (n < w.from.getTime() || n > w.to.getTime()) return null
++  /* To its minute, as the clock says it: the window on screen and the phase agree. */
++  const mid = Math.round(t.peak.getTime() / 60_000) * 60_000
++  const from = mid - PEAK_HALF_MS
++  const to = mid + PEAK_HALF_MS
++  const lead = good ? `${STEP_WORD[t.step as SkyStep]} now` : null
++  const out = (phase: TrendPhase, rest: string, withLead: boolean): Trend => ({ phase, lead: withLead ? lead : null, rest, text: withLead && lead !== null ? `${lead} · ${rest}` : cap(rest) })
++  if (n < from) {
++    if (t.closing === true) return out('closing', 'gap closing, go now', true)
++    return out('building', `still building · peak ~${clock(new Date(from))}–${clock(new Date(to))}`, true)
++  }
++  if (n <= to) return out('peak', `peak now · next ${Math.max(1, Math.ceil((to - n) / 60_000))} min`, false)
++  /* After the peak: at sunset the blue hour, until civil dusk; at sunrise the golden light, until the sun is GOLDEN_DEG up. */
++  return out('fading', t.kind === 'sunset' ? `fading · blue hour until ${clock(w.to)}` : `fading · golden light until ${clock(w.to)}`, false)
++}
++
++/** The sun's height now, degrees (suncalc's apparent altitude). */
++export const sunAltNow = (now: Date, lat: number, lon: number): number => getPosition(now, lat, lon).altitude
+diff --git a/src/lib/fireLog.ts b/src/lib/fireLog.ts
+index 824e023..a69ecfc 100644
+--- a/src/lib/fireLog.ts
++++ b/src/lib/fireLog.ts
+@@ -13,6 +13,7 @@
+ import { yoursChanged } from './backup.ts'
+ import type { PhotoFacts } from '../core/exif.ts'
+ import { zonedTimeToUtc } from '../core/timezone.ts'
++import { stepMiss, stepsOfWords, STEP_WORD, type SkyStep } from '../core/skyStep.ts'
+ 
+ export const FIRE_LOG_KEY = 'scoutngo.fireLog.v1'
+ 
+@@ -24,34 +25,33 @@ export const OUTCOME_LABEL: Record<FireOutcome, string> = { fired: 'It fired', m
+  * THE FIVE-STEP RATING (Batch SIMPLE-3, Section 3.5): one tap, changeable,
+  * in the call's own steps so the hit rate can hold the two side by side.
+  *
+- *   Nothing · A little · Some · Good · Fired
+- *   Skip      Unlikely   Possible  Likely  Fire     (the hit-rate scale)
++ * Batch SIMPLE-6, H12: the call itself is now said on these five steps
++ * (src/core/skyStep.ts), and the buttons carry the call's own words:
++ *
++ *   Flat · A little · Some color · Good · Fire
++ *   1      2          3            4      5
++ *
++ * The stored keys did not change and sit on the same five steps, one to one
++ * ('nothing' 1 ... 'fired' 5), so a stored rating needs no rewrite: only its
++ * label moved (Nothing -> Flat, Some -> Some color, Fired -> Fire). An older
++ * entry with an outcome and no rating stays unrated: "fired" is Good or Fire
++ * and "meh" A little or Some color, and which was not kept.
+  *
+  * The three-way outcome stays (the truth loop and the older entries read
+- * it): Nothing is nothing, A little and Some are meh, Good and Fired fired.
++ * it): Flat is nothing, A little and Some color are meh, Good and Fire fired.
+  */
+ export type SkyRating = 'nothing' | 'little' | 'some' | 'good' | 'fired'
+ export const RATINGS: readonly SkyRating[] = ['nothing', 'little', 'some', 'good', 'fired']
+-export const RATING_LABEL: Record<SkyRating, string> = { nothing: 'Nothing', little: 'A little', some: 'Some', good: 'Good', fired: 'Fired' }
+-export type RatingLevel = 'Skip' | 'Unlikely' | 'Possible' | 'Likely' | 'Fire'
+-export const RATING_LEVEL: Record<SkyRating, RatingLevel> = { nothing: 'Skip', little: 'Unlikely', some: 'Possible', good: 'Likely', fired: 'Fire' }
++export const RATING_STEP: Record<SkyRating, SkyStep> = { nothing: 1, little: 2, some: 3, good: 4, fired: 5 }
++export const RATING_LABEL: Record<SkyRating, string> = { nothing: STEP_WORD[1], little: STEP_WORD[2], some: STEP_WORD[3], good: STEP_WORD[4], fired: STEP_WORD[5] }
+ export const OUTCOME_OF_RATING: Record<SkyRating, FireOutcome> = { nothing: 'nothing', little: 'meh', some: 'meh', good: 'fired', fired: 'fired' }
+ 
+-/** The call a forecast's words made: "Color likely" Go, "Color possible" Maybe, "Color unlikely" Skip; null when it said none. */
+-export function forecastCall(forecast: string | null): 'Go' | 'Maybe' | 'Skip' | null {
+-  if (forecast === null) return null
+-  if (/unlikely/i.test(forecast)) return 'Skip'
+-  if (/likely/i.test(forecast)) return 'Go'
+-  if (/possible/i.test(forecast)) return 'Maybe'
+-  return null
+-}
++/** The steps a stored forecast named (src/core/skyStep.ts stepsOfWords: "Good · 4/5", or the old words, Unlikely 1-2). */
++export const forecastSteps = stepsOfWords
+ 
+-/** A hit: the rating sits on the call's step. Go: Likely or Fire. Maybe: Possible. Skip: Skip or Unlikely. */
+-export function ratingHit(rating: SkyRating, call: 'Go' | 'Maybe' | 'Skip'): boolean {
+-  const level = RATING_LEVEL[rating]
+-  if (call === 'Go') return level === 'Likely' || level === 'Fire'
+-  if (call === 'Maybe') return level === 'Possible'
+-  return level === 'Skip' || level === 'Unlikely'
++/** A hit: the rating's step inside the forecast's steps (an old "Color unlikely" is 1-2, so either is a hit). */
++export function ratingHit(rating: SkyRating, said: { lo: SkyStep; hi: SkyStep }): boolean {
++  return stepMiss(RATING_STEP[rating], said) === 0
+ }
+ 
+ /** When the photo was taken, ms: its own offset when the camera wrote one, else its wall clock read in the spot's zone; null when it did not say. */
+@@ -74,7 +74,7 @@ export interface FireEntry {
+   event: 'sunrise' | 'sunset'
+   place: string
+   outcome: FireOutcome
+-  /** What the forecast said beforehand, when it was shown: "Fire possible". */
++  /** What the forecast said beforehand, when it was shown: "Good · 4/5" since H12; older entries "Color possible", "Fire possible". */
+   forecast: string | null
+   /** A thumbnail as a data URL, made on the phone. */
+   photo: string | null
+@@ -144,15 +144,20 @@ export function writeFireLog(log: readonly FireEntry[], storage: Pick<Storage, '
+ }
+ 
+ /**
+- * How often it fired when the forecast said so: "fired 3 of 4 times it said
+- * likely or possible"; and, of the entries rated in five steps against a
+- * call, how many sat on the call's step (`rated`, `hits`).
++ * How often it fired when the forecast said colour (Some color or better,
++ * the old Possible and Likely): "fired 3 of 4 times"; and, of the entries
++ * rated in five steps against a call, how many sat on the call's step
++ * (`hits`) and how many within one step of it (`near`, hits included).
++ *
++ * Batch SIMPLE-6, H12: `said` used to test /likely|possible/, which
++ * "Color unlikely" matches, so every Skip counted as the forecast saying
++ * colour. Now it is the steps.
+  */
+-export function trackRecord(log: readonly FireEntry[]): { said: number; fired: number; rated: number; hits: number } {
+-  const said = log.filter((e) => e.forecast !== null && /likely|possible/.test(e.forecast))
+-  const rated = log.flatMap((e) => {
+-    const call = forecastCall(e.forecast)
+-    return e.rating == null || call === null ? [] : [ratingHit(e.rating, call)]
++export function trackRecord(log: readonly FireEntry[]): { said: number; fired: number; rated: number; hits: number; near: number } {
++  const said = log.filter((e) => (stepsOfWords(e.forecast)?.lo ?? 0) >= 3)
++  const misses = log.flatMap((e) => {
++    const steps = stepsOfWords(e.forecast)
++    return e.rating == null || steps === null ? [] : [stepMiss(RATING_STEP[e.rating], steps)]
+   })
+-  return { said: said.length, fired: said.filter((e) => e.outcome === 'fired').length, rated: rated.length, hits: rated.filter(Boolean).length }
++  return { said: said.length, fired: said.filter((e) => e.outcome === 'fired').length, rated: misses.length, hits: misses.filter((m) => m === 0).length, near: misses.filter((m) => m <= 1).length }
+ }
+diff --git a/src/lib/skyCallSteps.ts b/src/lib/skyCallSteps.ts
+new file mode 100644
+index 0000000..1fa23e9
+--- /dev/null
++++ b/src/lib/skyCallSteps.ts
+@@ -0,0 +1,74 @@
++import type { SkyStep, StepMark } from '../core/skyStep.ts'
++
++/*
++ * THE STEPS THIS PHONE SHOWED (Batch SIMPLE-6, H12). Sky › Sunset draws how
++ * the call moved over the afternoon ("3p ●●●○○ · 4p ●●●○○ · now ●●○○○")
++ * from these marks only: a step is kept when the app worked the call out
++ * and showed it (src/lib/useSkyCalls.ts, after the hold), never filled in
++ * for an hour the app was closed. localStorage on this phone only, per spot
++ * and event, dropped KEEP_MS after the event. Nothing is sent.
++ *
++ * A mark is added when the step changes, or MARK_EVERY_MS after the last
++ * one, so an hour the app was open has a mark of its own.
++ */
++export const SKY_STEPS_KEY = 'scoutngo.skySteps.v1'
++export const MARK_EVERY_MS = 15 * 60_000
++const KEEP_MS = 36 * 3_600_000
++const MAX_MARKS = 64
++
++type Book = Record<string, { event: number; marks: StepMark[] }>
++
++type Store = Pick<Storage, 'getItem' | 'setItem'>
++
++const defaultStore = (): Store | null => {
++  try {
++    return typeof localStorage === 'undefined' ? null : localStorage
++  } catch {
++    return null
++  }
++}
++
++const isStep = (n: unknown): n is SkyStep => n === 1 || n === 2 || n === 3 || n === 4 || n === 5
++
++function read(store: Store | null): Book {
++  if (store === null) return {}
++  try {
++    const raw = store.getItem(SKY_STEPS_KEY)
++    const b = raw === null ? {} : (JSON.parse(raw) as unknown)
++    if (typeof b !== 'object' || b === null) return {}
++    const out: Book = {}
++    for (const [k, v] of Object.entries(b as Record<string, { event?: unknown; marks?: unknown }>)) {
++      if (typeof v?.event !== 'number' || !Array.isArray(v.marks)) continue
++      out[k] = { event: v.event, marks: v.marks.filter((m): m is StepMark => typeof (m as StepMark)?.at === 'number' && isStep((m as StepMark)?.step)) }
++    }
++    return out
++  } catch {
++    return {}
++  }
++}
++
++/** The key one event's marks are kept under: the spot (as the held calls name it) and the event. */
++export const stepsKey = (place: string, kind: 'sunrise' | 'sunset', event: Date): string => `${place}|${kind}|${event.getTime()}`
++
++/** Keep the step shown now for an event. Returns the event's marks after. */
++export function markStep(key: string, event: Date, step: SkyStep, now: Date, store: Store | null = defaultStore()): StepMark[] {
++  const book = read(store)
++  const had = book[key]?.marks ?? []
++  const last = had[had.length - 1]
++  const marks = last !== undefined && last.step === step && now.getTime() - last.at < MARK_EVERY_MS ? had : [...had, { at: now.getTime(), step }].slice(-MAX_MARKS)
++  book[key] = { event: event.getTime(), marks }
++  for (const [k, v] of Object.entries(book)) if (now.getTime() - v.event > KEEP_MS) delete book[k]
++  if (marks !== had && store !== null) {
++    try {
++      store.setItem(SKY_STEPS_KEY, JSON.stringify(book))
++    } catch {
++      /* storage full or off: no strip, never an invented one */
++    }
++  }
++  return marks
++}
++
++/** The marks kept for an event; none when nothing was kept. */
++export function stepMarks(key: string, store: Store | null = defaultStore()): StepMark[] {
++  return read(store)[key]?.marks ?? []
++}
+diff --git a/src/lib/truthLog.ts b/src/lib/truthLog.ts
+index 53f2183..eda78f6 100644
+--- a/src/lib/truthLog.ts
++++ b/src/lib/truthLog.ts
+@@ -12,6 +12,7 @@
+  *
+  * Kept in localStorage, exportable as a file and deletable. Nothing else.
+  */
++import { stepsOfWords } from '../core/skyStep.ts'
+ import { getTimes } from 'suncalc'
+ import type { PhotoMeta } from './compare/photoMeta.ts'
+ import { photoInstant } from './compare/pose.ts'
+@@ -184,10 +185,10 @@ export function withEntries(log: readonly TruthEntry[], add: readonly TruthEntry
+ export interface HitRate {
+   /** Shoots (one per place, day and event) with an outcome. */
+   shoots: number
+-  /** Where Sky fire said possible or likely: how many, and how many fired. */
++  /** Where Sky fire said Some color or better (the old possible or likely): how many, and how many fired. */
+   firesaid: number
+   firedWhenSaid: number
+-  /** Where it said unlikely, how many fired anyway. */
++  /** Where it said Flat or A little (the old unlikely), how many fired anyway. */
+   unlikelySaid: number
+   firedWhenUnlikely: number
+   /** Photos in golden hour, of all logged. */
+@@ -204,8 +205,9 @@ export function hitRate(log: readonly TruthEntry[]): HitRate {
+     if (!shoots.has(key)) shoots.set(key, e)
+   }
+   const s = [...shoots.values()]
+-  const said = s.filter((e) => e.said.fire !== null && /likely|possible/.test(e.said.fire) && !/unlikely/.test(e.said.fire))
+-  const unlikely = s.filter((e) => e.said.fire !== null && /unlikely/.test(e.said.fire))
++  /* Batch SIMPLE-6, H12: by the steps the words name (src/core/skyStep.ts stepsOfWords), the new "Good · 4/5" and the old words alike. */
++  const said = s.filter((e) => (stepsOfWords(e.said.fire)?.lo ?? 0) >= 3)
++  const unlikely = s.filter((e) => (stepsOfWords(e.said.fire)?.hi ?? 3) <= 2)
+   return {
+     shoots: s.length,
+     firesaid: said.length,
+diff --git a/src/lib/useBriefing.ts b/src/lib/useBriefing.ts
+index 2b3d084..9406015 100644
+--- a/src/lib/useBriefing.ts
++++ b/src/lib/useBriefing.ts
+@@ -42,6 +42,7 @@ import { useTide } from './useTide.ts'
+ import { fetchNwsHourly } from './nwsHourly.ts'
+ import { fetchSatRead } from './goesNowcast.ts'
+ import { inNowcast, type SatRead } from '../core/goesNowcast.ts'
++import { gapClosing } from '../core/skyTrend.ts'
+ import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
+ import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
+ import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
+@@ -198,8 +199,15 @@ function loadSats(): void {
+     /* Nothing kept, or no storage: asked again in its window. */
+   }
+ }
++/*
++ * Batch SIMPLE-6, H10: the frame before the newest, per spot and event, this session only, so the deck closing the
++ * gap toward the sun is said from two frames the app really read (src/core/skyTrend.ts gapClosing), never from one.
++ */
++const prevSats = new Map<string, SatRead>()
+ export function putSatRead(lat: number, lon: number, event: number, read: SatRead | null): void {
+   loadSats()
++  const had = sats.get(satKey(lat, lon, event))?.read ?? null
++  if (had !== null && read !== null && read.at.getTime() > had.at.getTime()) prevSats.set(satKey(lat, lon, event), had)
+   sats.set(satKey(lat, lon, event), { event, read })
+   try {
+     const keep: Record<string, unknown> = {}
+@@ -216,6 +224,14 @@ export function satFor(lat: number, lon: number, event: number): { read: SatRead
+   loadSats()
+   return sats.get(satKey(lat, lon, event)) ?? null
+ }
++/** H10: the frame read before satFor's, this session; null with only one. */
++export function satBeforeFor(lat: number, lon: number, event: number): SatRead | null {
++  return prevSats.get(satKey(lat, lon, event)) ?? null
++}
++/** H10: the two latest frames toward the sun at an event show the deck closing the gap (src/core/skyTrend.ts gapClosing). */
++export function gapClosingAt(lat: number, lon: number, event: number): boolean {
++  return gapClosing(satBeforeFor(lat, lon, event), satFor(lat, lon, event)?.read ?? null)
++}
+ 
+ /*
+  * THE BRIEFING'S STORES, KEPT FRESH (Batch SIMPLE-4, Section 1.1). Each is
+diff --git a/src/lib/useSkyCalls.ts b/src/lib/useSkyCalls.ts
+index 880f4d3..fe5fae6 100644
+--- a/src/lib/useSkyCalls.ts
++++ b/src/lib/useSkyCalls.ts
+@@ -1,7 +1,9 @@
+-import { useMemo } from 'react'
++import { useEffect, useMemo } from 'react'
+ import type { LatLon } from '../core/geo.ts'
+ import { skyCalls, type SkyCalls } from '../core/skyCall.ts'
+ import { holdSkyCalls, type HeldCall } from '../core/skyCallHold.ts'
++import { skyStep } from '../core/skyStep.ts'
++import { markStep, stepsKey } from './skyCallSteps.ts'
+ import { formatClock } from '../core/timezone.ts'
+ import { hourlyAt } from './tideSheetData.ts'
+ import type { Briefing } from './useBriefing.ts'
+@@ -25,13 +27,16 @@ import { useFogRain } from './useFogRain.ts'
+ /** Every screen's held words, per spot and event (src/core/skyCallHold.ts). */
+ const HELD = new Map<string, HeldCall>()
+ 
++/** The spot's name in the held calls and the kept steps: "36.851,-75.980". */
++export const skyPlace = (venue: LatLon): string => `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`
++
+ export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, timeZone: string): SkyCalls {
+   const minute = Math.floor(now.getTime() / 60_000)
+   const online = useOnline()
+   const station = useStationNow(venue, now, online)
+   const stationAt = station === null || station.at === '' ? null : new Date(station.at).getTime()
+   const fogAt = useFogRain(venue, now, timeZone, { facing: brief.facing }).fogAt
+-  return useMemo(() => {
++  const held = useMemo((): SkyCalls => {
+     if (venue === null) return { now: null, sunrise: null, sunset: null }
+     const at = new Date(minute * 60_000)
+     const wx = brief.wx
+@@ -41,7 +46,18 @@ export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, ti
+     const motion = aloft === null || aloftFrom === null ? null : { fromDeg: aloftFrom, mps: aloft }
+     const calls = skyCalls(brief.days, at, venue, station === null || stationAt === null ? null : { sky: station.sky, at: new Date(stationAt) }, cover, motion, (d) => formatClock(d, timeZone), fogAt)
+     /* Batch SIMPLE-4, 3.2: the word holds until a new one has stood SKY_CALL_HOLD_MS (src/core/skyCallHold.ts); one store, so every screen holds the same word. */
+-    return holdSkyCalls(calls, HELD, `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`, at.getTime())
++    return holdSkyCalls(calls, HELD, skyPlace(venue), at.getTime())
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [brief, venue?.lat, venue?.lon, minute, station, stationAt, timeZone, fogAt])
++  /* Batch SIMPLE-6, H12: the step shown, kept on this phone for Sky › Sunset's strip (src/lib/skyCallSteps.ts); only what was shown. */
++  const calls = held
++  useEffect(() => {
++    if (venue === null) return
++    const at = new Date(minute * 60_000)
++    for (const c of [calls.sunrise, calls.sunset]) {
++      const step = c === null ? null : skyStep(c.read)
++      if (c !== null && step !== null) markStep(stepsKey(skyPlace(venue), c.kind, c.event), c.event, step, at)
++    }
++  }, [calls, venue, minute])
++  return calls
+ }
+diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+index 48bf912..da34fc7 100644
+--- a/src/styles/home-tiles.css
++++ b/src/styles/home-tiles.css
+@@ -622,6 +622,14 @@
+   font-weight: 800;
+   white-space: nowrap;
+ }
++/* Batch SIMPLE-6, H12: the Sky tile's tag is the call's five dots, not a coloured badge. */
++.htile--sky .htile__tag {
++  padding: 0;
++  background: none;
++  color: inherit;
++  font-weight: 400;
++  letter-spacing: 1px;
++}
+ .htile__chev {
+   margin-left: auto;
+   font-size: var(--text-xl);
+diff --git a/src/styles/sky.css b/src/styles/sky.css
+index dbc4ce9..b89ab48 100644
+--- a/src/styles/sky.css
++++ b/src/styles/sky.css
+@@ -752,3 +752,40 @@
+   font-size: var(--text-sm);
+   color: var(--glass-ink-2);
+ }
++
++/* Batch SIMPLE-6, H12: the call's step, five dots under the word; "could go 2–4" beside them; the afternoon's kept steps on Sunset. */
++.skystep {
++  margin: 2px 0 0;
++  display: flex;
++  flex-wrap: wrap;
++  align-items: baseline;
++  justify-content: center;
++  gap: 4px 10px;
++}
++.skystep__dots {
++  font-size: var(--text-md);
++  letter-spacing: 2px;
++  white-space: nowrap;
++}
++.skystep__could {
++  font-size: var(--text-sm);
++  color: var(--glass-ink-2);
++}
++.skystep__strip {
++  list-style: none;
++  margin: 6px 0 0;
++  padding: 0;
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: center;
++  gap: 2px 12px;
++  font-size: var(--text-sm);
++  color: var(--glass-ink-2);
++}
++.skystep__cell {
++  white-space: nowrap;
++}
++.skystep__strip .skystep__dots {
++  font-size: var(--text-sm);
++  letter-spacing: 1px;
++}
+diff --git a/tests/afterglow.test.ts b/tests/afterglow.test.ts
+index 1c55ce8..5c396d2 100644
+--- a/tests/afterglow.test.ts
++++ b/tests/afterglow.test.ts
+@@ -93,7 +93,7 @@ describe('the home says where to look', () => {
+     const { colorNowLine } = await import('../src/core/colorNow.ts')
+     const event = new Date('2026-11-12T21:56:37Z')
+     const read = { kind: 'sunset' as const, event, call: 'Maybe' as const, why: '', confirmed: false, colorFrom: event, colorTo: event, setUp: null, agree: 2, of: 5 }
+-    expect(colorNowLine([read], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toBe('Sunset window now · color unlikely · look WSW')
++    expect(colorNowLine([read], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toBe('Sunset window now · no gap seen toward the sun · look WSW')
+     const seen = { ...read, call: 'Go' as const, gapAt: new Date(event.getTime() - 5 * 60_000) }
+     expect(colorNowLine([seen], new Date(event.getTime() + 5 * 60_000), PIER, 'America/New_York')).toBe('Color now · sunset 4:56 PM · look WSW')
+   })
+diff --git a/tests/bearings.test.ts b/tests/bearings.test.ts
+index a4d5296..391bc7b 100644
+--- a/tests/bearings.test.ts
++++ b/tests/bearings.test.ts
+@@ -47,10 +47,10 @@ describe('sky: the look is the sun at the event (fixture: Norfolk, 4 Dec sunset,
+   const sunset = getTimes(new Date('2026-12-04T17:00:00Z'), venue.lat, venue.lon).sunset as Date
+   const sunDeg = getPosition(sunset, venue.lat, venue.lon).azimuth
+   const read = { kind: 'sunset' as const, event: sunset, call: 'Go' as const, why: '', confirmed: true, colorFrom: new Date(sunset.getTime() - 5 * 60_000), colorTo: new Date(sunset.getTime() + 15 * 60_000), setUp: null, agree: 3, of: 5, gapAt: new Date(sunset.getTime() - 10 * 60_000) }
+-  const c = { kind: 'sunset', event: sunset, read, call: 'Go', word: 'color likely', from: read.colorFrom, to: read.colorTo, sunDeg, dayIndex: 0, verdict: null, doubt: null, clearsAt: null, fog: null } as SkyCallFull
++  const c = { kind: 'sunset', event: sunset, read, call: 'Go', word: 'Good', from: read.colorFrom, to: read.colorTo, sunDeg, dayIndex: 0, verdict: null, doubt: null, clearsAt: null, fog: null } as SkyCallFull
+   it('the moment card, the Go alert, the Now headline', () => {
+     expect(sunDeg).toBeCloseTo(242.4, 1)
+-    expect(skyMoment(c, new Date(sunset.getTime() - 30 * 60_000), TZ)?.line).toBe('Sunset color likely 4:48 PM · look WSW')
++    expect(skyMoment(c, new Date(sunset.getTime() - 30 * 60_000), TZ)?.line).toBe('Sunset 4:48 PM · Good · look WSW')
+     expect(goAlertDue(c, new Date(sunset.getTime() - 30 * 60_000), [], TZ)).toMatch(/look WSW$/)
+     expect(colourNowWords(c, sunset, false)).toBe('look WSW')
+   })
+diff --git a/tests/colorNow.test.ts b/tests/colorNow.test.ts
+index fe8af95..1ea258e 100644
+--- a/tests/colorNow.test.ts
++++ b/tests/colorNow.test.ts
+@@ -11,9 +11,9 @@ const at = (min: number) => new Date(event.getTime() + min * 60_000)
+ describe('"Color now" on the home', () => {
+   it('a Maybe or a Go inside T-30 min to T+20 min; "Color now" only for a Go with the gap toward the sun seen in the last 30 min (Batch SIMPLE-5, A1.3)', () => {
+     expect(colorNowLine([{ ...read('Go'), gapAt: at(-20) }, null], at(-10), PIER, 'America/New_York')).toBe('Color now · sunrise 6:39 AM · look ESE')
+-    expect(colorNowLine([{ ...read('Maybe'), gapAt: at(-20) }, null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color possible · look ESE')
+-    expect(colorNowLine([read('Maybe'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color unlikely · look ESE')
+-    expect(colorNowLine([read('Go'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color unlikely · look ESE')
++    expect(colorNowLine([{ ...read('Maybe'), gapAt: at(-20) }, null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · Some color · look ESE')
++    expect(colorNowLine([read('Maybe'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · no gap seen toward the sun · look ESE')
++    expect(colorNowLine([read('Go'), null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · no gap seen toward the sun · look ESE')
+     expect(colorNowLine([{ ...read('Go'), gapAt: at(-45) }, null], at(-10), PIER, 'America/New_York')).toBe('Sunrise window now · color not confirmed · look ESE')
+     expect(colorNowLine([read('Go')], at(-30), PIER, 'America/New_York')).not.toBeNull()
+     expect(colorNowLine([read('Go')], at(20), PIER, 'America/New_York')).not.toBeNull()
+diff --git a/tests/fogRisk.test.ts b/tests/fogRisk.test.ts
+index d55f62c..4339036 100644
+--- a/tests/fogRisk.test.ts
++++ b/tests/fogRisk.test.ts
+@@ -158,7 +158,7 @@ describe('23 Nov, 4:20-4:55 PM: sea fog on the beach, colour inland', () => {
+     const beach = fogSkyCall(callAt('sunset', sunset, 'Go'), fogSpot(BEACH, sunset))
+     expect(beach.dropped).toBe(true)
+     expect(beach.call.call).toBe('Maybe')
+-    expect(beach.call.word).toBe('color possible')
++    expect(beach.call.word).toBe('Some color')
+     /* The call and its read say the same thing (docs/failure-modes.md, A). */
+     expect(beach.call.read?.call).toBe('Maybe')
+     expect(beach.call.read?.why).toMatch(/^Fog possible on the beach at the sunset/)
+diff --git a/tests/goAlertLead.test.ts b/tests/goAlertLead.test.ts
+index 9c2a136..90537ec 100644
+--- a/tests/goAlertLead.test.ts
++++ b/tests/goAlertLead.test.ts
+@@ -14,10 +14,10 @@ const at = (iso: string) => new Date(`${iso}-05:00`)
+  */
+ describe('21 Nov sunrise: the window 6:20-6:30 AM', () => {
+   const event = at('2026-11-21T06:48:00')
+-  const c = { kind: 'sunrise', event, read: null, call: 'Go', word: 'color likely', from: at('2026-11-21T06:20:00'), to: at('2026-11-21T06:30:00'), sunDeg: 115, lookDeg: 112, dayIndex: 0 } as SkyCall
++  const c = { kind: 'sunrise', event, read: null, call: 'Go', word: 'Good', from: at('2026-11-21T06:20:00'), to: at('2026-11-21T06:30:00'), sunDeg: 115, lookDeg: 112, dayIndex: 0 } as SkyCall
+   it('says it from 45 minutes before the window starts, with 15 or more to spare', () => {
+     expect(goAlertDue(c, at('2026-11-21T05:30:00'), [], TZ)).toBeNull()
+-    expect(goAlertDue(c, at('2026-11-21T05:36:00'), [], TZ)).toBe('Go now · color likely · 6:20 AM–6:30 AM · look ESE')
++    expect(goAlertDue(c, at('2026-11-21T05:36:00'), [], TZ)).toBe('Go now · Good · 6:20 AM–6:30 AM · look ESE')
+     expect(goAlertDue(c, at('2026-11-21T06:05:00'), [], TZ)).not.toBeNull()
+   })
+   it('never after the window has ended: 6:52 AM says nothing', () => {
+diff --git a/tests/homeDay.test.ts b/tests/homeDay.test.ts
+index 250fac4..62d17b4 100644
+--- a/tests/homeDay.test.ts
++++ b/tests/homeDay.test.ts
+@@ -109,9 +109,12 @@ describe('what you do orders the home, and hides only tools', () => {
+     expect(cardList(['fish'], false)).toEqual(['wind', 'tide', 'surf', 'sky', 'moon'])
+   })
+   it('the colour call and the wind to the beach in words', () => {
+-    expect(colorWords('Go')).toBe('color likely')
+-    expect(colorWords('Maybe')).toBe('color possible')
+-    expect(colorWords('Skip')).toBe('color unlikely')
++    /* Batch SIMPLE-6, H12: the call's step on the 5-step scale (src/core/skyStep.ts). */
++    expect(colorWords({ call: 'Go', agree: 3, of: 5 })).toBe('Good')
++    expect(colorWords({ call: 'Go', agree: 5, of: 5, gapAt: new Date() })).toBe('Fire')
++    expect(colorWords({ call: 'Maybe', agree: 2, of: 5 })).toBe('Some color')
++    expect(colorWords({ call: 'Skip', agree: 1, of: 5 })).toBe('A little')
++    expect(colorWords({ call: 'Skip', agree: 0, of: 5 })).toBe('Flat')
+     expect(colorWords(null)).toBeNull()
+     expect(sideWords('Cross')).toBe('cross-shore')
+     expect(sideWords('Offshore')).toBe('offshore')
+diff --git a/tests/homeSnapshot.test.ts b/tests/homeSnapshot.test.ts
+index 3a0a5ab..1eb053f 100644
+--- a/tests/homeSnapshot.test.ts
++++ b/tests/homeSnapshot.test.ts
+@@ -27,7 +27,11 @@ function drawn(shown: Record<HomePart, Shown<unknown> | null>) {
+     const p = shown[k]
+     if (p === null) return 'skeleton'
+     const d = p.data as { value?: { text: string } | null; turns?: { at: number; kind: string }[]; call?: string; tempC?: number } | null
+-    if (k === 'sky') return colorWords((d as { call: 'Go' | 'Maybe' | 'Skip' | null } | null)?.call ?? null) ?? '—'
++    /* Batch SIMPLE-6, H12: the recorded states carry the call and no step (they predate it); Go and Maybe are steps 4 and 3 whatever the models' count. */
++    if (k === 'sky') {
++      const call = (d as { call: 'Go' | 'Maybe' | 'Skip' | null } | null)?.call ?? null
++      return colorWords(call === null ? null : { call, agree: 0, of: 0 }) ?? '—'
++    }
+     if (k === 'tide') {
+       const next = d?.turns?.find((x) => x.at > now.getTime())
+       return next === undefined ? '—' : `${next.kind} ${new Date(next.at).toISOString()}`
+@@ -86,9 +90,9 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two
+   it('the fixture is the report: A and B differ where the field saw them differ', () => {
+     const a = drawn(Object.fromEntries(HOME_PARTS.map((k) => [k, { data: F.A[k], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>)
+     const b = drawn(Object.fromEntries(HOME_PARTS.map((k) => [k, { data: F.B[k], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>)
+-    expect([a.tiles.sky, a.tiles.surf, a.tiles.tide, a.card]).toEqual(['color possible', '1–2 ft', '—', null])
++    expect([a.tiles.sky, a.tiles.surf, a.tiles.tide, a.card]).toEqual(['Some color', '1–2 ft', '—', null])
+     /* Batch SIMPLE-5, A1.3: the recorded state B carries no gap toward the sun seen (it predates the rule), so the card says the window, not "Color on now". */
+-    expect([b.tiles.sky, b.tiles.surf, b.tiles.tide, b.card]).toEqual(['color likely', '2–3 ft', 'high 2026-11-24T01:58:00.000Z', 'Sunset window now'])
++    expect([b.tiles.sky, b.tiles.surf, b.tiles.tide, b.card]).toEqual(['Good', '2–3 ft', 'high 2026-11-24T01:58:00.000Z', 'Sunset window now'])
+   })
+ 
+   it('the first open on a phone with nothing kept: each part is a skeleton until its inputs are in, then B; never A, never a dash on the way', () => {
+@@ -96,7 +100,7 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two
+     expect(frames.length).toBe(HOME_PARTS.length + 1)
+     for (const f of frames) {
+       for (const k of HOME_PARTS) expect(['skeleton', drawn(Object.fromEntries(HOME_PARTS.map((x) => [x, { data: F.B[x], at: 0, aged: false }])) as Record<HomePart, Shown<unknown>>).tiles[k]], `${k}`).toContain(f.tiles[k])
+-      expect(f.tiles.sky).not.toBe('color possible')
++      expect(f.tiles.sky).not.toBe('Some color')
+       expect(f.tiles.surf).not.toBe('1–2 ft')
+       expect(f.tiles.tide).not.toBe('—')
+     }
+@@ -111,7 +115,7 @@ describe('the home from one resolved snapshot per spot (23 Nov 5:10 PM, the two
+     }
+     expect(seen.size).toBe(1)
+     const [only] = [...seen].map((s) => JSON.parse(s))
+-    expect(only.tiles.sky).toBe('color likely')
++    expect(only.tiles.sky).toBe('Good')
+     expect(only.tiles.surf).toBe('2–3 ft')
+     expect(only.card).toBe('Sunset window now')
+   })
+diff --git a/tests/homeTiles.test.ts b/tests/homeTiles.test.ts
+index f5aad01..ae5e8d4 100644
+--- a/tests/homeTiles.test.ts
++++ b/tests/homeTiles.test.ts
+@@ -35,7 +35,7 @@ describe('the moment', () => {
+   const surf: Moment = { kind: 'glassy', at: at('2026-11-20T11:00:00Z'), eyebrow: 'Glassy', line: '1–2 ft', target: 'surf' }
+ 
+   it('Sky only for a Likely call (Go) within 3 h', () => {
+-    expect(sky?.line).toBe('Sunset color likely 4:52 PM · look WSW')
++    expect(sky?.line).toBe('Sunset 4:52 PM · Good · look WSW')
+     expect(sky?.eyebrow).toBe('Coming up · 2 h 22 m')
+     expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, sunDeg: 245 }, now, TZ)).toBeNull()
+     expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: null, sunDeg: 245 }, at('2026-11-19T18:00:00Z'), TZ)).toBeNull()
+diff --git a/tests/oneSkyCall.test.ts b/tests/oneSkyCall.test.ts
+index 2f813c9..d048fb1 100644
+--- a/tests/oneSkyCall.test.ts
++++ b/tests/oneSkyCall.test.ts
+@@ -59,16 +59,16 @@ const callsAt = (now: Date): SkyCalls => skyCalls(dayAt(now), now, venue, statio
+  * call is not a Go, or missing while it is (and due), is a disagreement.
+  */
+ function readers(c: SkyCalls, now: Date) {
+-  const word = colorWords(c.now?.call ?? null)
++  const word = colorWords(c.now?.read)
+   const card = skyMoment(c.now, now, TZ)
+   const alert = goAlertDue(c.now, now, [], TZ)
+   const alertDue = c.now !== null && c.now.call === 'Go' && c.now.event.getTime() - now.getTime() <= 45 * 60_000
+   return {
+     homeTile: word,
+-    momentCard: card !== null ? (card.line.includes('color likely') ? 'color likely' : 'WRONG CARD') : c.now?.call === 'Go' ? 'CARD MISSING' : word,
+-    skyTonight: colorWords(c.sunset?.read?.call ?? null),
+-    skyColorPage: colorWords(c.sunset !== null && c.sunset.event.getTime() === event.getTime() ? c.sunset.call : null),
+-    goAlert: alert !== null ? (alert.includes('color likely') ? 'color likely' : 'WRONG ALERT') : alertDue ? 'ALERT MISSING' : word,
++    momentCard: card !== null ? (word !== null && card.line.includes(` · ${word} · `) ? word : 'WRONG CARD') : c.now?.call === 'Go' ? 'CARD MISSING' : word,
++    skyTonight: colorWords(c.sunset?.read),
++    skyColorPage: colorWords(c.sunset !== null && c.sunset.event.getTime() === event.getTime() ? c.sunset.read : null),
++    goAlert: alert !== null ? (word !== null && alert.includes(` · ${word} · `) ? word : 'WRONG ALERT') : alertDue ? 'ALERT MISSING' : word,
+   }
+ }
+ 
+@@ -95,14 +95,14 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
+     expect(eventCall(v, 'sunset', event, at510, null, { venue, truth: null, gap: null, sky: station }).call).toBe('Maybe')
+   })
+ 
+-  it('a mount at 4:20 PM keeps the read for the spot; a mount at 5:10 PM reads the same one: all five say "color likely", and the card says it is on now', () => {
++  it('a mount at 4:20 PM keeps the read for the spot; a mount at 5:10 PM reads the same one: all five say "Good" (the step of the Go, Batch SIMPLE-6 H12), and the card says it is on now', () => {
+     /* 4:20 PM: in the window, one screen asks and puts it for every screen. */
+     putSatRead(venue.lat, venue.lon, event.getTime(), sat)
+     /* Batch SIMPLE-5, A1: a Likely needs the gap toward the sun seen within 30 min (of the sunset, once past); the T-30 frame is 35 min before it, so the mount is at T-8, past the satellite's window. */
+     const at510 = new Date(event.getTime() - 8 * 60_000)
+     const c = callsAt(at510)
+     const r = readers(c, at510)
+-    expect(new Set(Object.values(r))).toEqual(new Set(['color likely']))
++    expect(new Set(Object.values(r))).toEqual(new Set(['Good']))
+     expect(skyMoment(c.now, at510, TZ)?.eyebrow).toBe('Color on now')
+   })
+ 
+@@ -146,7 +146,7 @@ describe('one sky call object, read by the home tile, the moment card, Sky Tonig
+     expect(src('src/components/TileHome.tsx')).not.toMatch(/skyCallNow\(/)
+     expect(src('src/components/SkyPage.tsx')).toMatch(/useSkyCalls\(brief, venue, realNow, timeZone\)/)
+     expect(src('src/components/SkyPage.tsx')).not.toMatch(/withDoubt\(|stationDoubt\(/)
+-    expect(src('src/components/SkyFire.tsx')).toMatch(/const call = same && one\.call !== null \? one\.call/)
++    expect(src('src/components/SkyFire.tsx')).toMatch(/const callRead = same && one\.call !== null \? \(one\.read/)
+     expect(src('src/lib/useSkyCalls.ts')).toMatch(/skyCalls\(brief\.days/)
+   })
+ })
+diff --git a/tests/skyCall.test.ts b/tests/skyCall.test.ts
+index f1c8a2b..f7c6b4a 100644
+--- a/tests/skyCall.test.ts
++++ b/tests/skyCall.test.ts
+@@ -70,7 +70,7 @@ describe('1.1 and 1.3 one sky call, held until the colour is over', () => {
+   it('at 4:59 PM, four minutes after the sunset, the call is still tonight\'s sunset; tomorrow\'s sunrise only once the colour is over', () => {
+     const at459 = new Date('2026-11-15T21:59:00Z')
+     expect(skyCallNow(days, at459, venue)?.kind).toBe('sunset')
+-    expect(skyCallNow(days, at459, venue)?.word).toBe('color likely')
++    expect(skyCallNow(days, at459, venue)?.word).toBe('Good')
+     expect(skyCallNow(days, new Date(event.getTime() + 21 * 60_000), venue)?.kind).toBe('sunrise')
+   })
+   it('every surface reads it: the home card, the Sky page\'s tabs and Next, the Go alert', () => {
+@@ -106,9 +106,9 @@ describe('1.1 and 1.3 one sky call, held until the colour is over', () => {
+ describe('1.4 the Go alert', () => {
+   const { event, venue, read } = replay('2026-11-15', 30)
+   const days: SkyDayIn[] = [{ events: { sunrise: null, sunset: event }, reads: { sunrise: null, sunset: { ...read, colorFrom: new Date('2026-11-15T21:44:00Z'), colorTo: new Date('2026-11-15T22:10:00Z') } } }]
+-  it('"Go now · color likely · 4:44 PM–5:10 PM · look WSW", once, inside T-45', () => {
++  it('"Go now · Good · 4:44 PM–5:10 PM · look WSW", once, inside T-45', () => {
+     const c = skyCallNow(days, new Date('2026-11-15T21:25:00Z'), venue)!
+-    expect(goAlertDue(c, new Date('2026-11-15T21:25:00Z'), [], TZ)).toBe('Go now · color likely · 4:44 PM–5:10 PM · look WSW')
++    expect(goAlertDue(c, new Date('2026-11-15T21:25:00Z'), [], TZ)).toBe('Go now · Good · 4:44 PM–5:10 PM · look WSW')
+     expect(goAlertDue(c, new Date('2026-11-15T21:25:00Z'), [`sunset-${event.getTime()}`], TZ)).toBeNull()
+     expect(goAlertDue(c, new Date('2026-11-15T20:55:00Z'), [], TZ)).toBeNull()
+   })
+diff --git a/tests/skyCallHold.test.ts b/tests/skyCallHold.test.ts
+index 4a5b880..40f9113 100644
+--- a/tests/skyCallHold.test.ts
++++ b/tests/skyCallHold.test.ts
+@@ -18,7 +18,7 @@ const full = (call: CallRead['call'], why = call ?? 'none'): SkyCallFull => ({
+   event: EVENT,
+   read: read(call, why),
+   call,
+-  word: call === 'Go' ? 'color likely' : call === 'Maybe' ? 'color possible' : call === 'Skip' ? 'color unlikely' : null,
++  word: call === 'Go' ? 'Good' : call === 'Maybe' ? 'Some color' : call === 'Skip' ? 'Flat' : null,
+   from: null,
+   to: null,
+   sunDeg: 245,
+@@ -45,7 +45,7 @@ describe('one event’s word', () => {
+     const store = new Map<string, HeldCall>()
+     const calls = (c: CallRead['call']): SkyCalls => ({ now: full(c), sunrise: null, sunset: full(c) })
+     expect(holdSkyCalls(calls(null), store, '36.851,-75.980', t0).now?.call).toBeNull()
+-    expect(holdSkyCalls(calls('Maybe'), store, '36.851,-75.980', t0).now?.word).toBe('color possible')
++    expect(holdSkyCalls(calls('Maybe'), store, '36.851,-75.980', t0).now?.word).toBe('Some color')
+   })
+ 
+   it('a word going to "no word" holds the word (a read lost mid-way does not blank the screen at once)', () => {
+@@ -103,7 +103,7 @@ describe('every screen reads the same held word', () => {
+     const skyPage = holdSkyCalls(calls('Maybe'), store, '36.851,-75.980', t0 + MIN)
+     expect(home.now?.call).toBe('Go')
+     expect(home.sunset?.call).toBe('Go')
+-    expect(skyPage.now?.word).toBe('color likely')
++    expect(skyPage.now?.word).toBe('Good')
+     /* Another spot has its own word. */
+     expect(holdSkyCalls(calls('Maybe'), store, '36.900,-76.000', t0 + MIN).now?.call).toBe('Maybe')
+   })
+diff --git a/tests/skyFogCall.test.ts b/tests/skyFogCall.test.ts
+index 6592a7d..267d5e4 100644
+--- a/tests/skyFogCall.test.ts
++++ b/tests/skyFogCall.test.ts
+@@ -31,7 +31,7 @@ describe('the fog is inside the one sky call', () => {
+     const c = callsWith(() => hour({}))
+     expect(c.sunset?.call).toBe('Maybe')
+     expect(c.sunset?.read?.call).toBe('Maybe')
+-    expect(c.sunset?.word).toBe(colorWords('Maybe'))
++    expect(c.sunset?.word).toBe('Some color')
+     expect(c.sunset?.fog?.dropped).toBe(true)
+     expect(c.sunset?.fog?.line).toBe(ABOVE_FOG_LINE)
+     /* The event the sky is about now is the same object: the home tile and the Sky page read `now` and `sunset`. */
+@@ -48,7 +48,7 @@ describe('the fog is inside the one sky call', () => {
+   it('the five readers agree, fog or no fog', () => {
+     for (const fogAt of [null, () => hour({}), () => hour({ coastal: false })]) {
+       const c = callsWith(fogAt)
+-      const words = [c.now?.word, c.sunset?.word, colorWords(c.now?.read?.call ?? null), colorWords(c.sunset?.read?.call ?? null), colorWords(c.sunset?.call ?? null)]
++      const words = [c.now?.word, c.sunset?.word, colorWords(c.now?.read), colorWords(c.sunset?.read), colorWords(c.sunset?.read ?? null)]
+       expect(new Set(words).size, JSON.stringify(words)).toBe(1)
+     }
+   })
+diff --git a/tests/skyMiss1204.test.ts b/tests/skyMiss1204.test.ts
+index 49cec6e..ba1a12f 100644
+--- a/tests/skyMiss1204.test.ts
++++ b/tests/skyMiss1204.test.ts
+@@ -185,11 +185,11 @@ describe('A1.2: no late upgrades', () => {
+ 
+ describe('A1.3 and A1.4: the banner at 5:01 PM', () => {
+   const c = (gapAt: Date | null) => ({ ...full({ ...callAt(at('16:35'), true), call: 'Go', gapAt }), call: 'Go' as const })
+-  it('as it was: a Likely with no gap toward the sun seen says "Sunset window now · color unlikely", never "Color on now"', () => {
++  it('as it was: a Likely with no gap toward the sun seen says "Sunset window now · no gap seen toward the sun" (H12: it said "color unlikely"), never "Color on now"', () => {
+     const m = skyMoment(c(null), at('17:01'), TZ)
+     expect(m?.eyebrow).toBe('Sunset window now')
+-    expect(m?.line).toBe('color unlikely · look WSW')
+-    expect(colorNowLine([c(null).read], at('17:01'), venue, TZ)).toBe('Sunset window now · color unlikely · look WSW')
++    expect(m?.line).toBe('no gap seen toward the sun · look WSW')
++    expect(colorNowLine([c(null).read], at('17:01'), venue, TZ)).toBe('Sunset window now · no gap seen toward the sun · look WSW')
+     expect(colourNowWords(c(null), at('17:01'), true)).toBeNull()
+   })
+   it('"Color on now" only with the gap toward the sun seen within the last 30 min of the sunset', () => {
+@@ -197,11 +197,11 @@ describe('A1.3 and A1.4: the banner at 5:01 PM', () => {
+     expect(m?.eyebrow).toBe('Color on now')
+     expect(colorNowLine([c(at('16:40')).read], at('17:01'), venue, TZ)).toMatch(/^Color now · sunset 4:48 PM · look WSW$/)
+   })
+-  it('a time that has passed is never said as coming: "Sunset was 4:48 PM", not "color likely 4:48 PM"', () => {
++  it('a time that has passed is never said as coming: "Sunset was 4:48 PM", not "Sunset 4:48 PM · Good"', () => {
+     const m = skyMoment(c(at('16:40')), at('17:01'), TZ)
+     expect(m?.line).toBe('Sunset was 4:48 PM · look WSW')
+     expect(m?.line).not.toMatch(/likely/)
+     const before = skyMoment(c(at('16:40')), at('16:41'), TZ)
+-    expect(before?.line).toBe('Sunset color likely 4:48 PM · look WSW')
++    expect(before?.line).toBe('Sunset 4:48 PM · Good · look WSW')
+   })
+ })
+diff --git a/tests/skyPage.test.ts b/tests/skyPage.test.ts
+index b3296c8..578fd45 100644
+--- a/tests/skyPage.test.ts
++++ b/tests/skyPage.test.ts
+@@ -30,9 +30,9 @@ describe('the three checks, said plainly', () => {
+ 
+ describe('the headline and its reason', () => {
+   it('the call in words, and the read\'s own first sentence', () => {
+-    expect(colorHeadline('Go')).toBe('Color likely')
+-    expect(colorHeadline('Maybe')).toBe('Color possible')
+-    expect(colorHeadline('Skip')).toBe('Color unlikely')
++    expect(colorHeadline({ call: 'Go', agree: 4, of: 5 })).toBe('Good')
++    expect(colorHeadline({ call: 'Maybe', agree: 2, of: 5 })).toBe('Some color')
++    expect(colorHeadline({ call: 'Skip', agree: 0, of: 5 })).toBe('Flat')
+     expect(colorHeadline(null)).toBe('No call yet')
+     expect(plainReason('Likely: 5 of 5 models see lit low deck. Final call 4:00 PM.')).toBe('5 of 5 models see lit low deck.')
+     expect(plainReason('Unlikely: no clouds to catch the light')).toBe('No clouds to catch the light.')
+diff --git a/tests/skyPage1206.test.ts b/tests/skyPage1206.test.ts
+index 8c9c364..f3aa7c9 100644
+--- a/tests/skyPage1206.test.ts
++++ b/tests/skyPage1206.test.ts
+@@ -86,7 +86,8 @@ describe('H13.1: the headline and the why are one state', () => {
+   const read = eventCall(possible, 'sunset', sunset, at('16:57:00'), sat())
+   it('the evening: the satellite made the call Skip at 4:57 under a mean sky the models light', () => {
+     expect(read.call).toBe('Skip')
+-    expect(colorHeadline(read.call)).toBe('Color unlikely')
++    /* Batch SIMPLE-6, H12: 2 of 5 models light it, so the Skip is step 2, "A little" (src/core/skyStep.ts); Jwilly graded the evening about 2 of 5. */
++    expect(colorHeadline(read)).toBe('A little')
+     expect(possible.sky.layers.filter((l) => l.fires).map((l) => l.layer)).toEqual(['high', 'mid'])
+   })
+   it('the picture under a Skip never lights a layer and never says lit (it said "The mid deck and the high cloud are lit from under through a gap toward the sun.")', () => {
+diff --git a/tests/skyRating.test.ts b/tests/skyRating.test.ts
+index d6e1ee3..0063e2e 100644
+--- a/tests/skyRating.test.ts
++++ b/tests/skyRating.test.ts
+@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
+ import { describe, expect, it } from 'vitest'
+ import { readPhotoFacts } from '../src/core/exif.ts'
+ import { formatClock } from '../src/core/timezone.ts'
+-import { forecastCall, OUTCOME_OF_RATING, parseFireLog, photoTakenAt, RATING_LABEL, RATING_LEVEL, RATINGS, ratingHit, trackRecord, withEntry, type FireEntry } from '../src/lib/fireLog.ts'
++import { forecastSteps, OUTCOME_OF_RATING, parseFireLog, photoTakenAt, RATING_LABEL, RATING_STEP, RATINGS, ratingHit, trackRecord, withEntry, type FireEntry } from '../src/lib/fireLog.ts'
+ 
+ /*
+  * BATCH SIMPLE-3, SECTIONS 3.5 AND 3.6: the sky's rating in five steps that
+@@ -12,26 +12,35 @@ import { forecastCall, OUTCOME_OF_RATING, parseFireLog, photoTakenAt, RATING_LAB
+ const TZ = 'America/New_York'
+ 
+ describe('five steps, mapped for the hit rate', () => {
+-  it('Nothing · A little · Some · Good · Fired → Skip · Unlikely · Possible · Likely · Fire', () => {
+-    expect(RATINGS.map((r) => RATING_LABEL[r])).toEqual(['Nothing', 'A little', 'Some', 'Good', 'Fired'])
+-    expect(RATINGS.map((r) => RATING_LEVEL[r])).toEqual(['Skip', 'Unlikely', 'Possible', 'Likely', 'Fire'])
++  it('Batch SIMPLE-6, H12: the call\'s own five steps, Flat · A little · Some color · Good · Fire, 1 to 5; the stored keys are the same five, one to one', () => {
++    expect(RATINGS.map((r) => RATING_LABEL[r])).toEqual(['Flat', 'A little', 'Some color', 'Good', 'Fire'])
++    expect(RATINGS.map((r) => RATING_STEP[r])).toEqual([1, 2, 3, 4, 5])
+   })
+   it('the old three-way outcome follows, so the truth loop and older entries still read', () => {
+     expect(RATINGS.map((r) => OUTCOME_OF_RATING[r])).toEqual(['nothing', 'meh', 'meh', 'fired', 'fired'])
+   })
+-  it('a hit is the rating on the call\'s step', () => {
+-    expect(RATINGS.filter((r) => ratingHit(r, 'Go'))).toEqual(['good', 'fired'])
+-    expect(RATINGS.filter((r) => ratingHit(r, 'Maybe'))).toEqual(['some'])
+-    expect(RATINGS.filter((r) => ratingHit(r, 'Skip'))).toEqual(['nothing', 'little'])
+-    expect([forecastCall('Color likely'), forecastCall('Color possible'), forecastCall('Color unlikely'), forecastCall('Fire possible'), forecastCall(null)]).toEqual(['Go', 'Maybe', 'Skip', 'Maybe', null])
++  it('a hit is the rating on the call\'s step; the old words map as H12 says (Unlikely 1-2, Possible 3, Likely 4)', () => {
++    const steps = (w: string) => forecastSteps(w)!
++    expect(RATINGS.filter((r) => ratingHit(r, steps('Good · 4/5')))).toEqual(['good'])
++    expect(RATINGS.filter((r) => ratingHit(r, steps('Fire · 5/5')))).toEqual(['fired'])
++    expect(RATINGS.filter((r) => ratingHit(r, steps('Color likely')))).toEqual(['good'])
++    expect(RATINGS.filter((r) => ratingHit(r, steps('Color possible')))).toEqual(['some'])
++    expect(RATINGS.filter((r) => ratingHit(r, steps('Color unlikely')))).toEqual(['nothing', 'little'])
++    expect([forecastSteps('Fire possible'), forecastSteps('Color unlikely: a lid of cloud'), forecastSteps(null), forecastSteps('No call yet')]).toEqual([{ lo: 3, hi: 3 }, { lo: 1, hi: 2 }, null, null])
++  })
++  it('an old "Color unlikely" is no longer counted as the forecast saying colour (it matched /likely|possible/)', () => {
++    const e: FireEntry = { id: 'a', date: '2026-11-12', event: 'sunset', place: 'P', outcome: 'fired', forecast: 'Color unlikely', photo: null, rating: 'some' }
++    expect(trackRecord([e])).toMatchObject({ said: 0, fired: 0, rated: 1, hits: 0, near: 1 })
+   })
+   it('one tap, changeable: a second rating replaces the first, and the hit rate counts it once', () => {
+     const e = (rating: FireEntry['rating']): FireEntry => ({ id: '2026-11-23-sunset-AP', date: '2026-11-23', event: 'sunset', place: 'Atlantic Park Surf', outcome: OUTCOME_OF_RATING[rating ?? 'nothing'], forecast: 'Color likely', photo: null, rating })
+     const log = withEntry(withEntry([], e('some')), e('fired'))
+     expect(log).toHaveLength(1)
+     expect(log[0].rating).toBe('fired')
+-    expect(trackRecord(log)).toMatchObject({ rated: 1, hits: 1 })
+-    expect(trackRecord(withEntry(log, e('little')))).toMatchObject({ rated: 1, hits: 0 })
++    /* "Color likely" is step 4 (H12): Fire is one step off, Good on it, A little two off. */
++    expect(trackRecord(log)).toMatchObject({ rated: 1, hits: 0, near: 1 })
++    expect(trackRecord(withEntry(log, e('good')))).toMatchObject({ rated: 1, hits: 1, near: 1 })
++    expect(trackRecord(withEntry(log, e('little')))).toMatchObject({ rated: 1, hits: 0, near: 0 })
+   })
+   it('kept and read back from the phone; a rating it does not know is dropped, the entry kept', () => {
+     const kept = parseFireLog(JSON.stringify([{ id: 'x', date: '2026-11-23', event: 'sunset', place: 'P', outcome: 'fired', forecast: null, photo: null, rating: 'good', photoAt: 1 }, { id: 'y', date: '2026-11-22', event: 'sunset', place: 'P', outcome: 'meh', forecast: null, photo: null, rating: 'epic' }]))!
+diff --git a/tests/skyStep.test.ts b/tests/skyStep.test.ts
+new file mode 100644
+index 0000000..8e0628a
+--- /dev/null
++++ b/tests/skyStep.test.ts
+@@ -0,0 +1,214 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++import { callStrip, confidenceLine, skyStep, stepDots, stepMiss, stepRange, stepsOfWords, stepStored, STEP_WORD, type SkyStep, type StepEvidence } from '../src/core/skyStep.ts'
++import { markStep, MARK_EVERY_MS, SKY_STEPS_KEY, stepMarks, stepsKey } from '../src/lib/skyCallSteps.ts'
++import { parseFireLog, RATING_LABEL, RATING_STEP, RATINGS } from '../src/lib/fireLog.ts'
++import { formatShortHour, wallClock } from '../src/core/timezone.ts'
++
++/*
++ * BATCH SIMPLE-6, H12: the sky call on one 5-step scale, the same as the
++ * "How was it?" rating. 1 Flat · 2 A little · 3 Some color · 4 Good · 5 Fire.
++ */
++const r = (call: StepEvidence['call'], agree: number, of: number, more: Partial<StepEvidence> = {}): StepEvidence => ({ call, agree, of, ...more })
++
++describe('the step, computed from the call and its evidence, never a model\'s word', () => {
++  it('the words and the scale', () => {
++    expect([1, 2, 3, 4, 5].map((s) => STEP_WORD[s as SkyStep])).toEqual(['Flat', 'A little', 'Some color', 'Good', 'Fire'])
++  })
++  it('Possible (Maybe) is 3, whatever the count', () => {
++    expect(skyStep(r('Maybe', 0, 5))).toBe(3)
++    expect(skyStep(r('Maybe', 5, 5))).toBe(3)
++  })
++  it('Likely (Go) is 4; 5 only when every named model lights it AND the gap toward the sun was seen open', () => {
++    expect(skyStep(r('Go', 4, 5, { gapAt: new Date() }))).toBe(4)
++    expect(skyStep(r('Go', 5, 5, { gapAt: null }))).toBe(4)
++    expect(skyStep(r('Go', 5, 5, { gapAt: new Date() }))).toBe(5)
++    /* Two models are not enough to say "every model". */
++    expect(skyStep(r('Go', 2, 2, { gapAt: new Date() }))).toBe(4)
++    /* A Go the stations made over the models (0 of 5 light it) is Good, not Fire. */
++    expect(skyStep(r('Go', 0, 5, { gapAt: new Date() }))).toBe(4)
++  })
++  it('Unlikely (Skip) is 2 when anything computed sees some light, else 1', () => {
++    expect(skyStep(r('Skip', 0, 5))).toBe(1)
++    expect(skyStep(r('Skip', 0, 5, { glowAgree: 0, meanLit: false }))).toBe(1)
++    expect(skyStep(r('Skip', 1, 5))).toBe(2)
++    expect(skyStep(r('Skip', 0, 5, { glowAgree: 1 }))).toBe(2)
++    expect(skyStep(r('Skip', 0, 5, { meanLit: true }))).toBe(2)
++  })
++  it('no call, no step: a dash, never a guess', () => {
++    expect(skyStep(r(null, 3, 5))).toBeNull()
++    expect(skyStep(null)).toBeNull()
++  })
++})
++
++describe('the dots', () => {
++  it('five, filled to the step', () => {
++    expect(stepDots(1)).toBe('●○○○○')
++    expect(stepDots(3)).toBe('●●●○○')
++    expect(stepDots(5)).toBe('●●●●●')
++  })
++})
++
++describe('the confidence line, only when the models disagree', () => {
++  it('"could go 2–4" for a Some color 2 of 5 models light', () => {
++    expect(confidenceLine(r('Maybe', 2, 5))).toBe('could go 2–4')
++  })
++  it('kept inside 1-5', () => {
++    expect(confidenceLine(r('Skip', 1, 5))).toBe('could go 1–3')
++    expect(stepRange(r('Go', 4, 5, { gapAt: new Date() }))).toEqual({ lo: 3, hi: 5 })
++  })
++  it('the opposite sky\'s split counts too', () => {
++    expect(confidenceLine(r('Skip', 0, 5, { glowAgree: 2 }))).toBe('could go 1–3')
++  })
++  it('no line when they agree: none light it, or all do, or there is one model', () => {
++    expect(confidenceLine(r('Skip', 0, 5))).toBeNull()
++    expect(confidenceLine(r('Go', 5, 5, { gapAt: new Date() }))).toBeNull()
++    expect(confidenceLine(r('Maybe', 1, 1))).toBeNull()
++    expect(confidenceLine(null)).toBeNull()
++  })
++})
++
++describe('the old words, mapped (H12: Unlikely 1-2, Possible 3, Likely 4, Fire 5)', () => {
++  it('a stored forecast reads back as its steps', () => {
++    expect(stepsOfWords('Color unlikely')).toEqual({ lo: 1, hi: 2 })
++    expect(stepsOfWords('Color unlikely: no clouds to catch the light')).toEqual({ lo: 1, hi: 2 })
++    expect(stepsOfWords('Color possible')).toEqual({ lo: 3, hi: 3 })
++    expect(stepsOfWords('Fire possible')).toEqual({ lo: 3, hi: 3 })
++    expect(stepsOfWords('Color likely')).toEqual({ lo: 4, hi: 4 })
++    expect(stepsOfWords('Fire')).toEqual({ lo: 5, hi: 5 })
++    expect(stepsOfWords(null)).toBeNull()
++  })
++  it('the new store is the step itself, and reads back exactly', () => {
++    for (const s of [1, 2, 3, 4, 5] as SkyStep[]) expect(stepsOfWords(stepStored(s))).toEqual({ lo: s, hi: s })
++    expect(stepStored(4)).toBe('Good · 4/5')
++  })
++  it('a miss is the steps to the range\'s nearer end', () => {
++    expect(stepMiss(2, { lo: 1, hi: 2 })).toBe(0)
++    expect(stepMiss(3, { lo: 1, hi: 2 })).toBe(1)
++    expect(stepMiss(1, { lo: 3, hi: 3 })).toBe(2)
++  })
++})
++
++describe('the rating: the same five steps; stored ratings need no rewrite', () => {
++  it('each stored key sits on the step of the same name', () => {
++    expect(RATINGS.map((k) => [k, RATING_STEP[k], RATING_LABEL[k]])).toEqual([
++      ['nothing', 1, 'Flat'],
++      ['little', 2, 'A little'],
++      ['some', 3, 'Some color'],
++      ['good', 4, 'Good'],
++      ['fired', 5, 'Fire'],
++    ])
++  })
++  it('a log kept by an older build reads back with its ratings as they were, now on the step scale', () => {
++    const old = JSON.stringify([
++      { id: 'a', date: '2026-11-23', event: 'sunset', place: 'P', outcome: 'fired', forecast: 'Color likely', photo: null, rating: 'fired' },
++      { id: 'b', date: '2026-11-22', event: 'sunset', place: 'P', outcome: 'meh', forecast: 'Color unlikely', photo: null, rating: 'little' },
++      /* Before ratings: an outcome alone stays unrated ("fired" is Good or Fire; which, was not kept). */
++      { id: 'c', date: '2026-11-21', event: 'sunset', place: 'P', outcome: 'fired', forecast: null, photo: null },
++    ])
++    const log = parseFireLog(old)!
++    expect(log.map((e) => (e.rating == null ? null : RATING_STEP[e.rating]))).toEqual([5, 2, null])
++  })
++})
++
++describe('how the call moved: only from the steps this phone kept', () => {
++  const TZ = 'America/New_York'
++  const at = (hhmm: string) => new Date(`2026-12-06T${hhmm}:00-05:00`)
++  const label = (d: Date) => formatShortHour(d, TZ, 12)
++  const hourStart = (d: Date) => new Date(Math.floor(d.getTime() / 60_000) * 60_000 - (wallClock(d, TZ)?.minute ?? 0) * 60_000)
++
++  it('3p, 4p, now: each hour the last step kept in it', () => {
++    const marks = [
++      { at: at('15:05').getTime(), step: 3 as SkyStep },
++      { at: at('15:40').getTime(), step: 3 as SkyStep },
++      { at: at('16:10').getTime(), step: 3 as SkyStep },
++      { at: at('16:50').getTime(), step: 2 as SkyStep },
++    ]
++    const cells = callStrip(marks, 2, at('17:02'), label, hourStart)
++    expect(cells.map((c) => `${c.label} ${c.step}`)).toEqual(['3p 3', '4p 2', 'now 2'])
++  })
++  it('an hour the app was closed is left out, never filled', () => {
++    const cells = callStrip([{ at: at('14:20').getTime(), step: 3 }], 3, at('16:30'), label, hourStart)
++    expect(cells.map((c) => c.label)).toEqual(['2p', 'now'])
++  })
++  it('nothing kept before now\'s hour: no strip', () => {
++    expect(callStrip([], 3, at('16:30'), label, hourStart)).toEqual([])
++    expect(callStrip([{ at: at('16:05').getTime(), step: 3 }], 3, at('16:30'), label, hourStart)).toEqual([])
++    expect(callStrip([{ at: at('15:05').getTime(), step: 3 }], null, at('16:30'), label, hourStart)).toEqual([])
++  })
++})
++
++describe('the steps kept on the phone (src/lib/skyCallSteps.ts)', () => {
++  const store: Record<string, string> = {}
++  const s = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) }
++  const event = new Date('2026-12-06T21:48:00Z')
++  const key = stepsKey('36.850,-76.290', 'sunset', event)
++  const t = (min: number) => new Date(event.getTime() - 120 * 60_000 + min * 60_000)
++  beforeEach(() => {
++    for (const k of Object.keys(store)) delete store[k]
++  })
++  afterEach(() => vi.unstubAllGlobals())
++
++  it('a mark on a change, or every 15 min while shown; the same step a minute later adds nothing', () => {
++    markStep(key, event, 3, t(0), s)
++    markStep(key, event, 3, t(1), s)
++    markStep(key, event, 3, t(MARK_EVERY_MS / 60_000), s)
++    markStep(key, event, 2, t(16), s)
++    expect(stepMarks(key, s).map((m) => m.step)).toEqual([3, 3, 2])
++  })
++  it('kept per spot and event, dropped a day and a half after the event', () => {
++    markStep(key, event, 3, t(0), s)
++    const later = new Date(event.getTime() + 40 * 3_600_000)
++    const other = new Date(event.getTime() + 39 * 3_600_000)
++    markStep(stepsKey('36.850,-76.290', 'sunset', other), other, 4, later, s)
++    expect(stepMarks(key, s)).toEqual([])
++    expect(Object.keys(JSON.parse(store[SKY_STEPS_KEY]))).toHaveLength(1)
++  })
++  it('a store that cannot be read gives no marks, so no strip', () => {
++    store[SKY_STEPS_KEY] = '{not json'
++    expect(stepMarks(key, s)).toEqual([])
++    expect(stepMarks(key, null)).toEqual([])
++  })
++})
++
++/*
++ * THE LOGGED EVENINGS, RE-GRADED (H12). Each row: what the app said at the
++ * event (the call and, where it was logged, the models' counts), the step
++ * the code gives it, and the step the sky was rated (Jwilly's words, as a
++ * range where the words span two steps). Sources: fixtures/truth/*.json,
++ * docs/batches/run-queue-3.md, and the replays in measurements/ named per
++ * row. The table is in docs/batches/run-queue-3.md.
++ */
++describe('the logged evenings on the 5-step scale', () => {
++  const rows: { day: string; said: StepEvidence; rated: { lo: SkyStep; hi: SkyStep } }[] = [
++    /* measurements/2026-11-02-truth-5-replay.md "before", T-30: Maybe. FIRED: Good or Fire. */
++    { day: '2026-11-02 sunset Chix Beach', said: r('Maybe', 1, 5), rated: { lo: 4, hi: 5 } },
++    /* fixtures/truth/2026-11-11-lynnhaven-sunset.json: Maybe; "kinda good, not a banger". */
++    { day: '2026-11-11 sunset Lynnhaven', said: r('Maybe', 0, 5), rated: { lo: 3, hi: 4 } },
++    /* fixtures/truth/2026-11-12-vb-sunset.json "Unlikely"; measurements/2026-11-12-sunset-stages.md T-3h: 0 of 5 toward the sun, 1 of 5 the afterglow. "okay, prob more pink". */
++    { day: '2026-11-12 sunset VB pier', said: r('Skip', 0, 5, { glowAgree: 1 }), rated: { lo: 3, hi: 3 } },
++    /* measurements/2026-11-13-sunrise-stages.md T-30: Go, 4 of 5; fixtures/truth/2026-11-13-vb.json truth "Maybe". */
++    { day: '2026-11-13 sunrise VB pier', said: r('Go', 4, 5, { gapAt: new Date(0) }), rated: { lo: 3, hi: 3 } },
++    /* measurements/2026-11-16-sunset-replay-before.md T-30: color possible; fixtures/truth/2026-11-14-vb-sunset.json "Good toward WSW". */
++    { day: '2026-11-14 sunset VB', said: r('Maybe', 0, 5, { glowAgree: 5 }), rated: { lo: 4, hi: 4 } },
++    /* measurements/2026-11-16-sunset-replay-before.md T-30: color likely, 3 of 5; fixtures/truth/2026-11-15-vb-sunset.json "Fire". */
++    { day: '2026-11-15 sunset VB', said: r('Go', 3, 5), rated: { lo: 5, hi: 5 } },
++    /* fixtures/truth/2026-12-04-norfolk-sunset.json: Likely from about 4:45 PM; no colour. */
++    { day: '2026-12-04 sunset Norfolk', said: r('Go', 0, 0), rated: { lo: 1, hi: 1 } },
++    /* docs/batches/run-queue-3.md: called Possible; the cams "Some / Good". */
++    { day: '2026-12-06 sunrise Sandbridge', said: r('Maybe', 0, 0), rated: { lo: 3, hi: 4 } },
++    /* fixtures/truth/2026-12-06-norfolk-sunset.json: Possible all afternoon (Unlikely only at 4:57, after the 4:47 sunset); "about 2 of 5". */
++    { day: '2026-12-06 sunset Norfolk', said: r('Maybe', 2, 5), rated: { lo: 2, hi: 2 } },
++  ]
++  const graded = rows.map((x) => {
++    const step = skyStep(x.said) as SkyStep
++    return { day: x.day, step, miss: stepMiss(step, x.rated) }
++  })
++  it('the steps the code gives the calls as they were said', () => {
++    expect(graded.map((g) => g.step)).toEqual([3, 3, 2, 4, 3, 4, 4, 3, 3])
++  })
++  it('hit rate: exact 2 of 9, within one step 8 of 9 (the miss: 4 Dec, Good said, Flat seen)', () => {
++    expect(graded.filter((g) => g.miss === 0).length).toBe(2)
++    expect(graded.filter((g) => g.miss <= 1).length).toBe(8)
++    expect(graded.filter((g) => g.miss > 1).map((g) => g.day)).toEqual(['2026-12-04 sunset Norfolk'])
++  })
++})
+diff --git a/tests/skyTrend1206.test.ts b/tests/skyTrend1206.test.ts
+new file mode 100644
+index 0000000..d25833c
+--- /dev/null
++++ b/tests/skyTrend1206.test.ts
+@@ -0,0 +1,163 @@
++import { readFileSync } from 'node:fs'
++import { getPosition, getTimes } from 'suncalc'
++import { describe, expect, it } from 'vitest'
++import { eventCall } from '../src/core/briefing.ts'
++import type { FireVerdict } from '../src/core/fireOutlook.ts'
++import { satRead, type SatRead } from '../src/core/goesNowcast.ts'
++import { strip, stripTimes } from '../src/core/skyColour.ts'
++import { skyStep } from '../src/core/skyStep.ts'
++import { CLOSING_KM, gapClosing, goldenWindow, PEAK_HALF_MS, peakOf, skyTrend } from '../src/core/skyTrend.ts'
++import { formatClock } from '../src/core/timezone.ts'
++
++/*
++ * NOW OR WAIT (Batch SIMPLE-6, H10), on the 6 Dec sunset near Norfolk
++ * (fixtures/truth/2026-12-06-norfolk-sunset.json): 4:15 to 5:20 PM. The call
++ * was Possible all afternoon (step 3, Some color); at 4:26 Jwilly could not
++ * tell whether it was "the best of the night or just getting better".
++ *
++ * The peak is the colour clock's: the high cloud's deepest red, worked out
++ * by src/core/skyColour.ts strip + stripTimes from the fixture's built
++ * colour-clock inputs (inputs.colorClock), not typed in.
++ */
++const truth = JSON.parse(readFileSync('fixtures/truth/2026-12-06-norfolk-sunset.json', 'utf8'))
++const inp = truth.inputs
++const TZ = 'America/New_York'
++const venue = { lat: 36.85, lon: -76.29 }
++const sunset = getTimes(new Date('2026-12-06T17:00:00Z'), venue.lat, venue.lon).sunset as Date
++const at = (hhmm: string) => new Date(`2026-12-06T${hhmm}:00-05:00`)
++const clock = (d: Date) => formatClock(d, TZ)
++const alt = (t: Date) => getPosition(t, venue.lat, venue.lon).altitude
++
++const timesOf = (heightM: number, reachKm: number) => stripTimes(strip({ layer: 'high', heightM, reachKm }, sunset, alt, inp.colorClock.aod))
++const layer = (l: 'low' | 'mid' | 'high', heightM: number, cover: number, fires: boolean, reachKm: number | null) => ({
++  layer: l,
++  heightM,
++  cover,
++  canvas: cover >= 10,
++  reachKm,
++  strip: null,
++  times: fires && reachKm !== null ? timesOf(heightM, reachKm) : null,
++  open: fires ? 0.7 : null,
++  gap: fires ? ('open' as const) : null,
++  gapBy: null,
++  pastPath: false,
++  openBy: null,
++  under: [],
++  hiddenBy: null,
++  fires,
++  why: fires ? null : ('none' as const),
++})
++const cc = inp.colorClock
++const verdict = {
++  word: 'possible',
++  line: 'Color possible',
++  agree: 2,
++  of: 5,
++  perLayer: [],
++  models: [],
++  sky: { model: 'sky', fires: true, layers: [layer('high', cc.high.heightM, inp.cloudsMapAt1623.high, true, cc.high.reachKm), layer('mid', cc.mid.heightM, inp.cloudsMapAt1623.mid, true, cc.mid.reachKm), layer('low', 1000, inp.cloudsMapAt1623.low, false, null)] },
++  why: null,
++  station: null,
++  afterglow: null,
++} as unknown as FireVerdict
++
++const read = eventCall(verdict, 'sunset', sunset, at('16:20'))
++const step = skyStep(read)
++const peak = peakOf(read, verdict)
++const trendAt = (hhmm: string, over: { closing?: boolean; dramatic?: boolean; step?: 1 | 2 | 3 | 4 | 5 | null } = {}) =>
++  skyTrend({ kind: 'sunset', event: sunset, step: over.step === undefined ? step : over.step, peak, lat: venue.lat, lon: venue.lon, closing: over.closing, dramatic: over.dramatic }, at(hhmm), clock)?.text ?? null
++
++describe('H10: the 6 Dec sunset, 4:15 to 5:20 PM', () => {
++  it('the inputs: sunset 4:48 PM, the call Some color (step 3), the colour clock\'s deepest red 5:00 PM, civil dusk 5:17 PM', () => {
++    expect(clock(sunset)).toBe('4:48 PM')
++    expect(read.call).toBe('Maybe')
++    expect(step).toBe(3)
++    expect(peak).not.toBeNull()
++    expect(clock(peak as Date)).toBe('5:00 PM')
++    expect(PEAK_HALF_MS).toBe(5 * 60_000)
++    expect(clock(goldenWindow('sunset', sunset, venue.lat, venue.lon)!.to)).toBe('5:17 PM')
++  })
++  it('before the peak: still building, and when the peak is', () => {
++    for (const t of ['16:15', '16:26', '16:45', '16:54']) expect(trendAt(t), t).toBe('Some color now · still building · peak ~4:55 PM–5:05 PM')
++  })
++  it('inside it: peak now, and how long is left', () => {
++    expect(trendAt('16:55')).toBe('Peak now · next 10 min')
++    expect(trendAt('17:00')).toBe('Peak now · next 5 min')
++    expect(trendAt('17:05')).toBe('Peak now · next 1 min')
++  })
++  it('after it: fading, blue hour until civil dusk; past dusk nothing', () => {
++    for (const t of ['17:06', '17:10', '17:17']) expect(trendAt(t), t).toBe('Fading · blue hour until 5:17 PM')
++    expect(trendAt('17:18')).toBeNull()
++    expect(trendAt('17:20')).toBeNull()
++  })
++  it('before the golden window (sun over 6°): nothing', () => {
++    expect(clock(goldenWindow('sunset', sunset, venue.lat, venue.lon)!.from)).toBe('4:08 PM')
++    expect(trendAt('16:05')).toBeNull()
++  })
++  it('the 4:57 call (the satellite made it Skip, step 2): nothing is said to be good now', () => {
++    expect(trendAt('16:57', { step: 2 })).toBeNull()
++    expect(trendAt('16:30', { step: null })).toBeNull()
++  })
++  it('the dramatic sky alone (H9) says it without a step word', () => {
++    expect(trendAt('16:30', { step: 2, dramatic: true })).toBe('Still building · peak ~4:55 PM–5:05 PM')
++  })
++  it('the deck closing the gap, from two frames: go now, before the peak only', () => {
++    expect(trendAt('16:30', { closing: true })).toBe('Some color now · gap closing, go now')
++    expect(trendAt('16:58', { closing: true })).toBe('Peak now · next 7 min')
++  })
++  it('no peak known (no layer timed, no under-lit peak): no time is made up', () => {
++    expect(skyTrend({ kind: 'sunset', event: sunset, step: 3, peak: null, lat: venue.lat, lon: venue.lon }, at('16:30'), clock)).toBeNull()
++  })
++  it('the under-lit peak of a reported deck wins over the colour clock (the light steps\' own Peak)', () => {
++    const p = at('16:50')
++    expect(peakOf({ peak: p }, verdict)?.getTime()).toBe(p.getTime())
++  })
++})
++
++describe('H10: the gap closing needs two frames', () => {
++  const frame = (atIso: string, coldToKm: number): SatRead => {
++    const samples = Array.from({ length: 41 }, (_, i) => ({ km: i * 10, c: i * 10 <= coldToKm ? -25 : 15 }))
++    const r = satRead(samples, new Date(atIso), inp.airC)
++    if (r === null) throw new Error('no read')
++    return r
++  }
++  it('the edge moved CLOSING_KM or more toward the sun, both open: closing', () => {
++    expect(CLOSING_KM).toBe(20)
++    expect(gapClosing(frame('2026-12-06T21:15:00Z', 60), frame('2026-12-06T21:30:00Z', 100))).toBe(true)
++  })
++  it('one frame, a still edge, a shut newer frame, or frames too far apart: not said', () => {
++    expect(gapClosing(null, frame('2026-12-06T21:30:00Z', 100))).toBe(false)
++    expect(gapClosing(frame('2026-12-06T21:15:00Z', 60), frame('2026-12-06T21:30:00Z', 70))).toBe(false)
++    expect(gapClosing(frame('2026-12-06T21:15:00Z', 60), frame('2026-12-06T21:30:00Z', 400))).toBe(false)
++    expect(gapClosing(frame('2026-12-06T20:15:00Z', 60), frame('2026-12-06T21:30:00Z', 100))).toBe(false)
++  })
++})
++
++describe('H10: the app keeps the frame before the newest, so two frames are real', () => {
++  const frame = (atIso: string, coldToKm: number): SatRead => {
++    const samples = Array.from({ length: 41 }, (_, i) => ({ km: i * 10, c: i * 10 <= coldToKm ? -25 : 15 }))
++    return satRead(samples, new Date(atIso), inp.airC) as SatRead
++  }
++  it('one frame read: never closing; a newer frame with the edge further out: closing; the same frame again: no change', async () => {
++    const { gapClosingAt, putSatRead } = await import('../src/lib/useBriefing.ts')
++    const ev = sunset.getTime()
++    putSatRead(1.5, 2.5, ev, frame('2026-12-06T21:15:00Z', 60))
++    expect(gapClosingAt(1.5, 2.5, ev)).toBe(false)
++    putSatRead(1.5, 2.5, ev, frame('2026-12-06T21:30:00Z', 100))
++    expect(gapClosingAt(1.5, 2.5, ev)).toBe(true)
++    putSatRead(1.5, 2.5, ev, frame('2026-12-06T21:30:00Z', 100))
++    expect(gapClosingAt(1.5, 2.5, ev)).toBe(true)
++    putSatRead(1.5, 2.5, ev, frame('2026-12-06T21:40:00Z', 100))
++    expect(gapClosingAt(1.5, 2.5, ev)).toBe(false)
++  })
++  it('the home Sky tile and Sky › Now read the one phrase from src/core/skyTrend.ts', () => {
++    const page = readFileSync('src/components/SkyPage.tsx', 'utf8')
++    const tile = readFileSync('src/components/TileHome.tsx', 'utf8')
++    for (const src of [page, tile]) {
++      expect(src).toMatch(/skyTrend\(\{ kind: /)
++      expect(src).toMatch(/gapClosingAt\(/)
++      expect(src).toMatch(/data-sky-trend/)
++    }
++    expect(tile).not.toMatch(/trend: null/)
++  })
++})
