@@ -111,6 +111,9 @@ interface TileHomeProps {
   /** Batch SIMPLE-5, addendum 4, E6: "Tap any tile for the full picture" and one pulse on the Weather tile, the first open only (src/lib/tileHint.ts); the first tap on a tile calls onHintDone. */
   hint?: boolean
   onHintDone?: () => void
+  /** Batch SIMPLE-5, Section 5.2: the spot is in Your spots (★), and the tap that keeps it or takes it out; absent, no ☆. */
+  starred?: boolean
+  onStar?: () => void
   onClose: () => void
   onOpenMap: () => void
   onMenu: () => void
@@ -218,7 +221,7 @@ const skyLive = (p: SkyPart | null, now: number) => p === null || Math.max(p.eve
 /** A tide table with a turn still to come. */
 const tideLive = (p: TidePart, now: number) => p.turns.some((x) => x.at > now)
 
-export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
+export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, starred = false, onStar, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
   const brief = useBriefing(venue, timeZone, now, true)
   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), Sky Tonight's and the color page's too; the Go alert reads it. */
   const calls = useSkyCalls(brief, venue, now, timeZone)
@@ -523,6 +526,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             <path d="M2.5 4.5L6 8l3.5-3.5" />
           </svg>
         </button>
+        {onStar === undefined ? null : (
+          <button type="button" className="homep__star" data-star={starred ? 'on' : 'off'} aria-pressed={starred} aria-label={starred ? `${placeName} is in Your spots: take it out` : `Keep ${placeName} in Your spots`} onClick={onStar}>
+            {starred ? '★' : '☆'}
+          </button>
+        )}
         <button type="button" className="homep__pill" data-persona-pill onClick={onPersona} aria-label={persona === null && show === null ? 'What do you do outside? Pick one' : `${pillWords}: change`}>
           {pillWords}
         </button>

@@ -123,6 +123,7 @@ import { spotKey } from './core/spotSkill.ts'
 import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
 import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
 import { doneTileHint, markTileHintDue, tileHintDue } from './lib/tileHint.ts'
+import { savedHere } from './core/savedHere.ts'
 import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
 import { weatherDoor, type WeatherLanding } from './lib/weatherDoor.ts'
 import { homeOrder, showsDrone, showsPhotoTools, useActivities } from './lib/activities.ts'
@@ -3146,6 +3147,14 @@ function App() {
           onSwitchSpot={() => setSpotPickOpen(true)}
           onPersona={() => setAskWhat(true)}
           onOpen={tileOpen}
+          /* Batch SIMPLE-5, Section 5.2: ☆ keeps this spot in Your spots (on this phone only), ★ takes it out again (src/core/savedHere.ts). */
+          starred={savedHere(spots, centre) !== null}
+          onStar={() => {
+            const had = savedHere(spots, centre)
+            if (had !== null) setSpots(spots.filter((sp) => sp.id !== had))
+            else setSpots(mergeSpots(spots, [{ ...spotNamed(venueShort), venue: { ...venue, name: null, latitude: centre.lat.toFixed(6), longitude: centre.lon.toFixed(6) }, positions: [], marks: [] }]))
+            yoursChanged('spot')
+          }}
         />
       ) : null}
       {briefOpen && centre !== null && !spotPickOpen && HOME_OLD ? (
