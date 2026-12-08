@@ -33,6 +33,10 @@ export interface TideCurveProps {
   now?: Date | null
   /** Highs and lows to mark; `label` is the words beside the dot ("low 5:48p"), or the time alone when none. */
   marks?: readonly { at: Date; kind: 'high' | 'low'; label?: string }[]
+  /** Night to shade (the Tide page, src/core/tideCurve.ts nightSpans). */
+  nights?: readonly { from: Date; to: Date }[]
+  /** Only the ticks strictly inside the window (the Tide page: four in its 24 hours). */
+  ticksInside?: boolean
   /** The window to shade (Fish: the best window), with its words above it. */
   band?: { from: Date; to: Date; label?: string } | null
   /** A finger on the curve (the Tide page): the time under it, and the callbacks. */
@@ -42,11 +46,11 @@ export interface TideCurveProps {
   label?: string
 }
 
-export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
+export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, nights, ticksInside = false, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
   const size = SIZE[variant]
   const model = useMemo(
-    () => tideCurveModel({ curve, from, to, now, marks, band, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
-    [curve, from, to, now, marks, band, timeZone, size.h, size.padTop, size.padBottom, size.axis],
+    () => tideCurveModel({ curve, from, to, now, marks, band, nights, ticksInside, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
+    [curve, from, to, now, marks, band, nights, ticksInside, timeZone, size.h, size.padTop, size.padBottom, size.axis],
   )
   if (model === null) return <p className="tcurve__none">The tide curve does not reach this window.</p>
   const scrubX = scrubAt === null ? null : ((scrubAt.getTime() - model.from) / Math.max(1, model.to - model.from)) * W
@@ -58,6 +62,16 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
   /* The "now" word goes left of its line when a turn's words are about to sit on it. */
   const nowLeft = model.now !== null && model.now.x >= 34 && model.marks.some((m) => m.x > model.now!.x - 12 && m.x - 48 < model.now!.x + 40)
   const clampX = (x: number, chars: number) => Math.min(W - (chars * CHAR_PX) / 2, Math.max((chars * CHAR_PX) / 2, x))
+  /* Addendum 3, D3: every turn is labelled with its time and height now, wider words; the "now" word is left out where it would sit on one (the now line still marks it). */
+  const nowX = model.now === null ? 0 : nowLeft ? model.now.x - 8 - 3 * CHAR_PX : Math.min(W - 24, model.now.x + 8) + 1.5 * CHAR_PX
+  const nowWordHit =
+    model.now !== null &&
+    model.marks.some((m) => {
+      const words = marks.find((x) => x.at.getTime() === m.at.getTime())?.label ?? formatShortClock(m.at, timeZone)
+      const cx = clampX(m.x, words.length)
+      const ty = m.kind === 'low' ? m.y + 20 : m.y - 11
+      return Math.abs(cx - nowX) < ((words.length + 3) * CHAR_PX) / 2 + 2 && Math.abs(ty - (size.padTop - 2)) < 14
+    })
   return (
     <svg
       className={`tcurve tcurve--${variant} dtide__curve`}
@@ -79,6 +93,9 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
       onPointerUp={scrubbing ? onRelease : undefined}
       onPointerCancel={scrubbing ? onRelease : undefined}
     >
+      {model.nights.map((n) => (
+        <rect key={n.x0} className="tcurve__night dtide__night" x={n.x0} y={0} width={n.x1 - n.x0} height={model.plotBottom} data-tide-night />
+      ))}
       {model.band === null ? null : (
         <>
           <rect className="tcurve__band" x={model.band.x0} y={size.padTop - 6} width={model.band.x1 - model.band.x0} height={model.plotBottom - size.padTop + 6} rx={6} data-tide-band />
@@ -94,9 +111,11 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
       {variant === 'page' && model.now !== null ? (
         <g data-now>
           <line className="tcurve__nowline" x1={model.now.x} x2={model.now.x} y1={size.padTop - 10} y2={model.plotBottom} />
-          <text className="tcurve__nowt" x={nowLeft ? model.now.x - 8 : Math.min(W - 24, model.now.x + 8)} y={size.padTop - 2} textAnchor={nowLeft ? 'end' : 'start'}>
-            now
-          </text>
+          {nowWordHit ? null : (
+            <text className="tcurve__nowt" x={nowLeft ? model.now.x - 8 : Math.min(W - 24, model.now.x + 8)} y={size.padTop - 2} textAnchor={nowLeft ? 'end' : 'start'}>
+              now
+            </text>
+          )}
         </g>
       ) : null}
       {variant !== 'page' && model.now !== null ? <circle className="tcurve__nowdot" cx={model.now.x} cy={model.now.y} r={variant === 'strip' ? 4 : 5} data-now /> : null}

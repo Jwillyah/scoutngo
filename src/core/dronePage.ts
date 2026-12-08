@@ -120,3 +120,17 @@ export function droneTabs(planOn: boolean): readonly { id: DroneTab; label: stri
     ...(planOn ? [{ id: 'plan' as const, label: 'Plan' }] : []),
   ]
 }
+
+/**
+ * FLY'S DOOR ON PREFLIGHT (SIMPLE-5 addendum 3, D2: "a Test flight button on
+ * Drone › Preflight, the existing Fly view, not a new feature"). Shown on
+ * every phone; whether Fly opens is the guards' call at the tap (Labs, the
+ * memory guard of src/core/threeDGuard.ts, WebGL 2), so an iPhone sees the
+ * button and gets "3D needs more memory than this phone allows" rather than
+ * a reload. `labsOnly` (src/config/flags.ts DRONE_FLY_LABS_ONLY) brings back
+ * the old door: "Plan the flight", only while Labs is on.
+ */
+export function flyDoor(labs3D: boolean, labsOnly: boolean): { label: string; note: string } | null {
+  if (labsOnly) return labs3D ? { label: 'Plan the flight', note: 'in 3D · Labs, off in Settings' } : null
+  return { label: 'Test flight', note: labs3D ? 'in 3D · testing' : 'in 3D · off on this phone · Settings › Labs' }
+}

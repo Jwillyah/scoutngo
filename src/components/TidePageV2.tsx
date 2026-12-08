@@ -10,7 +10,8 @@ import { WaterTile } from './WaterLine.tsx'
 import { dayRangeFeet, moonLitPercent, NOW_DOT_R, nextTurns, SCRUB_RETURN_MS, springOrNeap, SPRING_OVER, typicalRangeFeet, tideDayWindow, tideHeight, timeAtShare, untilWords } from '../core/tideWindow.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { mirrorMornings, tidePageModel } from '../lib/tidePage.ts'
-import { TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
+import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
+import { useWaterTemp } from '../lib/waterTemp.ts'
 import { TapInPage } from './TapInPage.tsx'
 import { TideCurve } from './TideCurve.tsx'
 import { useTide, type TideInfo } from '../lib/useTide.ts'
@@ -69,20 +70,24 @@ export function TidePageV2(props: TidePageV2Props) {
       </DetailShell>
     )
   }
-  return <TideTapIn now={now} tide={tide} data={data} venue={venue} placeName={placeName} timeZone={timeZone} units={units} ground={ground} onBack={onBack} onMore={() => setMore(true)} />
+  return <TideTapIn now={now} tide={tide} data={data} venue={venue} placeName={placeName} timeZone={timeZone} units={units} ground={ground} onBack={onBack} onMore={() => setMore(true)} onMap={onMap} />
 }
 
 /** The Tide page as the tap-in skeleton (board Page_Tide): which way the water is going, the next turn, the curve with now, four rows, More details. */
-function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground, onBack, onMore }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units; ground: string; onBack: () => void; onMore: () => void }) {
+function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground, onBack, onMore, onMap }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units; ground: string; onBack: () => void; onMore: () => void; onMap: () => void }) {
   const [scrub, setScrub] = useState<Date | null>(null)
   const back = useRef<number | null>(null)
   useEffect(() => () => (back.current === null ? undefined : window.clearTimeout(back.current)), [])
-  const model = useMemo(() => (tide.status === 'ok' ? tidePageModel({ now, tide, data, venue, timeZone, units }) : null), [now, tide, data, venue, timeZone, units])
+  /* Addendum 3, D3: the water's temperature is a row only when a station measured it (src/lib/tidePage.ts). */
+  const water = useWaterTemp(venue)
+  const model = useMemo(() => (tide.status === 'ok' ? tidePageModel({ now, tide, data, venue, timeZone, units, water }) : null), [now, tide, data, venue, timeZone, units, water])
   const howNode = <TideHow tide={tide} data={data} units={units} />
   if (tide.status !== 'ok' || model === null) {
     return (
       <TapInPage
         title="Tide"
+        /* E3: with "More details" gone (D3), the map icon sits on the one page. */
+        {...(TIDE_MORE_DETAILS ? {} : { onMap })}
         spot={placeName}
         ground={ground}
         kind="tipage--tide dpage--tide"
@@ -108,6 +113,7 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
   }
   return (
     <TapInPage
+      {...(TIDE_MORE_DETAILS ? {} : { onMap })}
       title="Tide"
       spot={placeName}
       ground={ground}
@@ -131,17 +137,21 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
           timeZone={timeZone}
           now={now}
           marks={model.marks}
+          nights={model.nights}
+          ticksInside
           scrubAt={scrub}
           onScrub={(t) => {
             if (back.current !== null) window.clearTimeout(back.current)
             setScrub(t)
           }}
           onRelease={letGo}
-          label="The water level from two hours ago to sixteen ahead, with now and the next turn marked. Drag along it to read any time."
+          label="The water level from six hours ago to eighteen ahead, night shaded, with now and each high and low marked. Drag along it to read any time."
         />
       }
       rows={model.rows}
-      onMore={onMore}
+      maxRows={6}
+      /* Addendum 3, D3: one Tide page; the old body behind "More details ›" was a second one (src/config/flags.ts TIDE_MORE_DETAILS). */
+      {...(TIDE_MORE_DETAILS ? { onMore } : {})}
     />
   )
 }

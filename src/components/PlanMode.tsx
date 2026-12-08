@@ -104,10 +104,10 @@ import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
 import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
-import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
+import { DRONE_FLY_LABS_ONLY, WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
-import type { DetailId } from '../lib/detailTabs.ts'
+import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
 
 const PHOTO_LAYERS: readonly string[] = ['shadows', 'cones', 'lightmap']
 import { MapRail } from './MapRail.tsx'
@@ -1393,7 +1393,8 @@ export function PlanMode({
     if (!pendingFly || card.kind !== 'preflight') return
     setPendingFly(false)
     /* Batch 3D, Section 0.1: with 3D off "Plan the flight" is the drone card on the 2D map, and stops there. */
-    if (labs3D) startFly(false)
+    /* Addendum 3, D2: "Test flight" asks the guards instead (startFly's no3D): Labs off says so, a phone that ran out of memory gets the memory card, never a reload. */
+    if (labs3D || !DRONE_FLY_LABS_ONLY) startFly(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingFly, card.kind])
 
@@ -3258,7 +3259,16 @@ export function PlanMode({
             if (page === 'wind' && windViewOn) return
             onPageBack?.()
           },
-          onSwitch: (id: DetailId) => setPage(id === 'tide' ? 'tides' : id),
+          /* Addendum 4, E2: the tabs' Wind is the one Wind page on Charts (over the map), Back to this page (src/lib/detailTabs.ts detailSwitch). */
+          onSwitch: (id: DetailId) => {
+            const to = detailSwitch(id, page, WIND_TAB_DATA_PAGE || WIND_PAGE_OLD_FIRST)
+            if (to.kind === 'page') {
+              setPage(to.page)
+              return
+            }
+            setMapFrom(to.back)
+            openWind('charts')
+          },
           /* Batch Beach, Section 5: the map's Back returns to this page (Wind Data → Map → Back → Wind Data). */
           /* Addendum 4, E3: the Weather map on its layer for the page (src/core/mapDoor.ts), never the planner map. */
           onMap: () => {

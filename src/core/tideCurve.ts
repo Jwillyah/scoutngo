@@ -12,6 +12,8 @@
  *         two screens with the same window agree on the shape.
  *   ticks every 6th clock hour at the venue (0, 6, 12, 18), where it reads them.
  */
+import { getPosition } from 'suncalc'
+import { BAND_THRESHOLDS } from './sunPath.ts'
 import { levelAt, type TideSample } from './tide.ts'
 import { wallClock } from './timezone.ts'
 
@@ -30,6 +32,10 @@ export interface TideCurveInput {
   marks?: readonly { at: Date; kind: 'high' | 'low' }[]
   /** A span to shade behind the line (the best window). */
   band?: { from: Date; to: Date } | null
+  /** The dark spans to shade (the Tide page: nightSpans). */
+  nights?: readonly { from: Date; to: Date }[]
+  /** Only the ticks strictly inside the window (the Tide page's 24 hours: four, never a fifth on an edge). */
+  ticksInside?: boolean
   timeZone: string
   width: number
   height: number
@@ -55,6 +61,7 @@ export interface TideCurveModel {
   now: { x: number; y: number; feet: number } | null
   marks: TideCurveMark[]
   band: { x0: number; x1: number } | null
+  nights: { x0: number; x1: number }[]
   ticks: { x: number; at: Date }[]
   lowFeet: number
   highFeet: number
@@ -98,8 +105,13 @@ export function tideCurveModel(i: TideCurveInput): TideCurveModel | null {
     if (f !== null) now = { x: xOf(i.now.getTime()), y: yOf(f), feet: f }
   }
   const band = i.band == null ? null : { x0: Math.max(0, xOf(i.band.from.getTime())), x1: Math.min(i.width, xOf(i.band.to.getTime())) }
-  const ticks = hourTicks(i.from, i.to, i.timeZone).map((at) => ({ x: xOf(at.getTime()), at }))
-  return { from, to, path, area, now, marks, band: band !== null && band.x1 > band.x0 ? band : null, ticks, lowFeet, highFeet, plotBottom }
+  const ticks = hourTicks(i.from, i.to, i.timeZone)
+    .filter((at) => i.ticksInside !== true || (at.getTime() > from && at.getTime() < to))
+    .map((at) => ({ x: xOf(at.getTime()), at }))
+  const nights = (i.nights ?? [])
+    .map((n) => ({ x0: Math.max(0, xOf(n.from.getTime())), x1: Math.min(i.width, xOf(n.to.getTime())) }))
+    .filter((n) => n.x1 > n.x0)
+  return { from, to, path, area, now, marks, band: band !== null && band.x1 > band.x0 ? band : null, nights, ticks, lowFeet, highFeet, plotBottom }
 }
 
 /** Every 6th clock hour at the venue inside a window: the time axis of the curve and of the wind bar. */
@@ -116,4 +128,18 @@ export function hourTicks(from: Date, to: Date, timeZone: string, everyH: number
 export function timeAtFraction(from: Date, to: Date, share: number): Date {
   const s = Math.max(0, Math.min(1, share))
   return new Date(from.getTime() + s * (to.getTime() - from.getTime()))
+}
+
+/** Night inside a window: the spans with the sun below the horizon (sunPath's BAND_THRESHOLDS, as today's curve on the old Tide page), five minutes at a time. */
+export function nightSpans(from: Date, to: Date, lat: number, lon: number, stepMin = 5): { from: Date; to: Date }[] {
+  const out: { from: Date; to: Date }[] = []
+  const step = stepMin * 60_000
+  for (let t = from.getTime(); t < to.getTime(); t += step) {
+    const end = Math.min(to.getTime(), t + step)
+    if (getPosition(new Date((t + end) / 2), lat, lon).altitude > BAND_THRESHOLDS.horizon) continue
+    const prev = out[out.length - 1]
+    if (prev !== undefined && prev.to.getTime() === t) prev.to = new Date(end)
+    else out.push({ from: new Date(t), to: new Date(end) })
+  }
+  return out
 }

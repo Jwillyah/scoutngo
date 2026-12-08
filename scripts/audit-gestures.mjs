@@ -142,9 +142,9 @@ try {
       }
       return { n, out }
     })())`
-    const targets = async (label) => {
+    const targets = async (label, least = 3) => {
       const small = JSON.parse(await ev(TARGETS))
-      if (small.n < 3) fail(`${label}: only ${small.n} controls on screen, so its targets were not looked at`)
+      if (small.n < least) fail(`${label}: only ${small.n} controls on screen (at least ${least}), so its targets were not looked at`)
       for (const t of small.out.slice(0, 12)) fail(`${label}: a target under 44 px: ${t.el} "${t.label}" ${t.w} x ${t.h}`)
       console.log(`  ${label}: ${small.n} controls, ${small.out.length} under 44 px of touch`)
     }
@@ -157,7 +157,8 @@ try {
     await wait(600)
     await ev(`document.querySelector('.chip2[data-chip="tide"]')?.click()`)
     await wait(2500)
-    await targets('the Tides page')
+    /* SIMPLE-5 addendum 3, D3: the one Tide page has Back and "How we got this ›" (its "More details ›" is behind src/config/flags.ts TIDE_MORE_DETAILS): two controls, both looked at. */
+    await targets('the Tides page', 2)
     await ev(`document.querySelector('.page__close, .page__back, .dpage__back')?.click()`)
     await wait(800)
     await ev(`document.querySelector('button[aria-label="Open the 3D clay model"]')?.click()`)

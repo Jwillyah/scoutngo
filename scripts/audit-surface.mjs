@@ -1247,7 +1247,8 @@ const OPENERS = `(() => {
     /* The call sheet's door is a row on Plan's shoot card since Batch H (walked with the .more2__row doors below). */
     add('menu', 'Settings', 'settings')
     /* Batch SIMPLE-1, Section 1: "Preflight check" went behind src/config/flags.ts DRONE_PLAN_TAB with the Plan tab; the card's door is now the Preflight tab's "Plan the flight" (while Labs is on: the gate's browsers have it on), which opens it under Fly. */
-    add('dronepage', 'Plan the flight', 'preflight')
+    /* Addendum 3, D2: the door reads "Test flight" now, on every phone (src/core/dronePage.ts flyDoor). */
+    add('dronepage', 'Test flight', 'preflight')
     /* Behind the Sky card's Moon page: a door two taps deep, walked the way a person walks it. */
     add('skymoon', 'Plan this moonrise', 'moonrise')
   }
@@ -1290,7 +1291,7 @@ const click = async (sel, i) => {
     for (let k = 0; k < 20 && !(await ev(`!!document.querySelector('.pf, .sheet [data-card="preflight"]')`)); k += 1) await wait(200)
     await wait(300)
     /* Batch SIMPLE-1, Section 1: that door also starts Fly over the card; the walk measures the card on the 2D map, so the 3D view is closed once it is up (the card stays). */
-    if (i === 'Plan the flight') {
+    if (i === 'Plan the flight' || i === 'Test flight') {
       for (let k = 0; k < 50 && !(await ev(`!!document.querySelector('.clay, .fly__stick')`)); k += 1) await wait(200)
       for (let k = 0; k < 10 && (await ev(`!!document.querySelector('.clay')`)); k += 1) {
         await ev(`(document.querySelector('button[aria-label="Back to the 2D map"]') ?? [...document.querySelectorAll('.clay button')].find((b) => /Back to 2D/.test(b.textContent)))?.click()`)

@@ -167,10 +167,11 @@ describe('WindContent', () => {
     expect(flying).toContain('9 kt')
     expect(flying).toContain('over rated 8 kt')
   })
-  it('draws no beach inland, and says why', () => {
+  it('draws no beach inland, and (SIMPLE-5 addendum 4, E2) no compass circle at all', () => {
     const inland = render(null, 'inland')
     expect(inland).not.toContain('data-beach')
-    expect(inland).toContain('No beach within')
+    expect(inland).not.toContain('dwind__dial')
+    expect(inland).not.toContain('No beach within')
     expect(inland).not.toContain('dwind__tag--')
   })
   it('says a dash while nothing has arrived', () => {

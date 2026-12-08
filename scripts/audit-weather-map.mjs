@@ -328,7 +328,8 @@ try {
    */
   {
     const DOORS = [
-      ['tide page', ['.htile[data-tile="tide"] .htile__open', '.tipage__more'], '.dpage--tide', 'wind'],
+      /* SIMPLE-7 D3: one Tide page, its map icon on the page itself (no "More details ›"). */
+      ['tide page', ['.htile[data-tile="tide"] .htile__open'], '.tipage', 'wind'],
       ['surf page', ['.htile[data-tile="surf"] .htile__open', '.tipage__more'], '.dpage--surf', 'wind'],
       ['sky color', ['.home [data-tile="sky"]', 'NOW_TAB', '.tipage__more'], '.mpage', 'clouds'],
       /* F5: one Weather page, opened by the tile itself (no "More details ›" on it). */

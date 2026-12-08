@@ -178,3 +178,11 @@ export function modelsAgreeing(speeds: readonly (number | null)[], medianMps: nu
 export function hourIndexOf(hours: readonly Date[], now: Date): number {
   return hours.findIndex((h) => h.getTime() > now.getTime() - 1_800_000)
 }
+
+/**
+ * SIMPLE-5 addendum 4, E2: the compass circle is drawn only at a real beach,
+ * a facing read from the map tiles' sea (src/lib/coast.ts), so the beach line
+ * and the coastline under it are on it. Inland, unknown or still asking: no
+ * circle (src/config/flags.ts WIND_DIAL_INLAND puts it back everywhere).
+ */
+export const dialShown = (facing: number | null, inlandToo: boolean): boolean => inlandToo || (facing !== null && Number.isFinite(facing))

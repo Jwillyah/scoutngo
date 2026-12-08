@@ -146,9 +146,24 @@ try {
             await tap('.tipage--surf .tipage__more')
             await wait(1200)
           }
+          /*
+           * SIMPLE-5 addendum 4, E2: the tabs' Wind is the one Wind page on
+           * Charts (over the map), whose Back is this page again; D3: Tide is
+           * the one Tide page (no tabs on it), so Wind is read first.
+           */
+          if (await tap('.dpage__tab:has-text("Wind")')) {
+            await wait(1500)
+            const charts = await ev(`!!document.querySelector('.tipage--wind.wcharts')`)
+            if (!charts) fail(`${spot.name} ${time.key}: Surf's Wind tab did not open the Wind page's Charts (E2)`)
+            take('wind', await read('wind', charts ? '.tipage--wind' : '.dpage--wind'))
+            await tap('.tipage--wind .ppage__back, .dpage--wind .dpage__back')
+            await wait(1200)
+            if (!(await ev(`!!document.querySelector('.dpage--surf')`))) fail(`${spot.name} ${time.key}: Back from the Wind page's Charts did not return to the Surf page`)
+            await tap('.tipage--surf .tipage__more')
+            await wait(1200)
+          }
           if (await tap('.dpage__tab:has-text("Tide")')) take('tide', await read('tide', '.dpage--tide'))
-          if (await tap('.dpage__tab:has-text("Wind")')) take('wind', await read('wind', '.dpage--wind'))
-          await tap('.dpage__back')
+          await tap('.dpage__back, .tipage--tide .ppage__back')
           await wait(800)
         } else if ((await homeTile(ev, wait, 'wind')) === 'ok') {
           /* The Wind tile is the map on the wind layer (Section 5 refines it); the Wind page is the map's wind chip. */

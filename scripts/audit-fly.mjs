@@ -119,7 +119,7 @@ try {
     let pressed = false
     for (let i = 0; i < 40 && !pressed; i += 1) {
       await wait(250)
-      pressed = await ev(`(() => { const b = [...document.querySelectorAll('.drp__labsrow button, .tipage__actions button, .pf button')].find(b => b.textContent === 'Plan the flight' || b.textContent === 'Fly it yourself'); if (!b) return false; b.click(); return true })()`)
+      pressed = await ev(`(() => { const b = [...document.querySelectorAll('.drp__labsrow button, .tipage__actions button, .pf button')].find(b => b.textContent === 'Test flight' || b.textContent === 'Plan the flight' || b.textContent === 'Fly it yourself'); if (!b) return false; b.click(); return true })()`)
     }
     console.log(`  the Drone page: Preflight tab ${tabbed ? 'tapped' : 'NOT FOUND'}, Plan the flight ${pressed ? 'tapped' : 'NOT FOUND'}`)
     let up = false

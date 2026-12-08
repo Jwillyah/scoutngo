@@ -9,7 +9,8 @@ import { compassPoint } from '../core/field.ts'
 import { STABILITY_WORD } from '../core/localWind.ts'
 import { formatClock, formatHour, formatShortHour } from '../core/timezone.ts'
 import { overRated, windTo } from '../core/windModels.ts'
-import { AGREE_MPS, beachLine, hourIndexOf, cardinalBoxes, DIAL_C, DIAL_SIZE, dialLabels, dialSectors, modelsAgreeing, RING_R, sectorPath, windFlip } from '../core/windDial.ts'
+import { AGREE_MPS, beachLine, hourIndexOf, cardinalBoxes, DIAL_C, DIAL_SIZE, dialLabels, dialSectors, dialShown, modelsAgreeing, RING_R, sectorPath, windFlip } from '../core/windDial.ts'
+import { WIND_DIAL_INLAND } from '../config/flags.ts'
 import { coastFacing } from '../lib/coast.ts'
 import { retrying } from '../lib/retrying.ts'
 import { fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
@@ -178,7 +179,7 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
             {data === null ? 'Reading five forecasts…' : 'Models still loading · retrying'}
           </p>
         </div>
-        {shared === null ? null : (
+        {shared === null || !dialShown(face, WIND_DIAL_INLAND) ? null : (
           <div className="dwind__dialbox">
             <Dial facing={face} fromDeg={shared.fromDeg} />
           </div>
@@ -245,18 +246,21 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
         )}
       </div>
 
-      <div className="dwind__dialbox">
-        <Dial facing={face} fromDeg={headFrom} photo={photo} />
-        <p className="dwind__note">
-          {face === null
-            ? facing === 'inland'
-              ? `No beach within ${formatRange(CIRCLE_M, units.distance)} to draw · arrow points where the wind goes`
-              : facing === 'unavailable'
-                ? 'The map tiles for the beach didn\'t load · arrow points where the wind goes'
-                : 'Finding the beach… · arrow points where the wind goes'
-            : 'dashed line = the beach · arrow points where the wind goes'}
-        </p>
-      </div>
+      {/* Addendum 4, E2: the circle only at a real beach, the coastline under it (src/core/windDial.ts dialShown). */}
+      {dialShown(face, WIND_DIAL_INLAND) ? (
+        <div className="dwind__dialbox">
+          <Dial facing={face} fromDeg={headFrom} photo={photo} />
+          <p className="dwind__note">
+            {face === null
+              ? facing === 'inland'
+                ? `No beach within ${formatRange(CIRCLE_M, units.distance)} to draw · arrow points where the wind goes`
+                : facing === 'unavailable'
+                  ? 'The map tiles for the beach didn\'t load · arrow points where the wind goes'
+                  : 'Finding the beach… · arrow points where the wind goes'
+              : 'dashed line = the beach · arrow points where the wind goes'}
+          </p>
+        </div>
+      ) : null}
 
       <DCard label="Next 12 hours" className="dwind__hours">
         <div className="dwind__strip">

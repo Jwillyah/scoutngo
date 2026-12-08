@@ -276,12 +276,14 @@ try {
   await ev(`document.querySelector('.chip2[data-chip="tide"]')?.click()`)
   await checkPage('Tides, from its chip')
   if (await ev(`!!document.querySelector('.tipage--tide')`)) {
-    /* Batch SIMPLE-2, Section 1: the Tide page is the tap-in page; the old body, its Simple and Advanced, is what "More details ›" opens. */
-    if (await ev(`(() => { const m = document.querySelector('.tipage--tide .tipage__more'); if (!m) return false; m.click(); return true })()`)) {
-      await checkPage('Tides, More details')
-      await ev(`[...document.querySelectorAll('.dpage__back')].pop()?.click()`)
-      await wait(600)
-    } else fail('Tides: the tap-in page has no More details, so the detail page was not checked')
+    /*
+     * Batch SIMPLE-2, Section 1: the Tide page is the tap-in page. SIMPLE-5
+     * addendum 3, D3: it is the ONE Tide page, with no "More details ›" (the
+     * old body behind it was a second Tide page; src/config/flags.ts
+     * TIDE_MORE_DETAILS). The page itself was checked above; a More details
+     * on it is now the problem.
+     */
+    if (await ev(`!!document.querySelector('.tipage--tide .tipage__more')`)) fail('Tides: the one Tide page has a "More details ›" again (D3)')
   } else {
     await tab('Advanced')
     await checkPage('Tides, Advanced')

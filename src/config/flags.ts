@@ -335,3 +335,44 @@ export const SKY_GLASS_PAGE = true
  * draws nothing.
  */
 export const HOME_SKY_GLASS = true
+
+
+/**
+ * SIMPLE-5 addendum 4, E2 ("Wind: keep Map + Charts, ONE Charts page"): the
+ * Surf · Tide · Wind · Buoys tabs' Wind opening its own data page (the Wind
+ * page v2, src/components/WindPageV2.tsx). OFF: that tab opens the one Wind
+ * page on its Charts view (src/components/WindCharts.tsx), the same page the
+ * home's Wind tile reaches, and its Back returns to the tab it came from
+ * (src/lib/detailTabs.ts detailSwitch). On, the tab opens the v2 page again.
+ */
+export const WIND_TAB_DATA_PAGE = false
+
+/**
+ * SIMPLE-5 addendum 4, E2: the Wind page v2's compass circle (the satellite
+ * picture under it) drawn with no beach: "No beach within 4,921 ft to draw".
+ * OFF: the circle is drawn only at a real beach, with the coastline under it
+ * and the beach line on it (src/core/windDial.ts dialShown); elsewhere it is
+ * gone. On, it comes back everywhere.
+ */
+export const WIND_DIAL_INLAND = false
+
+/**
+ * SIMPLE-5 addendum 3, D3 ("One Tide page, merge, don't add"): the Tide
+ * page's "More details ›", the old body (today's curve, four tiles, the
+ * mirror-mornings list) as a second Tide page with its own headline and
+ * chart (8:44 PM, 5 Dec: "Low 2:31a" there, "Falling" here). OFF: one Tide
+ * page (src/lib/tidePage.ts tidePageModel), the same from the home's tile
+ * and the Surf · Tide · Wind · Buoys tabs, with no More details. On, the
+ * second page comes back behind More details, unchanged.
+ */
+export const TIDE_MORE_DETAILS = false
+
+/**
+ * SIMPLE-5 addendum 3, D2 ("Test flight on the Drone page"): Fly's door on
+ * Drone › Preflight only while Settings › Labs is on, worded "Plan the
+ * flight". OFF: "Test flight" is on Preflight on every phone, and the tap
+ * lets the guards decide per device (src/components/PlanMode.tsx no3D: Labs
+ * off says so, a phone that ran out of memory gets "3D needs more memory than
+ * this phone allows · Back to 2D", never a reload). On, the old door again.
+ */
+export const DRONE_FLY_LABS_ONLY = false

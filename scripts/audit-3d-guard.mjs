@@ -83,7 +83,7 @@ try {
   const STATE = `JSON.stringify({ loads: window.__loads, clay: !!document.querySelector('.clay__canvas'), shown: !!document.querySelector('.clay--shown'), fly: !!document.querySelector('.fly__stick'), card: document.querySelector('.screenfail__title')?.textContent ?? null, clayCard: document.querySelector('[data-clay-memory] .clay__errtitle')?.textContent ?? null, kept: localStorage.getItem(${JSON.stringify(FAILED_3D_KEY)}), builds: window.__clayBuilds ?? 0 })`
   const state = async () => JSON.parse(await ev(STATE))
   const threeDButton = `document.querySelector('button[aria-label="Open the 3D clay model"]')`
-  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
+  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Test flight|Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
   /* Nothing opens 3D or Fly by itself for `ms`, and the page does not reload: checked every second. */
   const staysShut = async (label, ms, loads) => {
     for (let t = 0; t < ms; t += 1000) {

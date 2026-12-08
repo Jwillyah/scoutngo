@@ -99,6 +99,8 @@ export const AUDITS = [
   { name: '3d five', script: 'audit-3d-five.mjs', summary: /3D FIVE PROBLEMS/ },
   /* Batch SIMPLE-4, Section 0: a failure in 3D or Fly (a kill in Fly, a lost context) stays failed, across reloads, until the user taps Try again. */
   { name: '3d guard', script: 'audit-3d-guard.mjs', summary: /3D GUARD PROBLEMS/ },
+  /* SIMPLE-5 addendum 3, D2: Drone › Preflight › Test flight and back, 20 rounds each on Chromium (Android) and WebKit (iPhone): zero reloads; off an iPhone every round flies. */
+  { name: 'test flight', script: 'audit-test-flight.mjs', summary: /TEST FLIGHT PROBLEMS/ },
   { name: 'airspace', script: 'audit-airspace.mjs', summary: /AIRSPACE PROBLEMS/ },
   /* Batch SIMPLE-5, addendum B1: Lisbon, Bali and Sydney, home and every tile's page: a value or a plain fallback, zero errors, no US-only source asked. */
   { name: 'abroad', script: 'audit-abroad.mjs', summary: /ABROAD PROBLEMS/, pattern: /PROBLEM|ABORTED/ },

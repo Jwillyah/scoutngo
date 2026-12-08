@@ -372,6 +372,8 @@ try {
         return {
           verdict: head.textContent,
           dial: p.querySelector('.dwind__arrow')?.getAttribute('data-to') ?? null,
+          circle: !!p.querySelector('.dwind__dial'),
+          beach: !!p.querySelector('.dwind__dial [data-beach]'),
           arrows: [...p.querySelectorAll('.dwind__ha path')].map((a) => a.getAttribute('transform')),
           tiles: [...p.querySelectorAll('.dwind__tile')].map((t) => t.textContent),
           text: p.textContent,
@@ -383,7 +385,10 @@ try {
     if (o === null) fail(`${label}: More details did not open the Wind page with a reading`)
     else {
       if (!/from the N\b/.test(o.verdict)) fail(`${label}: More details: a north wind reads "${o.verdict}"`)
-      if (o.dial === null || Math.abs(Number(o.dial) - 180) > 5) fail(`${label}: More details: the dial's arrow does not point south (to ${o.dial})`)
+      /* SIMPLE-5 addendum 4, E2: the compass circle only at a real beach, with the beach drawn on it; with the map tiles refused here no beach is known, so no circle. */
+      if (o.circle && !o.beach) fail(`${label}: More details: the compass circle is drawn with no beach on it (E2)`)
+      if (!o.circle) console.log('  no beach known (the map tiles are refused in this audit): no compass circle, as E2 says')
+      else if (o.dial === null || Math.abs(Number(o.dial) - 180) > 5) fail(`${label}: More details: the dial's arrow does not point south (to ${o.dial})`)
       if (o.arrows.length < 6 || !o.arrows.every((t) => /rotate\((17[5-9]|18[0-5])(\.\d+)?\)/.test(t ?? ''))) fail(`${label}: More details: the 12 hours' arrows do not all point south: ${JSON.stringify(o.arrows.slice(0, 3))}`)
       if (!o.tiles.some((t) => /At 400 ft.*over rated/.test(t))) fail(`${label}: More details: the 400 ft tile does not say it is over the Air 3S's rating: ${JSON.stringify(o.tiles)}`)
       if (!o.tiles.some((t) => /Nearest station.*NNE.*KNTU · \d+ (min|h)/.test(t))) fail(`${label}: More details: the station tile is not KNTU from the NNE with its age: ${JSON.stringify(o.tiles)}`)

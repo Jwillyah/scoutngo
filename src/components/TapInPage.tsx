@@ -76,6 +76,8 @@ export interface TapInPageProps {
   maxRows?: number
   /** "More details ›": opens the page's existing detail screen. */
   onMore?: () => void
+  /** The round Map button (PageShell), for a tap-in page that is the page's only view (SIMPLE-7: D3's one Tide page). */
+  onMap?: () => void
   /** `href`: an outside link (Drone's "Request in an FAA app ›"), opened in a new tab; `onClick` is then not used. */
   actions?: readonly { label: string; onClick: () => void; primary?: boolean; href?: string }[]
   /** Under the actions (Drone: the Labs-only "Plan the flight" row). */
@@ -88,7 +90,7 @@ export interface TapInPageProps {
 
 const warned = new Set<string>()
 
-export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, rowsFirst = false }: TapInPageProps) {
+export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, onMap, rowsFirst = false }: TapInPageProps) {
   const [own, setTab] = useState<string>(openTab(tabs, initialTab))
   const tab = controlled ?? own
   const go = (id: string) => {
@@ -140,7 +142,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
   )
 
   return (
-    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines}>
+    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines} onMap={onMap}>
       <div
         className="tipage__swipe"
         onTouchStart={(e) => {

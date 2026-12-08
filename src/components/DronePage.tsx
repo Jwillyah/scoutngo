@@ -1,6 +1,6 @@
 import '../styles/drone.css'
 import { AIR_FOOT } from '../core/safetyWords.ts'
-import { DRONE_PAGE_OLD_LAYOUT, DRONE_PLAN_TAB, DRONE_WIND_ROWS } from '../config/flags.ts'
+import { DRONE_FLY_LABS_ONLY, DRONE_PAGE_OLD_LAYOUT, DRONE_PLAN_TAB, DRONE_WIND_ROWS } from '../config/flags.ts'
 import { useLabs3D } from '../lib/labs3d.ts'
 import { useEffect, useRef, useState } from 'react'
 import { getPosition, getTimes } from 'suncalc'
@@ -8,7 +8,7 @@ import type { AirspaceAtPoint } from '../core/airspaceCard.ts'
 import { DRONE_LIGHT_RATIO } from '../core/briefing.ts'
 import { TFR_RADIUS_MI } from '../core/tfrLine.ts'
 import { airspaceRead, LAANC_URL } from '../core/droneAirRead.ts'
-import { droneTabFor, droneTabs, type DroneTab, type DroneTabAsked } from '../core/dronePage.ts'
+import { droneTabFor, droneTabs, flyDoor, type DroneTab, type DroneTabAsked } from '../core/dronePage.ts'
 import { AIR_WAIT_MS, preflightRows } from '../core/dronePreflight.ts'
 import { dialRead } from '../core/calmDial.ts'
 import { atMarker, type FaaArea } from '../core/faaLive.ts'
@@ -399,6 +399,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const [tab, setTab] = useState<DroneTab>(startAt)
   /* Batch SIMPLE-1, Section 1: the 3D flight's door, only while Settings › Labs is on. */
   const [labs3D] = useLabs3D()
+  const door = flyDoor(labs3D, DRONE_FLY_LABS_ONLY)
   const [airSeen, setAirSeen] = useState(startAt === 'airspace')
   const track = useRef<HTMLDivElement>(null)
   const index = (t: DroneTab) => DRONE_TABS.findIndex((x) => x.id === t)
@@ -482,13 +483,13 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
         {...(isPf ? { hero: head, rows: preflightTapRows(preflight, (t) => pick(t)) } : {})}
         actions={isPf ? [...(usAir ? [{ label: 'Request in an FAA app', onClick: () => undefined, href: LAANC_URL, primary: true }] : []), { label: 'Plan a shoot', onClick: onPlanShoot }] : []}
         after={
-          isPf && labs3D ? (
-            /* Batch SIMPLE-1, Section 1 (docs/batches/simple-decisions.md): Fly's door, only while Settings › Labs is on. */
+          isPf && door !== null ? (
+            /* Addendum 3, D2: "Test flight", Fly's door, on every phone; the guards decide at the tap (src/core/dronePage.ts flyDoor). */
             <div className="drp__labsrow">
-              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs">
-                Plan the flight
+              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs" data-test-flight>
+                {door.label}
               </button>
-              <span className="drp__labs" id="drp-labs">in 3D · Labs, off in Settings</span>
+              <span className="drp__labs" id="drp-labs">{door.note}</span>
             </div>
           ) : null
         }
@@ -559,12 +560,12 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
             * keeps 3D and Fly on to test them (Section 4). So, under the two, while
             * Settings › Labs is on, and gone with it.
             */}
-          {labs3D ? (
+          {door !== null ? (
             <div className="drp__labsrow">
-              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs">
-                Plan the flight
+              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs" data-test-flight>
+                {door.label}
               </button>
-              <span className="drp__labs" id="drp-labs">in 3D · Labs, off in Settings</span>
+              <span className="drp__labs" id="drp-labs">{door.note}</span>
             </div>
           ) : null}
         </div>

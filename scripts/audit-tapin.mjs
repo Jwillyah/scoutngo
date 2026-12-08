@@ -6,15 +6,17 @@
  *
  * At 390 x 844, 390 x 664 (a Safari tab), 412 x 915 and 390 x 844 standalone
  * (the iPhone's insets, 47 px and 34 px, set where the app reads them):
- *   - the page is there, with its eyebrow (Rising / Falling / Turning), a
- *     next-turn value ("Low 5:48p"), a line under it, the tide curve with a
- *     now line, and rows ending in "More details"
+ *   - the page is there (SIMPLE-5 addendum 3, D3, the one Tide page): the
+ *     headline "Falling · 1.5 ft", the line "Low 0.0 ft at 2:31 AM · in 5 h
+ *     47 min", the curve with a now line, night shaded, every high and low
+ *     marked with its time and height, four ticks; rows Next low · Next high
+ *     · Range · Mirror morning · Station (and Water when measured), and NO
+ *     "More details" (the old body was the second Tide page)
  *   - nothing is covered: the header, the first row and the foot are each
  *     on top at their own centre; the foot is inside the window; in
  *     standalone nothing sits under the status bar or the home bar
  *   - every button on it is at least 44 px
  *   - the foot is "How we got this ›" left and the safety line right
- *   - "More details ›" opens the existing detail page, and Back returns
  *
  * AND IT CAN FAIL: it counts what it looked at, and fails when it found no
  * page, no curve, or no rows (docs/failure-modes.md, B).
@@ -79,6 +81,9 @@ const LOOK = `(() => {
     value: root.querySelector('.tipage__value')?.textContent ?? null,
     line: root.querySelector('.tipage__sub')?.textContent ?? null,
     curve: !!root.querySelector('.tcurve--page .tcurve__line'),
+    nights: root.querySelectorAll('.tcurve--page [data-tide-night]').length,
+    ticks: root.querySelectorAll('.tcurve--page .tcurve__tick').length,
+    marks: [...root.querySelectorAll('.tcurve--page [data-tide-mark] text')].map((t) => t.textContent),
     nowLine: !!root.querySelector('.tcurve--page [data-now] line'),
     rows: rows.length,
     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
@@ -148,16 +153,20 @@ try {
       continue
     }
     looked += 1
-    console.log(`  ${JSON.stringify({ title: l.title, sub: l.sub, eyebrow: l.eyebrow, value: l.value, line: l.line, rows: l.labels })}`)
+    console.log(`  ${JSON.stringify({ title: l.title, sub: l.sub, eyebrow: l.eyebrow, value: l.value, line: l.line, rows: l.labels, marks: l.marks, ticks: l.ticks, nights: l.nights })}`)
     await page.screenshot({ path: join(OUT, `tide-${look.key}.png`) })
     if (l.title !== 'Tide') fail(`${look.key}: the title reads ${JSON.stringify(l.title)}`)
     if (!/ · now$/.test(l.sub ?? '')) fail(`${look.key}: the line under the title reads ${JSON.stringify(l.sub)}, not "<spot> · now"`)
-    if (!/^(Rising|Falling|Turning)$/.test(l.eyebrow ?? '')) fail(`${look.key}: the eyebrow reads ${JSON.stringify(l.eyebrow)}`)
-    if (!/^(High|Low) \d{1,2}:\d{2}[ap]$/.test(l.value ?? '')) fail(`${look.key}: the big value reads ${JSON.stringify(l.value)}, not "Low 5:48p"`)
+    /* D3: "Falling · 1.5 ft", then "Low 0.0 ft at 2:31 AM · in 5 h 47 min". */
+    if (!/^(Rising|Falling|Turning)( · -?\d+\.\d+ (ft|m))?$/.test(l.value ?? '')) fail(`${look.key}: the big value reads ${JSON.stringify(l.value)}, not "Falling · 1.5 ft"`)
+    if (!/^(High|Low) -?\d+\.\d+ (ft|m) at \d{1,2}:\d{2} [AP]M( · in .+)?$/.test(l.line ?? '')) fail(`${look.key}: the line under it reads ${JSON.stringify(l.line)}, not "Low 0.0 ft at 2:31 AM · in 5 h 47 min"`)
+    if (l.nights === 0) fail(`${look.key}: no night shaded on a 24-hour curve`)
+    if (l.ticks !== 4) fail(`${look.key}: the curve has ${l.ticks} time ticks, not 4`)
+    if (l.marks.length === 0 || !l.marks.every((m) => / · -?\d+\.\d+ (ft|m)$/.test(m))) fail(`${look.key}: the highs and lows are not each marked with a time and a height: ${JSON.stringify(l.marks)}`)
     if (!l.curve) fail(`${look.key}: no tide curve`)
     if (!l.nowLine) fail(`${look.key}: the curve has no now line`)
-    if (l.rows < 2 || l.rows > 6) fail(`${look.key}: ${l.rows} rows (at most five and More details)`)
-    if (!l.more || l.labels[l.labels.length - 1] !== 'More details') fail(`${look.key}: "More details" is not the last row: ${JSON.stringify(l.labels)}`)
+    if (JSON.stringify(l.labels.slice(0, 5)) !== JSON.stringify(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station']) || l.rows > 6 || (l.rows === 6 && l.labels[5] !== 'Water')) fail(`${look.key}: the rows read ${JSON.stringify(l.labels)}, not Next low · Next high · Range · Mirror morning · Station (· Water)`)
+    if (l.more) fail(`${look.key}: the Tide page has a "More details" (D3: one Tide page; src/config/flags.ts TIDE_MORE_DETAILS)`)
     if (l.how !== 'How we got this ›') fail(`${look.key}: the foot's left reads ${JSON.stringify(l.how)}`)
     if (l.safety !== 'Forecasts can be wrong · look first') fail(`${look.key}: the foot's right reads ${JSON.stringify(l.safety)}`)
     for (const [k, v] of Object.entries(l.top)) if (!v) fail(`${look.key}: the ${k} is covered`)
@@ -168,19 +177,10 @@ try {
     if (b.back !== null && b.back.top < look.top) fail(`${look.key}: the back button starts at ${b.back.top}, under the status bar (${look.top})`)
     if (b.body !== null && b.foot !== null && b.body.bottom > b.foot.top + 1) fail(`${look.key}: the body (to ${b.body.bottom}) runs under the foot (from ${b.foot.top})`)
     /* The last row of a page that scrolls is reachable: bring it up and it must be on top. */
-    const more = await ev(`(() => { const m = document.querySelector('.tipage--tide .tipage__more'); if (!m) return null; m.scrollIntoView({ block: 'nearest' }); const r = m.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: t !== null && m.contains(t), bottom: Math.round(r.bottom), foot: Math.round(document.querySelector('.tipage--tide .dpage__foot').getBoundingClientRect().top) } })()`)
-    if (more === null || !more.on) fail(`${look.key}: "More details" cannot be brought onto the glass`)
-    else if (more.bottom > more.foot + 1) fail(`${look.key}: "More details" ends at ${more.bottom}, under the foot (${more.foot})`)
+    const last = await ev(`(() => { const rs = document.querySelectorAll('.tipage--tide .tipage__row'); const m = rs[rs.length - 1]; if (!m) return null; m.scrollIntoView({ block: 'nearest' }); const r = m.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: t !== null && (m.contains(t) || t.contains(m)), bottom: Math.round(r.bottom), foot: Math.round(document.querySelector('.tipage--tide .dpage__foot')?.getBoundingClientRect().top ?? 1e9) } })()`)
+    if (last === null || !last.on) fail(`${look.key}: the last row cannot be brought onto the glass`)
+    else if (last.bottom > last.foot + 1) fail(`${look.key}: the last row ends at ${last.bottom}, under the foot (${last.foot})`)
     if (look.key === '390x844') {
-      /* More details: the existing detail page, unchanged; Back: the skeleton again. */
-      await page.locator('.tipage--tide .tipage__more').tap()
-      await wait(1200)
-      const old = await ev(`({ detail: !!document.querySelector('.dpage--tide .dtide__curvecard'), tipage: !!document.querySelector('.tipage--tide') })`)
-      if (!old.detail || old.tipage) fail(`More details did not open the existing Tide page: ${JSON.stringify(old)}`)
-      await page.screenshot({ path: join(OUT, 'tide-more.png') })
-      await page.locator('.dpage--tide .dpage__back').first().tap()
-      await wait(800)
-      if (!(await ev(`!!document.querySelector('.tipage--tide')`))) fail('Back from the detail page did not return to the Tide page')
       /* A sideways drag along the curve is the time, not a page change, and the page stays. */
       const box = await page.locator('.tipage--tide .tcurve--page').boundingBox()
       if (box === null) fail('no curve to drag along')

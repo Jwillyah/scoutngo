@@ -348,7 +348,7 @@ try {
   if (await tap('.home [data-tile="drone"]', 'drone page')) {
     /* Batch SIMPLE-1, Section 1: on the Preflight tab, under its two buttons, while Labs is on. */
     await tap('button[role="tab"]:has-text("Preflight")', 'the Preflight tab')
-    if (await tap('.drp__labsrow button:has-text("Plan the flight")', 'drone view')) {
+    if (await tap('.drp__labsrow button.drp__fly', 'drone view')) {
       await wait(3000)
       await look('drone view hud')
     }

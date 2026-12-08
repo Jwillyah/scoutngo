@@ -99,7 +99,7 @@ try {
     }
     return s
   }
-  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
+  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Test flight|Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
   let last = null
   for (let n = 1; n <= ROUNDS; n += 1) {
     /* 3D from the 2D map. */
