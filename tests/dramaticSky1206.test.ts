@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CEILING_FT, dramaticSky, NEAR_KM, SUN_UNDER_DEG } from '../src/core/dramaticSky.ts'
+import { getPosition } from 'suncalc'
+import { CEILING_FT, DRAMA_DECK_KT, dramaticSky, NEAR_KM, SUN_OVER_DEG, SUN_UNDER_DEG } from '../src/core/dramaticSky.ts'
 import { FAST_CLOUD_KT, type LevelWind } from '../src/core/deckMotion.ts'
 import { satRead, type SatRead } from '../src/core/goesNowcast.ts'
 import { parseMetarSky } from '../src/core/metar.ts'
@@ -18,6 +19,7 @@ import { dramaNow } from '../src/lib/dramaNow.ts'
 const six = JSON.parse(readFileSync('fixtures/truth/2026-12-06-norfolk-sunset.json', 'utf8'))
 const four = JSON.parse(readFileSync('fixtures/truth/2026-12-04-norfolk-sunset.json', 'utf8'))
 const NORFOLK = { lat: 36.85, lon: -76.29 }
+const KT = 3600 / 1852
 const at = (day: string, hhmm: string) => new Date(`2026-12-${day}T${hhmm}:00-05:00`)
 
 const reports = (list: { at: string; metar: string }[]) =>
@@ -48,10 +50,12 @@ const sixAt = (hhmm: string) => {
 }
 
 describe('H9: 6 Dec, 4:15 to 4:45 PM near Norfolk', () => {
-  it('the thresholds are the batch\'s: a deck at or under 8,000 ft, 20 kt, the sun under 15°', () => {
-    expect([CEILING_FT, FAST_CLOUD_KT, SUN_UNDER_DEG, NEAR_KM]).toEqual([8000, 20, 15, 25])
+  it('the thresholds: a deck at or under 8,000 ft, 15 kt (SIMPLE-7: 20 kt was arbitrary), the sun under 15°', () => {
+    expect([CEILING_FT, DRAMA_DECK_KT, SUN_UNDER_DEG, NEAR_KM]).toEqual([8000, 15, 15, 25])
+    /* The stale-report rule's own speed (deckMotion.ts) is a different question and stays. */
+    expect(FAST_CLOUD_KT).toBe(20)
   })
-  it.each(['16:31', '16:37', '16:45'])('%s: "Dramatic sky now · dark deck, bright gap" toward the sun', (hhmm) => {
+  it.each(['16:15', '16:23', '16:31', '16:37', '16:45'])('%s: "Dramatic sky now · dark deck, bright gap" toward the sun', (hhmm) => {
     const d = sixAt(hhmm)
     expect(d?.head).toBe('Dramatic sky now')
     expect(d?.line).toMatch(/^dark deck, bright gap (WSW|SW)$/)
@@ -64,12 +68,20 @@ describe('H9: 6 Dec, 4:15 to 4:45 PM near Norfolk', () => {
     expect(sixAt('16:37')?.line).not.toMatch(/shelf/i)
   })
   /*
-   * Not before 4:30: the models' wind at the deck's layers was under FAST_CLOUD_KT for the 4 PM hour
-   * (850 hPa 18.7 kt from 193°; at 7,000 ft, between 850 and 700 hPa, 18.8 kt), so 4:15 to 4:30 say
-   * nothing until the 5 PM hour's 21.2 kt at 850 hPa is the nearest, from 4:31. The threshold is the batch's, kept.
+   * By 4:15 (SIMPLE-7, Section 0.2): the models' wind at the deck's layers for the 4 PM hour was
+   * 18.7 kt at 850 hPa from 193° and 18.8 kt at 7,000 ft: under the old 20 kt (it fired only from
+   * 4:31), over 15 kt. The first report of the deck (KCPK 4:15 PM) is the first minute it can say it.
    */
-  it.each(['16:15', '16:23', '16:30'])('%s: the forecast wind at the deck was under 20 kt that hour: nothing (said in the report)', (hhmm) => {
-    expect(sixAt(hhmm)).toBeNull()
+  it('the first minute it fires is 4:15 PM, the KCPK report of the deck; 4:14 has no deck yet', () => {
+    expect(sixAt('16:15')).not.toBeNull()
+    expect(sixAt('16:14')).toBeNull()
+  })
+  it('a deck moving under 15 kt still says nothing', () => {
+    const now = at('06', '16:23')
+    const slow = sixWinds.map((h) => ({ ...h, winds: h.winds.map((w) => ({ ...w, mps: 14.9 / KT })) }))
+    expect(dramaNow(NORFOLK, now, latest(sixReports, now), { read: sixLine(now), event: sixSun }, slow)).toBeNull()
+    const fast = sixWinds.map((h) => ({ ...h, winds: h.winds.map((w) => ({ ...w, mps: 15.1 / KT })) }))
+    expect(dramaNow(NORFOLK, now, latest(sixReports, now), { read: sixLine(now), event: sixSun }, fast)?.head).toBe('Dramatic sky now')
   })
   it('each piece of evidence is needed: no satellite, a shut line, stale reports, slow winds or a high sun: nothing', () => {
     const now = at('06', '16:23')
@@ -83,12 +95,29 @@ describe('H9: 6 Dec, 4:15 to 4:45 PM near Norfolk', () => {
     const noon = at('06', '12:30')
     expect(dramaNow(NORFOLK, noon, latest(sixReports, at('06', '16:23')), { read: sixLine(noon), event: sixSun }, sixWinds)).toBeNull()
   })
-  it('the base alone would not have said it: the deck\'s 7,000 ft layer is the fast one', () => {
+  it('never after civil dusk: no sunlight is left for a bright gap (the sun under −6°)', () => {
+    expect(SUN_OVER_DEG).toBe(-6)
+    let fired = 0
+    for (let m = 16 * 60; m <= 18 * 60; m += 1) {
+      const hhmm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+      if (sixAt(hhmm) === null) continue
+      fired += 1
+      /* suncalc 2.0 answers in degrees, as src/lib/dramaNow.ts reads it. */
+      expect(getPosition(at('06', hhmm), NORFOLK.lat, NORFOLK.lon).altitude, hhmm).toBeGreaterThanOrEqual(-6)
+    }
+    expect(fired).toBeGreaterThan(0)
+    expect(sixAt('17:44')).toBeNull()
+  })
+  it('the deck moves with its fastest layer, not its base alone: the 7,000 ft layer is the fast one', () => {
     const now = at('06', '16:23')
-    const kcpk = latest(sixReports, now).find((r) => r.sky.station === 'KCPK')
+    const st = latest(sixReports, now)
+    const kcpk = st.find((r) => r.sky.station === 'KCPK')
     expect(kcpk?.sky.groups.map((g) => `${g.amount}${g.baseFt}`)).toEqual(['BKN4000', 'BKN4600', 'BKN7000'])
     const baseOnly = { ...kcpk!, sky: { ...kcpk!.sky, groups: kcpk!.sky.groups.slice(0, 1) } }
-    expect(dramaNow(NORFOLK, now, [baseOnly], { read: sixLine(now), event: sixSun }, sixWinds)).toBeNull()
+    /* Winds that shear with height, one bearing: 10 kt at 1,500 m (the base's), 25 kt at 3,000 m; 7,000 ft reads about 16 kt. */
+    const sheared = sixWinds.map((h) => ({ ...h, winds: [{ heightM: 1500, mps: 10 / KT, fromDeg: 240 }, { heightM: 3000, mps: 25 / KT, fromDeg: 240 }] }))
+    expect(dramaNow(NORFOLK, now, [baseOnly], { read: sixLine(now), event: sixSun }, sheared)).toBeNull()
+    expect(dramaNow(NORFOLK, now, st, { read: sixLine(now), event: sixSun }, sheared)?.why).toMatch(/the deck moving 16 kt \(the forecast wind at 7,000 ft\)/)
   })
 })
 

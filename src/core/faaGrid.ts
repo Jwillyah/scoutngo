@@ -166,3 +166,44 @@ export function lookupCell(grid: FacilityGrid, lat: number, lon: number): Facili
   }
   return null
 }
+
+/*
+ * ON A GRID LINE (SIMPLE-5 addendum, D1.5; done in SIMPLE-7). On 5 Dec at
+ * 8:43 PM the location dot sat on the line between a 200 ft and a 300 ft
+ * cell. The floor above picks one of them by which side of the line the
+ * coordinate's last digits fall, and a dot is not that exact. Within
+ * GRID_LINE_M of a line between cells of different ceilings, the answer is
+ * the LOWER cell, said as such: "on a grid line · using the lower 200 ft".
+ *
+ * GRID_LINE_M is the tolerance the class airspace extract already states for
+ * its own edges ("a pin within that of an edge could fall either side",
+ * src/lib/airspace.ts boundaryMetres: AIRSPACE_SIMPLIFY_DEGREES, about 28 m),
+ * passed in by the caller. The neighbourhood is a square: the point moved by
+ * that much north, south, east, west and on the diagonals (a corner of four
+ * cells counts). A neighbour with no cell is not a ceiling and is left out:
+ * the point's own answer stands for it.
+ */
+export interface GridLineRead {
+  /** The cell to use: the point's own, or on a line the one with the lowest ceiling. */
+  cell: FacilityCell | null
+  /** The distinct ceilings the line divides, low to high, when the point is on one; null otherwise. */
+  line: readonly number[] | null
+}
+export function lookupCellOnLine(grid: FacilityGrid, lat: number, lon: number, toleranceM: number): GridLineRead {
+  const own = lookupCell(grid, lat, lon)
+  if (own === null || !(toleranceM > 0)) return { cell: own, line: null }
+  const dLat = toleranceM / 111_320
+  const cos = Math.cos((lat * Math.PI) / 180)
+  const dLon = cos > 1e-6 ? toleranceM / (111_320 * cos) : 0
+  let low = own
+  const ceilings = new Set<number>([own.ceilingFeet])
+  for (const a of [-1, 0, 1])
+    for (const b of [-1, 0, 1]) {
+      if (a === 0 && b === 0) continue
+      const c = lookupCell(grid, lat + a * dLat, lon + b * dLon)
+      if (c === null) continue
+      ceilings.add(c.ceilingFeet)
+      if (c.ceilingFeet < low.ceilingFeet) low = c
+    }
+  return { cell: low, line: ceilings.size > 1 ? [...ceilings].sort((x, y) => x - y) : null }
+}

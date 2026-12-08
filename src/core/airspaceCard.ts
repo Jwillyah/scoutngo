@@ -26,6 +26,8 @@ export interface AirspaceAtPoint {
   classes: readonly string[]
   /** The facility map's ceiling in feet above ground, or null when the grid has no cell here. */
   gridCeilingFeet: number | null
+  /** D1.5: the ceilings a grid line divides when the point is on one, low to high (gridCeilingFeet is then the lower); null or absent otherwise. */
+  gridLine?: readonly number[] | null
   specialUse: readonly SpecialUseArea[]
   /** Every park unit over the point. Units overlap: a scenic trail runs through a park. */
   parks: readonly ParkUnit[]

@@ -241,12 +241,17 @@ export function atMarker(layers: FaaLayers, at: LatLon, todayIso: string): AtMar
   }
 }
 
-/** The sheet's headline: "Class D · max 250 ft here", from the baked class airspace and grid. Never "clear". */
-export function markerHeadline(classes: readonly string[], ceilingFt: number | null): string {
+/**
+ * The sheet's headline: "Class D · max 250 ft here", from the baked class airspace and grid. Never "clear".
+ * On a grid line (D1.5, src/core/faaGrid.ts lookupCellOnLine) the ceiling is the lower cell's, and said so:
+ * "Class D · on a grid line · using the lower 200 ft".
+ */
+export function markerHeadline(classes: readonly string[], ceilingFt: number | null, onGridLine = false): string {
   const controlled = classes.filter((c) => c !== 'E')
   const cls = controlled[0] ?? (classes.includes('E') ? 'E' : null)
-  if (cls === null) return ceilingFt === null ? 'No class airspace in the app’s data here' : `Facility map · max ${ceilingFt} ft here`
-  return ceilingFt === null ? `Class ${cls} · no grid square here` : `Class ${cls} · max ${ceilingFt} ft here`
+  const max = ceilingFt === null ? null : onGridLine ? `on a grid line · using the lower ${ceilingFt} ft` : `max ${ceilingFt} ft here`
+  if (cls === null) return max === null ? 'No class airspace in the app’s data here' : `Facility map · ${max}`
+  return max === null ? `Class ${cls} · no grid square here` : `Class ${cls} · ${max}`
 }
 
 /** Miles to one decimal under 10, whole past it: "0.8 mi", "12 mi". */

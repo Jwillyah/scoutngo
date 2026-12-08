@@ -7,7 +7,7 @@
  * the sense of safe, and the sky word for WMO code 0 is "Sunny" by day and
  * "Clear sky" at night only as a description of cloud.
  */
-import type { SurfCall } from './surfCall.ts'
+import { CALM_GLASSY_KT, type SurfCall } from './surfCall.ts'
 import { windTag, type WindTag } from './briefing.ts'
 import { skyStep, stepWord, type StepEvidence } from './skyStep.ts'
 import { getTimes } from 'suncalc'
@@ -16,6 +16,7 @@ import { surfOn, surfTag, type SurfShape } from './surf.ts'
 import { rangeEnds } from './surfRange.ts'
 
 const HOUR = 3_600_000
+const KT_PER_MPS = 3600 / 1852
 
 /* ------------------------------------------------------------ the sky word */
 
@@ -325,6 +326,21 @@ export function windSideAt(fromDeg: number | null, spotFacing: number | null, be
   if (beach === null || beach.facing === null || beach.km / 1.609344 > WIND_BEACH_MI) return null
   const w = windSideWords(fromDeg, beach.facing)
   return w === null ? null : `${w} at ${beach.name}`
+}
+
+/*
+ * THE CALM WORD (SIMPLE-5 addendum, D1.3; done in SIMPLE-7). 3 kt WSW at
+ * Virginia Beach is offshore, and the tile said "offshore" as if it blew;
+ * under WIND_CALM_WORD_KT the side leads with "Calm": "Calm · offshore".
+ * The threshold is the Surf tile's "Calm · glassy" (src/core/surfCall.ts
+ * CALM_GLASSY_KT, the raw speed, not the rounded one), so the two tiles call
+ * the same hour calm. No side (under CALM_KT the vane has no direction, or no
+ * beach): nothing added; the value already says "Calm" under 3 kt.
+ */
+export const WIND_CALM_WORD_KT = CALM_GLASSY_KT
+export function windCalmSide(side: string | null, mps: number | null): string | null {
+  if (side === null || mps === null || !Number.isFinite(mps)) return side
+  return mps * KT_PER_MPS < WIND_CALM_WORD_KT ? `Calm · ${side}` : side
 }
 
 /*

@@ -10,13 +10,14 @@ import type { LatLon } from '../core/geo.ts'
 import { parkUnitsAt, refugesAt, specialUseAt } from '../core/restrictions.ts'
 import { airspaceAnswer } from './airspace.ts'
 import { restrictions } from './restrictions.ts'
-import { facilityCellAt } from './uasfm.ts'
+import { facilityCellAt, facilityGridLine } from './uasfm.ts'
 
 export async function airspaceAtPoint(at: LatLon, droneFeet: number): Promise<AirspaceAtPoint> {
   const [answer, closed] = await Promise.all([airspaceAnswer(at), restrictions()])
   return {
     classes: answer.hits.map((hit) => hit.cls),
     gridCeilingFeet: facilityCellAt(at.lat, at.lon)?.ceilingFeet ?? null,
+    gridLine: facilityGridLine(at.lat, at.lon),
     specialUse: specialUseAt(closed.specialUse, at),
     parks: parkUnitsAt(closed.parks, at),
     /* Batch SIMPLE-1, Section 3: the National Wildlife Refuges, baked beside the parks. */

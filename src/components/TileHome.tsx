@@ -2,7 +2,7 @@ import '../styles/home-tiles.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
-import { skyStripLit, windSideAt, windTileLine } from '../core/homeDay.ts'
+import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
@@ -325,8 +325,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const windPart: WindPart = {
     value: said === null ? null : { text: said, shared: { key: 'wind' } },
     tag: null,
-    /* SIMPLE-6: the side word first, never cut; the gusts give way on a narrow tile (src/core/homeDay.ts windTileLine). */
-    line: windTileLine(gustWords(wind, units.wind), side),
+    /* SIMPLE-6: the side word first, never cut; the gusts give way on a narrow tile (src/core/homeDay.ts windTileLine). D1.3: under 5 kt, "Calm · offshore" (windCalmSide). */
+    line: windTileLine(gustWords(wind, units.wind), windCalmSide(side, wind?.mps ?? null)),
     /* Home_Visual: now and every 2 h, each with its speed. The same windAt, leaned to the station, as the words. */
     steps: wx === null ? null : [0, 2, 4, 6, 8].map((h) => {
       const w = h === 0 ? wind : windAt(wx, new Date(now.getTime() + h * HOUR), obs, now)

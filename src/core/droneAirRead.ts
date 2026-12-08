@@ -56,7 +56,7 @@ export function airspaceRead(here: AirspaceAtPoint, cell: FacilityCell | null): 
     controlled: classes.length > 0,
     laanc: cell?.routes.includes('107-AA') ?? false,
     path: laancPath(cell, here.droneFeet),
-    headline: markerHeadline(classes, ceilingFt),
+    headline: markerHeadline(classes, ceilingFt, ceilingFt !== null && (here.gridLine ?? null) !== null),
     row: { big, small: cell?.icao ?? null },
   }
 }
