@@ -1,0 +1,1768 @@
+diff --git a/scripts/audit-overflow.mjs b/scripts/audit-overflow.mjs
+index 3bd6b9e..de36c10 100644
+--- a/scripts/audit-overflow.mjs
++++ b/scripts/audit-overflow.mjs
+@@ -227,7 +227,8 @@ try {
+      * that scroll the last row (More details) is on screen, above the pinned foot and on top: nothing covered,
+      * everything reachable. Every other page still fits with nothing scrolling.
+      */
+-    const tap = page.matches('.tipage') ? page.querySelector('.dpage__body') : null
++    /* SIMPLE-7, S2.3: the Surf page as Sky Glass (.sglass) scrolls its one body the same way, More details last. */
++    const tap = page.matches('.tipage, .sglass') ? page.querySelector('.dpage__body') : null
+     const scrolls = [...page.querySelectorAll('*')].filter((e) => e !== tap && (() => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1 })()).map((e) => e.className + ' ' + e.scrollHeight + '/' + e.clientHeight)
+     let reach = null
+     if (tap !== null) {
+diff --git a/scripts/audit-style.mjs b/scripts/audit-style.mjs
+index 0effba5..291fbb7 100644
+--- a/scripts/audit-style.mjs
++++ b/scripts/audit-style.mjs
+@@ -327,7 +327,9 @@ try {
+           await look(`surf ${tab.toLowerCase()} tab`)
+         }
+       }
+-      await tap('.tipage--surf button[role="tab"]:has-text("Now")', 'surf now')
++      /* SIMPLE-7, S2.3: the glass page's first tab is Surf (the tap-in page's was Now); Buoys is a view, Back closes it. */
++      if (!(await ev(`!!document.querySelector('.tipage--surf.sglass')`))) await tap('.tipage--surf button[role="tab"]:has-text("Now")', 'surf now')
++      else await tap('.tipage--surf .ppage__back', 'surf buoys back')
+       await tap('.tipage--surf .tipage__more', 'surf more details')
+       await wait(1500)
+       for (const tab of ['Tide', 'Wind', 'Buoys']) {
+diff --git a/scripts/audit-tapin-surf.mjs b/scripts/audit-tapin-surf.mjs
+index 55c6f12..1430768 100644
+--- a/scripts/audit-tapin-surf.mjs
++++ b/scripts/audit-tapin-surf.mjs
+@@ -45,7 +45,9 @@ const lookFor = (root) => `(() => {
+     tabs: tabs.map((t) => t.textContent),
+     on: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.textContent),
+     eyebrow: root.querySelector('.tipage__eyebrow')?.textContent ?? null,
+-    value: root.querySelector('.tipage__value')?.textContent ?? null,
++    value: root.querySelector('.tipage__value')?.textContent ?? root.querySelector('.sglass__size[data-shared="surf"]')?.textContent ?? null,
++    glass: root.classList.contains('sglass'),
++    cards: [...root.querySelectorAll('[data-sg-card]')].map((c) => c.getAttribute('data-sg-card')),
+     line: root.querySelector('.tipage__sub')?.textContent ?? null,
+     bars: root.querySelectorAll('[data-surf-bars] .sbars__bar').length,
+     strip: !!root.querySelector('.tcurve--strip .tcurve__line'),
+@@ -105,7 +107,10 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
+   await tap('.home [data-tile="surf"]')
+   const s = await waitFor('.tipage--surf', (l) => l.value !== null && l.value !== '—' && l.bars > 0)
+   if (s === null) fail(`${key}: the Surf page (.tipage--surf) is not on screen from the home's Surf tile, so it was not looked at`)
+-  else {
++  else if (s.glass) {
++    count()
++    await glassSurf({ s, key, base, tap, ev, wait, fail, shot, page })
++  } else {
+     count()
+     console.log(`  surf: ${JSON.stringify({ title: s.title, sub: s.sub, tabs: s.tabs, on: s.on, eyebrow: s.eyebrow, value: s.value, line: s.line, bars: s.bars, strip: s.strip, rows: s.labels })}`)
+     await shot('surf-now')
+@@ -270,3 +275,99 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
+     await shot('fish-week')
+   }
+ }
++
++/*
++ * THE SURF PAGE AS SKY GLASS (SIMPLE-7, S2.3; mockup surf_A.png;
++ * src/components/SurfGlass.tsx; src/config/flags.ts SURF_TAPIN_PAGE off).
++ * At each size: the page, title and "<spot> · now", tabs Surf · Week · Cams
++ * · Buoys with Surf on, the size in feet, the cards in the mockup's order,
++ * the 24 bars each in a quality colour step (1-5) or none, the tide chart,
++ * the legend's five words, the week's seven days with one pick, the foot,
++ * nothing covered, every button 44 px. At 390 x 844 also: Cams rows each one
++ * link to the owner's site, no horizon drawing, the tapped cam kept and
++ * starred first; Buoys opens the board; "More details ›" the old page and
++ * Back returns.
++ */
++async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
++  console.log(`  surf (glass): ${JSON.stringify({ title: s.title, sub: s.sub, tabs: s.tabs, on: s.on, value: s.value, bars: s.bars, chart: s.chartCurve, cards: s.cards })}`)
++  await shot('surf-glass')
++  base(key, 'Surf', s)
++  if (JSON.stringify(s.tabs) !== JSON.stringify(['Surf', 'Week', 'Cams', 'Buoys'])) fail(`${key}: the Surf tabs read ${JSON.stringify(s.tabs)}`)
++  if (JSON.stringify(s.on) !== JSON.stringify(['Surf'])) fail(`${key}: the Surf page opened on ${JSON.stringify(s.on)}, not Surf`)
++  if (!/\d.*ft$/.test(s.value ?? '')) fail(`${key}: the Surf size reads ${JSON.stringify(s.value)}, not a range in feet`)
++  if (JSON.stringify(s.cards) !== JSON.stringify(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])) fail(`${key}: the Surf cards read ${JSON.stringify(s.cards)}, not the mockup's order`)
++  if (s.bars !== 24) fail(`${key}: ${s.bars} hourly bars, not 24`)
++  const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
++  console.log(`  surf (glass) colours: ${JSON.stringify(g)}`)
++  for (const st of [...g.steps, ...g.wsteps]) if (st !== null && !/^[1-5]$/.test(st)) fail(`${key}: a surf bar's quality step is ${st}, not 1-5`)
++  /* The same step paints the same colour on every bar and on the legend's key (src/styles/surf-quality.css, the one source). */
++  const legend = Object.fromEntries(g.legend.map((x, i) => [String(i + 1), x.split('=')[1]]))
++  if (g.legend.length !== 5 || g.legend.map((x) => x.split('=')[0]).join('|') !== 'Very poor|Poor|Poor–fair|Fair|Good') fail(`${key}: the legend reads ${JSON.stringify(g.legend)}`)
++  const rgb = (c) => (c.match(/\d+/g) ?? []).slice(0, 3).join(',')
++  for (const f of g.fills) {
++    const [st, fill] = f.split('=')
++    if (rgb(fill) !== rgb(legend[st] ?? '')) fail(`${key}: step ${st} paints ${fill} on the bars and ${legend[st]} on the legend`)
++  }
++  if (g.week !== 7) fail(`${key}: ${g.week} days in the week, not 7`)
++  if (g.wsteps.length > 0 && g.picks !== 1) fail(`${key}: ${g.picks} days outlined as the pick, not one`)
++  if (!g.tide) fail(`${key}: no tide chart (or its reason) under the bars`)
++  if (g.horizon !== 0) fail(`${key}: ${g.horizon} cam horizon drawings on the page`)
++  if (key !== '390x844') return
++  /* Week and Cams scroll to their cards. */
++  await tap('.tipage--surf button[role="tab"]:has-text("Week")')
++  await wait(900)
++  const wk = await ev(`(() => { const c = document.querySelector('[data-sg-card="week"]').getBoundingClientRect(); return { top: Math.round(c.top), vh: innerHeight, on: document.querySelector('.tipage--surf [role="tab"][aria-selected="true"]')?.textContent } })()`)
++  if (wk.on !== 'Week' || wk.top < 0 || wk.top > wk.vh / 2) fail(`Week tab: the week card is not brought up: ${JSON.stringify(wk)}`)
++  await shot('surf-glass-week')
++  await tap('.tipage--surf button[role="tab"]:has-text("Cams")')
++  let c = null
++  for (let i = 0; i < 20; i += 1) {
++    await wait(400)
++    c = await ev(`({ rows: [...document.querySelectorAll('.tipage--surf [data-surf-cams] a[data-cam-row]')].map((a) => ({ id: a.getAttribute('data-cam-row'), href: a.href, target: a.target, h: Math.round(a.getBoundingClientRect().height), inner: a.querySelectorAll('a, button').length })), sky: document.querySelectorAll('.tipage--surf [data-cam-horizon]').length, media: [...document.querySelectorAll('.tipage--surf iframe, .tipage--surf img, .tipage--surf video')].map((n) => n.src) })`)
++    if (c.rows.length > 0) break
++  }
++  console.log(`  cams: ${JSON.stringify({ rows: c.rows.map((r) => r.id), sky: c.sky })}`)
++  if (c.sky !== 0) fail(`Cams: ${c.sky} horizon drawings on the cam rows`)
++  if (c.media.length !== 0) fail(`Cams: a frame, image or video is on the page: ${JSON.stringify(c.media)}`)
++  if (c.rows.length < 2) fail(`Cams: ${c.rows.length} cam rows near the spot; two are needed to check the tap`)
++  else {
++    for (const r of c.rows) {
++      if (!r.href.startsWith('https://') || r.target !== '_blank') fail(`Cams: row ${r.id} is not an https link in a new tab: ${r.href} ${r.target}`)
++      if (r.h < 44) fail(`Cams: row ${r.id} is ${r.h} px tall, under 44`)
++      if (r.inner !== 0) fail(`Cams: row ${r.id} holds another link or button: not one tap`)
++    }
++    await ev(`(() => { window.__camOpened = []; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[data-cam-row]'); if (a) { e.preventDefault(); window.__camOpened.push({ id: a.getAttribute('data-cam-row'), href: a.href }) } }, true); return true })()`)
++    const want = c.rows[1]
++    await page.locator('.tipage--surf a[data-cam-row]').nth(1).tap()
++    await wait(600)
++    const after = await ev(`({ opened: window.__camOpened, kept: localStorage.getItem('scoutngo.surfCam.v1'), first: document.querySelector('.tipage--surf a[data-cam-row]')?.getAttribute('data-cam-row') ?? null, star: !!document.querySelector('.tipage--surf a[data-cam-row] .scams__star') })`)
++    console.log(`  cams tap: ${JSON.stringify({ want: want.id, ...after })}`)
++    if (after.opened.length !== 1 || after.opened[0].id !== want.id || after.opened[0].href !== want.href) fail(`Cams: one tap on ${want.id} did not open its link once: ${JSON.stringify(after.opened)}`)
++    if (after.kept !== want.id) fail(`Cams: the tapped cam ${want.id} was not kept on the phone (kept ${after.kept})`)
++    if (after.first !== want.id || !after.star) fail(`Cams: the tapped cam is not first with a ★: ${JSON.stringify(after)}`)
++  }
++  await shot('surf-glass-cams')
++  /* Buoys: the board, which says one thing (this audit answers /api/buoy with a 503). */
++  await tap('.tipage--surf button[role="tab"]:has-text("Buoys")')
++  let bs = null
++  for (let i = 0; i < 20; i += 1) {
++    await wait(500)
++    bs = await ev(`({ body: !!document.querySelector('.tipage--surf [data-surf-buoys] .dbuoy__head'), states: [...document.querySelectorAll('.tipage--surf [data-buoy-state]')].map((e) => e.getAttribute('data-buoy-state')), retry: !!document.querySelector('.tipage--surf [data-buoy-retry]'), page: document.querySelector('.tipage--surf [data-surf-buoys]')?.innerText ?? '' })`)
++    if (bs.states.length === 1 && bs.states[0] !== 'loading') break
++  }
++  if (!bs.body) fail(`Buoys: no board: ${JSON.stringify(bs)}`)
++  else if (bs.states.length !== 1 || bs.states[0] !== 'timeout' || !bs.retry) fail(`Buoys: /api/buoy answers 503 here, yet the panel is ${JSON.stringify(bs.states)}${bs.retry ? '' : ' with no Retry'}`)
++  if (['Asking the nearest buoy', 'No buoy reading'].some((w) => bs.page.includes(w))) fail(`Buoys: "Buoys didn’t answer" and also asking or no reading: ${bs.page.slice(0, 200)}`)
++  await shot('surf-glass-buoys')
++  await tap('.tipage--surf .ppage__back', 1500)
++  await wait(600)
++  if (!(await ev(`!!document.querySelector('.tipage--surf [data-sg-card="summary"]')`))) fail('Buoys: Back did not return to the Surf page')
++  /* More details: the old page, and Back returns. */
++  await tap('.tipage--surf .tipage__more')
++  await wait(1500)
++  const old = await ev(`({ detail: !!document.querySelector('.dpage--surf .dsurf__head'), glass: !!document.querySelector('.sglass') })`)
++  if (!old.detail || old.glass) fail(`More details did not open the existing Surf page: ${JSON.stringify(old)}`)
++  await tap('.dpage--surf .dpage__back')
++  await wait(800)
++  if (!(await ev(`!!document.querySelector('.tipage--surf.sglass')`))) fail('Back from the old Surf page did not return to the Surf page')
++}
+diff --git a/src/components/HomePics.tsx b/src/components/HomePics.tsx
+index 4da2aa3..c0d39e1 100644
+--- a/src/components/HomePics.tsx
++++ b/src/components/HomePics.tsx
+@@ -1,4 +1,5 @@
+ import type { CSSProperties, ReactNode } from 'react'
++import '../styles/surf-quality.css'
+ import type { MomentKind } from '../core/homeTiles.ts'
+ import { limitLabelSide, placeTicks } from '../core/tileTicks.ts'
+ 
+@@ -80,7 +81,7 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }:
+ /* ------------------------------------------------------------- bars */
+ 
+ /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
+-export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: 'firing' | 'fun' | 'small' }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
++export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
+   /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"). */
+   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
+   const w = W / Math.max(1, values.length)
+@@ -91,7 +92,7 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
+         {window === null ? null : <rect x={clamp01(window.from) * W} y="0" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W)} height="40" rx="4" className="hpic__window" data-window />}
+         {limit === null ? null : <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} className="hpic__limit" />}
+         {values.map((x, i) =>
+-          x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} />,
++          x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} data-sq={x.tone !== undefined && /^q[1-5]$/.test(x.tone) ? x.tone.slice(1) : undefined} />,
+         )}
+       </svg>
+       {scale === null ? null : (
+diff --git a/src/components/SurfCams.tsx b/src/components/SurfCams.tsx
+index 8a136a9..1615470 100644
+--- a/src/components/SurfCams.tsx
++++ b/src/components/SurfCams.tsx
+@@ -1,4 +1,5 @@
+ import type { CamAt } from '../core/camPick.ts'
++import { CAM_HORIZON_ART } from '../config/flags.ts'
+ import { horizonWords, type CamHorizon, type HorizonBody } from '../core/camHorizon.ts'
+ import type { CamRow } from '../core/camRows.ts'
+ import { bigCam, camLine } from '../lib/surfCam.ts'
+@@ -71,7 +72,8 @@ export function CamRows({ rows, onOpen }: { rows: readonly CamRow[]; onOpen: (id
+               {r.facing === null ? null : <span data-cam-facing>{r.facing}</span>}
+               {r.live === null ? null : <span className="scams__live num" data-cam-live>{r.live}</span>}
+             </span>
+-            {r.horizon === null ? null : <CamHorizonArt h={r.horizon} />}
++            {/* SIMPLE-7, S2.3: no horizon drawing on a row (src/config/flags.ts CAM_HORIZON_ART). */}
++            {!CAM_HORIZON_ART || r.horizon === null ? null : <CamHorizonArt h={r.horizon} />}
+             <span className="scams__go" aria-hidden="true">↗</span>
+           </a>
+         </li>
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+new file mode 100644
+index 0000000..8b313a5
+--- /dev/null
++++ b/src/components/SurfGlass.tsx
+@@ -0,0 +1,533 @@
++import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
++import { getMoonIllumination, getMoonPosition, getPosition } from 'suncalc'
++import type { LatLon } from '../core/geo.ts'
++import type { StationObs } from '../core/nowcast.ts'
++import type { SpotStats } from '../core/spotSkill.ts'
++import { buoyFaceFt } from '../core/spotSkill.ts'
++import { forecastWord } from '../core/buoyHeadline.ts'
++import { camRows } from '../core/camRows.ts'
++import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
++import { rangeSizeWords } from '../core/surfReads.ts'
++import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
++import { chartTopFt } from '../core/surfRange.ts'
++import { formatShortClock, formatShortHour } from '../core/timezone.ts'
++import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
++import { nextTurns } from '../core/tideWindow.ts'
++import { heldHomeLine } from '../lib/homeLine.ts'
++import { readForcedGlass } from '../lib/liveSkySetting.ts'
++import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekPick, windTurn } from '../lib/surfGlass.ts'
++import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
++import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
++import { compass, metresToFeet } from '../lib/tideWords.ts'
++import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
++import { useBuoyPage } from '../lib/useBuoyPage.ts'
++import { useSurfCams } from '../lib/useSurfCams.ts'
++import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
++import type { SurfSea } from '../lib/useSurfSea.ts'
++import type { TideInfo } from '../lib/useTide.ts'
++import { useWaterTemp } from '../lib/waterTemp.ts'
++import { BuoysBody } from './BuoysPageV2.tsx'
++import { FieldReportCard } from './FieldReportCard.tsx'
++import { PageShell } from './PageShell.tsx'
++import { SkyGlass } from './SkyGlass.tsx'
++import { spotKey } from '../core/spotSkill.ts'
++import { BEACH_CAP } from '../core/surf.ts'
++import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
++import { TideCurve } from './TideCurve.tsx'
++import '../styles/weather-glass.css'
++import '../styles/surf-quality.css'
++import '../styles/surf-glass.css'
++
++/*
++ * THE SURF PAGE, "SKY GLASS" (SIMPLE-7, S2.3; mockup docs/mockups/simple7/
++ * surf_A.png). The Weather page's drawn sky (src/core/skyGlass.ts, the one
++ * engine; by day its ocean tones) and its glass cards, over the ONE surf read
++ * (src/lib/useSurfNow.ts, the home's own). Top to bottom:
++ *
++ *   hero      the spot, the size, the 5-step quality bar, the quality word and
++ *             the body height, the swell and wind line
++ *   summary   one plain sentence and the week's pick; the next 24 hours as
++ *             bars coloured by quality (0/1/2/3 ft, daylight shaded, now,
++ *             3-hour ticks); the tide under them, high and low labelled; the
++ *             colour legend
++ *   7 days    range bars on the week's scale, coloured, the pick outlined
++ *   wind      the coastline (land and sea, by the beach's facing) and the
++ *             arrow where the wind blows TO; the side now and its turn
++ *   swell     up to three parts, the one that drives the call first
++ *   buoy      the reading, "≈ X ft at this beach", against the forecast
++ *   water     the temperature and the wetsuit
++ *   cams      name · owner · free/paid · faces · distance ↗, one tap to the
++ *             owner's site, no drawing
++ *   how was it  five colours; a tap opens this phone's field report
++ *
++ * Every number is the read's; where it has none, a dash and the words why.
++ * The colours are src/core/surfWeekRows.ts surfQualityStep's, through
++ * src/styles/surf-quality.css. The old page stays behind
++ * src/config/flags.ts SURF_TAPIN_PAGE; "More details ›" opens the detail
++ * page as before.
++ */
++
++export interface SurfGlassProps {
++  now: Date
++  timeZone: string
++  venue: LatLon
++  spot: LatLon
++  placeName: string
++  sea: SurfSea
++  stats: SpotStats
++  units: Units
++  station: StationObs | null
++  tide: TideInfo
++  how: ReactNode
++  onBack: () => void
++  onMore: () => void
++  /** The one surf read (useSurfNow); absent (tests), worked here from the same inputs. */
++  read?: SurfRead
++}
++
++const SAFETY = 'Forecasts can be wrong · look first'
++const ONSHORE_NOW = new Set(['onshore', 'cross-onshore'])
++const HOUR = 3_600_000
++const TABS = ['Surf', 'Week', 'Cams', 'Buoys'] as const
++type Tab = (typeof TABS)[number]
++
++/* The 24 hours' picture. */
++const CW = 330
++const CH = 112
++const PL = 18
++const PB = 16
++const PT = 6
++
++function HourBars({ series, now, timeZone, spot }: { series: SurfRead['series']; now: Date; timeZone: string; spot: LatLon }) {
++  const { from, to, hours } = glassHours(series, now)
++  if (hours.length === 0) return <p className="sglass__none">The forecast did not say for the next hours.</p>
++  const top = chartTopFt(hours.map((h) => h.ft))
++  const span = to.getTime() - from.getTime()
++  const x = (t: number) => PL + ((t - from.getTime()) / span) * (CW - PL)
++  const y = (ft: number) => PT + (1 - Math.min(ft, top) / top) * (CH - PT - PB)
++  const slot = (CW - PL) / 24
++  const day = daylightAt(spot)
++  /* Daylight, hour by hour, as runs: the stretches shaded. */
++  const lit: { a: number; b: number }[] = []
++  for (let t = from.getTime(); t < to.getTime(); t += HOUR) {
++    if (!day(new Date(t + HOUR / 2))) continue
++    const last = lit.at(-1)
++    if (last !== undefined && last.b === t) last.b = t + HOUR
++    else lit.push({ a: t, b: t + HOUR })
++  }
++  const ticks = [0, 3, 6, 9, 12, 15, 18, 21].map((k) => new Date(Math.ceil(now.getTime() / HOUR) * HOUR + k * HOUR)).filter((t) => t.getTime() < to.getTime())
++  const nowX = x(now.getTime())
++  return (
++    <svg className="sglass__hours" viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="The next 24 hours of surf, one bar an hour, coloured by quality; daylight shaded" data-surf-bars>
++      {lit.map((r) => (
++        <rect key={r.a} className="sglass__day" x={x(r.a)} y={PT} width={x(r.b) - x(r.a)} height={CH - PT - PB} data-daylight />
++      ))}
++      {footTicks(top).map((ft) => (
++        <g key={ft}>
++          <line className="sglass__grid" x1={PL} x2={CW} y1={y(ft)} y2={y(ft)} />
++          <text className="sglass__axis" x={PL - 4} y={y(ft) + 3} textAnchor="end" data-ytick={ft}>
++            {ft === top ? `${ft} ft` : ft}
++          </text>
++        </g>
++      ))}
++      {hours.map((h) => {
++        const hh = Math.max(2, CH - PB - y(h.ft))
++        return <rect key={h.at.getTime()} className="sglass__hbar sbars__bar" x={x(h.at.getTime() - HOUR / 2) + 1} y={CH - PB - hh} width={slot - 2} height={hh} rx={2} data-sq={h.step ?? undefined} data-bar={h.ft.toFixed(1)} />
++      })}
++      <line className="sglass__now" x1={nowX} x2={nowX} y1={PT} y2={CH - PB} data-now />
++      <text className="sglass__axis" x={Math.max(PL, nowX)} y={CH - 3} textAnchor="start">
++        now
++      </text>
++      {ticks.slice(1).map((t) => (
++        <text key={t.getTime()} className="sglass__axis" x={x(t.getTime())} y={CH - 3} textAnchor="middle" data-xtick>
++          {formatShortHour(t, timeZone)}
++        </text>
++      ))}
++    </svg>
++  )
++}
++
++/* The week's picture. */
++const WW = 330
++const WH = 120
++const WL = 22
++const WB = 30
++
++function WeekRange({ week }: { week: SurfRead['week'] }) {
++  const scale = weekScale(week.map((d) => d.call?.highFt ?? null))
++  const pick = summaryPick(week)
++  const col = (WW - WL) / Math.max(1, week.length)
++  const y = (ft: number) => 6 + (1 - Math.min(ft, scale.topFt) / scale.topFt) * (WH - WB - 6)
++  return (
++    <svg className="sglass__week" viewBox={`0 0 ${WW} ${WH}`} role="img" aria-label={`Seven days, each day's likely range coloured by quality, on a scale to ${scale.topFt} ft; the pick outlined`} data-week-top={scale.topFt}>
++      {scale.ticks.map((t) => (
++        <g key={t.ft}>
++          <line className="sglass__grid" x1={WL} x2={WW} y1={y(t.ft)} y2={y(t.ft)} />
++          <text className="sglass__axis" x={WL - 4} y={y(t.ft) + 3} textAnchor="end" data-ytick={t.ft}>
++            {t.text}
++          </text>
++        </g>
++      ))}
++      {week.map((d, i) => {
++        const cx = WL + col * i + col / 2
++        const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))
++        const c = d.call
++        const lo = c === null ? null : y(c.lowFt)
++        const hi = c === null ? null : y(c.highFt)
++        return (
++          <g key={d.date} className="sglass__wday" data-day={d.date} data-best={i === pick ? 'true' : undefined} opacity={c?.confidence === 'guess' ? 0.75 : 1}>
++            {c === null || lo === null || hi === null ? null : <rect className="sglass__wbar" x={cx - col * 0.34} y={hi} width={col * 0.68} height={Math.max(6, lo - hi)} rx={5} data-sq={surfQualityStep(c.quality) ?? undefined} data-quality={c.quality} />}
++            {i === pick && c !== null && lo !== null && hi !== null ? <rect className="sglass__wbest" x={cx - col * 0.34 - 2} y={hi - 2} width={col * 0.68 + 4} height={Math.max(6, lo - hi) + 4} rx={7} data-pick /> : null}
++            <text className="sglass__wname" x={cx} y={WH - 16} textAnchor="middle">
++              {name}
++            </text>
++            <text className="sglass__wsize" x={cx} y={WH - 3} textAnchor="middle" data-size>
++              {c === null ? '—' : c.words.replace(/ ft$/, '')}
++            </text>
++          </g>
++        )
++      })}
++    </svg>
++  )
++}
++
++/* The week's pick (bestWeekDay), as an index. */
++const summaryPick = (week: SurfRead['week']): number | null => weekPick(week)?.index ?? null
++
++/* The coastline and the wind's arrow. */
++function WindArt({ facing, fromDeg }: { facing: number | null; fromDeg: number | null }) {
++  const clip = useId().replace(/:/g, '')
++  const to = fromDeg === null ? null : blowsTo(fromDeg)
++  const dir = (deg: number, r: number) => ({ x: 50 + Math.sin((deg * Math.PI) / 180) * r, y: 40 - Math.cos((deg * Math.PI) / 180) * r })
++  const sea = facing === null ? null : dir(facing, 26)
++  const land = facing === null ? null : dir(facing + 180, 26)
++  return (
++    <svg className="sglass__windart" viewBox="0 0 100 80" role="img" aria-label={facing === null ? 'The beach’s facing is not known: no coastline drawn' : `Land and sea at this beach, the sea to the ${compass(facing)}${to === null ? '' : `; the wind blows toward the ${compass(to)}`}`} data-wind-to={to === null ? '' : Math.round(to)} data-facing={facing === null ? '' : Math.round(facing)}>
++      <defs>
++        <clipPath id={clip}>
++          <rect x="0" y="0" width="100" height="80" rx="8" />
++        </clipPath>
++      </defs>
++      <g clipPath={`url(#${clip})`}>
++        <rect className={facing === null ? 'sglass__seaplain' : 'sglass__land'} x="0" y="0" width="100" height="80" />
++        {/* The sea: the half beyond the shore line, the way the beach faces (the rectangle drawn for a beach facing east, turned). */}
++        {facing === null ? null : <rect className="sglass__sea" x="50" y="-60" width="120" height="200" transform={`rotate(${facing - 90} 50 40)`} data-sea />}
++      </g>
++      {land === null || sea === null ? null : (
++        <>
++          <text className="sglass__lslabel" x={Math.min(88, Math.max(12, land.x))} y={Math.min(74, Math.max(10, land.y + 22))} textAnchor="middle">
++            land
++          </text>
++          <text className="sglass__lslabel" x={Math.min(88, Math.max(12, sea.x))} y={Math.min(74, Math.max(10, sea.y + 22))} textAnchor="middle">
++            sea
++          </text>
++        </>
++      )}
++      <text className="sglass__n" x="50" y="10" textAnchor="middle">
++        N
++      </text>
++      {to === null ? null : (
++        <g transform={`rotate(${to} 50 40)`} data-arrow>
++          <line className="sglass__arrow" x1="50" y1="62" x2="50" y2="22" />
++          <path className="sglass__arrowhead" d="M50 16 L44 27 L56 27 Z" />
++        </g>
++      )}
++    </svg>
++  )
++}
++
++/* A part's arrow: the way it goes. */
++function PartArrow({ fromDeg }: { fromDeg: number }) {
++  return (
++    <svg className="sglass__parrow" viewBox="-8 -8 16 16" aria-label={`from ${compass(fromDeg)}`}>
++      <path d="M0 6 L0 -6 M-3.5 -2.5 L0 -6 L3.5 -2.5" transform={`rotate(${blowsTo(fromDeg)})`} data-to={Math.round(blowsTo(fromDeg))} />
++    </svg>
++  )
++}
++
++export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given }: SurfGlassProps) {
++  const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
++  const [tab, setTab] = useState<Tab>('Surf')
++  const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
++  const read = given ?? (worked as SurfRead)
++  const miles = units.distance === 'ft'
++  const water = useWaterTemp(spot)
++  const cams = useSurfCams(venue, true)
++  const buoyPage = useBuoyPage(venue, view === 'buoys')
++  const weekRef = useRef<HTMLElement | null>(null)
++  const camsRef = useRef<HTMLElement | null>(null)
++  const topRef = useRef<HTMLElement | null>(null)
++
++  /* ------------------------------------------------ the sky behind (the one engine, ocean tones by day) */
++  const [wx, setWx] = useState<Hourly | null>(null)
++  useEffect(() => {
++    let live = true
++    void fetchBriefWind(spot).then((w) => live && setWx(w), () => undefined)
++    return () => {
++      live = false
++    }
++  }, [spot.lat, spot.lon]) // eslint-disable-line react-hooks/exhaustive-deps
++  const minute = Math.floor(now.getTime() / 60_000)
++  const windFrom = windFromNow(sea, now, station)
++  const scene = useMemo(() => {
++    const forced = readForcedGlass()
++    if (forced !== null && forced in SKY_GLASS_STATES) return skyGlassScene({ ...SKY_GLASS_STATES[forced as keyof typeof SKY_GLASS_STATES], ocean: true })
++    const t = new Date(minute * 60_000)
++    const sun = getPosition(t, spot.lat, spot.lon)
++    const m = getMoonPosition(t, spot.lat, spot.lon)
++    const ill = getMoonIllumination(t)
++    const at = (n: string) => (wx === null ? null : hourlyAt(wx, n, t))
++    const layers = [at('cloud_cover_low'), at('cloud_cover_mid'), at('cloud_cover_high')].filter((v): v is number => v !== null)
++    return skyGlassScene({
++      sun: { alt: sun.altitude, az: sun.azimuth },
++      moon: { alt: m.altitude, az: m.azimuth, fraction: ill.fraction },
++      code: at('weather_code'),
++      cover: layers.length === 0 ? null : Math.max(...layers),
++      fallingNow: null,
++      fogSeen: false,
++      wind: windFrom === null ? null : { fromDeg: windFrom, mps: (read.now?.windKt ?? 0) * 0.514444 },
++      ocean: true,
++    })
++  }, [minute, spot.lat, spot.lon, wx, windFrom, read.now?.windKt]) // eslint-disable-line react-hooks/exhaustive-deps
++
++  /* ------------------------------------------------ the answer */
++  const head = read.now
++  const call = read.week[0]?.call ?? null
++  const step = surfQualityStep(call?.quality ?? null)
++  const sea0 = seaNow(sea, now, head?.periodS ?? null)
++  const parts = swellRows(sea0.parts)
++  const lead = parts[0] ?? null
++  const swellLine = lead === null ? null : [lead.fromDeg === null ? null : compass(lead.fromDeg), lead.name.toLowerCase().includes('wind') ? 'wind sea' : 'swell', lead.periodS === null ? null : `${Math.round(lead.periodS)} s`].filter((x) => x !== null).join(' ')
++  const windLine = head === null ? null : surfSub(head, sideWord(head), windFrom, units)
++  const noForecast = sea.marine === null
++  const why = sea.status === 'loading' ? 'Asking for the sea forecast…' : sea.facingState === 'inland' ? 'No sea here: no surf to forecast.' : "The sea forecast didn't load · retrying"
++
++  /* ------------------------------------------------ the summary */
++  const daylight = daylightAt(spot)
++  const best = surfWindow(read.series, now, daylight)
++  const sum = summaryWords(best, best === null ? null : windowHour(read.series, best, now), read.week, now, timeZone)
++  const { from: hFrom, to: hTo } = glassHours(read.series, now)
++  const marks =
++    tide.status === 'ok'
++      ? tide.predictions.extremes.filter((e) => e.at.getTime() >= hFrom.getTime() && e.at.getTime() <= hTo.getTime()).map((e) => ({ at: e.at, kind: e.kind, label: `${e.kind} ${formatShortClock(e.at, timeZone)}` }))
++      : []
++  const turn = tide.status === 'ok' ? nextTurns(tide.predictions.extremes, now).next : null
++
++  /* ------------------------------------------------ the tiles */
++  const wt = windTurn(read.series, now, timeZone)
++  const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
++  const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
++  const there = buoy === null ? null : (read.series.find((h) => Math.abs(h.at.getTime() - buoy.at.getTime()) <= HOUR / 2) ?? null)
++  const vsForecast = face === null || there === null ? null : (forecastWord(face, there.centerFt) ?? 'matches the forecast')
++  const buoyName = buoy === null ? null : buoy.buoy.name.replace(/\s*\(\d+\)\s*$/, '').replace(/,\s*[A-Z]{2}$/, '').trim()
++  const rows = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
++
++  const go = (t: Tab) => {
++    setTab(t)
++    if (t === 'Buoys') setView('buoys')
++    else {
++      setView('main')
++      const el = t === 'Week' ? weekRef.current : t === 'Cams' ? camsRef.current : topRef.current
++      el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
++    }
++  }
++
++  const tabs = (
++    <div className="sglass__tabs" role="tablist" aria-label="Surf views">
++      {TABS.map((t) => (
++        <button key={t} type="button" role="tab" aria-selected={tab === t} className={`sglass__tab${tab === t ? ' sglass__tab--on' : ''}`} onClick={() => go(t)}>
++          {t}
++        </button>
++      ))}
++    </div>
++  )
++
++  const body = (
++    <>
++      <section className="sglass__hero" ref={topRef} data-surf-hero>
++        <p className="sglass__spot">{placeName}</p>
++        <p className="sglass__size num" data-shared="surf" data-value={call?.words ?? ''}>
++          {call === null ? '—' : call.words.replace(/ ft$/, '')}
++          {call === null ? null : <span className="sglass__unit"> ft</span>}
++        </p>
++        <span className="sglass__steps" role="img" aria-label={step === null ? 'Quality not known' : `Quality ${step} of 5, ${stepWord(step)}`} data-step={step ?? ''}>
++          {SURF_QUALITY_STEPS.map((s) => (
++            <i key={s.step} className="sglass__step" data-sq={step !== null && s.step <= step ? step : undefined} />
++          ))}
++        </span>
++        <p className="sglass__word" data-quality={call?.quality ?? ''}>
++          {noForecast ? why : call === null ? 'The forecast did not say for this hour' : `${step === null ? call.quality : stepWord(step)}${call.choppy ? ' · choppy' : ''} · ${rangeSizeWords(call.lowFt, call.highFt)}`}
++        </p>
++        {noForecast || head === null ? null : <p className="sglass__line">{[swellLine, windLine].filter((x) => x !== null).join(' · ')}</p>}
++      </section>
++
++      <section className="wglass__card sglass__card" data-sg-card="summary">
++        <p className="sglass__words" data-summary>
++          {noForecast ? why : sum.lead}
++          {sum.pick === null || noForecast ? null : <b> {sum.pick}</b>}
++        </p>
++        <p className="wglass__label sglass__label">Next 24 h · height and quality</p>
++        <HourBars series={read.series} now={now} timeZone={timeZone} spot={spot} />
++        <p className="wglass__label sglass__label">Tide</p>
++        {tide.status === 'ok' ? (
++          <TideCurve variant="chart" curve={tide.predictions.curve} from={hFrom} to={hTo} timeZone={timeZone} now={now} marks={marks} label="The water level over the same 24 hours, high and low marked." />
++        ) : (
++          <p className="sglass__none">{tide.status === 'no-station' ? 'No tide station near here.' : 'Not in NOAA’s table yet.'}</p>
++        )}
++        <ul className="sglass__legend" aria-label="The colours">
++          {SURF_QUALITY_STEPS.map((s) => (
++            <li key={s.step} className="sglass__key" data-sq={s.step}>
++              {s.word}
++            </li>
++          ))}
++        </ul>
++      </section>
++
++      <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
++        <p className="wglass__label sglass__label">7 days</p>
++        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} />}
++        {read.watch === null ? null : (
++          <p className="sglass__small" data-swell-watch={read.watch.date}>
++            {read.watch.words}
++          </p>
++        )}
++      </section>
++
++      <div className="sglass__tiles">
++        <section className="wglass__card sglass__tile" data-sg-card="wind">
++          <p className="wglass__label sglass__label">Wind</p>
++          <WindArt facing={sea.facing} fromDeg={windFrom} />
++          <p className="sglass__tline">
++            <b>{head === null || head.windKt === null ? '—' : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`}</b>
++            {wt.side === null ? null : <b>{` · ${wt.side}`}</b>}
++          </p>
++          <p className="sglass__small">{head === null || head.windKt === null ? 'the forecast did not say' : wt.turn ?? (wt.side === null ? 'the side not known' : ONSHORE_NOW.has(wt.side) ? 'onshore now' : 'no onshore turn in 24 h')}</p>
++        </section>
++
++        <section className="wglass__card sglass__tile" data-sg-card="swell">
++          <p className="wglass__label sglass__label">Swell</p>
++          {parts.length === 0 ? (
++            <p className="sglass__small">the forecast did not say</p>
++          ) : (
++            <ul className="sglass__parts" data-swell-parts>
++              {parts.map((p) => (
++                <li key={p.name} className="sglass__part">
++                  {p.fromDeg === null ? <span className="sglass__parrow" /> : <PartArrow fromDeg={p.fromDeg} />}
++                  <b className="num">{p.ft.toFixed(1)} ft</b>
++                  <span>{[p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
++                </li>
++              ))}
++            </ul>
++          )}
++          {parts.length === 0 ? null : <p className="sglass__small">top line drives the call</p>}
++        </section>
++
++        <section className="wglass__card sglass__tile" data-sg-card="buoy">
++          <p className="wglass__label sglass__label">Buoy{buoyName === null ? '' : ` · ${buoyName}`}</p>
++          {buoy === null ? (
++            <p className="sglass__small">{sea.buoy === null ? 'Asking the nearest buoy…' : sea.buoy.status === 'ok' ? '' : sea.buoy.reason}</p>
++          ) : (
++            <>
++              <p className="sglass__big num" data-buoy-raw>
++                {metresToFeet(buoy.waveM).toFixed(1)} ft
++              </p>
++              <p className="sglass__small">{[buoy.periodS === null ? null : `${Math.round(buoy.periodS)} s`, buoy.fromDeg === null ? null : compass(buoy.fromDeg)].filter((x) => x !== null).join(' ')}{` · ${readingAge(buoy.at, now)}`}</p>
++              <p className="sglass__small" data-buoy-faces>
++                {face === null ? 'no period or direction: not set against the beach' : `≈ ${face.toFixed(1)} ft at this beach`}
++              </p>
++              {vsForecast === null ? null : (
++                <p className={`sglass__small sglass__vs${vsForecast === 'matches the forecast' ? ' sglass__vs--ok' : ''}`} data-buoy-vs>
++                  {vsForecast}
++                </p>
++              )}
++            </>
++          )}
++        </section>
++
++        <section className="wglass__card sglass__tile" data-sg-card="water">
++          <p className="wglass__label sglass__label">Water</p>
++          <p className="sglass__big num">{water.status === 'ok' ? formatTemperature(water.reading.c, units.temperature).replace(/°[FC]$/, '°') : '—'}</p>
++          <p className="sglass__small">{water.status === 'ok' ? (wetsuitWords(water.reading.c) ?? '') : water.status === 'loading' ? 'asking…' : 'no reading near here'}</p>
++          {turn === null ? null : <p className="sglass__small">{`${turn.kind === 'high' ? 'High' : 'Low'} tide ${formatShortClock(turn.at, timeZone)}`}</p>}
++        </section>
++      </div>
++
++      <section className="wglass__card sglass__card" ref={camsRef} data-sg-card="cams" data-surf-cams>
++        <p className="wglass__label sglass__label">Cams nearby · open on owner’s site</p>
++        {rows.length === 0 ? (
++          <p className="sglass__none">{cams.list === null ? 'Looking for cams near you…' : 'No surf cam within 30 mi.'}</p>
++        ) : (
++          <ul className="sglass__cams">
++            {rows.map((r) => (
++              <li key={r.id}>
++                <a className="sglass__cam" href={r.url} target="_blank" rel="noreferrer noopener" data-cam-row={r.id} onClick={() => cams.pick(r.id)}>
++                  <span className="sglass__camtext">
++                    <b>
++                      {r.star ? <span className="scams__star" aria-label="your cam">★ </span> : null}
++                      {r.name}
++                    </b>
++                    <span>{[r.owner.replace(/ · paid$/, ''), r.access, r.faces].filter((x) => x !== null).join(' · ')}</span>
++                  </span>
++                  <span className="sglass__camgo num">{r.distance} ↗</span>
++                </a>
++              </li>
++            ))}
++          </ul>
++        )}
++      </section>
++
++      <section className="wglass__card sglass__card sglass__howwas" data-sg-card="report">
++        <span>
++          <b>How was it?</b>
++          <span className="sglass__small">Tap a colour · stays on this phone</span>
++        </span>
++        <span className="sglass__dots">
++          {SURF_QUALITY_STEPS.map((s) => (
++            <button key={s.step} type="button" className="sglass__how" data-sq={s.step} aria-label={`It was ${s.word}`} onClick={() => setView('report')} />
++          ))}
++        </span>
++      </section>
++
++      <button type="button" className="sglass__more tipage__more" onClick={onMore}>
++        More details ›
++      </button>
++      <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
++    </>
++  )
++
++  return (
++    <PageShell
++      kind="dpage--surf tipage--surf wglass sglass"
++      title="Surf"
++      sub={`${placeName} · now`}
++      ground={scene.band === 'golden' ? 'golden' : scene.band === 'day' ? 'day' : 'night'}
++      backdrop={<SkyGlass scene={scene} />}
++      onBack={onBack}
++      inner={{
++        open: view !== 'main',
++        close: () => {
++          setView('main')
++          setTab('Surf')
++        },
++      }}
++      how={how}
++      footNote={SAFETY}
++    >
++      {tabs}
++      {view === 'buoys' ? (
++        <section className="wglass__card sglass__card" data-surf-buoys>
++          <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={buoyPage.board} onRetry={buoyPage.retry} marine={buoyPage.marine} marineFailed={buoyPage.marineFailed} facing={buoyPage.facing} />
++        </section>
++      ) : view === 'report' ? (
++        <FieldReportCard spot={spotKey(spot)} at={spot} name={placeName} timeZone={timeZone} buoyFt={buoy !== null && now.getTime() - buoy.at.getTime() <= LEAN_BUOY_MAX_AGE_MS ? buoyFaceFt(buoy, sea.facing, BEACH_CAP) : null} now={() => Date.now()} startOpen
++          onClose={() => {
++            setView('main')
++            setTab('Surf')
++          }}
++        />
++      ) : (
++        body
++      )}
++    </PageShell>
++  )
++}
+diff --git a/src/components/SurfPageV2.tsx b/src/components/SurfPageV2.tsx
+index 0baed11..57a97f8 100644
+--- a/src/components/SurfPageV2.tsx
++++ b/src/components/SurfPageV2.tsx
+@@ -42,7 +42,8 @@ import { FieldReportCard } from './FieldReportCard.tsx'
+ import { WaterLine } from './WaterLine.tsx'
+ import { WeekBars } from './SurfWeekBars.tsx'
+ import type { ReactNode } from 'react'
+-import { SURF_PAGE_OLD_FIRST } from '../config/flags.ts'
++import { SURF_PAGE_OLD_FIRST, SURF_TAPIN_PAGE } from '../config/flags.ts'
++import { SurfGlass } from './SurfGlass.tsx'
+ import { useTide } from '../lib/useTide.ts'
+ import { SurfTapIn } from './SurfTapIn.tsx'
+ 
+@@ -118,6 +119,8 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack,
+ 
+   /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */
+   const measured = surf.measured ?? null
++  /* SIMPLE-7, S2.3: the Sky Glass page (mockup surf_A.png); the tap-in page behind src/config/flags.ts SURF_TAPIN_PAGE. */
++  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+   if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+   return (
+     <DetailShell id="surf" ground={ground} onBack={SURF_PAGE_OLD_FIRST ? onBack : () => setMore(false)} onSwitch={onSwitch} onMap={onMap} how={how}>
+diff --git a/src/components/SurfWeekBars.tsx b/src/components/SurfWeekBars.tsx
+index ea48595..4d6b027 100644
+--- a/src/components/SurfWeekBars.tsx
++++ b/src/components/SurfWeekBars.tsx
+@@ -1,4 +1,5 @@
+-import { bestWeekDay, qualityWord, surfQualityTone, weekScale } from '../core/surfWeekRows.ts'
++import { bestWeekDay, qualityWord, surfQualityStep, surfQualityTone, weekScale } from '../core/surfWeekRows.ts'
++import '../styles/surf-quality.css'
+ import type { SurfDay } from '../lib/useSurfNow.ts'
+ 
+ /**
+@@ -16,7 +17,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
+     <div
+       className="dsurf__week"
+       role="img"
+-      aria-label={`Seven days, each day's biggest hour and its likely range, coloured by quality: plain Poor, teal Fair, amber Good; the scale to ${scale.topFt} ft.${best === null ? '' : ' The best day, the best quality then the biggest, is marked Best.'}`}
++      aria-label={`Seven days, each day's biggest hour and its likely range, coloured by quality: red Very poor, orange Poor, yellow Poor–fair, green Fair, blue Good; the scale to ${scale.topFt} ft.${best === null ? '' : ' The best day, the best quality then the biggest, is marked Best.'}`}
+       data-week-top={scale.topFt}
+     >
+       <div className="dsurf__axiscol" aria-hidden="true">
+@@ -44,6 +45,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
+                 <span
+                   className={`dsurf__bar dsurf__bar--${surfQualityTone(d.call.quality)}`}
+                   data-quality={d.call.quality}
++                  data-sq={surfQualityStep(d.call.quality) ?? undefined}
+                   style={{
+                     height: `${Math.max(8, Math.min(100, (d.hour.centerFt / scale.topFt) * 100))}%`,
+                   }}
+@@ -51,7 +53,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
+               )}
+             </div>
+             <span className="dsurf__drange" data-day={d.date}>{d.call === null ? '—' : d.call.words.replace(/ ft$/, '')}</span>
+-            <span className={`dsurf__dq${d.call === null ? '' : ` dsurf__dq--${surfQualityTone(d.call.quality)}`}`}>{d.call === null ? '' : qualityWord(d.call.quality)}</span>
++            <span className={`dsurf__dq${d.call === null ? '' : ` dsurf__dq--${surfQualityTone(d.call.quality)}`}`} data-sq={d.call === null ? undefined : (surfQualityStep(d.call.quality) ?? undefined)}>{d.call === null ? '' : qualityWord(d.call.quality)}</span>
+             {isBest ? <span className="dsurf__best">Best</span> : null}
+           </div>
+         )
+diff --git a/src/components/camRows.test.tsx b/src/components/camRows.test.tsx
+index c775dec..f325f8d 100644
+--- a/src/components/camRows.test.tsx
++++ b/src/components/camRows.test.tsx
+@@ -50,12 +50,14 @@ describe('camRows', () => {
+     const h = renderToStaticMarkup(<CamRows rows={[b]} onOpen={() => {}} />)
+     expect(h).not.toMatch(/Looks|toward the|data-cam-horizon|out to sea/)
+   })
+-  it('a recorded facing: the words and the drawn horizon', () => {
++  /* SIMPLE-7, S2.3: the horizon drawing is gone from the rows (src/config/flags.ts CAM_HORIZON_ART); the words stay. */
++  it('a recorded facing: the words, and no drawn horizon', () => {
+     const a = camRows(LIST, null, NOW, true, null)[0]
+     expect(a.facing).toBe('Looks E, out to sea · toward the sunrise')
++    expect(a.faces).toBe('faces E')
+     const h = renderToStaticMarkup(<CamRows rows={[a]} onOpen={() => {}} />)
+-    expect(h).toContain('data-cam-horizon')
+-    expect(h).toMatch(/aria-label="Sun [^"]+ · Moon [^"]+"/)
++    expect(h).toContain('Looks E, out to sea')
++    expect(h).not.toContain('data-cam-horizon')
+   })
+   it('the live line only for a cam at the home’s spot, from what the home holds', () => {
+     const rows = camRows(LIST, null, NOW, true, HELD)
+diff --git a/src/components/surfGlass.test.tsx b/src/components/surfGlass.test.tsx
+new file mode 100644
+index 0000000..793c3c5
+--- /dev/null
++++ b/src/components/surfGlass.test.tsx
+@@ -0,0 +1,194 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it, vi } from 'vitest'
++import type { CamAt } from '../core/camPick.ts'
++import { camRows } from '../core/camRows.ts'
++import type { SpotStats } from '../core/spotSkill.ts'
++import { buoyFaceFt } from '../core/spotSkill.ts'
++import { SURF_QUALITY_STEPS, surfQualityStep, surfQualityTone } from '../core/surfWeekRows.ts'
++import { CAM_HORIZON_ART, SURF_TAPIN_PAGE } from '../config/flags.ts'
++import type { BuoyReading } from '../lib/buoy.ts'
++import { glassHours, swellRows, windTurn } from '../lib/surfGlass.ts'
++import type { Hourly } from '../lib/tideSheetData.ts'
++import { callOf, surfNowFrom } from '../lib/useSurfNow.ts'
++import type { SurfSea } from '../lib/useSurfSea.ts'
++import type { WaterState } from '../lib/waterTemp.ts'
++
++/*
++ * THE SURF PAGE, SKY GLASS (SIMPLE-7, S2.3; mockup surf_A.png;
++ * src/components/SurfGlass.tsx). The order of the page, the quality colours
++ * from one source, no horizon drawing on a cam row, a cam one tap to its
++ * owner's site, and no number the read does not hold.
++ */
++
++vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
++vi.stubGlobal('document', { body: {} })
++
++const state: { water: WaterState; cams: CamAt[] | null } = { water: { status: 'none' }, cams: null }
++vi.mock('../lib/waterTemp.ts', async (orig) => ({ ...(await orig<object>()), useWaterTemp: () => state.water }))
++vi.mock('../lib/useSurfCams.ts', () => ({ useSurfCams: () => ({ list: state.cams, picked: null, pick: () => undefined }) }))
++vi.mock('../lib/useBuoyPage.ts', () => ({ useBuoyPage: () => ({ board: { kind: 'none', reason: 'x' }, retry: () => undefined, marine: null, marineFailed: false, facing: null }) }))
++
++const { SurfGlass } = await import('./SurfGlass.tsx')
++const { CamRows } = await import('./SurfCams.tsx')
++const { BarsPic } = await import('./HomePics.tsx')
++const { WeekBars } = await import('./SurfWeekBars.tsx')
++
++/* A FIXTURE SEA, NOT AN OBSERVATION (src/components/surfPageV2.test.tsx's): an east swell on a beach facing 100°, a light west wind, from 2 Nov 2026. */
++const SPOT = { lat: 36.85, lon: -75.97 }
++const FACING = 100
++const START = Date.UTC(2026, 10, 2, 0)
++const times = Array.from({ length: 24 * 8 }, (_, i) => START + i * 3_600_000)
++const flat = (v: number) => times.map(() => v)
++const marine: Hourly = {
++  times,
++  values: { swell_wave_height: flat(0.6), swell_wave_period: flat(8), swell_wave_direction: flat(100), wave_height: flat(0.8), wave_period: flat(7), wave_direction: flat(100), wind_wave_height: flat(0.3) },
++}
++/* The wind turns from the west (offshore) to the east (onshore) at 22:00 UTC, 5 PM in New York. */
++const TURN = Date.UTC(2026, 10, 2, 22)
++const wind: Hourly = { times, values: { wind_speed_10m: flat(4), wind_direction_10m: times.map((t) => (t >= TURN && t < TURN + 6 * 3_600_000 ? 90 : 270)) } }
++const buoy: BuoyReading = { status: 'ok', buoy: { id: '44099', name: 'Cape Henry, VA', at: { lat: 36.92, lon: -75.72 }, km: 24 }, at: new Date('2026-11-02T14:56:00Z'), waveM: 1.5, periodS: 8, fromDeg: 100, split: null }
++const NONE: SpotStats = { n: 0, biasFt: null, spreadFt: null, days: 0 }
++const sea: SurfSea = { status: 'ready', marine, wind, facing: FACING, facingState: 'ok', buoy }
++const NOW = new Date('2026-11-02T15:10:00Z')
++const TZ = 'America/New_York'
++const UNITS = { distance: 'ft', temperature: 'F', wind: 'kt' } as never
++const cam = (id: string, km: number, access: 'free' | 'paid', facing: number | null): CamAt => ({
++  cam: { id, name: `Cam ${id}`, lat: SPOT.lat, lon: SPOT.lon, source: 's', operator: 'Surfchex', url: `https://example.invalid/${id}`, access, tags: [], facing, facingIs: facing === null ? null : 'sea', embed: false },
++  km,
++})
++
++const page = (over: { sea?: SurfSea; read?: ReturnType<typeof surfNowFrom> } = {}) =>
++  renderToStaticMarkup(
++    <SurfGlass now={NOW} timeZone={TZ} venue={SPOT} spot={SPOT} placeName="Sandbridge" sea={over.sea ?? sea} stats={NONE} units={UNITS} station={null} tide={{ status: 'loading' }} how={<p>how</p>} onBack={() => {}} onMore={() => {}} {...(over.read === undefined ? {} : { read: over.read })} />,
++  )
++const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
++
++describe('the Surf page is the Sky Glass page', () => {
++  it('the flag keeps the tap-in page behind it, off', () => {
++    expect(SURF_TAPIN_PAGE).toBe(false)
++  })
++  it('draws the one sky engine, with ocean tones by day', () => {
++    const h = page()
++    expect(h).toContain('data-sky-glass="day"')
++  })
++})
++
++describe('layout order (mockup surf_A.png)', () => {
++  it('tabs Surf · Week · Cams · Buoys, then the hero, then the cards in order', () => {
++    state.cams = [cam('a', 1, 'free', 90), cam('b', 9, 'paid', null)]
++    const h = page()
++    expect([...h.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Surf', 'Week', 'Cams', 'Buoys'])
++    const hero = h.indexOf('data-surf-hero')
++    const cards = [...h.matchAll(/data-sg-card="(\w+)"/g)].map((m) => m[1])
++    expect(cards).toEqual(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])
++    expect(hero).toBeGreaterThan(0)
++    expect(hero).toBeLessThan(h.indexOf('data-sg-card="summary"'))
++    /* The hero: spot, size, the five steps, the word and body height, the swell and wind line. */
++    const read = surfNowFrom(sea, NONE, NOW, TZ)
++    const call = read.week[0].call!
++    expect(h).toContain(`data-shared="surf" data-value="${call.words}"`)
++    expect((h.match(/class="sglass__step"/g) ?? []).length).toBe(5)
++    expect(text(h)).toMatch(/Sandbridge/)
++    /* The summary: the 24 bars, the legend's five words in order. */
++    expect((h.match(/class="sglass__hbar sbars__bar"/g) ?? []).length).toBe(24)
++    expect([...h.matchAll(/class="sglass__key" data-sq="\d">([^<]+)</g)].map((m) => m[1])).toEqual(['Very poor', 'Poor', 'Poor–fair', 'Fair', 'Good'])
++    expect((h.match(/class="sglass__wday"/g) ?? []).length).toBe(7)
++  })
++})
++
++describe('the quality colours, one source', () => {
++  it('five steps, red to blue', () => {
++    expect(SURF_QUALITY_STEPS.map((s) => s.word)).toEqual(['Very poor', 'Poor', 'Poor–fair', 'Fair', 'Good'])
++    expect(SURF_QUALITY_STEPS.map((s) => s.token)).toEqual(['--sq-1', '--sq-2', '--sq-3', '--sq-4', '--sq-5'])
++  })
++  it('every quality the call can say has its step', () => {
++    expect(['Poor · choppy', 'Poor', 'Poor-Fair', 'Fair · textured', 'Fair', 'Good'].map(surfQualityStep)).toEqual([1, 2, 3, 4, 4, 5])
++    expect(surfQualityStep(null)).toBeNull()
++    expect(surfQualityTone('Good')).toBe('q5')
++  })
++  it('the home tile, the week and the Surf page all write the same step', () => {
++    const tile = renderToStaticMarkup(<BarsPic values={[{ v: 1, on: false, tone: surfQualityTone('Poor') }, { v: 2, on: true, tone: surfQualityTone('Good') }]} floor={3} tone="surf" ticks={[{ x: 0, text: 'now' }]} />)
++    expect([...tile.matchAll(/data-sq="(\d)"/g)].map((m) => m[1])).toEqual(['2', '5'])
++    const read = surfNowFrom(sea, NONE, NOW, TZ)
++    const week = renderToStaticMarkup(<WeekBars week={read.week} />)
++    const want = read.week.filter((d) => d.call !== null && d.hour !== null).map((d) => String(surfQualityStep(d.call!.quality)))
++    expect([...week.matchAll(/class="dsurf__bar[^"]*"[^>]*data-sq="(\d)"/g)].map((m) => m[1])).toEqual(want)
++    const h = page()
++    const hours = glassHours(read.series, NOW).hours
++    const bars = [...h.matchAll(/<rect class="sglass__hbar sbars__bar"[^>]*>/g)].map((m) => /data-sq="(\d)"/.exec(m[0])?.[1] ?? null)
++    expect(bars).toEqual(hours.map((x) => (x.step === null ? null : String(x.step))))
++    expect(hours.every((x, i) => x.step === surfQualityStep(callOf(read.series.find((s) => s.at === x.at)!, 0)?.quality ?? null) && i >= 0)).toBe(true)
++  })
++})
++
++describe('cams', () => {
++  it('no horizon drawing on a row, here or on the tap-in list', () => {
++    expect(CAM_HORIZON_ART).toBe(false)
++    state.cams = [cam('a', 1, 'free', 90)]
++    expect(page()).not.toContain('data-cam-horizon')
++    const rows = camRows(state.cams, null, NOW, true, null)
++    expect(rows[0].horizon).not.toBeNull()
++    expect(renderToStaticMarkup(<CamRows rows={rows} onOpen={() => {}} />)).not.toContain('data-cam-horizon')
++  })
++  it('each row is one link, the owner’s site in a new tab: name · owner · free/paid · faces · distance ↗', () => {
++    state.cams = [cam('a', 1, 'free', 90), cam('b', 9.7, 'paid', null)]
++    const h = page()
++    const links = [...h.matchAll(/<a class="sglass__cam" href="([^"]+)" target="_blank" rel="noreferrer noopener" data-cam-row="(\w)"/g)].map((m) => [m[1], m[2]])
++    expect(links).toEqual([
++      ['https://example.invalid/a', 'a'],
++      ['https://example.invalid/b', 'b'],
++    ])
++    expect(text(h)).toContain('Cam a Surfchex · free · faces E 0.6 mi ↗')
++    expect(text(h)).toContain('Cam b Surfchex · paid 6.0 mi ↗')
++    for (const m of h.matchAll(/<a class="sglass__cam"[^]*?<\/a>/g)) expect(m[0]).not.toMatch(/<button|<a .*<a /)
++  })
++})
++
++describe('the tiles say what the read says', () => {
++  it('buoy: the raw reading, "≈ X ft at this beach" from the buoy-to-beach code, and against the forecast', () => {
++    const h = text(page())
++    const face = buoyFaceFt(buoy as Extract<BuoyReading, { status: 'ok' }>, FACING)!
++    expect(h).toContain('4.9 ft')
++    expect(h).toContain(`≈ ${face.toFixed(1)} ft at this beach`)
++    expect(h).toMatch(/matches the forecast|bigger than forecast|smaller than forecast/)
++  })
++  it('wind: land and sea by the facing, the arrow where the wind blows TO, and the turn onshore', () => {
++    const h = page()
++    expect(h).toContain(`data-facing="${FACING}"`)
++    expect(h).toContain('rotate(10 50 40)')
++    /* From the west (270): the arrow points east (90). */
++    expect(h).toContain('data-wind-to="90"')
++    const read = surfNowFrom(sea, NONE, NOW, TZ)
++    expect(windTurn(read.series, NOW, TZ)).toEqual({ side: 'offshore', turn: 'onshore by 5p' })
++    expect(text(h)).toContain('onshore by 5p')
++  })
++  it('swell: up to three parts, the one that drives the call first', () => {
++    const parts = [
++      { name: 'Wind waves', ft: 3, periodS: 4, fromDeg: 250 },
++      { name: 'Swell', ft: 2, periodS: 9, fromDeg: 150 },
++      { name: 'Swell 2', ft: 1, periodS: 7, fromDeg: 90 },
++      { name: 'Swell 3', ft: 0.5, periodS: 12, fromDeg: 120 },
++    ]
++    expect(swellRows(parts).map((p) => p.name)).toEqual(['Swell', 'Wind waves', 'Swell 2'])
++  })
++})
++
++describe('no invented numbers: dashes when unknown', () => {
++  it('no sea forecast, no buoy, no water: dashes and words, never a zero', () => {
++    state.cams = []
++    state.water = { status: 'none' }
++    const h = page({ sea: { ...sea, marine: null, buoy: null, wind: null } })
++    const t = text(h)
++    expect(h).toContain('data-shared="surf" data-value=""')
++    expect(t).toMatch(/Surf · Week · Cams · Buoys|Surf Week Cams Buoys/)
++    expect(t).toContain('—')
++    expect(t).not.toMatch(/\b0(\.0)? ft\b/)
++    expect(t).not.toMatch(/\b0 kt\b/)
++    expect(t).toContain('Asking the nearest buoy…')
++    expect(t).toContain('no reading near here')
++    expect(t).toContain('the forecast did not say')
++  })
++  it('never says safe or clear', () => {
++    expect(text(page())).not.toMatch(/\b(safe|clear)\b/i)
++  })
++})
+diff --git a/src/components/surfTilePic.test.tsx b/src/components/surfTilePic.test.tsx
+index 8acfb03..f892edc 100644
+--- a/src/components/surfTilePic.test.tsx
++++ b/src/components/surfTilePic.test.tsx
+@@ -5,8 +5,8 @@ import { BarsPic } from './HomePics.tsx'
+ /* SIMPLE-5 addendum 3, D1.1: the Surf tile's bars by quality (the Surf page's colours) and ONE height label, no gridlines. */
+ describe('the Surf tile\'s picture', () => {
+   it('the picture: each bar its quality\'s class, the one label, no gridlines', () => {
+-    const h = renderToStaticMarkup((<BarsPic {...{ values: [{ v: 1, on: false, tone: 'small' }, { v: 2, on: true, tone: 'fun' }, { v: 3, on: true, tone: 'firing' }], floor: 3, tone: 'surf', scale: { top: 3, label: '3 ft' }, ticks: [{ x: 0, text: 'now', tone: 'now' }, { x: 0.33, text: '11a' }, { x: 0.66, text: '4p' }] }} />))
+-    expect([...h.matchAll(/hpic__bar hpic__bar--(\w+)/g)].map((m) => m[1])).toEqual(['small', 'fun', 'firing'])
++    const h = renderToStaticMarkup((<BarsPic {...{ values: [{ v: 1, on: false, tone: 'q2' }, { v: 2, on: true, tone: 'q4' }, { v: 3, on: true, tone: 'q5' }], floor: 3, tone: 'surf', scale: { top: 3, label: '3 ft' }, ticks: [{ x: 0, text: 'now', tone: 'now' }, { x: 0.33, text: '11a' }, { x: 0.66, text: '4p' }] }} />))
++    expect([...h.matchAll(/hpic__bar hpic__bar--(\w+)/g)].map((m) => m[1])).toEqual(['q2', 'q4', 'q5'])
+     expect(h).toMatch(/<span class="hpic__scale num" data-scale="true">3 ft<\/span>/)
+     expect(h).not.toMatch(/grid/)
+   })
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index 6176ed9..c592732 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -296,3 +296,20 @@ export const HOME_PULL_WORDS = false
+  * the refresh on open, on return and every 10 min (src/lib/freshness.ts).
+  */
+ export const HOME_PULL_IN_TAB = false
++/**
++ * SIMPLE-7, S2.3 ("Surf page = mockup surf_A.png"): the Surf page as the
++ * tap-in skeleton (src/components/SurfTapIn.tsx: tabs Now · Week · Cams ·
++ * Buoys, the hero, rows Best · Tide · Swell · Water). OFF: the Surf page is
++ * the Sky Glass page (src/components/SurfGlass.tsx), the Weather page's
++ * drawn sky and glass cards, one answer on top and the cards under it. On,
++ * the tap-in page again, unchanged.
++ */
++export const SURF_TAPIN_PAGE = false
++
++/**
++ * SIMPLE-7, S2.3 ("Remove the little horizon line drawing, confusing"): the
++ * cam rows' horizon line with the sun and moon on it (src/components/
++ * SurfCams.tsx CamHorizonArt). OFF: no drawing on a cam row; the row says
++ * which way the cam faces in words. On, the drawing again.
++ */
++export const CAM_HORIZON_ART = false
+diff --git a/src/core/camRows.ts b/src/core/camRows.ts
+index 298eb1d..08b4dc6 100644
+--- a/src/core/camRows.ts
++++ b/src/core/camRows.ts
+@@ -14,6 +14,7 @@ import { camHorizon, facingWords, type CamHorizon } from './camHorizon.ts'
+ import type { CamAt } from './camPick.ts'
+ import { spotLiveLine, type HomeLine } from './spotLiveLine.ts'
+ import { camDistance } from './surfRange.ts'
++import { compassPoint as compass } from './field.ts'
+ 
+ export interface CamRow {
+   id: string
+@@ -26,6 +27,10 @@ export interface CamRow {
+   star: boolean
+   /** Null when the cam's facing is not recorded: no facing words, no horizon. */
+   facing: string | null
++  /** SIMPLE-7, S2.3: free or paid, as the cam list records it. */
++  access: 'free' | 'paid'
++  /** SIMPLE-7, S2.3: the short "faces E" for a row on the Surf page; null when the facing is not recorded. */
++  faces: string | null
+   horizon: CamHorizon | null
+   /** "0–1 ft · Poor · 12 kt onshore" for the home's spot, else null. */
+   live: string | null
+@@ -45,6 +50,8 @@ export function camRows(list: readonly CamAt[], remembered: string | null, now:
+       owner: `${c.cam.operator}${c.cam.access === 'paid' ? ' · paid' : ''}`,
+       star: c.cam.id === remembered,
+       facing: facingWords(c.cam.facing, c.cam.facingIs, now, at.lat, at.lon),
++      access: c.cam.access,
++      faces: c.cam.facingIs === null || c.cam.facing === null || !Number.isFinite(c.cam.facing) ? null : `faces ${compass(c.cam.facing)}`,
+       horizon: c.cam.facingIs === null ? null : camHorizon(c.cam.facing, now, at.lat, at.lon),
+       live: spotLiveLine(at, held, now.getTime()),
+     }
+diff --git a/src/core/skyGlass.ts b/src/core/skyGlass.ts
+index 869cdc2..ba05028 100644
+--- a/src/core/skyGlass.ts
++++ b/src/core/skyGlass.ts
+@@ -52,6 +52,8 @@ export const SKY_PALETTE = {
+   blue: ['#1c2a5e', '#3b4088', '#6c5aa8'], // --d-night-top, --d-nautical, --d-glow-violet
+   golden: ['#1c2a5e', '#8e4f7a', '#d98559'], // --d-night-top, --sg-golden-mid, --sg-golden-low
+   day: ['#1f4c94', '#2b62ad', '#3a78c0'], // --d-day-top/mid/low
++  /* S2.3: the Surf page by day, sky into sea (mockup surf_A.png). */
++  ocean: ['#6f86a8', '#2f6487', '#173a57'], // --sg-ocean-top/mid/low
+   cloud: ['#3a4458', '#4a5366', '#5f6878'], // --d-cloud-top, --sg-cloud-mid, --d-cloud-low
+   rain: ['#222a38', '#2d3544', '#3a4352'], // --d-rain-top, --sg-rain-mid, --d-rain-low
+   fog: '#6b7480', // --d-fog-low
+@@ -75,6 +77,8 @@ export interface SkyGlassIn {
+   fogSeen: boolean
+   /** The wind now: where it comes from, degrees, and its speed, m/s; null when not known. */
+   wind: { fromDeg: number | null; mps: number } | null
++  /** S2.3: the Surf page; by day the gradient runs from the sky into the sea (SKY_PALETTE.ocean). Every other part of the scene as for any page. */
++  ocean?: boolean
+ }
+ 
+ export interface SkyGlassScene {
+@@ -143,7 +147,7 @@ export function skyGlassScene(s: SkyGlassIn): SkyGlassScene {
+   const band = bandOf(s.sun.alt)
+   const cover = s.cover === null ? 0 : Math.max(0, Math.min(1, s.cover / 100))
+   const kind = s.fallingNow === false ? null : precipOfCode(s.code)
+-  const base = SKY_PALETTE[band]
++  const base = s.ocean === true && band === 'day' ? SKY_PALETTE.ocean : SKY_PALETTE[band]
+   /* Greyed by the cloud; at golden hour toned down, never replaced (S2.9). Rain greys harder. */
+   const greyMax = band === 'golden' ? 0.45 : band === 'night' || band === 'blue' ? 0.4 : 0.85
+   const grey = kind === null ? cover * greyMax : Math.max(cover, 0.8) * (band === 'golden' ? 0.6 : 0.9)
+diff --git a/src/core/surfWeekRows.ts b/src/core/surfWeekRows.ts
+index 7007d23..0ccb690 100644
+--- a/src/core/surfWeekRows.ts
++++ b/src/core/surfWeekRows.ts
+@@ -49,8 +49,8 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
+  * beside Surfline's week). The bars were grey or coloured by size, with no
+  * scale and no word on how good a day was. Now:
+  *
+- *   colour   by the day's quality, the Surf page pill's own mapping
+- *            (surfQualityTone): Good the amber, Fair the teal, the rest plain.
++ *   colour   by the day's quality step (surfQualityStep; SIMPLE-7, S2.3:
++ *            five colours, one source, below).
+  *   scale    a light y axis, 0 / 2 / 4 ft, the top the week's biggest high
+  *            rounded up and never under 3 ft (surfRange.ts chartTopFt), at
+  *            most three ticks (weekScale).
+@@ -63,9 +63,42 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
+  *            did not call is never best; no called day, no mark.
+  */
+ 
+-/** The class tone of a quality: the Surf page's pill (Good amber "firing", Fair teal "fun", the rest plain "small"). */
+-export type QualityTone = 'firing' | 'fun' | 'small'
+-export const surfQualityTone = (quality: string): QualityTone => (quality === 'Good' ? 'firing' : quality === 'Fair' ? 'fun' : 'small')
++/*
++ * THE QUALITY COLOURS, ONE SOURCE (SIMPLE-7, S2.3; mockup surf_A.png). Five
++ * steps, the same on the home's Surf tile, the Surf page's hours, its week
++ * and its legend:
++ *
++ *   1 Very poor  red      "Poor · choppy" (the chop call, under plain Poor)
++ *   2 Poor       orange   "Poor"
++ *   3 Poor–fair  yellow   "Poor-Fair"
++ *   4 Fair       green    "Fair", and "Fair · textured" (the word it prints is Fair)
++ *   5 Good       blue     "Good"
++ *
++ * The step is worked here and nowhere else; its colour is the token
++ * --sq-<step> (src/styles/tokens.css), applied by src/styles/surf-quality.css
++ * through data-sq="<step>" and nothing else. A word not on the scale (no
++ * call) has no step and no colour, never a made-up one.
++ */
++export type QualityStep = 1 | 2 | 3 | 4 | 5
++export const SURF_QUALITY_STEPS: readonly { step: QualityStep; word: string; token: string }[] = [
++  { step: 1, word: 'Very poor', token: '--sq-1' },
++  { step: 2, word: 'Poor', token: '--sq-2' },
++  { step: 3, word: 'Poor–fair', token: '--sq-3' },
++  { step: 4, word: 'Fair', token: '--sq-4' },
++  { step: 5, word: 'Good', token: '--sq-5' },
++]
++const STEP_OF: Record<string, QualityStep> = { 'Poor · choppy': 1, Poor: 2, 'Poor-Fair': 3, 'Fair · textured': 4, Fair: 4, Good: 5 }
++/** The step of a quality (surfCall's words); null for none. */
++export const surfQualityStep = (quality: string | null | undefined): QualityStep | null => (quality == null ? null : (STEP_OF[quality] ?? null))
++/** The step's word ("Poor–fair"). */
++export const stepWord = (step: QualityStep): string => SURF_QUALITY_STEPS[step - 1].word
++
++/** The tone of a quality, as a class and data-tone: "q1" … "q5", "none" off the scale (surfQualityStep). */
++export type QualityTone = `q${QualityStep}` | 'none'
++export const surfQualityTone = (quality: string): QualityTone => {
++  const s = surfQualityStep(quality)
++  return s === null ? 'none' : `q${s}`
++}
+ 
+ /** "Poor · choppy" → "Poor": the word a narrow column has room for. */
+ export const qualityWord = (quality: string): string => quality.split(' · ')[0]
+diff --git a/src/lib/surfGlass.ts b/src/lib/surfGlass.ts
+new file mode 100644
+index 0000000..1603cef
+--- /dev/null
++++ b/src/lib/surfGlass.ts
+@@ -0,0 +1,94 @@
++/*
++ * THE SURF PAGE, "SKY GLASS" (SIMPLE-7, S2.3; mockup docs/mockups/simple7/
++ * surf_A.png): the words and the picks the page shows, worked from the ONE
++ * surf read (src/lib/useSurfNow.ts) and nothing else. Every number here is
++ * one the read already holds; where it holds none, a dash or no line, never
++ * a zero and never a guess.
++ *
++ *   hours     the next 24 hours, each its call's quality step
++ *             (src/core/surfWeekRows.ts surfQualityStep), the one colour source
++ *   summary   one plain sentence (the one surf window, src/lib/surfTapIn.ts
++ *             surfWindow) and the week's pick (bestWeekDay)
++ *   wind      the side now and the first hour it turns onshore, from the series
++ *   swell     up to three parts, the one that drives the call (swellOf) first
++ */
++import type { SwellPart } from '../core/surfReads.ts'
++import { swellOf } from '../core/surfReads.ts'
++import { bestWeekDay, surfQualityStep, type QualityStep } from '../core/surfWeekRows.ts'
++import { formatShortHour } from '../core/timezone.ts'
++import type { RangeHour } from './surfPageData.ts'
++import { BARS_BEFORE_H, BARS_HOURS, stretchWords, type BestStretch } from './surfTapIn.ts'
++import { callOf, sideWord, type SurfDay } from './useSurfNow.ts'
++
++const HOUR = 3_600_000
++
++export interface GlassHour {
++  at: Date
++  ft: number
++  /** The hour's quality step; null when the call has none. */
++  step: QualityStep | null
++}
++
++/** The 24 hours from an hour before now (the same span as the tap-in bars, src/lib/surfTapIn.ts surfBars), each with its step. */
++export function glassHours(series: readonly RangeHour[], now: Date): { from: Date; to: Date; hours: GlassHour[] } {
++  const from = new Date(Math.floor(now.getTime() / HOUR) * HOUR - BARS_BEFORE_H * HOUR)
++  const to = new Date(from.getTime() + BARS_HOURS * HOUR)
++  const hours = series
++    .filter((h) => h.at.getTime() >= from.getTime() && h.at.getTime() < to.getTime())
++    .map((h) => ({ at: h.at, ft: h.centerFt, step: surfQualityStep(callOf(h, 0)?.quality ?? null) }))
++  return { from, to, hours }
++}
++
++/** Whole-foot ticks for a 0…top axis: 0, 1, 2, 3 under 4 ft, else every 2 ft. */
++export function footTicks(topFt: number): number[] {
++  const step = topFt <= 4 ? 1 : 2
++  const out: number[] = []
++  for (let ft = 0; ft <= topFt + 1e-9; ft += step) out.push(ft)
++  return out
++}
++
++const weekday = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
++
++/** The week's pick: the best day (src/core/surfWeekRows.ts bestWeekDay) and its call; null when no day was called. */
++export function weekPick(week: readonly SurfDay[]): { index: number; day: SurfDay } | null {
++  const i = bestWeekDay(week.map((d) => ({ quality: d.call?.quality ?? null, centerFt: d.hour?.centerFt ?? null })))
++  return i === null || week[i]?.call == null ? null : { index: i, day: week[i] }
++}
++
++/**
++ * The summary: one sentence on the window, then the pick.
++ *   "Best 10a–12p, clean and offshore. Tuesday is the pick: 3–4 ft, Fair."
++ * With no window: "No clean stretch with surf in the next 2 days." With no
++ * pick, the pick sentence is left out.
++ */
++export function summaryWords(best: BestStretch | null, bestHour: RangeHour | null, week: readonly SurfDay[], now: Date, timeZone: string): { lead: string; pick: string | null } {
++  const side = bestHour === null ? null : sideWord(bestHour)
++  const lead = best === null ? 'No clean stretch with surf in the next 2 days.' : `Best ${stretchWords(best, now, timeZone)}, clean${side === null ? '' : ` and ${side}`}.`
++  const p = weekPick(week)
++  if (p === null || p.day.call === null) return { lead, pick: null }
++  const name = p.index === 0 ? 'Today' : p.index === 1 ? 'Tomorrow' : weekday(p.day.date)
++  return { lead, pick: `${name} is the pick: ${p.day.call.words}, ${p.day.call.quality}.` }
++}
++
++const ONSHORE = new Set(['onshore', 'cross-onshore'])
++
++/** The wind's side now and, when it is not onshore now, the first hour within 24 h the series turns it onshore ("onshore by 6 PM"). */
++export function windTurn(series: readonly RangeHour[], now: Date, timeZone: string): { side: string | null; turn: string | null } {
++  const sorted = [...series].sort((a, b) => a.at.getTime() - b.at.getTime())
++  const cur = sorted.find((h) => Math.abs(h.at.getTime() - now.getTime()) <= HOUR / 2) ?? null
++  const side = cur === null ? null : sideWord(cur)
++  if (side === null || ONSHORE.has(side)) return { side, turn: null }
++  const next = sorted.find((h) => h.at.getTime() > now.getTime() + HOUR / 2 && h.at.getTime() <= now.getTime() + 24 * HOUR && ONSHORE.has(sideWord(h) ?? ''))
++  /* The series' hours sit at half past; the turn is said at the hour it begins. */
++  return { side, turn: next === undefined ? null : `${sideWord(next)} by ${formatShortHour(new Date(next.at.getTime() - HOUR / 2), timeZone)}` }
++}
++
++/** Up to three parts of the sea, the one that drives the call (swellOf) first, then the rest biggest first. */
++export function swellRows(parts: readonly SwellPart[]): SwellPart[] {
++  const lead = swellOf([...parts]) ?? null
++  const rest = parts.filter((p) => p !== lead).sort((a, b) => b.ft - a.ft)
++  return (lead === null ? rest : [lead, ...rest]).slice(0, 3)
++}
++
++/** Where the wind blows TO, degrees: the arrow's bearing (from + 180). */
++export const blowsTo = (fromDeg: number): number => (((fromDeg + 180) % 360) + 360) % 360
+diff --git a/src/styles/surf-glass.css b/src/styles/surf-glass.css
+new file mode 100644
+index 0000000..a84de65
+--- /dev/null
++++ b/src/styles/surf-glass.css
+@@ -0,0 +1,312 @@
++/*
++ * THE SURF PAGE, "SKY GLASS" (SIMPLE-7, S2.3; mockup docs/mockups/simple7/
++ * surf_A.png; src/components/SurfGlass.tsx). The Weather page's glass
++ * (src/styles/weather-glass.css: .wglass__card, the label, the promise) over
++ * the drawn sky; these are the Surf page's own parts. The quality colours are
++ * src/styles/surf-quality.css's, nowhere here.
++ */
++.sglass .ppage__body {
++  display: flex;
++  flex-direction: column;
++  gap: 12px;
++}
++
++/* ---------------------------------------------------------------- tabs */
++.sglass__tabs {
++  display: flex;
++  justify-content: center;
++  gap: 2px;
++}
++.sglass__tab {
++  min-height: 44px;
++  padding: 0 12px;
++  border: 0;
++  border-radius: 999px;
++  background: none;
++  color: rgb(255 255 255 / 0.8);
++  font: inherit;
++  font-size: var(--text-md);
++}
++.sglass__tab--on {
++  background: var(--d-card);
++  color: var(--white);
++  font-weight: var(--weight-medium);
++}
++
++/* ---------------------------------------------------------------- hero */
++.sglass__hero {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: 2px;
++  padding: 4px 0;
++  text-align: center;
++  color: var(--white);
++}
++.sglass__spot {
++  margin: 0;
++  font-size: var(--text-xl);
++}
++.sglass__size {
++  margin: 0;
++  font-size: 5rem;
++  font-weight: 200;
++  line-height: 1;
++  letter-spacing: -0.02em;
++}
++.sglass__unit {
++  font-size: 2rem;
++  font-weight: 300;
++}
++.sglass__steps {
++  display: flex;
++  gap: 4px;
++  margin: 8px 0 4px;
++}
++.sglass__step {
++  width: 26px;
++  height: 6px;
++  border-radius: 3px;
++  background: rgb(255 255 255 / 0.3);
++}
++.sglass__word {
++  margin: 0;
++  font-size: var(--text-lg);
++  font-weight: var(--weight-medium);
++}
++.sglass__line {
++  margin: 0;
++  font-size: var(--text-md);
++  color: rgb(255 255 255 / 0.85);
++}
++
++/* ---------------------------------------------------------------- cards */
++.sglass__card {
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++}
++.sglass__words {
++  margin: 0;
++  padding-bottom: 10px;
++  border-bottom: 1px solid var(--d-edge);
++  font-size: var(--text-md);
++  line-height: 1.4;
++}
++.sglass__label {
++  margin: 0;
++}
++.sglass__none,
++.sglass__small {
++  margin: 0;
++  font-size: var(--text-sm);
++  color: rgb(255 255 255 / 0.8);
++}
++.sglass__hours,
++.sglass__week {
++  display: block;
++  width: 100%;
++  height: auto;
++}
++.sglass__grid {
++  stroke: rgb(255 255 255 / 0.16);
++  stroke-width: 1;
++}
++.sglass__axis,
++.sglass__wname,
++.sglass__wsize {
++  fill: rgb(255 255 255 / 0.85);
++  font-size: 10px;
++}
++.sglass__wname {
++  fill: var(--white);
++  font-size: 11px;
++  font-weight: var(--weight-medium);
++}
++.sglass__day {
++  fill: rgb(255 255 255 / 0.07);
++}
++.sglass__hbar,
++.sglass__wbar {
++  fill: rgb(255 255 255 / 0.35);
++}
++.sglass__now {
++  stroke: var(--white);
++  stroke-width: 2;
++}
++.sglass__wbest {
++  fill: none;
++  stroke: var(--white);
++  stroke-width: 2;
++}
++.sglass__legend {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 4px 12px;
++  margin: 0;
++  padding: 0;
++  list-style: none;
++  font-size: var(--text-sm);
++}
++.sglass__key {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++}
++.sglass__key::before {
++  content: '';
++  width: 10px;
++  height: 10px;
++  border-radius: 3px;
++}
++
++/* ---------------------------------------------------------------- tiles */
++.sglass__tiles {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 12px;
++}
++.sglass__tile {
++  min-width: 0;
++  gap: 4px;
++}
++.sglass__tline {
++  margin: 0;
++  font-size: var(--text-md);
++}
++.sglass__big {
++  margin: 0;
++  font-size: 2.2rem;
++  font-weight: 300;
++  line-height: 1.1;
++}
++.sglass__windart {
++  display: block;
++  width: 100%;
++  height: auto;
++  border-radius: 8px;
++}
++.sglass__land {
++  fill: rgb(255 255 255 / 0.22);
++}
++.sglass__sea,
++.sglass__seaplain {
++  fill: var(--d-card-solid);
++  fill-opacity: 0.55;
++}
++.sglass__lslabel,
++.sglass__n {
++  fill: rgb(255 255 255 / 0.85);
++  font-size: 8px;
++}
++.sglass__arrow {
++  stroke: var(--white);
++  stroke-width: 3;
++  stroke-linecap: round;
++}
++.sglass__arrowhead {
++  fill: var(--white);
++}
++.sglass__parts {
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++  margin: 0;
++  padding: 0;
++  list-style: none;
++}
++.sglass__part {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  font-size: var(--text-sm);
++}
++.sglass__part b {
++  font-size: var(--text-md);
++}
++.sglass__parrow {
++  flex: 0 0 auto;
++  width: 16px;
++  height: 16px;
++}
++.sglass__parrow path {
++  fill: none;
++  stroke: var(--sun);
++  stroke-width: 2;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++}
++.sglass__vs--ok {
++  color: var(--d-surf);
++}
++
++/* ---------------------------------------------------------------- cams */
++.sglass__cams {
++  margin: 0;
++  padding: 0;
++  list-style: none;
++}
++.sglass__cams li + li {
++  border-top: 1px solid var(--d-edge);
++}
++.sglass__cam {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 10px;
++  min-height: 52px;
++  padding: 6px 0;
++  color: var(--white);
++  text-decoration: none;
++}
++.sglass__camtext {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++  font-size: var(--text-sm);
++  color: rgb(255 255 255 / 0.85);
++}
++.sglass__camtext b {
++  font-size: var(--text-md);
++  color: var(--white);
++}
++.sglass__camgo {
++  flex: 0 0 auto;
++  font-size: var(--text-sm);
++}
++
++/* ---------------------------------------------------------------- how was it */
++.sglass__howwas {
++  flex-direction: row;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++}
++.sglass__howwas > span:first-child {
++  display: flex;
++  flex-direction: column;
++}
++.sglass__dots {
++  display: flex;
++  gap: 2px;
++}
++.sglass__how {
++  width: 44px;
++  height: 44px;
++  padding: 0;
++  border: 11px solid transparent;
++  border-radius: 50%;
++  background-clip: padding-box;
++}
++
++/* ---------------------------------------------------------------- foot */
++.sglass__more {
++  align-self: center;
++  min-height: 44px;
++  padding: 0 16px;
++  border: 0;
++  border-radius: 999px;
++  background: var(--d-card);
++  color: var(--white);
++  font: inherit;
++}
+diff --git a/src/styles/surf-quality.css b/src/styles/surf-quality.css
+new file mode 100644
+index 0000000..9941169
+--- /dev/null
++++ b/src/styles/surf-quality.css
+@@ -0,0 +1,39 @@
++/*
++ * THE SURF QUALITY COLOURS (SIMPLE-7, S2.3): the one place a quality step
++ * becomes a colour. The step is src/core/surfWeekRows.ts surfQualityStep,
++ * written as data-sq="1"…"5" on whatever draws it; the colour is the token
++ * --sq-<step> (src/styles/tokens.css). The home's Surf tile, the Surf page's
++ * hours, its week, its legend and its "How was it?" all read it from here
++ * (tests/surfQualityColours.test.ts).
++ */
++[data-sq='1'] {
++  --sq: var(--sq-1);
++}
++[data-sq='2'] {
++  --sq: var(--sq-2);
++}
++[data-sq='3'] {
++  --sq: var(--sq-3);
++}
++[data-sq='4'] {
++  --sq: var(--sq-4);
++}
++[data-sq='5'] {
++  --sq: var(--sq-5);
++}
++/* SVG bars (the home's Surf tile, the Surf page's 24 hours, its week). */
++.hpic--surf .hpic__bar[data-sq],
++.sglass__hbar[data-sq],
++.sglass__wbar[data-sq] {
++  fill: var(--sq);
++}
++/* Boxes and words (the week's bars and quality words, the legend's keys, the dots). */
++.dsurf__bar[data-sq],
++.sglass__key[data-sq]::before,
++.sglass__how[data-sq],
++.sglass__step[data-sq] {
++  background: var(--sq);
++}
++.dsurf__dq[data-sq] {
++  color: var(--sq);
++}
+diff --git a/src/styles/tokens.css b/src/styles/tokens.css
+index 37255ee..bbe7fa4 100644
+--- a/src/styles/tokens.css
++++ b/src/styles/tokens.css
+@@ -533,6 +533,23 @@
+   --sg-golden-low: #d98559;
+   --sg-cloud-mid: #4a5366;
+   --sg-rain-mid: #2d3544;
++  /* SIMPLE-7, S2.3: the sea by day behind the Surf page (src/core/skyGlass.ts SKY_PALETTE.ocean; mockup surf_A.png). */
++  --sg-ocean-top: #6f86a8;
++  --sg-ocean-mid: #2f6487;
++  --sg-ocean-low: #173a57;
++  /*
++   * SIMPLE-7, S2.3: the surf quality colours, the same everywhere (the home's
++   * Surf tile, the Surf page's hours and week, the legend): 1 Very poor red,
++   * 2 Poor orange, 3 Poor-fair yellow, 4 Fair green, 5 Good blue. The step of
++   * a quality is src/core/surfWeekRows.ts surfQualityStep; the step's colour is
++   * src/styles/surf-quality.css, from these five and nothing else. The red is
++   * a muted rose, never the hazard red (--hazard).
++   */
++  --sq-1: #e05a74;
++  --sq-2: #ec8a3e;
++  --sq-3: #e9c24c;
++  --sq-4: #4cc98a;
++  --sq-5: #4aa8f0;
+   --d-nautical: #3b4088;
+   --d-astro: #283070;
+   --sky-top: var(--d-night-top);
+diff --git a/tests/skyGlass.test.ts b/tests/skyGlass.test.ts
+index 823b532..f08bd47 100644
+--- a/tests/skyGlass.test.ts
++++ b/tests/skyGlass.test.ts
+@@ -108,7 +108,7 @@ describe('every colour is a token', () => {
+   it('each palette hex is declared in src/styles/tokens.css', () => {
+     const tokens = readFileSync('src/styles/tokens.css', 'utf8').toLowerCase()
+     const hexes = Object.values(SKY_PALETTE).flatMap((v) => (typeof v === 'string' ? [v] : [...v]))
+-    expect(hexes.length).toBe(22)
++    expect(hexes.length).toBe(25)
+     for (const h of hexes) expect(tokens.includes(`: ${h};`) || tokens.includes(`: ${h}; `), h).toBe(true)
+   })
+ })
+diff --git a/tests/surfQualityColours.test.ts b/tests/surfQualityColours.test.ts
+new file mode 100644
+index 0000000..da9386d
+--- /dev/null
++++ b/tests/surfQualityColours.test.ts
+@@ -0,0 +1,49 @@
++import { readdirSync, readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { SURF_QUALITY_STEPS } from '../src/core/surfWeekRows.ts'
++import { SKY_PALETTE, skyGlassScene, SKY_GLASS_STATES } from '../src/core/skyGlass.ts'
++
++/*
++ * THE SURF QUALITY COLOURS, ONE SOURCE (SIMPLE-7, S2.3): five tokens in
++ * src/styles/tokens.css, turned into a colour by src/styles/surf-quality.css
++ * and by no other stylesheet; the step itself is src/core/surfWeekRows.ts
++ * surfQualityStep (src/components/surfGlass.test.tsx renders the pages).
++ */
++describe('the quality colours, one source', () => {
++  it('each step is a token, and none is the hazard red', () => {
++    const tokens = readFileSync('src/styles/tokens.css', 'utf8')
++    for (const s of SURF_QUALITY_STEPS) expect(tokens).toMatch(new RegExp(`${s.token}: #[0-9a-f]{6};`))
++    expect(tokens).not.toMatch(/--sq-\d: #ff3b30/i)
++  })
++  it('surf-quality.css maps each step to its token', () => {
++    const q = readFileSync('src/styles/surf-quality.css', 'utf8')
++    for (const s of SURF_QUALITY_STEPS) expect(q).toContain(`[data-sq='${s.step}'] {\n  --sq: var(${s.token});`)
++    expect(q).not.toMatch(/#[0-9a-f]{3,8}\b/i)
++  })
++  it('no other stylesheet turns a step into a colour', () => {
++    for (const f of readdirSync('src/styles')) {
++      if (f === 'tokens.css' || f === 'surf-quality.css') continue
++      expect(readFileSync(`src/styles/${f}`, 'utf8'), f).not.toMatch(/var\(--sq-\d\)|data-sq/)
++    }
++  })
++  it('the home tile, the week bars and the Surf page write the step, nothing else', () => {
++    expect(readFileSync('src/components/HomePics.tsx', 'utf8')).toContain('data-sq=')
++    expect(readFileSync('src/components/SurfWeekBars.tsx', 'utf8')).toContain('data-sq={surfQualityStep(d.call.quality)')
++    const glass = readFileSync('src/components/SurfGlass.tsx', 'utf8')
++    expect(glass).not.toMatch(/#[0-9a-f]{6}\b/i)
++    expect(readFileSync('src/styles/surf-glass.css', 'utf8')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
++  })
++})
++
++describe('the Surf page: the old page behind its flag, the one sky engine', () => {
++  it('SurfPageV2 opens the glass page unless SURF_TAPIN_PAGE is on', () => {
++    expect(readFileSync('src/components/SurfPageV2.tsx', 'utf8')).toMatch(/!more && !SURF_TAPIN_PAGE\) return <SurfGlass/)
++  })
++  it('ocean tones by day from the same engine, tokens; night is the night', () => {
++    const tokens = readFileSync('src/styles/tokens.css', 'utf8').toLowerCase()
++    for (const h of SKY_PALETTE.ocean) expect(tokens).toContain(`: ${h};`)
++    expect(skyGlassScene({ ...SKY_GLASS_STATES['clear-day'], cover: 0, ocean: true }).stops).toEqual([...SKY_PALETTE.ocean])
++    expect(skyGlassScene({ ...SKY_GLASS_STATES['clear-night'], ocean: true }).stops).toEqual(skyGlassScene(SKY_GLASS_STATES['clear-night']).stops)
++    expect(readFileSync('src/components/SurfGlass.tsx', 'utf8')).toContain('ocean: true')
++  })
++})
+diff --git a/tests/surfWeekRows.test.ts b/tests/surfWeekRows.test.ts
+index 38cb7f0..d910937 100644
+--- a/tests/surfWeekRows.test.ts
++++ b/tests/surfWeekRows.test.ts
+@@ -62,10 +62,11 @@ describe('Surf › Week, a row a day', () => {
+  * scale, each day its size and quality word, the best day marked.
+  */
+ describe('the week\'s bars: colour, scale, best day', () => {
+-  it('colour by quality, the Surf page pill\'s own mapping', () => {
+-    expect(surfQualityTone('Good')).toBe('firing')
+-    expect(surfQualityTone('Fair')).toBe('fun')
+-    for (const q of ['Poor', 'Poor-Fair', 'Poor · choppy', 'Fair · textured']) expect(surfQualityTone(q)).toBe('small')
++  /* SIMPLE-7, S2.3: five steps, one source (src/core/surfWeekRows.ts surfQualityStep; src/components/surfGlass.test.tsx). */
++  it('colour by quality, the five steps', () => {
++    expect(surfQualityTone('Good')).toBe('q5')
++    expect(surfQualityTone('Fair')).toBe('q4')
++    expect(['Poor · choppy', 'Poor', 'Poor-Fair', 'Fair · textured'].map(surfQualityTone)).toEqual(['q1', 'q2', 'q3', 'q4'])
+     /* One mapping: the Surf page's pill reads the same function. */
+     expect(readFileSync('src/components/SurfPageV2.tsx', 'utf8')).toContain('dsurf__tag--${surfQualityTone(headCall.quality)}')
+   })

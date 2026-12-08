@@ -1,0 +1,1488 @@
+diff --git a/scripts/audit-3d-five.mjs b/scripts/audit-3d-five.mjs
+index b0aa9e0..42d88c6 100644
+--- a/scripts/audit-3d-five.mjs
++++ b/scripts/audit-3d-five.mjs
+@@ -99,7 +99,7 @@ try {
+     }
+     return s
+   }
+-  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
++  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Test flight|Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
+   let last = null
+   for (let n = 1; n <= ROUNDS; n += 1) {
+     /* 3D from the 2D map. */
+diff --git a/scripts/audit-3d-guard.mjs b/scripts/audit-3d-guard.mjs
+index b675663..637ed64 100644
+--- a/scripts/audit-3d-guard.mjs
++++ b/scripts/audit-3d-guard.mjs
+@@ -83,7 +83,7 @@ try {
+   const STATE = `JSON.stringify({ loads: window.__loads, clay: !!document.querySelector('.clay__canvas'), shown: !!document.querySelector('.clay--shown'), fly: !!document.querySelector('.fly__stick'), card: document.querySelector('.screenfail__title')?.textContent ?? null, clayCard: document.querySelector('[data-clay-memory] .clay__errtitle')?.textContent ?? null, kept: localStorage.getItem(${JSON.stringify(FAILED_3D_KEY)}), builds: window.__clayBuilds ?? 0 })`
+   const state = async () => JSON.parse(await ev(STATE))
+   const threeDButton = `document.querySelector('button[aria-label="Open the 3D clay model"]')`
+-  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
++  const flyButton = `[...document.querySelectorAll('.tipage__actions button, .pf button, button')].find(b => /^(Test flight|Plan the flight|Fly it yourself)$/.test(b.textContent.trim()))`
+   /* Nothing opens 3D or Fly by itself for `ms`, and the page does not reload: checked every second. */
+   const staysShut = async (label, ms, loads) => {
+     for (let t = 0; t < ms; t += 1000) {
+diff --git a/scripts/audit-fly.mjs b/scripts/audit-fly.mjs
+index efaf1dc..4836bcc 100644
+--- a/scripts/audit-fly.mjs
++++ b/scripts/audit-fly.mjs
+@@ -119,7 +119,7 @@ try {
+     let pressed = false
+     for (let i = 0; i < 40 && !pressed; i += 1) {
+       await wait(250)
+-      pressed = await ev(`(() => { const b = [...document.querySelectorAll('.drp__labsrow button, .tipage__actions button, .pf button')].find(b => b.textContent === 'Plan the flight' || b.textContent === 'Fly it yourself'); if (!b) return false; b.click(); return true })()`)
++      pressed = await ev(`(() => { const b = [...document.querySelectorAll('.drp__labsrow button, .tipage__actions button, .pf button')].find(b => b.textContent === 'Test flight' || b.textContent === 'Plan the flight' || b.textContent === 'Fly it yourself'); if (!b) return false; b.click(); return true })()`)
+     }
+     console.log(`  the Drone page: Preflight tab ${tabbed ? 'tapped' : 'NOT FOUND'}, Plan the flight ${pressed ? 'tapped' : 'NOT FOUND'}`)
+     let up = false
+diff --git a/scripts/audit-gestures.mjs b/scripts/audit-gestures.mjs
+index 844c156..2eb5d38 100644
+--- a/scripts/audit-gestures.mjs
++++ b/scripts/audit-gestures.mjs
+@@ -142,9 +142,9 @@ try {
+       }
+       return { n, out }
+     })())`
+-    const targets = async (label) => {
++    const targets = async (label, least = 3) => {
+       const small = JSON.parse(await ev(TARGETS))
+-      if (small.n < 3) fail(`${label}: only ${small.n} controls on screen, so its targets were not looked at`)
++      if (small.n < least) fail(`${label}: only ${small.n} controls on screen (at least ${least}), so its targets were not looked at`)
+       for (const t of small.out.slice(0, 12)) fail(`${label}: a target under 44 px: ${t.el} "${t.label}" ${t.w} x ${t.h}`)
+       console.log(`  ${label}: ${small.n} controls, ${small.out.length} under 44 px of touch`)
+     }
+@@ -157,7 +157,8 @@ try {
+     await wait(600)
+     await ev(`document.querySelector('.chip2[data-chip="tide"]')?.click()`)
+     await wait(2500)
+-    await targets('the Tides page')
++    /* SIMPLE-5 addendum 3, D3: the one Tide page has Back and "How we got this ›" (its "More details ›" is behind src/config/flags.ts TIDE_MORE_DETAILS): two controls, both looked at. */
++    await targets('the Tides page', 2)
+     await ev(`document.querySelector('.page__close, .page__back, .dpage__back')?.click()`)
+     await wait(800)
+     await ev(`document.querySelector('button[aria-label="Open the 3D clay model"]')?.click()`)
+diff --git a/scripts/audit-one-number.mjs b/scripts/audit-one-number.mjs
+index 07d9ff2..b596eee 100644
+--- a/scripts/audit-one-number.mjs
++++ b/scripts/audit-one-number.mjs
+@@ -146,9 +146,24 @@ try {
+             await tap('.tipage--surf .tipage__more')
+             await wait(1200)
+           }
++          /*
++           * SIMPLE-5 addendum 4, E2: the tabs' Wind is the one Wind page on
++           * Charts (over the map), whose Back is this page again; D3: Tide is
++           * the one Tide page (no tabs on it), so Wind is read first.
++           */
++          if (await tap('.dpage__tab:has-text("Wind")')) {
++            await wait(1500)
++            const charts = await ev(`!!document.querySelector('.tipage--wind.wcharts')`)
++            if (!charts) fail(`${spot.name} ${time.key}: Surf's Wind tab did not open the Wind page's Charts (E2)`)
++            take('wind', await read('wind', charts ? '.tipage--wind' : '.dpage--wind'))
++            await tap('.tipage--wind .ppage__back, .dpage--wind .dpage__back')
++            await wait(1200)
++            if (!(await ev(`!!document.querySelector('.dpage--surf')`))) fail(`${spot.name} ${time.key}: Back from the Wind page's Charts did not return to the Surf page`)
++            await tap('.tipage--surf .tipage__more')
++            await wait(1200)
++          }
+           if (await tap('.dpage__tab:has-text("Tide")')) take('tide', await read('tide', '.dpage--tide'))
+-          if (await tap('.dpage__tab:has-text("Wind")')) take('wind', await read('wind', '.dpage--wind'))
+-          await tap('.dpage__back')
++          await tap('.dpage__back, .tipage--tide .ppage__back')
+           await wait(800)
+         } else if ((await homeTile(ev, wait, 'wind')) === 'ok') {
+           /* The Wind tile is the map on the wind layer (Section 5 refines it); the Wind page is the map's wind chip. */
+diff --git a/scripts/audit-overflow.mjs b/scripts/audit-overflow.mjs
+index 3bd6b9e..1f4318e 100644
+--- a/scripts/audit-overflow.mjs
++++ b/scripts/audit-overflow.mjs
+@@ -275,12 +275,14 @@ try {
+   await ev(`document.querySelector('.chip2[data-chip="tide"]')?.click()`)
+   await checkPage('Tides, from its chip')
+   if (await ev(`!!document.querySelector('.tipage--tide')`)) {
+-    /* Batch SIMPLE-2, Section 1: the Tide page is the tap-in page; the old body, its Simple and Advanced, is what "More details ›" opens. */
+-    if (await ev(`(() => { const m = document.querySelector('.tipage--tide .tipage__more'); if (!m) return false; m.click(); return true })()`)) {
+-      await checkPage('Tides, More details')
+-      await ev(`[...document.querySelectorAll('.dpage__back')].pop()?.click()`)
+-      await wait(600)
+-    } else fail('Tides: the tap-in page has no More details, so the detail page was not checked')
++    /*
++     * Batch SIMPLE-2, Section 1: the Tide page is the tap-in page. SIMPLE-5
++     * addendum 3, D3: it is the ONE Tide page, with no "More details ›" (the
++     * old body behind it was a second Tide page; src/config/flags.ts
++     * TIDE_MORE_DETAILS). The page itself was checked above; a More details
++     * on it is now the problem.
++     */
++    if (await ev(`!!document.querySelector('.tipage--tide .tipage__more')`)) fail('Tides: the one Tide page has a "More details ›" again (D3)')
+   } else {
+     await tab('Advanced')
+     await checkPage('Tides, Advanced')
+diff --git a/scripts/audit-style.mjs b/scripts/audit-style.mjs
+index 0effba5..3e51271 100644
+--- a/scripts/audit-style.mjs
++++ b/scripts/audit-style.mjs
+@@ -346,7 +346,7 @@ try {
+   if (await tap('.home [data-tile="drone"]', 'drone page')) {
+     /* Batch SIMPLE-1, Section 1: on the Preflight tab, under its two buttons, while Labs is on. */
+     await tap('button[role="tab"]:has-text("Preflight")', 'the Preflight tab')
+-    if (await tap('.drp__labsrow button:has-text("Plan the flight")', 'drone view')) {
++    if (await tap('.drp__labsrow button.drp__fly', 'drone view')) {
+       await wait(3000)
+       await look('drone view hud')
+     }
+diff --git a/scripts/audit-surface.mjs b/scripts/audit-surface.mjs
+index daa7206..1997ad1 100644
+--- a/scripts/audit-surface.mjs
++++ b/scripts/audit-surface.mjs
+@@ -1247,7 +1247,8 @@ const OPENERS = `(() => {
+     /* The call sheet's door is a row on Plan's shoot card since Batch H (walked with the .more2__row doors below). */
+     add('menu', 'Settings', 'settings')
+     /* Batch SIMPLE-1, Section 1: "Preflight check" went behind src/config/flags.ts DRONE_PLAN_TAB with the Plan tab; the card's door is now the Preflight tab's "Plan the flight" (while Labs is on: the gate's browsers have it on), which opens it under Fly. */
+-    add('dronepage', 'Plan the flight', 'preflight')
++    /* Addendum 3, D2: the door reads "Test flight" now, on every phone (src/core/dronePage.ts flyDoor). */
++    add('dronepage', 'Test flight', 'preflight')
+     /* Behind the Sky card's Moon page: a door two taps deep, walked the way a person walks it. */
+     add('skymoon', 'Plan this moonrise', 'moonrise')
+   }
+@@ -1290,7 +1291,7 @@ const click = async (sel, i) => {
+     for (let k = 0; k < 20 && !(await ev(`!!document.querySelector('.pf, .sheet [data-card="preflight"]')`)); k += 1) await wait(200)
+     await wait(300)
+     /* Batch SIMPLE-1, Section 1: that door also starts Fly over the card; the walk measures the card on the 2D map, so the 3D view is closed once it is up (the card stays). */
+-    if (i === 'Plan the flight') {
++    if (i === 'Plan the flight' || i === 'Test flight') {
+       for (let k = 0; k < 50 && !(await ev(`!!document.querySelector('.clay, .fly__stick')`)); k += 1) await wait(200)
+       for (let k = 0; k < 10 && (await ev(`!!document.querySelector('.clay')`)); k += 1) {
+         await ev(`(document.querySelector('button[aria-label="Back to the 2D map"]') ?? [...document.querySelectorAll('.clay button')].find((b) => /Back to 2D/.test(b.textContent)))?.click()`)
+diff --git a/scripts/audit-tapin.mjs b/scripts/audit-tapin.mjs
+index 7d91fc1..e56e669 100644
+--- a/scripts/audit-tapin.mjs
++++ b/scripts/audit-tapin.mjs
+@@ -6,15 +6,17 @@
+  *
+  * At 390 x 844, 390 x 664 (a Safari tab), 412 x 915 and 390 x 844 standalone
+  * (the iPhone's insets, 47 px and 34 px, set where the app reads them):
+- *   - the page is there, with its eyebrow (Rising / Falling / Turning), a
+- *     next-turn value ("Low 5:48p"), a line under it, the tide curve with a
+- *     now line, and rows ending in "More details"
++ *   - the page is there (SIMPLE-5 addendum 3, D3, the one Tide page): the
++ *     headline "Falling · 1.5 ft", the line "Low 0.0 ft at 2:31 AM · in 5 h
++ *     47 min", the curve with a now line, night shaded, every high and low
++ *     marked with its time and height, four ticks; rows Next low · Next high
++ *     · Range · Mirror morning · Station (and Water when measured), and NO
++ *     "More details" (the old body was the second Tide page)
+  *   - nothing is covered: the header, the first row and the foot are each
+  *     on top at their own centre; the foot is inside the window; in
+  *     standalone nothing sits under the status bar or the home bar
+  *   - every button on it is at least 44 px
+  *   - the foot is "How we got this ›" left and the safety line right
+- *   - "More details ›" opens the existing detail page, and Back returns
+  *
+  * AND IT CAN FAIL: it counts what it looked at, and fails when it found no
+  * page, no curve, or no rows (docs/failure-modes.md, B).
+@@ -79,6 +81,9 @@ const LOOK = `(() => {
+     value: root.querySelector('.tipage__value')?.textContent ?? null,
+     line: root.querySelector('.tipage__sub')?.textContent ?? null,
+     curve: !!root.querySelector('.tcurve--page .tcurve__line'),
++    nights: root.querySelectorAll('.tcurve--page [data-tide-night]').length,
++    ticks: root.querySelectorAll('.tcurve--page .tcurve__tick').length,
++    marks: [...root.querySelectorAll('.tcurve--page [data-tide-mark] text')].map((t) => t.textContent),
+     nowLine: !!root.querySelector('.tcurve--page [data-now] line'),
+     rows: rows.length,
+     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
+@@ -148,16 +153,20 @@ try {
+       continue
+     }
+     looked += 1
+-    console.log(`  ${JSON.stringify({ title: l.title, sub: l.sub, eyebrow: l.eyebrow, value: l.value, line: l.line, rows: l.labels })}`)
++    console.log(`  ${JSON.stringify({ title: l.title, sub: l.sub, eyebrow: l.eyebrow, value: l.value, line: l.line, rows: l.labels, marks: l.marks, ticks: l.ticks, nights: l.nights })}`)
+     await page.screenshot({ path: join(OUT, `tide-${look.key}.png`) })
+     if (l.title !== 'Tide') fail(`${look.key}: the title reads ${JSON.stringify(l.title)}`)
+     if (!/ · now$/.test(l.sub ?? '')) fail(`${look.key}: the line under the title reads ${JSON.stringify(l.sub)}, not "<spot> · now"`)
+-    if (!/^(Rising|Falling|Turning)$/.test(l.eyebrow ?? '')) fail(`${look.key}: the eyebrow reads ${JSON.stringify(l.eyebrow)}`)
+-    if (!/^(High|Low) \d{1,2}:\d{2}[ap]$/.test(l.value ?? '')) fail(`${look.key}: the big value reads ${JSON.stringify(l.value)}, not "Low 5:48p"`)
++    /* D3: "Falling · 1.5 ft", then "Low 0.0 ft at 2:31 AM · in 5 h 47 min". */
++    if (!/^(Rising|Falling|Turning)( · -?\d+\.\d+ (ft|m))?$/.test(l.value ?? '')) fail(`${look.key}: the big value reads ${JSON.stringify(l.value)}, not "Falling · 1.5 ft"`)
++    if (!/^(High|Low) -?\d+\.\d+ (ft|m) at \d{1,2}:\d{2} [AP]M( · in .+)?$/.test(l.line ?? '')) fail(`${look.key}: the line under it reads ${JSON.stringify(l.line)}, not "Low 0.0 ft at 2:31 AM · in 5 h 47 min"`)
++    if (l.nights === 0) fail(`${look.key}: no night shaded on a 24-hour curve`)
++    if (l.ticks !== 4) fail(`${look.key}: the curve has ${l.ticks} time ticks, not 4`)
++    if (l.marks.length === 0 || !l.marks.every((m) => / · -?\d+\.\d+ (ft|m)$/.test(m))) fail(`${look.key}: the highs and lows are not each marked with a time and a height: ${JSON.stringify(l.marks)}`)
+     if (!l.curve) fail(`${look.key}: no tide curve`)
+     if (!l.nowLine) fail(`${look.key}: the curve has no now line`)
+-    if (l.rows < 2 || l.rows > 6) fail(`${look.key}: ${l.rows} rows (at most five and More details)`)
+-    if (!l.more || l.labels[l.labels.length - 1] !== 'More details') fail(`${look.key}: "More details" is not the last row: ${JSON.stringify(l.labels)}`)
++    if (JSON.stringify(l.labels.slice(0, 5)) !== JSON.stringify(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station']) || l.rows > 6 || (l.rows === 6 && l.labels[5] !== 'Water')) fail(`${look.key}: the rows read ${JSON.stringify(l.labels)}, not Next low · Next high · Range · Mirror morning · Station (· Water)`)
++    if (l.more) fail(`${look.key}: the Tide page has a "More details" (D3: one Tide page; src/config/flags.ts TIDE_MORE_DETAILS)`)
+     if (l.how !== 'How we got this ›') fail(`${look.key}: the foot's left reads ${JSON.stringify(l.how)}`)
+     if (l.safety !== 'Forecasts can be wrong · look first') fail(`${look.key}: the foot's right reads ${JSON.stringify(l.safety)}`)
+     for (const [k, v] of Object.entries(l.top)) if (!v) fail(`${look.key}: the ${k} is covered`)
+@@ -168,19 +177,10 @@ try {
+     if (b.back !== null && b.back.top < look.top) fail(`${look.key}: the back button starts at ${b.back.top}, under the status bar (${look.top})`)
+     if (b.body !== null && b.foot !== null && b.body.bottom > b.foot.top + 1) fail(`${look.key}: the body (to ${b.body.bottom}) runs under the foot (from ${b.foot.top})`)
+     /* The last row of a page that scrolls is reachable: bring it up and it must be on top. */
+-    const more = await ev(`(() => { const m = document.querySelector('.tipage--tide .tipage__more'); if (!m) return null; m.scrollIntoView({ block: 'nearest' }); const r = m.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: t !== null && m.contains(t), bottom: Math.round(r.bottom), foot: Math.round(document.querySelector('.tipage--tide .dpage__foot').getBoundingClientRect().top) } })()`)
+-    if (more === null || !more.on) fail(`${look.key}: "More details" cannot be brought onto the glass`)
+-    else if (more.bottom > more.foot + 1) fail(`${look.key}: "More details" ends at ${more.bottom}, under the foot (${more.foot})`)
++    const last = await ev(`(() => { const rs = document.querySelectorAll('.tipage--tide .tipage__row'); const m = rs[rs.length - 1]; if (!m) return null; m.scrollIntoView({ block: 'nearest' }); const r = m.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: t !== null && (m.contains(t) || t.contains(m)), bottom: Math.round(r.bottom), foot: Math.round(document.querySelector('.tipage--tide .dpage__foot')?.getBoundingClientRect().top ?? 1e9) } })()`)
++    if (last === null || !last.on) fail(`${look.key}: the last row cannot be brought onto the glass`)
++    else if (last.bottom > last.foot + 1) fail(`${look.key}: the last row ends at ${last.bottom}, under the foot (${last.foot})`)
+     if (look.key === '390x844') {
+-      /* More details: the existing detail page, unchanged; Back: the skeleton again. */
+-      await page.locator('.tipage--tide .tipage__more').tap()
+-      await wait(1200)
+-      const old = await ev(`({ detail: !!document.querySelector('.dpage--tide .dtide__curvecard'), tipage: !!document.querySelector('.tipage--tide') })`)
+-      if (!old.detail || old.tipage) fail(`More details did not open the existing Tide page: ${JSON.stringify(old)}`)
+-      await page.screenshot({ path: join(OUT, 'tide-more.png') })
+-      await page.locator('.dpage--tide .dpage__back').first().tap()
+-      await wait(800)
+-      if (!(await ev(`!!document.querySelector('.tipage--tide')`))) fail('Back from the detail page did not return to the Tide page')
+       /* A sideways drag along the curve is the time, not a page change, and the page stays. */
+       const box = await page.locator('.tipage--tide .tcurve--page').boundingBox()
+       if (box === null) fail('no curve to drag along')
+diff --git a/scripts/audit-test-flight.mjs b/scripts/audit-test-flight.mjs
+new file mode 100644
+index 0000000..eba16c3
+--- /dev/null
++++ b/scripts/audit-test-flight.mjs
+@@ -0,0 +1,150 @@
++/*
++ * TEST FLIGHT, OPENED AGAIN AND AGAIN FROM DRONE › PREFLIGHT (SIMPLE-5
++ * addendum 3, D2: "20 alternating opens of Preflight → Test flight → back on
++ * each platform. Zero reloads.").
++ *
++ * Usage:  node scripts/audit-test-flight.mjs [screenshot-dir]
++ *         SCOUTNGO_TEST_FLIGHT_ROUNDS=n for fewer rounds while trying it out
++ * Exits:  0 clean; 1 a problem; 2 could not look.
++ *
++ * Two platforms, each in its own browser, at the Virginia Beach pier:
++ *   android  Chromium as a Pixel 7 (Labs is on by default off an iPhone)
++ *   iphone   WebKit as an iPhone 13 (the gate's browsers have Labs on)
++ * Each round: the home's Drone tile, the Preflight tab, "Test flight" (the
++ * button must be there and say so), then whatever the guards decide: the fly
++ * screen, or "3D needs more memory than this phone allows" with Back to 2D
++ * (src/core/threeDGuard.ts), or the Labs line. Never a reload: the page
++ * counts its own loads (sessionStorage), and every round must still be on
++ * load 1. Then back: Land (when flying) and Back to the 2D map.
++ */
++import { mkdirSync } from 'node:fs'
++import { join } from 'node:path'
++import { tmpdir } from 'node:os'
++import { chromium, webkit, devices } from './gate/playwright.mjs'
++import { APP_ORIGIN, findChrome, goToStage, guardAudit, homeTile, startWatchdog } from './preflight.mjs'
++import { shareLink } from '../src/lib/planShare.ts'
++import { placeKey } from '../src/core/venueName.ts'
++import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
++
++const ROUNDS = Number(process.env.SCOUTNGO_TEST_FLIGHT_ROUNDS ?? '') || 20
++guardAudit('test flight')
++const watchdog = startWatchdog('test flight', 1_500_000)
++const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'test-flight')
++mkdirSync(OUT, { recursive: true })
++let problems = 0
++let looked = 0
++const fail = (why) => {
++  console.log('      PROBLEM: ' + why)
++  problems += 1
++}
++const PIER = { lat: 36.8435575, lon: -75.9713104 }
++const AT = '2026-11-01T15:07:00Z'
++const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(PIER.lat), String(PIER.lon)), name: 'Virginia Beach Fishing Pier' }, latitude: String(PIER.lat), longitude: String(PIER.lon), date: '2026-11-01', startTime: '09:00', endTime: '12:00' }
++const url = await shareLink(`${APP_ORIGIN}/`, { id: 'testflight', name: 'Test flight', savedAt: '2026-10-31T00:00:00Z', venue, kit: { bodyIds: [], lensIds: [], droneIds: [], styleNotes: '' }, positions: [] })
++
++const DOOR = `document.querySelector('.drpage [data-test-flight]')`
++/* What the guards said, if anything: the memory card, the Labs line, a crash card. */
++const SAID = `(document.body.innerText.match(/needs more memory than this phone allows|off on this phone while they are tested|didn['’]t load|restarted|repeatedly/) ?? [null])[0]`
++
++const PLATFORMS = [
++  ['android', chromium, { ...devices['Pixel 7'], viewport: { width: 412, height: 915 } }],
++  ['iphone', webkit, { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }],
++]
++
++for (const [label, type, device] of PLATFORMS) {
++  console.log(`\n### ${label}: ${ROUNDS} rounds of Preflight → Test flight → back`)
++  const browser = await type.launch(type === chromium ? { executablePath: findChrome() } : {})
++  const tally = { flew: 0, memory: 0, labs: 0 }
++  try {
++    const ctx = await browser.newContext({ ...device, serviceWorkers: 'block' })
++    await ctx.addInitScript(() => {
++      try {
++        localStorage.setItem('scoutngo.landing.v1', 'true')
++      } catch {
++        /* about:blank */
++      }
++      /* A page load sets this once; a reload would set it again. */
++      window.__loads = (Number(sessionStorage.getItem('audit.loads') ?? '0') || 0) + 1
++      sessionStorage.setItem('audit.loads', String(window.__loads))
++    })
++    const page = await ctx.newPage()
++    await page.clock.install({ time: new Date(AT) })
++    await page.clock.resume()
++    const wait = (ms) => page.waitForTimeout(ms)
++    const ev = (x) => page.evaluate(x)
++    await page.goto(url)
++    await wait(3000)
++    await page.getByRole('button', { name: /^open$/i }).click({ timeout: 3000 }).catch(() => {})
++    await goToStage(ev, wait, 'plan')
++    await wait(1500)
++    for (let n = 1; n <= ROUNDS; n += 1) {
++      await homeTile(ev, wait, 'drone')
++      let door = null
++      for (let i = 0; i < 30 && door === null; i += 1) {
++        await ev(`[...document.querySelectorAll('.drpage button[role="tab"]')].find((b) => b.textContent.trim() === 'Preflight')?.click()`)
++        await wait(300)
++        door = await ev(`${DOOR}?.textContent.trim() ?? null`)
++      }
++      if (door === null) {
++        fail(`${label} ${n}: no "Test flight" on Drone › Preflight`)
++        break
++      }
++      if (door !== 'Test flight') fail(`${label} ${n}: the button reads ${JSON.stringify(door)}, not "Test flight"`)
++      if (n === 1) await page.screenshot({ path: join(OUT, `preflight-${label}.png`) })
++      await ev(`${DOOR}?.click()`)
++      let outcome = null
++      for (let i = 0; i < 90 && outcome === null; i += 1) {
++        await wait(1000)
++        outcome = JSON.parse(await ev(`JSON.stringify(document.querySelector('.fly__stick') ? 'flew' : ${SAID})`))
++      }
++      const loads = await ev('window.__loads')
++      console.log(`  ${label} ${n}: ${outcome ?? 'nothing in 90 s'} · load ${loads}`)
++      if (loads !== 1) fail(`${label} ${n}: the page reloaded (${loads} loads)`)
++      if (outcome === null) {
++        fail(`${label} ${n}: neither the fly screen nor a guard's words in 90 s`)
++        await page.screenshot({ path: join(OUT, `stuck-${label}-${n}.png`) })
++        break
++      }
++      looked += 1
++      if (outcome === 'flew') tally.flew += 1
++      else if (/memory/.test(outcome)) tally.memory += 1
++      else if (/tested/.test(outcome)) tally.labs += 1
++      else {
++        fail(`${label} ${n}: the screen says "${outcome}"`)
++        await page.screenshot({ path: join(OUT, `crash-${label}-${n}.png`) })
++      }
++      if (n === 1 || n === ROUNDS) await page.screenshot({ path: join(OUT, `test-flight-${label}-${n}.png`) })
++      /* Back: Land when flying, then Back to the 2D map (or the memory card's Back to 2D). */
++      if (outcome === 'flew') {
++        await ev(`document.querySelector('button[aria-label="Land and keep this flight"]')?.click()`)
++        await wait(400)
++        await ev(`[...document.querySelectorAll('.fly__confirm button')].find(b => b.textContent.trim() === 'Land')?.click()`)
++        let landed = false
++        for (let i = 0; i < 12 && !landed; i += 1) {
++          await wait(500)
++          landed = await ev(`!document.querySelector('.fly__stick')`)
++        }
++        if (!landed) fail(`${label} ${n}: Land did not close the fly screen`)
++      }
++      await ev(`(document.querySelector('button[aria-label="Back to the 2D map"]') ?? [...document.querySelectorAll('button')].find((b) => /^Back to 2D$/.test(b.textContent.trim())))?.click()`)
++      await wait(1200)
++      watchdog.note(`${label} ${n}`)
++    }
++    const loads = await ev('window.__loads')
++    if (loads !== 1) fail(`${label}: ${loads} page loads over the rounds, not 1`)
++    console.log(`  ${label}: ${JSON.stringify(tally)} over ${ROUNDS} rounds, ${loads} page load(s)`)
++    /* Off an iPhone Fly is on: every round must fly. On the iPhone the guard may decide, but it must decide in words, never by a reload. */
++    if (label === 'android' && tally.flew !== ROUNDS) fail(`android: flew ${tally.flew} of ${ROUNDS} rounds`)
++    await ctx.close()
++  } finally {
++    await browser.close()
++  }
++}
++watchdog.stop()
++if (looked === 0) {
++  console.log('=== TEST FLIGHT AUDIT ABORTED: nothing was looked at ===')
++  process.exit(2)
++}
++console.log(`  screenshots: ${OUT}`)
++console.log(`\n=== TEST FLIGHT PROBLEMS: ${problems} ===`)
++process.exit(problems === 0 ? 0 : 1)
+diff --git a/scripts/audit-weather-map.mjs b/scripts/audit-weather-map.mjs
+index 8089cf7..a722c3b 100644
+--- a/scripts/audit-weather-map.mjs
++++ b/scripts/audit-weather-map.mjs
+@@ -328,7 +328,8 @@ try {
+    */
+   {
+     const DOORS = [
+-      ['tide page', ['.htile[data-tile="tide"] .htile__open', '.tipage__more'], '.dpage--tide', 'wind'],
++      /* SIMPLE-7 D3: one Tide page, its map icon on the page itself (no "More details ›"). */
++      ['tide page', ['.htile[data-tile="tide"] .htile__open'], '.tipage', 'wind'],
+       ['surf page', ['.htile[data-tile="surf"] .htile__open', '.tipage__more'], '.dpage--surf', 'wind'],
+       ['sky color', ['.home [data-tile="sky"]', 'NOW_TAB', '.tipage__more'], '.mpage', 'clouds'],
+       /* F5: one Weather page, opened by the tile itself (no "More details ›" on it). */
+diff --git a/scripts/audit-wind.mjs b/scripts/audit-wind.mjs
+index 8e06699..47c5cbd 100644
+--- a/scripts/audit-wind.mjs
++++ b/scripts/audit-wind.mjs
+@@ -372,6 +372,8 @@ try {
+         return {
+           verdict: head.textContent,
+           dial: p.querySelector('.dwind__arrow')?.getAttribute('data-to') ?? null,
++          circle: !!p.querySelector('.dwind__dial'),
++          beach: !!p.querySelector('.dwind__dial [data-beach]'),
+           arrows: [...p.querySelectorAll('.dwind__ha path')].map((a) => a.getAttribute('transform')),
+           tiles: [...p.querySelectorAll('.dwind__tile')].map((t) => t.textContent),
+           text: p.textContent,
+@@ -383,7 +385,10 @@ try {
+     if (o === null) fail(`${label}: More details did not open the Wind page with a reading`)
+     else {
+       if (!/from the N\b/.test(o.verdict)) fail(`${label}: More details: a north wind reads "${o.verdict}"`)
+-      if (o.dial === null || Math.abs(Number(o.dial) - 180) > 5) fail(`${label}: More details: the dial's arrow does not point south (to ${o.dial})`)
++      /* SIMPLE-5 addendum 4, E2: the compass circle only at a real beach, with the beach drawn on it; with the map tiles refused here no beach is known, so no circle. */
++      if (o.circle && !o.beach) fail(`${label}: More details: the compass circle is drawn with no beach on it (E2)`)
++      if (!o.circle) console.log('  no beach known (the map tiles are refused in this audit): no compass circle, as E2 says')
++      else if (o.dial === null || Math.abs(Number(o.dial) - 180) > 5) fail(`${label}: More details: the dial's arrow does not point south (to ${o.dial})`)
+       if (o.arrows.length < 6 || !o.arrows.every((t) => /rotate\((17[5-9]|18[0-5])(\.\d+)?\)/.test(t ?? ''))) fail(`${label}: More details: the 12 hours' arrows do not all point south: ${JSON.stringify(o.arrows.slice(0, 3))}`)
+       if (!o.tiles.some((t) => /At 400 ft.*over rated/.test(t))) fail(`${label}: More details: the 400 ft tile does not say it is over the Air 3S's rating: ${JSON.stringify(o.tiles)}`)
+       if (!o.tiles.some((t) => /Nearest station.*NNE.*KNTU · \d+ (min|h)/.test(t))) fail(`${label}: More details: the station tile is not KNTU from the NNE with its age: ${JSON.stringify(o.tiles)}`)
+diff --git a/scripts/gate/run-audits.mjs b/scripts/gate/run-audits.mjs
+index 708f18d..1c19763 100644
+--- a/scripts/gate/run-audits.mjs
++++ b/scripts/gate/run-audits.mjs
+@@ -99,6 +99,8 @@ export const AUDITS = [
+   { name: '3d five', script: 'audit-3d-five.mjs', summary: /3D FIVE PROBLEMS/ },
+   /* Batch SIMPLE-4, Section 0: a failure in 3D or Fly (a kill in Fly, a lost context) stays failed, across reloads, until the user taps Try again. */
+   { name: '3d guard', script: 'audit-3d-guard.mjs', summary: /3D GUARD PROBLEMS/ },
++  /* SIMPLE-5 addendum 3, D2: Drone › Preflight › Test flight and back, 20 rounds each on Chromium (Android) and WebKit (iPhone): zero reloads; off an iPhone every round flies. */
++  { name: 'test flight', script: 'audit-test-flight.mjs', summary: /TEST FLIGHT PROBLEMS/ },
+   { name: 'airspace', script: 'audit-airspace.mjs', summary: /AIRSPACE PROBLEMS/ },
+   /* Batch SIMPLE-5, addendum B1: Lisbon, Bali and Sydney, home and every tile's page: a value or a plain fallback, zero errors, no US-only source asked. */
+   { name: 'abroad', script: 'audit-abroad.mjs', summary: /ABROAD PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
+diff --git a/src/components/DronePage.tsx b/src/components/DronePage.tsx
+index 49db943..35ec0ac 100644
+--- a/src/components/DronePage.tsx
++++ b/src/components/DronePage.tsx
+@@ -1,6 +1,6 @@
+ import '../styles/drone.css'
+ import { AIR_FOOT } from '../core/safetyWords.ts'
+-import { DRONE_PAGE_OLD_LAYOUT, DRONE_PLAN_TAB, DRONE_WIND_ROWS } from '../config/flags.ts'
++import { DRONE_FLY_LABS_ONLY, DRONE_PAGE_OLD_LAYOUT, DRONE_PLAN_TAB, DRONE_WIND_ROWS } from '../config/flags.ts'
+ import { useLabs3D } from '../lib/labs3d.ts'
+ import { useEffect, useRef, useState } from 'react'
+ import { getPosition, getTimes } from 'suncalc'
+@@ -8,7 +8,7 @@ import type { AirspaceAtPoint } from '../core/airspaceCard.ts'
+ import { DRONE_LIGHT_RATIO } from '../core/briefing.ts'
+ import { TFR_RADIUS_MI } from '../core/tfrLine.ts'
+ import { airspaceRead, LAANC_URL } from '../core/droneAirRead.ts'
+-import { droneTabFor, droneTabs, type DroneTab, type DroneTabAsked } from '../core/dronePage.ts'
++import { droneTabFor, droneTabs, flyDoor, type DroneTab, type DroneTabAsked } from '../core/dronePage.ts'
+ import { AIR_WAIT_MS, preflightRows } from '../core/dronePreflight.ts'
+ import { dialRead } from '../core/calmDial.ts'
+ import { atMarker, type FaaArea } from '../core/faaLive.ts'
+@@ -399,6 +399,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
+   const [tab, setTab] = useState<DroneTab>(startAt)
+   /* Batch SIMPLE-1, Section 1: the 3D flight's door, only while Settings › Labs is on. */
+   const [labs3D] = useLabs3D()
++  const door = flyDoor(labs3D, DRONE_FLY_LABS_ONLY)
+   const [airSeen, setAirSeen] = useState(startAt === 'airspace')
+   const track = useRef<HTMLDivElement>(null)
+   const index = (t: DroneTab) => DRONE_TABS.findIndex((x) => x.id === t)
+@@ -482,13 +483,13 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
+         {...(isPf ? { hero: head, rows: preflightTapRows(preflight, (t) => pick(t)) } : {})}
+         actions={isPf ? [...(usAir ? [{ label: 'Request in an FAA app', onClick: () => undefined, href: LAANC_URL, primary: true }] : []), { label: 'Plan a shoot', onClick: onPlanShoot }] : []}
+         after={
+-          isPf && labs3D ? (
+-            /* Batch SIMPLE-1, Section 1 (docs/batches/simple-decisions.md): Fly's door, only while Settings › Labs is on. */
++          isPf && door !== null ? (
++            /* Addendum 3, D2: "Test flight", Fly's door, on every phone; the guards decide at the tap (src/core/dronePage.ts flyDoor). */
+             <div className="drp__labsrow">
+-              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs">
+-                Plan the flight
++              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs" data-test-flight>
++                {door.label}
+               </button>
+-              <span className="drp__labs" id="drp-labs">in 3D · Labs, off in Settings</span>
++              <span className="drp__labs" id="drp-labs">{door.note}</span>
+             </div>
+           ) : null
+         }
+@@ -559,12 +560,12 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
+             * keeps 3D and Fly on to test them (Section 4). So, under the two, while
+             * Settings › Labs is on, and gone with it.
+             */}
+-          {labs3D ? (
++          {door !== null ? (
+             <div className="drp__labsrow">
+-              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs">
+-                Plan the flight
++              <button type="button" className="btn btn--small drp__fly" onClick={onFly} aria-describedby="drp-labs" data-test-flight>
++                {door.label}
+               </button>
+-              <span className="drp__labs" id="drp-labs">in 3D · Labs, off in Settings</span>
++              <span className="drp__labs" id="drp-labs">{door.note}</span>
+             </div>
+           ) : null}
+         </div>
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index b9d1ef1..07c9180 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -104,10 +104,10 @@ import { WindCharts } from './WindCharts.tsx'
+ import { WIND_TABS } from '../core/windCharts.ts'
+ import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
+ import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
+-import { WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST } from '../config/flags.ts'
++import { DRONE_FLY_LABS_ONLY, WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
+ import { BuoysPageV2 } from './BuoysPageV2.tsx'
+ import { groundOf } from '../core/homeDay.ts'
+-import type { DetailId } from '../lib/detailTabs.ts'
++import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
+ 
+ const PHOTO_LAYERS: readonly string[] = ['shadows', 'cones', 'lightmap']
+ import { MapRail } from './MapRail.tsx'
+@@ -1393,7 +1393,8 @@ export function PlanMode({
+     if (!pendingFly || card.kind !== 'preflight') return
+     setPendingFly(false)
+     /* Batch 3D, Section 0.1: with 3D off "Plan the flight" is the drone card on the 2D map, and stops there. */
+-    if (labs3D) startFly(false)
++    /* Addendum 3, D2: "Test flight" asks the guards instead (startFly's no3D): Labs off says so, a phone that ran out of memory gets the memory card, never a reload. */
++    if (labs3D || !DRONE_FLY_LABS_ONLY) startFly(false)
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [pendingFly, card.kind])
+ 
+@@ -3257,7 +3258,16 @@ export function PlanMode({
+             if (page === 'wind' && windViewOn) return
+             onPageBack?.()
+           },
+-          onSwitch: (id: DetailId) => setPage(id === 'tide' ? 'tides' : id),
++          /* Addendum 4, E2: the tabs' Wind is the one Wind page on Charts (over the map), Back to this page (src/lib/detailTabs.ts detailSwitch). */
++          onSwitch: (id: DetailId) => {
++            const to = detailSwitch(id, page, WIND_TAB_DATA_PAGE || WIND_PAGE_OLD_FIRST)
++            if (to.kind === 'page') {
++              setPage(to.page)
++              return
++            }
++            setMapFrom(to.back)
++            openWind('charts')
++          },
+           /* Batch Beach, Section 5: the map's Back returns to this page (Wind Data → Map → Back → Wind Data). */
+           /* Addendum 4, E3: the Weather map on its layer for the page (src/core/mapDoor.ts), never the planner map. */
+           onMap: () => {
+diff --git a/src/components/TapInPage.tsx b/src/components/TapInPage.tsx
+index 5efba81..115b987 100644
+--- a/src/components/TapInPage.tsx
++++ b/src/components/TapInPage.tsx
+@@ -76,6 +76,8 @@ export interface TapInPageProps {
+   maxRows?: number
+   /** "More details ›": opens the page's existing detail screen. */
+   onMore?: () => void
++  /** The round Map button (PageShell), for a tap-in page that is the page's only view (SIMPLE-7: D3's one Tide page). */
++  onMap?: () => void
+   /** `href`: an outside link (Drone's "Request in an FAA app ›"), opened in a new tab; `onClick` is then not used. */
+   actions?: readonly { label: string; onClick: () => void; primary?: boolean; href?: string }[]
+   /** Under the actions (Drone: the Labs-only "Plan the flight" row). */
+@@ -88,7 +90,7 @@ export interface TapInPageProps {
+ 
+ const warned = new Set<string>()
+ 
+-export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, rowsFirst = false }: TapInPageProps) {
++export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, onMap, rowsFirst = false }: TapInPageProps) {
+   const [own, setTab] = useState<string>(openTab(tabs, initialTab))
+   const tab = controlled ?? own
+   const go = (id: string) => {
+@@ -140,7 +142,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
+   )
+ 
+   return (
+-    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines}>
++    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines} onMap={onMap}>
+       <div
+         className="tipage__swipe"
+         onTouchStart={(e) => {
+diff --git a/src/components/TideCurve.tsx b/src/components/TideCurve.tsx
+index 336b323..b804feb 100644
+--- a/src/components/TideCurve.tsx
++++ b/src/components/TideCurve.tsx
+@@ -33,6 +33,10 @@ export interface TideCurveProps {
+   now?: Date | null
+   /** Highs and lows to mark; `label` is the words beside the dot ("low 5:48p"), or the time alone when none. */
+   marks?: readonly { at: Date; kind: 'high' | 'low'; label?: string }[]
++  /** Night to shade (the Tide page, src/core/tideCurve.ts nightSpans). */
++  nights?: readonly { from: Date; to: Date }[]
++  /** Only the ticks strictly inside the window (the Tide page: four in its 24 hours). */
++  ticksInside?: boolean
+   /** The window to shade (Fish: the best window), with its words above it. */
+   band?: { from: Date; to: Date; label?: string } | null
+   /** A finger on the curve (the Tide page): the time under it, and the callbacks. */
+@@ -42,11 +46,11 @@ export interface TideCurveProps {
+   label?: string
+ }
+ 
+-export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
++export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, nights, ticksInside = false, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
+   const size = SIZE[variant]
+   const model = useMemo(
+-    () => tideCurveModel({ curve, from, to, now, marks, band, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
+-    [curve, from, to, now, marks, band, timeZone, size.h, size.padTop, size.padBottom, size.axis],
++    () => tideCurveModel({ curve, from, to, now, marks, band, nights, ticksInside, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
++    [curve, from, to, now, marks, band, nights, ticksInside, timeZone, size.h, size.padTop, size.padBottom, size.axis],
+   )
+   if (model === null) return <p className="tcurve__none">The tide curve does not reach this window.</p>
+   const scrubX = scrubAt === null ? null : ((scrubAt.getTime() - model.from) / Math.max(1, model.to - model.from)) * W
+@@ -58,6 +62,16 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
+   /* The "now" word goes left of its line when a turn's words are about to sit on it. */
+   const nowLeft = model.now !== null && model.now.x >= 34 && model.marks.some((m) => m.x > model.now!.x - 12 && m.x - 48 < model.now!.x + 40)
+   const clampX = (x: number, chars: number) => Math.min(W - (chars * CHAR_PX) / 2, Math.max((chars * CHAR_PX) / 2, x))
++  /* Addendum 3, D3: every turn is labelled with its time and height now, wider words; the "now" word is left out where it would sit on one (the now line still marks it). */
++  const nowX = model.now === null ? 0 : nowLeft ? model.now.x - 8 - 3 * CHAR_PX : Math.min(W - 24, model.now.x + 8) + 1.5 * CHAR_PX
++  const nowWordHit =
++    model.now !== null &&
++    model.marks.some((m) => {
++      const words = marks.find((x) => x.at.getTime() === m.at.getTime())?.label ?? formatShortClock(m.at, timeZone)
++      const cx = clampX(m.x, words.length)
++      const ty = m.kind === 'low' ? m.y + 20 : m.y - 11
++      return Math.abs(cx - nowX) < ((words.length + 3) * CHAR_PX) / 2 + 2 && Math.abs(ty - (size.padTop - 2)) < 14
++    })
+   return (
+     <svg
+       className={`tcurve tcurve--${variant} dtide__curve`}
+@@ -79,6 +93,9 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
+       onPointerUp={scrubbing ? onRelease : undefined}
+       onPointerCancel={scrubbing ? onRelease : undefined}
+     >
++      {model.nights.map((n) => (
++        <rect key={n.x0} className="tcurve__night dtide__night" x={n.x0} y={0} width={n.x1 - n.x0} height={model.plotBottom} data-tide-night />
++      ))}
+       {model.band === null ? null : (
+         <>
+           <rect className="tcurve__band" x={model.band.x0} y={size.padTop - 6} width={model.band.x1 - model.band.x0} height={model.plotBottom - size.padTop + 6} rx={6} data-tide-band />
+@@ -94,9 +111,11 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
+       {variant === 'page' && model.now !== null ? (
+         <g data-now>
+           <line className="tcurve__nowline" x1={model.now.x} x2={model.now.x} y1={size.padTop - 10} y2={model.plotBottom} />
+-          <text className="tcurve__nowt" x={nowLeft ? model.now.x - 8 : Math.min(W - 24, model.now.x + 8)} y={size.padTop - 2} textAnchor={nowLeft ? 'end' : 'start'}>
+-            now
+-          </text>
++          {nowWordHit ? null : (
++            <text className="tcurve__nowt" x={nowLeft ? model.now.x - 8 : Math.min(W - 24, model.now.x + 8)} y={size.padTop - 2} textAnchor={nowLeft ? 'end' : 'start'}>
++              now
++            </text>
++          )}
+         </g>
+       ) : null}
+       {variant !== 'page' && model.now !== null ? <circle className="tcurve__nowdot" cx={model.now.x} cy={model.now.y} r={variant === 'strip' ? 4 : 5} data-now /> : null}
+diff --git a/src/components/TidePageV2.tsx b/src/components/TidePageV2.tsx
+index 7abbdb3..ba97981 100644
+--- a/src/components/TidePageV2.tsx
++++ b/src/components/TidePageV2.tsx
+@@ -10,7 +10,8 @@ import { WaterTile } from './WaterLine.tsx'
+ import { dayRangeFeet, moonLitPercent, NOW_DOT_R, nextTurns, SCRUB_RETURN_MS, springOrNeap, SPRING_OVER, typicalRangeFeet, tideDayWindow, tideHeight, timeAtShare, untilWords } from '../core/tideWindow.ts'
+ import type { DetailId } from '../lib/detailTabs.ts'
+ import { mirrorMornings, tidePageModel } from '../lib/tidePage.ts'
+-import { TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
++import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
++import { useWaterTemp } from '../lib/waterTemp.ts'
+ import { TapInPage } from './TapInPage.tsx'
+ import { TideCurve } from './TideCurve.tsx'
+ import { useTide, type TideInfo } from '../lib/useTide.ts'
+@@ -69,20 +70,24 @@ export function TidePageV2(props: TidePageV2Props) {
+       </DetailShell>
+     )
+   }
+-  return <TideTapIn now={now} tide={tide} data={data} venue={venue} placeName={placeName} timeZone={timeZone} units={units} ground={ground} onBack={onBack} onMore={() => setMore(true)} />
++  return <TideTapIn now={now} tide={tide} data={data} venue={venue} placeName={placeName} timeZone={timeZone} units={units} ground={ground} onBack={onBack} onMore={() => setMore(true)} onMap={onMap} />
+ }
+ 
+ /** The Tide page as the tap-in skeleton (board Page_Tide): which way the water is going, the next turn, the curve with now, four rows, More details. */
+-function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground, onBack, onMore }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units; ground: string; onBack: () => void; onMore: () => void }) {
++function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground, onBack, onMore, onMap }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units; ground: string; onBack: () => void; onMore: () => void; onMap: () => void }) {
+   const [scrub, setScrub] = useState<Date | null>(null)
+   const back = useRef<number | null>(null)
+   useEffect(() => () => (back.current === null ? undefined : window.clearTimeout(back.current)), [])
+-  const model = useMemo(() => (tide.status === 'ok' ? tidePageModel({ now, tide, data, venue, timeZone, units }) : null), [now, tide, data, venue, timeZone, units])
++  /* Addendum 3, D3: the water's temperature is a row only when a station measured it (src/lib/tidePage.ts). */
++  const water = useWaterTemp(venue)
++  const model = useMemo(() => (tide.status === 'ok' ? tidePageModel({ now, tide, data, venue, timeZone, units, water }) : null), [now, tide, data, venue, timeZone, units, water])
+   const howNode = <TideHow tide={tide} data={data} units={units} />
+   if (tide.status !== 'ok' || model === null) {
+     return (
+       <TapInPage
+         title="Tide"
++        /* E3: with "More details" gone (D3), the map icon sits on the one page. */
++        {...(TIDE_MORE_DETAILS ? {} : { onMap })}
+         spot={placeName}
+         ground={ground}
+         kind="tipage--tide dpage--tide"
+@@ -108,6 +113,7 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+   }
+   return (
+     <TapInPage
++      {...(TIDE_MORE_DETAILS ? {} : { onMap })}
+       title="Tide"
+       spot={placeName}
+       ground={ground}
+@@ -131,17 +137,21 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+           timeZone={timeZone}
+           now={now}
+           marks={model.marks}
++          nights={model.nights}
++          ticksInside
+           scrubAt={scrub}
+           onScrub={(t) => {
+             if (back.current !== null) window.clearTimeout(back.current)
+             setScrub(t)
+           }}
+           onRelease={letGo}
+-          label="The water level from two hours ago to sixteen ahead, with now and the next turn marked. Drag along it to read any time."
++          label="The water level from six hours ago to eighteen ahead, night shaded, with now and each high and low marked. Drag along it to read any time."
+         />
+       }
+       rows={model.rows}
+-      onMore={onMore}
++      maxRows={6}
++      /* Addendum 3, D3: one Tide page; the old body behind "More details ›" was a second one (src/config/flags.ts TIDE_MORE_DETAILS). */
++      {...(TIDE_MORE_DETAILS ? { onMore } : {})}
+     />
+   )
+ }
+diff --git a/src/components/WindPageV2.tsx b/src/components/WindPageV2.tsx
+index b24d433..92f6ede 100644
+--- a/src/components/WindPageV2.tsx
++++ b/src/components/WindPageV2.tsx
+@@ -9,7 +9,8 @@ import { compassPoint } from '../core/field.ts'
+ import { STABILITY_WORD } from '../core/localWind.ts'
+ import { formatClock, formatHour, formatShortHour } from '../core/timezone.ts'
+ import { overRated, windTo } from '../core/windModels.ts'
+-import { AGREE_MPS, beachLine, hourIndexOf, cardinalBoxes, DIAL_C, DIAL_SIZE, dialLabels, dialSectors, modelsAgreeing, RING_R, sectorPath, windFlip } from '../core/windDial.ts'
++import { AGREE_MPS, beachLine, hourIndexOf, cardinalBoxes, DIAL_C, DIAL_SIZE, dialLabels, dialSectors, dialShown, modelsAgreeing, RING_R, sectorPath, windFlip } from '../core/windDial.ts'
++import { WIND_DIAL_INLAND } from '../config/flags.ts'
+ import { coastFacing } from '../lib/coast.ts'
+ import { retrying } from '../lib/retrying.ts'
+ import { fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
+@@ -178,7 +179,7 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
+             {data === null ? 'Reading five forecasts…' : 'Models still loading · retrying'}
+           </p>
+         </div>
+-        {shared === null ? null : (
++        {shared === null || !dialShown(face, WIND_DIAL_INLAND) ? null : (
+           <div className="dwind__dialbox">
+             <Dial facing={face} fromDeg={shared.fromDeg} />
+           </div>
+@@ -245,18 +246,21 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
+         )}
+       </div>
+ 
+-      <div className="dwind__dialbox">
+-        <Dial facing={face} fromDeg={headFrom} photo={photo} />
+-        <p className="dwind__note">
+-          {face === null
+-            ? facing === 'inland'
+-              ? `No beach within ${formatRange(CIRCLE_M, units.distance)} to draw · arrow points where the wind goes`
+-              : facing === 'unavailable'
+-                ? 'The map tiles for the beach didn\'t load · arrow points where the wind goes'
+-                : 'Finding the beach… · arrow points where the wind goes'
+-            : 'dashed line = the beach · arrow points where the wind goes'}
+-        </p>
+-      </div>
++      {/* Addendum 4, E2: the circle only at a real beach, the coastline under it (src/core/windDial.ts dialShown). */}
++      {dialShown(face, WIND_DIAL_INLAND) ? (
++        <div className="dwind__dialbox">
++          <Dial facing={face} fromDeg={headFrom} photo={photo} />
++          <p className="dwind__note">
++            {face === null
++              ? facing === 'inland'
++                ? `No beach within ${formatRange(CIRCLE_M, units.distance)} to draw · arrow points where the wind goes`
++                : facing === 'unavailable'
++                  ? 'The map tiles for the beach didn\'t load · arrow points where the wind goes'
++                  : 'Finding the beach… · arrow points where the wind goes'
++              : 'dashed line = the beach · arrow points where the wind goes'}
++          </p>
++        </div>
++      ) : null}
+ 
+       <DCard label="Next 12 hours" className="dwind__hours">
+         <div className="dwind__strip">
+diff --git a/src/components/labsDebug.test.tsx b/src/components/labsDebug.test.tsx
+index a7eb6e2..52e8fa6 100644
+--- a/src/components/labsDebug.test.tsx
++++ b/src/components/labsDebug.test.tsx
+@@ -40,8 +40,8 @@ describe('Labs › 3D and Fly (testing)', () => {
+     expect(PLAN_SRC).toContain('venue === null || !labs3D')
+     expect(PLAN_SRC).toContain('with3D={labs3D || threeD}')
+     expect(PLAN_SRC).toContain('with3D={labs3D}')
+-    /* "Plan the flight" from the Drone page: the drone card on the 2D map, no Fly. */
+-    expect(PLAN_SRC).toMatch(/setPendingFly\(false\)[\s\S]{0,200}if \(labs3D\) startFly\(false\)/)
++    /* "Plan the flight" from the Drone page: the drone card on the 2D map, no Fly, while the old door's flag is on; Addendum 3, D2: "Test flight" asks the guards (startFly's no3D says Labs is off). */
++    expect(PLAN_SRC).toMatch(/setPendingFly\(false\)[\s\S]{0,400}if \(labs3D \|\| !DRONE_FLY_LABS_ONLY\) startFly\(false\)/)
+   })
+ })
+ 
+diff --git a/src/components/oneTidePage.test.tsx b/src/components/oneTidePage.test.tsx
+new file mode 100644
+index 0000000..f69c64c
+--- /dev/null
++++ b/src/components/oneTidePage.test.tsx
+@@ -0,0 +1,151 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { createElement } from 'react'
++import { describe, expect, it } from 'vitest'
++import { TIDE_MORE_DETAILS } from '../config/flags.ts'
++import { curveFromExtremes, type TideExtreme } from '../core/tide.ts'
++import { nightSpans, tideCurveModel } from '../core/tideCurve.ts'
++import { TideCurve } from './TideCurve.tsx'
++import { tidePageModel, WINDOW_AFTER_H, WINDOW_BEFORE_H } from '../lib/tidePage.ts'
++import type { TideInfo } from '../lib/useTide.ts'
++import type { TideSheetData } from '../lib/useTideSheet.ts'
++import { DEFAULT_UNITS } from '../lib/units.ts'
++import type { WaterState } from '../lib/waterTemp.ts'
++import TIDE_SRC from './TidePageV2.tsx?raw'
++import TAPIN_SRC from './TapInPage.tsx?raw'
++import SHELL_SRC from './PageShell.tsx?raw'
++
++/*
++ * SIMPLE-5 addendum 3, D3: "One Tide page (merge, don't add)". 8:44 PM, 5
++ * Dec: the home's Tide tile showed "Low 2:31a" and Surf › Tide "Falling",
++ * with different charts and a mirror morning "Sat" that read as tonight's.
++ * One page now, from one tide; fixture times, not observations.
++ */
++const NY = 'America/New_York'
++const NORFOLK = { lat: 36.85, lon: -76.29 }
++const LOW = Date.UTC(2026, 11, 6, 7, 31) // Sun 6 Dec, 2:31 AM EST
++const EXTREMES: TideExtreme[] = [
++  { at: new Date(LOW - 12.4 * 3_600_000), feet: 0.3, kind: 'low' },
++  { at: new Date(LOW - 6.2 * 3_600_000), feet: 2.6, kind: 'high' },
++  { at: new Date(LOW), feet: 0.0, kind: 'low' },
++  { at: new Date(LOW + 6.2 * 3_600_000), feet: 2.8, kind: 'high' },
++  { at: new Date(LOW + 12.4 * 3_600_000), feet: 0.2, kind: 'low' },
++  { at: new Date(LOW + 18.6 * 3_600_000), feet: 2.7, kind: 'high' },
++]
++const TIDE = { status: 'ok', station: { id: '8638610', name: 'Sewells Point', at: { lat: 36.95, lon: -76.33 }, state: 'VA' }, distanceKm: 11, distant: false, predictions: { extremes: EXTREMES, curve: curveFromExtremes(EXTREMES), curveSource: 'derived', provenance: { kind: 'live' } } } as Extract<TideInfo, { status: 'ok' }>
++const READY = { value: null, savedAt: null, status: 'ready' } as const
++const DATA: TideSheetData = { facing: READY, month: READY, wind: READY, marine: READY, seaM: READY, buoy: null, buoys: null, surf: false }
++/* 8:44 PM the evening before: 5 h 47 min to the 2:31 AM low. */
++const NOW = new Date(LOW - (5 * 60 + 47) * 60_000)
++const model = (water: WaterState | null = null) => tidePageModel({ now: NOW, tide: TIDE, data: DATA, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS, water })
++
++describe('D3 · one Tide page', () => {
++  it('the second page behind More details is flagged off', () => {
++    expect(TIDE_MORE_DETAILS).toBe(false)
++    expect(TIDE_SRC).toContain('{...(TIDE_MORE_DETAILS ? { onMore } : {})}')
++  })
++
++  /* E3 (addendum 4): every page has its map icon. With "More details" gone the one Tide page carries it (SIMPLE-7 gate, the weather map audit). */
++  it('the one page passes the map button to every tap-in render, and TapInPage hands it to the shell', () => {
++    const renders = TIDE_SRC.split('<TapInPage').slice(1)
++    expect(renders.length).toBe(2)
++    for (const r of renders) expect(r.slice(0, 200)).toMatch(/onMap/)
++    expect(TAPIN_SRC).toMatch(/<PageShell[^>]*onMap=\{onMap\}/)
++    expect(SHELL_SRC).toMatch(/onMap === undefined \? null : <MapButton onMap=\{onMap\} \/>/)
++  })
++  it('the headline: which way and how high now, then the next turn with its height, time and countdown', () => {
++    const m = model()
++    expect(m.value).toMatch(/^Falling · \d+\.\d ft$/)
++    expect(m.sub).toBe('Low 0.0 ft at 2:31 AM · in 5 h 47 min')
++    /* The one-number audit's key: the same next turn the home's tile shares. */
++    expect(m.shared).toEqual({ key: 'tide', value: 'low 2:31 am' })
++  })
++
++  it('one chart: 6 h back to 18 h ahead, so now is never at the edge', () => {
++    expect([WINDOW_BEFORE_H, WINDOW_AFTER_H]).toEqual([6, 18])
++    const { from, to } = model().window
++    expect(NOW.getTime() - from.getTime()).toBe(6 * 3_600_000)
++    expect(to.getTime() - NOW.getTime()).toBe(18 * 3_600_000)
++  })
++
++  it('every high and low in the window is marked with its time and height', () => {
++    const marks = model().marks
++    expect(marks.map((x) => x.kind)).toEqual(['high', 'low', 'high'])
++    expect(marks[1].label).toBe('2:31a · 0.0 ft')
++    expect(marks.every((x) => / · \d+\.\d ft$/.test(x.label))).toBe(true)
++  })
++
++  it('night is shaded and the axis has four ticks', () => {
++    const m = model()
++    expect(m.nights.length).toBeGreaterThan(0)
++    const c = tideCurveModel({ curve: TIDE.predictions.curve, from: m.window.from, to: m.window.to, now: NOW, marks: m.marks, nights: m.nights, ticksInside: true, timeZone: NY, width: 330, height: 170, padTop: 26, padBottom: 30, axisRoom: 18 })
++    expect(c?.ticks.length).toBe(4)
++    expect(c?.nights.length).toBeGreaterThan(0)
++    const html = renderToStaticMarkup(createElement(TideCurve, { variant: 'page', curve: TIDE.predictions.curve, from: m.window.from, to: m.window.to, timeZone: NY, now: NOW, marks: m.marks, nights: m.nights, ticksInside: true }))
++    expect(html).toContain('data-tide-night')
++    expect(html.match(/class="tcurve__tick"/g)?.length).toBe(4)
++    expect(html.match(/data-tide-mark=/g)?.length).toBe(3)
++  })
++
++  it('a night span is dark: 8:44 PM in Norfolk in December is night, noon is not', () => {
++    const spans = nightSpans(new Date(NOW.getTime() - 3_600_000), new Date(NOW.getTime() + 3_600_000), NORFOLK.lat, NORFOLK.lon)
++    expect(spans).toHaveLength(1)
++    const noon = new Date(Date.UTC(2026, 11, 6, 17, 0))
++    expect(nightSpans(noon, new Date(noon.getTime() + 3_600_000), NORFOLK.lat, NORFOLK.lon)).toEqual([])
++  })
++
++  it('the rows: Next low · Next high · Range with the moon · Mirror morning · Station', () => {
++    const r = model().rows
++    expect(r.map((x) => x.label)).toEqual(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station'])
++    expect(r[0]).toMatchObject({ value: '2:31 AM', detail: '0.0 ft' })
++    expect(r[2].detail).toMatch(/^moon \d+%/)
++    expect(r[4]).toMatchObject({ value: 'Sewells Point', detail: 'NOAA' })
++  })
++
++  it('the mirror morning carries its full date, never a bare weekday', () => {
++    const low = new Date(Date.UTC(2026, 11, 12, 11, 23)) // Sat 12 Dec, 6:23 AM EST
++    const hours = Array.from({ length: 24 * 40 }, (_, i) => Date.UTC(2026, 11, 4) + i * 3_600_000)
++    const data: TideSheetData = { ...DATA, month: { value: [{ at: low, feet: 0.1, kind: 'low' }], savedAt: null, status: 'ready' }, wind: { value: { times: hours, values: { wind_speed_10m: hours.map(() => 1.5), wind_direction_10m: hours.map(() => 270) } }, savedAt: null, status: 'ready' } }
++    const row = tidePageModel({ now: NOW, tide: TIDE, data, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS }).rows[3]
++    expect(row.value).toBe('Sat Dec 12')
++    expect(row.detail).toBe('low 6:23 AM')
++  })
++
++  it('water only when a station measured it: no row for the model or for nothing, never an empty dash', () => {
++    const site = (kind: 'coops' | 'model') => ({ kind, id: kind === 'coops' ? '8638610' : 'open-meteo-marine', name: kind === 'coops' ? 'Sewells Point' : 'Open-Meteo model', at: NORFOLK, km: 11 })
++    const ok = (kind: 'coops' | 'model'): WaterState => ({ status: 'ok', kept: false, reading: { site: site(kind), at: NOW, c: 10 } })
++    expect(model(ok('coops')).rows.map((x) => x.label)).toContain('Water')
++    expect(model(ok('coops')).rows.at(-1)).toMatchObject({ label: 'Water', detail: 'Sewells Point' })
++    expect(model(ok('model')).rows.map((x) => x.label)).not.toContain('Water')
++    expect(model({ status: 'none' }).rows.map((x) => x.label)).not.toContain('Water')
++    expect(model({ status: 'loading' }).rows.map((x) => x.label)).not.toContain('Water')
++  })
++
++  it('never says safe, clear or legal', () => {
++    const m = model()
++    expect(JSON.stringify(m.rows) + m.sub + m.value).not.toMatch(/\b(safe|clear|legal)\b/i)
++  })
++})
++
++describe('D3 · the "now" word never sits on a turn’s words', () => {
++  it('a high 25 min before now, labelled with time and height: the now line stays, the word goes', () => {
++    const high = new Date(NOW.getTime() - 25 * 60_000)
++    const ex: TideExtreme[] = [
++      { at: new Date(high.getTime() - 6.2 * 3_600_000), feet: 0.2, kind: 'low' },
++      { at: high, feet: 3.4, kind: 'high' },
++      { at: new Date(high.getTime() + 6.2 * 3_600_000), feet: 0.2, kind: 'low' },
++      { at: new Date(high.getTime() + 12.4 * 3_600_000), feet: 3.4, kind: 'high' },
++      { at: new Date(high.getTime() + 18.6 * 3_600_000), feet: 0.2, kind: 'low' },
++    ]
++    const tide = { ...TIDE, predictions: { ...TIDE.predictions, extremes: ex, curve: curveFromExtremes(ex) } } as typeof TIDE
++    const m = tidePageModel({ now: NOW, tide, data: DATA, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS })
++    const html = renderToStaticMarkup(createElement(TideCurve, { variant: 'page', curve: tide.predictions.curve, from: m.window.from, to: m.window.to, timeZone: NY, now: NOW, marks: m.marks, nights: m.nights, ticksInside: true }))
++    expect(html).toContain('class="tcurve__nowline"')
++    expect(html).not.toContain('class="tcurve__nowt"')
++  })
++  it('at the low, with the highs six hours off, the word is there', () => {
++    const at = new Date(LOW)
++    const m = tidePageModel({ now: at, tide: TIDE, data: DATA, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS })
++    const html = renderToStaticMarkup(createElement(TideCurve, { variant: 'page', curve: TIDE.predictions.curve, from: m.window.from, to: m.window.to, timeZone: NY, now: at, marks: m.marks, nights: m.nights, ticksInside: true }))
++    expect(html).toContain('class="tcurve__nowt"')
++  })
++})
+diff --git a/src/components/tideWindV2.test.tsx b/src/components/tideWindV2.test.tsx
+index a49886b..4fcc55c 100644
+--- a/src/components/tideWindV2.test.tsx
++++ b/src/components/tideWindV2.test.tsx
+@@ -167,10 +167,11 @@ describe('WindContent', () => {
+     expect(flying).toContain('9 kt')
+     expect(flying).toContain('over rated 8 kt')
+   })
+-  it('draws no beach inland, and says why', () => {
++  it('draws no beach inland, and (SIMPLE-5 addendum 4, E2) no compass circle at all', () => {
+     const inland = render(null, 'inland')
+     expect(inland).not.toContain('data-beach')
+-    expect(inland).toContain('No beach within')
++    expect(inland).not.toContain('dwind__dial')
++    expect(inland).not.toContain('No beach within')
+     expect(inland).not.toContain('dwind__tag--')
+   })
+   it('says a dash while nothing has arrived', () => {
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index 49ba818..7b0612d 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -284,3 +284,43 @@ export const HOME_PULL_WORDS = false
+  * the refresh on open, on return and every 10 min (src/lib/freshness.ts).
+  */
+ export const HOME_PULL_IN_TAB = false
++
++/**
++ * SIMPLE-5 addendum 4, E2 ("Wind: keep Map + Charts, ONE Charts page"): the
++ * Surf · Tide · Wind · Buoys tabs' Wind opening its own data page (the Wind
++ * page v2, src/components/WindPageV2.tsx). OFF: that tab opens the one Wind
++ * page on its Charts view (src/components/WindCharts.tsx), the same page the
++ * home's Wind tile reaches, and its Back returns to the tab it came from
++ * (src/lib/detailTabs.ts detailSwitch). On, the tab opens the v2 page again.
++ */
++export const WIND_TAB_DATA_PAGE = false
++
++/**
++ * SIMPLE-5 addendum 4, E2: the Wind page v2's compass circle (the satellite
++ * picture under it) drawn with no beach: "No beach within 4,921 ft to draw".
++ * OFF: the circle is drawn only at a real beach, with the coastline under it
++ * and the beach line on it (src/core/windDial.ts dialShown); elsewhere it is
++ * gone. On, it comes back everywhere.
++ */
++export const WIND_DIAL_INLAND = false
++
++/**
++ * SIMPLE-5 addendum 3, D3 ("One Tide page, merge, don't add"): the Tide
++ * page's "More details ›", the old body (today's curve, four tiles, the
++ * mirror-mornings list) as a second Tide page with its own headline and
++ * chart (8:44 PM, 5 Dec: "Low 2:31a" there, "Falling" here). OFF: one Tide
++ * page (src/lib/tidePage.ts tidePageModel), the same from the home's tile
++ * and the Surf · Tide · Wind · Buoys tabs, with no More details. On, the
++ * second page comes back behind More details, unchanged.
++ */
++export const TIDE_MORE_DETAILS = false
++
++/**
++ * SIMPLE-5 addendum 3, D2 ("Test flight on the Drone page"): Fly's door on
++ * Drone › Preflight only while Settings › Labs is on, worded "Plan the
++ * flight". OFF: "Test flight" is on Preflight on every phone, and the tap
++ * lets the guards decide per device (src/components/PlanMode.tsx no3D: Labs
++ * off says so, a phone that ran out of memory gets "3D needs more memory than
++ * this phone allows · Back to 2D", never a reload). On, the old door again.
++ */
++export const DRONE_FLY_LABS_ONLY = false
+diff --git a/src/core/dronePage.ts b/src/core/dronePage.ts
+index 2e9fe7d..b6799fa 100644
+--- a/src/core/dronePage.ts
++++ b/src/core/dronePage.ts
+@@ -120,3 +120,17 @@ export function droneTabs(planOn: boolean): readonly { id: DroneTab; label: stri
+     ...(planOn ? [{ id: 'plan' as const, label: 'Plan' }] : []),
+   ]
+ }
++
++/**
++ * FLY'S DOOR ON PREFLIGHT (SIMPLE-5 addendum 3, D2: "a Test flight button on
++ * Drone › Preflight, the existing Fly view, not a new feature"). Shown on
++ * every phone; whether Fly opens is the guards' call at the tap (Labs, the
++ * memory guard of src/core/threeDGuard.ts, WebGL 2), so an iPhone sees the
++ * button and gets "3D needs more memory than this phone allows" rather than
++ * a reload. `labsOnly` (src/config/flags.ts DRONE_FLY_LABS_ONLY) brings back
++ * the old door: "Plan the flight", only while Labs is on.
++ */
++export function flyDoor(labs3D: boolean, labsOnly: boolean): { label: string; note: string } | null {
++  if (labsOnly) return labs3D ? { label: 'Plan the flight', note: 'in 3D · Labs, off in Settings' } : null
++  return { label: 'Test flight', note: labs3D ? 'in 3D · testing' : 'in 3D · off on this phone · Settings › Labs' }
++}
+diff --git a/src/core/tideCurve.ts b/src/core/tideCurve.ts
+index aecaf9d..448718d 100644
+--- a/src/core/tideCurve.ts
++++ b/src/core/tideCurve.ts
+@@ -12,6 +12,8 @@
+  *         two screens with the same window agree on the shape.
+  *   ticks every 6th clock hour at the venue (0, 6, 12, 18), where it reads them.
+  */
++import { getPosition } from 'suncalc'
++import { BAND_THRESHOLDS } from './sunPath.ts'
+ import { levelAt, type TideSample } from './tide.ts'
+ import { wallClock } from './timezone.ts'
+ 
+@@ -30,6 +32,10 @@ export interface TideCurveInput {
+   marks?: readonly { at: Date; kind: 'high' | 'low' }[]
+   /** A span to shade behind the line (the best window). */
+   band?: { from: Date; to: Date } | null
++  /** The dark spans to shade (the Tide page: nightSpans). */
++  nights?: readonly { from: Date; to: Date }[]
++  /** Only the ticks strictly inside the window (the Tide page's 24 hours: four, never a fifth on an edge). */
++  ticksInside?: boolean
+   timeZone: string
+   width: number
+   height: number
+@@ -55,6 +61,7 @@ export interface TideCurveModel {
+   now: { x: number; y: number; feet: number } | null
+   marks: TideCurveMark[]
+   band: { x0: number; x1: number } | null
++  nights: { x0: number; x1: number }[]
+   ticks: { x: number; at: Date }[]
+   lowFeet: number
+   highFeet: number
+@@ -98,8 +105,13 @@ export function tideCurveModel(i: TideCurveInput): TideCurveModel | null {
+     if (f !== null) now = { x: xOf(i.now.getTime()), y: yOf(f), feet: f }
+   }
+   const band = i.band == null ? null : { x0: Math.max(0, xOf(i.band.from.getTime())), x1: Math.min(i.width, xOf(i.band.to.getTime())) }
+-  const ticks = hourTicks(i.from, i.to, i.timeZone).map((at) => ({ x: xOf(at.getTime()), at }))
+-  return { from, to, path, area, now, marks, band: band !== null && band.x1 > band.x0 ? band : null, ticks, lowFeet, highFeet, plotBottom }
++  const ticks = hourTicks(i.from, i.to, i.timeZone)
++    .filter((at) => i.ticksInside !== true || (at.getTime() > from && at.getTime() < to))
++    .map((at) => ({ x: xOf(at.getTime()), at }))
++  const nights = (i.nights ?? [])
++    .map((n) => ({ x0: Math.max(0, xOf(n.from.getTime())), x1: Math.min(i.width, xOf(n.to.getTime())) }))
++    .filter((n) => n.x1 > n.x0)
++  return { from, to, path, area, now, marks, band: band !== null && band.x1 > band.x0 ? band : null, nights, ticks, lowFeet, highFeet, plotBottom }
+ }
+ 
+ /** Every 6th clock hour at the venue inside a window: the time axis of the curve and of the wind bar. */
+@@ -117,3 +129,17 @@ export function timeAtFraction(from: Date, to: Date, share: number): Date {
+   const s = Math.max(0, Math.min(1, share))
+   return new Date(from.getTime() + s * (to.getTime() - from.getTime()))
+ }
++
++/** Night inside a window: the spans with the sun below the horizon (sunPath's BAND_THRESHOLDS, as today's curve on the old Tide page), five minutes at a time. */
++export function nightSpans(from: Date, to: Date, lat: number, lon: number, stepMin = 5): { from: Date; to: Date }[] {
++  const out: { from: Date; to: Date }[] = []
++  const step = stepMin * 60_000
++  for (let t = from.getTime(); t < to.getTime(); t += step) {
++    const end = Math.min(to.getTime(), t + step)
++    if (getPosition(new Date((t + end) / 2), lat, lon).altitude > BAND_THRESHOLDS.horizon) continue
++    const prev = out[out.length - 1]
++    if (prev !== undefined && prev.to.getTime() === t) prev.to = new Date(end)
++    else out.push({ from: new Date(t), to: new Date(end) })
++  }
++  return out
++}
+diff --git a/src/core/windDial.ts b/src/core/windDial.ts
+index 5b5965f..28e9402 100644
+--- a/src/core/windDial.ts
++++ b/src/core/windDial.ts
+@@ -178,3 +178,11 @@ export function modelsAgreeing(speeds: readonly (number | null)[], medianMps: nu
+ export function hourIndexOf(hours: readonly Date[], now: Date): number {
+   return hours.findIndex((h) => h.getTime() > now.getTime() - 1_800_000)
+ }
++
++/**
++ * SIMPLE-5 addendum 4, E2: the compass circle is drawn only at a real beach,
++ * a facing read from the map tiles' sea (src/lib/coast.ts), so the beach line
++ * and the coastline under it are on it. Inland, unknown or still asking: no
++ * circle (src/config/flags.ts WIND_DIAL_INLAND puts it back everywhere).
++ */
++export const dialShown = (facing: number | null, inlandToo: boolean): boolean => inlandToo || (facing !== null && Number.isFinite(facing))
+diff --git a/src/lib/detailTabs.ts b/src/lib/detailTabs.ts
+index e46361d..1d6297f 100644
+--- a/src/lib/detailTabs.ts
++++ b/src/lib/detailTabs.ts
+@@ -6,3 +6,20 @@ export const DETAIL_TABS: readonly { id: DetailId; label: string }[] = [
+   { id: 'wind', label: 'Wind' },
+   { id: 'buoys', label: 'Buoys' },
+ ]
++
++/** The page a tab names in the planner's own words (the Tide page is 'tides'). */
++export type DetailPage = 'surf' | 'tides' | 'wind' | 'buoys'
++
++/**
++ * Where a tap on one of the four tabs goes (SIMPLE-5 addendum 4, E2: "Surf
++ * tabs › Wind opens this same Wind page (Charts view), instead of its own
++ * separate Data page"). Wind is the one Wind page on Charts, over the map,
++ * with Back to the page the tab was tapped on; the other three are pages.
++ * With `oldWindPage` (src/config/flags.ts WIND_TAB_DATA_PAGE or
++ * WIND_PAGE_OLD_FIRST) Wind is the v2 page as before. On the v2 page itself
++ * (reached by Charts' "More details ›") its own Wind tab stays put.
++ */
++export function detailSwitch(id: DetailId, from: DetailPage, oldWindPage: boolean): { kind: 'page'; page: DetailPage } | { kind: 'wind-charts'; back: Exclude<DetailPage, 'wind'> } {
++  if (id === 'wind' && !oldWindPage && from !== 'wind') return { kind: 'wind-charts', back: from }
++  return { kind: 'page', page: id === 'tide' ? 'tides' : id }
++}
+diff --git a/src/lib/tidePage.test.ts b/src/lib/tidePage.test.ts
+index 12a6b40..ec38365 100644
+--- a/src/lib/tidePage.test.ts
++++ b/src/lib/tidePage.test.ts
+@@ -6,7 +6,7 @@ import type { TideSheetData } from './useTideSheet.ts'
+ import { DEFAULT_UNITS } from './units.ts'
+ import { tidePageModel } from './tidePage.ts'
+ 
+-/* Page_Tide: "Falling · Low 5:48p · 0.8 ft · then rising to 3.4 ft at 12:02 AM". A fixture, not an observation. */
++/* Page_Tide, as SIMPLE-5 addendum 3, D3 merged it: "Falling · 1.6 ft", "Low 0.8 ft at 5:48 PM · in 1 h 15 min". A fixture, not an observation. */
+ const NY = 'America/New_York'
+ const VB = { lat: 36.92, lon: -76.1 }
+ const LOW = Date.UTC(2026, 10, 19, 22, 48) // 5:48 PM EST
+@@ -33,33 +33,31 @@ const model = (data = NO_MONTH, now = NOW) => tidePageModel({ now, tide: TIDE, d
+ describe('the Tide page, as the tap-in skeleton says it', () => {
+   it('which way the water is going, and the next turn', () => {
+     const m = model()
+-    expect(m.eyebrow).toBe('Falling')
+-    expect(m.value).toBe('Low 5:48p')
++    expect(m.eyebrow).toBe('Now')
++    expect(m.value).toMatch(/^Falling · \d+\.\d ft$/)
+     expect(m.shared).toEqual({ key: 'tide', value: 'low 5:48 pm' })
+   })
+-  it('the sub line: the turn’s height, then the following turn', () => {
+-    expect(model().sub).toBe('0.8 ft · then rising to 3.4 ft at 12:00 AM')
++  it('the sub line: the next turn, its height, its time and how long until it', () => {
++    expect(model().sub).toBe('Low 0.8 ft at 5:48 PM · in 1 h 15 min')
+   })
+   it('rising before a high', () => {
+     const m = model(NO_MONTH, new Date(LOW + 3 * 3_600_000))
+-    expect(m.eyebrow).toBe('Rising')
+-    expect(m.value).toMatch(/^High /)
+-    expect(m.sub).toContain('then falling to 0.9 ft')
++    expect(m.value).toMatch(/^Rising · /)
++    expect(m.sub).toMatch(/^High 3\.4 ft at /)
+   })
+-  it('the rows: next high, range, mirror morning, station; no more than five', () => {
++  it('the rows: next low, next high, range, mirror morning, station', () => {
+     const r = model().rows
+-    expect(r.map((x) => x.label)).toEqual(['Next high', 'Range', 'Mirror morning', 'Station'])
+-    expect(r.length).toBeLessThanOrEqual(5)
+-    expect(r[0].detail).toBe('3.4 ft')
+-    expect(r[3]).toMatchObject({ value: 'Lynnhaven', detail: 'NOAA' })
++    expect(r.map((x) => x.label)).toEqual(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station'])
++    expect(r[1].detail).toBe('3.4 ft')
++    expect(r[4]).toMatchObject({ value: 'Lynnhaven', detail: 'NOAA' })
+   })
+   it('the range is a dash when the day lacks a high and a low, and says neither spring nor neap without the station’s month', () => {
+-    const range = model().rows[1]
+-    expect(range.detail).toBeUndefined()
++    const range = model().rows[2]
++    expect(range.detail).toMatch(/^moon \d+%$/)
+     expect(range.value).toMatch(/^(—|\d+\.\d ft)$/)
+   })
+   it('the mirror morning is a dash and "none forecast" when the wind forecast has none, never a made-up day', () => {
+-    expect(model().rows[2]).toMatchObject({ value: '—', detail: 'none forecast' })
++    expect(model().rows[3]).toMatchObject({ value: '—', detail: 'none forecast' })
+   })
+   it('a mirror morning, from the existing function: a low near sunrise and light wind', () => {
+     /* The low at 7:43 AM on Wed 25 Nov (sunrise 6:56 AM there) with 1.5 m/s wind all month. */
+@@ -67,12 +65,17 @@ describe('the Tide page, as the tap-in skeleton says it', () => {
+     const hours = Array.from({ length: 24 * 40 }, (_, i) => Date.UTC(2026, 10, 18) + i * 3_600_000)
+     const wind: Hourly = { times: hours, values: { wind_speed_10m: hours.map(() => 1.5), wind_direction_10m: hours.map(() => 270) } }
+     const data: TideSheetData = { ...NO_MONTH, month: { value: [{ at: low, feet: 0.2, kind: 'low' }], savedAt: null, status: 'ready' }, wind: { value: wind, savedAt: null, status: 'ready' } }
+-    const row = model(data).rows[2]
+-    expect(row.value).toBe('Wed 25')
+-    expect(row.detail).toBe('low 7:43a')
++    const row = model(data).rows[3]
++    expect(row.value).toBe('Wed Nov 25')
++    expect(row.detail).toBe('low 7:43 AM')
+   })
+-  it('the marker is the next turn, in the clock formatter’s short words', () => {
+-    expect(model().marks).toEqual([{ at: new Date(LOW), kind: 'low', label: 'low 5:48p' }])
++  it('every turn in the window is marked with its time and height', () => {
++    expect(model().marks).toEqual([
++      { at: new Date(LOW - 6.2 * 3_600_000), kind: 'high', label: '11:36a · 3.2 ft' },
++      { at: new Date(LOW), kind: 'low', label: '5:48p · 0.8 ft' },
++      { at: new Date(LOW + 6.2 * 3_600_000), kind: 'high', label: '12:00a · 3.4 ft' },
++      { at: new Date(LOW + 12.4 * 3_600_000), kind: 'low', label: '6:12a · 0.9 ft' },
++    ])
+   })
+   it('a finger on the curve says the height and the time under it', () => {
+     expect(model().subAt(new Date(LOW))).toBe('0.8 ft at 5:48 PM')
+diff --git a/src/lib/tidePage.ts b/src/lib/tidePage.ts
+index d36c38d..a150eed 100644
+--- a/src/lib/tidePage.ts
++++ b/src/lib/tidePage.ts
+@@ -5,7 +5,10 @@ import { tideWeek } from '../core/moonTides.ts'
+ import { saneTide } from '../core/sanity.ts'
+ import { sunriseOn } from '../core/sunrise.ts'
+ import { directionAt, levelAt, type TideDirection, type TideExtreme } from '../core/tide.ts'
+-import { dayRangeFeet, nextTurns, springOrNeap, tideHeight, typicalRangeFeet } from '../core/tideWindow.ts'
++import { dayRangeFeet, moonLitPercent, nextTurns, springOrNeap, tideHeight, typicalRangeFeet, untilWords } from '../core/tideWindow.ts'
++import { nightSpans } from '../core/tideCurve.ts'
++import type { WaterState } from './waterTemp.ts'
++import { formatTemperature } from './units.ts'
+ import { formatClock, formatShortClock } from '../core/timezone.ts'
+ import { hourlyAt } from './tideSheetData.ts'
+ import type { TideInfo } from './useTide.ts'
+@@ -22,9 +25,9 @@ import type { TapInRow } from '../components/TapInPage.tsx'
+ 
+ /** Mirror mornings are looked for this far ahead; NOAA's month reaches it, the wind forecast stops sooner. */
+ export const MIRROR_DAYS = 30
+-/** The curve shows this long before now and after it. */
+-export const WINDOW_BEFORE_H = 2
+-export const WINDOW_AFTER_H = 16
++/** The curve shows this long before now and after it: Addendum 3, D3's rolling window, so now is never at the edge. */
++export const WINDOW_BEFORE_H = 6
++export const WINDOW_AFTER_H = 18
+ 
+ /** The mirror mornings (src/core/glassMornings.ts) from the month's lows and the wind forecast: the Tide page's list and its row read one list. */
+ export function mirrorMornings(i: { today: string; data: TideSheetData; venue: LatLon; timeZone: string }): Morning[] {
+@@ -45,24 +48,39 @@ export function mirrorMornings(i: { today: string; data: TideSheetData; venue: L
+ }
+ 
+ const DIRECTION_WORD: Record<TideDirection, string> = { rising: 'Rising', falling: 'Falling', slack: 'Turning' }
+-const weekday = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
++/** "Sat Dec 12": the mirror morning's full date, so a Saturday a week out never reads as this one. */
++const fullDay = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(',', '')
+ 
+ export interface TidePageModel {
+   eyebrow: string
+-  /** "Low 5:48p": the next turn, or a dash. */
++  /** "Falling · 1.5 ft": which way the water is going and how high it is now. */
+   value: string
+   shared: { key: string; value: string } | null
++  /** "Low 0.0 ft at 2:31 AM · in 5 h 47 min": the next turn and how long until it. */
+   sub: string
+   /** The same line for a finger on the curve at `at`: "1.6 ft at 7:10 PM". */
+   subAt: (at: Date) => string
+   next: TideExtreme | null
+   following: TideExtreme | null
+   window: { from: Date; to: Date }
++  /** Every high and low in the window, each with its time and height. */
+   marks: { at: Date; kind: 'high' | 'low'; label: string }[]
++  nights: { from: Date; to: Date }[]
+   rows: TapInRow[]
+ }
+ 
+-export function tidePageModel(i: { now: Date; tide: Extract<TideInfo, { status: 'ok' }>; data: TideSheetData; venue: LatLon; timeZone: string; units: Units }): TidePageModel {
++/**
++ * THE ONE TIDE PAGE (SIMPLE-5 addendum 3, D3: "merge, don't add"). The home's
++ * Tide tile and the Surf · Tide · Wind · Buoys tabs open this one page, from
++ * the one tide (useTide: the station the home, the map and the page share).
++ *
++ *   headline  "Falling · 1.5 ft", then "Low 0.0 ft at 2:31 AM · in 5 h 47 min"
++ *   chart     6 h back to 18 h ahead, every high and low with its time and
++ *             height, night shaded, four time ticks
++ *   rows      Next low · Next high · Range (+ moon %) · Mirror morning with its
++ *             full date · Station, and Water only when a station measured it
++ */
++export function tidePageModel(i: { now: Date; tide: Extract<TideInfo, { status: 'ok' }>; data: TideSheetData; venue: LatLon; timeZone: string; units: Units; water?: WaterState | null }): TidePageModel {
+   const { now, tide, data, venue, timeZone, units } = i
+   const { extremes, curve } = tide.predictions
+   const all = [...extremes, ...(data.month.value ?? [])]
+@@ -76,36 +94,49 @@ export function tidePageModel(i: { now: Date; tide: Extract<TideInfo, { status:
+   const typical = typicalRangeFeet(all, timeZone)
+   const kind = springOrNeap(week?.kind ?? null, range, typical)
+   const word = (e: TideExtreme) => (e.kind === 'high' ? 'High' : 'Low')
+-  const other = next === null ? null : next.kind === 'low' ? turns.high : turns.low
+   const mornings = mirrorMornings({ today, data, venue, timeZone }).filter((m) => (m.mark === 'glass' || m.mark === 'surf-glass') && m.sunrise !== null && m.sunrise.getTime() > now.getTime() - 3_600_000)
+   const mirror = mornings[0] ?? null
+   const loadingMirror = data.month.status === 'loading' || data.wind.status === 'loading'
+   const direction = directionAt(extremes, now)
+   const lo = Math.min(...extremes.map((e) => e.feet))
+   const hi = Math.max(...extremes.map((e) => e.feet))
++  /* Sanity (Batch QA, Section 4): a level outside the station's own lows and highs is a dash (src/core/sanity.ts). */
++  const levelNow = (at: Date) => {
++    const f = levelAt(curve, at)
++    return f === null || extremes.length === 0 ? f : saneTide(f, lo, hi)
++  }
++  const feetNow = levelNow(now)
++  const until = next === null ? null : untilWords(now, next.at)
++  const turnRow = (label: string, e: TideExtreme | null): TapInRow => ({ label, value: e === null ? '—' : formatClock(e.at, timeZone), detail: e === null ? 'not in NOAA’s table yet' : tideHeight(e.feet, units.distance) })
++  const water = i.water ?? null
++  /* Water only when a station measured it (NOAA, a buoy, USGS); the model's sea temperature, or nothing, is no row, never an empty dash. */
++  const measuredWater = water !== null && water.status === 'ok' && water.reading.site.kind !== 'model' ? water.reading : null
+   const rows: TapInRow[] = [
+-    { label: other === null ? 'Next turn' : `Next ${other.kind}`, value: other === null ? '—' : formatClock(other.at, timeZone), detail: other === null ? 'not in NOAA’s table yet' : tideHeight(other.feet, units.distance) },
+-    { label: 'Range', value: tideHeight(range, units.distance), ...(kind === null ? {} : { detail: kind }) },
++    turnRow('Next low', turns.low),
++    turnRow('Next high', turns.high),
++    { label: 'Range', value: tideHeight(range, units.distance), detail: `moon ${moonLitPercent(now)}%${kind === null ? '' : ` · ${kind} tides`}` },
+     {
+       label: 'Mirror morning',
+-      value: mirror === null ? '—' : `${weekday(mirror.date)} ${Number(mirror.date.slice(8))}`,
+-      detail: mirror === null ? (loadingMirror ? 'reading the month…' : 'none forecast') : `low ${mirror.low === null ? '—' : formatShortClock(mirror.low, timeZone)}`,
++      value: mirror === null ? '—' : fullDay(mirror.date),
++      detail: mirror === null ? (loadingMirror ? 'reading the month…' : 'none forecast') : `low ${mirror.low === null ? '—' : formatClock(mirror.low, timeZone)}`,
+     },
+     { label: 'Station', value: tide.station.name, detail: 'NOAA' },
++    ...(measuredWater === null ? [] : [{ label: 'Water', value: formatTemperature(measuredWater.c, units.temperature), detail: measuredWater.site.name }]),
+   ]
++  const from = new Date(now.getTime() - WINDOW_BEFORE_H * 3_600_000)
++  const to = new Date(now.getTime() + WINDOW_AFTER_H * 3_600_000)
++  const inWindow = [...new Map(all.map((e) => [e.at.getTime(), e])).values()].filter((e) => e.at.getTime() >= from.getTime() && e.at.getTime() <= to.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime())
+   return {
+-    eyebrow: DIRECTION_WORD[direction],
+-    value: next === null ? '—' : `${word(next)} ${formatShortClock(next.at, timeZone)}`,
++    eyebrow: 'Now',
++    value: feetNow === null ? DIRECTION_WORD[direction] : `${DIRECTION_WORD[direction]} · ${tideHeight(feetNow, units.distance)}`,
+     shared: next === null ? null : { key: 'tide', value: `${next.kind} ${formatClock(next.at, timeZone)}`.toLowerCase() },
+-    sub: next === null ? 'not in NOAA’s table yet' : `${tideHeight(next.feet, units.distance)}${following === null ? '' : ` · then ${following.kind === 'high' ? 'rising' : 'falling'} to ${tideHeight(following.feet, units.distance)} at ${formatClock(following.at, timeZone)}`}`,
+-    subAt: (at: Date) => {
+-      const f = levelAt(curve, at)
+-      return `${tideHeight(f === null || extremes.length === 0 ? f : saneTide(f, lo, hi), units.distance)} at ${formatClock(at, timeZone)}`
+-    },
++    sub: next === null ? 'next turn not in NOAA’s table yet' : `${word(next)} ${tideHeight(next.feet, units.distance)} at ${formatClock(next.at, timeZone)}${until === null ? '' : ` · in ${until}`}`,
++    subAt: (at: Date) => `${tideHeight(levelNow(at), units.distance)} at ${formatClock(at, timeZone)}`,
+     next,
+     following,
+-    window: { from: new Date(now.getTime() - WINDOW_BEFORE_H * 3_600_000), to: new Date(now.getTime() + WINDOW_AFTER_H * 3_600_000) },
+-    marks: next === null ? [] : [{ at: next.at, kind: next.kind, label: `${next.kind} ${formatShortClock(next.at, timeZone)}` }],
++    window: { from, to },
++    marks: inWindow.map((e) => ({ at: e.at, kind: e.kind, label: `${formatShortClock(e.at, timeZone)} · ${tideHeight(e.feet, units.distance)}` })),
++    nights: nightSpans(from, to, venue.lat, venue.lon),
+     rows,
+   }
+ }
+diff --git a/tests/oneWindPage.test.ts b/tests/oneWindPage.test.ts
+new file mode 100644
+index 0000000..36a9bd3
+--- /dev/null
++++ b/tests/oneWindPage.test.ts
+@@ -0,0 +1,55 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { WIND_DIAL_INLAND, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../src/config/flags.ts'
++import { dialShown } from '../src/core/windDial.ts'
++import { detailSwitch } from '../src/lib/detailTabs.ts'
++
++/*
++ * SIMPLE-5 addendum 4, E2: "Wind: keep Map + Charts, ONE Charts page". The
++ * Surf · Tide · Wind · Buoys tabs' Wind opened its own "Data" page (the Wind
++ * page v2) while the home's Wind tile opened Map | Charts: two data pages for
++ * one wind. Now the tab opens the same Wind page on Charts, and Back returns
++ * to the tab it came from; the compass circle is drawn only at a real beach.
++ */
++describe('E2 · one Wind page', () => {
++  it('the flags that bring the old ways back are off', () => {
++    expect(WIND_TAB_DATA_PAGE).toBe(false)
++    expect(WIND_PAGE_OLD_FIRST).toBe(false)
++    expect(WIND_DIAL_INLAND).toBe(false)
++  })
++
++  it('the tabs’ Wind opens Charts, with Back to the page it was tapped on', () => {
++    expect(detailSwitch('wind', 'surf', false)).toEqual({ kind: 'wind-charts', back: 'surf' })
++    expect(detailSwitch('wind', 'tides', false)).toEqual({ kind: 'wind-charts', back: 'tides' })
++    expect(detailSwitch('wind', 'buoys', false)).toEqual({ kind: 'wind-charts', back: 'buoys' })
++  })
++
++  it('the other tabs are pages, the Tide tab the one Tide page', () => {
++    expect(detailSwitch('surf', 'tides', false)).toEqual({ kind: 'page', page: 'surf' })
++    expect(detailSwitch('tide', 'surf', false)).toEqual({ kind: 'page', page: 'tides' })
++    expect(detailSwitch('buoys', 'surf', false)).toEqual({ kind: 'page', page: 'buoys' })
++  })
++
++  it('with the old flag on, Wind is the v2 page again; on that page its own tab stays put', () => {
++    expect(detailSwitch('wind', 'surf', true)).toEqual({ kind: 'page', page: 'wind' })
++    expect(detailSwitch('wind', 'wind', false)).toEqual({ kind: 'page', page: 'wind' })
++  })
++
++  it('the planner routes the tabs through detailSwitch and opens Charts over the map', () => {
++    const src = readFileSync('src/components/PlanMode.tsx', 'utf8')
++    expect(src).toMatch(/const to = detailSwitch\(id, page, WIND_TAB_DATA_PAGE \|\| WIND_PAGE_OLD_FIRST\)[\s\S]{0,200}setMapFrom\(to\.back\)\s*openWind\('charts'\)/)
++    expect(src).not.toContain("onSwitch: (id: DetailId) => setPage(id === 'tide' ? 'tides' : id)")
++  })
++
++  it('the compass circle only at a real beach (a facing read from the sea), never inland or while asking', () => {
++    expect(dialShown(118, false)).toBe(true)
++    expect(dialShown(0, false)).toBe(true)
++    expect(dialShown(null, false)).toBe(false)
++    expect(dialShown(Number.NaN, false)).toBe(false)
++    expect(dialShown(null, true)).toBe(true)
++    const src = readFileSync('src/components/WindPageV2.tsx', 'utf8')
++    /* Both places the circle is drawn ask dialShown first. */
++    expect(src.match(/<Dial /g)?.length).toBe(2)
++    expect(src.match(/dialShown\(face, WIND_DIAL_INLAND\)/g)?.length).toBe(2)
++  })
++})
+diff --git a/tests/testFlight.test.ts b/tests/testFlight.test.ts
+new file mode 100644
+index 0000000..35fda66
+--- /dev/null
++++ b/tests/testFlight.test.ts
+@@ -0,0 +1,41 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { DRONE_FLY_LABS_ONLY } from '../src/config/flags.ts'
++import { flyDoor } from '../src/core/dronePage.ts'
++
++/*
++ * SIMPLE-5 addendum 3, D2: "a Test flight button on Drone › Preflight (the
++ * existing Fly view, not a new feature) … Show the button and let the guard
++ * decide per device." The door was "Plan the flight", only while Labs was on,
++ * so an iPhone (Labs off by default) never saw it.
++ */
++describe('D2 · Test flight on Drone › Preflight', () => {
++  it('the old door’s flag is off', () => {
++    expect(DRONE_FLY_LABS_ONLY).toBe(false)
++  })
++
++  it('"Test flight" on every phone, Labs on or off', () => {
++    expect(flyDoor(true, false)?.label).toBe('Test flight')
++    expect(flyDoor(false, false)?.label).toBe('Test flight')
++    expect(flyDoor(false, false)?.note).toMatch(/off on this phone/)
++  })
++
++  it('the old door with its flag: "Plan the flight", only with Labs on', () => {
++    expect(flyDoor(true, true)?.label).toBe('Plan the flight')
++    expect(flyDoor(false, true)).toBeNull()
++  })
++
++  it('the Drone page draws the door from flyDoor in both layouts, not from Labs', () => {
++    const src = readFileSync('src/components/DronePage.tsx', 'utf8')
++    expect(src).toContain('const door = flyDoor(labs3D, DRONE_FLY_LABS_ONLY)')
++    expect(src.match(/data-test-flight/g)?.length).toBe(2)
++    expect(src).not.toMatch(/isPf && labs3D \?/)
++  })
++
++  it('the tap goes to startFly, whose guards decide: Labs off says so, a failed phone gets the memory card, no WebGL 2 says so', () => {
++    const src = readFileSync('src/components/PlanMode.tsx', 'utf8')
++    expect(src).toMatch(/setPendingFly\(false\)[\s\S]{0,400}if \(labs3D \|\| !DRONE_FLY_LABS_ONLY\) startFly\(false\)/)
++    expect(src).toMatch(/const startFly = \(record: boolean\) => \{[\s\S]{0,200}if \(no3D\(\(\) => startFly\(record\)\)\) return/)
++    expect(src).toMatch(/const no3D = [\s\S]{0,200}setThreeDNote\(LABS_OFF_NOTE\)[\s\S]{0,200}readFailed3D\(\)[\s\S]{0,200}setMemoryCard/)
++  })
++})
