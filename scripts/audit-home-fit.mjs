@@ -332,10 +332,12 @@ try {
           bodyScrolls: body.scrollHeight > body.clientHeight + 1,
           pageScrolls: document.scrollingElement.scrollHeight > innerHeight + 1,
           fits,
-          week: !!body.querySelector('.wweek'),
+          week: !!body.querySelector('.wweek, .wglass__week'),
+          /* SIMPLE-7 W1: the Sky Glass page (src/components/WeatherGlass.tsx): eight tiles, its sky drawn. */
+          glass: !!body.querySelector('[data-weather-glass]'),
           dock,
           wide,
-          temp: body.querySelector('.wpage__temp')?.textContent ?? null,
+          temp: body.querySelector('.wpage__temp, .wglass__temp')?.textContent ?? null,
         }
       })())`))
       if (w !== null && w.temp !== null && w.temp !== '…' && w.week) break
@@ -351,7 +353,7 @@ try {
     console.log(`  ${name}: ${JSON.stringify(w)}`)
     if (w.tiles !== 0) fail(`${name}: ${w.tiles} tiles on a Just weather home`)
     if (w.hours !== 48) fail(`${name}: the strip holds ${w.hours} hours, not 48`)
-    if (w.wtiles !== 6) fail(`${name}: ${w.wtiles} weather tiles, not 6`)
+    if (w.wtiles !== (w.glass ? 8 : 6)) fail(`${name}: ${w.wtiles} weather tiles, not ${w.glass ? 8 : 6}`)
     /* One vertical scroll (H1.1): the body scrolls when the page is longer than the screen; on a tall one everything fits, the radar and the foot above the dock. */
     if (!w.bodyScrolls && !w.fits) fail(`${name}: the weather body neither scrolls nor fits: its foot is cut off`)
     if (!w.week) fail(`${name}: no 7 days on the Just weather home (the fixtures answer the models)`)

@@ -69,6 +69,18 @@ export const WEATHER_PAGE_OLD_FIRST = false
 export const WEATHER_TWO_PAGES = false
 
 /**
+ * Batch SIMPLE-7, Section 1, W1: the Weather page AND the Just weather home as
+ * mockup A "Sky Glass" (docs/mockups/simple7/wx_A.png): the drawn sky behind,
+ * glass cards, the summary in sentences, 48 hours, 7 days, the radar, eight
+ * tiles (src/components/WeatherGlass.tsx). ON. Off: Addendum 5's one page and
+ * H1.1's Just weather home come back unchanged. On, the old one page is still
+ * what Feels like, UV, Humidity and Visibility open (its hour chart), what the
+ * fog line's door opens (its fog window) and what an hour of the home's strip
+ * opens (that hour).
+ */
+export const WEATHER_GLASS = true
+
+/**
  * The Surf page's old body (the headline, the day's range chart, the buoy
  * card, the cam link, the week, the field report) as the page itself. OFF:
  * the Surf page is the tap-in skeleton now (Batch SIMPLE-2, Section 4, boards

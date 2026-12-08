@@ -163,8 +163,8 @@ describe('the picker (H4.1–4.4, H4.7)', () => {
   })
 })
 
-describe('the Just weather home is the Weather page, one scroll, in H1.1\'s order', () => {
-  it('temperature, alerts, 48 hours, chart, the six tiles, the 7 days, the radar', () => {
+describe('the Just weather home is the Weather page: SIMPLE-7 W1, Sky Glass (H1.1\'s one scroll)', () => {
+  it('the temperature, the alerts, the summary and 48 hours, the 7 days, the radar, eight tiles, the promise; the drawn sky behind', () => {
     const h = renderToStaticMarkup(
       <WeatherPage layout="home" venue={{ lat: 36.92, lon: -76.1 }} placeName="Chic's Beach" timeZone="America/New_York" units={UNITS} now={NOW} onBack={() => {}} onRadar={() => {}} alerts={<p data-test-alerts>alerts</p>} plain="Dry next 6 h" />,
     )
@@ -173,12 +173,11 @@ describe('the Just weather home is the Weather page, one scroll, in H1.1\'s orde
       expect(i, needle).toBeGreaterThanOrEqual(0)
       return i
     }
-    const order = [at('wpage__temp'), at('>Dry next 6 h<'), at('data-test-alerts'), at('wpage__hours--48'), at('data-wdchart'), at('class="wtiles'), at('wpage__note'), at('rstrip')]
+    const order = [at('data-sky-glass'), at('wglass__temp'), at('data-test-alerts'), at('data-summary'), at('wpage__hours--48'), at('wpage__note'), at('rstrip'), at('class="wglass__tiles'), at('No ads. No account.')]
     expect([...order].sort((a, b) => a - b)).toEqual(order)
-    expect(h.slice(at('wpage__hours--48')).match(/class="hstrip__step"/g)?.length).toBe(48)
-    expect([...h.matchAll(/wtile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual(['wind', 'rain', 'uv', 'humidity', 'pressure', 'cloud'])
-    /* No page shell: the home's own header and dock frame it (F5's day chart is a card, not a shell). */
-    expect(h.replace(/tipage__card wdchart/g, '')).not.toContain('tipage')
+    expect(h.slice(at('wpage__hours--48')).match(/class="hstrip__step wglass__hour"/g)?.length).toBe(48)
+    expect([...h.matchAll(/wtile wglass__tile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual(['wind', 'feels', 'sunset', 'rain', 'uv', 'humidity', 'visibility', 'moon'])
+    /* No page shell: the home's own header and dock frame it. */
     expect(h).not.toContain('ppage')
   })
 })

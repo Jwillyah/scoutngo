@@ -12,6 +12,8 @@ import { WEATHER_TWO_PAGES } from '../config/flags.ts'
  * the chart with its fog window shaded and named "Fog possible" (the model
  * alone: never "Fog now").
  */
+/* SIMPLE-7 W1: the one page is behind WEATHER_GLASS now (still what four glass tiles, the fog door and an hour open); tested here with the glass off. */
+vi.mock('../config/flags.ts', async (orig) => ({ ...(await orig<object>()), WEATHER_GLASS: false }))
 vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
 vi.stubGlobal('document', { body: {} })
 const H0 = Date.UTC(2026, 11, 6, 14)
@@ -66,5 +68,25 @@ describe('one Weather page', () => {
     expect(h).toContain(`data-weather-at="${at}"`)
     expect(h).toContain('Back to now')
     expect(h).not.toContain('data-shared="temp"')
+  })
+})
+
+/* H1.1's Just weather home as it was (Batch SIMPLE-6), behind WEATHER_GLASS off; moved here from homePicks.test.tsx, which tests the glass page now. */
+describe('the Just weather home with WEATHER_GLASS off: H1.1\'s order', () => {
+  it('temperature, alerts, 48 hours, chart, the six tiles, the 7 days, the radar', () => {
+    const h = renderToStaticMarkup(
+      <WeatherPage layout="home" venue={{ lat: 36.92, lon: -76.1 }} placeName="Chic's Beach" timeZone="America/New_York" units={{ temperature: 'F', wind: 'kt', distance: 'ft' } as never} now={NOW} onBack={() => {}} onRadar={() => {}} alerts={<p data-test-alerts>alerts</p>} plain="Dry next 6 h" />,
+    )
+    const at = (needle: string) => {
+      const i = h.indexOf(needle)
+      expect(i, needle).toBeGreaterThanOrEqual(0)
+      return i
+    }
+    const order = [at('wpage__temp'), at('>Dry next 6 h<'), at('data-test-alerts'), at('wpage__hours--48'), at('data-wdchart'), at('class="wtiles'), at('wpage__note'), at('rstrip')]
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(h.slice(at('wpage__hours--48')).match(/class="hstrip__step"/g)?.length).toBe(48)
+    expect([...h.matchAll(/wtile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual(['wind', 'rain', 'uv', 'humidity', 'pressure', 'cloud'])
+    expect(h.replace(/tipage__card wdchart/g, '')).not.toContain('tipage')
+    expect(h).not.toContain('ppage')
   })
 })

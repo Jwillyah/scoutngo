@@ -125,6 +125,70 @@ const ONE_WEATHER = `JSON.stringify((() => {
   }
 })())`
 
+/*
+ * SIMPLE-7 W1: THE SKY GLASS WEATHER PAGE (src/components/WeatherGlass.tsx;
+ * mockup docs/mockups/simple7/wx_A.png), read off the glass: its parts in the
+ * mockup's order, the drawn sky behind, eight tiles, the 7 days, the radar,
+ * the promise and the foot, and nothing off its sides.
+ */
+const GLASS_WEATHER = `JSON.stringify((() => {
+  const pg = document.querySelector('.wpage.wglass')
+  if (pg === null) return { missing: true }
+  const body = pg.querySelector('.ppage__body')
+  const top = (sel) => { const e = body.querySelector(sel); return e === null ? null : Math.round(e.getBoundingClientRect().top + body.scrollTop) }
+  const order = ['[data-weather-head]', '[data-summary]', '.wpage__hours--48', '.wglass__week, .wpage__note', '.rstrip', '.wglass__tiles', '.wglass__promise'].map((s) => [s, top(s)])
+  const side = [...pg.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !e.closest('.rstrip__map') && !e.closest('.wglass__hours') && !e.closest('.skyglass') && (b.right > innerWidth + 1 || b.left < -1) }).map((e) => (e.getAttribute('class') ?? e.tagName) + ' ' + Math.round(e.getBoundingClientRect().right)).slice(0, 4)
+  const sky = pg.querySelector('canvas.skyglass')
+  return {
+    order,
+    side,
+    sky: sky === null ? null : { band: sky.dataset.skyGlass, motion: sky.dataset.motion ?? null, frameMs: sky.dataset.frameMs ?? null, w: sky.getBoundingClientRect().width, h: sky.getBoundingClientRect().height },
+    temp: pg.querySelector('.wglass__temp')?.textContent ?? null,
+    hours: pg.querySelectorAll('.wpage__hours--48 .hstrip__step').length,
+    tiles: [...pg.querySelectorAll('.wglass__tile')].map((t) => [t.className.match(/wtile--([a-z]+)/)?.[1], t.querySelector('.wglass__big, .wglass__speed')?.textContent ?? null, t.querySelector('.wglass__line')?.textContent ?? null, t.querySelector('[data-tile-open]')?.dataset.tileOpen ?? null]),
+    days: pg.querySelectorAll('.wglass__day').length,
+    dayNames: [...pg.querySelectorAll('.wglass__day .wglass__name')].map((n) => n.textContent),
+    summary: pg.querySelector('[data-summary] .wglass__words')?.textContent ?? null,
+    foot: [...pg.querySelectorAll('.ppage__foot button')].map((b) => b.textContent),
+    forecasts: pg.querySelector('[data-forecasts]')?.textContent ?? null,
+    safety: pg.querySelector('.dpage__safety')?.textContent ?? null,
+    text: pg.innerText,
+  }
+})())`
+
+function glassWeatherProblems(label, d, homeTemp) {
+  for (const [sel, y] of d.order) if (y === null) fail(`${label}: the Sky Glass Weather page has no ${sel}`)
+  const ys = d.order.map(([, y]) => y).filter((y) => y !== null)
+  if (ys.some((y, i) => i > 0 && y < ys[i - 1])) fail(`${label}: the Weather page's parts are out of order: ${JSON.stringify(d.order)}`)
+  for (const o of d.side) fail(`${label}: on the Weather page ${o} runs off the side`)
+  if (d.sky === null || d.sky.w < 300 || d.sky.h < 500) fail(`${label}: no drawn sky behind the Weather page (${JSON.stringify(d.sky)})`)
+  if (d.sky !== null && d.sky.frameMs !== null && Number(d.sky.frameMs) > 2) fail(`${label}: the sky takes ${d.sky.frameMs} ms a frame (budget 2 ms)`)
+  if (d.temp !== homeTemp) fail(`${label}: the Weather page says ${JSON.stringify(d.temp)}, the home ${JSON.stringify(homeTemp)}`)
+  if (d.hours !== 48) fail(`${label}: ${d.hours} hours in the strip, not 48`)
+  const want = ['wind', 'feels', 'sunset', 'rain', 'uv', 'humidity', 'visibility', 'moon']
+  if (d.tiles.map((t) => t[0]).join('|') !== want.join('|')) fail(`${label}: the tiles are ${JSON.stringify(d.tiles.map((t) => t[0]))}, not ${want.join(' · ')}`)
+  for (const [name, big, line, to] of d.tiles) {
+    if (name !== 'moon' && (big === null || big === '—')) fail(`${label}: the ${name} tile reads ${JSON.stringify([big, line])} (the fixtures answer it)`)
+    if (to === null || /plan/i.test(to)) fail(`${label}: the ${name} tile opens ${JSON.stringify(to)}`)
+  }
+  /*
+   * SIMPLE-7 W1: the week starts at today (the old page listed every day the blend held, past ones too). The
+   * fixtures' forecast week ends 5 Nov and the page clock is 2 Nov, so today is followed by every day still in it:
+   * 2-5 Nov. Held: it starts with Today, each next day follows on, and there are no more than 7.
+   */
+  const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const names = d.dayNames ?? []
+  if (names[0] !== 'Today') fail(`${label}: the 7 days do not start with Today: ${JSON.stringify(names)}`)
+  if (d.days < 4 || d.days > 7) fail(`${label}: ${d.days} days in the week (the fixtures hold today and 3 more)`)
+  for (let i = 2; i < names.length; i++) if (WEEK.indexOf(names[i]) !== (WEEK.indexOf(names[i - 1]) + 1) % 7) fail(`${label}: the week skips or repeats a day: ${JSON.stringify(names)}`)
+  if (d.summary === null || d.summary.length < 8 || /did not say|Reading/.test(d.summary)) fail(`${label}: the summary reads ${JSON.stringify(d.summary)}`)
+  if (!d.foot.includes('How we got this ›')) fail(`${label}: no "How we got this ›"`)
+  if (!/^Forecasts (agree|disagree) today ›$/.test(d.forecasts ?? '')) fail(`${label}: the foot's forecasts line reads ${JSON.stringify(d.forecasts)}`)
+  if (!d.text.includes('No ads. No account. Your spots stay on your phone.')) fail(`${label}: no "No ads. No account." promise`)
+  if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
+  if (/\bsafe\b|all clear|clear to/i.test(d.text)) fail(`${label}: the Weather page says safe or clear`)
+}
+
 function oneWeatherProblems(label, d, homeTemp) {
   for (const [sel, y] of d.order) if (y === null) fail(`${label}: the one Weather page has no ${sel}`)
   const ys = d.order.map(([, y]) => y).filter((y) => y !== null)
@@ -204,8 +268,35 @@ try {
     const opened = await page.locator('.home [data-tile="weather"] .hwtile__temp').first().click({ timeout: 4000 }).then(() => true, () => false)
     if (!opened) fail(`${label}: no "Weather ›" on the home`)
     await wait(5000)
-    const d = JSON.parse(await ev(ONE_WEATHER))
-    if (d.missing) fail(`${label}: "Weather ›" opened no Weather page`)
+    const glassOn = await ev(`!!document.querySelector('.wpage.wglass')`)
+    const d = glassOn ? { missing: true } : JSON.parse(await ev(ONE_WEATHER))
+    if (glassOn) {
+      /* SIMPLE-7 W1: the Sky Glass page; the 7 days and a Feels like tile one tap deeper, Back the page again. */
+      const g = JSON.parse(await ev(GLASS_WEATHER))
+      looked += 1
+      console.log(`  Weather (Sky Glass): ${JSON.stringify({ ...g, text: undefined }).slice(0, 900)}`)
+      glassWeatherProblems(label, g, homeTemp)
+      if (await page.locator('.wpage .wglass__week').first().click({ timeout: 4000 }).then(() => true, () => false)) {
+        await wait(900)
+        if (!(await ev(`!!document.querySelector('.wpage .wxl__days')`))) fail(`${label}: the 7 days opened nothing`)
+        await page.locator('.wpage .ppage__back').click()
+        await wait(800)
+        if (!(await ev(`!!document.querySelector('.wpage.wglass [data-summary]')`))) fail(`${label}: Back from the 7 days did not return to the Weather page`)
+      } else fail(`${label}: no 7 days to tap`)
+      if (await page.locator('.wpage [data-tile-open="details"]').first().click({ timeout: 4000 }).then(() => true, () => false)) {
+        await wait(1500)
+        if (!(await ev(`!!document.querySelector('.wpage [data-wdchart]')`))) fail(`${label}: Feels like opened no hour chart`)
+        if (await ev(`!!document.querySelector('.mode-setup') || /Drag the pin/.test(document.body.innerText)`)) fail(`${label}: a Weather tile opened the planner`)
+        await page.locator('.wpage .ppage__back').last().click()
+        await wait(900)
+        if (!(await ev(`!!document.querySelector('.wpage.wglass [data-summary]')`))) fail(`${label}: Back from Feels like did not return to the Weather page`)
+      } else fail(`${label}: no Feels like tile to tap`)
+      await page.screenshot({ path: join(OUT, `weather-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
+      await page.locator('.wpage .ppage__back').click()
+      await wait(800)
+      if (await ev(`!!document.querySelector('.wpage')`)) fail(`${label}: Back left the Weather page open`)
+      if (!(await ev(`!!document.querySelector('.home')`))) fail(`${label}: Back from the Weather page is not the home`)
+    } else if (d.missing) fail(`${label}: "Weather ›" opened no Weather page`)
     else {
       looked += 1
       console.log(`  Weather: ${JSON.stringify({ ...d, text: undefined, words: d.words.length }).slice(0, 700)}`)
@@ -835,7 +926,8 @@ try {
         console.log(`  Just weather › Back: ${JSON.stringify(h)} ${JSON.stringify(scroll)}`)
         if (!h.weather || h.tiles !== '') fail(`${label}: Just weather: the home is not only the weather scroll (${JSON.stringify(h)})`)
         if (!h.menu) fail(`${label}: Just weather: no ☰ on the home`)
-        if (scroll === null || scroll.hours !== 48 || scroll.wtiles !== 'wind rain uv humidity pressure cloud') fail(`${label}: Just weather: the scroll is ${JSON.stringify(scroll)}`)
+        /* SIMPLE-7 W1: the Sky Glass page's eight tiles (src/core/weatherGlass.ts GLASS_TILES); the old six behind WEATHER_GLASS. */
+        if (scroll === null || scroll.hours !== 48 || (scroll.wtiles !== 'wind feels sunset rain uv humidity visibility moon' && scroll.wtiles !== 'wind rain uv humidity pressure cloud')) fail(`${label}: Just weather: the scroll is ${JSON.stringify(scroll)}`)
         await shotOf('sheet-home-just-weather')
         await noUpsell('the Just weather home')
         picksWalked += 1

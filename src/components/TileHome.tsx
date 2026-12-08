@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
-import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT } from '../config/flags.ts'
+import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -540,7 +540,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
           {pull.state === 'ready' ? 'Release to refresh' : pull.state === 'pulling' ? 'Pull to refresh' : 'Refreshing'}
         </p>
       )}
-      {live === null || play.inPlay ? null : <LiveSkyDraw sky={live} />}
+      {/* SIMPLE-7 W1: the Just weather home draws its own sky (src/components/SkyGlass.tsx), not this one under it. */}
+      {live === null || play.inPlay || (weatherHome && WEATHER_GLASS) ? null : <LiveSkyDraw sky={live} />}
       <header className="homep__head">
         <button type="button" className="homep__spot home__spot" onClick={onSwitchSpot} disabled={onSwitchSpot === undefined} aria-label={`${placeName}: find a spot`}>
           <span className="homep__spotname home__spotname" data-spot-name>
@@ -584,6 +585,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             onBack={onClose}
             onRadar={() => onOpen('radar-map')}
             onHour={(t) => onOpen('weather', t)}
+            onTile={(t) => onOpen(t)}
+            skyCall={(() => {
+              const sk = shown.sky?.data ?? null
+              return sk === null || sk.step == null ? null : { step: sk.step, at: sk.event }
+            })()}
             plain={(() => {
               /* H1.1's one plain line ("Dry next 6 h"): the Weather tile's own rain line (src/core/homeRainLine.ts), under the same rules. */
               const w = shown.weather?.data ?? null

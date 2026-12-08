@@ -192,14 +192,20 @@ try {
     const atTile = await homeTile(ev, wait, 'weather')
     if (atTile !== 'ok') fail(`${label}: the Weather tile could not be tapped (${atTile})`)
     await wait(2500)
-    const one = JSON.parse(await ev(`JSON.stringify((() => { const pg = document.querySelector('.wpage'); if (pg === null) return null; return { charts: pg.querySelectorAll('[data-wdchart]').length, line: pg.querySelectorAll('[data-wdchart] .wdchart__line').length, roles: [...pg.querySelectorAll('[data-wdchart] .wdchart__temp')].length, more: pg.querySelectorAll('.tipage__more').length, tiles: pg.querySelectorAll('.wtile').length, head: pg.querySelector('[data-weather-head]') !== null, text: pg.innerText } })())`))
+    const one = JSON.parse(await ev(`JSON.stringify((() => { const pg = document.querySelector('.wpage'); if (pg === null) return null; return { charts: pg.querySelectorAll('[data-wdchart]').length, line: pg.querySelectorAll('[data-wdchart] .wdchart__line').length, roles: [...pg.querySelectorAll('[data-wdchart] .wdchart__temp')].length, more: pg.querySelectorAll('.tipage__more').length, tiles: pg.querySelectorAll('.wtile').length, head: pg.querySelector('[data-weather-head]') !== null, glass: pg.classList.contains('wglass'), temp: pg.querySelector('.wglass__temp')?.textContent ?? null, text: pg.innerText } })())`))
     console.log(`  one Weather page, refusing: ${JSON.stringify({ ...one, text: undefined })} · ${asked.length - quiet} more requests`)
     if (one === null) fail(`${label}: the Weather tile opened no Weather page`)
     else {
       looked += 1
-      if (one.charts !== 1 || one.more !== 0 || !one.head || one.tiles !== 6) fail(`${label}: the Weather tile did not open the ONE page (${one.charts} charts, ${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
-      if (one.line < 1 && !/did not give the temperatures/.test(one.text)) fail(`${label}: under a 429 the Weather chart has no line and does not say why`)
-      if (one.line >= 1 && one.roles < 2) fail(`${label}: the Weather chart's line has ${one.roles} temperatures said`)
+      if (one.glass) {
+        /* SIMPLE-7 W1: the Sky Glass page (src/components/WeatherGlass.tsx): no chart; its 8 tiles; the temperature kept from before the refusal, or a dash and the words why. */
+        if (one.more !== 0 || !one.head || one.tiles !== 8) fail(`${label}: the Weather tile did not open the Sky Glass page (${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
+        if (!/\d/.test(one.temp ?? '') && !/did not say|not said/.test(one.text)) fail(`${label}: under a 429 the Weather page lost its temperature and does not say why (${JSON.stringify(one.temp)})`)
+      } else {
+        if (one.charts !== 1 || one.more !== 0 || !one.head || one.tiles !== 6) fail(`${label}: the Weather tile did not open the ONE page (${one.charts} charts, ${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
+        if (one.line < 1 && !/did not give the temperatures/.test(one.text)) fail(`${label}: under a 429 the Weather chart has no line and does not say why`)
+        if (one.line >= 1 && one.roles < 2) fail(`${label}: the Weather chart's line has ${one.roles} temperatures said`)
+      }
       if (/no data/.test(one.text)) fail(`${label}: the Weather page says no data under a 429`)
     }
     for (const r of asked.slice(beforePage)) console.log(`    NOTE (pre-F5, not failed): the Weather page asked during the back-off: ${r.what}`)

@@ -103,6 +103,8 @@ export async function connect() {
   const wait = (ms) => new Promise(r => setTimeout(r, ms))
   const shot = async (dir, n) => { const s = await send('Page.captureScreenshot', { format: 'png' }); const { writeFileSync } = await import('node:fs'); writeFileSync(`${dir}/${n}.png`, Buffer.from(s.result.data, 'base64')) }
   await send('Page.enable'); await send('Runtime.enable')
+  /* SIMPLE-8: the drawn sky as a still frame in every audit tab (src/lib/liveSkySetting.ts STILL_KEY), as scripts/gate/playwright.mjs does. */
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (localStorage.getItem('scoutngo.liveSky.still.v1') === null) localStorage.setItem('scoutngo.liveSky.still.v1', 'on') } catch {}" })
   await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true })
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true })
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })

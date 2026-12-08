@@ -3370,6 +3370,15 @@ function App() {
             setWeatherOpen(false)
             openWeatherMap('radar')
           }}
+          /* SIMPLE-7 W1: a Sky Glass tile opens its own page, never the planner: the Sky pages over this one (Back comes here), the Wind map in its place. */
+          onTile={(t) => {
+            if (t === 'wind') setWeatherOpen(false)
+            tileOpen(t)
+          }}
+          onSpot={() => {
+            setWeatherOpen(false)
+            setSpotPickOpen(true)
+          }}
         />
         </Suspense>
       ) : null}

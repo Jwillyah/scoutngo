@@ -528,6 +528,11 @@
   --d-tide: #9ec9ff;
   --d-drone: #f4b259;
   --d-day-bar: #8ec1f0;
+  /* Batch SIMPLE-7, W1: the sky engine's middle stops (src/core/skyGlass.ts SKY_PALETTE; look-d.css's golden, cloud and rain grounds' own). */
+  --sg-golden-mid: #8e4f7a;
+  --sg-golden-low: #d98559;
+  --sg-cloud-mid: #4a5366;
+  --sg-rain-mid: #2d3544;
   --d-nautical: #3b4088;
   --d-astro: #283070;
   --sky-top: var(--d-night-top);

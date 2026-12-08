@@ -28,7 +28,9 @@ import { DaysPage, ModelsPage } from './WeatherPages.tsx'
 import { TapInPage, type TapInPageProps, type TapInRow } from './TapInPage.tsx'
 import { WeatherChart } from './WeatherChart.tsx'
 import { CHART_HOURS, type ChartHour } from '../core/weatherChart.ts'
-import { WEATHER_PAGE_OLD_FIRST, WEATHER_TWO_PAGES } from '../config/flags.ts'
+import { WEATHER_GLASS, WEATHER_PAGE_OLD_FIRST, WEATHER_TWO_PAGES } from '../config/flags.ts'
+import { WeatherGlass, type GlassTarget } from './WeatherGlass.tsx'
+import type { SkyStep } from '../core/skyStep.ts'
 import { WeatherDayChart } from './WeatherDayChart.tsx'
 import { DAY_CHART_HOURS, type DayChartHour } from '../core/weatherDayChart.ts'
 import type { FogHour } from '../core/fogRisk.ts'
@@ -109,9 +111,45 @@ interface WeatherPageProps {
   plain?: string | null
   /** Addendum 5, F5: where the door lands; 'fog' scrolls to the chart's fog window. */
   focus?: 'fog' | null
+  /** SIMPLE-7 W1: a Sky Glass tile's own page (the Wind map, the Sky page, the Sky page on Night). */
+  onTile?: (t: GlassTarget) => void
+  /** SIMPLE-7 W1: the spot's name on the Sky Glass page: the spot picker. */
+  onSpot?: () => void
+  /** SIMPLE-7 W1: the sky call's step and its event (ms), for the Sunset tile's dots, when the caller has it. */
+  skyCall?: { step: SkyStep; at: number } | null
 }
 
-export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null, focus = null }: WeatherPageProps) {
+/*
+ * SIMPLE-7, W1: with WEATHER_GLASS on, the Weather page and the Just weather
+ * home are the Sky Glass page (src/components/WeatherGlass.tsx). The fog
+ * line's door and an hour of the home's strip still open the one page below
+ * (its fog window, that hour), and so do four of the glass page's tiles.
+ */
+export function WeatherPage(props: WeatherPageProps) {
+  const now0 = Math.floor(props.now.getTime() / 3_600_000) * 3_600_000
+  const later = props.at != null && props.at >= now0 + 3_600_000
+  if (!WEATHER_GLASS || props.focus === 'fog' || (later && props.layout !== 'home')) return <WeatherPageOld {...props} />
+  return (
+    <WeatherGlass
+      venue={props.venue}
+      placeName={props.placeName}
+      timeZone={props.timeZone}
+      units={props.units}
+      now={props.now}
+      layout={props.layout ?? 'page'}
+      onBack={props.onBack}
+      onMap={props.onMap}
+      onRadar={props.onRadar}
+      onTile={props.onTile}
+      onSpot={props.onSpot}
+      alerts={props.alerts}
+      skyCall={props.skyCall ?? null}
+      details={(back) => <WeatherPageOld {...props} layout="page" at={null} focus={null} onBack={back} />}
+    />
+  )
+}
+
+export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null, focus = null }: WeatherPageProps) {
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
