@@ -77,19 +77,16 @@ describe('the week\'s bars: colour, scale, best day', () => {
     expect(qualityWord('Poor-Fair')).toBe('Poor-Fair')
   })
 
-  it('the axis: 0 / 2 / 4 ft, scaled to the week\'s max, never under 3 ft', () => {
-    expect(weekScale([0.4, 1.2, null])).toEqual({ topFt: 3, ticks: [{ ft: 0, share: 0, text: '0' }, { ft: 2, share: 2 / 3, text: '2 ft' }] })
+  it('the axis: every foot under 4 ft (0 / 1 / 2 / 3 ft, SIMPLE-7b item 2), scaled to the week\'s max, never under 3 ft', () => {
+    expect(weekScale([0.4, 1.2, null])).toEqual({ topFt: 3, ticks: [{ ft: 0, share: 0, text: '0' }, { ft: 1, share: 1 / 3, text: '1' }, { ft: 2, share: 2 / 3, text: '2' }, { ft: 3, share: 1, text: '3 ft' }] })
     expect(weekScale([]).topFt).toBe(3)
-    expect(weekScale([3.6, 1]).ticks.map((t) => t.text)).toEqual(['0', '2', '4 ft'])
-    expect(weekScale([4.2]).ticks.map((t) => t.text)).toEqual(['0', '2', '4 ft'])
-    expect(weekScale([6.5]).ticks.map((t) => t.text)).toEqual(['0', '4 ft'])
-    expect(weekScale([7.5]).ticks.map((t) => t.text)).toEqual(['0', '4', '8 ft'])
-    expect(weekScale([11]).ticks.map((t) => t.text)).toEqual(['0', '4', '8 ft'])
-    expect(weekScale([13]).ticks.map((t) => t.text)).toEqual(['0', '5', '10 ft'])
-    /* Never more than three ticks, never one above the top. */
+    expect(weekScale([3.6, 1]).ticks.map((t) => t.text)).toEqual(['0', '1', '2', '3', '4 ft'])
+    expect(weekScale([6.5]).ticks.map((t) => t.text)).toEqual(['0', '2', '4', '6 ft'])
+    expect(weekScale([13]).ticks.map((t) => t.text)).toEqual(['0', '4', '8', '12 ft'])
+    /* Never more than five ticks, never one above the top. */
     for (let ft = 0; ft <= 40; ft += 0.5) {
       const s = weekScale([ft])
-      expect(s.ticks.length).toBeLessThanOrEqual(3)
+      expect(s.ticks.length).toBeLessThanOrEqual(5)
       expect(s.ticks.length).toBeGreaterThanOrEqual(2)
       expect(s.ticks.every((t) => t.share >= 0 && t.share <= 1)).toBe(true)
       expect(s.topFt).toBeGreaterThanOrEqual(Math.max(3, ft))
@@ -107,11 +104,21 @@ describe('the week\'s bars: colour, scale, best day', () => {
     expect(bestWeekDay([d('Poor · choppy', 3), d('Poor', 1)])).toBe(1)
     expect(bestWeekDay([d('Poor', 1), d('Poor-Fair', 1)])).toBe(1)
     /* Ties go to the earliest. */
-    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 2)])).toBe(0)
+    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Poor', 2)])).toBe(0)
     /* A day not called is never best; no called day, no mark. */
-    expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBe(1)
+    expect(bestWeekDay([d(null, 9), d('Poor', 0.5), d('Poor-Fair', 0.5)])).toBe(2)
     expect(bestWeekDay([d(null, null), d(null, 2)])).toBeNull()
     expect(bestWeekDay([])).toBeNull()
+  })
+
+  it('SIMPLE-7b item 2: every called day the same quality, no best (8 Dec: "Best" on Saturday among seven 0–1 ft Poor days)', () => {
+    const d = (quality: string | null, centerFt: number | null) => ({ quality, centerFt })
+    expect(bestWeekDay([d('Poor', 0.6), d('Poor', 0.5), d('Poor', 0.7), d('Poor', 0.6), d('Poor', 0.8), d('Poor', 0.9), d('Poor', 0.6)])).toBeNull()
+    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 3)])).toBeNull()
+    /* One called day is no better than another. */
+    expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBeNull()
+    /* Different words, though drawn in one colour, are still different qualities. */
+    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
   })
 
   it('the fixture week: its one Good day is the best', () => {

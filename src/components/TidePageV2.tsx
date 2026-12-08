@@ -9,7 +9,7 @@ import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { WaterTile } from './WaterLine.tsx'
 import { dayRangeFeet, moonLitPercent, NOW_DOT_R, nextTurns, SCRUB_RETURN_MS, springOrNeap, SPRING_OVER, typicalRangeFeet, tideDayWindow, tideHeight, timeAtShare, untilWords } from '../core/tideWindow.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
-import { mirrorMornings, tidePageModel } from '../lib/tidePage.ts'
+import { fullDay, mirrorMornings, mirrorWords, tidePageModel } from '../lib/tidePage.ts'
 import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { TapInPage } from './TapInPage.tsx'
@@ -19,6 +19,7 @@ import { useTideSheet, type TideSheetData } from '../lib/useTideSheet.ts'
 import { formatRange, formatWind, type Units } from '../lib/units.ts'
 import { DCard, DetailShell } from './DetailShell.tsx'
 import { saneTide } from '../core/sanity.ts'
+import { waterOf } from '../core/tideWater.ts'
 
 /*
  * TIDE, v2 (Batch N, Section 2; board docs/mockups/Detail2T.png). The new
@@ -163,8 +164,8 @@ const DIRECTION_WORD = { rising: 'Rising', falling: 'Falling', slack: 'Turning' 
 const CURVE_W = 330
 const CURVE_H = 150
 
-const dayWords = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
-const weekdayWord = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+/* SIMPLE-7b, item 4: one format for a mirror morning ("Sat Dec 12 · low 6:23 AM", src/lib/tidePage.ts mirrorWords), on the old page too. */
+const dayWords = (date: string) => fullDay(date)
 
 export function TideContent({ now, tide, data, venue, placeName, timeZone, units }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units }) {
   const [listOpen, setListOpen] = useState(false)
@@ -330,7 +331,7 @@ export function TideContent({ now, tide, data, venue, placeName, timeZone, units
         <span className="dtide__mirrortext">
           <b className="dtide__mirrorhead">
             Mirror mornings
-            {data.month.status === 'loading' || data.wind.status === 'loading' ? ' · reading the month…' : mirror.length === 0 ? ' · none forecast' : ` · ${mirror.slice(0, 2).map((m) => weekdayWord(m.date)).join(', ')}${mirror.length > 2 ? ` +${mirror.length - 2}` : ''}`}
+            {data.month.status === 'loading' || data.wind.status === 'loading' ? ' · reading the month…' : mirror.length === 0 ? ' · none forecast' : ` · ${mirrorWords(mirror[0], timeZone).words}${mirror.length > 1 ? ` +${mirror.length - 1}` : ''}`}
           </b>
           <span className="dtide__mirrorline">low tide within {LOW_NEAR_SUNRISE_MIN} min of sunrise, light wind</span>
         </span>
@@ -386,7 +387,7 @@ export function TideHow({ tide, units }: { tide: TideInfo; data: TideSheetData; 
       ) : (
         <>
           <p>
-            Station: NOAA {ok.station.id}, {ok.station.name}, {formatRange(ok.distanceKm * 1000, units.distance)} away.
+            Station: NOAA {ok.station.id}, {ok.station.name}{waterOf(ok.station) === null ? '' : ` (${waterOf(ok.station)?.name}, ${waterOf(ok.station)?.water})`}, {formatRange(ok.distanceKm * 1000, units.distance)} away.
             {ok.distant ? ` Further than ${STATION_LOCAL_KM} km: times and heights here can differ.` : ''}
           </p>
           <p>Heights above MLLW: the average of each day’s lower low water.</p>

@@ -170,6 +170,10 @@
   min-width: 0;
   gap: 4px;
 }
+/* SIMPLE-7b, item 4: with the Water tile gone (no reading), the tile left alone on its row takes the row. */
+.sglass__tiles > .sglass__tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .sglass__tline {
   margin: 0;
   font-size: var(--text-md);

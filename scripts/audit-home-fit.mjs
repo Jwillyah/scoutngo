@@ -159,6 +159,40 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   return out
 })())`
 
+/*
+ * SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "2 ft" over "clean" at the Surf tile's
+ * right edge): the one height label at the drawing's top left, the window's
+ * words on their row above the drawing and inside the tile, the time words
+ * under it, and no two of them on each other.
+ */
+const SURF_WORDS = `JSON.stringify((() => {
+  const pic = document.querySelector('.home .htile[data-tile="surf"] .hpic--surf')
+  if (!pic) return null
+  const vis = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' ? r : null }
+  const draw = vis(pic.querySelector('.hpic__draw'))
+  const box = vis(pic)
+  const scales = [...pic.querySelectorAll('[data-scale]')].filter((e) => vis(e) !== null)
+  const words = [...scales.map((e) => ['height "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('[data-window-words]')].map((e) => ['window "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('.hpic__tick')].map((e) => ['time "' + e.textContent + '"', vis(e)])].filter(([, r]) => r !== null)
+  const problems = []
+  if (scales.length > 1) problems.push(scales.length + ' height labels, not one')
+  for (let i = 0; i < words.length; i += 1) for (let j = i + 1; j < words.length; j += 1) {
+    const [a, ra] = words[i]; const [b, rb] = words[j]
+    const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
+    const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
+    if (x > 1 && y > 1) problems.push(a + ' on ' + b + ' (' + Math.round(x) + ' x ' + Math.round(y) + ' px)')
+  }
+  const sc = scales[0] ? vis(scales[0]) : null
+  if (sc && draw && (sc.left - draw.left > 2 || sc.top - draw.top > 2)) problems.push('the height label is not at the drawing’s top left (' + Math.round(sc.left - draw.left) + ', ' + Math.round(sc.top - draw.top) + ' px in)')
+  for (const e of pic.querySelectorAll('[data-window-words]')) {
+    const r = vis(e)
+    if (!r || !draw || !box) continue
+    if (r.bottom > draw.top + 1) problems.push('the window words reach into the bars (' + Math.round(r.bottom - draw.top) + ' px)')
+    if (r.left < box.left - 1 || r.right > box.right + 1) problems.push('the window words leave the tile')
+  }
+  return { seen: words.map(([w]) => w), problems }
+})())`
+let surfWords = 0
+
 const browsers = {}
 try {
   for (const [label, engine, viewport, insets, textScale] of LOOKS) {
@@ -242,6 +276,13 @@ try {
         for (const x of m.covered) fail(`${name}: covered: ${x}`)
         for (const x of m.cut) fail(`${name}: words cut: ${x}`)
         console.log(`    ${checkPics(name, m)}`)
+        /* SIMPLE-7b, item 2: the Surf tile's words never meet. */
+        const sw = JSON.parse(await page.evaluate(SURF_WORDS))
+        if (sw !== null) {
+          surfWords += 1
+          console.log(`    surf words: ${sw.seen.join(' · ')}`)
+          for (const x of sw.problems) fail(`${name}: the Surf tile: ${x}`)
+        }
         /* Batch SIMPLE-3, Section 2.5: the strip. */
         const s = m.strip
         if (s === null) fail(`${name}: no hourly strip on the Weather tile`)
@@ -502,6 +543,7 @@ if (strips === 0 || taps === 0) {
   console.log(`\n=== HOME FIT AUDIT ABORTED: ${strips} strips read, ${taps} taps opened the Weather page at an hour ===`)
   process.exit(2)
 }
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture) ===`)
+if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

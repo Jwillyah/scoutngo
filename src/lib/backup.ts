@@ -48,6 +48,7 @@ const NOT_BACKED_UP = new Set([
   'scoutngo.buildings.v1',
   'scoutngo.trees.v1',
   'scoutngo.tide.stations.v1',
+  'scoutngo.tide.stations.v2',
   'scoutngo.offline.areas.v1',
   'scoutngo.venuePacks.v1',
   'scoutngo.fieldpack.v1',

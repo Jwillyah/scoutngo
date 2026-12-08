@@ -74,6 +74,7 @@ import { stormTiles, warningCard } from '../core/stormWords.ts'
 import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import { useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
+import { stationLabel } from '../core/tideWater.ts'
 
 /*
  * THE HOME (Batch SIMPLE-2, Section 2; boards Home_P_Surf, Home_P_Shoot,
@@ -266,7 +267,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const surge = tideOk === null ? null : waterAnomalyFt(level, tideOk.predictions.curve, now)
   const peak = warn === null ? null : nearestPeakGust(gustSources(obs), now)
   const stormFacts = [
-    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${tideOk.station.name} ${formatClock(level.at, timeZone)}`,
+    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
     peak === null ? null : peakGustWords(peak, (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`, (d) => formatClock(d, timeZone)),
   ].filter((x): x is string => x !== null)
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */

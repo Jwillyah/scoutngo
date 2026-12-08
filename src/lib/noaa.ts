@@ -27,7 +27,8 @@ export const PREDICTIONS_URL = 'https://api.tidesandcurrents.noaa.gov/api/prod/d
 /** NOAA asks callers to identify themselves. */
 export const APPLICATION = 'scoutngo'
 
-export const STATIONS_STORAGE_KEY = 'scoutngo.tide.stations.v1'
+/* v2 (SIMPLE-7b, item 4): each station keeps NOAA's reference_id, the water it is on (src/core/tideWater.ts); a v1 list has none. */
+export const STATIONS_STORAGE_KEY = 'scoutngo.tide.stations.v2'
 /** Refetched after this long. The list changes a few times a year. */
 export const STATIONS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 export const TIMEOUT_MS = 12_000
@@ -42,6 +43,7 @@ interface RawStation {
   lat?: unknown
   lng?: unknown
   state?: unknown
+  reference_id?: unknown
 }
 
 /** Keeps only what the nearest-station search needs. */
@@ -59,6 +61,7 @@ export function parseStations(payload: unknown): TideStation[] {
       name: typeof raw.name === 'string' ? raw.name : raw.id,
       at: { lat, lon },
       state: typeof raw.state === 'string' ? raw.state : '',
+      ...(typeof raw.reference_id === 'string' && raw.reference_id !== '' && raw.reference_id !== raw.id ? { referenceId: raw.reference_id } : {}),
     })
   }
   return out
@@ -94,6 +97,8 @@ function writeStored(stations: TideStation[]): void {
       STATIONS_STORAGE_KEY,
       JSON.stringify({ at: Date.now(), stations }),
     )
+    /* The v1 list (no reference ids) is not read again. */
+    localStorage.removeItem('scoutngo.tide.stations.v1')
   } catch {
     // Over quota or storage disabled. The in-memory copy still serves this tab.
   }

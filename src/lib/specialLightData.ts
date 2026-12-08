@@ -17,7 +17,7 @@ import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { FORECAST_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
 import { fetchMarine, fetchMonthExtremes, fetchWindMonth, hourlyAt } from './tideSheetData.ts'
 import { fetchStations } from './noaa.ts'
-import { nearestStations } from '../core/tide.ts'
+import { stationLabel, tideStationOrder } from '../core/tideWater.ts'
 import { glassMornings } from '../core/glassMornings.ts'
 import { compassWord } from '../core/compassWords.ts'
 import { rainbowBrief } from '../core/skyPage.ts'
@@ -257,7 +257,8 @@ export function bowOnMap(venue: LatLon, sun: { azimuth: number; altitude: number
 export async function fetchGlassWeek(venue: LatLon, from: Date): Promise<Special[]> {
   const stations = await fetchStations()
   if (stations.status !== 'ok') return []
-  const near = nearestStations(venue, stations.stations, 1)[0]
+  /* SIMPLE-7b, item 4: the same station the Tide page reads (src/core/tideWater.ts tideStationOrder). */
+  const near = tideStationOrder(venue, stations.stations, 1)[0]
   if (near === undefined || near.proximity === 'none') return []
   const [month, wind] = await Promise.all([fetchMonthExtremes(near.station.id, new Date(from.getTime() - 86_400_000)), fetchWindMonth(venue)])
   if (month === null) return []
@@ -281,7 +282,7 @@ export async function fetchGlassWeek(venue: LatLon, from: Date): Promise<Special
       agree: 1,
       of: 1,
       word: 'possible' as const,
-      why: `Low tide ${Math.abs(m.minutesFromSunrise ?? 0)} min ${(m.minutesFromSunrise ?? 0) < 0 ? 'before' : 'after'} sunrise at ${near.station.name}, and a light wind in Open-Meteo’s forecast.`,
+      why: `Low tide ${Math.abs(m.minutesFromSunrise ?? 0)} min ${(m.minutesFromSunrise ?? 0) < 0 ? 'before' : 'after'} sunrise at ${stationLabel(near.station)}, and a light wind in Open-Meteo’s forecast.`,
       brief: `low tide ${Math.abs(m.minutesFromSunrise ?? 0)} min ${(m.minutesFromSunrise ?? 0) < 0 ? 'before' : 'after'} sunrise, light wind`,
     }))
 }

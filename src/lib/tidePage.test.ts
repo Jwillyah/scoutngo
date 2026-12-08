@@ -67,7 +67,8 @@ describe('the Tide page, as the tap-in skeleton says it', () => {
     const data: TideSheetData = { ...NO_MONTH, month: { value: [{ at: low, feet: 0.2, kind: 'low' }], savedAt: null, status: 'ready' }, wind: { value: wind, savedAt: null, status: 'ready' } }
     const row = model(data).rows[3]
     expect(row.value).toBe('Wed Nov 25')
-    expect(row.detail).toBe('low 7:43 AM')
+    /* SIMPLE-7b, item 4: the row reads "Wed Nov 25 · low 7:43 AM". */
+    expect(row.detail).toBe('· low 7:43 AM')
   })
   it('every turn in the window is marked with its time and height', () => {
     expect(model().marks).toEqual([

@@ -15,7 +15,7 @@ import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
-import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekPick, windTurn } from '../lib/surfGlass.ts'
+import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekLabelFit, weekPick, windTurn } from '../lib/surfGlass.ts'
 import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
 import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { compass, metresToFeet } from '../lib/tideWords.ts'
@@ -152,12 +152,19 @@ const WW = 330
 const WH = 120
 const WL = 22
 const WB = 30
+/* The size labels' font size in the drawing's units (surf-glass.css .sglass__wsize, 10px; the drawing is drawn about 1:1). */
+const WEEK_SIZE_PX = 10
 
 function WeekRange({ week }: { week: SurfRead['week'] }) {
   const scale = weekScale(week.map((d) => d.call?.highFt ?? null))
   const pick = summaryPick(week)
   const col = (WW - WL) / Math.max(1, week.length)
   const y = (ft: number) => 6 + (1 - Math.min(ft, scale.topFt) / scale.topFt) * (WH - WB - 6)
+  /* SIMPLE-7b, item 2: a size label wider than its column is squeezed into it (src/lib/surfGlass.ts weekLabelFit), never run into the next. */
+  const sizeFit = (text: string) => {
+    const fit = weekLabelFit(text, col, WEEK_SIZE_PX)
+    return fit === null ? {} : { textLength: fit, lengthAdjust: 'spacingAndGlyphs' as const }
+  }
   return (
     <svg className="sglass__week" viewBox={`0 0 ${WW} ${WH}`} role="img" aria-label={`Seven days, each day's likely range coloured by quality, on a scale to ${scale.topFt} ft; the pick outlined`} data-week-top={scale.topFt}>
       {scale.ticks.map((t) => (
@@ -181,7 +188,7 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
             <text className="sglass__wname" x={cx} y={WH - 16} textAnchor="middle">
               {name}
             </text>
-            <text className="sglass__wsize" x={cx} y={WH - 3} textAnchor="middle" data-size>
+            <text className="sglass__wsize" x={cx} y={WH - 3} textAnchor="middle" data-size {...sizeFit(c === null ? '—' : c.words.replace(/ ft$/, ''))}>
               {c === null ? '—' : c.words.replace(/ ft$/, '')}
             </text>
           </g>
@@ -444,12 +451,15 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
           )}
         </section>
 
-        <section className="wglass__card sglass__tile" data-sg-card="water">
-          <p className="wglass__label sglass__label">Water</p>
-          <p className="sglass__big num">{water.status === 'ok' ? formatTemperature(water.reading.c, units.temperature).replace(/°[FC]$/, '°') : '—'}</p>
-          <p className="sglass__small">{water.status === 'ok' ? (wetsuitWords(water.reading.c) ?? '') : water.status === 'loading' ? 'asking…' : 'no reading near here'}</p>
-          {turn === null ? null : <p className="sglass__small">{`${turn.kind === 'high' ? 'High' : 'Low'} tide ${formatShortClock(turn.at, timeZone)}`}</p>}
-        </section>
+        {/* SIMPLE-7b, item 4: no reading, no Water tile (never a lone "—"); the buoy's tile takes the row. */}
+        {water.status === 'none' ? null : (
+          <section className="wglass__card sglass__tile" data-sg-card="water">
+            <p className="wglass__label sglass__label">Water</p>
+            {water.status === 'ok' ? <p className="sglass__big num">{formatTemperature(water.reading.c, units.temperature).replace(/°[FC]$/, '°')}</p> : null}
+            <p className="sglass__small">{water.status === 'ok' ? (wetsuitWords(water.reading.c) ?? '') : 'asking…'}</p>
+            {turn === null ? null : <p className="sglass__small">{`${turn.kind === 'high' ? 'High' : 'Low'} tide ${formatShortClock(turn.at, timeZone)}`}</p>}
+          </section>
+        )}
       </div>
 
       <section className="wglass__card sglass__card" ref={camsRef} data-sg-card="cams" data-surf-cams>

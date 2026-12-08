@@ -44,7 +44,7 @@ import { fetchVenueHour, venueClock } from './forecast.ts'
 import { saveForecast, savedForecastBytes, readForecast, venueDayKey } from './savedForecast.ts'
 import { fetchMarine, fetchMonthExtremes, fetchSkyHours, fetchWindMonth } from './tideSheetData.ts'
 import { fetchPredictions, fetchStations, predictionsKey } from './noaa.ts'
-import { nearestStations } from '../core/tide.ts'
+import { stationLabel, tideStationOrder } from '../core/tideWater.ts'
 import { STATION_ATTEMPTS } from './useTide.ts'
 import { deviceTimeZone, formatClock, formatDayTime } from '../core/timezone.ts'
 
@@ -294,11 +294,12 @@ export async function savePackData(
   let tideStation: string | null = null
   const stations = await fetchStations()
   if (stations.status === 'ok') {
-    for (const candidate of nearestStations(centre, stations.stations, STATION_ATTEMPTS)) {
+    /* SIMPLE-7b, item 4: the order the Tide page reads (src/core/tideWater.ts), so the pack saves the station the page will ask for. */
+    for (const candidate of tideStationOrder(centre, stations.stations, STATION_ATTEMPTS)) {
       if (candidate.proximity === 'none') break
       const first = await fetchPredictions(candidate.station.id, shootAt)
       if (first.status !== 'ok') continue
-      tideStation = candidate.station.name
+      tideStation = stationLabel(candidate.station)
       for (let d = 0; d < PACK_TIDE_DAYS; d += 1) {
         const at = new Date(shootAt.getTime() + d * DAY_MS)
         const r = d === 0 ? first : await fetchPredictions(candidate.station.id, at)

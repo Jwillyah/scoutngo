@@ -92,3 +92,18 @@ export function swellRows(parts: readonly SwellPart[], facing: number | null = n
 
 /** Where the wind blows TO, degrees: the arrow's bearing (from + 180). */
 export const blowsTo = (fromDeg: number): number => (((fromDeg + 180) % 360) + 360) % 360
+
+/*
+ * THE WEEK'S SIZE LABELS NEVER MEET (SIMPLE-7b, item 2). Each day's "1–2"
+ * sits centred in its column; a label wider than its column less a gap is
+ * squeezed to fit (SVG textLength), never let run into the next day's. The
+ * width is an estimate on the safe side: 0.62 em a character (digits and the
+ * en dash are narrower in the UI's numerals).
+ */
+export const WEEK_LABEL_EM = 0.62
+export const WEEK_LABEL_GAP = 4
+/** The length to squeeze a label to, or null when it fits its column as it is. */
+export function weekLabelFit(text: string, colPx: number, fontPx: number): number | null {
+  const room = colPx - WEEK_LABEL_GAP
+  return text.length * fontPx * WEEK_LABEL_EM <= room ? null : Math.max(1, room)
+}

@@ -1,0 +1,284 @@
+{
+ "source": "NOAA CO-OPS mdapi stations.json?type=tidepredictions, fetched 2026-12-08, stations within 25 km of Norfolk (36.85,-76.29) or Virginia Beach oceanfront (36.85,-75.98), plus Duck (8651370); fields as NOAA gives them",
+ "stations": [
+  {
+   "id": "8638288",
+   "name": "Old Point Comfort",
+   "lat": 37.0033,
+   "lng": -76.315,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638339",
+   "name": "Western Branch",
+   "lat": 36.82322222222222,
+   "lng": -76.39911111111111,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638379",
+   "name": "Newport News",
+   "lat": 36.9733,
+   "lng": -76.4333,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638401",
+   "name": "Huntington Park",
+   "lat": 37.0133,
+   "lng": -76.4583,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638406",
+   "name": "Town Point",
+   "lat": 36.8833,
+   "lng": -76.5083,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638409",
+   "name": "Hollidays Point (Kings Highway bridge)",
+   "lat": 36.8383,
+   "lng": -76.55,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638514",
+   "name": "Pig Point",
+   "lat": 36.9167,
+   "lng": -76.435,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638596",
+   "name": "Craney Island Light",
+   "lat": 36.8917,
+   "lng": -76.3383,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638610",
+   "name": "HAMPTON ROADS (Sewells Point)",
+   "lat": 36.9427778,
+   "lng": -76.3286111,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638654",
+   "name": "Norfolk",
+   "lat": 36.8517,
+   "lng": -76.2983,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638660",
+   "name": "Portsmouth, Naval Shipyard",
+   "lat": 36.8217,
+   "lng": -76.2933,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638671",
+   "name": "Lafayette River",
+   "lat": 36.88422222222222,
+   "lng": -76.27585833333333,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638776",
+   "name": "Little Creek, NAB",
+   "lat": 36.9117,
+   "lng": -76.175,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638854",
+   "name": "Buchanan Creek entrance",
+   "lat": 36.8617,
+   "lng": -76.115,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638863",
+   "name": "CHESAPEAKE BAY BRIDGE TUNNEL",
+   "lat": 36.96670150756836,
+   "lng": -76.11329650878906,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638867",
+   "name": "Bayville",
+   "lat": 36.8933,
+   "lng": -76.105,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638888",
+   "name": "Lynnhaven Inlet, Virginia Pilots Dock",
+   "lat": 36.9067,
+   "lng": -76.09,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638901",
+   "name": "CBBT, CHESAPEAKE CHANNEL",
+   "lat": 37.032901763916016,
+   "lng": -76.08329772949219,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638916",
+   "name": "Long Creek",
+   "lat": 36.9033,
+   "lng": -76.07,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638922",
+   "name": "Brown Cove",
+   "lat": 36.875,
+   "lng": -76.0617,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638923",
+   "name": "Broad Bay Canal",
+   "lat": 36.9017,
+   "lng": -76.0617,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638999",
+   "name": "Cape Henry",
+   "lat": 36.93000030517578,
+   "lng": -76.00666809082031,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639168",
+   "name": "Virginia Beach",
+   "lat": 36.8433,
+   "lng": -75.9717,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639207",
+   "name": "Rudee Inlet, interior channel",
+   "lat": 36.8317,
+   "lng": -75.9733,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8639208",
+   "name": "Rudee Inlet entrance",
+   "lat": 36.8317,
+   "lng": -75.9683,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639214",
+   "name": "Rudee Heights, Lake Wesley",
+   "lat": 36.825,
+   "lng": -75.975,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639219",
+   "name": "Lake Rudee, south end",
+   "lat": 36.825,
+   "lng": -75.9817,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639348",
+   "name": "Money Point",
+   "lat": 36.77819444444445,
+   "lng": -76.30186111111111,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8639414",
+   "name": "Deep Creek Entrance",
+   "lat": 36.755,
+   "lng": -76.2933,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8639428",
+   "name": "Sandbridge",
+   "lat": 36.6917,
+   "lng": -75.92,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8651370",
+   "name": "DUCK PIER",
+   "lat": 36.18330001831055,
+   "lng": -75.74669647216797,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  }
+ ]
+}

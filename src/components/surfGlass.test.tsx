@@ -7,7 +7,8 @@ import { buoyFaceFt } from '../core/spotSkill.ts'
 import { SURF_QUALITY_STEPS, surfQualityStep, surfQualityTone } from '../core/surfWeekRows.ts'
 import { CAM_HORIZON_ART, SURF_TAPIN_PAGE } from '../config/flags.ts'
 import type { BuoyReading } from '../lib/buoy.ts'
-import { glassHours, swellRows, windTurn } from '../lib/surfGlass.ts'
+import { glassHours, summaryWords, swellRows, weekLabelFit, weekPick, windTurn } from '../lib/surfGlass.ts'
+import { surfCall } from '../core/surfCall.ts'
 import type { Hourly } from '../lib/tideSheetData.ts'
 import { callOf, surfNowFrom } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
@@ -57,6 +58,7 @@ const cam = (id: string, km: number, access: 'free' | 'paid', facing: number | n
   km,
 })
 
+const WATER_OK: WaterState = { status: 'ok', kept: false, reading: { site: { kind: 'coops', id: '8639168', name: 'Virginia Beach', at: SPOT, km: 1 }, at: NOW, c: 12 } } as WaterState
 const page = (over: { sea?: SurfSea; read?: ReturnType<typeof surfNowFrom> } = {}) =>
   renderToStaticMarkup(
     <SurfGlass now={NOW} timeZone={TZ} venue={SPOT} spot={SPOT} placeName="Sandbridge" sea={over.sea ?? sea} stats={NONE} units={UNITS} station={null} tide={{ status: 'loading' }} how={<p>how</p>} onBack={() => {}} onMore={() => {}} {...(over.read === undefined ? {} : { read: over.read })} />,
@@ -76,6 +78,7 @@ describe('the Surf page is the Sky Glass page', () => {
 describe('layout order (mockup surf_A.png)', () => {
   it('tabs Surf · Week · Cams · Buoys, then the hero, then the cards in order', () => {
     state.cams = [cam('a', 1, 'free', 90), cam('b', 9, 'paid', null)]
+    state.water = WATER_OK
     const h = page()
     expect([...h.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Surf', 'Week', 'Cams', 'Buoys'])
     const hero = h.indexOf('data-surf-hero')
@@ -185,10 +188,55 @@ describe('no invented numbers: dashes when unknown', () => {
     expect(t).not.toMatch(/\b0(\.0)? ft\b/)
     expect(t).not.toMatch(/\b0 kt\b/)
     expect(t).toContain('Asking the nearest buoy…')
-    expect(t).toContain('no reading near here')
+    /* SIMPLE-7b, item 4: no reading, no Water tile, never its lone dash. */
+    expect(h).not.toContain('data-sg-card="water"')
+    expect(t).not.toContain('no reading near here')
     expect(t).toContain('the forecast did not say')
   })
   it('never says safe or clear', () => {
     expect(text(page())).not.toMatch(/\b(safe|clear)\b/i)
+  })
+})
+
+/* SIMPLE-7b, items 2 and 4 (the 8 Dec 7:56 AM phone check, against S2.3's page). */
+describe('SIMPLE-7b: the week chart and the Water tile', () => {
+  const weekSvg = (h: string) => h.slice(h.indexOf('class="sglass__week"'), h.indexOf('</svg>', h.indexOf('class="sglass__week"')))
+  it('a real y axis, every foot to the week\'s top (the fixture\'s 3–4 ft Monday: 0 / 1 / 2 / 3 / 4 ft)', () => {
+    state.water = WATER_OK
+    const w = weekSvg(page())
+    expect(w).toContain('data-week-top="4"')
+    expect([...w.matchAll(/data-ytick="(\d+)">([^<]+)</g)].map((m) => `${m[1]}:${m[2]}`)).toEqual(['0:0', '1:1', '2:2', '3:3', '4:4 ft'])
+  })
+  it('every bar in its quality colour (data-sq), never the plain grey', () => {
+    const w = weekSvg(page())
+    const bars = [...w.matchAll(/<rect class="sglass__wbar"[^>]*>/g)].map((m) => m[0])
+    expect(bars.length).toBe(7)
+    for (const b of bars) expect(b).toMatch(/data-sq="[1-5]"/)
+  })
+  it('a better day is marked (the fixture: Monday Fair among Poor-Fair days)', () => {
+    expect(weekSvg(page())).toMatch(/data-day="2026-11-02" data-best="true"/)
+  })
+  it('every day one quality: no Best mark and no "pick" sentence (8 Dec: Sat "Best" among seven 0–1 Poor days)', () => {
+    const read = surfNowFrom(sea, NONE, NOW, TZ)
+    const allPoor = read.week.map((d) => (d.call === null ? d : { ...d, call: { ...d.call, quality: 'Poor' as const } }))
+    expect(weekPick(allPoor)).toBeNull()
+    expect(summaryWords(null, null, allPoor, NOW, TZ).pick).toBeNull()
+  })
+  it('size labels never meet: every label the call can make fits its column, and a wider one is squeezed', () => {
+    const col = (330 - 22) / 7
+    for (let ft = 0; ft <= 30; ft += 0.25) {
+      const words = surfCall({ centerFt: ft, shape: null, side: null }, 0)?.words.replace(/ ft$/, '') ?? '—'
+      expect(weekLabelFit(words, col, 10), words).toBeNull()
+    }
+    expect(weekLabelFit('100–150', col, 10)).toBe(col - 4)
+  })
+  it('the Water tile is there while asking (no dash) and with a reading', () => {
+    state.water = { status: 'loading' }
+    const h = page()
+    const card = h.slice(h.indexOf('data-sg-card="water"'), h.indexOf('</section>', h.indexOf('data-sg-card="water"')))
+    expect(card).toContain('asking…')
+    expect(text(card)).not.toContain('—')
+    state.water = WATER_OK
+    expect(page()).toContain('data-sg-card="water"')
   })
 })

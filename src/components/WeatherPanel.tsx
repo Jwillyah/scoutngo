@@ -13,6 +13,7 @@ import {
 import { formatClock } from '../core/timezone.ts'
 import type { TideInfo } from '../lib/useTide.ts'
 import { formatRange, windIn, windUnitLabel, type Units } from '../lib/units.ts'
+import { stationLabel } from '../core/tideWater.ts'
 
 interface WeatherPanelProps {
   /** The instant the time bar is on. Everything here is for that moment. */
@@ -278,7 +279,7 @@ export function WeatherPanel({
               </p>
             ) : null}
             <p className="wx__note wx__note--quiet">
-              {tide.station.name},{' '}
+              {stationLabel(tide.station)},{' '}
               <span className="num">{formatRange(tide.distanceKm * 1000, units.distance)}</span>
               {tide.predictions.curveSource === 'published'
                 ? '.'

@@ -1,12 +1,8 @@
 import { retrying } from './retrying.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import {
-  nearestStations,
-  openCoastFirst,
-  STATION_USABLE_KM,
-  type TideStation,
-} from '../core/tide.ts'
+import { STATION_USABLE_KM, type TideStation } from '../core/tide.ts'
+import { tideStationOrder } from '../core/tideWater.ts'
 import { fetchPredictions, fetchStations, type TidePredictions } from './noaa.ts'
 import { coastFacing } from './coast.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
@@ -116,7 +112,8 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
     const beach = await beachFor({ lat, lon })
     const from = beach ?? { lat, lon }
     const spot = spotKey({ lat, lon })
-    const ordered = openCoastFirst(nearestStations(from, stations.stations, STATION_ATTEMPTS + 3)).slice(0, STATION_ATTEMPTS)
+    /* SIMPLE-7b, item 4: then the station on the same water (src/core/tideWater.ts): Sewells Point for the Norfolk harbour. */
+    const ordered = tideStationOrder(from, stations.stations, STATION_ATTEMPTS)
     const was = chosen.get(spot)
     const candidates = was === undefined ? ordered : [...ordered.filter((c) => c.station.id === was), ...ordered.filter((c) => c.station.id !== was)]
     const nearest = candidates[0]

@@ -5,12 +5,15 @@ import { TIDE_MORE_DETAILS } from '../config/flags.ts'
 import { curveFromExtremes, type TideExtreme } from '../core/tide.ts'
 import { nightSpans, tideCurveModel } from '../core/tideCurve.ts'
 import { TideCurve } from './TideCurve.tsx'
-import { tidePageModel, WINDOW_AFTER_H, WINDOW_BEFORE_H } from '../lib/tidePage.ts'
+import { mirrorWords, tidePageModel, WINDOW_AFTER_H, WINDOW_BEFORE_H } from '../lib/tidePage.ts'
+import { DETAIL_TABS, detailSwitch, type DetailPage } from '../lib/detailTabs.ts'
 import type { TideInfo } from '../lib/useTide.ts'
 import type { TideSheetData } from '../lib/useTideSheet.ts'
 import { DEFAULT_UNITS } from '../lib/units.ts'
 import type { WaterState } from '../lib/waterTemp.ts'
 import TIDE_SRC from './TidePageV2.tsx?raw'
+import APP_SRC from '../App.tsx?raw'
+import PLAN_SRC from './PlanMode.tsx?raw'
 import TAPIN_SRC from './TapInPage.tsx?raw'
 import SHELL_SRC from './PageShell.tsx?raw'
 
@@ -98,7 +101,8 @@ describe('D3 · one Tide page', () => {
     expect(r.map((x) => x.label)).toEqual(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station'])
     expect(r[0]).toMatchObject({ value: '2:31 AM', detail: '0.0 ft' })
     expect(r[2].detail).toMatch(/^moon \d+%/)
-    expect(r[4]).toMatchObject({ value: 'Sewells Point', detail: 'NOAA' })
+    /* SIMPLE-7b, item 4: the station says which water it is on (src/core/tideWater.ts). */
+    expect(r[4]).toMatchObject({ value: 'Sewells Point', detail: 'NOAA · harbor' })
   })
 
   it('the mirror morning carries its full date, never a bare weekday', () => {
@@ -106,8 +110,9 @@ describe('D3 · one Tide page', () => {
     const hours = Array.from({ length: 24 * 40 }, (_, i) => Date.UTC(2026, 11, 4) + i * 3_600_000)
     const data: TideSheetData = { ...DATA, month: { value: [{ at: low, feet: 0.1, kind: 'low' }], savedAt: null, status: 'ready' }, wind: { value: { times: hours, values: { wind_speed_10m: hours.map(() => 1.5), wind_direction_10m: hours.map(() => 270) } }, savedAt: null, status: 'ready' } }
     const row = tidePageModel({ now: NOW, tide: TIDE, data, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS }).rows[3]
-    expect(row.value).toBe('Sat Dec 12')
-    expect(row.detail).toBe('low 6:23 AM')
+    /* SIMPLE-7b, item 4: one format everywhere, "Sat Dec 12 · low 6:23 AM": the row reads it with the date in bold. */
+    expect(`${row.value} ${row.detail}`).toBe('Sat Dec 12 · low 6:23 AM')
+    expect(mirrorWords({ date: '2026-12-12', low }, NY).words).toBe('Sat Dec 12 · low 6:23 AM')
   })
 
   it('water only when a station measured it: no row for the model or for nothing, never an empty dash', () => {
@@ -147,5 +152,27 @@ describe('D3 · the "now" word never sits on a turn’s words', () => {
     const m = tidePageModel({ now: at, tide: TIDE, data: DATA, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS })
     const html = renderToStaticMarkup(createElement(TideCurve, { variant: 'page', curve: TIDE.predictions.curve, from: m.window.from, to: m.window.to, timeZone: NY, now: at, marks: m.marks, nights: m.nights, ticksInside: true }))
     expect(html).toContain('class="tcurve__nowt"')
+  })
+})
+
+/* SIMPLE-7b, item 4: two doors, one page. The phone check (8 Dec, 7:56) was before D3 landed; this holds it. */
+describe('the home Tide tile and the Surf · Tide · Wind · Buoys tabs open the same page', () => {
+  const APP = APP_SRC
+  const PLAN = PLAN_SRC
+  it('the tab: Tide from every page with the tabs is the planner page "tides"', () => {
+    expect(DETAIL_TABS.map((t) => t.label)).toContain('Tide')
+    for (const from of ['surf', 'tides', 'wind', 'buoys'] as DetailPage[]) {
+      for (const old of [false, true]) expect(detailSwitch('tide', from, old)).toEqual({ kind: 'page', page: 'tides' })
+    }
+  })
+  it('the home tile: "tide" opens the planner page "tides", through the same card request every page uses', () => {
+    expect(APP).toMatch(/case 'tide':\s*setBriefOpen\(false\)\s*homeOpen\(t === 'tide' \? 'tides' : 'surf'\)/)
+    expect(APP).toMatch(/case 'tides':\s*setPageFromHome\(true\)\s*onMenuPick\(t\)/)
+    expect(PLAN).toMatch(/cardRequest\.kind === 'tides'[^\n]*\n\s*setPage\(cardRequest\.kind\)/)
+  })
+  it('the page "tides" is drawn by one component, once in the app', () => {
+    const all = (APP + PLAN).match(/<TidePageV2\b/g) ?? []
+    expect(all.length).toBe(1)
+    expect(PLAN).toMatch(/page === 'tides' \? <TidePageV2 \{\.\.\.props\} \/>/)
   })
 })

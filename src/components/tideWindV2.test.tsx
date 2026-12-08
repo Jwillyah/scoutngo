@@ -83,7 +83,9 @@ describe('TideContent', () => {
     const rise = (d: string) => sunriseOn(d, VB.lat, VB.lon, NY) as Date
     const lows: TideExtreme[] = ['2026-11-05', '2026-11-06'].map((d) => ({ at: new Date(rise(d).getTime() + 20 * 60_000), feet: 0.2, kind: 'low' }))
     const withMirror = renderToStaticMarkup(<TideContent now={NOW} tide={TIDE} data={{ ...DATA, month: { value: lows, savedAt: null, status: 'ready' } }} venue={VB} placeName="Sandbridge" timeZone={NY} units={DEFAULT_UNITS} />)
-    expect(withMirror).toContain('Mirror mornings · Thu, Fri')
+    /* SIMPLE-7b, item 4: one format everywhere, the first morning with its date and its low, never "Thu, Fri". */
+    expect(withMirror).toContain('Mirror mornings · Thu Nov 5 · low 6:51 AM +1')
+    expect(withMirror).not.toContain('Thu, Fri')
   })
   it('says a dash and why when there is no station, never a number', () => {
     const none = renderToStaticMarkup(<TideContent now={NOW} tide={{ status: 'no-station', nearestKm: 140, nearestName: 'Far Point' }} data={DATA} venue={VB} placeName="Inland" timeZone={NY} units={DEFAULT_UNITS} />)

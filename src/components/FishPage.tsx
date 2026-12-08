@@ -12,6 +12,7 @@ import type { Units } from '../lib/units.ts'
 import { TapInPage } from './TapInPage.tsx'
 import { TideCurve } from './TideCurve.tsx'
 import '../styles/tapin-surf.css'
+import { stationLabel } from '../core/tideWater.ts'
 
 /*
  * THE FISH PAGE (Batch SIMPLE-2, Section 4; board Page_Fish), on the tap-in
@@ -62,7 +63,7 @@ export function FishPage({ venue, placeName, timeZone, units, now, onBack }: Fis
   const weekHero = fishWeekHero(now, timeZone)
   const how = (
     <>
-      <p>Tide: NOAA's predictions for the nearest station{tide.status === 'ok' ? `, ${tide.station.name}` : ''}; the turns are its own table.</p>
+      <p>Tide: NOAA's predictions for the nearest station{tide.status === 'ok' ? `, ${stationLabel(tide.station)}` : ''}; the turns are its own table.</p>
       <p>Moon: how much is lit, and when it rises and sets on this day, worked from the sun and moon positions here.</p>
       <p>Pressure and wind: Open-Meteo, by the hour; the trend is now against three hours ago, under 1 hPa is steady. Water: the nearest reading.</p>
       <p>No best fishing window is shown: this app does not work one out, and it will not draw one it cannot back.</p>

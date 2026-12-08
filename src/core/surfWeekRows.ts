@@ -51,16 +51,17 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
  *
  *   colour   by the day's quality step (surfQualityStep; SIMPLE-7, S2.3:
  *            five colours, one source, below).
- *   scale    a light y axis, 0 / 2 / 4 ft, the top the week's biggest high
+ *   scale    a light y axis, 0 / 1 / 2 / 3 ft, the top the week's biggest high
  *            rounded up and never under 3 ft (surfRange.ts chartTopFt), at
- *            most three ticks (weekScale).
+ *            most five ticks, every foot under 4 ft (weekScale).
  *   label    each day its size and its quality word ("1–2" · "Fair").
  *   best     one day marked (bestWeekDay): the best quality on
  *            QUALITY_SCALE (Poor < Poor-Fair < Fair < Good; a chop call
  *            ranks under its plain word: "Poor · choppy" under "Poor",
  *            "Fair · textured" under "Fair"), then the bigger day by its
  *            biggest hour's middle, then the earlier day. A day the forecast
- *            did not call is never best; no called day, no mark.
+ *            did not call is never best; no called day, no mark; every called
+ *            day the same quality, no mark (SIMPLE-7b).
  */
 
 /*
@@ -132,7 +133,13 @@ export function bestWeekDay(days: readonly BestDayIn[]): number | null {
     const br = qualityRank(days[best].quality ?? '')
     if (dr > br || (dr === br && (days[i].centerFt ?? -1) > (days[best].centerFt ?? -1))) best = i
   }
-  return best
+  /*
+   * SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "Best" on Saturday among seven days of
+   * 0–1 ft Poor). A best day is one better than another; when every called
+   * day is the same quality there is none, and no mark and no "pick".
+   */
+  const ranks = new Set(days.filter((d) => d.quality !== null && qualityRank(d.quality) >= 0).map((d) => qualityRank(d.quality ?? '')))
+  return ranks.size < 2 ? null : best
 }
 
 export interface WeekScale {
@@ -142,13 +149,19 @@ export interface WeekScale {
   ticks: { ft: number; share: number; text: string }[]
 }
 
-/** The tick steps, feet: the smallest that leaves at most three ticks (0 and two more). */
-const STEPS = [2, 4, 5, 10, 20, 50]
+/*
+ * The tick steps, feet: the smallest that leaves at most five ticks (0 and
+ * four more). SIMPLE-7b, item 2: a week of small surf reads 0 / 1 / 2 / 3 ft,
+ * every foot, not 0 and 2 (the three-tick rule of SIMPLE-5 F3 left a 0–1 ft
+ * week against one gridline).
+ */
+const STEPS = [1, 2, 4, 5, 10, 20, 50]
+export const MAX_WEEK_TICKS = 5
 
 /** The y axis for the week's bars, from each day's biggest high in feet (null: no call). */
 export function weekScale(highsFt: readonly (number | null)[]): WeekScale {
   const topFt = chartTopFt(highsFt.filter((v): v is number => v !== null))
-  const step = STEPS.find((s) => Math.floor(topFt / s) <= 2) ?? Math.ceil(topFt / 2)
+  const step = STEPS.find((s) => Math.floor(topFt / s) <= MAX_WEEK_TICKS - 1) ?? Math.ceil(topFt / (MAX_WEEK_TICKS - 1))
   const fts: number[] = []
   for (let ft = 0; ft <= topFt; ft += step) fts.push(ft)
   return { topFt, ticks: fts.map((ft, i) => ({ ft, share: ft / topFt, text: i === fts.length - 1 ? `${ft} ft` : `${ft}` })) }

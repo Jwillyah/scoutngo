@@ -87,6 +87,7 @@ const LOOK = `(() => {
     nowLine: !!root.querySelector('.tcurve--page [data-now] line'),
     rows: rows.length,
     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
+    vals: rows.map((r) => (r.querySelector('.tipage__val')?.textContent ?? '').replace(/\\s+/g, ' ').trim()),
     more: !!root.querySelector('.tipage__more'),
     how: foot?.querySelector('.dpage__link')?.textContent ?? null,
     safety: foot?.querySelector('.dpage__safety')?.textContent ?? null,
@@ -166,6 +167,9 @@ try {
     if (!l.curve) fail(`${look.key}: no tide curve`)
     if (!l.nowLine) fail(`${look.key}: the curve has no now line`)
     if (JSON.stringify(l.labels.slice(0, 5)) !== JSON.stringify(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station']) || l.rows > 6 || (l.rows === 6 && l.labels[5] !== 'Water')) fail(`${look.key}: the rows read ${JSON.stringify(l.labels)}, not Next low · Next high · Range · Mirror morning · Station (· Water)`)
+    /* SIMPLE-7b, item 4: the mirror morning in one format, "Sat Dec 12 · low 6:23 AM" (or a dash and why). */
+    const mirrorVal = l.vals[l.labels.indexOf('Mirror morning')] ?? ''
+    if (!/^([A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} · low \d{1,2}:\d{2} [AP]M|— .+)$/.test(mirrorVal)) fail(`${look.key}: the mirror morning reads ${JSON.stringify(mirrorVal)}, not "Sat Dec 12 · low 6:23 AM"`)
     if (l.more) fail(`${look.key}: the Tide page has a "More details" (D3: one Tide page; src/config/flags.ts TIDE_MORE_DETAILS)`)
     if (l.how !== 'How we got this ›') fail(`${look.key}: the foot's left reads ${JSON.stringify(l.how)}`)
     if (l.safety !== 'Forecasts can be wrong · look first') fail(`${look.key}: the foot's right reads ${JSON.stringify(l.safety)}`)

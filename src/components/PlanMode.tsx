@@ -198,6 +198,7 @@ import { useWeatherBusy, useWeatherEpoch } from '../lib/useWeatherStatus.ts'
 import type { Place } from '../lib/placeGroups.ts'
 import { PageGroup, type PageGroupValue } from '../lib/pageGroup.ts'
 import { TerrainLightPage } from './TerrainLightPage.tsx'
+import { stationLabel } from '../core/tideWater.ts'
 import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
 import { FLAT_M } from '../core/contours.ts'
 import { SettingsPage } from './SettingsPage.tsx'
@@ -2240,7 +2241,7 @@ export function PlanMode({
       ? weatherChipText(weatherLayer === 'radar' ? 'radar' : timelineLayer === 'wind' ? 'wind' : 'clouds', { windFt: windLayerFt, at: weatherLayer === 'radar' ? radarShown : scrubbedAt, timeZone: venueWindow?.timeZone ?? null })
       : timelineLayer === 'tide'
         ? tide.status === 'ok'
-          ? `Tide · ${tide.station.name} station`
+          ? `Tide · ${stationLabel(tide.station)} station`
           : 'Tide'
         : timelineLayer === 'clouds'
           ? 'Clouds · cover by the hour'

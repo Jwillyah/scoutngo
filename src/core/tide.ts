@@ -30,6 +30,8 @@ export interface TideStation {
   name: string
   at: LatLon
   state: string
+  /** NOAA's reference_id for a subordinate station: the reference its tide is predicted from, on the same water (src/core/tideWater.ts). Absent for a reference station. */
+  referenceId?: string
 }
 
 /**

@@ -5,6 +5,7 @@ import { tideWeek } from '../core/moonTides.ts'
 import { saneTide } from '../core/sanity.ts'
 import { sunriseOn } from '../core/sunrise.ts'
 import { directionAt, levelAt, type TideDirection, type TideExtreme } from '../core/tide.ts'
+import { stationLabel, waterOf } from '../core/tideWater.ts'
 import { dayRangeFeet, moonLitPercent, nextTurns, springOrNeap, tideHeight, typicalRangeFeet, untilWords } from '../core/tideWindow.ts'
 import { nightSpans } from '../core/tideCurve.ts'
 import type { WaterState } from './waterTemp.ts'
@@ -49,7 +50,18 @@ export function mirrorMornings(i: { today: string; data: TideSheetData; venue: L
 
 const DIRECTION_WORD: Record<TideDirection, string> = { rising: 'Rising', falling: 'Falling', slack: 'Turning' }
 /** "Sat Dec 12": the mirror morning's full date, so a Saturday a week out never reads as this one. */
-const fullDay = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(',', '')
+export const fullDay = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(',', '')
+/**
+ * SIMPLE-7b, item 4: ONE FORMAT for a mirror morning, everywhere it is said:
+ * "Sat Dec 12 · low 6:23 AM" (never "Sat, Sun +1"). `day` and `low` are its
+ * two halves, for a row that sets the date in bold; joined with " · " they
+ * are `words`.
+ */
+export function mirrorWords(m: Pick<Morning, 'date' | 'low'>, timeZone: string): { day: string; low: string; words: string } {
+  const day = fullDay(m.date)
+  const low = `low ${m.low === null ? '—' : formatClock(m.low, timeZone)}`
+  return { day, low, words: `${day} · ${low}` }
+}
 
 export interface TidePageModel {
   eyebrow: string
@@ -115,12 +127,11 @@ export function tidePageModel(i: { now: Date; tide: Extract<TideInfo, { status: 
     turnRow('Next low', turns.low),
     turnRow('Next high', turns.high),
     { label: 'Range', value: tideHeight(range, units.distance), detail: `moon ${moonLitPercent(now)}%${kind === null ? '' : ` · ${kind} tides`}` },
-    {
-      label: 'Mirror morning',
-      value: mirror === null ? '—' : fullDay(mirror.date),
-      detail: mirror === null ? (loadingMirror ? 'reading the month…' : 'none forecast') : `low ${mirror.low === null ? '—' : formatClock(mirror.low, timeZone)}`,
-    },
-    { label: 'Station', value: tide.station.name, detail: 'NOAA' },
+    mirror === null
+      ? { label: 'Mirror morning', value: '—', detail: loadingMirror ? 'reading the month…' : 'none forecast' }
+      : { label: 'Mirror morning', value: mirrorWords(mirror, timeZone).day, detail: `· ${mirrorWords(mirror, timeZone).low}` },
+    /* SIMPLE-7b, item 4: the station on the spot's water (src/core/tideWater.ts), and which water it is ("Sewells Point · NOAA · harbor"). */
+    { label: 'Station', value: stationLabel(tide.station), detail: waterOf(tide.station) === null ? 'NOAA' : `NOAA · ${waterOf(tide.station)?.water}` },
     ...(measuredWater === null ? [] : [{ label: 'Water', value: formatTemperature(measuredWater.c, units.temperature), detail: measuredWater.site.name }]),
   ]
   const from = new Date(now.getTime() - WINDOW_BEFORE_H * 3_600_000)
