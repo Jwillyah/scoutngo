@@ -3,7 +3,7 @@ import type { LatLon } from '../core/geo.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import type { SpotStats } from '../core/spotSkill.ts'
 import { chartTopFt, runsAhead } from '../core/surfRange.ts'
-import { swellOf } from '../core/surfReads.ts'
+import { drivingPartLabel, swellOf } from '../core/surfReads.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { waterHead, wetsuitWords } from '../core/waterTemp.ts'
@@ -149,7 +149,8 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   const call = read.week[0]?.call ?? null
   const hero = surfHero(call, head, head === null ? null : sideWord(head), windFromNow(sea, now, station), units)
   const sea0 = seaNow(sea, now, head?.periodS ?? null)
-  const swell = swellOf(sea0.parts) ?? sea0.parts[0] ?? null
+  /* SIMPLE-7b: the part that drives the call at this beach, named as what it is (a wind sea is never called a swell). */
+  const swell = swellOf(sea0.parts, sea.facing) ?? sea0.parts[0] ?? null
   const { from, to, bars } = surfBars(read.series, now)
   /* Batch SIMPLE-3, Section 0.3: the one surf window, the home's card's too (src/lib/surfTapIn.ts surfWindow). */
   const daylight = daylightAt(spot)
@@ -176,7 +177,7 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
       detail: turn === null ? (tide.status === 'no-station' ? 'no tide station near here' : 'not in NOAA’s table yet') : `then ${turn.kind === 'high' ? 'falling' : 'rising'}`,
     },
     {
-      label: 'Swell',
+      label: drivingPartLabel(swell),
       value: swell === null ? '—' : `${swell.ft.toFixed(1)} ft${swell.periodS === null ? '' : ` ${Math.round(swell.periodS)} s`}`,
       detail: swell === null ? 'the forecast did not say' : swell.fromDeg === null ? undefined : compass(swell.fromDeg),
     },

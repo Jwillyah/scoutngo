@@ -84,8 +84,8 @@ export function windTurn(series: readonly RangeHour[], now: Date, timeZone: stri
 }
 
 /** Up to three parts of the sea, the one that drives the call (swellOf) first, then the rest biggest first. */
-export function swellRows(parts: readonly SwellPart[]): SwellPart[] {
-  const lead = swellOf([...parts]) ?? null
+export function swellRows(parts: readonly SwellPart[], facing: number | null = null): SwellPart[] {
+  const lead = swellOf([...parts], facing) ?? null
   const rest = parts.filter((p) => p !== lead).sort((a, b) => b.ft - a.ft)
   return (lead === null ? rest : [lead, ...rest]).slice(0, 3)
 }

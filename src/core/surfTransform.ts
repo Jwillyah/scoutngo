@@ -18,9 +18,9 @@
  *              in, 0 where it faces out), normalised to 1 head-on: it
  *              tapers from 100° off (14%) to nothing at about 135°
  *   period     the share of its height that breaks as a face: short period
- *              breaks much smaller than its Hs (periodShare): PERIOD_SHORT_SHARE
- *              at PERIOD_SHORT_S and under, 1 at PERIOD_LONG_S and over,
- *              straight between
+ *              breaks much smaller than its Hs (periodShare): one smooth
+ *              curve, about 0.43 at PERIOD_SHORT_S, 1 at PERIOD_LONG_S and
+ *              over, and on down under 5 s
  *   the beach  the region's factor (src/core/beachFactor.ts), set against a
  *              12 s swell, where the period share is 1, so the two do not
  *              count the same thing twice
@@ -64,30 +64,43 @@ export function partShare(offDeg: number): number {
 
 /*
  * THE PERIOD. CORE 8.1's addendum: about 0.35-0.5 of Hs at 5-6 s, 0.9-1.1 at
- * 11 s and up. PERIOD_SHORT_SHARE 0.5, the top of that range, fixed by 14 Nov
- * 1-4 PM: at 0.42 (CORE's trial on the buoy alone) 3-4 PM came out 0-1 ft
- * against a truth of 1-2. The long end is 1 at PERIOD_LONG_S: the beach
- * factor already holds what a 12 s swell does at this beach.
+ * 11 s and up. The long end is 1 at PERIOD_LONG_S: the beach factor already
+ * holds what a 12 s swell does at this beach.
+ *
+ * ONE SMOOTH CURVE, NO FLOOR (SIMPLE-7b, 8 Dec 7:56 AM, Virginia Beach: the
+ * app said 2–3 ft, Surfline and the beach 1–2, knee to thigh, from a 5-6 s
+ * N-NE windswell the buoys read at 5.6-6.9 ft; tests/surfVb8Dec.test.ts).
+ * Until then the share was a straight line from PERIOD_SHORT_S to
+ * PERIOD_LONG_S held flat at 0.5 below 5 s, so the model's 0.8 m 3.3 s wind
+ * chop broke as tall as a 5 s sea. Now it is a smoothstep of the period over
+ * PERIOD_LONG_S, x = T / PERIOD_LONG_S:
+ *
+ *   share(T) = 3x² − 2x³   (x < 1), 1 from PERIOD_LONG_S
+ *
+ * smooth everywhere (its slope is 0 at both ends, no corner, no threshold),
+ * and it sits on CORE 8.1's numbers: 0.43 at 5 s, 0.57 at 6 s, 0.78 at
+ * 7.7 s, 0.98 at 10 s; 0.22 at 3.3 s. Against the old line it gives a 6 s sea
+ * 3% less (14 Nov's 44100 N sea), a 7-8 s swell 5-8% more (7 Dec's SE swell),
+ * and a 3-4 s chop half as much. Below PERIOD_SHORT_S the old line had
+ * nothing to say; this curve keeps going down.
  */
 export const PERIOD_SHORT_S = 5
 export const PERIOD_LONG_S = 11
-export const PERIOD_SHORT_SHARE = 0.5
 
 export function periodShare(periodS: number): number {
   if (!(periodS > 0)) return 0
-  if (periodS <= PERIOD_SHORT_S) return PERIOD_SHORT_SHARE
-  if (periodS >= PERIOD_LONG_S) return 1
-  return PERIOD_SHORT_SHARE + ((periodS - PERIOD_SHORT_S) / (PERIOD_LONG_S - PERIOD_SHORT_S)) * (1 - PERIOD_SHORT_SHARE)
+  const x = Math.min(1, periodS / PERIOD_LONG_S)
+  return x * x * (3 - 2 * x)
 }
 
 const usable = (p: SeaPart, facing: number | null): p is { heightM: number; periodS: number; fromDeg: number | null } =>
   p.heightM !== null && Number.isFinite(p.heightM) && p.heightM > 0 && p.periodS !== null && p.periodS > 0 && (facing === null || p.fromDeg !== null)
 
-/** One part's face at the beach, feet; null when it cannot be worked out. */
-export function partFaceFt(p: SeaPart, facing: number | null, factor: number): number | null {
+/** One part's face at the beach, feet; null when it cannot be worked out. `byPeriod` is the period share (the break's, periodShare; the chop rule's, chopShare). */
+export function partFaceFt(p: SeaPart, facing: number | null, factor: number, byPeriod: (periodS: number) => number = periodShare): number | null {
   if (!usable(p, facing)) return null
   const share = facing === null ? 1 : partShare(angleApart(p.fromDeg as number, facing))
-  return p.heightM * FT * factor * periodShare(p.periodS) * Math.sqrt(share)
+  return p.heightM * FT * factor * byPeriod(p.periodS) * Math.sqrt(share)
 }
 
 /** The sea's face at the beach, feet: the parts by energy (root-sum-square); null when no part can be worked out. */
@@ -236,13 +249,66 @@ export function buoySeaKinds(b: { waveM: number; periodS: number | null; fromDeg
   return [{ heightM: b.waveM, periodS: b.periodS, fromDeg: b.fromDeg, kind: seaKind(b.periodS, 'swell') }]
 }
 
-/** The energy (face², ft²) of the wind sea and of the swell that reach this beach; null when no part can be worked out. */
+/*
+ * HOW MUCH OF A SEA AT THE BEACH IS SWELL, SMOOTHLY (SIMPLE-7b, 8 Dec 7:56 AM,
+ * Virginia Beach; tests/surfVb8Dec.test.ts). seaKind draws one line at
+ * WIND_SEA_MAX_S for the names; the buoy's lean (src/lib/surfPageData.ts
+ * buoyLean) must not jump at it: 44099's 5.9 s NE sea and 44100's 6.5 s NNE
+ * sea that morning were the same windswell on either side of 6 s. So each
+ * part counts as swell by a logistic of its period, a half at WIND_SEA_MAX_S,
+ * SWELL_RAMP_S wide:
+ *
+ *   w(T) = 1 / (1 + e^(−(T − WIND_SEA_MAX_S) / SWELL_RAMP_S))
+ *
+ * about 0.12 at 5 s, 0.45 at 5.9 s, 0.73 at 6.5 s, 0.97 at 7.7 s, 1 from 9 s.
+ * The sea's share is its parts' w by their energy at the beach (face²).
+ */
+export const SWELL_RAMP_S = 0.5
+export function swellWeight(periodS: number): number {
+  if (!(periodS > 0)) return 0
+  return 1 / (1 + Math.exp(-(periodS - WIND_SEA_MAX_S) / SWELL_RAMP_S))
+}
+
+/** The share, 0-1, of a sea's energy at this beach that is swell by swellWeight; null when no part can be worked out or none reaches it. */
+export function seaSwellShare(parts: readonly SeaPart[], facing: number | null, factor: number): number | null {
+  let all = 0
+  let swell = 0
+  for (const p of parts) {
+    const f = partFaceFt(p, facing, factor)
+    if (f === null) continue
+    all += f * f
+    swell += f * f * swellWeight(p.periodS as number)
+  }
+  return all > 0 ? swell / all : null
+}
+
+/*
+ * THE CHOP RULE'S PERIOD SHARE, KEPT (SIMPLE-7b). The wind sea against the
+ * swell (windSeaDominates) was set on 16 Nov with the old straight line:
+ * half at CHOP_SHORT_S and under, all of it at PERIOD_LONG_S. The smooth
+ * break (periodShare) shrinks a 2-4 s chop to a third of its height, which is
+ * right for how tall it breaks and wrong for how rough it makes the water:
+ * 16 Nov 10:30 AM the forecast's 2.6 s and 4.4 s N chop (wind-chopped, the
+ * truth) fell to 1.9× the swell, under WIND_SEA_DOMINANCE
+ * (tests/surfWindSea.test.ts). So the chop question keeps its own line,
+ * unchanged; only the height changed.
+ */
+export const CHOP_SHORT_S = 5
+export const CHOP_SHORT_SHARE = 0.5
+export function chopShare(periodS: number): number {
+  if (!(periodS > 0)) return 0
+  if (periodS <= CHOP_SHORT_S) return CHOP_SHORT_SHARE
+  if (periodS >= PERIOD_LONG_S) return 1
+  return CHOP_SHORT_SHARE + ((periodS - CHOP_SHORT_S) / (PERIOD_LONG_S - CHOP_SHORT_S)) * (1 - CHOP_SHORT_SHARE)
+}
+
+/** The energy (face², ft²) of the wind sea and of the swell that reach this beach, by the chop rule's period share (chopShare); null when no part can be worked out. */
 export function seaEnergyAtBeach(parts: readonly KindPart[], facing: number | null, factor: number): { windFt2: number; swellFt2: number } | null {
   let windFt2 = 0
   let swellFt2 = 0
   let any = false
   for (const p of parts) {
-    const f = partFaceFt(p, facing, factor)
+    const f = partFaceFt(p, facing, factor, chopShare)
     if (f === null) continue
     any = true
     if (p.kind === 'wind') windFt2 += f * f

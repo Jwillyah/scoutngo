@@ -79,11 +79,18 @@ the whole way when it is more than 1 ft off the forecast (no 1 ft cap), and
 6–8 s "wind waves" are short-period swell; this week says whether that
 over-corrects (44099 sits at the bay's mouth).
 
+SIMPLE-7b (8 Dec): it did. From 8 Dec the call breaks short-period energy
+smaller (one smooth period curve, no floor at 5 s), follows a buoy past the
+1 ft cap only as far as its sea at the beach is swell, and the line shows the
+part that drives the call. Keep logging both spots each morning to 13 Dec;
+"ours" from 8 Dec on is the new rule (the phone after the next deploy).
+
 | day | time | spot | ours | Surfline | 44099 | notes |
 |---|---|---|---|---|---|---|
 | Mon 7 Dec | ~8:30 AM | Sandbridge | 1–2 ft Poor, "swell 0.3 ft 11 s E" (before S2.2); 2–3 ft on the fixture after | 2–3 ft Poor–Fair, 3.9 ft 7 s SSE | 4.9 ft 8 s SE (8:26 AM: 0.1 m 10.5 s E swell, 1.5 m 7.7 s SE wind waves) | fixture tests/data/surf-2026-12-07-sandbridge/ |
 | Mon 7 Dec | 4:50 PM | VB Pier | 1–2 ft | 1–2 ft knee–thigh, 2.7 ft 8 s SE | | agrees (S2.9) |
 | Tue 8 Dec | | Sandbridge | | 3–4 ft at 10:42 AM, revised to 0–1 ft by 4:38 PM | | not a fixture: Surfline moved |
+| Tue 8 Dec | 7:56 AM | VB (North End / 1st St Jetty) | 2–3 ft Poor · choppy, NE 11 kt onshore, "1.0 ft 13 s ENE" (before SIMPLE-7b); on the fixture after: 1–2 ft at both (North End 1.52 ft, 1st St Jetty 1.92), line "Wind sea 5.2 ft 6 s NE" | North End 1–2 ft Poor, knee–thigh, N 12 g19 cross-shore; 3.2 ft 5 s from 39°, 0.5 ft 12 s E, 0.9 ft 7 s SE | 5.6 ft 6 s NE (6:56 AM: 0.3 m 13.3 s ENE swell, 1.6 m 5.9 s NE wind waves); 44087 2.0 ft 3 s (bay, not used) | over-call; fixture tests/data/surf-2026-12-08-vb/, tests/surfVb8Dec.test.ts |
 | Wed 9 Dec | | | | | | |
 | Thu 10 Dec | | | | | | |
 | Fri 11 Dec | | | | | | |

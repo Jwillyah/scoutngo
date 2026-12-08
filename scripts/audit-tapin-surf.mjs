@@ -122,7 +122,9 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
     if ((s.line ?? '') === '') fail(`${key}: the Surf page has no line under the value`)
     if (s.bars !== 24) fail(`${key}: ${s.bars} hourly bars, not 24`)
     if (!s.strip) fail(`${key}: no thin tide curve under the bars`)
-    if (JSON.stringify(s.labels) !== JSON.stringify(['Best', 'Tide', 'Swell', 'Water', 'More details'])) fail(`${key}: the Surf rows read ${JSON.stringify(s.labels)}`)
+    /* SIMPLE-7b: the third row is the part that drives the call, named as what it is: "Swell", or "Wind sea" when a wind sea drives it. */
+    const rowsOk = ['Swell', 'Wind sea'].some((third) => JSON.stringify(s.labels) === JSON.stringify(['Best', 'Tide', third, 'Water', 'More details']))
+    if (!rowsOk) fail(`${key}: the Surf rows read ${JSON.stringify(s.labels)}`)
     await reach(key, 'Surf', 'tipage--surf')
     if (key !== '390x844') {
       /* SIMPLE-5 addendum 5, F4: the Cams rows at the other sizes too (no preview box, each row a 44 px link, nothing sideways), photographed. */

@@ -15,7 +15,8 @@
  */
 import { rangeEnds } from './surfRange.ts'
 import { saneAzimuth, sanePeriod } from './sanity.ts'
-import { seaKind, SWELL_FROM_S, WIND_SEA_MAX_S, type SeaKind } from './surfTransform.ts'
+import { angleApart } from './coastFacing.ts'
+import { partShare, periodShare, seaKind, SWELL_FROM_S, WIND_SEA_MAX_S, type SeaKind } from './surfTransform.ts'
 
 /** The body ruler, by whole feet of face (board LOOKS · Surf, S6). */
 const PART = ['flat', 'ankle', 'knee', 'waist', 'chest', 'shoulder', 'head', 'head', 'overhead'] as const
@@ -156,4 +157,20 @@ export const partWords = (p: SwellPart): string => `${p.ft.toFixed(1)} ft${p.per
  * the sea's parts from one place (src/lib/useSurfNow.ts seaNow: the fresh
  * buoy's split, else the forecast's parts) and the swell from them here.
  */
-export const swellOf = (parts: readonly SwellPart[]): SwellPart | null => [...parts].filter((p) => p.name !== WIND_WAVES).sort((a, b) => b.ft - a.ft)[0] ?? null
+/*
+ * THE PART THAT DRIVES THE CALL (SIMPLE-7b, 8 Dec 7:56 AM, Virginia Beach:
+ * the call was the 5-6 s NE windswell 44099 split as wind waves, 1.6 m, and
+ * the swell line said "1.0 ft 13 s ENE", its 0.3 m long-period swell). The
+ * line shows the part that breaks biggest at this beach: each part's height
+ * through the same transform the call uses (src/core/surfTransform.ts
+ * periodShare, partShare at `facing`), wind waves included. No facing (the
+ * map's crosshair off a beach): by height and period. A part with no period
+ * is weighed by its height alone (its break cannot be worked out).
+ */
+const drive = (p: SwellPart, facing: number | null): number =>
+  p.ft * (p.periodS === null ? 1 : periodShare(p.periodS)) * (facing === null || p.fromDeg === null ? 1 : Math.sqrt(partShare(angleApart(p.fromDeg, facing))))
+export const swellOf = (parts: readonly SwellPart[], facing: number | null = null): SwellPart | null =>
+  [...parts].sort((a, b) => drive(b, facing) - drive(a, facing) || b.ft - a.ft)[0] ?? null
+
+/** The row's name for the part that drives the call (SIMPLE-7b): a wind sea is never called a swell. */
+export const drivingPartLabel = (p: SwellPart | null): 'Swell' | 'Wind sea' => (p !== null && p.name === WIND_WAVES ? 'Wind sea' : 'Swell')

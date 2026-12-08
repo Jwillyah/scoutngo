@@ -7,7 +7,7 @@ import { surfShape } from '../src/core/surf.ts'
 import { CHOP_WIND_KT, surfCall, surfChop, surfQuality } from '../src/core/surfCall.ts'
 import { buoyConsensus, cappedMiss, LEAN_CAP_FT } from '../src/core/surfNowcast.ts'
 import { forecastParts, partWords, swellOf } from '../src/core/surfReads.ts'
-import { partShare, periodShare, seaFaceFt, PERIOD_SHORT_SHARE } from '../src/core/surfTransform.ts'
+import { partShare, periodShare, seaFaceFt } from '../src/core/surfTransform.ts'
 import { logWeek, weekBias, WEEK_BIAS_MIN_DAYS, type WeekCall } from '../src/core/weekBias.ts'
 import { SURF_SPOTS } from '../src/data/surfSpots.ts'
 import type { BuoyReading } from '../src/lib/buoy.ts'
@@ -99,7 +99,8 @@ describe('one model, four days', () => {
 
 describe('the transform, part by part', () => {
   it('a short wind sea breaks at a fraction of its height; a groundswell at all of it', () => {
-    expect(periodShare(5)).toBe(PERIOD_SHORT_SHARE)
+    /* One smooth curve since SIMPLE-7b (tests/surfVb8Dec.test.ts holds its shape): about 0.43 at 5 s. */
+    expect(periodShare(5)).toBeCloseTo(0.43, 2)
     expect(periodShare(6)).toBeGreaterThan(0.35)
     expect(periodShare(6)).toBeLessThan(0.65)
     expect(periodShare(11)).toBe(1)
@@ -193,14 +194,18 @@ describe('one surf series: the map\'s crosshair and the Surf page read one funct
   it('the two numbers, and where each came from', () => {
     const oldMap = { m: hourlyAt(D16.marine, 'swell_wave_height', now)!, s: hourlyAt(D16.marine, 'swell_wave_period', now)! }
     expect(Math.round(oldMap.s)).toBe(4)
-    const page = swellOf(seaNow(sea, now).parts)!
-    expect(partWords(page)).toBe('0.7 ft · 12 s')
+    /* SIMPLE-7b: the part that drives the call, 44099's 1.1 m 5.6 s NE wind sea, not its 0.7 ft 12 s swell (tests/surfVb8Dec.test.ts). */
+    const page = swellOf(seaNow(sea, now).parts, sea.facing)!
+    expect(partWords(page)).toBe('3.6 ft · 6 s')
     expect(seaNow(sea, now).from).toBe('buoy')
   })
   /* The page drawing it: src/components/surfPageV2.test.tsx, "one surf series". */
   it('off the spot the map reads the forecast\'s parts at the crosshair through the same swellOf', () => {
-    const cross = swellOf(forecastParts((n) => hourlyAt(D16.marine, n, now)))!
-    expect(cross.name).toBe('Swell')
+    /* SIMPLE-7b: the biggest by its break (height through the period share), the forecast's 4 s wind waves that morning. */
+    const parts = forecastParts((n) => hourlyAt(D16.marine, n, now))
+    const cross = swellOf(parts)!
+    expect(cross).toBe(swellOf(parts, null))
+    expect(cross.name).toBe('Wind waves')
   })
 })
 

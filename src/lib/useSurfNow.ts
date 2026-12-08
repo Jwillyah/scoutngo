@@ -107,8 +107,8 @@ export function seaNow(sea: SurfSea, now: Date, meanS: number | null = null): Se
   const b = sea.buoy
   const fresh = b !== null && b.status === 'ok' && Math.abs(now.getTime() - b.at.getTime()) <= 2 * 3_600_000
   const own = fresh && b !== null && b.status === 'ok' ? buoyParts(b.split) : []
-  /* SIMPLE-7, S2.2: the biggest swell part, short-period or not (src/core/surfReads.ts swellOf), not the one named "Swell". */
-  const periodOf = (parts: SwellPart[]) => swellOf(parts)?.periodS ?? null
+  /* SIMPLE-7b: the part that drives the call at this beach (src/core/surfReads.ts swellOf), wind waves included, never a minor long-period one. */
+  const periodOf = (parts: SwellPart[]) => swellOf(parts, sea.facing)?.periodS ?? null
   if (own.length > 0 && b !== null && b.status === 'ok') {
     const s = periodOf(own) ?? b.periodS
     return { parts: own, period: s === null || !(s > 0) ? null : { s: Math.round(s), words: `${Math.round(s)} s at ${b.buoy.id}`, from: 'buoy' }, from: 'buoy' }

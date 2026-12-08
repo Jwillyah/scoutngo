@@ -228,14 +228,15 @@ describe('Surf page v2 (Batch N, Section 1)', () => {
  * (tests/data/surf-2026-11-16/44099.spec), on this file's forecast.
  */
 describe('one surf series (Batch DRONE, Section 1.6)', () => {
-  it('the Surf page draws the swell the map says at the spot, 44099\'s own 0.7 ft · 12 s', () => {
+  /* SIMPLE-7b: the part that drives the call is 44099's 5.6 s NE wind sea (3.6 ft), not its 0.7 ft 12 s swell (tests/surfVb8Dec.test.ts). */
+  it('the Surf page draws the part the map says at the spot, 44099\'s own 3.6 ft · 6 s', () => {
     const b: BuoyReading = { ...buoy, waveM: 1.2, periodS: 6, fromDeg: 44, split: { swellM: 0.2, swellS: 11.8, swellFrom: 'ENE', windWaveM: 1.1, windWaveS: 5.6, windWaveFrom: 'NE' } }
     const now = new Date((buoy as { at: Date }).at.getTime() + 36 * 60_000)
     const s16: SurfSea = { ...sea, buoy: b, buoys: [] }
-    const swell = swellOf(seaNow(s16, now).parts)
-    expect(swell === null ? null : partWords(swell)).toBe('0.7 ft · 12 s')
+    const swell = swellOf(seaNow(s16, now).parts, s16.facing)
+    expect(swell === null ? null : partWords(swell)).toBe('3.6 ft · 6 s')
     const html = renderToStaticMarkup(<SurfBody now={now} timeZone="America/New_York" spot={SPOT} spotName="Virginia Beach" away={null} sea={s16} stats={NONE} kept={[]} shoot={false} cam={null} miles />)
-    expect(html).toContain('0.7 ft · 12 s')
+    expect(html).toContain('3.6 ft · 6 s')
   })
 })
 

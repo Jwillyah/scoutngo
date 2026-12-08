@@ -50,10 +50,12 @@ describe('14 Nov 1-4 PM: 1-2 ft, not Flat', () => {
    * under the 1-2 truth. The kept buoy data ends at 20:00Z (3 PM), so by 4:30
    * the lean is 90 minutes old and three quarters faded; the phone would
    * have had a newer reading. Pinned so a change that widens the miss shows.
+   * SIMPLE-7b's smooth period curve (src/core/surfTransform.ts periodShare)
+   * widened it by 0.002 ft, to 0.949: the pin moves to 0.94, and says so.
    */
-  it('4 PM: within 0.05 ft of 1-2 (the kept buoys end at 3 PM)', () => {
+  it('4 PM: within 0.06 ft of 1-2 (the kept buoys end at 3 PM)', () => {
     const c = callAt('2026-11-14T21:30:00Z')
-    expect(c.centerFt).toBeGreaterThan(0.95)
+    expect(c.centerFt).toBeGreaterThan(0.94)
     expect(c.size).not.toBe('Flat')
   })
 })

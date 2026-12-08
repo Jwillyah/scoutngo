@@ -8,7 +8,7 @@ import { LEAN_CAP_FT, SURF_FADE_MS } from '../core/surfNowcast.ts'
 import { CHOP_WIND_KT } from '../core/surfCall.ts'
 /* The pill's colour by quality (Fair the board's teal, Good its amber, the rest plain): one mapping with the Week bars, src/core/surfWeekRows.ts. */
 import { surfQualityTone } from '../core/surfWeekRows.ts'
-import { PART_GONE_DEG, PERIOD_LONG_S, PERIOD_SHORT_S, PERIOD_SHORT_SHARE } from '../core/surfTransform.ts'
+import { PART_GONE_DEG, PERIOD_LONG_S, PERIOD_SHORT_S, periodShare } from '../core/surfTransform.ts'
 import { WEEK_BIAS_MIN_DAYS, weekBias, weekBiasLine } from '../core/weekBias.ts'
 import { readWeekLog } from '../lib/weekBiasStore.ts'
 import { type LatLon } from '../core/geo.ts'
@@ -443,7 +443,7 @@ export function SurfHow({ sea, stats, away, placeName, spot, today }: { sea: Sur
       <p>Wind: Open-Meteo, 10 m, by the hour.</p>
       <p>
         Faces: the sea part by part (each swell and the wind waves), each by its own period and direction at this beach
-        {sea.facing === null ? '' : ` facing ${compass(sea.facing)}`}: a short-period sea breaks smaller ({Math.round(PERIOD_SHORT_SHARE * 100)}% of its height at {PERIOD_SHORT_S} s and under, all of it from {PERIOD_LONG_S} s), a sea at an angle reaches the beach with less of its energy (none from about {PART_GONE_DEG}° off). The parts combine by energy, times {(sea.factor ?? BEACH_CAP).toFixed(2)}: {region === null ? 'no region with a look at the beach yet' : `${region.name}, from ${evidence.looks} ${evidence.looks === 1 ? 'look' : 'looks'} at the beach set against the buoy${evidence.provisional ? `, provisional until ${PROVISIONAL_BELOW}` : ''}`}
+        {sea.facing === null ? '' : ` facing ${compass(sea.facing)}`}: a short-period sea breaks smaller (about {Math.round(periodShare(PERIOD_SHORT_S) * 100)}% of its height at {PERIOD_SHORT_S} s, less below, all of it from {PERIOD_LONG_S} s), a sea at an angle reaches the beach with less of its energy (none from about {PART_GONE_DEG}° off). The parts combine by energy, times {(sea.factor ?? BEACH_CAP).toFixed(2)}: {region === null ? 'no region with a look at the beach yet' : `${region.name}, from ${evidence.looks} ${evidence.looks === 1 ? 'look' : 'looks'} at the beach set against the buoy${evidence.provisional ? `, provisional until ${PROVISIONAL_BELOW}` : ''}`}
         {sea.shelter == null ? '' : '; a jetty here, its size and its lee from the looks kept for it'}.
       </p>
       <p>Now and the next {SURF_FADE_MS / 3_600_000} h: the forecast leans to the buoys' face here, each buoy worked the same way, weighed by how much of its sea heads for this beach; all the way at the reading and back to the forecast {SURF_FADE_MS / 3_600_000} h after it, and never more than {LEAN_CAP_FT} ft when the buoys disagree with each other or the forecast. The tag reads the leaned number.</p>

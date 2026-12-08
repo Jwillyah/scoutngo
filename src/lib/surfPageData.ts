@@ -12,7 +12,7 @@ import { windSide } from '../core/coastFacing.ts'
 import { shelteredMps, type Shelter } from '../core/jettyFactor.ts'
 import { BEACH_CAP, surfShape, type SurfShape } from '../core/surf.ts'
 import { chopAt, surfQuality, type SurfQuality } from '../core/surfCall.ts'
-import { buoySeaKinds, buoySeaParts, forecastSeaKinds, seaEnergyAtBeach, seaFaceFt, seaReach, windSeaDominates, type KindPart } from '../core/surfTransform.ts'
+import { buoySeaKinds, buoySeaParts, forecastSeaKinds, seaEnergyAtBeach, seaFaceFt, seaReach, seaSwellShare, windSeaDominates, type KindPart } from '../core/surfTransform.ts'
 import { nowcastAt, type StationObs } from '../core/nowcast.ts'
 import { buoyFaceFt, correctedRange, type SkillSample, type SpotStats, type SurfRange } from '../core/spotSkill.ts'
 import { buoyConsensus, cappedMiss, LEAN_CAP_FT, leanRange, surfLean, type SurfLean } from '../core/surfNowcast.ts'
@@ -151,6 +151,8 @@ export const LEAN_BUOY_MAX_AGE_MS = 2 * 3_600_000
  *            (seaReach); a bay-mouth buoy's (BAY_MOUTH) counts half again
  *   cap      ±LEAN_CAP_FT (PULL_MAX_FT) when the buoys disagree with each
  *            other or with the forecast by more than DISAGREE_FT
+ *   short    past the cap, the rest of the miss times the buoys' swell
+ *            share at the beach (buoysSwellShare; SIMPLE-7b, 8 Dec VB)
  *   floor    a buoy never takes the centre below FLOOR_SHARE of the
  *            forecast's: one buoy's 0 never zeroes a forecast
  */
@@ -163,12 +165,20 @@ export const FLOOR_SHARE = 0.5
 type OkReading = Extract<BuoyReading, { status: 'ok' }>
 
 /** A buoy reading's face at this beach and the weight it carries in the lean; null when it cannot be worked out. */
-export function buoyFaceWeighed(b: OkReading, facing: number | null, factor: number): { faceFt: number; weight: number } | null {
+export function buoyFaceWeighed(b: OkReading, facing: number | null, factor: number): { faceFt: number; weight: number; swellShare: number | null } | null {
   const parts = buoySeaParts(b)
   const faceFt = seaFaceFt(parts, facing, factor)
   const reach = seaReach(parts, facing)
   if (faceFt === null || reach === null) return null
-  return { faceFt, weight: reach * (BAY_MOUTH.has(b.buoy.id) ? BAY_MOUTH_WEIGHT : 1) }
+  return { faceFt, weight: reach * (BAY_MOUTH.has(b.buoy.id) ? BAY_MOUTH_WEIGHT : 1), swellShare: seaSwellShare(parts, facing, factor) }
+}
+
+/** The buoys' swell share at this beach, by the weights the lean gives them (the plain mean when every weight is 0); null when none is known. */
+export function buoysSwellShare(faces: readonly { weight: number; swellShare: number | null }[]): number | null {
+  const ok = faces.filter((f): f is { weight: number; swellShare: number } => f.swellShare !== null && Number.isFinite(f.swellShare))
+  if (ok.length === 0) return null
+  const w = ok.reduce((m, f) => m + f.weight, 0)
+  return w > 0 ? ok.reduce((m, f) => m + f.swellShare * f.weight, 0) / w : ok.reduce((m, f) => m + f.swellShare, 0) / ok.length
 }
 
 export function buoyLean(marine: Hourly, wind: Hourly | null, buoy: BuoyReading | null, facing: number | null, stats: SpotStats, factor: number, now: number, others: readonly BuoyReading[] = [], shelter: Shelter | null = null): SurfLean | null {
@@ -176,7 +186,7 @@ export function buoyLean(marine: Hourly, wind: Hourly | null, buoy: BuoyReading 
   const at = buoy.at.getTime()
   if (!Number.isFinite(at) || now - at > LEAN_BUOY_MAX_AGE_MS || at > now + 3_600_000) return null
   const fresh = others.filter((o): o is OkReading => o.status === 'ok' && o.buoy.id !== buoy.buoy.id && Math.abs(o.at.getTime() - at) <= LEAN_BUOY_MAX_AGE_MS)
-  const faces = [buoy, ...fresh].map((b) => buoyFaceWeighed(b, facing, factor)).filter((f): f is { faceFt: number; weight: number } => f !== null)
+  const faces = [buoy, ...fresh].map((b) => buoyFaceWeighed(b, facing, factor)).filter((f): f is NonNullable<ReturnType<typeof buoyFaceWeighed>> => f !== null)
   /* SIMPLE-7, S2.2: every buoy's sea at this beach is swell (no wind sea dominates it): agreeing buoys are followed the whole way (cappedMiss). */
   const swellLed = [buoy, ...fresh].every((b) => windSeaDominates(seaEnergyAtBeach(buoySeaKinds(b), facing, factor)) === false)
   const there = rangeHourAt(marine, wind, buoy.at, facing, stats, factor, null, shelter)
@@ -184,7 +194,8 @@ export function buoyLean(marine: Hourly, wind: Hourly | null, buoy: BuoyReading 
   const raw = surfLean(buoyConsensus(faces), centre, at)
   if (raw === null || centre === null) return raw
   const floor = -(1 - FLOOR_SHARE) * centre
-  return { ...raw, missFt: Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt), swellLed)) }
+  /* SIMPLE-7b (8 Dec, VB): past the cap, only as far as the buoys' sea at the beach is swell (src/core/surfNowcast.ts cappedMiss). */
+  return { ...raw, missFt: Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt), swellLed, buoysSwellShare(faces))) }
 }
 
 /* The hours the page draws, local: 5 AM to 8 PM, each at half past (the home's hours). */

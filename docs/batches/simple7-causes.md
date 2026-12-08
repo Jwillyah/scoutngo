@@ -367,3 +367,69 @@ This piece is mostly layout (mockups sky_A.png, sky_night_A.png). Defects found 
    Evidence: first static render (src/components/skyGlassPage.test.tsx, no forecast) printed
    "The light — · the sun's times are not known here … Moon —". Fix: the glass branch falls back to suncalc's next
    event for the light bar and the moon tile (SkyPage.tsx `sunEvent`). The old rows path is unchanged.
+
+## surfcall · SIMPLE-7b item 1 · surf now OVER-calls (8 Dec 7:56 AM, VB)
+
+Phone: 2–3 ft Poor · choppy, NE 11 kt onshore, swell line "1.0 ft 13 s ENE". Surfline North End 1–2 ft knee–thigh
+(primary 3.2 ft 5 s from 39°). Buoys: 44099 5.6 ft 6 s NE, 44087 2.0 ft 3 s.
+
+### The fixture, and what it is made from
+tests/data/surf-2026-12-08-vb/, fetched 12:43 PM on 8 Dec with the identification header only:
+Open-Meteo Marine at 36.90,-75.99 (North End, as marineUrl rounds it) with MARINE_NAMES and past_days=1, Open-Meteo
+10 m wind there (past_days=1), NDBC realtime2 .txt/.spec for 44099, 44100, 44087 cut to 8 Dec 00:00–13:59Z.
+The marine series is the model run as served at 12:43, **not** the copy the phone held at 7:56 (not kept anywhere).
+The phone's "5.6 ft 6 s" is 44099's 11:56Z (6:56 AM) reading, 1.7 m: the newest one posted by 7:56.
+44087 (Thimble Shoal) is in the bay; nearestBuoys for the oceanfront spots (same water, facing 80–100) returns
+44099, 44100, 44056, so 44087 never entered the call. It is in the fixture for the record.
+
+### Reproduced (throwaway $S/surfcall-diag/app.mts, the app path: surfNowFrom with factorHere + jettyHere, 12:56Z)
+```
+61c1f9b
+vb-north-end         facing 100 factor 0.833 | forecast 0.87 lean 0.91 centre 1.78 => 1–2 ft Poor · choppy | line Swell 1.0 ft 13 s 67.5
+vb-1st-street-jetty  facing 80 factor 1.111 | forecast 1.45 lean 0.91 centre 2.35 => 2–3 ft Poor · choppy | line Swell 1.0 ft 13 s 67.5
+sandbridge           facing 73 factor 0.833 | forecast 1.15 lean 0.91 centre 2.05 => 2–3 ft Poor · choppy | line Swell 1.0 ft 13 s 67.5
+```
+1st St Jetty on this fixture is the phone's call to the word ("2–3 ft Poor · choppy", "1.0 ft 13 s ENE").
+
+### Which parts, which buoys, what the correction did ($S/surfcall-diag/diag.mts, 61c1f9b's transform)
+```
+44099 11:56Z 5.6 ft 6 s split {swellM 0.3, swellS 13.3 ENE, windWaveM 1.6, windWaveS 5.9 NE}
+   part swell 0.3 m 13.3 s from 67.5 face 0.81 · part wind 1.6 m 5.9 s from 45 face 2.27   (facing 80)
+   face 2.41 weight 0.41 wsDom true
+44100 11:30Z 6.9 ft 6 s split {swellM 0.4, swellS 10 ENE, windWaveM 2.0, windWaveS 6.5 NNE}
+   part swell 0.4 m 10 s face 0.99 · part swell 2 m 6.5 s from 22.5 face 2.59   (6.5 s: "swell" by the 6 s line)
+   face 2.78 weight 0.59 wsDom false
+forecast @12:30Z [wind 0.34 m 5.6 s 57° face 0.49] [swell 0.22 m 6.75 s 45° 0.35] [wind 0.8 m 3.3 s 16° 0.77] [rest 0.40 m 5.25 s 0.46]
+lean {missFt: 1}   (capped: 44099's sea is wind-sea dominated, so swellLed false)
+```
+Why 2–3: (1) the biggest part of the model's own sea at the beach was its 0.8 m **3.3 s** N wind chop (0.77 ft):
+periodShare had a floor of 0.5 at 5 s and under, so a 3 s chop broke as tall as a 5 s sea; (2) the buoys' 5.9–6.5 s
+N–NE windswell read 2.4–2.8 ft at the beach and leaned the call up by the full capped foot (0.91 after 34 min of fade).
+The S2.2 uncap did not fire here (44099 wind-sea dominated), but 44100's 6.5 s NNE windswell already counted as
+swell by the 6 s line: had 44099 read 6.0 s, the whole miss would have been followed.
+
+### The fix (src/core/surfTransform.ts, src/core/surfNowcast.ts, src/core/surfReads.ts)
+- **periodShare** is a smoothstep of T / PERIOD_LONG_S (0.22 at 3.3 s, 0.43 at 5 s, 0.57 at 6 s, 0.78 at 7.7 s,
+  1 from 11 s): no floor, no corner. The angle part (partShare) is unchanged and already in every part's face.
+- **Past the cap** a buoy is followed only by its sea's swell share at the beach (seaSwellShare: each part weighted
+  by a logistic in the period, a half at 6 s, 0.5 s wide). Inside the cap nothing changed: every softer in-cap
+  scaling tried (k = 0.3, 0.5) dropped 14 Nov 3:30 PM VB to 0–1 against its 1–2 truth.
+- **The chop rule keeps its own line** (chopShare = the old straight line): with the smooth curve the 16 Nov forecast's
+  2.6 s and 4.4 s chop fell to 1.9× the swell, under WIND_SEA_DOMINANCE, and tests/surfWindSea.test.ts failed.
+  How rough a chop makes the water is not how tall it breaks.
+- **The swell line** (swellOf) is the part that breaks biggest at this beach (height × periodShare × √partShare),
+  wind waves included; the Surf page row is "Wind sea" when that is what drives it.
+
+### After (same scripts, this tree)
+```
+vb-north-end         forecast 0.66 lean 0.91 centre 1.57 => 1–2 ft | line Wind waves 5.2 ft 6 s 45
+vb-1st-street-jetty  forecast 1.05 lean 0.91 centre 1.96 => 1–2 ft | line Wind waves 5.2 ft 6 s 45
+sandbridge           forecast 0.82 lean 0.91 centre 1.73 => 1–2 ft
+7 Dec Sandbridge 8:50 AM (harness): 2.06 -> 2.15, 2–3 ft
+14 Nov VB 1:30/2:30/3:30 PM: 1.28/1.25/1.07 -> 1.26/1.28/1.04, 1–2 · 13 Nov 12:30: 0.91 -> 0.86, 0–1
+16 Nov 10:50 VB 1.27 -> 1.21, 1st St 1.89 -> 1.56 (harness; the app path 1.97 -> 1.62), 1–2
+```
+1st St Jetty at 1.96 ft is 0.04 under the 2–3 line: the capped foot from a windswell buoy is still most of it.
+Pinned numbers moved: tests/surfNoBoundary.test.ts (0.92 -> 0.87, 1.97 -> 1.62), tests/surfNowcastLive.test.ts 4 PM
+(0.949, pin 0.95 -> 0.94), and the 16 Nov swell line in tests/surfTransform.test.ts and
+src/components/surfPageV2.test.tsx ("0.7 ft · 12 s" -> "3.6 ft · 6 s", the same defect as 8 Dec).

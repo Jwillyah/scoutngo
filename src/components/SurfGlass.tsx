@@ -295,7 +295,7 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
   const call = read.week[0]?.call ?? null
   const step = surfQualityStep(call?.quality ?? null)
   const sea0 = seaNow(sea, now, head?.periodS ?? null)
-  const parts = swellRows(sea0.parts)
+  const parts = swellRows(sea0.parts, sea.facing)
   const lead = parts[0] ?? null
   const swellLine = lead === null ? null : [lead.fromDeg === null ? null : compass(lead.fromDeg), lead.name.toLowerCase().includes('wind') ? 'wind sea' : 'swell', lead.periodS === null ? null : `${Math.round(lead.periodS)} s`].filter((x) => x !== null).join(' ')
   const windLine = head === null ? null : surfSub(head, sideWord(head), windFrom, units)

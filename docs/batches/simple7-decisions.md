@@ -198,3 +198,11 @@ Each applied with `git apply --3way --index`; expect small conflicts in src/conf
 - Home Surf tile: the bars look grey, not in the quality colour, at Poor-Fair. Not checked further in this run.
 - Surf page (the tap-in page; S2.3 parked): "2–3 ft · Poor-Fair", "Best — no clean stretch with surf in 2 days".
 - Sky › Sunset: "Behind you: Pink on the clouds over the ocean to the ENE (behind you), 5:05 PM–5:20 PM" on the fixture.
+
+## surfcall (SIMPLE-7b item 1, run in SIMPLE-8)
+- 12:44 · Fixture from data reachable on 8 Dec: Open-Meteo Marine/wind past_days=1 at North End (the run served at 12:43, not the phone's 7:56 copy) and NDBC realtime2 44099/44100/44087. Said in the test header.
+- 12:47 · The phone's 2–3 is reproduced at 1st St Jetty (2.35 ft) and Sandbridge (2.05); North End read 1.78 (1–2) on this model run.
+- 12:50 · Period share: one smoothstep of T/11 s, no floor. A logistic was tried for the lean on the whole miss (inside the cap too): 14 Nov VB 1:30 and 3:30 PM and 16 Nov VB fell to 0–1 against 1–2 truths. Kept only past the cap.
+- 12:53 · The chop rule (windSeaDominates) keeps the old straight line as chopShare: the smooth break made the 16 Nov forecast's chop 1.9x the swell, under the 2x line.
+- 12:55 · The swell line is the part that breaks biggest at the beach, wind waves included; the tap-in row says "Wind sea" then. scripts/audit-tapin-surf.mjs accepts "Swell" or "Wind sea" in that slot.
+- 12:57 · Pins moved (numbers in simple7-causes.md, surfcall). 14 Nov 4 PM "known short" widened 0.002 ft (0.949); its pin 0.95 -> 0.94, said in the test.

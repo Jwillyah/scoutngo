@@ -73,6 +73,15 @@ export function leanRange(range: SurfRange, lean: SurfLean | null, t: number): {
  *            A buoy measuring a short wind sea stays capped: 16 Nov 10:50 the
  *            buoys' 5.6 s NE wind sea read 2.1-2.3 ft at 1st St Jetty and the
  *            truth was knee to thigh (tests/surfNoBoundary.test.ts)
+ *   short    past the cap, followed only as far as the buoys' sea at this
+ *            beach is swell: the miss over LEAN_CAP_FT times their swell
+ *            share (src/core/surfTransform.ts seaSwellShare, a smooth curve
+ *            in the period, a half at 6 s). SIMPLE-7b, 8 Dec 7:56 AM at
+ *            Virginia Beach: 44100's 6.5 s NNE windswell counted as swell by
+ *            the 6 s line beside 44099's 5.9 s NE one, the same sea; had
+ *            44099 read 6.0 s the whole miss would have been followed. A 6-7 s
+ *            windswell now earns most of a foot, not all of the miss; a 7-8 s
+ *            swell (7 Dec) nearly all of it (tests/surfVb8Dec.test.ts)
  *   floor    never below FLOOR_SHARE of the forecast's centre (applied by
  *            the caller, src/lib/surfPageData.ts buoyLean)
  */
@@ -97,10 +106,16 @@ export function buoyConsensus(faces: readonly BuoyFace[]): number | null {
 /**
  * The buoys' miss, capped at ±LEAN_CAP_FT when they disagree with each other by more than DISAGREE_FT, or with the
  * forecast by more than that unless `swellLed` (every buoy's sea at the beach is swell, none wind-sea dominated):
- * buoys that agree on a swell the forecast missed are followed the whole way.
+ * buoys that agree on a swell the forecast missed are followed up past the cap by `swellShare` of the rest (0-1, the
+ * share of their sea at the beach that is swell; null: all of it), and down the whole way.
  */
-export function cappedMiss(missFt: number, faces: readonly number[], swellLed = false): number {
+export function cappedMiss(missFt: number, faces: readonly number[], swellLed = false, swellShare: number | null = null): number {
   const apart = faces.length < 2 ? 0 : Math.max(...faces) - Math.min(...faces)
   const disagree = apart > DISAGREE_FT || (!swellLed && Math.abs(missFt) > DISAGREE_FT)
-  return disagree ? Math.max(-LEAN_CAP_FT, Math.min(LEAN_CAP_FT, missFt)) : missFt
+  const capped = Math.max(-LEAN_CAP_FT, Math.min(LEAN_CAP_FT, missFt))
+  if (disagree) return capped
+  /* SIMPLE-7b: up past the cap, as far as the buoys' sea at the beach is swell (unknown: all of it, as before); down, all of it. */
+  if (missFt <= capped) return missFt
+  const share = swellShare === null || !Number.isFinite(swellShare) ? 1 : Math.max(0, Math.min(1, swellShare))
+  return capped + (missFt - capped) * share
 }
