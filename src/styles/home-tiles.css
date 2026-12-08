@@ -383,12 +383,12 @@
   gap: 2px;
   min-width: 0;
 }
+/* Batch SIMPLE-7, S2.6 (7 Dec: "RAIN IN 6 M"): the eyebrow is a phrase, so it is said as written, never in capitals (ux-rules 10). */
 .hmoment__eyebrow {
   color: var(--time-flag);
   font-size: var(--text-label);
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 .hmoment__line {
   font-size: var(--text-lg);
@@ -910,6 +910,11 @@
   line-height: 1.3;
   white-space: nowrap;
   pointer-events: none;
+}
+/* Batch SIMPLE-7, S2.6: the drone chart's scale at the top left, clear of the limit's words on the right. */
+.hpic--frame.hpic--drone .hpic__scale {
+  right: auto;
+  left: 0;
 }
 .hpic--drone .hpic__bar {
   fill: rgb(244 178 89 / 0.6);

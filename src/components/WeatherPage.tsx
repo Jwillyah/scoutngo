@@ -272,7 +272,7 @@ export function WeatherPage({ venue, placeName, timeZone, units, now, onBack, on
   const how = (
     <>
       <p>The temperature, the sky word, high and low: Open-Meteo's forecast for this spot, the home's own numbers.</p>
-      <p>The wind: the same forecast{obs === null ? '' : `, leaned toward ${obs.id}'s report of ${formatShortHour(obs.at, timeZone)}`} (src/core/nowcast.ts).</p>
+      <p>The wind: the same forecast{obs === null ? '' : `, leaned toward ${obs.id}'s report of ${formatShortHour(obs.at, timeZone)}`}, worked out on this phone.</p>
       <p>Feels-like, UV, humidity, dew point, pressure: Open-Meteo, by the hour. Pressure's trend: now against three hours ago; under 1 hPa is steady.</p>
       <p>Cloud: {sky === null ? 'the blended forecast\'s cover (no report came back from an airport station within 25 km).' : `${sky.station}'s latest report, the most cloud it gives and how high.`}</p>
       <p>Rain and the 7 days: {state === null ? 'the models, once they answer.' : `${state.models.length} models (${state.models.map(modelName).join(', ')}), each corrected for how it has done here and blended by it.`}</p>

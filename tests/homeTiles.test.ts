@@ -36,7 +36,7 @@ describe('the moment', () => {
 
   it('Sky only for a Likely call (Go) within 3 h', () => {
     expect(sky?.line).toBe('Sunset 4:52 PM · Good · look WSW')
-    expect(sky?.eyebrow).toBe('Coming up · 2 h 22 m')
+    expect(sky?.eyebrow).toBe('Coming up · 2 h 22 min')
     expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, sunDeg: 245 }, now, TZ)).toBeNull()
     expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: null, sunDeg: 245 }, at('2026-11-19T18:00:00Z'), TZ)).toBeNull()
     expect(skyMoment(null, now, TZ)).toBeNull()
@@ -89,8 +89,8 @@ describe('the moment', () => {
     expect(moonriseMoment(moonMoments(at('2026-11-20T14:00:00Z'), lat, lon, TZ), '2026-11-20', TZ)).toBeNull()
   })
   it('lead words', () => {
-    expect(leadWords(25 * 60_000)).toBe('25 m')
-    expect(leadWords(70 * 60_000)).toBe('1 h 10 m')
+    expect(leadWords(25 * 60_000)).toBe('25 min')
+    expect(leadWords(70 * 60_000)).toBe('1 h 10 min')
     expect(leadWords(120 * 60_000)).toBe('2 h')
   })
 })

@@ -80,7 +80,9 @@ describe('the note', () => {
   it('says how to fix a superseded extract', () => {
     const note = cycleNote(cycleState('10/1/2026', new Date('2026-12-01T00:00:00Z')))
     expect(note).toContain('superseded')
-    expect(note).toContain('node scripts/bake-faa.mjs')
+    /* Batch SIMPLE-7, S2.7: what to do, in plain words; never a script's path on the screen. */
+    expect(note).toContain('Check B4UFLY or LAANC')
+    expect(note).not.toMatch(/scripts\/|\.mjs/)
   })
 
   it('says plainly when there is no date, rather than inventing one', () => {

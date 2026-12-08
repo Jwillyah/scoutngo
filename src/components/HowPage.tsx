@@ -79,22 +79,22 @@ export function HowPage({ onBack }: { onBack: () => void }) {
 
             {/*
               * NAMED, NOT SUMMARISED. "It computes things" is what every app
-              * says. A list somebody can check against src/core is a different
-              * kind of claim.
+              * says; a named list is a different kind of claim. Batch SIMPLE-7,
+              * S2.7: plain words only on the screen, never a file path (the
+              * code that does each is in src/core, for anyone who reads it).
               */}
             <ul className="how__computed">
               {[
-                ['Sun azimuth and altitude', 'src/core/sun.ts'],
-                ['Lighting classification', 'src/core/lighting.ts'],
-                ['Field of view and frame width', 'src/core/fov.ts'],
-                ['Bearings, distance and slant range', 'src/core/geo.ts'],
-                ['Tide state and the next turn', 'src/core/tide.ts'],
-                ['Airspace grid and ceiling', 'src/core/faaGrid.ts'],
-                ['Celestial positions and sky windows', 'src/core/celestial.ts'],
-              ].map(([what, where]) => (
-                <li className="how__computed-row" key={where}>
+                'Sun azimuth and altitude',
+                'Lighting classification',
+                'Field of view and frame width',
+                'Bearings, distance and slant range',
+                'Tide state and the next turn',
+                'Airspace grid and ceiling',
+                'Celestial positions and sky windows',
+              ].map((what) => (
+                <li className="how__computed-row" key={what}>
                   <span className="how__computed-what">{what}</span>
-                  <span className="how__computed-where num">{where}</span>
                 </li>
               ))}
             </ul>
@@ -115,7 +115,7 @@ export function HowPage({ onBack }: { onBack: () => void }) {
               Every call is compared to what really happened. The weather models are scored against the nearest airport
               station over the last {SKILL_DAYS} days (Weather › How well each model did here), and the surf forecast
               against the nearest buoy over the last {SKILL_WINDOW_DAYS} days (Surf › How we got this). The coast&rsquo;s
-              nightly scores are published with the source code, in public/skill.
+              nightly scores are published with the source code.
             </p>
 
             <h3 className="how__sub">The honesty rule</h3>

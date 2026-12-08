@@ -51,6 +51,7 @@ import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/uni
 import { gapClosingAt, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
 import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
 import { airspaceBlocker } from '../core/droneAirRead.ts'
+import { droneScale, droneTileWords } from '../core/droneTile.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
@@ -124,6 +125,8 @@ interface TileHomeProps {
 }
 
 const HOUR = 3_600_000
+/** S2.6: the longest a saved part is shown in place of a failed one; its day ends it sooner. */
+const SAVED_TODAY_MS = 24 * HOUR
 
 /* ------------------------------------------------------------- the parts */
 
@@ -343,15 +346,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const air = useAirspaceRead(venue, { afterHome: true })
   const blocker = airspaceBlocker(air === 'outside-us' ? null : air)
   const dronePart: DronePart = {
-    /* "Needs FAA approval" wrapped to two lines at 390 px (ux-rules 4): the tile says "FAA approval" and "needed · 0 ft zone". */
-    value: blocker !== null ? { text: 'FAA approval' } : dTag !== null ? { text: dTag } : dSpeed === null ? null : { text: dSpeed },
+    ...(() => {
+      /* Batch SIMPLE-7, S2.6 (7 Dec: "28 kt" over "28 kt at 400 ft"): the speed is said once (src/core/droneTile.ts droneTileWords). "Needs FAA approval" wrapped at 390 px (ux-rules 4), so a blocker is "FAA approval" over "needed · 0 ft zone". */
+      const w = droneTileWords(dSpeed, dTag, blocker?.why ?? null, drone?.maxWindMps == null ? null : String(Math.round(windIn(drone.maxWindMps, units.wind) ?? 0)))
+      return { value: w.value === null ? null : { text: w.value }, line: w.line === null ? null : [{ text: w.line }] }
+    })(),
     tag: null,
-    line:
-      blocker !== null
-        ? [{ text: `needed · ${blocker.why}` }]
-        : dSpeed === null
-          ? null
-          : [{ text: `${dSpeed} at 400 ft${drone?.maxWindMps == null ? '' : ` · limit ${Math.round(windIn(drone.maxWindMps, units.wind) ?? 0)}`}` }],
     bars: wx === null ? [] : Array.from({ length: 12 }, (_, k) => {
       const t = k === 0 ? now : new Date(Math.floor(now.getTime() / HOUR) * HOUR + k * HOUR)
       const m = k === 0 ? high : (droneWindAt(wx, t, obs, now)?.mps ?? null)
@@ -421,16 +421,25 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     fish: freshnessOf([...keys.sea, ...keys.tide], clock),
     drone: freshnessOf(keys.sea, clock),
   }
+  /*
+   * Batch SIMPLE-7, S2.6 (S0's rule, Batch SIMPLE-5 Section 0.8: saved data
+   * shows at once, and a failed refresh is ONE line at the top, "Couldn't
+   * refresh · showing 4:02 PM"): a part whose sources all failed keeps the
+   * last numbers this phone saved for the spot today, never a skeleton, a
+   * dash line or "The hours didn't load" over them. Today's only: a high and
+   * low, a "now", belong to their day.
+   */
+  const lastSaved = <T,>(empty: (d: T) => boolean) => ({ empty, maxMs: SAVED_TODAY_MS, valid: (_d: T, t: number, at: number) => localDate(new Date(at), timeZone) === localDate(new Date(t), timeZone) })
   const shown = useHomeParts(
     `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`,
     {
-      weather: { live: weatherPart, settled: st.sea && fr.settled, dataAt: freshOf.weather.dataAt },
+      weather: { live: weatherPart, settled: st.sea && fr.settled, dataAt: freshOf.weather.dataAt, ...lastSaved<WeatherPart>((d) => d.tempC === null && d.hiC === null && (d.strip == null || d.strip.length === 0)) },
       sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt },
-      surf: { live: surfPart, settled: surf.settled && st.facing, dataAt: freshOf.surf.dataAt },
+      surf: { live: surfPart, settled: surf.settled && st.facing, dataAt: freshOf.surf.dataAt, ...lastSaved<SurfPart>((d) => d.value === null && d.bars.length === 0) },
       tide: { live: tidePart, settled: st.tide, valid: tideLive, dataAt: freshOf.tide.dataAt },
-      wind: { live: windPart, settled: st.sea && st.facing, dataAt: freshOf.wind.dataAt },
+      wind: { live: windPart, settled: st.sea && st.facing, dataAt: freshOf.wind.dataAt, ...lastSaved<WindPart>((d) => d.value === null && d.steps === null) },
       fish: { live: fishPart, settled: st.sea, dataAt: freshOf.fish.dataAt },
-      drone: { live: dronePart, settled: st.sea, dataAt: freshOf.drone.dataAt },
+      drone: { live: dronePart, settled: st.sea, dataAt: freshOf.drone.dataAt, ...lastSaved<DronePart>((d) => d.value === null && d.bars.length === 0) },
     },
     now,
   )
@@ -767,7 +776,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       add,
       value: p.data.value,
       line: p.data.line,
-      pic: bars.length === 0 ? null : <BarsPic values={bars} floor={15} tone="drone" limit={lim} limitText={lim === null ? null : `limit ${Math.round(lim)}`} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
+      /* S2.6: a y-scale on the chart; the limit line only with a drone's limit, and with none the hours alone set the scale (src/core/droneTile.ts). */
+      pic: bars.length === 0 ? null : <BarsPic values={bars} floor={0} tone="drone" limit={lim} limitText={lim === null ? null : `limit ${Math.round(lim)}`} scale={droneScale(bars.map((b) => b.v), lim, windUnitLabel(units.wind))} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
     }
   }
 

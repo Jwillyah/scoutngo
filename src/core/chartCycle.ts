@@ -82,8 +82,9 @@ export function cycleNote(state: CycleState): string {
       return `Chart cycle effective ${iso(state.effective)}, current for ${state.daysLeft} more days.`
     case 'superseded':
       return (
+        /* Batch SIMPLE-7, S2.7: plain words on the screen; the fix for whoever builds the app is `node scripts/bake-faa.mjs`. */
         `Chart cycle effective ${iso(state.effective)} was superseded ${state.daysOver} days ago. ` +
-        `Re-bake with: node scripts/bake-faa.mjs`
+        `Check B4UFLY or LAANC until the app carries the new charts.`
       )
     case 'unknown':
       return 'This extract carries no readable chart date.'

@@ -104,26 +104,33 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
     )
   }
   const how = [top.b.periodS === null ? null : `${Math.round(top.b.periodS)} s`, top.b.fromDeg === null ? null : `from the ${compass(top.b.fromDeg)}`].filter((x) => x !== null).join(' ')
-  /* Batch NOW, Section 2.3: chop from behind the beach leads with what reaches it; the buoy's height is a row. */
+  /* Batch NOW, Section 2.3: chop from behind the beach is said as such; its height is still the buoy's. */
   const out = blowingOut(top.b.fromDeg, facing)
-  const faceHere = out ? buoyFaceFt(top.b, facing, factorHere(venue)) : null
+  /*
+   * Batch SIMPLE-7, S2.4 (7 Dec: the big number and the card under it both said
+   * 4.9 ft): the header says it once, "Cape Henry 4.9 ft · ≈ 2.3 ft at this
+   * beach", then the map and the list. The beach's number is the Surf page's
+   * own buoy→beach function at the beach's facing (buoyFaceFt, Batch Beach,
+   * Section 2); no facing, no beach number, never one made up.
+   */
+  const faceHere = facing === null ? null : buoyFaceFt(top.b, facing, factorHere(venue))
   return (
     <>
       <div className="dbuoy__head" data-buoy-state="data">
         {near}
-        {out ? (
-          <>
-            <p className="dhead__big" data-buoy-head="faces">≈ {waveHeight(feetToMeters(faceHere ?? 0), units)} here</p>
-            <p className="dhead__line" data-buoy-out>{waveHeight(top.b.waveM, units)} wind chop blowing out to sea · {top.b.buoy.id}{how === '' ? '' : ` · ${how}`}</p>
-          </>
-        ) : (
-          <>
-            <p className="dhead__big" data-buoy-head="raw">{waveHeight(top.b.waveM, units)}</p>
-            <p className="dhead__line">{how === '' ? `${top.b.buoy.id}, the forecast's buoy` : `${top.b.buoy.id}, the forecast's buoy · ${how}`}</p>
-          </>
-        )}
+        <p className="dbuoy__headline" data-buoy-head={faceHere === null ? 'raw' : 'faces'}>
+          <span className="dbuoy__hname">{shortBuoyName(top.b)}</span> <span className="dbuoy__hft">{waveHeight(top.b.waveM, units)}</span>
+          {faceHere === null ? null : (
+            <span className="dbuoy__hbeach" data-buoy-faces>
+              {' · '}≈ {waveHeight(feetToMeters(faceHere), units)} at this beach
+            </span>
+          )}
+        </p>
+        <p className="dhead__line" data-buoy-out={out ? '' : undefined}>
+          {out ? 'Wind chop blowing out to sea · ' : ''}
+          {how === '' ? `${top.b.buoy.id}, the forecast's buoy` : `${top.b.buoy.id}, the forecast's buoy · ${how}`}
+        </p>
         <ForecastLine venue={venue} nearest={rows[0].b} marine={marine} marineFailed={marineFailed} facing={facing} timeZone={timeZone} units={units} />
-        {out ? null : <FacesLine venue={venue} nearest={rows[0].b} facing={facing} units={units} />}
       </div>
       <section className="dbuoy__mapcard" aria-label="Where the buoys are">
         <BuoyMap venue={venue} rows={rows} units={units} />
@@ -183,7 +190,8 @@ function ForecastLine({ venue, nearest, marine, marineFailed, facing, timeZone, 
     line =
       face === null || fFace === null
         ? `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
-        : `${word === null ? '' : `${word.charAt(0).toUpperCase()}${word.slice(1)} · `}as faces ≈ ${waveHeight(feetToMeters(face), units)}, forecast ${waveHeight(feetToMeters(fFace), units)}`
+        : /* S2.4: the beach's number is the header's; this line says only the forecast's beside it. */
+          `${word === null ? '' : `${word.charAt(0).toUpperCase()}${word.slice(1)} · `}forecast ≈ ${waveHeight(feetToMeters(fFace), units)} at this beach`
   } else {
     const f = hourlyAt(marine, 'wave_height', nearest.at)
     const v = versusForecast(nearest.waveM, f)
@@ -194,22 +202,6 @@ function ForecastLine({ venue, nearest, marine, marineFailed, facing, timeZone, 
           `${v === 'smaller' ? 'Smaller than forecast · ' : v === 'bigger' ? 'Bigger than forecast · ' : ''}${nearest.buoy.id} ${waveHeight(nearest.waveM, units)}, forecast ${waveHeight(f, units)}`
   }
   return <p className="dhead__line dbuoy__vs">{line}</p>
-}
-
-/*
- * Batch Beach, Section 2 (10 Nov: the Surf page said "≈ 3.0 ft" and this page
- * "beach 2.0 ft" for the same buoy; "beach" was the model's open-water
- * height). The beach's faces from the nearest buoy, by the Surf page's own
- * function and facing: one buoy→beach number in the app.
- */
-function FacesLine({ venue, nearest, facing, units }: { venue: LatLon; nearest: OkBuoy; facing: number | null; units: Units }) {
-  const ft = facing === null ? null : buoyFaceFt(nearest, facing, factorHere(venue))
-  if (ft === null) return null
-  return (
-    <p className="dhead__line dbuoy__vs" data-buoy-faces>
-      {nearest.buoy.id} as faces at this beach ≈ {waveHeight(feetToMeters(ft), units)}
-    </p>
-  )
 }
 
 /* ------------------------------------------------------------------ map */
@@ -297,7 +289,7 @@ export function BuoysHow({ venue, buoys, units }: { venue: LatLon; buoys: OkBuoy
           {shortBuoyName(b)} ({b.buoy.id}): {formatRange(leg.meters, units.distance)}, bearing {Math.round(leg.bearingToSpot)}° to the spot{buoySplit(b) === null ? '' : `; ${buoySplit(b)}`}.
         </p>
       ))}
-      <p>Height is the significant wave height (WVHT), period the dominant period (DPD), direction where those waves come from (MWD). The big number is the biggest of these buoys’ heights.</p>
+      <p>Height is the significant wave height (WVHT), period the dominant period (DPD), direction where those waves come from (MWD). The header is the forecast’s buoy, the nearest, and “≈ at this beach” is its reading as wave faces at the beach’s facing, the Surf page’s own reckoning; with no facing known, the buoy’s reading alone.</p>
       <p>
         Travel time: deep-water group speed cg = g·T / 4π (g = {G} m/s², T the dominant period); 10 s is 7.8 m/s. Open water only: the last shallow stretch is slower.
       </p>

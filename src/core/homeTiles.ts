@@ -150,8 +150,9 @@ export function warningMoment(alerts: readonly { event: string; ends: Date | nul
 export function leadWords(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000))
   if (m < 1) return 'now'
-  if (m < 60) return `${m} m`
-  return m % 60 === 0 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 60)} h ${m % 60} m`
+  /* Batch SIMPLE-7, S2.6 (7 Dec: "RAIN IN 6 M"): minutes are "min", never a bare "m" (metres). */
+  if (m < 60) return `${m} min`
+  return m % 60 === 0 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 60)} h ${m % 60} min`
 }
 
 /**

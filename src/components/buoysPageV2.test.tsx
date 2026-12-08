@@ -46,7 +46,7 @@ const NEVER = /\b(safe|clear|all clear|no hazard)/i
 
 describe('the Buoys page v2', () => {
   it('headline: Near <spot>, the buoy the forecast uses (Batch TRUTH: 44099, the nearest, not 44100\'s bigger 0.9 m), its period and direction', () => {
-    expect(render()).toMatch(/^ ?Near Sandbridge 2\.3 ft 44099, the forecast(&#x27;|')s buoy · 8 s from the ESE /)
+    expect(render()).toMatch(/^ ?Near Sandbridge Cape Henry 2\.3 ft 44099, the forecast(&#x27;|')s buoy · 8 s from the ESE /)
   })
 
   it('the list: each buoy and its time; a travel time only for Cape Henry (Duck’s waves head west, past the pier)', () => {
@@ -88,10 +88,49 @@ describe('the Buoys page v2', () => {
     const b = readings[0]
     const ft = buoyFaceFt({ waveM: b.waveM, periodS: b.periodS, fromDeg: b.fromDeg }, 80, beachFactorAt(PIER))
     expect(ft).not.toBeNull()
-    expect(render({ facing: 80 })).toContain(`${b.buoy.id} as faces at this beach ≈ ${(ft as number).toFixed(1)} ft`)
-    /* No facing yet: no faces number, and the model's height is never called "beach". */
-    expect(render()).not.toContain('as faces at this beach')
+    expect(render({ facing: 80 })).toContain(`Cape Henry 2.3 ft · ≈ ${(ft as number).toFixed(1)} ft at this beach`)
+    /* No facing yet: no beach number, and the model's height is never called "beach". */
+    expect(render()).not.toContain('at this beach')
     expect(render({ facing: 80 })).not.toMatch(/, beach \d/)
+  })
+
+  /*
+   * Batch SIMPLE-7, S2.4 (7 Dec: the header's big number and the card under it
+   * both said 4.9 ft): the header once, "Cape Henry 4.9 ft · ≈ 2.3 ft at this
+   * beach", then the map and the list. The beach's number is buoyFaceFt's,
+   * and it is said once on the page; the forecast line never says it again.
+   */
+  it('S2.4: the header says the buoy and the beach once, then the map, then the list', () => {
+    const b = readings[0]
+    const ft = (buoyFaceFt({ waveM: b.waveM, periodS: b.periodS, fromDeg: b.fromDeg }, 80, beachFactorAt(PIER)) as number).toFixed(1)
+    const parts = marine(0.7)
+    parts.values.swell_wave_height = parts.times.map(() => 0.5)
+    parts.values.swell_wave_period = parts.times.map(() => 9)
+    parts.values.swell_wave_direction = parts.times.map(() => 100)
+    const h = html({ facing: 80, marine: parts })
+    const head = /<div class="dbuoy__head"[^]*?<\/div>/.exec(h)?.[0] ?? ''
+    const headText = head.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(headText).toContain(`Cape Henry 2.3 ft · ≈ ${ft} ft at this beach`)
+    /* Once in the header: no second big number, no faces line after it. */
+    expect(head.match(/dhead__big/g)).toBeNull()
+    expect(headText.split('2.3 ft').length - 1).toBe(1)
+    expect(headText.split(`${ft} ft`).length - 1).toBe(1)
+    const text = render({ facing: 80, marine: parts })
+    expect(text.split(`≈ ${ft} ft`).length - 1).toBe(1)
+    expect(text).toMatch(/forecast ≈ \d+\.\d ft at this beach/)
+    /* Header, then the map, then the list. */
+    const iHead = h.indexOf('dbuoy__headline')
+    const iMap = h.indexOf('dbuoy__mapcard')
+    const iList = h.indexOf('dbuoy__listcard')
+    expect(iHead).toBeGreaterThan(-1)
+    expect(iHead).toBeLessThan(iMap)
+    expect(iMap).toBeLessThan(iList)
+  })
+
+  it('S2.4: chop blowing out to sea keeps the one header, the buoy and the beach', () => {
+    const r0 = { ...readings[0], fromDeg: 270 }
+    const text = render({ facing: 90, board: { kind: 'data', readings: [r0, ...readings.slice(1)] } })
+    expect(text).toMatch(/Cape Henry 2\.3 ft · ≈ \d+\.\d ft at this beach Wind chop blowing out to sea · 44099/)
   })
 
   it('no buoy: a dash and the reason, no number', () => {

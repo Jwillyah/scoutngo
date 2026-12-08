@@ -96,7 +96,7 @@ describe('the rain strip takes the line\'s place when rain is now or within 2 h'
 describe('the rain and fog moments', () => {
   it('"Rain in 20 min" for Surf, Shoot and Drone, not for Fish or Just weather', () => {
     const m = rainMoment({ state: 'starting', startsAt: new Date(NOW.getTime() + 20 * 60_000), intensity: 'light' }, NOW, TZ)
-    expect(m?.eyebrow).toBe('Rain in 20 m')
+    expect(m?.eyebrow).toBe('Rain in 20 min')
     expect(m?.line).toBe('Light · from 2:40 PM')
     expect(m?.target).toBe('weather')
     for (const p of ['surf', 'shoot', 'drone'] as const) expect(pickMoment([m], p, NOW)?.kind).toBe('rain')

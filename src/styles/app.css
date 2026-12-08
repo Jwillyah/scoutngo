@@ -19334,6 +19334,27 @@ a.about__row * {
   margin: 0 0 2px;
   color: rgb(255 255 255 / 0.75);
 }
+/* Batch SIMPLE-7, S2.4: the one header, "Cape Henry 4.9 ft · ≈ 2.3 ft at this beach"; the beach part goes to its own line when narrow, never mid-word. */
+.dbuoy__headline {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.dbuoy__hbeach {
+  display: inline-block;
+  font-size: 22px;
+  color: rgb(255 255 255 / 0.9);
+}
+@media (max-height: 700px) {
+  .dbuoy__headline {
+    font-size: 26px;
+  }
+  .dbuoy__hbeach {
+    font-size: 19px;
+  }
+}
 .dbuoy__vs {
   color: rgb(255 255 255 / 0.75);
   font-size: var(--text-xs);

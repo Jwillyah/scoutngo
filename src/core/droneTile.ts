@@ -1,0 +1,34 @@
+/*
+ * THE DRONE TILE'S Y-SCALE (Batch SIMPLE-7, S2.6, 7 Dec: the mini chart had
+ * no scale, and with no drone a 15 kt floor left most of it empty).
+ *
+ * The top is the next step of SCALE_STEP above the most of the hours shown
+ * and, when a drone is set, its limit, so the limit line always sits inside
+ * the drawing. With no drone the hours alone set it: no room kept for a line
+ * that is not there. Never under one step. Values are in the unit the tile
+ * says (kt, mph or km/h); the label carries it ("30 kt").
+ */
+export const SCALE_STEP = 5
+
+export function droneScale(values: readonly (number | null)[], limit: number | null, unit: string): { top: number; label: string } {
+  const most = Math.max(0, ...values.map((v) => (v !== null && Number.isFinite(v) ? v : 0)), limit !== null && Number.isFinite(limit) ? limit : 0)
+  /* Strictly above the most, so neither the tallest bar nor the limit line sits on the top edge. */
+  const top = (Math.floor(most / SCALE_STEP) + 1) * SCALE_STEP
+  return { top, label: `${top} ${unit}` }
+}
+
+/**
+ * The Drone tile's value and line (Batch SIMPLE-7, S2.6, 7 Dec: "28 kt" over
+ * "28 kt at 400 ft" said the speed twice). The speed is said once: under a
+ * word ("Breezy", against the drone's limit) the line carries it, "28 kt at
+ * 400 ft · limit 25"; with no word the value is the speed and the line only
+ * "at 400 ft". A blocker in the FAA data leads ("FAA approval" / "needed ·
+ * 0 ft zone"). `speed` is the wind at 400 ft in words ("28 kt"), null when not
+ * forecast: then no value and no line.
+ */
+export function droneTileWords(speed: string | null, tag: string | null, blockerWhy: string | null, limitWords: string | null): { value: string | null; line: string | null } {
+  if (blockerWhy !== null) return { value: 'FAA approval', line: `needed · ${blockerWhy}` }
+  if (speed === null) return { value: tag, line: null }
+  const limit = limitWords === null ? '' : ` · limit ${limitWords}`
+  return tag !== null ? { value: tag, line: `${speed} at 400 ft${limit}` } : { value: speed, line: `at 400 ft${limit}` }
+}
