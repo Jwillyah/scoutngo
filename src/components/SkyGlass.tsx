@@ -1,3 +1,4 @@
+import '../styles/sky-glass.css'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { hexRgb, skyMotionState, type SkyGlassScene } from '../core/skyGlass.ts'
 import { readStillSky } from '../lib/liveSkySetting.ts'

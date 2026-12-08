@@ -15,15 +15,16 @@
  *   Now       the cams: a big card and links, every one a link out to its
  *             owner (target _blank, noopener), no <img>, <video> or <iframe>
  *             of a cam anywhere (nothing fetched or kept by us); rows Clouds
- *             (the station and its age) · Moving · Rare light · Next, then
- *             More details
- *   Tonight   the call (Flat / A little / Some color / Good / Fire and its five dots, or No call yet),
- *             the drawn sky (an SVG, never an image), rows Golden · Color ·
- *             Blue hour · Moon, "Best spot near me ›" and "Viewfinder ›"
- *   Sunrise   the same, the rows in the morning's order
- *   Night     "N% lit", the moon drawn, 14 nights with FULL on the 24th,
- *             rows Next full · Next new · Darkest nights · Milky Way · Next
- *             shower
+ *             (the station and its age) · Moving · (Rare light, only when
+ *             it fires, SIMPLE-7 S2.10) · Next, then More details
+ *   Tonight   SIMPLE-7, S2.10 (mockup sky_A.png): the call (Flat / A little / Some color / Good / Fire and its
+ *             five dots, or No call yet), the Color tonight card, The light (golden · sunset · blue · dark),
+ *             the tiles Why · Call today · Moon · Cams, "Viewfinder ›"; More details opened: rows Golden ·
+ *             Color · Blue hour · Moon and the drawn sky (an SVG, never an image)
+ *   Sunrise   the same, the light and the rows in the morning's order
+ *   Night     SIMPLE-7, S2.10 (mockup sky_night_A.png): one answer (Darkest sky / Dark sky / Moonlit sky /
+ *             Bright moon) and its moon and dark line, 14 nights with FULL on the 24th, the tiles Dark nights ·
+ *             Meteors · Milky Way · Full moon
  *   every tab nothing covered (header, first row, foot each on top at its
  *             centre), the foot inside the window and above the home bar,
  *             nothing under the status bar, every button 44 px, no sideways
@@ -76,12 +77,22 @@ const LOOKS = [
   { key: 'standalone', w: 390, h: 844, top: 47, bottom: 34 },
 ]
 const TABS = [
-  { id: 'now', pill: /^Now$/, rows: ['Clouds', 'Moving', 'Rare light', 'Next', 'More details'] },
-  /* Batch SIMPLE-3, Section 3.1: fixed pills; the day is in the eyebrow. The last row is the Moon, or the Fog when there is fog at the event (S1.2). */
-  { id: 'sunrise', pill: /^Sunrise$/, rows: ['Blue hour', 'Color', 'Golden', 'Moon|Fog', 'More details'] },
-  { id: 'sunset', pill: /^Sunset$/, rows: ['Golden', 'Color', 'Blue hour', 'Moon|Fog', 'More details'] },
-  { id: 'night', pill: /^Night$/, rows: ['Next full', 'Next new', 'Darkest nights', 'Milky Way', 'Next shower'] },
+  /* SIMPLE-7, S2.10: "Rare light" only when it fires (the row is left out otherwise). */
+  { id: 'now', pill: /^Now$/, rows: ['Clouds', 'Moving', 'Rare light?', 'Next', 'More details'] },
+  /*
+   * Batch SIMPLE-3, Section 3.1: fixed pills; the day is in the eyebrow. SIMPLE-7, S2.10 (mockup sky_A.png): the event
+   * tabs keep no rows of their own, only More details; the light rows (the last the Moon, or the Fog, S1.2) are in it.
+   */
+  { id: 'sunrise', pill: /^Sunrise$/, rows: ['More details'], more: ['Blue hour', 'Color', 'Golden', 'Moon|Fog'] },
+  { id: 'sunset', pill: /^Sunset$/, rows: ['More details'], more: ['Golden', 'Color', 'Blue hour', 'Moon|Fog'] },
+  /* SIMPLE-7, S2.10 (mockup sky_night_A.png): no rows; the tiles. */
+  { id: 'night', pill: /^Night$/, rows: [], tiles: ['dark', 'meteors', 'milkyway', 'full'] },
 ]
+/* The rows match, "x?" a row that may be left out. */
+const rowsMatch = (want, got) => {
+  const need = want.filter((r) => !r.endsWith('?') || got.includes(r.slice(0, -1))).map((r) => r.replace(/\?$/, ''))
+  return got.length === need.length && need.every((r, i) => r.split('|').includes(got[i]))
+}
 
 let problems = 0
 let looked = 0
@@ -132,6 +143,9 @@ const LOOK = `(() => {
     strip: root.querySelectorAll('.snight__day').length,
     full: [...root.querySelectorAll('.snight__day--full .snight__num')].map((e) => e.textContent),
     moon: !!root.querySelector('.snight__moon svg'),
+    tiles: [...root.querySelectorAll('[data-sky-tile]')].map((e) => e.getAttribute('data-sky-tile')),
+    lightTicks: [...root.querySelectorAll('[data-light-tick]')].map((e) => e.getAttribute('data-light-tick')),
+    colorCard: root.querySelector('[data-color-card]')?.getAttribute('data-color-card') ?? null,
     how: foot?.querySelector('.dpage__link')?.textContent ?? null,
     safety: foot?.querySelector('.dpage__safety')?.textContent ?? null,
     top: { back: onTop(root.querySelector('.ppage__back')), title: onTop(root.querySelector('.ppage__title')), firstRow: rows.length === 0 || rows[0].getBoundingClientRect().bottom > innerHeight - 60 || onTop(rows[0]), foot: onTop(foot?.querySelector('.dpage__link')) },
@@ -256,7 +270,7 @@ try {
       await page.screenshot({ path: join(OUT, `sky-${tab.id}-${look.key}.png`) })
       if (t.title !== 'Sky') fail(`${k}: the title reads ${JSON.stringify(t.title)}`)
       if (!/^Chic.s Beach · now$/.test(t.sub ?? '')) fail(`${k}: the line under the title reads ${JSON.stringify(t.sub)}`)
-      if (t.labels.length !== tab.rows.length || tab.rows.some((r, i) => !r.split('|').includes(t.labels[i]))) fail(`${k}: the rows are ${JSON.stringify(t.labels)}, not ${JSON.stringify(tab.rows)}`)
+      if (!rowsMatch(tab.rows, t.labels)) fail(`${k}: the rows are ${JSON.stringify(t.labels)}, not ${JSON.stringify(tab.rows)}`)
       if (t.how !== 'How we got this ›') fail(`${k}: the foot's left reads ${JSON.stringify(t.how)}`)
       /* SIMPLE-5 addendum 4, E4.4: "How we got this" shows its first 5 lines; "Read all" shows the rest. Once, on Now. */
       if (tab.id === 'now') {
@@ -286,7 +300,8 @@ try {
       if (tab.id === 'now') {
         if (t.value === null || t.value === '—') fail(`${k}: Now's big value is ${JSON.stringify(t.value)} with a fresh station report`)
         if (!/^Broken 5,500 ft KNTU · \d+ min$/.test(t.values[0] ?? '')) fail(`${k}: the Clouds row reads ${JSON.stringify(t.values[0])}, not the station's deck and its age`)
-        if (!/^(Sunset|Sunrise) \d{1,2}:\d\d [AP]M/.test(t.values[3] ?? '')) fail(`${k}: the Next row reads ${JSON.stringify(t.values[3])}`)
+        const nextAt = t.labels.indexOf('Next')
+        if (!/^(Sunset|Sunrise) \d{1,2}:\d\d [AP]M/.test(t.values[nextAt] ?? '')) fail(`${k}: the Next row reads ${JSON.stringify(t.values[nextAt])}`)
         if (t.camLinks === 0 && !/No sky cam/.test(t.camText ?? '')) fail(`${k}: no cams and no words saying so`)
         if (!t.camLinksOut) fail(`${k}: a cam opens other than as a link out to its owner`)
         if (t.camMedia !== 0) fail(`${k}: ${t.camMedia} cam picture(s) loaded by the app; every cam today is link-out only`)
@@ -304,6 +319,18 @@ try {
         }
       }
       if (tab.id === 'sunset' || tab.id === 'sunrise') {
+        /* SIMPLE-7, S2.10: the card, The light and the four tiles on the page; then More details opened, and what moved there read. */
+        if (t.colorCard === null) fail(`${k}: no Color tonight card`)
+        const wantTicks = tab.id === 'sunset' ? 'golden|sunset|blue|dark' : 'blue|glow|sunrise|golden ends'
+        if (t.lightTicks.join('|') !== wantTicks) fail(`${k}: The light reads ${JSON.stringify(t.lightTicks)}, not ${wantTicks}`)
+        if (t.tiles.join('|') !== 'why|call|moon|cams') fail(`${k}: the tiles are ${JSON.stringify(t.tiles)}`)
+        if (t.scene !== null) fail(`${k}: the drawing is on the page; it belongs in More details`)
+        const actions = t.actions
+        await page.locator('.tipage.spage .tipage__more').first().tap({ timeout: 4000 }).catch(() => fail(`${k}: no More details`))
+        await wait(700)
+        const opened = await ev(LOOK)
+        t = { ...opened, labels: opened.labels.slice(1), values: opened.values.slice(1), actions }
+        if (!rowsMatch(tab.more, t.labels)) fail(`${k}: More details' rows are ${JSON.stringify(t.labels)}, not ${JSON.stringify(tab.more)}`)
         /* Batch SIMPLE-6, H12: the call on the 5-step scale, its word and five dots filled to the step (src/core/skyStep.ts). */
         if (!/^(Flat|A little|Some color|Good|Fire|No call yet)$/.test(t.value ?? '')) fail(`${k}: the call reads ${JSON.stringify(t.value)}`)
         const stepOf = { Flat: 1, 'A little': 2, 'Some color': 3, Good: 4, Fire: 5 }[t.value ?? ''] ?? null
@@ -330,11 +357,15 @@ try {
         if (!/^(Golden|Blue hour)/.test(t.values[0] ?? '') && !/\d:\d\d [AP]M–\d/.test(t.values[0] ?? '')) fail(`${k}: the first light row reads ${JSON.stringify(t.values[0])}`)
         if (t.labels[3] === 'Moon' && !/^\d+% · (up|down)/.test(t.values[3] ?? '')) fail(`${k}: the Moon row reads ${JSON.stringify(t.values[3])}`)
         if (t.labels[3] === 'Fog' && !/^(Likely|Possible)/.test(t.values[3] ?? '')) fail(`${k}: the Fog row reads ${JSON.stringify(t.values[3])}`)
-        if (JSON.stringify(t.actions) !== JSON.stringify(['Best spot near me ›', 'Viewfinder ›'])) fail(`${k}: the buttons are ${JSON.stringify(t.actions)}`)
+        if (JSON.stringify(t.actions) !== JSON.stringify(['Viewfinder ›'])) fail(`${k}: the buttons are ${JSON.stringify(t.actions)}`)
+        /* Closed again, so the page is as the next step expects it. */
+        await page.locator('.tipage.spage .tipage__more').first().tap({ timeout: 4000 }).catch(() => {})
+        await wait(400)
       }
       if (tab.id === 'night') {
-        if (!/^\d{1,3}% lit$/.test(t.value ?? '')) fail(`${k}: Night's value reads ${JSON.stringify(t.value)}`)
-        if (!t.moon) fail(`${k}: tonight's moon is not drawn`)
+        if (!/^(Darkest sky|Dark sky|Moonlit sky|Bright moon)$/.test(t.value ?? '')) fail(`${k}: Night's answer reads ${JSON.stringify(t.value)}`)
+        if (!/(New moon|Full moon|Moon \d{1,3}% lit)/.test(t.line ?? '') || !/(dark after \d{1,2}:\d\d [AP]M|dark now|never fully dark tonight)/.test(t.line ?? '')) fail(`${k}: Night's line reads ${JSON.stringify(t.line)}`)
+        if (t.tiles.join('|') !== tab.tiles.join('|')) fail(`${k}: Night's tiles are ${JSON.stringify(t.tiles)}`)
         if (t.strip !== 14) fail(`${k}: ${t.strip} nights in the strip, not 14`)
         if (!t.full.includes('24')) fail(`${k}: FULL is not on the 24th (${JSON.stringify(t.full)})`)
         const m = b.moon

@@ -1,0 +1,252 @@
+/*
+ * THE SKY PAGE IN THE SKY GLASS STYLE (SIMPLE-7, S2.10; mockups sky_A.png,
+ * sky_night_A.png). The drawn sky (src/components/SkyGlass.tsx) is behind;
+ * the cards are W1's glass (--d-card, --d-edge). Colours from tokens.css only.
+ * Loaded by the renderer itself, so the home's drawn sky is placed without
+ * the Weather page's sheet (src/styles/weather-glass.css has the same rule).
+ */
+.skyglass {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.sglass .tipage__card {
+  background: var(--d-card);
+  border: 1px solid var(--d-edge);
+  border-radius: 24px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.sglass__color,
+.sglass__light,
+.sglass__tile,
+.sglass__rate {
+  padding: 14px 16px;
+}
+.sglass .snight__moments > .snight__label {
+  margin: 0;
+  padding: 12px 14px 0;
+}
+.sglass__label {
+  margin: 0 0 6px;
+  font-size: var(--text-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.8);
+}
+.sglass__line,
+.sglass__tileline {
+  margin: 6px 0 0;
+  font-size: var(--text-md);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.sglass__tileline b {
+  display: block;
+  font-size: var(--text-lg);
+}
+.sglass__cloud {
+  margin: 2px 0 0;
+  font-size: var(--text-md);
+  color: rgb(255 255 255 / 0.8);
+}
+
+/* Color tonight */
+.sglass__best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: var(--text-lg);
+}
+.sglass__map .bsky__page {
+  min-height: 0;
+}
+.sglass__map .bsky__map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  border-radius: 16px;
+}
+.sglass__go,
+.sglass__more {
+  display: block;
+  min-height: 44px;
+  margin: 6px 0 0 auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font: inherit;
+  font-weight: var(--weight-medium);
+}
+
+/* The light */
+.sglass__bar {
+  position: relative;
+  height: 14px;
+  margin: 18px 0 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+}
+.sglass__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.sglass__band:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.sglass__band:last-of-type {
+  border-radius: 0 999px 999px 0;
+}
+.sglass__band--golden {
+  background: var(--sun);
+}
+.sglass__band--color {
+  background: linear-gradient(90deg, var(--sun-rise), var(--sun-set));
+}
+.sglass__band--blue {
+  background: linear-gradient(90deg, var(--sun-set), var(--moon));
+}
+.sglass__band--dark {
+  background: var(--moon);
+}
+.sglass__tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--white);
+}
+.sglass__peak {
+  position: absolute;
+  top: -14px;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  border-right: 7px solid transparent;
+  border-left: 7px solid transparent;
+  border-bottom: 10px solid var(--white);
+}
+.sglass__ticks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sglass__ticks li {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+  color: rgb(255 255 255 / 0.8);
+}
+.sglass__ticks li:nth-child(n + 2) {
+  text-align: center;
+}
+.sglass__ticks li:last-child {
+  text-align: right;
+}
+.sglass__ticks b {
+  color: var(--white);
+  font-size: var(--text-md);
+}
+
+/* The 2×2 tiles */
+.sglass__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sglass__tile {
+  min-width: 0;
+  margin: 0;
+}
+.sglass__tilein {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+}
+.sglass__tilebtn {
+  min-height: 44px;
+}
+.sglass__tile .skystep__strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.sglass__moon {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+.sglass__cam {
+  display: block;
+  min-height: 44px;
+  padding: 10px 0 0;
+  color: var(--white);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* How was it? */
+.sglass__rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sglass__ratehead {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.sglass__ratehead b {
+  font-size: var(--text-lg);
+}
+.sglass__ratehead span {
+  color: rgb(255 255 255 / 0.8);
+}
+.sglass__dots {
+  display: flex;
+}
+.sglass__dot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sglass__dot i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--sun-rise);
+}
+.sglass__dot--on i {
+  background: var(--sun-rise);
+}
+.spage__morepic {
+  margin: 10px 0;
+}

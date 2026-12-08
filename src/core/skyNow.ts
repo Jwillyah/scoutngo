@@ -174,3 +174,13 @@ export function withDoubt(read: CallRead | null, doubt: StationDoubt | null): Ca
   if (read === null || doubt === null || read.call === null || read.call === 'Maybe' || read.confirmed) return read
   return { ...read, call: 'Maybe', why: `${read.call === 'Skip' ? 'Less sure than the models' : 'Less sure'}: ${doubt.line}. ${read.why}` }
 }
+
+/*
+ * SIMPLE-8 (S2.10 strike): the Now tab's "Rare light" row. Shown when a rare
+ * light fires now, or when the week's forecast holds one ahead (the row's
+ * "next: Fog Today 7:40 AM ›" is the one door to the week's list, which the
+ * map's status line opens); hidden only when there is nothing at all.
+ */
+export function rareRowShown(firingNow: boolean, weekRows: readonly unknown[] | null | 'loading'): boolean {
+  return firingNow || (Array.isArray(weekRows) && weekRows.length > 0)
+}

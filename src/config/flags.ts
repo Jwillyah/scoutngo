@@ -313,3 +313,25 @@ export const SURF_TAPIN_PAGE = false
  * which way the cam faces in words. On, the drawing again.
  */
 export const CAM_HORIZON_ART = false
+
+/**
+ * SIMPLE-7, S2.10 (mockups sky_A.png, sky_night_A.png): the Sky page in the
+ * Sky Glass style. On: Sunset / Sunrise open on the call, the Color tonight
+ * card (the best-spot map, Color tonight's own kept answer; a tap opens the
+ * full page), The light, the Why · Call today · Moon · Cams tiles and "How was
+ * it?"; the light rows, the drawing, the why lines and the station rows sit
+ * behind More details. Night: one computed answer, the next moment, the two
+ * weeks and the Dark nights · Meteors · Milky Way · Full moon tiles. Now: Rare
+ * light only when it fires. OFF: the SIMPLE-5 rows layout, unchanged.
+ */
+export const SKY_GLASS_PAGE = true
+
+/**
+ * SIMPLE-7, S2.9 item 3 and S2.10: the home's drawn sky (TileHome) is W1's
+ * engine (src/components/SkyGlass.tsx, src/lib/useSkyGlassNow.ts), the same
+ * the Weather and Sky pages draw, so the three always match. The ground class
+ * (home--golden …) stays src/core/liveSky.ts's. OFF: the live-sky drawing
+ * (src/components/LiveSky.tsx), unchanged. Settings › Live sky off still
+ * draws nothing.
+ */
+export const HOME_SKY_GLASS = true

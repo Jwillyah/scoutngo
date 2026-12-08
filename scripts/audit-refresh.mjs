@@ -438,7 +438,7 @@ const CASES = {
           const home = document.querySelector('.home.homep')
           const ind = document.querySelector('.homep__pullind')
           const r = ind?.getBoundingClientRect() ?? null
-          const slid = [...(home?.children ?? [])].filter((el) => !el.matches('.homep__pullind, .homep__progress, .lsky, .homep__pull'))
+          const slid = [...(home?.children ?? [])].filter((el) => !el.matches('.homep__pullind, .homep__progress, .lsky, .skyglass, .homep__pull'))
           const tops = slid.map((el) => el.getBoundingClientRect()).filter((b) => b.height > 0).map((b) => b.top)
           const cards = [...document.querySelectorAll('.home [data-tile], .home .hmoment, .home .homep__head, .home [data-refresh-line]')].map((el) => ({ k: el.getAttribute('data-tile') ?? String(el.className).split(' ')[0], b: el.getBoundingClientRect() }))
           const over = r === null || r.height === 0 ? [] : cards.filter(({ b }) => b.height > 0 && r.top < b.bottom && r.bottom > b.top && r.left < b.right && r.right > b.left).map(({ k }) => k)

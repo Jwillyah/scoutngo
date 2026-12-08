@@ -142,7 +142,8 @@ try {
     /* Batch SIMPLE-2, Section 4: "Best spot near me ›" is on the Sky page's Sunrise and Sunset tabs (Sunrise is second, SIMPLE-3 S3.1). */
     await tap('.tipage.spage .tipage__tabs [role="tab"] >> nth=1')
     await wait(800)
-    if (!(await tap('.tipage.spage .tipage__btn:has-text("Best spot near me")'))) fail(`${label}: the Sky page's "Best spot near me" did not open`)
+    /* SIMPLE-7, S2.10: the Color tonight card is the door ("Best spot · map ›"); the separate button is gone. */
+    if (!(await tap('.tipage.spage [data-color-open]'))) fail(`${label}: the Sky page's Color tonight card did not open`)
     // </open>
     await wait(5000)
     if (!(await ev(`!!document.querySelector('.bsky')`))) {

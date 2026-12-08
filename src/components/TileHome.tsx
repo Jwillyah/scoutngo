@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
-import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS } from '../config/flags.ts'
+import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -67,6 +67,8 @@ import { keepHomeLine } from '../lib/homeLine.ts'
 import { BarsPic, FishPic, MomentIcon, SkyPic, TidePic, WindPic, type Tick } from './HomePics.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { LiveSkyDraw } from './LiveSky.tsx'
+import { SkyGlass } from './SkyGlass.tsx'
+import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormTiles, warningCard } from '../core/stormWords.ts'
 import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
@@ -283,6 +285,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     shareSkyWordNow(venue, fast !== null ? 'Coming and going' : (cond?.word ?? null))
   }, [venue, fast?.lo, fast?.hi, cond?.word]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = useLiveSky('home', venue, now, at('weather_code', now), cover, cond?.word ?? null)
+  /* SIMPLE-7, S2.9/S2.10: the home's drawn sky is W1's engine, fed as the Weather and Sky pages feed it (sun altitude first, clouds second), so the three always match. */
+  const glassSky = useSkyGlassNow(venue, now, at('weather_code', now), cover, cond?.word ?? null)
   const ground = play.inPlay || live === null ? groundOf(getPosition(now, venue.lat, venue.lon).altitude, at('weather_code', now), play.inPlay) : live.ground
 
   const day = brief.days[0] ?? null
@@ -541,7 +545,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         </p>
       )}
       {/* SIMPLE-7 W1: the Just weather home draws its own sky (src/components/SkyGlass.tsx), not this one under it. */}
-      {live === null || play.inPlay || (weatherHome && WEATHER_GLASS) ? null : <LiveSkyDraw sky={live} />}
+      {live === null || play.inPlay || (weatherHome && WEATHER_GLASS) ? null : HOME_SKY_GLASS ? <SkyGlass scene={glassSky} /> : <LiveSkyDraw sky={live} />}
       <header className="homep__head">
         <button type="button" className="homep__spot home__spot" onClick={onSwitchSpot} disabled={onSwitchSpot === undefined} aria-label={`${placeName}: find a spot`}>
           <span className="homep__spotname home__spotname" data-spot-name>

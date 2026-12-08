@@ -78,11 +78,12 @@ function MoonSeenLine({ venue, rise, azimuth, now }: { venue: LatLon; rise: Date
   )
 }
 
-export function SkyNightMoments({ night, clock, onPlan, venue, now }: { night: MoonNightTab; clock: (d: Date) => string; onPlan?: (at: Date) => void; venue?: LatLon; now?: Date }) {
-  const shown = night.moments.slice(0, MOMENTS_SHOWN)
+export function SkyNightMoments({ night, clock, onPlan, venue, now, max = MOMENTS_SHOWN, title }: { night: MoonNightTab; clock: (d: Date) => string; onPlan?: (at: Date) => void; venue?: LatLon; now?: Date; /** SIMPLE-7, S2.10: one card, "Next moment". */ max?: number; title?: string }) {
+  const shown = night.moments.slice(0, max)
   if (shown.length === 0) return null
   return (
-    <section className="tipage__card snight__moments" aria-label="Moon moments">
+    <section className="tipage__card snight__moments" aria-label={title ?? 'Moon moments'}>
+      {title === undefined ? null : <p className="snight__label">{title}</p>}
       {shown.map((m) => {
         const w = momentWords(m, clock)
         return (

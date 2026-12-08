@@ -112,3 +112,31 @@ export function useKeptBestSky(spot: LatLon | null, now: Date): Pick<BestSky, 'e
   const minute = Math.floor(now.getTime() / 60_000)
   return useMemo(() => (spot === null ? { event: null, ranked: [], here: null } : keptBestSky(spot, new Date(minute * 60_000))), [spot?.lat, spot?.lon, minute, tick]) // eslint-disable-line react-hooks/exhaustive-deps
 }
+
+/**
+ * SIMPLE-7, S2.10: the Sky page's Color tonight card draws the map from the
+ * kept answer, whole (the grid too), with the radius it was asked at. Never
+ * asks: with nothing kept, the card is a door to the page that asks.
+ */
+export function keptBestSkyFull(spot: LatLon, now: Date, store: Store | null = local(), clock: number = Date.now()): { sky: BestSky; radius: RadiusMi } | null {
+  const event = nextColorEvent(spot, now)
+  const e = read(store)
+  if (event === null || e === null || e.place !== placeKey(spot, event.at) || !fresh(e, clock)) return null
+  const got = e.got
+  return { radius: e.radius as RadiusMi, sky: { status: 'ok', event, grid: got.grid, ranked: e.ranked, here: e.here, asked: got.asked, satAt: got.satAt === null ? null : new Date(got.satAt), satAsked: got.satAsked, drift: got.drift, station: got.station } }
+}
+
+export function useKeptBestSkyFull(spot: LatLon, now: Date): { sky: BestSky; radius: RadiusMi } | null {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1)
+    window.addEventListener(CHANGED, again)
+    window.addEventListener('storage', again)
+    return () => {
+      window.removeEventListener(CHANGED, again)
+      window.removeEventListener('storage', again)
+    }
+  }, [])
+  const minute = Math.floor(now.getTime() / 60_000)
+  return useMemo(() => keptBestSkyFull(spot, new Date(minute * 60_000)), [spot.lat, spot.lon, minute, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+}
