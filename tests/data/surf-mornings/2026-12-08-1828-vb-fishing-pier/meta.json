@@ -1,0 +1,148 @@
+{
+  "spot": {
+    "id": "vb-fishing-pier",
+    "name": "Virginia Beach Pier",
+    "at": {
+      "lat": 36.8436,
+      "lon": -75.9713
+    },
+    "facing": 100
+  },
+  "square": {
+    "lat": "36.85",
+    "lon": "-75.95"
+  },
+  "hr": "2026-12-08T23",
+  "asked": "2026-12-08T23:28:48.584Z",
+  "local": "2026-12-08 6:28 PM America/New_York",
+  "morning": false,
+  "note": "cache HIT or STALE: the CDN copy for this square, request and hour (per CDN region), what phones there got; MISS: asked fresh now, not a copy a phone saw. Buoy files: NDBC realtime2 as posted at the fetch, cut to the last 24 h.",
+  "forecast": {
+    "marine": {
+      "request": "https://marine-api.open-meteo.com/v1/marine?latitude=36.84&longitude=-75.97&hourly=wave_height%2Cwave_direction%2Cwave_period%2Cswell_wave_height%2Cswell_wave_direction%2Cswell_wave_period%2Cswell_wave_peak_period%2Csecondary_swell_wave_height%2Csecondary_swell_wave_period%2Csecondary_swell_wave_direction%2Ctertiary_swell_wave_height%2Ctertiary_swell_wave_period%2Ctertiary_swell_wave_direction%2Cwind_wave_height%2Cwind_wave_period%2Cwind_wave_direction%2Csea_surface_temperature&forecast_days=7&timezone=GMT",
+      "url": "https://scoutngo.com/api/forecast?om=marine-api.open-meteo.com/v1/marine&latitude=36.85&longitude=-75.95&hourly=wave_height%2Cwave_direction%2Cwave_period%2Cswell_wave_height%2Cswell_wave_direction%2Cswell_wave_period%2Cswell_wave_peak_period%2Csecondary_swell_wave_height%2Csecondary_swell_wave_period%2Csecondary_swell_wave_direction%2Ctertiary_swell_wave_height%2Ctertiary_swell_wave_period%2Ctertiary_swell_wave_direction%2Cwind_wave_height%2Cwind_wave_period%2Cwind_wave_direction%2Csea_surface_temperature&forecast_days=7&timezone=GMT&hr=2026-12-08T23",
+      "status": 200,
+      "cache": "MISS",
+      "age": 0,
+      "date": "Tue, 08 Dec 2026 23:28:51 GMT",
+      "lastModified": null,
+      "fetchedAt": "2026-12-08T23:28:50.940Z",
+      "ms": 326,
+      "bytes": 17594,
+      "file": "marine.json",
+      "kept": "MISS: asked fresh now, not a copy a phone saw"
+    },
+    "wind": {
+      "request": "https://api.open-meteo.com/v1/forecast?latitude=36.84&longitude=-75.97&hourly=wind_speed_10m%2Cwind_direction_10m%2Cwind_gusts_10m%2Cwind_speed_120m%2Ctemperature_2m%2Cwind_speed_500hPa%2Cwind_direction_500hPa%2Cweather_code%2Cprecipitation%2Ccloud_cover%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cprecipitation_probability%2Cdew_point_2m%2Cvisibility&minutely_15=precipitation&wind_speed_unit=ms&forecast_days=7&timezone=GMT",
+      "url": "https://scoutngo.com/api/forecast?om=api.open-meteo.com/v1/forecast&latitude=36.85&longitude=-75.95&hourly=wind_speed_10m%2Cwind_direction_10m%2Cwind_gusts_10m%2Cwind_speed_120m%2Ctemperature_2m%2Cwind_speed_500hPa%2Cwind_direction_500hPa%2Cweather_code%2Cprecipitation%2Ccloud_cover%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cprecipitation_probability%2Cdew_point_2m%2Cvisibility&minutely_15=precipitation&wind_speed_unit=ms&forecast_days=7&timezone=GMT&hr=2026-12-08T23",
+      "status": 200,
+      "cache": "MISS",
+      "age": 0,
+      "date": "Tue, 08 Dec 2026 23:28:51 GMT",
+      "lastModified": null,
+      "fetchedAt": "2026-12-08T23:28:51.266Z",
+      "ms": 107,
+      "bytes": 31747,
+      "file": "wind.json",
+      "kept": "MISS: asked fresh now, not a copy a phone saw"
+    },
+    "models": {
+      "request": "https://marine-api.open-meteo.com/v1/marine?latitude=36.84&longitude=-75.97&hourly=wave_height%2Cwave_period%2Cwave_direction%2Cswell_wave_height%2Cswell_wave_period%2Cswell_wave_direction%2Cwind_wave_height%2Cwind_wave_period%2Cwind_wave_direction&models=ecmwf_wam025%2Cncep_gfswave016%2Cncep_gfswave025%2Cmeteofrance_wave&forecast_days=7&timezone=GMT",
+      "url": "https://scoutngo.com/api/forecast?om=marine-api.open-meteo.com/v1/marine&latitude=36.85&longitude=-75.95&hourly=wave_height%2Cwave_period%2Cwave_direction%2Cswell_wave_height%2Cswell_wave_period%2Cswell_wave_direction%2Cwind_wave_height%2Cwind_wave_period%2Cwind_wave_direction&models=ecmwf_wam025%2Cncep_gfswave016%2Cncep_gfswave025%2Cmeteofrance_wave&forecast_days=7&timezone=GMT&hr=2026-12-08T23",
+      "status": 200,
+      "cache": "MISS",
+      "age": 0,
+      "date": "Tue, 08 Dec 2026 23:28:51 GMT",
+      "lastModified": null,
+      "fetchedAt": "2026-12-08T23:28:51.373Z",
+      "ms": 249,
+      "bytes": 33089,
+      "file": "models.json",
+      "kept": "MISS: asked fresh now, not a copy a phone saw"
+    }
+  },
+  "home": {
+    "url": "https://scoutngo.com/api/home?lat=36.85&lon=-75.95&hr=2026-12-08T23",
+    "status": 200,
+    "cache": "MISS",
+    "age": 0,
+    "date": "Tue, 08 Dec 2026 23:28:51 GMT",
+    "lastModified": null,
+    "fetchedAt": "2026-12-08T23:28:51.622Z",
+    "ms": 181,
+    "bytes": 45476,
+    "file": "home.json",
+    "kept": "MISS: asked fresh now, not a copy a phone saw"
+  },
+  "buoys": [
+    {
+      "id": "44099",
+      "txt": {
+        "url": "https://www.ndbc.noaa.gov/data/realtime2/44099.txt",
+        "status": 200,
+        "date": "Tue, 08 Dec 2026 23:21:35 GMT",
+        "lastModified": "Tue, 08 Dec 2026 23:10:34 GMT",
+        "fetchedAt": "2026-12-08T23:28:50.634Z",
+        "ms": 111,
+        "bytes": 206612,
+        "file": "44099.txt"
+      },
+      "spec": {
+        "url": "https://www.ndbc.noaa.gov/data/realtime2/44099.spec",
+        "status": 200,
+        "date": "Tue, 08 Dec 2026 23:20:06 GMT",
+        "lastModified": "Tue, 08 Dec 2026 23:10:22 GMT",
+        "fetchedAt": "2026-12-08T23:28:50.636Z",
+        "ms": 109,
+        "bytes": 154561,
+        "file": "44099.spec"
+      }
+    },
+    {
+      "id": "44100",
+      "txt": {
+        "url": "https://www.ndbc.noaa.gov/data/realtime2/44100.txt",
+        "status": 200,
+        "date": "Tue, 08 Dec 2026 23:28:50 GMT",
+        "lastModified": "Tue, 08 Dec 2026 23:15:39 GMT",
+        "fetchedAt": "2026-12-08T23:28:50.754Z",
+        "ms": 77,
+        "bytes": 204262,
+        "file": "44100.txt"
+      },
+      "spec": {
+        "url": "https://www.ndbc.noaa.gov/data/realtime2/44100.spec",
+        "status": 200,
+        "date": "Tue, 08 Dec 2026 23:28:50 GMT",
+        "lastModified": "Tue, 08 Dec 2026 23:15:26 GMT",
+        "fetchedAt": "2026-12-08T23:28:50.754Z",
+        "ms": 85,
+        "bytes": 154491,
+        "file": "44100.spec"
+      }
+    },
+    {
+      "id": "44056",
+      "txt": {
+        "url": "https://www.ndbc.noaa.gov/data/realtime2/44056.txt",
+        "status": 200,
+        "date": "Tue, 08 Dec 2026 23:20:53 GMT",
+        "lastModified": "Tue, 08 Dec 2026 23:15:39 GMT",
+        "fetchedAt": "2026-12-08T23:28:50.847Z",
+        "ms": 36,
+        "bytes": 207364,
+        "file": "44056.txt"
+      },
+      "spec": {
+        "url": "https://www.ndbc.noaa.gov/data/realtime2/44056.spec",
+        "status": 200,
+        "date": "Tue, 08 Dec 2026 23:28:50 GMT",
+        "lastModified": "Tue, 08 Dec 2026 23:15:26 GMT",
+        "fetchedAt": "2026-12-08T23:28:50.848Z",
+        "ms": 84,
+        "bytes": 154351,
+        "file": "44056.spec"
+      }
+    }
+  ]
+}

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { angleApart } from '../src/core/coastFacing.ts'
 import { spotStats } from '../src/core/spotSkill.ts'
@@ -6,12 +5,11 @@ import { cappedMiss, LEAN_CAP_FT } from '../src/core/surfNowcast.ts'
 import { buoyParts, drivingPartLabel, swellOf, WIND_WAVES } from '../src/core/surfReads.ts'
 import { buoySeaParts, chopShare, CHOP_SHORT_SHARE, partFaceFt, partShare, periodShare, PERIOD_LONG_S, seaFaceFt, seaSwellShare, swellWeight, WIND_SEA_MAX_S } from '../src/core/surfTransform.ts'
 import { SURF_SPOTS } from '../src/data/surfSpots.ts'
-import { nearestBuoys, type BuoyReading } from '../src/lib/buoy.ts'
-import { factorHere, jettyHere } from '../src/lib/beachFactorHere.ts'
+import { nearestBuoys } from '../src/lib/buoy.ts'
 import { swellRows } from '../src/lib/surfGlass.ts'
-import { BRIEF_WIND_NAMES, MARINE_NAMES, parseHourly } from '../src/lib/tideSheetData.ts'
 import { seaNow, surfNowFrom } from '../src/lib/useSurfNow.ts'
 import type { SurfSea } from '../src/lib/useSurfSea.ts'
+import { loadSurfMorning } from './surfMorning.ts'
 
 /*
  * VIRGINIA BEACH, TUE 8 DEC 7:56 AM (SIMPLE-7b, item 1: "Surf now OVER-calls").
@@ -26,7 +24,8 @@ import type { SurfSea } from '../src/lib/useSurfSea.ts'
  *   marine.json  Open-Meteo Marine at 36.90,-75.99 (North End, as marineUrl
  *                rounds it) with the app's MARINE_NAMES, past_days=1: the
  *                model's run over the morning as served at 12:43, NOT the copy
- *                the phone held at 7:56 (that run is not kept anywhere)
+ *                the phone held at 7:56 (that run is not kept anywhere; from
+ *                9 Dec scripts/keep-surf-morning.mjs keeps the morning's)
  *   wind.json    Open-Meteo's 10 m wind there, past_days=1 (NNE 10-12 kt
  *                11-13Z)
  *   44099, 44100, 44087 .txt/.spec   NDBC realtime2, 8 Dec 00:00-13:59Z
@@ -42,54 +41,21 @@ import type { SurfSea } from '../src/lib/useSurfSea.ts'
  * 5 s), past the cap a buoy is followed only by its sea's swell share, and
  * the swell line is the part that drives the call.
  */
-const DIR = 'tests/data/surf-2026-12-08-vb'
-const num = (x: string | undefined) => (x === undefined || x === 'MM' ? null : Number(x))
-const stamp = (f: string[]) => new Date(`${f[0]}-${f[1]}-${f[2]}T${f[3]}:${f[4]}:00Z`)
-const rows = (b: string, ext: string) =>
-  readFileSync(`${DIR}/${b}.${ext}`, 'utf8')
-    .split('\n')
-    .filter((l) => !l.startsWith('#') && l.trim() !== '')
-    .map((l) => l.trim().split(/\s+/))
-
-/** The buoy's latest reading at or before `t`, with its spectral split, as /api/buoy hands it over. */
-function buoyAt(id: string, t: Date): Extract<BuoyReading, { status: 'ok' }> {
-  const f = rows(id, 'txt')
-    .filter((r) => stamp(r).getTime() <= t.getTime() && r[8] !== 'MM')
-    .sort((a, b) => stamp(b).getTime() - stamp(a).getTime())[0]
-  const s = rows(id, 'spec').find((g) => stamp(g).getTime() === stamp(f).getTime())
-  const split = s === undefined ? null : { swellM: num(s[6]), swellS: num(s[7]), windWaveM: num(s[8]), windWaveS: num(s[9]), swellFrom: s[10] === 'MM' ? null : s[10], windWaveFrom: s[11] === 'MM' ? null : s[11] }
-  return { status: 'ok', buoy: { id, name: id, at: { lat: 0, lon: 0 }, km: 0 }, at: stamp(f), waveM: Number(f[8]), periodS: num(f[9]), fromDeg: num(f[11]), split }
-}
-
-const marine = parseHourly(JSON.parse(readFileSync(`${DIR}/marine.json`, 'utf8')), MARINE_NAMES)!
-const wind = parseHourly(JSON.parse(readFileSync(`${DIR}/wind.json`, 'utf8')), BRIEF_WIND_NAMES)!
+/* Read through the kept-morning loader (tests/surfMorning.ts, SIMPLE-8): the same files, the buoys as /api/buoy reads them. */
+const MORNING = loadSurfMorning('tests/data/surf-2026-12-08-vb')
 const NONE = spotStats([], 0)
 /* 7:56 AM EST; the newest readings posted then were 44099's and 44100's from about an hour before. */
 const NOW = new Date('2026-12-08T12:56:00Z')
 const POSTED = new Date('2026-12-08T11:56:00Z')
-const B99 = buoyAt('44099', POSTED)
-const B100 = buoyAt('44100', POSTED)
-const B87 = buoyAt('44087', NOW)
+const B99 = MORNING.buoyAt('44099', POSTED)
+const B100 = MORNING.buoyAt('44100', POSTED)
+const B87 = MORNING.buoyAt('44087', NOW)
 const NORTH_END = SURF_SPOTS.find((s) => s.id === 'vb-north-end')!
 const FIRST_ST = SURF_SPOTS.find((s) => s.id === 'vb-1st-street-jetty')!
 const SANDBRIDGE = SURF_SPOTS.find((s) => s.id === 'sandbridge')!
 
-/** The spot's sea as useSurfSea hands it over: the region's factor and the jetty's own, the nearest buoys on this water. */
-function seaAt(spot: (typeof SURF_SPOTS)[number], withBuoy = true): SurfSea {
-  const j = jettyHere(spot.at)
-  return {
-    status: 'ready',
-    marine,
-    wind,
-    facing: spot.facing,
-    facingState: 'ok',
-    buoy: withBuoy ? B99 : null,
-    buoys: withBuoy ? [B99, B100] : [],
-    factor: factorHere(spot.at, []),
-    shelter: j?.shelter ?? null,
-    buoyAsked: true,
-  }
-}
+/** The spot's sea as useSurfSea hands it over: the region's factor and the jetty's own, the nearest buoys on this water as posted at 6:56. */
+const seaAt = (spot: (typeof SURF_SPOTS)[number], withBuoy = true): SurfSea => MORNING.seaAt(spot, withBuoy ? { at: POSTED } : { buoys: false })
 const callAt = (spot: (typeof SURF_SPOTS)[number], withBuoy = true) => surfNowFrom(seaAt(spot, withBuoy), NONE, NOW, 'America/New_York')
 
 describe('VB, 8 Dec 7:56 AM: the fixture is the morning it claims to be', () => {

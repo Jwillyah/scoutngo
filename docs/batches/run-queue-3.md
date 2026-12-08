@@ -85,12 +85,23 @@ smaller (one smooth period curve, no floor at 5 s), follows a buoy past the
 part that drives the call. Keep logging both spots each morning to 13 Dec;
 "ours" from 8 Dec on is the new rule (the phone after the next deploy).
 
+SIMPLE-8: within the hour of looking at the phone, run `node scripts/keep-surf-morning.mjs`
+(by 2 h after, `hr=YYYY-MM-DDTHH` names the hour looked at). It keeps the forecast
+the phones in each spot's 0.05° square got that hour from the app's cache, and the
+buoys, under tests/data/surf-mornings/, and adds a row here per spot; meta.json says
+whether each answer was the cache's copy (HIT / STALE) or asked fresh (MISS).
+tests/surfMorning.ts loads a folder for a test.
+
 | day | time | spot | ours | Surfline | 44099 | notes |
 |---|---|---|---|---|---|---|
 | Mon 7 Dec | ~8:30 AM | Sandbridge | 1–2 ft Poor, "swell 0.3 ft 11 s E" (before S2.2); 2–3 ft on the fixture after | 2–3 ft Poor–Fair, 3.9 ft 7 s SSE | 4.9 ft 8 s SE (8:26 AM: 0.1 m 10.5 s E swell, 1.5 m 7.7 s SE wind waves) | fixture tests/data/surf-2026-12-07-sandbridge/ |
 | Mon 7 Dec | 4:50 PM | VB Pier | 1–2 ft | 1–2 ft knee–thigh, 2.7 ft 8 s SE | | agrees (S2.9) |
 | Tue 8 Dec | | Sandbridge | | 3–4 ft at 10:42 AM, revised to 0–1 ft by 4:38 PM | | not a fixture: Surfline moved |
 | Tue 8 Dec | 7:56 AM | VB (North End / 1st St Jetty) | 2–3 ft Poor · choppy, NE 11 kt onshore, "1.0 ft 13 s ENE" (before SIMPLE-7b); on the fixture after: 1–2 ft at both (North End 1.52 ft, 1st St Jetty 1.92), line "Wind sea 5.2 ft 6 s NE" | North End 1–2 ft Poor, knee–thigh, N 12 g19 cross-shore; 3.2 ft 5 s from 39°, 0.5 ft 12 s E, 0.9 ft 7 s SE | 5.6 ft 6 s NE (6:56 AM: 0.3 m 13.3 s ENE swell, 1.6 m 5.9 s NE wind waves); 44087 2.0 ft 3 s (bay, not used) | over-call; fixture tests/data/surf-2026-12-08-vb/, tests/surfVb8Dec.test.ts |
+| Tue 8 Dec | 6:28 PM | North End | | | | kept tests/data/surf-mornings/2026-12-08-1828-vb-north-end/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
+| Tue 8 Dec | 6:28 PM | 1st Street Jetty | | | | kept tests/data/surf-mornings/2026-12-08-1828-vb-1st-street-jetty/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
+| Tue 8 Dec | 6:28 PM | Virginia Beach Pier | | | | kept tests/data/surf-mornings/2026-12-08-1828-vb-fishing-pier/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
+| Tue 8 Dec | 6:28 PM | Sandbridge | | | | kept tests/data/surf-mornings/2026-12-08-1828-sandbridge/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
 | Wed 9 Dec | | | | | | |
 | Thu 10 Dec | | | | | | |
 | Fri 11 Dec | | | | | | |
