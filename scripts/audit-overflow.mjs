@@ -227,7 +227,8 @@ try {
      * that scroll the last row (More details) is on screen, above the pinned foot and on top: nothing covered,
      * everything reachable. Every other page still fits with nothing scrolling.
      */
-    const tap = page.matches('.tipage') ? page.querySelector('.dpage__body') : null
+    /* SIMPLE-7, S2.3: the Surf page as Sky Glass (.sglass) scrolls its one body the same way, More details last. */
+    const tap = page.matches('.tipage, .sglass') ? page.querySelector('.dpage__body') : null
     const scrolls = [...page.querySelectorAll('*')].filter((e) => e !== tap && (() => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1 })()).map((e) => e.className + ' ' + e.scrollHeight + '/' + e.clientHeight)
     let reach = null
     if (tap !== null) {

@@ -533,6 +533,23 @@
   --sg-golden-low: #d98559;
   --sg-cloud-mid: #4a5366;
   --sg-rain-mid: #2d3544;
+  /* SIMPLE-7, S2.3: the sea by day behind the Surf page (src/core/skyGlass.ts SKY_PALETTE.ocean; mockup surf_A.png). */
+  --sg-ocean-top: #6f86a8;
+  --sg-ocean-mid: #2f6487;
+  --sg-ocean-low: #173a57;
+  /*
+   * SIMPLE-7, S2.3: the surf quality colours, the same everywhere (the home's
+   * Surf tile, the Surf page's hours and week, the legend): 1 Very poor red,
+   * 2 Poor orange, 3 Poor-fair yellow, 4 Fair green, 5 Good blue. The step of
+   * a quality is src/core/surfWeekRows.ts surfQualityStep; the step's colour is
+   * src/styles/surf-quality.css, from these five and nothing else. The red is
+   * a muted rose, never the hazard red (--hazard).
+   */
+  --sq-1: #e05a74;
+  --sq-2: #ec8a3e;
+  --sq-3: #e9c24c;
+  --sq-4: #4cc98a;
+  --sq-5: #4aa8f0;
   --d-nautical: #3b4088;
   --d-astro: #283070;
   --sky-top: var(--d-night-top);

@@ -57,7 +57,8 @@ const TASKS = [
     name: 'surf now',
     steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), ...persona('surf', 'Surf'), { tap: '.home [data-tile="surf"]', what: 'the Surf tile' }],
     answer: value('surf'),
-    page: `document.querySelector('.dpage--surf .tipage__value, .dpage--surf .dhead__big')?.textContent ?? null`,
+    /* SIMPLE-8 S2.3: the Surf page as Sky Glass answers in .sglass__size (data-shared="surf"). */
+    page: `document.querySelector('.dpage--surf .tipage__value, .dpage--surf .dhead__big, .dpage--surf .sglass__size')?.textContent ?? null`,
     budget: [4, 5],
   },
   {

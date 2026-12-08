@@ -1,0 +1,39 @@
+/*
+ * THE SURF QUALITY COLOURS (SIMPLE-7, S2.3): the one place a quality step
+ * becomes a colour. The step is src/core/surfWeekRows.ts surfQualityStep,
+ * written as data-sq="1"…"5" on whatever draws it; the colour is the token
+ * --sq-<step> (src/styles/tokens.css). The home's Surf tile, the Surf page's
+ * hours, its week, its legend and its "How was it?" all read it from here
+ * (tests/surfQualityColours.test.ts).
+ */
+[data-sq='1'] {
+  --sq: var(--sq-1);
+}
+[data-sq='2'] {
+  --sq: var(--sq-2);
+}
+[data-sq='3'] {
+  --sq: var(--sq-3);
+}
+[data-sq='4'] {
+  --sq: var(--sq-4);
+}
+[data-sq='5'] {
+  --sq: var(--sq-5);
+}
+/* SVG bars (the home's Surf tile, the Surf page's 24 hours, its week). */
+.hpic--surf .hpic__bar[data-sq],
+.sglass__hbar[data-sq],
+.sglass__wbar[data-sq] {
+  fill: var(--sq);
+}
+/* Boxes and words (the week's bars and quality words, the legend's keys, the dots). */
+.dsurf__bar[data-sq],
+.sglass__key[data-sq]::before,
+.sglass__how[data-sq],
+.sglass__step[data-sq] {
+  background: var(--sq);
+}
+.dsurf__dq[data-sq] {
+  color: var(--sq);
+}

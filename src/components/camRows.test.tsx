@@ -50,12 +50,14 @@ describe('camRows', () => {
     const h = renderToStaticMarkup(<CamRows rows={[b]} onOpen={() => {}} />)
     expect(h).not.toMatch(/Looks|toward the|data-cam-horizon|out to sea/)
   })
-  it('a recorded facing: the words and the drawn horizon', () => {
+  /* SIMPLE-7, S2.3: the horizon drawing is gone from the rows (src/config/flags.ts CAM_HORIZON_ART); the words stay. */
+  it('a recorded facing: the words, and no drawn horizon', () => {
     const a = camRows(LIST, null, NOW, true, null)[0]
     expect(a.facing).toBe('Looks E, out to sea · toward the sunrise')
+    expect(a.faces).toBe('faces E')
     const h = renderToStaticMarkup(<CamRows rows={[a]} onOpen={() => {}} />)
-    expect(h).toContain('data-cam-horizon')
-    expect(h).toMatch(/aria-label="Sun [^"]+ · Moon [^"]+"/)
+    expect(h).toContain('Looks E, out to sea')
+    expect(h).not.toContain('data-cam-horizon')
   })
   it('the live line only for a cam at the home’s spot, from what the home holds', () => {
     const rows = camRows(LIST, null, NOW, true, HELD)

@@ -1,0 +1,312 @@
+/*
+ * THE SURF PAGE, "SKY GLASS" (SIMPLE-7, S2.3; mockup docs/mockups/simple7/
+ * surf_A.png; src/components/SurfGlass.tsx). The Weather page's glass
+ * (src/styles/weather-glass.css: .wglass__card, the label, the promise) over
+ * the drawn sky; these are the Surf page's own parts. The quality colours are
+ * src/styles/surf-quality.css's, nowhere here.
+ */
+.sglass .ppage__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------------------------------------------------------------- tabs */
+.sglass__tabs {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.sglass__tab {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: rgb(255 255 255 / 0.8);
+  font: inherit;
+  font-size: var(--text-md);
+}
+.sglass__tab--on {
+  background: var(--d-card);
+  color: var(--white);
+  font-weight: var(--weight-medium);
+}
+
+/* ---------------------------------------------------------------- hero */
+.sglass__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  text-align: center;
+  color: var(--white);
+}
+.sglass__spot {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+.sglass__size {
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.sglass__unit {
+  font-size: 2rem;
+  font-weight: 300;
+}
+.sglass__steps {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+.sglass__step {
+  width: 26px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.3);
+}
+.sglass__word {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+.sglass__line {
+  margin: 0;
+  font-size: var(--text-md);
+  color: rgb(255 255 255 / 0.85);
+}
+
+/* ---------------------------------------------------------------- cards */
+.sglass__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sglass__words {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--d-edge);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+.sglass__label {
+  margin: 0;
+}
+.sglass__none,
+.sglass__small {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: rgb(255 255 255 / 0.8);
+}
+.sglass__hours,
+.sglass__week {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sglass__grid {
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-width: 1;
+}
+.sglass__axis,
+.sglass__wname,
+.sglass__wsize {
+  fill: rgb(255 255 255 / 0.85);
+  font-size: 10px;
+}
+.sglass__wname {
+  fill: var(--white);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+}
+.sglass__day {
+  fill: rgb(255 255 255 / 0.07);
+}
+.sglass__hbar,
+.sglass__wbar {
+  fill: rgb(255 255 255 / 0.35);
+}
+.sglass__now {
+  stroke: var(--white);
+  stroke-width: 2;
+}
+.sglass__wbest {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 2;
+}
+.sglass__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.sglass__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sglass__key::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* ---------------------------------------------------------------- tiles */
+.sglass__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sglass__tile {
+  min-width: 0;
+  gap: 4px;
+}
+.sglass__tline {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.sglass__big {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 300;
+  line-height: 1.1;
+}
+.sglass__windart {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.sglass__land {
+  fill: rgb(255 255 255 / 0.22);
+}
+.sglass__sea,
+.sglass__seaplain {
+  fill: var(--d-card-solid);
+  fill-opacity: 0.55;
+}
+.sglass__lslabel,
+.sglass__n {
+  fill: rgb(255 255 255 / 0.85);
+  font-size: 8px;
+}
+.sglass__arrow {
+  stroke: var(--white);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sglass__arrowhead {
+  fill: var(--white);
+}
+.sglass__parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sglass__part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.sglass__part b {
+  font-size: var(--text-md);
+}
+.sglass__parrow {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+.sglass__parrow path {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sglass__vs--ok {
+  color: var(--d-surf);
+}
+
+/* ---------------------------------------------------------------- cams */
+.sglass__cams {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sglass__cams li + li {
+  border-top: 1px solid var(--d-edge);
+}
+.sglass__cam {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 0;
+  color: var(--white);
+  text-decoration: none;
+}
+.sglass__camtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: rgb(255 255 255 / 0.85);
+}
+.sglass__camtext b {
+  font-size: var(--text-md);
+  color: var(--white);
+}
+.sglass__camgo {
+  flex: 0 0 auto;
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------- how was it */
+.sglass__howwas {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.sglass__howwas > span:first-child {
+  display: flex;
+  flex-direction: column;
+}
+.sglass__dots {
+  display: flex;
+  gap: 2px;
+}
+.sglass__how {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 11px solid transparent;
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+
+/* ---------------------------------------------------------------- foot */
+.sglass__more {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--d-card);
+  color: var(--white);
+  font: inherit;
+}

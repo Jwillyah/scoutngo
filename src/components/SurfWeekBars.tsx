@@ -1,4 +1,5 @@
-import { bestWeekDay, qualityWord, surfQualityTone, weekScale } from '../core/surfWeekRows.ts'
+import { bestWeekDay, qualityWord, surfQualityStep, surfQualityTone, weekScale } from '../core/surfWeekRows.ts'
+import '../styles/surf-quality.css'
 import type { SurfDay } from '../lib/useSurfNow.ts'
 
 /**
@@ -16,7 +17,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
     <div
       className="dsurf__week"
       role="img"
-      aria-label={`Seven days, each day's biggest hour and its likely range, coloured by quality: plain Poor, teal Fair, amber Good; the scale to ${scale.topFt} ft.${best === null ? '' : ' The best day, the best quality then the biggest, is marked Best.'}`}
+      aria-label={`Seven days, each day's biggest hour and its likely range, coloured by quality: red Very poor, orange Poor, yellow Poor–fair, green Fair, blue Good; the scale to ${scale.topFt} ft.${best === null ? '' : ' The best day, the best quality then the biggest, is marked Best.'}`}
       data-week-top={scale.topFt}
     >
       <div className="dsurf__axiscol" aria-hidden="true">
@@ -44,6 +45,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
                 <span
                   className={`dsurf__bar dsurf__bar--${surfQualityTone(d.call.quality)}`}
                   data-quality={d.call.quality}
+                  data-sq={surfQualityStep(d.call.quality) ?? undefined}
                   style={{
                     height: `${Math.max(8, Math.min(100, (d.hour.centerFt / scale.topFt) * 100))}%`,
                   }}
@@ -51,7 +53,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
               )}
             </div>
             <span className="dsurf__drange" data-day={d.date}>{d.call === null ? '—' : d.call.words.replace(/ ft$/, '')}</span>
-            <span className={`dsurf__dq${d.call === null ? '' : ` dsurf__dq--${surfQualityTone(d.call.quality)}`}`}>{d.call === null ? '' : qualityWord(d.call.quality)}</span>
+            <span className={`dsurf__dq${d.call === null ? '' : ` dsurf__dq--${surfQualityTone(d.call.quality)}`}`} data-sq={d.call === null ? undefined : (surfQualityStep(d.call.quality) ?? undefined)}>{d.call === null ? '' : qualityWord(d.call.quality)}</span>
             {isBest ? <span className="dsurf__best">Best</span> : null}
           </div>
         )

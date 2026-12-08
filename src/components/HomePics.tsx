@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import '../styles/surf-quality.css'
 import type { MomentKind } from '../core/homeTiles.ts'
 import { limitLabelSide, placeTicks } from '../core/tileTicks.ts'
 
@@ -80,7 +81,7 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }: 
 /* ------------------------------------------------------------- bars */
 
 /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
-export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: 'firing' | 'fun' | 'small' }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
+export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
   /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"). */
   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
   const w = W / Math.max(1, values.length)
@@ -91,7 +92,7 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
         {window === null ? null : <rect x={clamp01(window.from) * W} y="0" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W)} height="40" rx="4" className="hpic__window" data-window />}
         {limit === null ? null : <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} className="hpic__limit" />}
         {values.map((x, i) =>
-          x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} />,
+          x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} data-sq={x.tone !== undefined && /^q[1-5]$/.test(x.tone) ? x.tone.slice(1) : undefined} />,
         )}
       </svg>
       {scale === null ? null : (

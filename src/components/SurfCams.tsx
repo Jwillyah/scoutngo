@@ -1,4 +1,5 @@
 import type { CamAt } from '../core/camPick.ts'
+import { CAM_HORIZON_ART } from '../config/flags.ts'
 import { horizonWords, type CamHorizon, type HorizonBody } from '../core/camHorizon.ts'
 import type { CamRow } from '../core/camRows.ts'
 import { bigCam, camLine } from '../lib/surfCam.ts'
@@ -71,7 +72,8 @@ export function CamRows({ rows, onOpen }: { rows: readonly CamRow[]; onOpen: (id
               {r.facing === null ? null : <span data-cam-facing>{r.facing}</span>}
               {r.live === null ? null : <span className="scams__live num" data-cam-live>{r.live}</span>}
             </span>
-            {r.horizon === null ? null : <CamHorizonArt h={r.horizon} />}
+            {/* SIMPLE-7, S2.3: no horizon drawing on a row (src/config/flags.ts CAM_HORIZON_ART). */}
+            {!CAM_HORIZON_ART || r.horizon === null ? null : <CamHorizonArt h={r.horizon} />}
             <span className="scams__go" aria-hidden="true">↗</span>
           </a>
         </li>

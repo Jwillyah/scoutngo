@@ -49,8 +49,8 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
  * beside Surfline's week). The bars were grey or coloured by size, with no
  * scale and no word on how good a day was. Now:
  *
- *   colour   by the day's quality, the Surf page pill's own mapping
- *            (surfQualityTone): Good the amber, Fair the teal, the rest plain.
+ *   colour   by the day's quality step (surfQualityStep; SIMPLE-7, S2.3:
+ *            five colours, one source, below).
  *   scale    a light y axis, 0 / 2 / 4 ft, the top the week's biggest high
  *            rounded up and never under 3 ft (surfRange.ts chartTopFt), at
  *            most three ticks (weekScale).
@@ -63,9 +63,42 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
  *            did not call is never best; no called day, no mark.
  */
 
-/** The class tone of a quality: the Surf page's pill (Good amber "firing", Fair teal "fun", the rest plain "small"). */
-export type QualityTone = 'firing' | 'fun' | 'small'
-export const surfQualityTone = (quality: string): QualityTone => (quality === 'Good' ? 'firing' : quality === 'Fair' ? 'fun' : 'small')
+/*
+ * THE QUALITY COLOURS, ONE SOURCE (SIMPLE-7, S2.3; mockup surf_A.png). Five
+ * steps, the same on the home's Surf tile, the Surf page's hours, its week
+ * and its legend:
+ *
+ *   1 Very poor  red      "Poor · choppy" (the chop call, under plain Poor)
+ *   2 Poor       orange   "Poor"
+ *   3 Poor–fair  yellow   "Poor-Fair"
+ *   4 Fair       green    "Fair", and "Fair · textured" (the word it prints is Fair)
+ *   5 Good       blue     "Good"
+ *
+ * The step is worked here and nowhere else; its colour is the token
+ * --sq-<step> (src/styles/tokens.css), applied by src/styles/surf-quality.css
+ * through data-sq="<step>" and nothing else. A word not on the scale (no
+ * call) has no step and no colour, never a made-up one.
+ */
+export type QualityStep = 1 | 2 | 3 | 4 | 5
+export const SURF_QUALITY_STEPS: readonly { step: QualityStep; word: string; token: string }[] = [
+  { step: 1, word: 'Very poor', token: '--sq-1' },
+  { step: 2, word: 'Poor', token: '--sq-2' },
+  { step: 3, word: 'Poor–fair', token: '--sq-3' },
+  { step: 4, word: 'Fair', token: '--sq-4' },
+  { step: 5, word: 'Good', token: '--sq-5' },
+]
+const STEP_OF: Record<string, QualityStep> = { 'Poor · choppy': 1, Poor: 2, 'Poor-Fair': 3, 'Fair · textured': 4, Fair: 4, Good: 5 }
+/** The step of a quality (surfCall's words); null for none. */
+export const surfQualityStep = (quality: string | null | undefined): QualityStep | null => (quality == null ? null : (STEP_OF[quality] ?? null))
+/** The step's word ("Poor–fair"). */
+export const stepWord = (step: QualityStep): string => SURF_QUALITY_STEPS[step - 1].word
+
+/** The tone of a quality, as a class and data-tone: "q1" … "q5", "none" off the scale (surfQualityStep). */
+export type QualityTone = `q${QualityStep}` | 'none'
+export const surfQualityTone = (quality: string): QualityTone => {
+  const s = surfQualityStep(quality)
+  return s === null ? 'none' : `q${s}`
+}
 
 /** "Poor · choppy" → "Poor": the word a narrow column has room for. */
 export const qualityWord = (quality: string): string => quality.split(' · ')[0]

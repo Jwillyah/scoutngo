@@ -14,6 +14,7 @@ import { camHorizon, facingWords, type CamHorizon } from './camHorizon.ts'
 import type { CamAt } from './camPick.ts'
 import { spotLiveLine, type HomeLine } from './spotLiveLine.ts'
 import { camDistance } from './surfRange.ts'
+import { compassPoint as compass } from './field.ts'
 
 export interface CamRow {
   id: string
@@ -26,6 +27,10 @@ export interface CamRow {
   star: boolean
   /** Null when the cam's facing is not recorded: no facing words, no horizon. */
   facing: string | null
+  /** SIMPLE-7, S2.3: free or paid, as the cam list records it. */
+  access: 'free' | 'paid'
+  /** SIMPLE-7, S2.3: the short "faces E" for a row on the Surf page; null when the facing is not recorded. */
+  faces: string | null
   horizon: CamHorizon | null
   /** "0–1 ft · Poor · 12 kt onshore" for the home's spot, else null. */
   live: string | null
@@ -45,6 +50,8 @@ export function camRows(list: readonly CamAt[], remembered: string | null, now: 
       owner: `${c.cam.operator}${c.cam.access === 'paid' ? ' · paid' : ''}`,
       star: c.cam.id === remembered,
       facing: facingWords(c.cam.facing, c.cam.facingIs, now, at.lat, at.lon),
+      access: c.cam.access,
+      faces: c.cam.facingIs === null || c.cam.facing === null || !Number.isFinite(c.cam.facing) ? null : `faces ${compass(c.cam.facing)}`,
       horizon: c.cam.facingIs === null ? null : camHorizon(c.cam.facing, now, at.lat, at.lon),
       live: spotLiveLine(at, held, now.getTime()),
     }

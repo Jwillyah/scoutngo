@@ -108,7 +108,7 @@ describe('every colour is a token', () => {
   it('each palette hex is declared in src/styles/tokens.css', () => {
     const tokens = readFileSync('src/styles/tokens.css', 'utf8').toLowerCase()
     const hexes = Object.values(SKY_PALETTE).flatMap((v) => (typeof v === 'string' ? [v] : [...v]))
-    expect(hexes.length).toBe(22)
+    expect(hexes.length).toBe(25)
     for (const h of hexes) expect(tokens.includes(`: ${h};`) || tokens.includes(`: ${h}; `), h).toBe(true)
   })
 })

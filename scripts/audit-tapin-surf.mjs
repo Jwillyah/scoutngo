@@ -45,7 +45,9 @@ const lookFor = (root) => `(() => {
     tabs: tabs.map((t) => t.textContent),
     on: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.textContent),
     eyebrow: root.querySelector('.tipage__eyebrow')?.textContent ?? null,
-    value: root.querySelector('.tipage__value')?.textContent ?? null,
+    value: root.querySelector('.tipage__value')?.textContent ?? root.querySelector('.sglass__size[data-shared="surf"]')?.textContent ?? null,
+    glass: root.classList.contains('sglass'),
+    cards: [...root.querySelectorAll('[data-sg-card]')].map((c) => c.getAttribute('data-sg-card')),
     line: root.querySelector('.tipage__sub')?.textContent ?? null,
     bars: root.querySelectorAll('[data-surf-bars] .sbars__bar').length,
     strip: !!root.querySelector('.tcurve--strip .tcurve__line'),
@@ -105,7 +107,10 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
   await tap('.home [data-tile="surf"]')
   const s = await waitFor('.tipage--surf', (l) => l.value !== null && l.value !== '—' && l.bars > 0)
   if (s === null) fail(`${key}: the Surf page (.tipage--surf) is not on screen from the home's Surf tile, so it was not looked at`)
-  else {
+  else if (s.glass) {
+    count()
+    await glassSurf({ s, key, base, tap, ev, wait, fail, shot, page })
+  } else {
     count()
     console.log(`  surf: ${JSON.stringify({ title: s.title, sub: s.sub, tabs: s.tabs, on: s.on, eyebrow: s.eyebrow, value: s.value, line: s.line, bars: s.bars, strip: s.strip, rows: s.labels })}`)
     await shot('surf-now')
@@ -269,4 +274,100 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
     if (w.days !== 7) fail(`Fish Week tab: ${w.days} days, not seven`)
     await shot('fish-week')
   }
+}
+
+/*
+ * THE SURF PAGE AS SKY GLASS (SIMPLE-7, S2.3; mockup surf_A.png;
+ * src/components/SurfGlass.tsx; src/config/flags.ts SURF_TAPIN_PAGE off).
+ * At each size: the page, title and "<spot> · now", tabs Surf · Week · Cams
+ * · Buoys with Surf on, the size in feet, the cards in the mockup's order,
+ * the 24 bars each in a quality colour step (1-5) or none, the tide chart,
+ * the legend's five words, the week's seven days with one pick, the foot,
+ * nothing covered, every button 44 px. At 390 x 844 also: Cams rows each one
+ * link to the owner's site, no horizon drawing, the tapped cam kept and
+ * starred first; Buoys opens the board; "More details ›" the old page and
+ * Back returns.
+ */
+async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
+  console.log(`  surf (glass): ${JSON.stringify({ title: s.title, sub: s.sub, tabs: s.tabs, on: s.on, value: s.value, bars: s.bars, chart: s.chartCurve, cards: s.cards })}`)
+  await shot('surf-glass')
+  base(key, 'Surf', s)
+  if (JSON.stringify(s.tabs) !== JSON.stringify(['Surf', 'Week', 'Cams', 'Buoys'])) fail(`${key}: the Surf tabs read ${JSON.stringify(s.tabs)}`)
+  if (JSON.stringify(s.on) !== JSON.stringify(['Surf'])) fail(`${key}: the Surf page opened on ${JSON.stringify(s.on)}, not Surf`)
+  if (!/\d.*ft$/.test(s.value ?? '')) fail(`${key}: the Surf size reads ${JSON.stringify(s.value)}, not a range in feet`)
+  if (JSON.stringify(s.cards) !== JSON.stringify(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])) fail(`${key}: the Surf cards read ${JSON.stringify(s.cards)}, not the mockup's order`)
+  if (s.bars !== 24) fail(`${key}: ${s.bars} hourly bars, not 24`)
+  const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
+  console.log(`  surf (glass) colours: ${JSON.stringify(g)}`)
+  for (const st of [...g.steps, ...g.wsteps]) if (st !== null && !/^[1-5]$/.test(st)) fail(`${key}: a surf bar's quality step is ${st}, not 1-5`)
+  /* The same step paints the same colour on every bar and on the legend's key (src/styles/surf-quality.css, the one source). */
+  const legend = Object.fromEntries(g.legend.map((x, i) => [String(i + 1), x.split('=')[1]]))
+  if (g.legend.length !== 5 || g.legend.map((x) => x.split('=')[0]).join('|') !== 'Very poor|Poor|Poor–fair|Fair|Good') fail(`${key}: the legend reads ${JSON.stringify(g.legend)}`)
+  const rgb = (c) => (c.match(/\d+/g) ?? []).slice(0, 3).join(',')
+  for (const f of g.fills) {
+    const [st, fill] = f.split('=')
+    if (rgb(fill) !== rgb(legend[st] ?? '')) fail(`${key}: step ${st} paints ${fill} on the bars and ${legend[st]} on the legend`)
+  }
+  if (g.week !== 7) fail(`${key}: ${g.week} days in the week, not 7`)
+  if (g.wsteps.length > 0 && g.picks !== 1) fail(`${key}: ${g.picks} days outlined as the pick, not one`)
+  if (!g.tide) fail(`${key}: no tide chart (or its reason) under the bars`)
+  if (g.horizon !== 0) fail(`${key}: ${g.horizon} cam horizon drawings on the page`)
+  if (key !== '390x844') return
+  /* Week and Cams scroll to their cards. */
+  await tap('.tipage--surf button[role="tab"]:has-text("Week")')
+  await wait(900)
+  const wk = await ev(`(() => { const c = document.querySelector('[data-sg-card="week"]').getBoundingClientRect(); return { top: Math.round(c.top), vh: innerHeight, on: document.querySelector('.tipage--surf [role="tab"][aria-selected="true"]')?.textContent } })()`)
+  if (wk.on !== 'Week' || wk.top < 0 || wk.top > wk.vh / 2) fail(`Week tab: the week card is not brought up: ${JSON.stringify(wk)}`)
+  await shot('surf-glass-week')
+  await tap('.tipage--surf button[role="tab"]:has-text("Cams")')
+  let c = null
+  for (let i = 0; i < 20; i += 1) {
+    await wait(400)
+    c = await ev(`({ rows: [...document.querySelectorAll('.tipage--surf [data-surf-cams] a[data-cam-row]')].map((a) => ({ id: a.getAttribute('data-cam-row'), href: a.href, target: a.target, h: Math.round(a.getBoundingClientRect().height), inner: a.querySelectorAll('a, button').length })), sky: document.querySelectorAll('.tipage--surf [data-cam-horizon]').length, media: [...document.querySelectorAll('.tipage--surf iframe, .tipage--surf img, .tipage--surf video')].map((n) => n.src) })`)
+    if (c.rows.length > 0) break
+  }
+  console.log(`  cams: ${JSON.stringify({ rows: c.rows.map((r) => r.id), sky: c.sky })}`)
+  if (c.sky !== 0) fail(`Cams: ${c.sky} horizon drawings on the cam rows`)
+  if (c.media.length !== 0) fail(`Cams: a frame, image or video is on the page: ${JSON.stringify(c.media)}`)
+  if (c.rows.length < 2) fail(`Cams: ${c.rows.length} cam rows near the spot; two are needed to check the tap`)
+  else {
+    for (const r of c.rows) {
+      if (!r.href.startsWith('https://') || r.target !== '_blank') fail(`Cams: row ${r.id} is not an https link in a new tab: ${r.href} ${r.target}`)
+      if (r.h < 44) fail(`Cams: row ${r.id} is ${r.h} px tall, under 44`)
+      if (r.inner !== 0) fail(`Cams: row ${r.id} holds another link or button: not one tap`)
+    }
+    await ev(`(() => { window.__camOpened = []; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[data-cam-row]'); if (a) { e.preventDefault(); window.__camOpened.push({ id: a.getAttribute('data-cam-row'), href: a.href }) } }, true); return true })()`)
+    const want = c.rows[1]
+    await page.locator('.tipage--surf a[data-cam-row]').nth(1).tap()
+    await wait(600)
+    const after = await ev(`({ opened: window.__camOpened, kept: localStorage.getItem('scoutngo.surfCam.v1'), first: document.querySelector('.tipage--surf a[data-cam-row]')?.getAttribute('data-cam-row') ?? null, star: !!document.querySelector('.tipage--surf a[data-cam-row] .scams__star') })`)
+    console.log(`  cams tap: ${JSON.stringify({ want: want.id, ...after })}`)
+    if (after.opened.length !== 1 || after.opened[0].id !== want.id || after.opened[0].href !== want.href) fail(`Cams: one tap on ${want.id} did not open its link once: ${JSON.stringify(after.opened)}`)
+    if (after.kept !== want.id) fail(`Cams: the tapped cam ${want.id} was not kept on the phone (kept ${after.kept})`)
+    if (after.first !== want.id || !after.star) fail(`Cams: the tapped cam is not first with a ★: ${JSON.stringify(after)}`)
+  }
+  await shot('surf-glass-cams')
+  /* Buoys: the board, which says one thing (this audit answers /api/buoy with a 503). */
+  await tap('.tipage--surf button[role="tab"]:has-text("Buoys")')
+  let bs = null
+  for (let i = 0; i < 20; i += 1) {
+    await wait(500)
+    bs = await ev(`({ body: !!document.querySelector('.tipage--surf [data-surf-buoys] .dbuoy__head'), states: [...document.querySelectorAll('.tipage--surf [data-buoy-state]')].map((e) => e.getAttribute('data-buoy-state')), retry: !!document.querySelector('.tipage--surf [data-buoy-retry]'), page: document.querySelector('.tipage--surf [data-surf-buoys]')?.innerText ?? '' })`)
+    if (bs.states.length === 1 && bs.states[0] !== 'loading') break
+  }
+  if (!bs.body) fail(`Buoys: no board: ${JSON.stringify(bs)}`)
+  else if (bs.states.length !== 1 || bs.states[0] !== 'timeout' || !bs.retry) fail(`Buoys: /api/buoy answers 503 here, yet the panel is ${JSON.stringify(bs.states)}${bs.retry ? '' : ' with no Retry'}`)
+  if (['Asking the nearest buoy', 'No buoy reading'].some((w) => bs.page.includes(w))) fail(`Buoys: "Buoys didn’t answer" and also asking or no reading: ${bs.page.slice(0, 200)}`)
+  await shot('surf-glass-buoys')
+  await tap('.tipage--surf .ppage__back', 1500)
+  await wait(600)
+  if (!(await ev(`!!document.querySelector('.tipage--surf [data-sg-card="summary"]')`))) fail('Buoys: Back did not return to the Surf page')
+  /* More details: the old page, and Back returns. */
+  await tap('.tipage--surf .tipage__more')
+  await wait(1500)
+  const old = await ev(`({ detail: !!document.querySelector('.dpage--surf .dsurf__head'), glass: !!document.querySelector('.sglass') })`)
+  if (!old.detail || old.glass) fail(`More details did not open the existing Surf page: ${JSON.stringify(old)}`)
+  await tap('.dpage--surf .dpage__back')
+  await wait(800)
+  if (!(await ev(`!!document.querySelector('.tipage--surf.sglass')`))) fail('Back from the old Surf page did not return to the Surf page')
 }

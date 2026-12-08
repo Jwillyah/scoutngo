@@ -52,6 +52,8 @@ export const SKY_PALETTE = {
   blue: ['#1c2a5e', '#3b4088', '#6c5aa8'], // --d-night-top, --d-nautical, --d-glow-violet
   golden: ['#1c2a5e', '#8e4f7a', '#d98559'], // --d-night-top, --sg-golden-mid, --sg-golden-low
   day: ['#1f4c94', '#2b62ad', '#3a78c0'], // --d-day-top/mid/low
+  /* S2.3: the Surf page by day, sky into sea (mockup surf_A.png). */
+  ocean: ['#6f86a8', '#2f6487', '#173a57'], // --sg-ocean-top/mid/low
   cloud: ['#3a4458', '#4a5366', '#5f6878'], // --d-cloud-top, --sg-cloud-mid, --d-cloud-low
   rain: ['#222a38', '#2d3544', '#3a4352'], // --d-rain-top, --sg-rain-mid, --d-rain-low
   fog: '#6b7480', // --d-fog-low
@@ -75,6 +77,8 @@ export interface SkyGlassIn {
   fogSeen: boolean
   /** The wind now: where it comes from, degrees, and its speed, m/s; null when not known. */
   wind: { fromDeg: number | null; mps: number } | null
+  /** S2.3: the Surf page; by day the gradient runs from the sky into the sea (SKY_PALETTE.ocean). Every other part of the scene as for any page. */
+  ocean?: boolean
 }
 
 export interface SkyGlassScene {
@@ -143,7 +147,7 @@ export function skyGlassScene(s: SkyGlassIn): SkyGlassScene {
   const band = bandOf(s.sun.alt)
   const cover = s.cover === null ? 0 : Math.max(0, Math.min(1, s.cover / 100))
   const kind = s.fallingNow === false ? null : precipOfCode(s.code)
-  const base = SKY_PALETTE[band]
+  const base = s.ocean === true && band === 'day' ? SKY_PALETTE.ocean : SKY_PALETTE[band]
   /* Greyed by the cloud; at golden hour toned down, never replaced (S2.9). Rain greys harder. */
   const greyMax = band === 'golden' ? 0.45 : band === 'night' || band === 'blue' ? 0.4 : 0.85
   const grey = kind === null ? cover * greyMax : Math.max(cover, 0.8) * (band === 'golden' ? 0.6 : 0.9)

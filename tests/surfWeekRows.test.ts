@@ -62,10 +62,11 @@ describe('Surf › Week, a row a day', () => {
  * scale, each day its size and quality word, the best day marked.
  */
 describe('the week\'s bars: colour, scale, best day', () => {
-  it('colour by quality, the Surf page pill\'s own mapping', () => {
-    expect(surfQualityTone('Good')).toBe('firing')
-    expect(surfQualityTone('Fair')).toBe('fun')
-    for (const q of ['Poor', 'Poor-Fair', 'Poor · choppy', 'Fair · textured']) expect(surfQualityTone(q)).toBe('small')
+  /* SIMPLE-7, S2.3: five steps, one source (src/core/surfWeekRows.ts surfQualityStep; src/components/surfGlass.test.tsx). */
+  it('colour by quality, the five steps', () => {
+    expect(surfQualityTone('Good')).toBe('q5')
+    expect(surfQualityTone('Fair')).toBe('q4')
+    expect(['Poor · choppy', 'Poor', 'Poor-Fair', 'Fair · textured'].map(surfQualityTone)).toEqual(['q1', 'q2', 'q3', 'q4'])
     /* One mapping: the Surf page's pill reads the same function. */
     expect(readFileSync('src/components/SurfPageV2.tsx', 'utf8')).toContain('dsurf__tag--${surfQualityTone(headCall.quality)}')
   })

@@ -1,0 +1,533 @@
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { getMoonIllumination, getMoonPosition, getPosition } from 'suncalc'
+import type { LatLon } from '../core/geo.ts'
+import type { StationObs } from '../core/nowcast.ts'
+import type { SpotStats } from '../core/spotSkill.ts'
+import { buoyFaceFt } from '../core/spotSkill.ts'
+import { forecastWord } from '../core/buoyHeadline.ts'
+import { camRows } from '../core/camRows.ts'
+import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
+import { rangeSizeWords } from '../core/surfReads.ts'
+import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
+import { chartTopFt } from '../core/surfRange.ts'
+import { formatShortClock, formatShortHour } from '../core/timezone.ts'
+import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
+import { nextTurns } from '../core/tideWindow.ts'
+import { heldHomeLine } from '../lib/homeLine.ts'
+import { readForcedGlass } from '../lib/liveSkySetting.ts'
+import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekPick, windTurn } from '../lib/surfGlass.ts'
+import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
+import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
+import { compass, metresToFeet } from '../lib/tideWords.ts'
+import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
+import { useBuoyPage } from '../lib/useBuoyPage.ts'
+import { useSurfCams } from '../lib/useSurfCams.ts'
+import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
+import type { SurfSea } from '../lib/useSurfSea.ts'
+import type { TideInfo } from '../lib/useTide.ts'
+import { useWaterTemp } from '../lib/waterTemp.ts'
+import { BuoysBody } from './BuoysPageV2.tsx'
+import { FieldReportCard } from './FieldReportCard.tsx'
+import { PageShell } from './PageShell.tsx'
+import { SkyGlass } from './SkyGlass.tsx'
+import { spotKey } from '../core/spotSkill.ts'
+import { BEACH_CAP } from '../core/surf.ts'
+import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
+import { TideCurve } from './TideCurve.tsx'
+import '../styles/weather-glass.css'
+import '../styles/surf-quality.css'
+import '../styles/surf-glass.css'
+
+/*
+ * THE SURF PAGE, "SKY GLASS" (SIMPLE-7, S2.3; mockup docs/mockups/simple7/
+ * surf_A.png). The Weather page's drawn sky (src/core/skyGlass.ts, the one
+ * engine; by day its ocean tones) and its glass cards, over the ONE surf read
+ * (src/lib/useSurfNow.ts, the home's own). Top to bottom:
+ *
+ *   hero      the spot, the size, the 5-step quality bar, the quality word and
+ *             the body height, the swell and wind line
+ *   summary   one plain sentence and the week's pick; the next 24 hours as
+ *             bars coloured by quality (0/1/2/3 ft, daylight shaded, now,
+ *             3-hour ticks); the tide under them, high and low labelled; the
+ *             colour legend
+ *   7 days    range bars on the week's scale, coloured, the pick outlined
+ *   wind      the coastline (land and sea, by the beach's facing) and the
+ *             arrow where the wind blows TO; the side now and its turn
+ *   swell     up to three parts, the one that drives the call first
+ *   buoy      the reading, "≈ X ft at this beach", against the forecast
+ *   water     the temperature and the wetsuit
+ *   cams      name · owner · free/paid · faces · distance ↗, one tap to the
+ *             owner's site, no drawing
+ *   how was it  five colours; a tap opens this phone's field report
+ *
+ * Every number is the read's; where it has none, a dash and the words why.
+ * The colours are src/core/surfWeekRows.ts surfQualityStep's, through
+ * src/styles/surf-quality.css. The old page stays behind
+ * src/config/flags.ts SURF_TAPIN_PAGE; "More details ›" opens the detail
+ * page as before.
+ */
+
+export interface SurfGlassProps {
+  now: Date
+  timeZone: string
+  venue: LatLon
+  spot: LatLon
+  placeName: string
+  sea: SurfSea
+  stats: SpotStats
+  units: Units
+  station: StationObs | null
+  tide: TideInfo
+  how: ReactNode
+  onBack: () => void
+  onMore: () => void
+  /** The one surf read (useSurfNow); absent (tests), worked here from the same inputs. */
+  read?: SurfRead
+}
+
+const SAFETY = 'Forecasts can be wrong · look first'
+const ONSHORE_NOW = new Set(['onshore', 'cross-onshore'])
+const HOUR = 3_600_000
+const TABS = ['Surf', 'Week', 'Cams', 'Buoys'] as const
+type Tab = (typeof TABS)[number]
+
+/* The 24 hours' picture. */
+const CW = 330
+const CH = 112
+const PL = 18
+const PB = 16
+const PT = 6
+
+function HourBars({ series, now, timeZone, spot }: { series: SurfRead['series']; now: Date; timeZone: string; spot: LatLon }) {
+  const { from, to, hours } = glassHours(series, now)
+  if (hours.length === 0) return <p className="sglass__none">The forecast did not say for the next hours.</p>
+  const top = chartTopFt(hours.map((h) => h.ft))
+  const span = to.getTime() - from.getTime()
+  const x = (t: number) => PL + ((t - from.getTime()) / span) * (CW - PL)
+  const y = (ft: number) => PT + (1 - Math.min(ft, top) / top) * (CH - PT - PB)
+  const slot = (CW - PL) / 24
+  const day = daylightAt(spot)
+  /* Daylight, hour by hour, as runs: the stretches shaded. */
+  const lit: { a: number; b: number }[] = []
+  for (let t = from.getTime(); t < to.getTime(); t += HOUR) {
+    if (!day(new Date(t + HOUR / 2))) continue
+    const last = lit.at(-1)
+    if (last !== undefined && last.b === t) last.b = t + HOUR
+    else lit.push({ a: t, b: t + HOUR })
+  }
+  const ticks = [0, 3, 6, 9, 12, 15, 18, 21].map((k) => new Date(Math.ceil(now.getTime() / HOUR) * HOUR + k * HOUR)).filter((t) => t.getTime() < to.getTime())
+  const nowX = x(now.getTime())
+  return (
+    <svg className="sglass__hours" viewBox={`0 0 ${CW} ${CH}`} role="img" aria-label="The next 24 hours of surf, one bar an hour, coloured by quality; daylight shaded" data-surf-bars>
+      {lit.map((r) => (
+        <rect key={r.a} className="sglass__day" x={x(r.a)} y={PT} width={x(r.b) - x(r.a)} height={CH - PT - PB} data-daylight />
+      ))}
+      {footTicks(top).map((ft) => (
+        <g key={ft}>
+          <line className="sglass__grid" x1={PL} x2={CW} y1={y(ft)} y2={y(ft)} />
+          <text className="sglass__axis" x={PL - 4} y={y(ft) + 3} textAnchor="end" data-ytick={ft}>
+            {ft === top ? `${ft} ft` : ft}
+          </text>
+        </g>
+      ))}
+      {hours.map((h) => {
+        const hh = Math.max(2, CH - PB - y(h.ft))
+        return <rect key={h.at.getTime()} className="sglass__hbar sbars__bar" x={x(h.at.getTime() - HOUR / 2) + 1} y={CH - PB - hh} width={slot - 2} height={hh} rx={2} data-sq={h.step ?? undefined} data-bar={h.ft.toFixed(1)} />
+      })}
+      <line className="sglass__now" x1={nowX} x2={nowX} y1={PT} y2={CH - PB} data-now />
+      <text className="sglass__axis" x={Math.max(PL, nowX)} y={CH - 3} textAnchor="start">
+        now
+      </text>
+      {ticks.slice(1).map((t) => (
+        <text key={t.getTime()} className="sglass__axis" x={x(t.getTime())} y={CH - 3} textAnchor="middle" data-xtick>
+          {formatShortHour(t, timeZone)}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+/* The week's picture. */
+const WW = 330
+const WH = 120
+const WL = 22
+const WB = 30
+
+function WeekRange({ week }: { week: SurfRead['week'] }) {
+  const scale = weekScale(week.map((d) => d.call?.highFt ?? null))
+  const pick = summaryPick(week)
+  const col = (WW - WL) / Math.max(1, week.length)
+  const y = (ft: number) => 6 + (1 - Math.min(ft, scale.topFt) / scale.topFt) * (WH - WB - 6)
+  return (
+    <svg className="sglass__week" viewBox={`0 0 ${WW} ${WH}`} role="img" aria-label={`Seven days, each day's likely range coloured by quality, on a scale to ${scale.topFt} ft; the pick outlined`} data-week-top={scale.topFt}>
+      {scale.ticks.map((t) => (
+        <g key={t.ft}>
+          <line className="sglass__grid" x1={WL} x2={WW} y1={y(t.ft)} y2={y(t.ft)} />
+          <text className="sglass__axis" x={WL - 4} y={y(t.ft) + 3} textAnchor="end" data-ytick={t.ft}>
+            {t.text}
+          </text>
+        </g>
+      ))}
+      {week.map((d, i) => {
+        const cx = WL + col * i + col / 2
+        const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T12:00:00Z`))
+        const c = d.call
+        const lo = c === null ? null : y(c.lowFt)
+        const hi = c === null ? null : y(c.highFt)
+        return (
+          <g key={d.date} className="sglass__wday" data-day={d.date} data-best={i === pick ? 'true' : undefined} opacity={c?.confidence === 'guess' ? 0.75 : 1}>
+            {c === null || lo === null || hi === null ? null : <rect className="sglass__wbar" x={cx - col * 0.34} y={hi} width={col * 0.68} height={Math.max(6, lo - hi)} rx={5} data-sq={surfQualityStep(c.quality) ?? undefined} data-quality={c.quality} />}
+            {i === pick && c !== null && lo !== null && hi !== null ? <rect className="sglass__wbest" x={cx - col * 0.34 - 2} y={hi - 2} width={col * 0.68 + 4} height={Math.max(6, lo - hi) + 4} rx={7} data-pick /> : null}
+            <text className="sglass__wname" x={cx} y={WH - 16} textAnchor="middle">
+              {name}
+            </text>
+            <text className="sglass__wsize" x={cx} y={WH - 3} textAnchor="middle" data-size>
+              {c === null ? '—' : c.words.replace(/ ft$/, '')}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+/* The week's pick (bestWeekDay), as an index. */
+const summaryPick = (week: SurfRead['week']): number | null => weekPick(week)?.index ?? null
+
+/* The coastline and the wind's arrow. */
+function WindArt({ facing, fromDeg }: { facing: number | null; fromDeg: number | null }) {
+  const clip = useId().replace(/:/g, '')
+  const to = fromDeg === null ? null : blowsTo(fromDeg)
+  const dir = (deg: number, r: number) => ({ x: 50 + Math.sin((deg * Math.PI) / 180) * r, y: 40 - Math.cos((deg * Math.PI) / 180) * r })
+  const sea = facing === null ? null : dir(facing, 26)
+  const land = facing === null ? null : dir(facing + 180, 26)
+  return (
+    <svg className="sglass__windart" viewBox="0 0 100 80" role="img" aria-label={facing === null ? 'The beach’s facing is not known: no coastline drawn' : `Land and sea at this beach, the sea to the ${compass(facing)}${to === null ? '' : `; the wind blows toward the ${compass(to)}`}`} data-wind-to={to === null ? '' : Math.round(to)} data-facing={facing === null ? '' : Math.round(facing)}>
+      <defs>
+        <clipPath id={clip}>
+          <rect x="0" y="0" width="100" height="80" rx="8" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <rect className={facing === null ? 'sglass__seaplain' : 'sglass__land'} x="0" y="0" width="100" height="80" />
+        {/* The sea: the half beyond the shore line, the way the beach faces (the rectangle drawn for a beach facing east, turned). */}
+        {facing === null ? null : <rect className="sglass__sea" x="50" y="-60" width="120" height="200" transform={`rotate(${facing - 90} 50 40)`} data-sea />}
+      </g>
+      {land === null || sea === null ? null : (
+        <>
+          <text className="sglass__lslabel" x={Math.min(88, Math.max(12, land.x))} y={Math.min(74, Math.max(10, land.y + 22))} textAnchor="middle">
+            land
+          </text>
+          <text className="sglass__lslabel" x={Math.min(88, Math.max(12, sea.x))} y={Math.min(74, Math.max(10, sea.y + 22))} textAnchor="middle">
+            sea
+          </text>
+        </>
+      )}
+      <text className="sglass__n" x="50" y="10" textAnchor="middle">
+        N
+      </text>
+      {to === null ? null : (
+        <g transform={`rotate(${to} 50 40)`} data-arrow>
+          <line className="sglass__arrow" x1="50" y1="62" x2="50" y2="22" />
+          <path className="sglass__arrowhead" d="M50 16 L44 27 L56 27 Z" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/* A part's arrow: the way it goes. */
+function PartArrow({ fromDeg }: { fromDeg: number }) {
+  return (
+    <svg className="sglass__parrow" viewBox="-8 -8 16 16" aria-label={`from ${compass(fromDeg)}`}>
+      <path d="M0 6 L0 -6 M-3.5 -2.5 L0 -6 L3.5 -2.5" transform={`rotate(${blowsTo(fromDeg)})`} data-to={Math.round(blowsTo(fromDeg))} />
+    </svg>
+  )
+}
+
+export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given }: SurfGlassProps) {
+  const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
+  const [tab, setTab] = useState<Tab>('Surf')
+  const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
+  const read = given ?? (worked as SurfRead)
+  const miles = units.distance === 'ft'
+  const water = useWaterTemp(spot)
+  const cams = useSurfCams(venue, true)
+  const buoyPage = useBuoyPage(venue, view === 'buoys')
+  const weekRef = useRef<HTMLElement | null>(null)
+  const camsRef = useRef<HTMLElement | null>(null)
+  const topRef = useRef<HTMLElement | null>(null)
+
+  /* ------------------------------------------------ the sky behind (the one engine, ocean tones by day) */
+  const [wx, setWx] = useState<Hourly | null>(null)
+  useEffect(() => {
+    let live = true
+    void fetchBriefWind(spot).then((w) => live && setWx(w), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [spot.lat, spot.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  const minute = Math.floor(now.getTime() / 60_000)
+  const windFrom = windFromNow(sea, now, station)
+  const scene = useMemo(() => {
+    const forced = readForcedGlass()
+    if (forced !== null && forced in SKY_GLASS_STATES) return skyGlassScene({ ...SKY_GLASS_STATES[forced as keyof typeof SKY_GLASS_STATES], ocean: true })
+    const t = new Date(minute * 60_000)
+    const sun = getPosition(t, spot.lat, spot.lon)
+    const m = getMoonPosition(t, spot.lat, spot.lon)
+    const ill = getMoonIllumination(t)
+    const at = (n: string) => (wx === null ? null : hourlyAt(wx, n, t))
+    const layers = [at('cloud_cover_low'), at('cloud_cover_mid'), at('cloud_cover_high')].filter((v): v is number => v !== null)
+    return skyGlassScene({
+      sun: { alt: sun.altitude, az: sun.azimuth },
+      moon: { alt: m.altitude, az: m.azimuth, fraction: ill.fraction },
+      code: at('weather_code'),
+      cover: layers.length === 0 ? null : Math.max(...layers),
+      fallingNow: null,
+      fogSeen: false,
+      wind: windFrom === null ? null : { fromDeg: windFrom, mps: (read.now?.windKt ?? 0) * 0.514444 },
+      ocean: true,
+    })
+  }, [minute, spot.lat, spot.lon, wx, windFrom, read.now?.windKt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ------------------------------------------------ the answer */
+  const head = read.now
+  const call = read.week[0]?.call ?? null
+  const step = surfQualityStep(call?.quality ?? null)
+  const sea0 = seaNow(sea, now, head?.periodS ?? null)
+  const parts = swellRows(sea0.parts)
+  const lead = parts[0] ?? null
+  const swellLine = lead === null ? null : [lead.fromDeg === null ? null : compass(lead.fromDeg), lead.name.toLowerCase().includes('wind') ? 'wind sea' : 'swell', lead.periodS === null ? null : `${Math.round(lead.periodS)} s`].filter((x) => x !== null).join(' ')
+  const windLine = head === null ? null : surfSub(head, sideWord(head), windFrom, units)
+  const noForecast = sea.marine === null
+  const why = sea.status === 'loading' ? 'Asking for the sea forecast…' : sea.facingState === 'inland' ? 'No sea here: no surf to forecast.' : "The sea forecast didn't load · retrying"
+
+  /* ------------------------------------------------ the summary */
+  const daylight = daylightAt(spot)
+  const best = surfWindow(read.series, now, daylight)
+  const sum = summaryWords(best, best === null ? null : windowHour(read.series, best, now), read.week, now, timeZone)
+  const { from: hFrom, to: hTo } = glassHours(read.series, now)
+  const marks =
+    tide.status === 'ok'
+      ? tide.predictions.extremes.filter((e) => e.at.getTime() >= hFrom.getTime() && e.at.getTime() <= hTo.getTime()).map((e) => ({ at: e.at, kind: e.kind, label: `${e.kind} ${formatShortClock(e.at, timeZone)}` }))
+      : []
+  const turn = tide.status === 'ok' ? nextTurns(tide.predictions.extremes, now).next : null
+
+  /* ------------------------------------------------ the tiles */
+  const wt = windTurn(read.series, now, timeZone)
+  const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
+  const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
+  const there = buoy === null ? null : (read.series.find((h) => Math.abs(h.at.getTime() - buoy.at.getTime()) <= HOUR / 2) ?? null)
+  const vsForecast = face === null || there === null ? null : (forecastWord(face, there.centerFt) ?? 'matches the forecast')
+  const buoyName = buoy === null ? null : buoy.buoy.name.replace(/\s*\(\d+\)\s*$/, '').replace(/,\s*[A-Z]{2}$/, '').trim()
+  const rows = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
+
+  const go = (t: Tab) => {
+    setTab(t)
+    if (t === 'Buoys') setView('buoys')
+    else {
+      setView('main')
+      const el = t === 'Week' ? weekRef.current : t === 'Cams' ? camsRef.current : topRef.current
+      el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    }
+  }
+
+  const tabs = (
+    <div className="sglass__tabs" role="tablist" aria-label="Surf views">
+      {TABS.map((t) => (
+        <button key={t} type="button" role="tab" aria-selected={tab === t} className={`sglass__tab${tab === t ? ' sglass__tab--on' : ''}`} onClick={() => go(t)}>
+          {t}
+        </button>
+      ))}
+    </div>
+  )
+
+  const body = (
+    <>
+      <section className="sglass__hero" ref={topRef} data-surf-hero>
+        <p className="sglass__spot">{placeName}</p>
+        <p className="sglass__size num" data-shared="surf" data-value={call?.words ?? ''}>
+          {call === null ? '—' : call.words.replace(/ ft$/, '')}
+          {call === null ? null : <span className="sglass__unit"> ft</span>}
+        </p>
+        <span className="sglass__steps" role="img" aria-label={step === null ? 'Quality not known' : `Quality ${step} of 5, ${stepWord(step)}`} data-step={step ?? ''}>
+          {SURF_QUALITY_STEPS.map((s) => (
+            <i key={s.step} className="sglass__step" data-sq={step !== null && s.step <= step ? step : undefined} />
+          ))}
+        </span>
+        <p className="sglass__word" data-quality={call?.quality ?? ''}>
+          {noForecast ? why : call === null ? 'The forecast did not say for this hour' : `${step === null ? call.quality : stepWord(step)}${call.choppy ? ' · choppy' : ''} · ${rangeSizeWords(call.lowFt, call.highFt)}`}
+        </p>
+        {noForecast || head === null ? null : <p className="sglass__line">{[swellLine, windLine].filter((x) => x !== null).join(' · ')}</p>}
+      </section>
+
+      <section className="wglass__card sglass__card" data-sg-card="summary">
+        <p className="sglass__words" data-summary>
+          {noForecast ? why : sum.lead}
+          {sum.pick === null || noForecast ? null : <b> {sum.pick}</b>}
+        </p>
+        <p className="wglass__label sglass__label">Next 24 h · height and quality</p>
+        <HourBars series={read.series} now={now} timeZone={timeZone} spot={spot} />
+        <p className="wglass__label sglass__label">Tide</p>
+        {tide.status === 'ok' ? (
+          <TideCurve variant="chart" curve={tide.predictions.curve} from={hFrom} to={hTo} timeZone={timeZone} now={now} marks={marks} label="The water level over the same 24 hours, high and low marked." />
+        ) : (
+          <p className="sglass__none">{tide.status === 'no-station' ? 'No tide station near here.' : 'Not in NOAA’s table yet.'}</p>
+        )}
+        <ul className="sglass__legend" aria-label="The colours">
+          {SURF_QUALITY_STEPS.map((s) => (
+            <li key={s.step} className="sglass__key" data-sq={s.step}>
+              {s.word}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
+        <p className="wglass__label sglass__label">7 days</p>
+        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} />}
+        {read.watch === null ? null : (
+          <p className="sglass__small" data-swell-watch={read.watch.date}>
+            {read.watch.words}
+          </p>
+        )}
+      </section>
+
+      <div className="sglass__tiles">
+        <section className="wglass__card sglass__tile" data-sg-card="wind">
+          <p className="wglass__label sglass__label">Wind</p>
+          <WindArt facing={sea.facing} fromDeg={windFrom} />
+          <p className="sglass__tline">
+            <b>{head === null || head.windKt === null ? '—' : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`}</b>
+            {wt.side === null ? null : <b>{` · ${wt.side}`}</b>}
+          </p>
+          <p className="sglass__small">{head === null || head.windKt === null ? 'the forecast did not say' : wt.turn ?? (wt.side === null ? 'the side not known' : ONSHORE_NOW.has(wt.side) ? 'onshore now' : 'no onshore turn in 24 h')}</p>
+        </section>
+
+        <section className="wglass__card sglass__tile" data-sg-card="swell">
+          <p className="wglass__label sglass__label">Swell</p>
+          {parts.length === 0 ? (
+            <p className="sglass__small">the forecast did not say</p>
+          ) : (
+            <ul className="sglass__parts" data-swell-parts>
+              {parts.map((p) => (
+                <li key={p.name} className="sglass__part">
+                  {p.fromDeg === null ? <span className="sglass__parrow" /> : <PartArrow fromDeg={p.fromDeg} />}
+                  <b className="num">{p.ft.toFixed(1)} ft</b>
+                  <span>{[p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {parts.length === 0 ? null : <p className="sglass__small">top line drives the call</p>}
+        </section>
+
+        <section className="wglass__card sglass__tile" data-sg-card="buoy">
+          <p className="wglass__label sglass__label">Buoy{buoyName === null ? '' : ` · ${buoyName}`}</p>
+          {buoy === null ? (
+            <p className="sglass__small">{sea.buoy === null ? 'Asking the nearest buoy…' : sea.buoy.status === 'ok' ? '' : sea.buoy.reason}</p>
+          ) : (
+            <>
+              <p className="sglass__big num" data-buoy-raw>
+                {metresToFeet(buoy.waveM).toFixed(1)} ft
+              </p>
+              <p className="sglass__small">{[buoy.periodS === null ? null : `${Math.round(buoy.periodS)} s`, buoy.fromDeg === null ? null : compass(buoy.fromDeg)].filter((x) => x !== null).join(' ')}{` · ${readingAge(buoy.at, now)}`}</p>
+              <p className="sglass__small" data-buoy-faces>
+                {face === null ? 'no period or direction: not set against the beach' : `≈ ${face.toFixed(1)} ft at this beach`}
+              </p>
+              {vsForecast === null ? null : (
+                <p className={`sglass__small sglass__vs${vsForecast === 'matches the forecast' ? ' sglass__vs--ok' : ''}`} data-buoy-vs>
+                  {vsForecast}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className="wglass__card sglass__tile" data-sg-card="water">
+          <p className="wglass__label sglass__label">Water</p>
+          <p className="sglass__big num">{water.status === 'ok' ? formatTemperature(water.reading.c, units.temperature).replace(/°[FC]$/, '°') : '—'}</p>
+          <p className="sglass__small">{water.status === 'ok' ? (wetsuitWords(water.reading.c) ?? '') : water.status === 'loading' ? 'asking…' : 'no reading near here'}</p>
+          {turn === null ? null : <p className="sglass__small">{`${turn.kind === 'high' ? 'High' : 'Low'} tide ${formatShortClock(turn.at, timeZone)}`}</p>}
+        </section>
+      </div>
+
+      <section className="wglass__card sglass__card" ref={camsRef} data-sg-card="cams" data-surf-cams>
+        <p className="wglass__label sglass__label">Cams nearby · open on owner’s site</p>
+        {rows.length === 0 ? (
+          <p className="sglass__none">{cams.list === null ? 'Looking for cams near you…' : 'No surf cam within 30 mi.'}</p>
+        ) : (
+          <ul className="sglass__cams">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <a className="sglass__cam" href={r.url} target="_blank" rel="noreferrer noopener" data-cam-row={r.id} onClick={() => cams.pick(r.id)}>
+                  <span className="sglass__camtext">
+                    <b>
+                      {r.star ? <span className="scams__star" aria-label="your cam">★ </span> : null}
+                      {r.name}
+                    </b>
+                    <span>{[r.owner.replace(/ · paid$/, ''), r.access, r.faces].filter((x) => x !== null).join(' · ')}</span>
+                  </span>
+                  <span className="sglass__camgo num">{r.distance} ↗</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="wglass__card sglass__card sglass__howwas" data-sg-card="report">
+        <span>
+          <b>How was it?</b>
+          <span className="sglass__small">Tap a colour · stays on this phone</span>
+        </span>
+        <span className="sglass__dots">
+          {SURF_QUALITY_STEPS.map((s) => (
+            <button key={s.step} type="button" className="sglass__how" data-sq={s.step} aria-label={`It was ${s.word}`} onClick={() => setView('report')} />
+          ))}
+        </span>
+      </section>
+
+      <button type="button" className="sglass__more tipage__more" onClick={onMore}>
+        More details ›
+      </button>
+      <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
+    </>
+  )
+
+  return (
+    <PageShell
+      kind="dpage--surf tipage--surf wglass sglass"
+      title="Surf"
+      sub={`${placeName} · now`}
+      ground={scene.band === 'golden' ? 'golden' : scene.band === 'day' ? 'day' : 'night'}
+      backdrop={<SkyGlass scene={scene} />}
+      onBack={onBack}
+      inner={{
+        open: view !== 'main',
+        close: () => {
+          setView('main')
+          setTab('Surf')
+        },
+      }}
+      how={how}
+      footNote={SAFETY}
+    >
+      {tabs}
+      {view === 'buoys' ? (
+        <section className="wglass__card sglass__card" data-surf-buoys>
+          <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={buoyPage.board} onRetry={buoyPage.retry} marine={buoyPage.marine} marineFailed={buoyPage.marineFailed} facing={buoyPage.facing} />
+        </section>
+      ) : view === 'report' ? (
+        <FieldReportCard spot={spotKey(spot)} at={spot} name={placeName} timeZone={timeZone} buoyFt={buoy !== null && now.getTime() - buoy.at.getTime() <= LEAN_BUOY_MAX_AGE_MS ? buoyFaceFt(buoy, sea.facing, BEACH_CAP) : null} now={() => Date.now()} startOpen
+          onClose={() => {
+            setView('main')
+            setTab('Surf')
+          }}
+        />
+      ) : (
+        body
+      )}
+    </PageShell>
+  )
+}

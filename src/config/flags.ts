@@ -296,3 +296,20 @@ export const HOME_PULL_WORDS = false
  * the refresh on open, on return and every 10 min (src/lib/freshness.ts).
  */
 export const HOME_PULL_IN_TAB = false
+/**
+ * SIMPLE-7, S2.3 ("Surf page = mockup surf_A.png"): the Surf page as the
+ * tap-in skeleton (src/components/SurfTapIn.tsx: tabs Now · Week · Cams ·
+ * Buoys, the hero, rows Best · Tide · Swell · Water). OFF: the Surf page is
+ * the Sky Glass page (src/components/SurfGlass.tsx), the Weather page's
+ * drawn sky and glass cards, one answer on top and the cards under it. On,
+ * the tap-in page again, unchanged.
+ */
+export const SURF_TAPIN_PAGE = false
+
+/**
+ * SIMPLE-7, S2.3 ("Remove the little horizon line drawing, confusing"): the
+ * cam rows' horizon line with the sun and moon on it (src/components/
+ * SurfCams.tsx CamHorizonArt). OFF: no drawing on a cam row; the row says
+ * which way the cam faces in words. On, the drawing again.
+ */
+export const CAM_HORIZON_ART = false

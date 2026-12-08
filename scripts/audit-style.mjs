@@ -327,7 +327,9 @@ try {
           await look(`surf ${tab.toLowerCase()} tab`)
         }
       }
-      await tap('.tipage--surf button[role="tab"]:has-text("Now")', 'surf now')
+      /* SIMPLE-7, S2.3: the glass page's first tab is Surf (the tap-in page's was Now); Buoys is a view, Back closes it. */
+      if (!(await ev(`!!document.querySelector('.tipage--surf.sglass')`))) await tap('.tipage--surf button[role="tab"]:has-text("Now")', 'surf now')
+      else await tap('.tipage--surf .ppage__back', 'surf buoys back')
       await tap('.tipage--surf .tipage__more', 'surf more details')
       await wait(1500)
       for (const tab of ['Tide', 'Wind', 'Buoys']) {
