@@ -11,7 +11,7 @@ import { fetchMarine, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { forecastParts, swellOf } from '../core/surfReads.ts'
 import { surfHourOf, useSurfNow } from '../lib/useSurfNow.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
-import { venueTimeZone } from '../core/timezone.ts'
+import { zoneForScreen } from '../core/timezone.ts'
 import { agoWords } from '../lib/nearWind.ts'
 import { isFresh } from '../core/stationPick.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
@@ -366,7 +366,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
     return () => clearInterval(t)
   }, [surfSpot === null]) // eslint-disable-line react-hooks/exhaustive-deps
   const surfNow = useMemo(() => new Date(nowMin * 60_000), [nowMin])
-  const surfZone = useMemo(() => (surfSpot === null ? 'UTC' : (venueTimeZone(surfSpot.lat, surfSpot.lon) ?? 'UTC')), [surfSpot?.lat, surfSpot?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  const surfZone = useMemo(() => (surfSpot === null ? 'UTC' : zoneForScreen(surfSpot.lat, surfSpot.lon, 'UTC')), [surfSpot?.lat, surfSpot?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
   const surfStation = useStationObs(surfSpot)
   const surf = useSurfNow(surfSpot, surfNow, surfZone, false, null, surfStation)
   useEffect(() => {

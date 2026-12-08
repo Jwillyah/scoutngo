@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { afterHomeDrawn, IDLE_WAIT_MS, markHomeNumber, markHomeTiles, readSpeedFacts, resetHomeSpeed, speedLine } from './homeSpeed.ts'
+import { afterHomeDrawn, afterHomeNumber, IDLE_WAIT_MS, markHomeNumber, markHomeTiles, readSpeedFacts, resetHomeSpeed, speedLine } from './homeSpeed.ts'
 
 /* Batch SIMPLE-6, H7: Settings › Debug › Speed. */
 describe('the Debug speed line', () => {
@@ -66,6 +66,48 @@ describe('after the home is drawn', () => {
     const never = vi.fn()
     afterHomeDrawn(never, 20_000)()
     vi.advanceTimersByTime(30_000)
+    expect(never).not.toHaveBeenCalled()
+  })
+})
+
+/* Batch SIMPLE-8, H7: the zone table waits for the home's first number, not for every tile. */
+describe('after the first number', () => {
+  afterEach(() => {
+    resetHomeSpeed()
+    vi.useRealTimers()
+  })
+
+  it('runs when a tile first shows a value, once', () => {
+    const run = vi.fn()
+    afterHomeNumber(run, 4_000)
+    expect(run).not.toHaveBeenCalled()
+    markHomeNumber()
+    expect(run).toHaveBeenCalledTimes(1)
+    markHomeNumber()
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs at once when the number is already on screen', () => {
+    markHomeNumber()
+    const run = vi.fn()
+    afterHomeNumber(run, 4_000)
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs at the cap when no number comes, and not at all once cancelled', () => {
+    vi.useFakeTimers()
+    const run = vi.fn()
+    afterHomeNumber(run, 4_000)
+    vi.advanceTimersByTime(3_999)
+    expect(run).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(run).toHaveBeenCalledTimes(1)
+    const never = vi.fn()
+    const cancel = afterHomeNumber(never, 4_000)
+    cancel()
+    markHomeNumber()
+    vi.advanceTimersByTime(10_000)
+    expect(run).toHaveBeenCalledTimes(1)
     expect(never).not.toHaveBeenCalled()
   })
 })

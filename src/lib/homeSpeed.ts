@@ -37,8 +37,41 @@ let allTiles: number | null = null
 const nowMs = (): number | null => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : null)
 
 /** The first tile with a value; only the first call counts. */
+let numberShown = false
 export function markHomeNumber(): void {
-  if (firstNumber === null) firstNumber = nowMs()
+  if (numberShown) return
+  numberShown = true
+  firstNumber = nowMs()
+  for (const w of numberWaiting.splice(0)) w()
+}
+
+/*
+ * AFTER THE FIRST NUMBER (Batch SIMPLE-8, H7): what the home's clocks need
+ * but its first number does not (the zone table, src/lib/useZoneTable.ts)
+ * is asked for once a tile shows a value, so it does not share the slow line
+ * with what that number waits on; at most `capMs` later when no number comes.
+ * Returns a cancel.
+ */
+const numberWaiting: (() => void)[] = []
+export function afterHomeNumber(run: () => void, capMs: number): () => void {
+  let done = false
+  const go = () => {
+    if (done) return
+    done = true
+    clearTimeout(cap)
+    const at = numberWaiting.indexOf(go)
+    if (at !== -1) numberWaiting.splice(at, 1)
+    run()
+  }
+  const cap = setTimeout(go, capMs)
+  if (numberShown) go()
+  else numberWaiting.push(go)
+  return () => {
+    done = true
+    clearTimeout(cap)
+    const at = numberWaiting.indexOf(go)
+    if (at !== -1) numberWaiting.splice(at, 1)
+  }
 }
 
 /** Every tile drawn; only the first call counts. */
@@ -51,8 +84,10 @@ export function markHomeTiles(): void {
 /** For tests. */
 export function resetHomeSpeed(): void {
   firstNumber = null
+  numberShown = false
   allTiles = null
   waiting.length = 0
+  numberWaiting.length = 0
 }
 
 /*

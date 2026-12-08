@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { LatLon } from '../core/geo.ts'
 import { cropInSnapshot, fitPhotoFrame, horizonDipDeg } from '../core/photoCompare.ts'
 import { getSunPosition } from '../core/sun.ts'
-import { formatClock, venueTimeZone } from '../core/timezone.ts'
+import { formatClock, venueTimeZone, ZONE_NOT_KNOWN } from '../core/timezone.ts'
 import { isStitched, photoFov, placeable, readPhotoMeta, type PhotoMeta } from '../lib/compare/photoMeta.ts'
 import { describeMeta, photoInstant, poseFromMeta, type Pose } from '../lib/compare/pose.ts'
 import { scoreCompare, type CompareScore } from '../lib/compare/score.ts'
@@ -115,7 +115,10 @@ export function ComparePhoto({ fallbackAt, distanceUnit, onClose }: ComparePhoto
     if (hand === null) return fromFile
     const at = picked.meta.lat !== null && picked.meta.lon !== null ? { lat: picked.meta.lat, lon: picked.meta.lon } : fallbackAt
     if (at === null) return null
-    const timeZone = venueTimeZone(at.lat, at.lon) ?? 'UTC'
+    /* The photo's wall clock names no instant until the place's zone is known (Batch SIMPLE-8, H7). */
+    const zone = venueTimeZone(at.lat, at.lon)
+    if (zone === ZONE_NOT_KNOWN) return null
+    const timeZone = zone ?? 'UTC'
     const focal35 = picked.meta.focal35 ?? 24
     return {
       at,

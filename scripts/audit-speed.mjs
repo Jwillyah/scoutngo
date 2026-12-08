@@ -28,11 +28,13 @@ import { ensureApp, findChrome, guardAudit, startWatchdog, APP_ORIGIN } from './
 
 /*
  * The batch's target is 2500 ms cold; the home is not there yet (3777 ms on 7 Dec after the station list left the
- * boot code, measurements/2026-12-07-home-speed.md). Until it is, the gate holds the line where it stands: a
- * ratchet, lowered as each cut lands, never raised. The target is printed with every run.
+ * boot code, measurements/2026-12-07-home-speed.md; 3602 ms on 8 Dec after the zone table and the planner's
+ * arithmetic left it, 3868 ms on the same machine before, measurements/2026-12-08-home-speed.md, final-speed8).
+ * Until it is, the gate holds the line where it stands: a ratchet at the last cold median plus about 10 %,
+ * lowered as each cut lands, never raised. The target is printed with every run.
  */
 export const COLD_TARGET_MS = 2500
-export const COLD_BUDGET_MS = 4200
+export const COLD_BUDGET_MS = 3960
 export const WARM_BUDGET_MS = 1000
 const RUNS = Number(process.env.RUNS ?? 3)
 

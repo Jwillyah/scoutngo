@@ -1,5 +1,13 @@
 import { afterAll, beforeEach } from 'vitest'
 import { clearWeatherStore } from '../src/lib/weatherStore.ts'
+import { loadZoneTable } from '../src/core/timezone.ts'
+
+/*
+ * The coordinate-to-zone table loads after the home on a phone (Batch
+ * SIMPLE-8, H7; src/core/timezone.ts). Tests start with it in, as every test
+ * before it was written; tests/zoneNotKnown.test.ts holds the state before.
+ */
+await loadZoneTable()
 
 /* The shared weather store keeps answers for the session (src/lib/weatherStore.ts); each test starts with none. */
 beforeEach(async () => {

@@ -21,23 +21,141 @@
  * modelled by hand.
  */
 
-import tzlookup from 'tz-lookup'
-
 /** What to fall back to when a coordinate has no timezone we can resolve. */
 export const deviceTimeZone = (): string =>
   Intl.DateTimeFormat().resolvedOptions().timeZone
 
+/*
+ * THE TABLE LOADS AFTER THE HOME (Batch SIMPLE-8, H7). tz-lookup is 28 KB of
+ * gzipped boundary table, and it sat in the code a cold phone had to download
+ * before the home could draw a number (measurements/2026-12-07-home-speed.md).
+ * It is now its own file, asked for by loadZoneTable() once the home is on
+ * screen (src/lib/useZoneTable.ts).
+ *
+ * UNTIL IT ARRIVES THE VENUE'S ZONE IS NOT KNOWN, and that is a third answer,
+ * not null: null means "this coordinate has no zone" (mid ocean), on which the
+ * callers fall back to the phone's zone, and the phone's zone is exactly the
+ * guess this must not present as the venue's. ZONE_NOT_KNOWN is a symbol so a
+ * caller that writes `venueTimeZone(...) ?? fallback` fails to compile rather
+ * than quietly taking the guess. Once the table is in, every answer is what
+ * it was before.
+ */
+export const ZONE_NOT_KNOWN: unique symbol = Symbol('venue zone not known yet')
+export type VenueZone = string | null | typeof ZONE_NOT_KNOWN
+
+type ZoneLookup = (lat: number, lon: number) => string
+let lookup: ZoneLookup | null = null
+let loading: Promise<void> | null = null
+const zoneListeners = new Set<() => void>()
+
+/** Whether the coordinate-to-zone table has arrived. */
+export function zoneTableReady(): boolean {
+  return lookup !== null
+}
+
+/** Ask for the table (once); resolves when venueTimeZone can answer. */
+export function loadZoneTable(): Promise<void> {
+  loading ??= import('tz-lookup').then((m) => {
+    const fn = ((m as { default?: unknown }).default ?? m) as ZoneLookup
+    lookup = fn
+    for (const tell of [...zoneListeners]) tell()
+  }, (failed: unknown) => {
+    /* Not come (offline before the worker held it): the next ask tries again. */
+    loading = null
+    throw failed
+  })
+  return loading
+}
+
+/** Called once when the table arrives (at once if it already has); returns the unsubscribe. */
+export function onZoneTable(tell: () => void): () => void {
+  if (lookup !== null) {
+    tell()
+    return () => {}
+  }
+  zoneListeners.add(tell)
+  return () => {
+    zoneListeners.delete(tell)
+  }
+}
+
+/** Tests only: back to the state of a cold open, before the table arrived. */
+export function forgetZoneTableForTest(): void {
+  lookup = null
+  loading = null
+}
+
 /**
  * The IANA timezone at a coordinate, offline, from the packed boundary table.
  * Null when the coordinate is not resolvable, so the caller decides the fallback
- * rather than being silently given the wrong zone.
+ * rather than being silently given the wrong zone. ZONE_NOT_KNOWN while the
+ * table has not arrived (see above).
  */
-export function venueTimeZone(lat: number, lon: number): string | null {
+export function venueTimeZone(lat: number, lon: number): VenueZone {
+  if (lookup === null) return ZONE_NOT_KNOWN
   try {
-    return tzlookup(lat, lon)
+    return lookup(lat, lon)
   } catch {
     return null
   }
+}
+
+/** The zone once known, or null for "not known yet": for callers that can say nothing until then. */
+export function knownZoneOr(zone: VenueZone, fallback: string): string | null {
+  if (zone === ZONE_NOT_KNOWN) return null
+  return zone ?? fallback
+}
+
+/*
+ * THE STAND-IN, AND NO CLOCK PRINTED IN IT. The home cannot wait for the table
+ * to draw its numbers (that was the point of moving it), so until the zone is
+ * known the app computes with a stand-in (zoneStandIn), and every clock
+ * helper below writes a dash for a time in it rather than the phone's time
+ * presented as the venue's.
+ *
+ * THE STAND-IN IS THE PHONE'S PRESENT OFFSET AS A FIXED ZONE ("Etc/GMT+5"),
+ * not the phone's own name for its zone, and that is deliberate: the screens
+ * are memoised on the zone's NAME (src/lib/steady.tsx, every useMemo keyed on
+ * timeZone), so when the table lands and the venue reads "America/New_York"
+ * the name must change for them to draw again, clocks and all. A phone whose
+ * offset is not whole hours stands in with UTC. Once the table is in, a venue
+ * with no zone of its own falls back to the phone's zone and prints it, as it
+ * always did.
+ */
+let standIn: string | null = null
+
+function fixedZoneOfPhone(): string {
+  const east = -new Date().getTimezoneOffset()
+  if (east % 60 !== 0) return 'UTC'
+  /* POSIX sign: Etc/GMT+5 is five hours BEHIND Greenwich. */
+  const name = east === 0 ? 'Etc/GMT' : `Etc/GMT${east > 0 ? '-' : '+'}${Math.abs(east / 60)}`
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name })
+    return name
+  } catch {
+    return 'UTC'
+  }
+}
+
+/** The zone to compute with while the venue's is not known; no clock is printed in it until the table arrives. */
+export function zoneStandIn(): string {
+  standIn ??= fixedZoneOfPhone()
+  return standIn
+}
+
+/**
+ * A coordinate's zone for a screen to compute with: its own; `noZone` where it
+ * has none (each caller's fallback, as before); the stand-in, which prints no
+ * clock, while the table is on its way.
+ */
+export function zoneForScreen(lat: number, lon: number, noZone: string): string {
+  const zone = venueTimeZone(lat, lon)
+  return zone === ZONE_NOT_KNOWN ? zoneStandIn() : (zone ?? noZone)
+}
+
+/** False for a time in the stand-in zone while the table has not arrived: say a dash. */
+function printable(timeZone: string): boolean {
+  return lookup !== null || standIn === null || timeZone !== standIn
 }
 
 /*
@@ -206,13 +324,13 @@ export function writeClock(hour: number, minute: number, hours: ClockHours = clo
 
 /** The time at the venue for an instant: "6:14 PM", or "18:14" on a 24 hour clock. */
 export function formatClock(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
-  const wall = wallClock(at, timeZone)
+  const wall = printable(timeZone) ? wallClock(at, timeZone) : null
   return wall === null ? '--:--' : writeClock(wall.hour, wall.minute, hours)
 }
 
 /** The hour alone, for ticks too narrow for minutes: "6 PM", or "18". */
 export function formatHour(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
-  const wall = wallClock(at, timeZone)
+  const wall = printable(timeZone) ? wallClock(at, timeZone) : null
   if (wall === null) return '--'
   if (hours === 24) return String(wall.hour).padStart(2, '0')
   return `${wall.hour % 12 === 0 ? 12 : wall.hour % 12} ${wall.hour < 12 ? 'AM' : 'PM'}`
@@ -221,7 +339,7 @@ export function formatHour(at: Date, timeZone: string, hours: ClockHours = clock
 /** An hour on a narrow strip: "10a", "2p", or "14" (the Surf page's hours wrapped "10 / AM", 30 Oct). */
 /** The wind bar's day and hour, "Sat 3 PM", "Sat 3:30 PM", "Sat 15:00" (Batch LIVE, Section 1.4: the day said while playing, at every width). */
 export function formatDayHour(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
-  const wall = wallClock(at, timeZone)
+  const wall = printable(timeZone) ? wallClock(at, timeZone) : null
   if (wall === null) return '--'
   const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(at)
   if (hours === 24) return `${day} ${String(wall.hour).padStart(2, '0')}:${String(wall.minute).padStart(2, '0')}`
@@ -229,7 +347,7 @@ export function formatDayHour(at: Date, timeZone: string, hours: ClockHours = cl
 }
 
 export function formatShortHour(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
-  const wall = wallClock(at, timeZone)
+  const wall = printable(timeZone) ? wallClock(at, timeZone) : null
   if (wall === null) return '--'
   if (hours === 24) return String(wall.hour).padStart(2, '0')
   return `${wall.hour % 12 === 0 ? 12 : wall.hour % 12}${wall.hour < 12 ? 'a' : 'p'}`
@@ -237,7 +355,7 @@ export function formatShortHour(at: Date, timeZone: string, hours: ClockHours = 
 
 /** A clock time on a narrow strip: "1:54a", "6:37p", or "13:54" (the map's stat strip, Batch Polish 2). */
 export function formatShortClock(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
-  const wall = wallClock(at, timeZone)
+  const wall = printable(timeZone) ? wallClock(at, timeZone) : null
   if (wall === null) return '--:--'
   if (hours === 24) return writeClock(wall.hour, wall.minute, 24)
   return `${wall.hour % 12 === 0 ? 12 : wall.hour % 12}:${String(wall.minute).padStart(2, '0')}${wall.hour < 12 ? 'a' : 'p'}`
@@ -263,6 +381,7 @@ export function formatSpan(from: string, to: string, hours: ClockHours = clockHo
 
 /** A day and a time, for when something was saved: "Oct 25, 6:14 PM". */
 export function formatDayTime(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
+  if (!printable(timeZone)) return '--'
   const day = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric' }).format(at)
   return `${day}, ${formatClock(at, timeZone, hours)}`
 }

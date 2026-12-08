@@ -35,15 +35,8 @@ export const BACKUP_VERSION = 1
 const LAST_BACKUP = 'scoutngo.backup.last.v1'
 const LAST_REMIND = 'scoutngo.backup.reminded.v1'
 export const NUDGE_AFTER_MS = 7 * 86_400_000
-/** Fired on window when you changed something worth keeping: a log entry, the truth loop, a saved spot, the kit ('kit'). */
-export const YOURS_CHANGED = 'scoutngo:yours-changed'
-export function yoursChanged(what = ''): void {
-  try {
-    window.dispatchEvent(new CustomEvent(YOURS_CHANGED, { detail: what }))
-  } catch {
-    /* No window (tests, the server): nothing to nudge. */
-  }
-}
+/* The event itself lives in src/lib/yoursChanged.ts (the app's shell fires it without this file); the same names from here. */
+export { YOURS_CHANGED, yoursChanged } from './yoursChanged.ts'
 
 /** Keys that are not yours to carry: a secret, the app's bookkeeping, and caches it rebuilds. */
 const NOT_BACKED_UP = new Set([

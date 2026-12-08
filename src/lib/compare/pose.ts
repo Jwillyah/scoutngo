@@ -3,7 +3,7 @@
  * Pure functions for src/components/ComparePhoto.tsx.
  */
 import type { LatLon } from '../../core/geo.ts'
-import { venueTimeZone, zonedTimeToUtc } from '../../core/timezone.ts'
+import { venueTimeZone, ZONE_NOT_KNOWN, zonedTimeToUtc } from '../../core/timezone.ts'
 import { formatDistance, type DistanceUnit } from '../units.ts'
 import { cropTurn, photoFov, placeable, takenParts, type PhotoMeta } from './photoMeta.ts'
 
@@ -35,7 +35,10 @@ export function photoInstant(meta: PhotoMeta, timeZone: string): Date | null {
 /** The camera as the file has it, or null when a part the view needs is missing. */
 export function poseFromMeta(meta: PhotoMeta, width: number, height: number, stitchFov: number | null): Pose | null {
   if (!placeable(meta).ok || meta.lat === null || meta.lon === null) return null
-  const timeZone = venueTimeZone(meta.lat, meta.lon) ?? 'UTC'
+  /* The photo's wall clock names no instant until the place's zone is known (Batch SIMPLE-8, H7). */
+  const zone = venueTimeZone(meta.lat, meta.lon)
+  if (zone === ZONE_NOT_KNOWN) return null
+  const timeZone = zone ?? 'UTC'
   const when = photoInstant(meta, timeZone)
   const focal35 = meta.focal35 ?? null
   if (when === null || focal35 === null) return null

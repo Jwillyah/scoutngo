@@ -21,7 +21,7 @@
  * measurements/2026-10-25-moonrise-virginia-beach.md.
  */
 import { getMoonTimes } from 'suncalc'
-import { venueTimeZone, zoneDateFormatter, zonedTimeToUtc } from './timezone.ts'
+import { venueTimeZone, ZONE_NOT_KNOWN, zoneDateFormatter, zonedTimeToUtc } from './timezone.ts'
 
 export interface LocalMoonTimes {
   rise: Date | null
@@ -62,8 +62,12 @@ export function moonTimesOnLocalDay(
   at: Date,
   lat: number,
   lon: number,
-  timeZone: string = venueTimeZone(lat, lon) ?? 'UTC',
+  given?: string,
 ): LocalMoonTimes {
+  const zone = given ?? venueTimeZone(lat, lon)
+  /* Batch SIMPLE-8, H7: the venue's day is not known before the zone table is in; nothing said, never a guessed day. */
+  if (zone === ZONE_NOT_KNOWN) return { rise: null, set: null, date: '', timeZone: '' }
+  const timeZone = zone ?? 'UTC'
   const date = localDate(at, timeZone)
   const start = zonedTimeToUtc(date, '00:00', timeZone)
   const end = zonedTimeToUtc(nextDate(date), '00:00', timeZone)

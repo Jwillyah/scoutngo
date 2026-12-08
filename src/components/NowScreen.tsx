@@ -16,7 +16,7 @@ import {
   type OpenGroundHit,
 } from '../core/openGround.ts'
 import { skyLine } from '../core/skyLine.ts'
-import { formatClock, venueTimeZone } from '../core/timezone.ts'
+import { formatClock, venueTimeZone, ZONE_NOT_KNOWN } from '../core/timezone.ts'
 import { fetchSightlineCloud } from '../lib/forecast.ts'
 import { locateOnce, locateWords, type LocateResult } from '../lib/locateOnce.ts'
 import { fetchOpenGround } from '../lib/openGroundQuery.ts'
@@ -113,7 +113,7 @@ export function NowScreen({ onClose, onPlanHere }: NowScreenProps) {
   useEffect(() => {
     if (at === null || bearingKey === null) return
     const zone = venueTimeZone(at.lat, at.lon)
-    if (zone === null) return
+    if (zone === null || zone === ZONE_NOT_KNOWN) return
     let live = true
     void fetchSightlineCloud([{ id: 'now', from: at, bearing: bearingKey }], new Date(), zone).then(
       (result) => {
@@ -160,7 +160,9 @@ export function NowScreen({ onClose, onPlanHere }: NowScreenProps) {
     }
   }, [at, bearingKey])
 
-  const zone = at === null ? null : venueTimeZone(at.lat, at.lon)
+  /* Not known yet reads as no zone: UTC, said as UTC (this page opens after the table, src/App.tsx withZones). */
+  const zoneSaid = at === null ? null : venueTimeZone(at.lat, at.lon)
+  const zone = zoneSaid === ZONE_NOT_KNOWN ? null : zoneSaid
   const clock = (when: Date) =>
     zone === null ? `${formatClock(when, 'UTC')} UTC` : formatClock(when, zone)
 

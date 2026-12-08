@@ -21,11 +21,10 @@
 
 import type { FramingWarning } from '../core/fov.ts'
 import type { LatLon } from '../core/geo.ts'
-import { classificationOf, type Classification } from '../core/lighting.ts'
+import type { Classification } from '../core/lighting.ts'
 import { cameraBearingOf, type Aim, type ShotType } from '../core/shotType.ts'
 import type { SiteWarning } from '../core/siting.ts'
 import type { TideExtreme, TideSample } from '../core/tide.ts'
-import { fetchGroundView } from './groundView.ts'
 import type { PlannedPosition } from './plan.ts'
 import type { Platform } from '../core/platformFilter.ts'
 
@@ -282,6 +281,8 @@ export async function buildPack(
   tide: PackedTide | undefined,
   onProgress?: (done: number, total: number) => void,
 ): Promise<FieldPack> {
+  /* Batch SIMPLE-8, H7: what only building a pack needs comes with the press, not with the app's first download. */
+  const [{ classificationOf }, { fetchGroundView }] = await Promise.all([import('../core/lighting.ts'), import('./groundView.ts')])
   const positions: PackedPosition[] = []
 
   for (const [index, entry] of plan.entries()) {

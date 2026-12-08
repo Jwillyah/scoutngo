@@ -31,13 +31,12 @@ import { skyLayerOn, type MapPanel } from './core/mapPanel.ts'
 import {
   canPackAir,
 } from './core/kitPacking.ts'
-import { EMPTY_LANDCOVER, type Landcover } from './core/siting.ts'
+import { EMPTY_LANDCOVER, type Landcover } from './core/landcover.ts'
 import { getSunArc, getSunPosition } from './core/sun.ts'
 import { extremesAround, tideStateAt } from './core/tide.ts'
-import { LOCATED_ZOOM, locateOnce } from './lib/locateOnce.ts'
-import { mapBanner, markNearMeSeen, nearHere, nearOnMap, nearMeDue, nearMeItems, placesNear, snoozeNearMe, type NearItem } from './lib/nearMe.ts'
+import type { NearItem } from './lib/nearMe.ts'
 import { readHome } from './lib/home.ts'
-import { askToPersist, backupDue, backupLine, backupShare, markReminded, yoursChanged, YOURS_CHANGED } from './lib/backup.ts'
+import { yoursChanged, YOURS_CHANGED } from './lib/yoursChanged.ts'
 import { useNewBuild } from './lib/useNewBuild.ts'
 import { useSkyFrames } from './lib/useSkyFrames.ts'
 import { useWind } from './lib/useWind.ts'
@@ -64,7 +63,7 @@ import {
   setShotType,
   setYaw,
 } from './lib/positions.ts'
-import { assessPlan, planPositions, type CameraPosition } from './lib/plan.ts'
+import type { CameraPosition } from './lib/plan.ts'
 import {
   GENERATE_STAGES,
   stageIndex,
@@ -91,8 +90,8 @@ import type { PackBuildState } from './components/FieldPackControl.tsx'
 import { parseShotList, type DesiredShot } from './lib/shotList.ts'
 import { clampRadius, RADIUS_DEFAULT_METERS } from './core/radius.ts'
 import { spotNameAt } from './core/spotName.ts'
-import { formatClock, formatSpan, formatWallTime, setClockHours, venueTimeZone } from './core/timezone.ts'
-import { msUntilNominatim, reverseGeocode } from './lib/search.ts'
+import { formatClock, formatSpan, formatWallTime, setClockHours, loadZoneTable, venueTimeZone, ZONE_NOT_KNOWN, zoneStandIn } from './core/timezone.ts'
+import { useZoneTable } from './lib/useZoneTable.ts'
 import { usePersistentState } from './lib/usePersistentState.ts'
 import { DEFAULT_UNITS, reviveUnits, type Units } from './lib/units.ts'
 import {
@@ -206,6 +205,8 @@ const PRELOAD_HOME_CAP_MS = 20_000
 installTilePress()
 /* Batch SIMPLE-5, C1: the home is not rebuilt in the same task as the page opening over it (src/lib/steady.tsx). */
 const TileHome = steady(TileHomeView)
+/* A zone not known yet waits, as a coordinate with no zone always did (src/lib/chipWindow.ts). */
+const notYet = (zone: string | null | typeof ZONE_NOT_KNOWN): string | null => (zone === ZONE_NOT_KNOWN ? null : zone)
 const Landing = lazyPage(() => import('./components/Landing.tsx').then((m) => ({ default: m.Landing })))
 const NearYou = lazyPage(() => import('./components/NearYou.tsx').then((m) => ({ default: m.NearYou })))
 const ActivityPicker = lazyPage(() => import('./components/ActivityPicker.tsx').then((m) => ({ default: m.ActivityPicker })))
@@ -218,17 +219,35 @@ const FieldReportCard = lazyPage(() => import('./components/FieldReportCard.tsx'
 const loadMenu = () => import('./components/Menu.tsx').then((m) => ({ default: m.Menu }))
 const Menu = lazyPage(loadMenu)
 const SpotPicker = lazyPage(() => import('./components/SpotPicker.tsx').then((m) => ({ default: m.SpotPicker })))
-const PlanMode = lazyPage(() => import('./components/PlanMode.tsx').then((m) => ({ default: m.PlanMode })))
-const FieldMode = lazyPage(() => import('./components/FieldMode.tsx').then((m) => ({ default: m.FieldMode })))
-const NowScreen = lazyPage(() => import('./components/NowScreen.tsx').then((m) => ({ default: m.NowScreen })))
-const SetupMode = lazyPage(() => import('./components/SetupMode.tsx').then((m) => ({ default: m.SetupMode })))
+/* Pages that read a venue's zone by its coordinate open once the zone table is in (Batch SIMPLE-8, H7; src/core/timezone.ts). */
+const withZones = <T,>(page: Promise<T>): Promise<T> => Promise.all([page, loadZoneTable()]).then(([m]) => m)
+/*
+ * THE PLANNER'S ARITHMETIC, NOT THE HOME'S (Batch SIMPLE-8, H7): cones,
+ * lighting, framing and siting (src/lib/plan.ts and what it imports) are
+ * their own download, asked for with the planner and, when a plan is held,
+ * once the home is drawn. Held once here so App and the planner's loader
+ * share it; App re-renders when it lands (planLibWaiters).
+ */
+type PlanLib = typeof import('./lib/plan.ts')
+let planLibHeld: PlanLib | null = null
+const planLibWaiters = new Set<(lib: PlanLib) => void>()
+const loadPlanLib = (): Promise<PlanLib> =>
+  import('./lib/plan.ts').then((lib) => {
+    planLibHeld = lib
+    for (const tell of [...planLibWaiters]) tell(lib)
+    return lib
+  })
+const PlanMode = lazyPage(() => withZones(Promise.all([import('./components/PlanMode.tsx'), loadPlanLib()]).then(([m]) => m)).then((m) => ({ default: m.PlanMode })))
+const FieldMode = lazyPage(() => Promise.all([import('./components/FieldMode.tsx'), loadPlanLib()]).then(([m]) => m).then((m) => ({ default: m.FieldMode })))
+const NowScreen = lazyPage(() => withZones(import('./components/NowScreen.tsx')).then((m) => ({ default: m.NowScreen })))
+const SetupMode = lazyPage(() => withZones(import('./components/SetupMode.tsx')).then((m) => ({ default: m.SetupMode })))
 /* Batch SIMPLE-5, addendum 6, G2: Kit and Saved over whatever is on screen, not the planner's (src/lib/settingsNav.ts). */
 const KitSavedDrawer = lazyPage(() => import('./components/KitSavedDrawer.tsx').then((m) => ({ default: m.KitSavedDrawer })))
 const PrivacyPage = lazyPage(() => import('./components/PrivacyPage.tsx').then((m) => ({ default: m.PrivacyPage })))
 const CreditsPage = lazyPage(() => import('./components/CreditsPage.tsx').then((m) => ({ default: m.CreditsPage })))
-const Viewfinder = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.Viewfinder })))
+const Viewfinder = lazyPage(() => withZones(Promise.all([import('./components/Viewfinder.tsx'), loadPlanLib()]).then(([m]) => m)).then((m) => ({ default: m.Viewfinder })))
 const ViewfinderNeedsPlace = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.ViewfinderNeedsPlace })))
-const DaySheetPage = lazyPage(() => import('./components/DaySheetPage.tsx').then((m) => ({ default: m.DaySheetPage })))
+const DaySheetPage = lazyPage(() => withZones(import('./components/DaySheetPage.tsx')).then((m) => ({ default: m.DaySheetPage })))
 const WeatherPage = lazyPage(() => import('./components/WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
 const SkyPage = lazyPage(() => import('./components/SkyPage.tsx').then((m) => ({ default: m.SkyPage })))
 const SunMoonNightPage = lazyPage(() => import('./components/SunMoonNightPage.tsx').then((m) => ({ default: m.SunMoonNightPage })))
@@ -703,7 +722,12 @@ function App() {
   const mapHandle = useRef<MapHandle>(null)
 
   const errors = useMemo(() => validateVenue(venue), [venue])
-  const venueWindow = useMemo(() => resolveWindow(venue), [venue])
+  /* Batch SIMPLE-8, H7: the zone table comes after the first paint; until then no window (src/lib/venue.ts resolveWindow), and every clock in the stand-in zone is a dash. */
+  const zoneReady = useZoneTable()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const venueWindow = useMemo(() => resolveWindow(venue), [venue, zoneReady])
+  /* The zone the screens print in: the venue's; the phone's where the venue has none (as before); the stand-in, which prints no clock, while the table is on its way. */
+  const shownZone = venueWindow?.timeZone ?? (zoneReady ? Intl.DateTimeFormat().resolvedOptions().timeZone : zoneStandIn())
   /*
    * KEYED ON THE COORDINATE, NOT THE VENUE OBJECT. Anything else about the
    * venue changing (its name filled in, its window) made a new centre with
@@ -758,14 +782,15 @@ function App() {
     }
     setScrub(openingScrub(venue, new Date()))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [venue.latitude, venue.longitude, venue.date, venue.startTime, venue.endTime])
+  }, [venue.latitude, venue.longitude, venue.date, venue.startTime, venue.endTime, zoneReady])
 
   /*
    * "PLAN FOR NOW" when the saved window is over or in the other half of the
    * day (src/lib/planForNow.ts). Offered, never applied without a tap.
    */
   const clockNow = useNow(60_000)
-  const planNowOffer = useMemo(() => planForNow(venue, clockNow), [venue, clockNow])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const planNowOffer = useMemo(() => planForNow(venue, clockNow), [venue, clockNow, zoneReady])
   const onPlanForNow = useCallback(() => {
     if (planNowOffer === null) return
     setVenue((current) => ({ ...current, ...planNowOffer }))
@@ -806,12 +831,33 @@ function App() {
    */
   const subjectMeters = useMemo(() => subjectAcrossMeters(venue), [venue])
 
+  /*
+   * The planner's arithmetic, once it is here (loadPlanLib above). Every
+   * screen that shows the plan loads it with its own code (the planner, the
+   * field, the viewfinder), and the pages' preload after the home
+   * is drawn brings it too; App hears it land.
+   */
+  const [planLib, setPlanLib] = useState<PlanLib | null>(() => planLibHeld)
+  useEffect(() => {
+    if (planLib !== null) return
+    let live = true
+    const tell = (lib: PlanLib) => {
+      if (live) setPlanLib(() => lib)
+    }
+    planLibWaiters.add(tell)
+    if (planLibHeld !== null) tell(planLibHeld)
+    return () => {
+      live = false
+      planLibWaiters.delete(tell)
+    }
+  }, [planLib])
+
   /* Cones, bearings, lighting, framing and siting, all from src/core/. */
   const plan = useMemo(
     () =>
-      aim === null || sun === null
+      aim === null || sun === null || planLib === null
         ? []
-        : planPositions(
+        : planLib.planPositions(
             positions,
             aim,
             sun,
@@ -835,6 +881,7 @@ function App() {
       subjectMeters,
       siteMarks,
       venue.date,
+      planLib,
     ],
   )
 
@@ -843,7 +890,7 @@ function App() {
    * position that was on the far bank back across the river and the cluster
    * warning comes back, which is the honest behaviour.
    */
-  const planCoverage = useMemo(() => assessPlan(plan), [plan])
+  const planCoverage = useMemo(() => (planLib === null ? null : planLib.assessPlan(plan)), [plan, planLib])
 
   /*
    * Tide for the venue and the shoot date. Fetched once per day and venue, not
@@ -1097,8 +1144,7 @@ function App() {
         source: windowSource,
         centre,
         date: venue.date,
-        timeZone:
-          venueWindow?.timeZone ?? (centre === null ? null : venueTimeZone(centre.lat, centre.lon)),
+        timeZone: venueWindow?.timeZone ?? (centre === null ? null : notYet(venueTimeZone(centre.lat, centre.lon))),
       }),
     [shootKind, windowSource, centre, venue.date, venueWindow],
   )
@@ -1299,8 +1345,11 @@ function App() {
     if (at === null) return
     const key = placeKey(venue.latitude, venue.longitude)
     return retrying(async () => {
-      await new Promise((resolve) => setTimeout(resolve, msUntilNominatim()))
-      const name = await reverseGeocode(at)
+      /* Batch SIMPLE-8, H7: the lookup's code comes when a name is wanted, not with the home. */
+      const search = await import('./lib/search.ts').catch(() => null)
+      if (search === null) return false
+      await new Promise((resolve) => setTimeout(resolve, search.msUntilNominatim()))
+      const name = await search.reverseGeocode(at)
       if (name === null) return false
       setVenue((current) =>
         placeKey(current.latitude, current.longitude) === key && venueNameFor(current.name, current.latitude, current.longitude, false).kind !== 'name'
@@ -1492,8 +1541,17 @@ function App() {
       cancelNameLookup()
       const controller = new AbortController()
       const pinned = withCoordinates(venueNow.current, at)
-      const timer = window.setTimeout(() => {
-        void reverseGeocode(at, controller.signal).then((name) => {
+      /* Batch SIMPLE-8, H7: the lookup's code comes with the first pin, not with the home; the wait for Nominatim's turn is the same. */
+      const timer = window.setTimeout(async () => {
+        const search = await import('./lib/search.ts').catch(() => null)
+        /* Its code did not come: the name stays absent, as a failed lookup leaves it. */
+        if (search === null) {
+          if (!controller.signal.aborted) setLookingUpName(false)
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, search.msUntilNominatim()))
+        if (controller.signal.aborted) return
+        void search.reverseGeocode(at, controller.signal).then((name) => {
           if (controller.signal.aborted) return
           setLookingUpName(false)
           /*
@@ -1508,7 +1566,7 @@ function App() {
               : current,
           )
         })
-      }, msUntilNominatim())
+      }, 0)
       nameLookup.current = { timer, controller }
     },
     [cancelNameLookup],
@@ -1666,7 +1724,7 @@ function App() {
   /* Its clock, a minute at a time while it is open: the Now line and the calls move with it. */
   const [briefNow, setBriefNow] = useState(() => new Date())
   /* Batch SIMPLE-3, Section 1: the Day sheet's fog mark, from the one fog hook (src/lib/useFogRain.ts), for the spot it opens on. */
-  const dayFog = useFogRain(dayOpen ? centre : null, briefNow, venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const dayFog = useFogRain(dayOpen ? centre : null, briefNow, shownZone)
   const dayFogAt = useCallback((spot: { lat: number; lon: number }, hourStart: Date) => (centre !== null && Math.abs(spot.lat - centre.lat) < 1e-6 && Math.abs(spot.lon - centre.lon) < 1e-6 ? dayFog.fogHigh(hourStart) : null), [dayFog, centre])
   useEffect(() => {
     if (!briefOpen && !weatherOpen && !skyOpen && !droneOpen && !fishOpen) return
@@ -1726,7 +1784,8 @@ function App() {
   /* The Viewfinder opens ready: the next event and the lens for it (src/core/viewfinderPreset.ts). */
   const viewfinderPresetNow = useMemo(
     () => (!viewfinderOpen || centre === null ? null : viewfinderPreset(new Date(), centre, kitProfile.lenses.filter((l) => kit.lensIds.includes(l.id)))),
-    [viewfinderOpen, centre, kitProfile, kit.lensIds],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- zoneReady: the moonrise is not said until the zone table is in
+    [viewfinderOpen, centre, kitProfile, kit.lensIds, zoneReady],
   )
 
   /*
@@ -2178,53 +2237,86 @@ function App() {
    * "Back up? Last backup: never". Not now hides it for 7 days.
    */
   const [backupNag, setBackupNag] = useState<string | null>(null)
+  /* Batch SIMPLE-8, H7: the backup's code (the zip writer) is its own download, asked for by the first change worth keeping, with the zone table so the line's date is printed. */
+  /* Held once loaded: the line is only up after it is, and Back up shares inside the tap (a share sheet wants the tap itself, not a promise after it). */
+  const backupMod = useRef<typeof import('./lib/backup.ts') | null>(null)
   const nudgeBackup = useCallback((kit = false) => {
-    try {
-      if (backupDue(localStorage, Date.now(), kit)) setBackupNag(backupLine(localStorage))
-    } catch {
-      /* No storage to read: nothing to nudge about. */
-    }
+    void Promise.all([import('./lib/backup.ts'), loadZoneTable().catch(() => undefined)]).then(
+      ([backup]) => {
+        backupMod.current = backup
+        const { backupDue, backupLine } = backup
+        try {
+          if (backupDue(localStorage, Date.now(), kit)) setBackupNag(backupLine(localStorage))
+        } catch {
+          /* No storage to read: nothing to nudge about. */
+        }
+      },
+      () => {
+        /* Its code did not come: no nudge this time; the next change asks again. */
+      },
+    )
   }, [])
+  const persistAsked = useRef(briefOpen)
   useEffect(() => {
-    void askToPersist()
+    /* Asked once per open; from the home, once it is drawn (src/lib/homeSpeed.ts afterHomeDrawn), so it does not share the line with the first number. */
+    const ask = () => void import('./lib/backup.ts').then((m) => m.askToPersist()).catch(() => undefined)
+    const cancelAsk = persistAsked.current ? afterHomeDrawn(ask, PRELOAD_HOME_CAP_MS) : (ask(), () => {})
     /* Heard from the writers themselves, never from state settling on load: a shared plan's kit is not your change. */
     const on = (e: Event) => nudgeBackup((e as CustomEvent<string>).detail === 'kit')
     window.addEventListener(YOURS_CHANGED, on)
-    return () => window.removeEventListener(YOURS_CHANGED, on)
+    return () => {
+      cancelAsk()
+      window.removeEventListener(YOURS_CHANGED, on)
+    }
   }, [nudgeBackup])
   const [nearItems, setNearItems] = useState<NearItem[] | null>(null)
   const nearInputs = useRef({ spots, place })
   nearInputs.current = { spots, place }
+  /*
+   * Batch SIMPLE-8, H7: Near you's code (with the special-light list and the
+   * one-shot locate) is its own download, asked for after the home is drawn
+   * (src/lib/homeSpeed.ts afterHomeDrawn), and with the zone table in, so its
+   * times are printed. Its card only ever shows over the map. Held here once
+   * loaded; there are no items to show before it.
+   */
+  const nearMod = useRef<typeof import('./lib/nearMe.ts') | null>(null)
+  const openedOnHome = useRef(briefOpen)
   useEffect(() => {
     let live = true
     let first = true
     const look = async () => {
-      if (!nearMeDue(Date.now(), first)) return
+      const [near, locate] = await Promise.all([import('./lib/nearMe.ts'), import('./lib/locateOnce.ts'), loadZoneTable().catch(() => undefined)])
+      nearMod.current = near
+      if (!live || !near.nearMeDue(Date.now(), first)) return
       first = false
-      markNearMeSeen()
+      near.markNearMeSeen()
       let origin: { at: LatLon; name: string } | null = null
       const perms = (navigator as Navigator & { permissions?: Permissions }).permissions
       const state = await perms?.query({ name: 'geolocation' as PermissionName }).then((r) => r.state).catch(() => null)
       if (state === 'granted') {
-        const here = await locateOnce()
+        const here = await locate.locateOnce()
         if (here.status === 'ok') origin = { at: here.at, name: 'where you are' }
       }
       const home = readHome()
       if (origin === null && home !== null) origin = { at: { lat: home.lat, lon: home.lon }, name: home.name }
       if (origin === null) return
       const { spots: list, place: here } = nearInputs.current
-      const places = placesNear(origin, list.map((sp) => ({ name: sp.name, at: { lat: Number(sp.venue.latitude), lon: Number(sp.venue.longitude) } })).filter((sp) => Number.isFinite(sp.at.lat) && Number.isFinite(sp.at.lon)))
+      const places = near.placesNear(origin, list.map((sp) => ({ name: sp.name, at: { lat: Number(sp.venue.latitude), lon: Number(sp.venue.longitude) } })).filter((sp) => Number.isFinite(sp.at.lat) && Number.isFinite(sp.at.lon)))
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-      const items = await nearMeItems(places, Date.now(), (d) => formatClock(d, zone), here, zone)
+      const items = await near.nearMeItems(places, Date.now(), (d) => formatClock(d, zone), here, zone)
       if (live && items.length > 0) setNearItems(items)
     }
-    void look()
+    const go = () => void look().catch(() => {
+      /* Its code did not come: no card this time; asked again when the app is shown again. */
+    })
+    const cancel = openedOnHome.current ? afterHomeDrawn(go, PRELOAD_HOME_CAP_MS) : (go(), () => {})
     const onShow = () => {
-      if (document.visibilityState === 'visible') void look()
+      if (document.visibilityState === 'visible') go()
     }
     document.addEventListener('visibilitychange', onShow)
     return () => {
       live = false
+      cancel()
       document.removeEventListener('visibilitychange', onShow)
     }
   }, [])
@@ -2239,10 +2331,11 @@ function App() {
     setBannerRoom((was) => (was.layerUp === room.layerUp && was.hardStatus === room.hardStatus && was.softStatus === room.softStatus && was.centre?.lat === room.centre?.lat && was.centre?.lon === room.centre?.lon ? was : room))
   }, [])
   /* Batch SIMPLE-4, Section 5.9: and only the items about the current spot, not a place near it (src/lib/nearMe.ts nearHere). */
-  const nearLive = nearHere(nearItems, clockNow.getTime(), centre)
+  const near = nearMod.current
+  const nearLive = near === null ? null : near.nearHere(nearItems, clockNow.getTime(), centre)
   const { layerUp, hardStatus, softStatus } = bannerRoom
   /* Batch SIMPLE-4, 5.9: a banner over the map, so not over the home or a page on top of the map (src/lib/nearMe.ts nearOnMap). */
-  const nearUp = nearOnMap({ plan: mode === 'plan', pageOver: briefOpen || skyOpen || bestSkyOpen }) && nearLive !== null && mapBanner({ layerUp, hardStatus, softStatus, near: true }) === 'near'
+  const nearUp = near !== null && near.nearOnMap({ plan: mode === 'plan', pageOver: briefOpen || skyOpen || bestSkyOpen }) && nearLive !== null && near.mapBanner({ layerUp, hardStatus, softStatus, near: true }) === 'near'
   const goNear = (item: NearItem) => {
     setNearItems(null)
     const spot = spots.find((sp) => Math.abs(Number(sp.venue.latitude) - item.place.at.lat) < 1e-6 && Math.abs(Number(sp.venue.longitude) - item.place.at.lon) < 1e-6)
@@ -2402,7 +2495,8 @@ function App() {
    * localStorage, not put in a saved spot, and not sent anywhere.
    */
   const onUseMyLocation = useCallback((at: LatLon) => {
-    mapHandle.current?.flyTo(at, LOCATED_ZOOM)
+    /* Its module is the map's own by now (the map's locate button is what calls this). */
+    void import('./lib/locateOnce.ts').then((m) => mapHandle.current?.flyTo(at, m.LOCATED_ZOOM))
   }, [])
 
   const onShotListChange = (text: string) => {
@@ -2789,7 +2883,7 @@ function App() {
           items={nearLive}
           onGo={goNear}
           onNotNow={() => {
-            snoozeNearMe()
+            nearMod.current?.snoozeNearMe()
             setNearItems(null)
           }}
         />
@@ -2806,12 +2900,12 @@ function App() {
               : {
                   line: backupNag,
                   onBackup: () => {
-                    void backupShare().then((r) => {
+                    void backupMod.current?.backupShare().then((r) => {
                       if (r !== 'cancelled') setBackupNag(null)
                     })
                   },
                   onDismiss: () => {
-                    markReminded(localStorage)
+                    backupMod.current?.markReminded(localStorage)
                     setBackupNag(null)
                   },
                 }
@@ -3097,7 +3191,7 @@ function App() {
           pins={plan.map((p) => ({ id: p.position.id, label: String(p.position.number), at: p.position.at }))}
           profile={kitProfile}
           bag={kit}
-          timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+          timeZone={shownZone}
           units={settings.units}
           preset={viewfinderPresetNow}
           onClose={() => setViewfinderOpen(false)}
@@ -3133,7 +3227,7 @@ function App() {
         <TileHome
           venue={centre}
           placeName={venueShort}
-          timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+          timeZone={shownZone}
           units={settings.units}
           drone={briefDrone}
           now={briefNow}
@@ -3167,7 +3261,7 @@ function App() {
         <Home
           venue={centre}
           placeName={venueShort}
-          timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+          timeZone={shownZone}
           units={settings.units}
           drone={briefDrone}
           now={briefNow}
@@ -3197,7 +3291,7 @@ function App() {
           venue={centre}
           /* Batch FIX, Section 6.1: your spot's name when the pin is one of your saved spots ("Chic's Beach", not the city). */
           placeName={spotNameAt(spots, centre) ?? venueShort}
-          timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+          timeZone={shownZone}
           units={settings.units}
           now={briefNow}
           drone={briefDrone}
@@ -3238,7 +3332,7 @@ function App() {
         <SkyPage
           venue={centre}
           placeName={venueShort}
-          timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+          timeZone={shownZone}
           now={briefNow}
           {...(skyTab === undefined ? {} : { initialTab: skyTab })}
           miles={settings.units.distance === 'ft'}
@@ -3287,7 +3381,7 @@ function App() {
           <SunMoonNightPage
             venue={centre}
             placeName={venueShort}
-            timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+            timeZone={shownZone}
             now={briefNow}
             initial={smnOpen === 'auto' ? undefined : smnOpen}
             onBack={() => setSmnOpen(null)}
@@ -3313,7 +3407,7 @@ function App() {
           <BestSkyPage
             venue={centre}
             placeName={venueShort}
-            timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+            timeZone={shownZone}
             now={briefNow}
             miles={settings.units.distance === 'ft'}
             saved={spots.map((sp) => ({ id: sp.id, name: sp.name, at: { lat: Number(sp.venue.latitude), lon: Number(sp.venue.longitude) } }))}
@@ -3350,7 +3444,7 @@ function App() {
         <WeatherPage
           venue={centre}
           placeName={venueShort}
-          timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+          timeZone={shownZone}
           units={settings.units}
           now={briefNow}
           at={weatherAt}
@@ -3386,13 +3480,13 @@ function App() {
       {fishOpen && centre !== null ? (
         /* Batch SIMPLE-2, Section 4: the Fish page (Today · Week), from the home's Fish and Water tiles. */
         <Suspense fallback={null}>
-          <FishPage venue={centre} placeName={spotNameAt(spots, centre) ?? venueShort} timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone} units={settings.units} now={briefNow} onBack={() => setFishOpen(false)} />
+          <FishPage venue={centre} placeName={spotNameAt(spots, centre) ?? venueShort} timeZone={shownZone} units={settings.units} now={briefNow} onBack={() => setFishOpen(false)} />
         </Suspense>
       ) : null}
       {reportOpen && centre !== null ? (
         /* Batch SIMPLE-2, Section 3: Menu › Field report, the Surf page's own report page (kept on this phone). */
         <Suspense fallback={null}>
-          <FieldReportCard spot={spotKey(centre)} at={centre} name={spotNameAt(spots, centre) ?? venueShort} timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone} buoyFt={null} now={() => Date.now()} startOpen onClose={() => setReportOpen(false)} />
+          <FieldReportCard spot={spotKey(centre)} at={centre} name={spotNameAt(spots, centre) ?? venueShort} timeZone={shownZone} buoyFt={null} now={() => Date.now()} startOpen onClose={() => setReportOpen(false)} />
         </Suspense>
       ) : null}
 
@@ -3450,7 +3544,7 @@ function App() {
         open={menuOpen}
         venue={centre}
         placeShort={venueShort}
-        timeZone={venueWindow?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+        timeZone={shownZone}
         units={settings.units}
         drone={briefDrone}
         inland={!groups.water && groups.land}

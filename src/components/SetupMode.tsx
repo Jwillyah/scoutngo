@@ -189,7 +189,10 @@ export function SetupMode({
     const lat = Number(venue.latitude)
     const lon = Number(venue.longitude)
     if (venue.latitude === '' || venue.longitude === '' || !Number.isFinite(lat) || !Number.isFinite(lon)) return false
-    onVenueChange({ ...venue, ...nowWindow(new Date(), lat, lon) })
+    /* Null only before the zone table is in; this page opens after it (src/App.tsx withZones). */
+    const now = nowWindow(new Date(), lat, lon)
+    if (now === null) return false
+    onVenueChange({ ...venue, ...now })
     return true
   }
   const goNow = () => {

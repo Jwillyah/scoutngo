@@ -16,37 +16,10 @@ import pointToLineDistance from '@turf/point-to-line-distance'
 import { lineString, point, polygon } from '@turf/helpers'
 import { toPosition, type LatLon, type Position } from './geo.ts'
 
-/** A closed way from OSM: the outer ring, then any holes. */
-export type Ring = Position[]
+import type { Landcover, Ring, RoadLine } from './landcover.ts'
 
-export interface RoadLine {
-  positions: Position[]
-  /** Half the carriageway, in metres. Standing inside this is standing in traffic. */
-  halfWidthMeters: number
-}
-
-export interface Landcover {
-  water: Ring[][]
-  roads: RoadLine[]
-  /** Buildings and other places people gather, used for the drone path check. */
-  structures: Ring[][]
-  /**
-   * OSM COASTLINE WAYS, which is how the SEA is mapped. Optional, because
-   * everything built before this has none.
-   *
-   * WHY. The ocean is not a water polygon in OpenStreetMap: it is the space to
-   * the right of the coastline ways. isInWater looks only at polygons, so the
-   * sea was invisible to every water check, and a position placed in the surf
-   * read as dry land. See isInSea.
-   *
-   * THE LINE IS ONLY AS GOOD AS OSM'S. At Atlantic Park the mapped coastline is
-   * 41 points over 9 km and sits about 70 m seaward of the surf in the Esri
-   * imagery, so the last stretch of beach reads as land either way.
-   */
-  coastline?: Position[][]
-}
-
-export const EMPTY_LANDCOVER: Landcover = { water: [], roads: [], structures: [] }
+/* The shapes and the empty one live in src/core/landcover.ts; the same names from here. */
+export { EMPTY_LANDCOVER, type Landcover, type RoadLine, type Ring } from './landcover.ts'
 
 export type SiteWarning = 'in-water' | 'in-roadway' | 'over-structure'
 

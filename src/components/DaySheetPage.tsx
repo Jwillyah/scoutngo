@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { daySheet, dayWords, shiftDate, warningsLine, type BandKind, type DayHour, type DaySheet } from '../core/daySheet.ts'
 import { groundOf } from '../core/homeDay.ts'
-import { formatClock, formatShortClock, venueTimeZone, deviceTimeZone } from '../core/timezone.ts'
+import { formatClock, formatShortClock, zoneForScreen, deviceTimeZone } from '../core/timezone.ts'
 import { getSunPosition } from '../core/sun.ts'
 import { venueClock } from '../lib/forecast.ts'
 import { DAY_REFRESH_MS, dayWxOf, fetchDayForecast, type DayForecast } from '../lib/daySheetData.ts'
@@ -92,7 +92,7 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
   const nowOf = useCallback(() => (clock === undefined ? new Date() : clock()), [clock])
   const [now, setNow] = useState<Date>(nowOf)
   const [spot, setSpot] = useState<DaySpot>(here)
-  const tz = useMemo(() => venueTimeZone(spot.lat, spot.lon) ?? deviceTimeZone(), [spot.lat, spot.lon])
+  const tz = useMemo(() => zoneForScreen(spot.lat, spot.lon, deviceTimeZone()), [spot.lat, spot.lon])
   const today = venueClock(now, tz).date
   const [picked, setPicked] = useState<string | null>(null)
   const date = picked ?? today

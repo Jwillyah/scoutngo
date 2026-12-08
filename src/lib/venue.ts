@@ -13,6 +13,7 @@ import {
   deviceTimeZone,
   differsFromDevice,
   venueTimeZone,
+  ZONE_NOT_KNOWN,
   zonedTimeToUtc,
   zoneLabel,
   zoneWord,
@@ -282,6 +283,8 @@ export function resolveWindow(draft: VenueDraft): VenueWindow | null {
   if (lat === null || lon === null) return null
 
   const resolved = venueTimeZone(lat, lon)
+  /* Batch SIMPLE-8, H7: before the zone table arrives the wall clock names no instant yet; no window rather than one read on the phone's clock. */
+  if (resolved === ZONE_NOT_KNOWN) return null
   const timeZone = resolved ?? deviceTimeZone()
 
   const start = zonedTimeToUtc(draft.date, draft.startTime, timeZone)
