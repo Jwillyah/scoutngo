@@ -1,0 +1,16 @@
+{
+  /*
+   * Read by Vercel's function builder (the tsconfig nearest the functions), not by tsc -b. rewriteRelativeImportExtensions makes the emitted .js import ./forecast.js where the source says ./forecast.ts; without it every function importing a file of this repo crashed on Vercel with ERR_MODULE_NOT_FOUND (Batch SIMPLE-7, S2.1; tests/apiRuntime.test.ts).
+   */
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node"],
+    "skipLibCheck": true,
+    "strict": true
+  }
+}
