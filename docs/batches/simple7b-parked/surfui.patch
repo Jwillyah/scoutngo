@@ -1,0 +1,1521 @@
+diff --git a/scripts/audit-home-fit.mjs b/scripts/audit-home-fit.mjs
+index c078c2a..d0a25d1 100644
+--- a/scripts/audit-home-fit.mjs
++++ b/scripts/audit-home-fit.mjs
+@@ -159,6 +159,40 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
+   return out
+ })())`
+ 
++/*
++ * SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "2 ft" over "clean" at the Surf tile's
++ * right edge): the one height label at the drawing's top left, the window's
++ * words on their row above the drawing and inside the tile, the time words
++ * under it, and no two of them on each other.
++ */
++const SURF_WORDS = `JSON.stringify((() => {
++  const pic = document.querySelector('.home .htile[data-tile="surf"] .hpic--surf')
++  if (!pic) return null
++  const vis = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' ? r : null }
++  const draw = vis(pic.querySelector('.hpic__draw'))
++  const box = vis(pic)
++  const scales = [...pic.querySelectorAll('[data-scale]')].filter((e) => vis(e) !== null)
++  const words = [...scales.map((e) => ['height "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('[data-window-words]')].map((e) => ['window "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('.hpic__tick')].map((e) => ['time "' + e.textContent + '"', vis(e)])].filter(([, r]) => r !== null)
++  const problems = []
++  if (scales.length > 1) problems.push(scales.length + ' height labels, not one')
++  for (let i = 0; i < words.length; i += 1) for (let j = i + 1; j < words.length; j += 1) {
++    const [a, ra] = words[i]; const [b, rb] = words[j]
++    const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
++    const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
++    if (x > 1 && y > 1) problems.push(a + ' on ' + b + ' (' + Math.round(x) + ' x ' + Math.round(y) + ' px)')
++  }
++  const sc = scales[0] ? vis(scales[0]) : null
++  if (sc && draw && (sc.left - draw.left > 2 || sc.top - draw.top > 2)) problems.push('the height label is not at the drawing’s top left (' + Math.round(sc.left - draw.left) + ', ' + Math.round(sc.top - draw.top) + ' px in)')
++  for (const e of pic.querySelectorAll('[data-window-words]')) {
++    const r = vis(e)
++    if (!r || !draw || !box) continue
++    if (r.bottom > draw.top + 1) problems.push('the window words reach into the bars (' + Math.round(r.bottom - draw.top) + ' px)')
++    if (r.left < box.left - 1 || r.right > box.right + 1) problems.push('the window words leave the tile')
++  }
++  return { seen: words.map(([w]) => w), problems }
++})())`
++let surfWords = 0
++
+ const browsers = {}
+ try {
+   for (const [label, engine, viewport, insets, textScale] of LOOKS) {
+@@ -242,6 +276,13 @@ try {
+         for (const x of m.covered) fail(`${name}: covered: ${x}`)
+         for (const x of m.cut) fail(`${name}: words cut: ${x}`)
+         console.log(`    ${checkPics(name, m)}`)
++        /* SIMPLE-7b, item 2: the Surf tile's words never meet. */
++        const sw = JSON.parse(await page.evaluate(SURF_WORDS))
++        if (sw !== null) {
++          surfWords += 1
++          console.log(`    surf words: ${sw.seen.join(' · ')}`)
++          for (const x of sw.problems) fail(`${name}: the Surf tile: ${x}`)
++        }
+         /* Batch SIMPLE-3, Section 2.5: the strip. */
+         const s = m.strip
+         if (s === null) fail(`${name}: no hourly strip on the Weather tile`)
+@@ -499,6 +540,7 @@ if (strips === 0 || taps === 0) {
+   console.log(`\n=== HOME FIT AUDIT ABORTED: ${strips} strips read, ${taps} taps opened the Weather page at an hour ===`)
+   process.exit(2)
+ }
+-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture) ===`)
++if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
++console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words) ===`)
+ watchdog.stop()
+ process.exit(problems === 0 ? 0 : 1)
+diff --git a/scripts/audit-tapin-surf.mjs b/scripts/audit-tapin-surf.mjs
+index 1430768..1becc10 100644
+--- a/scripts/audit-tapin-surf.mjs
++++ b/scripts/audit-tapin-surf.mjs
+@@ -297,7 +297,7 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
+   if (!/\d.*ft$/.test(s.value ?? '')) fail(`${key}: the Surf size reads ${JSON.stringify(s.value)}, not a range in feet`)
+   if (JSON.stringify(s.cards) !== JSON.stringify(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])) fail(`${key}: the Surf cards read ${JSON.stringify(s.cards)}, not the mockup's order`)
+   if (s.bars !== 24) fail(`${key}: ${s.bars} hourly bars, not 24`)
+-  const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
++  const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), wquality: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-quality')), yticks: [...r.querySelectorAll('.sglass__week [data-ytick]')].map((t) => t.textContent), wtop: r.querySelector('.sglass__week')?.getAttribute('data-week-top') ?? null, wlabels: (() => { const ls = [...r.querySelectorAll('.sglass__week text[data-size], .sglass__week .sglass__wname')].map((t) => [t.textContent, t.getBoundingClientRect()]); const hit = []; for (let i = 0; i < ls.length; i += 1) for (let j = i + 1; j < ls.length; j += 1) { const a = ls[i][1]; const b = ls[j][1]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) hit.push(ls[i][0] + ' on ' + ls[j][0]) } return { n: ls.length, hit } })(), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
+   console.log(`  surf (glass) colours: ${JSON.stringify(g)}`)
+   for (const st of [...g.steps, ...g.wsteps]) if (st !== null && !/^[1-5]$/.test(st)) fail(`${key}: a surf bar's quality step is ${st}, not 1-5`)
+   /* The same step paints the same colour on every bar and on the legend's key (src/styles/surf-quality.css, the one source). */
+@@ -309,7 +309,15 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
+     if (rgb(fill) !== rgb(legend[st] ?? '')) fail(`${key}: step ${st} paints ${fill} on the bars and ${legend[st]} on the legend`)
+   }
+   if (g.week !== 7) fail(`${key}: ${g.week} days in the week, not 7`)
+-  if (g.wsteps.length > 0 && g.picks !== 1) fail(`${key}: ${g.picks} days outlined as the pick, not one`)
++  /* SIMPLE-7b, item 2: one pick when the days differ in quality, none when every day is the same quality. */
++  const sameWeek = new Set(g.wquality).size <= 1
++  if (g.wsteps.length > 0 && g.picks !== (sameWeek ? 0 : 1)) fail(`${key}: ${g.picks} days outlined as the pick, not ${sameWeek ? 'none (every day one quality)' : 'one'}`)
++  /* SIMPLE-7b, item 2: a real y axis, every foot to the week's top under 4 ft, and no size label or day name on another. */
++  const top = Number(g.wtop)
++  if (!Number.isFinite(top) || top < 3) fail(`${key}: the week's scale top is ${g.wtop}`)
++  else if (top <= 4 && JSON.stringify(g.yticks) !== JSON.stringify(Array.from({ length: top + 1 }, (_, i) => (i === top ? `${i} ft` : `${i}`)))) fail(`${key}: the week's y axis reads ${JSON.stringify(g.yticks)}, not every foot to ${top} ft`)
++  if (g.wlabels.n < 14) fail(`${key}: ${g.wlabels.n} day names and size labels under the week, not 14`)
++  for (const h of g.wlabels.hit) fail(`${key}: the week's labels meet: ${h}`)
+   if (!g.tide) fail(`${key}: no tide chart (or its reason) under the bars`)
+   if (g.horizon !== 0) fail(`${key}: ${g.horizon} cam horizon drawings on the page`)
+   if (key !== '390x844') return
+diff --git a/scripts/audit-tapin.mjs b/scripts/audit-tapin.mjs
+index e56e669..1be266c 100644
+--- a/scripts/audit-tapin.mjs
++++ b/scripts/audit-tapin.mjs
+@@ -87,6 +87,7 @@ const LOOK = `(() => {
+     nowLine: !!root.querySelector('.tcurve--page [data-now] line'),
+     rows: rows.length,
+     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
++    vals: rows.map((r) => (r.querySelector('.tipage__val')?.textContent ?? '').replace(/\\s+/g, ' ').trim()),
+     more: !!root.querySelector('.tipage__more'),
+     how: foot?.querySelector('.dpage__link')?.textContent ?? null,
+     safety: foot?.querySelector('.dpage__safety')?.textContent ?? null,
+@@ -166,6 +167,9 @@ try {
+     if (!l.curve) fail(`${look.key}: no tide curve`)
+     if (!l.nowLine) fail(`${look.key}: the curve has no now line`)
+     if (JSON.stringify(l.labels.slice(0, 5)) !== JSON.stringify(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station']) || l.rows > 6 || (l.rows === 6 && l.labels[5] !== 'Water')) fail(`${look.key}: the rows read ${JSON.stringify(l.labels)}, not Next low · Next high · Range · Mirror morning · Station (· Water)`)
++    /* SIMPLE-7b, item 4: the mirror morning in one format, "Sat Dec 12 · low 6:23 AM" (or a dash and why). */
++    const mirrorVal = l.vals[l.labels.indexOf('Mirror morning')] ?? ''
++    if (!/^([A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} · low \d{1,2}:\d{2} [AP]M|— .+)$/.test(mirrorVal)) fail(`${look.key}: the mirror morning reads ${JSON.stringify(mirrorVal)}, not "Sat Dec 12 · low 6:23 AM"`)
+     if (l.more) fail(`${look.key}: the Tide page has a "More details" (D3: one Tide page; src/config/flags.ts TIDE_MORE_DETAILS)`)
+     if (l.how !== 'How we got this ›') fail(`${look.key}: the foot's left reads ${JSON.stringify(l.how)}`)
+     if (l.safety !== 'Forecasts can be wrong · look first') fail(`${look.key}: the foot's right reads ${JSON.stringify(l.safety)}`)
+diff --git a/src/components/FishPage.tsx b/src/components/FishPage.tsx
+index b01158c..0fe5329 100644
+--- a/src/components/FishPage.tsx
++++ b/src/components/FishPage.tsx
+@@ -12,6 +12,7 @@ import type { Units } from '../lib/units.ts'
+ import { TapInPage } from './TapInPage.tsx'
+ import { TideCurve } from './TideCurve.tsx'
+ import '../styles/tapin-surf.css'
++import { stationLabel } from '../core/tideWater.ts'
+ 
+ /*
+  * THE FISH PAGE (Batch SIMPLE-2, Section 4; board Page_Fish), on the tap-in
+@@ -62,7 +63,7 @@ export function FishPage({ venue, placeName, timeZone, units, now, onBack }: Fis
+   const weekHero = fishWeekHero(now, timeZone)
+   const how = (
+     <>
+-      <p>Tide: NOAA's predictions for the nearest station{tide.status === 'ok' ? `, ${tide.station.name}` : ''}; the turns are its own table.</p>
++      <p>Tide: NOAA's predictions for the nearest station{tide.status === 'ok' ? `, ${stationLabel(tide.station)}` : ''}; the turns are its own table.</p>
+       <p>Moon: how much is lit, and when it rises and sets on this day, worked from the sun and moon positions here.</p>
+       <p>Pressure and wind: Open-Meteo, by the hour; the trend is now against three hours ago, under 1 hPa is steady. Water: the nearest reading.</p>
+       <p>No best fishing window is shown: this app does not work one out, and it will not draw one it cannot back.</p>
+diff --git a/src/components/HomePics.tsx b/src/components/HomePics.tsx
+index c0d39e1..2cc5e1f 100644
+--- a/src/components/HomePics.tsx
++++ b/src/components/HomePics.tsx
+@@ -45,10 +45,10 @@ export function Ticks({ ticks }: { ticks: readonly Tick[] }) {
+   )
+ }
+ 
+-function Frame({ kind, children, ticks, top, data }: { kind: string; children: ReactNode; ticks: readonly Tick[]; top?: ReactNode; data?: Record<string, string> }) {
++function Frame({ kind, children, ticks, top, topClass, data }: { kind: string; children: ReactNode; ticks: readonly Tick[]; top?: ReactNode; topClass?: string; data?: Record<string, string> }) {
+   return (
+     <span className={`hpic hpic--frame hpic--${kind}`} aria-hidden="true" {...data}>
+-      {top === undefined ? null : <span className="hpic__top">{top}</span>}
++      {top === undefined ? null : <span className={`hpic__top${topClass === undefined ? '' : ` ${topClass}`}`}>{top}</span>}
+       <span className="hpic__draw">{children}</span>
+       {ticks.length === 0 ? null : <Ticks ticks={ticks} />}
+     </span>
+@@ -82,12 +82,27 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }:
+ 
+ /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
+ export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
+-  /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"). */
++  /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), top left (SIMPLE-7b). */
+   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
+   const w = W / Math.max(1, values.length)
+   const y = (v: number) => 40 - (v / top) * 40
++  /*
++   * SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "2 ft" over "clean" at the tile's
++   * right edge). The one height label sits at the top LEFT of the drawing;
++   * the window's words ("clean → 5p") sit on a row of their own ABOVE the
++   * drawing, at the window's start and held inside the row (the shift by
++   * its own share), so the two never meet, and neither is on the time words
++   * under the bars.
++   */
++  const windowShare = window === null ? 0 : clamp01(window.from)
++  const windowWords =
++    window === null ? undefined : (
++      <span className="hpic__windowt" data-window-words style={{ left: `${(windowShare * 100).toFixed(1)}%`, transform: `translateX(-${(windowShare * 100).toFixed(1)}%)` }}>
++        {window.text}
++      </span>
++    )
+   return (
+-    <Frame kind={tone} ticks={ticks}>
++    <Frame kind={tone} ticks={ticks} top={windowWords} topClass="hpic__top--window">
+       <svg className={`hpic__svg hpic--bars hpic--${tone}`} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
+         {window === null ? null : <rect x={clamp01(window.from) * W} y="0" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W)} height="40" rx="4" className="hpic__window" data-window />}
+         {limit === null ? null : <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} className="hpic__limit" />}
+@@ -100,11 +115,6 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
+           {scale.label}
+         </span>
+       )}
+-      {window === null ? null : (
+-        <span className="hpic__windowt" style={{ left: `${(clamp01(window.from) * 100).toFixed(1)}%` }}>
+-          {window.text}
+-        </span>
+-      )}
+       {/* Batch SIMPLE-4, Section 5.7: on the side of the line with room (src/core/tileTicks.ts limitLabelSide), held inside the drawing by the CSS, never cut off at the top. */}
+       {limit === null || limitText === null ? null : (
+         <span className="hpic__limitt" data-side={limitLabelSide(limit / top)} style={{ '--at': `${((limitLabelSide(limit / top) === 'above' ? limit / top : 1 - limit / top) * 100).toFixed(1)}%` } as CSSProperties}>
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 3fe833b..6bfa14f 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -198,6 +198,7 @@ import { useWeatherBusy, useWeatherEpoch } from '../lib/useWeatherStatus.ts'
+ import type { Place } from '../lib/placeGroups.ts'
+ import { PageGroup, type PageGroupValue } from '../lib/pageGroup.ts'
+ import { TerrainLightPage } from './TerrainLightPage.tsx'
++import { stationLabel } from '../core/tideWater.ts'
+ import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
+ import { FLAT_M } from '../core/contours.ts'
+ import { SettingsPage } from './SettingsPage.tsx'
+@@ -2240,7 +2241,7 @@ export function PlanMode({
+       ? weatherChipText(weatherLayer === 'radar' ? 'radar' : timelineLayer === 'wind' ? 'wind' : 'clouds', { windFt: windLayerFt, at: weatherLayer === 'radar' ? radarShown : scrubbedAt, timeZone: venueWindow?.timeZone ?? null })
+       : timelineLayer === 'tide'
+         ? tide.status === 'ok'
+-          ? `Tide · ${tide.station.name} station`
++          ? `Tide · ${stationLabel(tide.station)} station`
+           : 'Tide'
+         : timelineLayer === 'clouds'
+           ? 'Clouds · cover by the hour'
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+index 8b313a5..d1baf33 100644
+--- a/src/components/SurfGlass.tsx
++++ b/src/components/SurfGlass.tsx
+@@ -15,7 +15,7 @@ import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
+ import { nextTurns } from '../core/tideWindow.ts'
+ import { heldHomeLine } from '../lib/homeLine.ts'
+ import { readForcedGlass } from '../lib/liveSkySetting.ts'
+-import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekPick, windTurn } from '../lib/surfGlass.ts'
++import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekLabelFit, weekPick, windTurn } from '../lib/surfGlass.ts'
+ import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
+ import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
+ import { compass, metresToFeet } from '../lib/tideWords.ts'
+@@ -152,12 +152,19 @@ const WW = 330
+ const WH = 120
+ const WL = 22
+ const WB = 30
++/* The size labels' font size in the drawing's units (surf-glass.css .sglass__wsize, 10px; the drawing is drawn about 1:1). */
++const WEEK_SIZE_PX = 10
+ 
+ function WeekRange({ week }: { week: SurfRead['week'] }) {
+   const scale = weekScale(week.map((d) => d.call?.highFt ?? null))
+   const pick = summaryPick(week)
+   const col = (WW - WL) / Math.max(1, week.length)
+   const y = (ft: number) => 6 + (1 - Math.min(ft, scale.topFt) / scale.topFt) * (WH - WB - 6)
++  /* SIMPLE-7b, item 2: a size label wider than its column is squeezed into it (src/lib/surfGlass.ts weekLabelFit), never run into the next. */
++  const sizeFit = (text: string) => {
++    const fit = weekLabelFit(text, col, WEEK_SIZE_PX)
++    return fit === null ? {} : { textLength: fit, lengthAdjust: 'spacingAndGlyphs' as const }
++  }
+   return (
+     <svg className="sglass__week" viewBox={`0 0 ${WW} ${WH}`} role="img" aria-label={`Seven days, each day's likely range coloured by quality, on a scale to ${scale.topFt} ft; the pick outlined`} data-week-top={scale.topFt}>
+       {scale.ticks.map((t) => (
+@@ -181,7 +188,7 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
+             <text className="sglass__wname" x={cx} y={WH - 16} textAnchor="middle">
+               {name}
+             </text>
+-            <text className="sglass__wsize" x={cx} y={WH - 3} textAnchor="middle" data-size>
++            <text className="sglass__wsize" x={cx} y={WH - 3} textAnchor="middle" data-size {...sizeFit(c === null ? '—' : c.words.replace(/ ft$/, ''))}>
+               {c === null ? '—' : c.words.replace(/ ft$/, '')}
+             </text>
+           </g>
+@@ -444,12 +451,15 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
+           )}
+         </section>
+ 
+-        <section className="wglass__card sglass__tile" data-sg-card="water">
+-          <p className="wglass__label sglass__label">Water</p>
+-          <p className="sglass__big num">{water.status === 'ok' ? formatTemperature(water.reading.c, units.temperature).replace(/°[FC]$/, '°') : '—'}</p>
+-          <p className="sglass__small">{water.status === 'ok' ? (wetsuitWords(water.reading.c) ?? '') : water.status === 'loading' ? 'asking…' : 'no reading near here'}</p>
+-          {turn === null ? null : <p className="sglass__small">{`${turn.kind === 'high' ? 'High' : 'Low'} tide ${formatShortClock(turn.at, timeZone)}`}</p>}
+-        </section>
++        {/* SIMPLE-7b, item 4: no reading, no Water tile (never a lone "—"); the buoy's tile takes the row. */}
++        {water.status === 'none' ? null : (
++          <section className="wglass__card sglass__tile" data-sg-card="water">
++            <p className="wglass__label sglass__label">Water</p>
++            {water.status === 'ok' ? <p className="sglass__big num">{formatTemperature(water.reading.c, units.temperature).replace(/°[FC]$/, '°')}</p> : null}
++            <p className="sglass__small">{water.status === 'ok' ? (wetsuitWords(water.reading.c) ?? '') : 'asking…'}</p>
++            {turn === null ? null : <p className="sglass__small">{`${turn.kind === 'high' ? 'High' : 'Low'} tide ${formatShortClock(turn.at, timeZone)}`}</p>}
++          </section>
++        )}
+       </div>
+ 
+       <section className="wglass__card sglass__card" ref={camsRef} data-sg-card="cams" data-surf-cams>
+diff --git a/src/components/TidePageV2.tsx b/src/components/TidePageV2.tsx
+index ba97981..5ccfc16 100644
+--- a/src/components/TidePageV2.tsx
++++ b/src/components/TidePageV2.tsx
+@@ -9,7 +9,7 @@ import { formatClock, formatShortHour } from '../core/timezone.ts'
+ import { WaterTile } from './WaterLine.tsx'
+ import { dayRangeFeet, moonLitPercent, NOW_DOT_R, nextTurns, SCRUB_RETURN_MS, springOrNeap, SPRING_OVER, typicalRangeFeet, tideDayWindow, tideHeight, timeAtShare, untilWords } from '../core/tideWindow.ts'
+ import type { DetailId } from '../lib/detailTabs.ts'
+-import { mirrorMornings, tidePageModel } from '../lib/tidePage.ts'
++import { fullDay, mirrorMornings, mirrorWords, tidePageModel } from '../lib/tidePage.ts'
+ import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
+ import { useWaterTemp } from '../lib/waterTemp.ts'
+ import { TapInPage } from './TapInPage.tsx'
+@@ -19,6 +19,7 @@ import { useTideSheet, type TideSheetData } from '../lib/useTideSheet.ts'
+ import { formatRange, formatWind, type Units } from '../lib/units.ts'
+ import { DCard, DetailShell } from './DetailShell.tsx'
+ import { saneTide } from '../core/sanity.ts'
++import { waterOf } from '../core/tideWater.ts'
+ 
+ /*
+  * TIDE, v2 (Batch N, Section 2; board docs/mockups/Detail2T.png). The new
+@@ -163,8 +164,8 @@ const DIRECTION_WORD = { rising: 'Rising', falling: 'Falling', slack: 'Turning'
+ const CURVE_W = 330
+ const CURVE_H = 150
+ 
+-const dayWords = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+-const weekdayWord = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
++/* SIMPLE-7b, item 4: one format for a mirror morning ("Sat Dec 12 · low 6:23 AM", src/lib/tidePage.ts mirrorWords), on the old page too. */
++const dayWords = (date: string) => fullDay(date)
+ 
+ export function TideContent({ now, tide, data, venue, placeName, timeZone, units }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units }) {
+   const [listOpen, setListOpen] = useState(false)
+@@ -330,7 +331,7 @@ export function TideContent({ now, tide, data, venue, placeName, timeZone, units
+         <span className="dtide__mirrortext">
+           <b className="dtide__mirrorhead">
+             Mirror mornings
+-            {data.month.status === 'loading' || data.wind.status === 'loading' ? ' · reading the month…' : mirror.length === 0 ? ' · none forecast' : ` · ${mirror.slice(0, 2).map((m) => weekdayWord(m.date)).join(', ')}${mirror.length > 2 ? ` +${mirror.length - 2}` : ''}`}
++            {data.month.status === 'loading' || data.wind.status === 'loading' ? ' · reading the month…' : mirror.length === 0 ? ' · none forecast' : ` · ${mirrorWords(mirror[0], timeZone).words}${mirror.length > 1 ? ` +${mirror.length - 1}` : ''}`}
+           </b>
+           <span className="dtide__mirrorline">low tide within {LOW_NEAR_SUNRISE_MIN} min of sunrise, light wind</span>
+         </span>
+@@ -386,7 +387,7 @@ export function TideHow({ tide, units }: { tide: TideInfo; data: TideSheetData;
+       ) : (
+         <>
+           <p>
+-            Station: NOAA {ok.station.id}, {ok.station.name}, {formatRange(ok.distanceKm * 1000, units.distance)} away.
++            Station: NOAA {ok.station.id}, {ok.station.name}{waterOf(ok.station) === null ? '' : ` (${waterOf(ok.station)?.name}, ${waterOf(ok.station)?.water})`}, {formatRange(ok.distanceKm * 1000, units.distance)} away.
+             {ok.distant ? ` Further than ${STATION_LOCAL_KM} km: times and heights here can differ.` : ''}
+           </p>
+           <p>Heights above MLLW: the average of each day’s lower low water.</p>
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index 5199d83..e28fab3 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -74,6 +74,7 @@ import { stormTiles, warningCard } from '../core/stormWords.ts'
+ import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
+ import { useTide } from '../lib/useTide.ts'
+ import { useWaterLevel } from '../lib/waterLevel.ts'
++import { stationLabel } from '../core/tideWater.ts'
+ 
+ /*
+  * THE HOME (Batch SIMPLE-2, Section 2; boards Home_P_Surf, Home_P_Shoot,
+@@ -266,7 +267,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+   const surge = tideOk === null ? null : waterAnomalyFt(level, tideOk.predictions.curve, now)
+   const peak = warn === null ? null : nearestPeakGust(gustSources(obs), now)
+   const stormFacts = [
+-    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${tideOk.station.name} ${formatClock(level.at, timeZone)}`,
++    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
+     peak === null ? null : peakGustWords(peak, (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`, (d) => formatClock(d, timeZone)),
+   ].filter((x): x is string => x !== null)
+   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
+diff --git a/src/components/WeatherPanel.tsx b/src/components/WeatherPanel.tsx
+index f549477..766fc4a 100644
+--- a/src/components/WeatherPanel.tsx
++++ b/src/components/WeatherPanel.tsx
+@@ -13,6 +13,7 @@ import {
+ import { formatClock } from '../core/timezone.ts'
+ import type { TideInfo } from '../lib/useTide.ts'
+ import { formatRange, windIn, windUnitLabel, type Units } from '../lib/units.ts'
++import { stationLabel } from '../core/tideWater.ts'
+ 
+ interface WeatherPanelProps {
+   /** The instant the time bar is on. Everything here is for that moment. */
+@@ -278,7 +279,7 @@ export function WeatherPanel({
+               </p>
+             ) : null}
+             <p className="wx__note wx__note--quiet">
+-              {tide.station.name},{' '}
++              {stationLabel(tide.station)},{' '}
+               <span className="num">{formatRange(tide.distanceKm * 1000, units.distance)}</span>
+               {tide.predictions.curveSource === 'published'
+                 ? '.'
+diff --git a/src/components/oneTidePage.test.tsx b/src/components/oneTidePage.test.tsx
+index f69c64c..e48e5d1 100644
+--- a/src/components/oneTidePage.test.tsx
++++ b/src/components/oneTidePage.test.tsx
+@@ -5,12 +5,15 @@ import { TIDE_MORE_DETAILS } from '../config/flags.ts'
+ import { curveFromExtremes, type TideExtreme } from '../core/tide.ts'
+ import { nightSpans, tideCurveModel } from '../core/tideCurve.ts'
+ import { TideCurve } from './TideCurve.tsx'
+-import { tidePageModel, WINDOW_AFTER_H, WINDOW_BEFORE_H } from '../lib/tidePage.ts'
++import { mirrorWords, tidePageModel, WINDOW_AFTER_H, WINDOW_BEFORE_H } from '../lib/tidePage.ts'
++import { DETAIL_TABS, detailSwitch, type DetailPage } from '../lib/detailTabs.ts'
+ import type { TideInfo } from '../lib/useTide.ts'
+ import type { TideSheetData } from '../lib/useTideSheet.ts'
+ import { DEFAULT_UNITS } from '../lib/units.ts'
+ import type { WaterState } from '../lib/waterTemp.ts'
+ import TIDE_SRC from './TidePageV2.tsx?raw'
++import APP_SRC from '../App.tsx?raw'
++import PLAN_SRC from './PlanMode.tsx?raw'
+ import TAPIN_SRC from './TapInPage.tsx?raw'
+ import SHELL_SRC from './PageShell.tsx?raw'
+ 
+@@ -98,7 +101,8 @@ describe('D3 · one Tide page', () => {
+     expect(r.map((x) => x.label)).toEqual(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station'])
+     expect(r[0]).toMatchObject({ value: '2:31 AM', detail: '0.0 ft' })
+     expect(r[2].detail).toMatch(/^moon \d+%/)
+-    expect(r[4]).toMatchObject({ value: 'Sewells Point', detail: 'NOAA' })
++    /* SIMPLE-7b, item 4: the station says which water it is on (src/core/tideWater.ts). */
++    expect(r[4]).toMatchObject({ value: 'Sewells Point', detail: 'NOAA · harbor' })
+   })
+ 
+   it('the mirror morning carries its full date, never a bare weekday', () => {
+@@ -106,8 +110,9 @@ describe('D3 · one Tide page', () => {
+     const hours = Array.from({ length: 24 * 40 }, (_, i) => Date.UTC(2026, 11, 4) + i * 3_600_000)
+     const data: TideSheetData = { ...DATA, month: { value: [{ at: low, feet: 0.1, kind: 'low' }], savedAt: null, status: 'ready' }, wind: { value: { times: hours, values: { wind_speed_10m: hours.map(() => 1.5), wind_direction_10m: hours.map(() => 270) } }, savedAt: null, status: 'ready' } }
+     const row = tidePageModel({ now: NOW, tide: TIDE, data, venue: NORFOLK, timeZone: NY, units: DEFAULT_UNITS }).rows[3]
+-    expect(row.value).toBe('Sat Dec 12')
+-    expect(row.detail).toBe('low 6:23 AM')
++    /* SIMPLE-7b, item 4: one format everywhere, "Sat Dec 12 · low 6:23 AM": the row reads it with the date in bold. */
++    expect(`${row.value} ${row.detail}`).toBe('Sat Dec 12 · low 6:23 AM')
++    expect(mirrorWords({ date: '2026-12-12', low }, NY).words).toBe('Sat Dec 12 · low 6:23 AM')
+   })
+ 
+   it('water only when a station measured it: no row for the model or for nothing, never an empty dash', () => {
+@@ -149,3 +154,25 @@ describe('D3 · the "now" word never sits on a turn’s words', () => {
+     expect(html).toContain('class="tcurve__nowt"')
+   })
+ })
++
++/* SIMPLE-7b, item 4: two doors, one page. The phone check (8 Dec, 7:56) was before D3 landed; this holds it. */
++describe('the home Tide tile and the Surf · Tide · Wind · Buoys tabs open the same page', () => {
++  const APP = APP_SRC
++  const PLAN = PLAN_SRC
++  it('the tab: Tide from every page with the tabs is the planner page "tides"', () => {
++    expect(DETAIL_TABS.map((t) => t.label)).toContain('Tide')
++    for (const from of ['surf', 'tides', 'wind', 'buoys'] as DetailPage[]) {
++      for (const old of [false, true]) expect(detailSwitch('tide', from, old)).toEqual({ kind: 'page', page: 'tides' })
++    }
++  })
++  it('the home tile: "tide" opens the planner page "tides", through the same card request every page uses', () => {
++    expect(APP).toMatch(/case 'tide':\s*setBriefOpen\(false\)\s*homeOpen\(t === 'tide' \? 'tides' : 'surf'\)/)
++    expect(APP).toMatch(/case 'tides':\s*setPageFromHome\(true\)\s*onMenuPick\(t\)/)
++    expect(PLAN).toMatch(/cardRequest\.kind === 'tides'[^\n]*\n\s*setPage\(cardRequest\.kind\)/)
++  })
++  it('the page "tides" is drawn by one component, once in the app', () => {
++    const all = (APP + PLAN).match(/<TidePageV2\b/g) ?? []
++    expect(all.length).toBe(1)
++    expect(PLAN).toMatch(/page === 'tides' \? <TidePageV2 \{\.\.\.props\} \/>/)
++  })
++})
+diff --git a/src/components/surfGlass.test.tsx b/src/components/surfGlass.test.tsx
+index 793c3c5..21539ab 100644
+--- a/src/components/surfGlass.test.tsx
++++ b/src/components/surfGlass.test.tsx
+@@ -7,7 +7,8 @@ import { buoyFaceFt } from '../core/spotSkill.ts'
+ import { SURF_QUALITY_STEPS, surfQualityStep, surfQualityTone } from '../core/surfWeekRows.ts'
+ import { CAM_HORIZON_ART, SURF_TAPIN_PAGE } from '../config/flags.ts'
+ import type { BuoyReading } from '../lib/buoy.ts'
+-import { glassHours, swellRows, windTurn } from '../lib/surfGlass.ts'
++import { glassHours, summaryWords, swellRows, weekLabelFit, weekPick, windTurn } from '../lib/surfGlass.ts'
++import { surfCall } from '../core/surfCall.ts'
+ import type { Hourly } from '../lib/tideSheetData.ts'
+ import { callOf, surfNowFrom } from '../lib/useSurfNow.ts'
+ import type { SurfSea } from '../lib/useSurfSea.ts'
+@@ -57,6 +58,7 @@ const cam = (id: string, km: number, access: 'free' | 'paid', facing: number | n
+   km,
+ })
+ 
++const WATER_OK: WaterState = { status: 'ok', kept: false, reading: { site: { kind: 'coops', id: '8639168', name: 'Virginia Beach', at: SPOT, km: 1 }, at: NOW, c: 12 } } as WaterState
+ const page = (over: { sea?: SurfSea; read?: ReturnType<typeof surfNowFrom> } = {}) =>
+   renderToStaticMarkup(
+     <SurfGlass now={NOW} timeZone={TZ} venue={SPOT} spot={SPOT} placeName="Sandbridge" sea={over.sea ?? sea} stats={NONE} units={UNITS} station={null} tide={{ status: 'loading' }} how={<p>how</p>} onBack={() => {}} onMore={() => {}} {...(over.read === undefined ? {} : { read: over.read })} />,
+@@ -76,6 +78,7 @@ describe('the Surf page is the Sky Glass page', () => {
+ describe('layout order (mockup surf_A.png)', () => {
+   it('tabs Surf · Week · Cams · Buoys, then the hero, then the cards in order', () => {
+     state.cams = [cam('a', 1, 'free', 90), cam('b', 9, 'paid', null)]
++    state.water = WATER_OK
+     const h = page()
+     expect([...h.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Surf', 'Week', 'Cams', 'Buoys'])
+     const hero = h.indexOf('data-surf-hero')
+@@ -185,10 +188,55 @@ describe('no invented numbers: dashes when unknown', () => {
+     expect(t).not.toMatch(/\b0(\.0)? ft\b/)
+     expect(t).not.toMatch(/\b0 kt\b/)
+     expect(t).toContain('Asking the nearest buoy…')
+-    expect(t).toContain('no reading near here')
++    /* SIMPLE-7b, item 4: no reading, no Water tile, never its lone dash. */
++    expect(h).not.toContain('data-sg-card="water"')
++    expect(t).not.toContain('no reading near here')
+     expect(t).toContain('the forecast did not say')
+   })
+   it('never says safe or clear', () => {
+     expect(text(page())).not.toMatch(/\b(safe|clear)\b/i)
+   })
+ })
++
++/* SIMPLE-7b, items 2 and 4 (the 8 Dec 7:56 AM phone check, against S2.3's page). */
++describe('SIMPLE-7b: the week chart and the Water tile', () => {
++  const weekSvg = (h: string) => h.slice(h.indexOf('class="sglass__week"'), h.indexOf('</svg>', h.indexOf('class="sglass__week"')))
++  it('a real y axis, every foot to the week\'s top (the fixture\'s 3–4 ft Monday: 0 / 1 / 2 / 3 / 4 ft)', () => {
++    state.water = WATER_OK
++    const w = weekSvg(page())
++    expect(w).toContain('data-week-top="4"')
++    expect([...w.matchAll(/data-ytick="(\d+)">([^<]+)</g)].map((m) => `${m[1]}:${m[2]}`)).toEqual(['0:0', '1:1', '2:2', '3:3', '4:4 ft'])
++  })
++  it('every bar in its quality colour (data-sq), never the plain grey', () => {
++    const w = weekSvg(page())
++    const bars = [...w.matchAll(/<rect class="sglass__wbar"[^>]*>/g)].map((m) => m[0])
++    expect(bars.length).toBe(7)
++    for (const b of bars) expect(b).toMatch(/data-sq="[1-5]"/)
++  })
++  it('a better day is marked (the fixture: Monday Fair among Poor-Fair days)', () => {
++    expect(weekSvg(page())).toMatch(/data-day="2026-11-02" data-best="true"/)
++  })
++  it('every day one quality: no Best mark and no "pick" sentence (8 Dec: Sat "Best" among seven 0–1 Poor days)', () => {
++    const read = surfNowFrom(sea, NONE, NOW, TZ)
++    const allPoor = read.week.map((d) => (d.call === null ? d : { ...d, call: { ...d.call, quality: 'Poor' as const } }))
++    expect(weekPick(allPoor)).toBeNull()
++    expect(summaryWords(null, null, allPoor, NOW, TZ).pick).toBeNull()
++  })
++  it('size labels never meet: every label the call can make fits its column, and a wider one is squeezed', () => {
++    const col = (330 - 22) / 7
++    for (let ft = 0; ft <= 30; ft += 0.25) {
++      const words = surfCall({ centerFt: ft, shape: null, side: null }, 0)?.words.replace(/ ft$/, '') ?? '—'
++      expect(weekLabelFit(words, col, 10), words).toBeNull()
++    }
++    expect(weekLabelFit('100–150', col, 10)).toBe(col - 4)
++  })
++  it('the Water tile is there while asking (no dash) and with a reading', () => {
++    state.water = { status: 'loading' }
++    const h = page()
++    const card = h.slice(h.indexOf('data-sg-card="water"'), h.indexOf('</section>', h.indexOf('data-sg-card="water"')))
++    expect(card).toContain('asking…')
++    expect(text(card)).not.toContain('—')
++    state.water = WATER_OK
++    expect(page()).toContain('data-sg-card="water"')
++  })
++})
+diff --git a/src/components/surfTilePic.test.tsx b/src/components/surfTilePic.test.tsx
+index f892edc..08c4164 100644
+--- a/src/components/surfTilePic.test.tsx
++++ b/src/components/surfTilePic.test.tsx
+@@ -11,3 +11,31 @@ describe('the Surf tile\'s picture', () => {
+     expect(h).not.toMatch(/grid/)
+   })
+ })
++
++/* SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "2 ft" over "clean" at the right edge). */
++describe('the Surf tile\'s words never meet', () => {
++  const pic = (from: number) =>
++    renderToStaticMarkup(<BarsPic values={[{ v: 1, on: false, tone: 'q2' }, { v: 2, on: true, tone: 'q4' }]} floor={3} tone="surf" scale={{ top: 2, label: '2 ft' }} window={{ from, to: 1, text: 'clean → 5p' }} ticks={[{ x: 0, text: 'now', tone: 'now' }]} />)
++  it('the window\'s words are on their own row above the drawing; the one height label is inside it; the time words below', () => {
++    const h = pic(0.9)
++    const top = h.indexOf('class="hpic__top hpic__top--window"')
++    const words = h.indexOf('data-window-words')
++    const draw = h.indexOf('class="hpic__draw"')
++    const scale = h.indexOf('data-scale')
++    const ticks = h.indexOf('class="hpic__ticks"')
++    expect(top).toBeGreaterThan(-1)
++    expect(top).toBeLessThan(words)
++    expect(words).toBeLessThan(draw)
++    expect(draw).toBeLessThan(scale)
++    expect(scale).toBeLessThan(ticks)
++    expect((h.match(/data-scale/g) ?? []).length).toBe(1)
++  })
++  it('at the right edge the words are held inside the row: shifted back by their own share', () => {
++    expect(pic(0.9)).toMatch(/left:90\.0%;transform:translateX\(-90\.0%\)/)
++    expect(pic(0)).toMatch(/left:0\.0%;transform:translateX\(-0\.0%\)/)
++  })
++  it('no window, no row', () => {
++    const h = renderToStaticMarkup(<BarsPic values={[{ v: 1, on: false }]} floor={3} tone="surf" scale={{ top: 3, label: '3 ft' }} ticks={[]} />)
++    expect(h).not.toMatch(/hpic__top/)
++  })
++})
+diff --git a/src/components/tideWindV2.test.tsx b/src/components/tideWindV2.test.tsx
+index 4fcc55c..644bc8f 100644
+--- a/src/components/tideWindV2.test.tsx
++++ b/src/components/tideWindV2.test.tsx
+@@ -83,7 +83,9 @@ describe('TideContent', () => {
+     const rise = (d: string) => sunriseOn(d, VB.lat, VB.lon, NY) as Date
+     const lows: TideExtreme[] = ['2026-11-05', '2026-11-06'].map((d) => ({ at: new Date(rise(d).getTime() + 20 * 60_000), feet: 0.2, kind: 'low' }))
+     const withMirror = renderToStaticMarkup(<TideContent now={NOW} tide={TIDE} data={{ ...DATA, month: { value: lows, savedAt: null, status: 'ready' } }} venue={VB} placeName="Sandbridge" timeZone={NY} units={DEFAULT_UNITS} />)
+-    expect(withMirror).toContain('Mirror mornings · Thu, Fri')
++    /* SIMPLE-7b, item 4: one format everywhere, the first morning with its date and its low, never "Thu, Fri". */
++    expect(withMirror).toContain('Mirror mornings · Thu Nov 5 · low 6:51 AM +1')
++    expect(withMirror).not.toContain('Thu, Fri')
+   })
+   it('says a dash and why when there is no station, never a number', () => {
+     const none = renderToStaticMarkup(<TideContent now={NOW} tide={{ status: 'no-station', nearestKm: 140, nearestName: 'Far Point' }} data={DATA} venue={VB} placeName="Inland" timeZone={NY} units={DEFAULT_UNITS} />)
+diff --git a/src/core/surfWeekRows.ts b/src/core/surfWeekRows.ts
+index 0ccb690..a44cf81 100644
+--- a/src/core/surfWeekRows.ts
++++ b/src/core/surfWeekRows.ts
+@@ -51,16 +51,17 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
+  *
+  *   colour   by the day's quality step (surfQualityStep; SIMPLE-7, S2.3:
+  *            five colours, one source, below).
+- *   scale    a light y axis, 0 / 2 / 4 ft, the top the week's biggest high
++ *   scale    a light y axis, 0 / 1 / 2 / 3 ft, the top the week's biggest high
+  *            rounded up and never under 3 ft (surfRange.ts chartTopFt), at
+- *            most three ticks (weekScale).
++ *            most five ticks, every foot under 4 ft (weekScale).
+  *   label    each day its size and its quality word ("1–2" · "Fair").
+  *   best     one day marked (bestWeekDay): the best quality on
+  *            QUALITY_SCALE (Poor < Poor-Fair < Fair < Good; a chop call
+  *            ranks under its plain word: "Poor · choppy" under "Poor",
+  *            "Fair · textured" under "Fair"), then the bigger day by its
+  *            biggest hour's middle, then the earlier day. A day the forecast
+- *            did not call is never best; no called day, no mark.
++ *            did not call is never best; no called day, no mark; every called
++ *            day the same quality, no mark (SIMPLE-7b).
+  */
+ 
+ /*
+@@ -132,7 +133,13 @@ export function bestWeekDay(days: readonly BestDayIn[]): number | null {
+     const br = qualityRank(days[best].quality ?? '')
+     if (dr > br || (dr === br && (days[i].centerFt ?? -1) > (days[best].centerFt ?? -1))) best = i
+   }
+-  return best
++  /*
++   * SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "Best" on Saturday among seven days of
++   * 0–1 ft Poor). A best day is one better than another; when every called
++   * day is the same quality there is none, and no mark and no "pick".
++   */
++  const ranks = new Set(days.filter((d) => d.quality !== null && qualityRank(d.quality) >= 0).map((d) => qualityRank(d.quality ?? '')))
++  return ranks.size < 2 ? null : best
+ }
+ 
+ export interface WeekScale {
+@@ -142,13 +149,19 @@ export interface WeekScale {
+   ticks: { ft: number; share: number; text: string }[]
+ }
+ 
+-/** The tick steps, feet: the smallest that leaves at most three ticks (0 and two more). */
+-const STEPS = [2, 4, 5, 10, 20, 50]
++/*
++ * The tick steps, feet: the smallest that leaves at most five ticks (0 and
++ * four more). SIMPLE-7b, item 2: a week of small surf reads 0 / 1 / 2 / 3 ft,
++ * every foot, not 0 and 2 (the three-tick rule of SIMPLE-5 F3 left a 0–1 ft
++ * week against one gridline).
++ */
++const STEPS = [1, 2, 4, 5, 10, 20, 50]
++export const MAX_WEEK_TICKS = 5
+ 
+ /** The y axis for the week's bars, from each day's biggest high in feet (null: no call). */
+ export function weekScale(highsFt: readonly (number | null)[]): WeekScale {
+   const topFt = chartTopFt(highsFt.filter((v): v is number => v !== null))
+-  const step = STEPS.find((s) => Math.floor(topFt / s) <= 2) ?? Math.ceil(topFt / 2)
++  const step = STEPS.find((s) => Math.floor(topFt / s) <= MAX_WEEK_TICKS - 1) ?? Math.ceil(topFt / (MAX_WEEK_TICKS - 1))
+   const fts: number[] = []
+   for (let ft = 0; ft <= topFt; ft += step) fts.push(ft)
+   return { topFt, ticks: fts.map((ft, i) => ({ ft, share: ft / topFt, text: i === fts.length - 1 ? `${ft} ft` : `${ft}` })) }
+diff --git a/src/core/tide.ts b/src/core/tide.ts
+index 78cfd9e..8e9da2a 100644
+--- a/src/core/tide.ts
++++ b/src/core/tide.ts
+@@ -30,6 +30,8 @@ export interface TideStation {
+   name: string
+   at: LatLon
+   state: string
++  /** NOAA's reference_id for a subordinate station: the reference its tide is predicted from, on the same water (src/core/tideWater.ts). Absent for a reference station. */
++  referenceId?: string
+ }
+ 
+ /**
+diff --git a/src/core/tideWater.ts b/src/core/tideWater.ts
+new file mode 100644
+index 0000000..1048fc7
+--- /dev/null
++++ b/src/core/tideWater.ts
+@@ -0,0 +1,97 @@
++import { distanceMeters, type LatLon } from './geo.ts'
++import { nearestStations, openCoastFirst, STATION_LOCAL_KM, type NearestStation, type TideStation } from './tide.ts'
++
++/*
++ * THE STATION ON THE SAME WATER (SIMPLE-7b, item 4; SIMPLE-5 addendum D3,
++ * "pick by nearest station on the same water body as the spot, and say which
++ * water"). 8 Dec: "near Norfolk" read "Buchanan Creek entrance", a creek off
++ * Lynnhaven Bay, when the harbour's own station is Sewells Point (8638610).
++ *
++ * WHICH WATER A STATION IS ON is NOAA's own answer, not a guess from its
++ * name: every subordinate station in NOAA's list carries `reference_id`, the
++ * reference station its tide is predicted from, and NOAA picks the reference
++ * on the same water (Norfolk and Craney Island from Sewells Point; Buchanan
++ * Creek, Little Creek and Lynnhaven from the Bay Bridge Tunnel; Virginia
++ * Beach, Rudee Inlet entrance, Cape Henry and Sandbridge from Duck, on the
++ * ocean). A reference station is its own water.
++ *
++ * WHAT EACH WATER IS CALLED, and whether its reference is the station a spot
++ * on it reads, is the small table below: a fact about each reference station,
++ * written once, never a case for one spot.
++ *
++ *   reads  true: the reference is the water's standard station and a spot
++ *          on that water reads it when it is within STATION_LOCAL_KM
++ *          (Sewells Point for Hampton Roads). false: the subordinates are
++ *          creeks and inlets with their own published offsets, or the
++ *          reference is far off (Duck, 100 km from Virginia Beach), and the
++ *          nearest station on the water stays the one read.
++ *
++ * The rule, after the open coast first (src/core/tide.ts openCoastFirst):
++ *   1. the spot's water is the nearest station's water;
++ *   2. when that water's reference `reads`, and is local, it goes first;
++ *   3. then the stations on the same water, nearest first, then the rest
++ *      (the fallbacks when a station publishes nothing).
++ * A station NOAA gave no reference for, on a water not in the table, keeps
++ * the order it had: no water, no reordering, no word.
++ */
++
++export type TideWater = 'harbor' | 'bay' | 'ocean'
++
++export interface WaterOfReference {
++  water: TideWater
++  /** The water's name, for the report and tests ("Hampton Roads"). */
++  name: string
++  /** The station's short name for the page ("Sewells Point", not "HAMPTON ROADS (Sewells Point)"). */
++  label: string
++  reads: boolean
++}
++
++/** NOAA reference stations by id: the water their tides are predicted on. */
++export const REFERENCE_WATER: Readonly<Record<string, WaterOfReference>> = {
++  '8638610': { water: 'harbor', name: 'Hampton Roads', label: 'Sewells Point', reads: true },
++  '8638863': { water: 'bay', name: 'Chesapeake Bay', label: 'Chesapeake Bay Bridge Tunnel', reads: false },
++  '8651370': { water: 'ocean', name: 'Atlantic', label: 'Duck', reads: false },
++}
++
++/** The reference a station's tide is predicted from: NOAA's reference_id, or the station itself. */
++export const familyOf = (s: TideStation): string => s.referenceId ?? s.id
++
++/** The water a station is on, or null when its reference is not in the table. */
++export const waterOf = (s: TideStation): WaterOfReference | null => REFERENCE_WATER[familyOf(s)] ?? null
++
++/** The station's name on the page: the table's short name for a reference in it, else NOAA's. */
++export const stationLabel = (s: TideStation): string => REFERENCE_WATER[s.id]?.label ?? s.name
++
++/**
++ * The candidates (nearest first, open coast first) in the order to try them:
++ * the water's reading station first when it `reads` and is local, then the
++ * same water, then the rest. `all` is NOAA's whole list, so the reference is
++ * found even when it is not among the few nearest.
++ */
++export function sameWaterOrder(spotDistanceKm: (s: TideStation) => number, candidates: readonly NearestStation[], all: readonly TideStation[]): NearestStation[] {
++  const first = candidates[0]
++  if (first === undefined) return []
++  const water = waterOf(first.station)
++  if (water === null) return [...candidates]
++  const family = familyOf(first.station)
++  const out: NearestStation[] = []
++  if (water.reads && first.station.id !== family) {
++    const ref = all.find((s) => s.id === family)
++    if (ref !== undefined) {
++      const distanceKm = spotDistanceKm(ref)
++      if (distanceKm <= STATION_LOCAL_KM) out.push({ station: ref, distanceKm, proximity: 'local' })
++    }
++  }
++  const taken = new Set(out.map((c) => c.station.id))
++  const rest = candidates.filter((c) => !taken.has(c.station.id))
++  return [...out, ...rest.filter((c) => familyOf(c.station) === family), ...rest.filter((c) => familyOf(c.station) !== family)]
++}
++
++/** How many of the nearest are looked at before the order is made (the reference is looked up in the whole list). */
++export const ORDER_POOL = 6
++
++/** The one station order for a spot, for every screen that reads a tide: nearest, open coast first, then the same water (above). */
++export function tideStationOrder(from: LatLon, stations: readonly TideStation[], count: number): NearestStation[] {
++  const near = openCoastFirst(nearestStations(from, [...stations], Math.max(count, ORDER_POOL)))
++  return sameWaterOrder((s) => distanceMeters(from, s.at) / 1000, near, stations).slice(0, count)
++}
+diff --git a/src/lib/backup.ts b/src/lib/backup.ts
+index 67f6fc8..54de476 100644
+--- a/src/lib/backup.ts
++++ b/src/lib/backup.ts
+@@ -48,6 +48,7 @@ const NOT_BACKED_UP = new Set([
+   'scoutngo.buildings.v1',
+   'scoutngo.trees.v1',
+   'scoutngo.tide.stations.v1',
++  'scoutngo.tide.stations.v2',
+   'scoutngo.offline.areas.v1',
+   'scoutngo.venuePacks.v1',
+   'scoutngo.fieldpack.v1',
+diff --git a/src/lib/noaa.ts b/src/lib/noaa.ts
+index d51347a..6bf18e6 100644
+--- a/src/lib/noaa.ts
++++ b/src/lib/noaa.ts
+@@ -27,7 +27,8 @@ export const PREDICTIONS_URL = 'https://api.tidesandcurrents.noaa.gov/api/prod/d
+ /** NOAA asks callers to identify themselves. */
+ export const APPLICATION = 'scoutngo'
+ 
+-export const STATIONS_STORAGE_KEY = 'scoutngo.tide.stations.v1'
++/* v2 (SIMPLE-7b, item 4): each station keeps NOAA's reference_id, the water it is on (src/core/tideWater.ts); a v1 list has none. */
++export const STATIONS_STORAGE_KEY = 'scoutngo.tide.stations.v2'
+ /** Refetched after this long. The list changes a few times a year. */
+ export const STATIONS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+ export const TIMEOUT_MS = 12_000
+@@ -42,6 +43,7 @@ interface RawStation {
+   lat?: unknown
+   lng?: unknown
+   state?: unknown
++  reference_id?: unknown
+ }
+ 
+ /** Keeps only what the nearest-station search needs. */
+@@ -59,6 +61,7 @@ export function parseStations(payload: unknown): TideStation[] {
+       name: typeof raw.name === 'string' ? raw.name : raw.id,
+       at: { lat, lon },
+       state: typeof raw.state === 'string' ? raw.state : '',
++      ...(typeof raw.reference_id === 'string' && raw.reference_id !== '' && raw.reference_id !== raw.id ? { referenceId: raw.reference_id } : {}),
+     })
+   }
+   return out
+@@ -94,6 +97,8 @@ function writeStored(stations: TideStation[]): void {
+       STATIONS_STORAGE_KEY,
+       JSON.stringify({ at: Date.now(), stations }),
+     )
++    /* The v1 list (no reference ids) is not read again. */
++    localStorage.removeItem('scoutngo.tide.stations.v1')
+   } catch {
+     // Over quota or storage disabled. The in-memory copy still serves this tab.
+   }
+diff --git a/src/lib/specialLightData.ts b/src/lib/specialLightData.ts
+index c8e064f..760e430 100644
+--- a/src/lib/specialLightData.ts
++++ b/src/lib/specialLightData.ts
+@@ -17,7 +17,7 @@ import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
+ import { FORECAST_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
+ import { fetchMarine, fetchMonthExtremes, fetchWindMonth, hourlyAt } from './tideSheetData.ts'
+ import { fetchStations } from './noaa.ts'
+-import { nearestStations } from '../core/tide.ts'
++import { stationLabel, tideStationOrder } from '../core/tideWater.ts'
+ import { glassMornings } from '../core/glassMornings.ts'
+ import { compassWord } from '../core/compassWords.ts'
+ import { rainbowBrief } from '../core/skyPage.ts'
+@@ -257,7 +257,8 @@ export function bowOnMap(venue: LatLon, sun: { azimuth: number; altitude: number
+ export async function fetchGlassWeek(venue: LatLon, from: Date): Promise<Special[]> {
+   const stations = await fetchStations()
+   if (stations.status !== 'ok') return []
+-  const near = nearestStations(venue, stations.stations, 1)[0]
++  /* SIMPLE-7b, item 4: the same station the Tide page reads (src/core/tideWater.ts tideStationOrder). */
++  const near = tideStationOrder(venue, stations.stations, 1)[0]
+   if (near === undefined || near.proximity === 'none') return []
+   const [month, wind] = await Promise.all([fetchMonthExtremes(near.station.id, new Date(from.getTime() - 86_400_000)), fetchWindMonth(venue)])
+   if (month === null) return []
+@@ -281,7 +282,7 @@ export async function fetchGlassWeek(venue: LatLon, from: Date): Promise<Special
+       agree: 1,
+       of: 1,
+       word: 'possible' as const,
+-      why: `Low tide ${Math.abs(m.minutesFromSunrise ?? 0)} min ${(m.minutesFromSunrise ?? 0) < 0 ? 'before' : 'after'} sunrise at ${near.station.name}, and a light wind in Open-Meteo’s forecast.`,
++      why: `Low tide ${Math.abs(m.minutesFromSunrise ?? 0)} min ${(m.minutesFromSunrise ?? 0) < 0 ? 'before' : 'after'} sunrise at ${stationLabel(near.station)}, and a light wind in Open-Meteo’s forecast.`,
+       brief: `low tide ${Math.abs(m.minutesFromSunrise ?? 0)} min ${(m.minutesFromSunrise ?? 0) < 0 ? 'before' : 'after'} sunrise, light wind`,
+     }))
+ }
+diff --git a/src/lib/surfGlass.ts b/src/lib/surfGlass.ts
+index 1603cef..61999d9 100644
+--- a/src/lib/surfGlass.ts
++++ b/src/lib/surfGlass.ts
+@@ -92,3 +92,18 @@ export function swellRows(parts: readonly SwellPart[]): SwellPart[] {
+ 
+ /** Where the wind blows TO, degrees: the arrow's bearing (from + 180). */
+ export const blowsTo = (fromDeg: number): number => (((fromDeg + 180) % 360) + 360) % 360
++
++/*
++ * THE WEEK'S SIZE LABELS NEVER MEET (SIMPLE-7b, item 2). Each day's "1–2"
++ * sits centred in its column; a label wider than its column less a gap is
++ * squeezed to fit (SVG textLength), never let run into the next day's. The
++ * width is an estimate on the safe side: 0.62 em a character (digits and the
++ * en dash are narrower in the UI's numerals).
++ */
++export const WEEK_LABEL_EM = 0.62
++export const WEEK_LABEL_GAP = 4
++/** The length to squeeze a label to, or null when it fits its column as it is. */
++export function weekLabelFit(text: string, colPx: number, fontPx: number): number | null {
++  const room = colPx - WEEK_LABEL_GAP
++  return text.length * fontPx * WEEK_LABEL_EM <= room ? null : Math.max(1, room)
++}
+diff --git a/src/lib/tidePage.test.ts b/src/lib/tidePage.test.ts
+index ec38365..7b997cc 100644
+--- a/src/lib/tidePage.test.ts
++++ b/src/lib/tidePage.test.ts
+@@ -67,7 +67,8 @@ describe('the Tide page, as the tap-in skeleton says it', () => {
+     const data: TideSheetData = { ...NO_MONTH, month: { value: [{ at: low, feet: 0.2, kind: 'low' }], savedAt: null, status: 'ready' }, wind: { value: wind, savedAt: null, status: 'ready' } }
+     const row = model(data).rows[3]
+     expect(row.value).toBe('Wed Nov 25')
+-    expect(row.detail).toBe('low 7:43 AM')
++    /* SIMPLE-7b, item 4: the row reads "Wed Nov 25 · low 7:43 AM". */
++    expect(row.detail).toBe('· low 7:43 AM')
+   })
+   it('every turn in the window is marked with its time and height', () => {
+     expect(model().marks).toEqual([
+diff --git a/src/lib/tidePage.ts b/src/lib/tidePage.ts
+index a150eed..02ea997 100644
+--- a/src/lib/tidePage.ts
++++ b/src/lib/tidePage.ts
+@@ -5,6 +5,7 @@ import { tideWeek } from '../core/moonTides.ts'
+ import { saneTide } from '../core/sanity.ts'
+ import { sunriseOn } from '../core/sunrise.ts'
+ import { directionAt, levelAt, type TideDirection, type TideExtreme } from '../core/tide.ts'
++import { stationLabel, waterOf } from '../core/tideWater.ts'
+ import { dayRangeFeet, moonLitPercent, nextTurns, springOrNeap, tideHeight, typicalRangeFeet, untilWords } from '../core/tideWindow.ts'
+ import { nightSpans } from '../core/tideCurve.ts'
+ import type { WaterState } from './waterTemp.ts'
+@@ -49,7 +50,18 @@ export function mirrorMornings(i: { today: string; data: TideSheetData; venue: L
+ 
+ const DIRECTION_WORD: Record<TideDirection, string> = { rising: 'Rising', falling: 'Falling', slack: 'Turning' }
+ /** "Sat Dec 12": the mirror morning's full date, so a Saturday a week out never reads as this one. */
+-const fullDay = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(',', '')
++export const fullDay = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace(',', '')
++/**
++ * SIMPLE-7b, item 4: ONE FORMAT for a mirror morning, everywhere it is said:
++ * "Sat Dec 12 · low 6:23 AM" (never "Sat, Sun +1"). `day` and `low` are its
++ * two halves, for a row that sets the date in bold; joined with " · " they
++ * are `words`.
++ */
++export function mirrorWords(m: Pick<Morning, 'date' | 'low'>, timeZone: string): { day: string; low: string; words: string } {
++  const day = fullDay(m.date)
++  const low = `low ${m.low === null ? '—' : formatClock(m.low, timeZone)}`
++  return { day, low, words: `${day} · ${low}` }
++}
+ 
+ export interface TidePageModel {
+   eyebrow: string
+@@ -115,12 +127,11 @@ export function tidePageModel(i: { now: Date; tide: Extract<TideInfo, { status:
+     turnRow('Next low', turns.low),
+     turnRow('Next high', turns.high),
+     { label: 'Range', value: tideHeight(range, units.distance), detail: `moon ${moonLitPercent(now)}%${kind === null ? '' : ` · ${kind} tides`}` },
+-    {
+-      label: 'Mirror morning',
+-      value: mirror === null ? '—' : fullDay(mirror.date),
+-      detail: mirror === null ? (loadingMirror ? 'reading the month…' : 'none forecast') : `low ${mirror.low === null ? '—' : formatClock(mirror.low, timeZone)}`,
+-    },
+-    { label: 'Station', value: tide.station.name, detail: 'NOAA' },
++    mirror === null
++      ? { label: 'Mirror morning', value: '—', detail: loadingMirror ? 'reading the month…' : 'none forecast' }
++      : { label: 'Mirror morning', value: mirrorWords(mirror, timeZone).day, detail: `· ${mirrorWords(mirror, timeZone).low}` },
++    /* SIMPLE-7b, item 4: the station on the spot's water (src/core/tideWater.ts), and which water it is ("Sewells Point · NOAA · harbor"). */
++    { label: 'Station', value: stationLabel(tide.station), detail: waterOf(tide.station) === null ? 'NOAA' : `NOAA · ${waterOf(tide.station)?.water}` },
+     ...(measuredWater === null ? [] : [{ label: 'Water', value: formatTemperature(measuredWater.c, units.temperature), detail: measuredWater.site.name }]),
+   ]
+   const from = new Date(now.getTime() - WINDOW_BEFORE_H * 3_600_000)
+diff --git a/src/lib/useTide.ts b/src/lib/useTide.ts
+index 02074ea..9e9f7ec 100644
+--- a/src/lib/useTide.ts
++++ b/src/lib/useTide.ts
+@@ -1,12 +1,8 @@
+ import { retrying } from './retrying.ts'
+ import { useEffect, useSyncExternalStore } from 'react'
+ import type { LatLon } from '../core/geo.ts'
+-import {
+-  nearestStations,
+-  openCoastFirst,
+-  STATION_USABLE_KM,
+-  type TideStation,
+-} from '../core/tide.ts'
++import { STATION_USABLE_KM, type TideStation } from '../core/tide.ts'
++import { tideStationOrder } from '../core/tideWater.ts'
+ import { fetchPredictions, fetchStations, type TidePredictions } from './noaa.ts'
+ import { coastFacing } from './coast.ts'
+ import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
+@@ -116,7 +112,8 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
+     const beach = await beachFor({ lat, lon })
+     const from = beach ?? { lat, lon }
+     const spot = spotKey({ lat, lon })
+-    const ordered = openCoastFirst(nearestStations(from, stations.stations, STATION_ATTEMPTS + 3)).slice(0, STATION_ATTEMPTS)
++    /* SIMPLE-7b, item 4: then the station on the same water (src/core/tideWater.ts): Sewells Point for the Norfolk harbour. */
++    const ordered = tideStationOrder(from, stations.stations, STATION_ATTEMPTS)
+     const was = chosen.get(spot)
+     const candidates = was === undefined ? ordered : [...ordered.filter((c) => c.station.id === was), ...ordered.filter((c) => c.station.id !== was)]
+     const nearest = candidates[0]
+diff --git a/src/lib/venuePack.ts b/src/lib/venuePack.ts
+index 4c4fb04..fb0b683 100644
+--- a/src/lib/venuePack.ts
++++ b/src/lib/venuePack.ts
+@@ -44,7 +44,7 @@ import { fetchVenueHour, venueClock } from './forecast.ts'
+ import { saveForecast, savedForecastBytes, readForecast, venueDayKey } from './savedForecast.ts'
+ import { fetchMarine, fetchMonthExtremes, fetchSkyHours, fetchWindMonth } from './tideSheetData.ts'
+ import { fetchPredictions, fetchStations, predictionsKey } from './noaa.ts'
+-import { nearestStations } from '../core/tide.ts'
++import { stationLabel, tideStationOrder } from '../core/tideWater.ts'
+ import { STATION_ATTEMPTS } from './useTide.ts'
+ import { deviceTimeZone, formatClock, formatDayTime } from '../core/timezone.ts'
+ 
+@@ -294,11 +294,12 @@ export async function savePackData(
+   let tideStation: string | null = null
+   const stations = await fetchStations()
+   if (stations.status === 'ok') {
+-    for (const candidate of nearestStations(centre, stations.stations, STATION_ATTEMPTS)) {
++    /* SIMPLE-7b, item 4: the order the Tide page reads (src/core/tideWater.ts), so the pack saves the station the page will ask for. */
++    for (const candidate of tideStationOrder(centre, stations.stations, STATION_ATTEMPTS)) {
+       if (candidate.proximity === 'none') break
+       const first = await fetchPredictions(candidate.station.id, shootAt)
+       if (first.status !== 'ok') continue
+-      tideStation = candidate.station.name
++      tideStation = stationLabel(candidate.station)
+       for (let d = 0; d < PACK_TIDE_DAYS; d += 1) {
+         const at = new Date(shootAt.getTime() + d * DAY_MS)
+         const r = d === 0 ? first : await fetchPredictions(candidate.station.id, at)
+diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+index b3e70bc..dc3a8e5 100644
+--- a/src/styles/home-tiles.css
++++ b/src/styles/home-tiles.css
+@@ -910,23 +910,22 @@
+ .hpic--surf .hpic__bar--firing {
+   fill: var(--caution);
+ }
+-/* D1.1: the one height label, the top of the scale, at the top right (the window's words are at its left). */
++/* D1.1: the one height label, the top of the scale. SIMPLE-7b, item 2: at the top LEFT of the drawing; the window's words are on their own row above it (.hpic__top--window). */
+ .hpic__scale {
+   position: absolute;
+   top: 0;
+-  right: 0;
++  left: 0;
+   padding: 0 2px;
+-  color: rgb(255 255 255 / 0.75);
++  border-radius: 3px;
++  /* SIMPLE-7b: it sits over the first bars now, so it gets the time words' backing (--d-card-solid). */
++  background: rgb(20 24 60 / 0.82);
++  color: rgb(255 255 255 / 0.85);
+   font-size: var(--text-xs);
+   line-height: 1.3;
+   white-space: nowrap;
+   pointer-events: none;
+ }
+-/* Batch SIMPLE-7, S2.6: the drone chart's scale at the top left, clear of the limit's words on the right. */
+-.hpic--frame.hpic--drone .hpic__scale {
+-  right: auto;
+-  left: 0;
+-}
++/* Batch SIMPLE-7, S2.6: the drone chart's scale at the top left, clear of the limit's words on the right (every chart's, since SIMPLE-7b). */
+ .hpic--drone .hpic__bar {
+   fill: rgb(244 178 89 / 0.6);
+ }
+@@ -1200,6 +1199,13 @@
+ .hpic__window {
+   fill: rgb(95 224 200 / 0.18);
+ }
++/* SIMPLE-7b, item 2: the row above a drawing that holds the window's words, one line high. */
++.hpic__top--window {
++  position: relative;
++  display: block;
++  height: calc(var(--text-xs) * 1.3);
++  font-size: var(--text-xs);
++}
+ .hpic__windowt {
+   position: absolute;
+   top: 0;
+@@ -1266,6 +1272,7 @@
+  */
+ @container (max-height: 48px) {
+   .hpic__windowt,
++  .hpic__top--window,
+   .hpic__arrowat {
+     display: none;
+   }
+@@ -1275,8 +1282,10 @@
+     line-height: 1;
+   }
+ }
++/* SIMPLE-7b: under 34 px the drawing is shorter than the height label, which would sit on the time words (home-fit, 390 x 664 home screen): it goes with the other words. */
+ @container (max-height: 34px) {
+   .hpic__top,
++  .hpic__scale,
+   .hpic__limitt {
+     display: none;
+   }
+diff --git a/src/styles/surf-glass.css b/src/styles/surf-glass.css
+index a84de65..6d5caa3 100644
+--- a/src/styles/surf-glass.css
++++ b/src/styles/surf-glass.css
+@@ -170,6 +170,10 @@
+   min-width: 0;
+   gap: 4px;
+ }
++/* SIMPLE-7b, item 4: with the Water tile gone (no reading), the tile left alone on its row takes the row. */
++.sglass__tiles > .sglass__tile:last-child:nth-child(odd) {
++  grid-column: 1 / -1;
++}
+ .sglass__tline {
+   margin: 0;
+   font-size: var(--text-md);
+diff --git a/tests/data/tide-stations-hampton-roads.json b/tests/data/tide-stations-hampton-roads.json
+new file mode 100644
+index 0000000..f2720e5
+--- /dev/null
++++ b/tests/data/tide-stations-hampton-roads.json
+@@ -0,0 +1,284 @@
++{
++ "source": "NOAA CO-OPS mdapi stations.json?type=tidepredictions, fetched 2026-12-08, stations within 25 km of Norfolk (36.85,-76.29) or Virginia Beach oceanfront (36.85,-75.98), plus Duck (8651370); fields as NOAA gives them",
++ "stations": [
++  {
++   "id": "8638288",
++   "name": "Old Point Comfort",
++   "lat": 37.0033,
++   "lng": -76.315,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638339",
++   "name": "Western Branch",
++   "lat": 36.82322222222222,
++   "lng": -76.39911111111111,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8638379",
++   "name": "Newport News",
++   "lat": 36.9733,
++   "lng": -76.4333,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638401",
++   "name": "Huntington Park",
++   "lat": 37.0133,
++   "lng": -76.4583,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638406",
++   "name": "Town Point",
++   "lat": 36.8833,
++   "lng": -76.5083,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638409",
++   "name": "Hollidays Point (Kings Highway bridge)",
++   "lat": 36.8383,
++   "lng": -76.55,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638514",
++   "name": "Pig Point",
++   "lat": 36.9167,
++   "lng": -76.435,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638596",
++   "name": "Craney Island Light",
++   "lat": 36.8917,
++   "lng": -76.3383,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638610",
++   "name": "HAMPTON ROADS (Sewells Point)",
++   "lat": 36.9427778,
++   "lng": -76.3286111,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8638654",
++   "name": "Norfolk",
++   "lat": 36.8517,
++   "lng": -76.2983,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8638660",
++   "name": "Portsmouth, Naval Shipyard",
++   "lat": 36.8217,
++   "lng": -76.2933,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8638671",
++   "name": "Lafayette River",
++   "lat": 36.88422222222222,
++   "lng": -76.27585833333333,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8638776",
++   "name": "Little Creek, NAB",
++   "lat": 36.9117,
++   "lng": -76.175,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638854",
++   "name": "Buchanan Creek entrance",
++   "lat": 36.8617,
++   "lng": -76.115,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638863",
++   "name": "CHESAPEAKE BAY BRIDGE TUNNEL",
++   "lat": 36.96670150756836,
++   "lng": -76.11329650878906,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8638867",
++   "name": "Bayville",
++   "lat": 36.8933,
++   "lng": -76.105,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638888",
++   "name": "Lynnhaven Inlet, Virginia Pilots Dock",
++   "lat": 36.9067,
++   "lng": -76.09,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638901",
++   "name": "CBBT, CHESAPEAKE CHANNEL",
++   "lat": 37.032901763916016,
++   "lng": -76.08329772949219,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8638916",
++   "name": "Long Creek",
++   "lat": 36.9033,
++   "lng": -76.07,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638922",
++   "name": "Brown Cove",
++   "lat": 36.875,
++   "lng": -76.0617,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638923",
++   "name": "Broad Bay Canal",
++   "lat": 36.9017,
++   "lng": -76.0617,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638863"
++  },
++  {
++   "id": "8638999",
++   "name": "Cape Henry",
++   "lat": 36.93000030517578,
++   "lng": -76.00666809082031,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8651370"
++  },
++  {
++   "id": "8639168",
++   "name": "Virginia Beach",
++   "lat": 36.8433,
++   "lng": -75.9717,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8651370"
++  },
++  {
++   "id": "8639207",
++   "name": "Rudee Inlet, interior channel",
++   "lat": 36.8317,
++   "lng": -75.9733,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8639208",
++   "name": "Rudee Inlet entrance",
++   "lat": 36.8317,
++   "lng": -75.9683,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8651370"
++  },
++  {
++   "id": "8639214",
++   "name": "Rudee Heights, Lake Wesley",
++   "lat": 36.825,
++   "lng": -75.975,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8651370"
++  },
++  {
++   "id": "8639219",
++   "name": "Lake Rudee, south end",
++   "lat": 36.825,
++   "lng": -75.9817,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8651370"
++  },
++  {
++   "id": "8639348",
++   "name": "Money Point",
++   "lat": 36.77819444444445,
++   "lng": -76.30186111111111,
++   "state": "VA",
++   "type": "R",
++   "reference_id": ""
++  },
++  {
++   "id": "8639414",
++   "name": "Deep Creek Entrance",
++   "lat": 36.755,
++   "lng": -76.2933,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8638610"
++  },
++  {
++   "id": "8639428",
++   "name": "Sandbridge",
++   "lat": 36.6917,
++   "lng": -75.92,
++   "state": "VA",
++   "type": "S",
++   "reference_id": "8651370"
++  },
++  {
++   "id": "8651370",
++   "name": "DUCK PIER",
++   "lat": 36.18330001831055,
++   "lng": -75.74669647216797,
++   "state": "NC",
++   "type": "R",
++   "reference_id": ""
++  }
++ ]
++}
+\ No newline at end of file
+diff --git a/tests/surfTileWords.test.ts b/tests/surfTileWords.test.ts
+new file mode 100644
+index 0000000..ae01609
+--- /dev/null
++++ b/tests/surfTileWords.test.ts
+@@ -0,0 +1,19 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++
++/* SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "2 ft" over "clean" at the Surf tile's right edge); the markup is src/components/surfTilePic.test.tsx's. */
++describe('the home tiles\' height label and window words (CSS)', () => {
++  const css = readFileSync('src/styles/home-tiles.css', 'utf8')
++  it('the height label is top left, for every chart', () => {
++    const rule = css.slice(css.indexOf('.hpic__scale {'), css.indexOf('}', css.indexOf('.hpic__scale {')))
++    expect(rule).toMatch(/top: 0;/)
++    expect(rule).toMatch(/left: 0;/)
++    expect(rule).not.toMatch(/right: 0;/)
++  })
++  it('the window words\' row is one line high, and goes with the other window words in a short tile', () => {
++    expect(css).toMatch(/\.hpic__top--window \{[^}]*height: calc\(var\(--text-xs\) \* 1\.3\);/)
++    expect(css).toMatch(/@container \(max-height: 48px\) \{\s*\.hpic__windowt,\s*\.hpic__top--window,/)
++    /* A drawing shorter than the label: the label goes, never onto the time words. */
++    expect(css).toMatch(/@container \(max-height: 34px\) \{\s*\.hpic__top,\s*\.hpic__scale,/)
++  })
++})
+diff --git a/tests/surfWeekRows.test.ts b/tests/surfWeekRows.test.ts
+index d910937..b73e3ea 100644
+--- a/tests/surfWeekRows.test.ts
++++ b/tests/surfWeekRows.test.ts
+@@ -77,19 +77,16 @@ describe('the week\'s bars: colour, scale, best day', () => {
+     expect(qualityWord('Poor-Fair')).toBe('Poor-Fair')
+   })
+ 
+-  it('the axis: 0 / 2 / 4 ft, scaled to the week\'s max, never under 3 ft', () => {
+-    expect(weekScale([0.4, 1.2, null])).toEqual({ topFt: 3, ticks: [{ ft: 0, share: 0, text: '0' }, { ft: 2, share: 2 / 3, text: '2 ft' }] })
++  it('the axis: every foot under 4 ft (0 / 1 / 2 / 3 ft, SIMPLE-7b item 2), scaled to the week\'s max, never under 3 ft', () => {
++    expect(weekScale([0.4, 1.2, null])).toEqual({ topFt: 3, ticks: [{ ft: 0, share: 0, text: '0' }, { ft: 1, share: 1 / 3, text: '1' }, { ft: 2, share: 2 / 3, text: '2' }, { ft: 3, share: 1, text: '3 ft' }] })
+     expect(weekScale([]).topFt).toBe(3)
+-    expect(weekScale([3.6, 1]).ticks.map((t) => t.text)).toEqual(['0', '2', '4 ft'])
+-    expect(weekScale([4.2]).ticks.map((t) => t.text)).toEqual(['0', '2', '4 ft'])
+-    expect(weekScale([6.5]).ticks.map((t) => t.text)).toEqual(['0', '4 ft'])
+-    expect(weekScale([7.5]).ticks.map((t) => t.text)).toEqual(['0', '4', '8 ft'])
+-    expect(weekScale([11]).ticks.map((t) => t.text)).toEqual(['0', '4', '8 ft'])
+-    expect(weekScale([13]).ticks.map((t) => t.text)).toEqual(['0', '5', '10 ft'])
+-    /* Never more than three ticks, never one above the top. */
++    expect(weekScale([3.6, 1]).ticks.map((t) => t.text)).toEqual(['0', '1', '2', '3', '4 ft'])
++    expect(weekScale([6.5]).ticks.map((t) => t.text)).toEqual(['0', '2', '4', '6 ft'])
++    expect(weekScale([13]).ticks.map((t) => t.text)).toEqual(['0', '4', '8', '12 ft'])
++    /* Never more than five ticks, never one above the top. */
+     for (let ft = 0; ft <= 40; ft += 0.5) {
+       const s = weekScale([ft])
+-      expect(s.ticks.length).toBeLessThanOrEqual(3)
++      expect(s.ticks.length).toBeLessThanOrEqual(5)
+       expect(s.ticks.length).toBeGreaterThanOrEqual(2)
+       expect(s.ticks.every((t) => t.share >= 0 && t.share <= 1)).toBe(true)
+       expect(s.topFt).toBeGreaterThanOrEqual(Math.max(3, ft))
+@@ -107,13 +104,23 @@ describe('the week\'s bars: colour, scale, best day', () => {
+     expect(bestWeekDay([d('Poor · choppy', 3), d('Poor', 1)])).toBe(1)
+     expect(bestWeekDay([d('Poor', 1), d('Poor-Fair', 1)])).toBe(1)
+     /* Ties go to the earliest. */
+-    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 2)])).toBe(0)
++    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Poor', 2)])).toBe(0)
+     /* A day not called is never best; no called day, no mark. */
+-    expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBe(1)
++    expect(bestWeekDay([d(null, 9), d('Poor', 0.5), d('Poor-Fair', 0.5)])).toBe(2)
+     expect(bestWeekDay([d(null, null), d(null, 2)])).toBeNull()
+     expect(bestWeekDay([])).toBeNull()
+   })
+ 
++  it('SIMPLE-7b item 2: every called day the same quality, no best (8 Dec: "Best" on Saturday among seven 0–1 ft Poor days)', () => {
++    const d = (quality: string | null, centerFt: number | null) => ({ quality, centerFt })
++    expect(bestWeekDay([d('Poor', 0.6), d('Poor', 0.5), d('Poor', 0.7), d('Poor', 0.6), d('Poor', 0.8), d('Poor', 0.9), d('Poor', 0.6)])).toBeNull()
++    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 3)])).toBeNull()
++    /* One called day is no better than another. */
++    expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBeNull()
++    /* Different words, though drawn in one colour, are still different qualities. */
++    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
++  })
++
+   it('the fixture week: its one Good day is the best', () => {
+     expect(bestWeekDay(WEEK.map((w) => ({ quality: w.call?.quality ?? null, centerFt: null })))).toBe(6)
+   })
+diff --git a/tests/tideWater.test.ts b/tests/tideWater.test.ts
+new file mode 100644
+index 0000000..b81bd58
+--- /dev/null
++++ b/tests/tideWater.test.ts
+@@ -0,0 +1,69 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { nearestStations, openCoastFirst } from '../src/core/tide.ts'
++import { stationLabel, tideStationOrder, waterOf } from '../src/core/tideWater.ts'
++import { parseStations } from '../src/lib/noaa.ts'
++
++/*
++ * SIMPLE-7b, item 4: the tide station on the same water. NOAA's own list,
++ * trimmed to Hampton Roads and Virginia Beach (tests/data/tide-stations-
++ * hampton-roads.json, fetched 8 Dec), through the app's own parser.
++ */
++const STATIONS = parseStations(JSON.parse(readFileSync('tests/data/tide-stations-hampton-roads.json', 'utf8')))
++const NORFOLK = { lat: 36.85, lon: -76.29 }
++const VB_OCEANFRONT = { lat: 36.85, lon: -75.98 }
++
++describe('the station on the same water', () => {
++  it('the parser keeps NOAA reference_id for a subordinate, none for a reference', () => {
++    expect(STATIONS.find((s) => s.id === '8638654')?.referenceId).toBe('8638610')
++    expect(STATIONS.find((s) => s.id === '8638854')?.referenceId).toBe('8638863')
++    expect(STATIONS.find((s) => s.id === '8638610')?.referenceId).toBeUndefined()
++  })
++
++  it('evidence: before the rule, Norfolk read "Norfolk" (8638654), a subordinate 0.8 km off; Buchanan Creek is 16 km east', () => {
++    const before = openCoastFirst(nearestStations(NORFOLK, STATIONS, 6))
++    expect(before[0].station.id).toBe('8638654')
++    const buchanan = nearestStations(NORFOLK, STATIONS, 40).find((c) => c.station.id === '8638854')
++    expect(buchanan?.distanceKm).toBeGreaterThan(15)
++  })
++
++  it('Norfolk (36.85, -76.29) reads Sewells Point (8638610), the harbour', () => {
++    const [first] = tideStationOrder(NORFOLK, STATIONS, 3)
++    expect(first.station.id).toBe('8638610')
++    expect(first.proximity).toBe('local')
++    expect(stationLabel(first.station)).toBe('Sewells Point')
++    expect(waterOf(first.station)?.water).toBe('harbor')
++  })
++
++  it('Virginia Beach oceanfront (36.85, -75.98) reads an ocean station, and its fallbacks are on the ocean before anything inland', () => {
++    const order = tideStationOrder(VB_OCEANFRONT, STATIONS, 3)
++    expect(order[0].station.id).toBe('8639168')
++    expect(waterOf(order[0].station)?.water).toBe('ocean')
++    expect(order.slice(0, 2).every((c) => waterOf(c.station)?.water === 'ocean')).toBe(true)
++  })
++
++  it('a creek off the bay keeps its own published station: the Bay Bridge Tunnel does not read for Lynnhaven', () => {
++    const [first] = tideStationOrder({ lat: 36.8617, lon: -76.115 }, STATIONS, 3)
++    expect(first.station.id).toBe('8638854')
++    expect(waterOf(first.station)?.water).toBe('bay')
++  })
++
++  it('a reference further than STATION_LOCAL_KM is not put first', () => {
++    /* Pig Point (8638514) is on Sewells Point's water at 15 km from it; 30 km west of Norfolk, Sewells Point is too far to read for it. */
++    const far = STATIONS.map((s) => (s.id === '8638610' ? { ...s, at: { lat: 36.85, lon: -76.75 } } : s))
++    expect(tideStationOrder(NORFOLK, far, 3)[0].station.id).toBe('8638654')
++  })
++
++  it('a list without reference ids keeps the open-coast order (no water known, no reordering)', () => {
++    const bare = STATIONS.map(({ referenceId: _r, ...s }) => s)
++    expect(tideStationOrder(NORFOLK, bare, 3).map((c) => c.station.id)).toEqual(openCoastFirst(nearestStations(NORFOLK, bare, 6)).slice(0, 3).map((c) => c.station.id))
++  })
++
++  it('every screen asks the one order: useTide, the Sky page’s mirror water, the venue pack', () => {
++    for (const f of ['src/lib/useTide.ts', 'src/lib/specialLightData.ts', 'src/lib/venuePack.ts']) {
++      const src = readFileSync(f, 'utf8')
++      expect(src, f).toMatch(/tideStationOrder\(/)
++      expect(src, f).not.toMatch(/nearestStations\(/)
++    }
++  })
++})

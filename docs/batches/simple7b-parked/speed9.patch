@@ -1,0 +1,2187 @@
+diff --git a/measurements/2026-12-08-home-speed.md b/measurements/2026-12-08-home-speed.md
+index 8b7267c..88524b2 100644
+--- a/measurements/2026-12-08-home-speed.md
++++ b/measurements/2026-12-08-home-speed.md
+@@ -1223,3 +1223,849 @@ Warm run 1, requests by host: 127.0.0.1:5390 130, mesonet.agron.iastate.edu 41,
+ - 6608 ms · Stylesheet · 127.0.0.1:5390/assets/MapView-i69rrGB6.css · 200 · 0.6 KB
+ 
+ </details>
++
++## before-speed9
++
++Run: 2026-12-08T18:18:26.405Z, 3 runs, app http://127.0.0.1:5300 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed9-before-dist (build dev), machine load (1 min) at the end 2.2, the app's /api answers' content-encoding: gzip.
++
++| what | each run | median (mean for counts) | worst |
++|---|---|---|---|
++| cold · first paint (ms) | 1912, 1912, 1908 | 1912 | 1912 |
++| cold · first number on home (ms) | 3426, 3427, 3426 | 3426 | 3427 |
++| cold · all tiles drawn (ms) | 6969, 6970, 6935 | 6969 | 6970 |
++| cold · requests | 193, 193, 193 | 193 |  |
++| cold · KB on the wire | 3727.5, 3727.5, 3730.7 | 3729 |  |
++| cold · requests asked before all tiles drawn | 98, 99, 98 | 98 |  |
++| cold · KB of those | 755.0, 755.9, 755.0 | 755 |  |
++| warm · first paint (ms) | 640, 612, 640 | 640 | 640 |
++| warm · first number on home (ms) | 718, 698, 725 | 718 | 725 |
++| warm · all tiles drawn (ms) | 718, 698, 725 | 718 | 725 |
++| warm · requests | 190, 190, 190 | 190 |  |
++| warm · of them from the HTTP cache (0 bytes on the wire) | 114, 114, 114 | 114 |  |
++| warm · KB on the wire | 536.4, 536.4, 536.4 | 536 |  |
++
++JS asked before the first number (cold run 1), the home's boot JS: 15 files, 382.0 KB gzip; the largest boot-CmjQireU.js 273.1, asosStations-CG8MMVv5.js 36.5, tz-BjgOb2w3.js 27.7, offlineCache-Bni2EIBk.js 11.2, coastCams-C_1CEE7q.js 10.4. CSS before it: 62.9 KB on the wire.
++JS the cold home asked for until the network was quiet (pages' code and idle work included): 95 files, 3585.4 KB gzip (index-CmmvGgEs.js 0.4, rolldown-runtime-hePW80VL.js 0.4, boot-CmjQireU.js 273.1, Menu-4_d3fbRJ.js 1.0, specialLightData-Bl-Q03SJ.js 2.9, coastCams-C_1CEE7q.js 10.4, place-KJZSH3Gc.js 1.1, offlineCache-Bni2EIBk.js 11.2, siting-BmjHpWOy.js 5.2, buildings-C3u2RIKg.js 1.4, trees-B3cHJhUK.js 0.3, search-CB55L0ro.js 2.4, asosStations-CG8MMVv5.js 36.5, coopsMet-CYWYUqPd.js 7.9, tz-BjgOb2w3.js 27.7, useScan-BibWGwSC.js 10.2, grid-BE8C4lWs.js 0.4, store-CMrDJRtu.js 0.7, raster-JPYENurn.js 0.2, coopsWaterTemp-DigecnU1.js 5.1, airspaceAtPoint-Dodj3JTw.js 0.3, restrictions-CG1LNqdS.js 1.4, uasfm-g-roHRDl.js 175.2, Landing-OFnR6ueJ.js 4.0, mapConstants-DFTuAWuE.js 0.1, backup-CKwaNDlm.js 2.6, saveText-5VzYmGX4.js 0.2, nearMe-jQk9iIKD.js 1.8, locateOnce-B82C0OHP.js 1.1, touchDebug-Dcauf8TX.js 1.4, NearYou-Hu7IlvVA.js 0.3, ActivityPicker-Dx97226R.js 1.2, ActivityIcon-B-VvzTGw.js 0.5, airspace-CtPiQ-4_.js 585.0, restrictions-Bie0PqXj.js 737.2, refuges-Xn8rX4EI.js 1073.8, Home-CiOcQ4z3.js 11.8, NetDebug-D-qrVx2y.js 0.7, skyCams-C9eb5UPU.js 0.7, droneWindow-Dbi6rBoR.js 0.6, WaterLine-RzJPnbgE.js 0.6, ics-CJoHgn9r.js 1.0, MoonGlyph-C7TbQOu9.js 0.3, moonGlyph-D-NwcY_q.js 0.5, chartLabels-C6K1I4s3.js 0.7, FishPage-CCqNcbKO.js 2.5, TapInPage-Be6x4Dr7.js 1.5, PageShell-DjV4Jw4l.js 1.1, tapin-surf-CRAukTrM.js 4.1, weatherTiles-CZCiWZyJ.js 1.9, FieldReportCard-B3-Bp08-.js 4.2, safetyWords-CS5-WOY0.js 0.2, Page-CAsWUQQZ.js 0.7, ui-DS-oHTRq.js 0.4, SpotPicker-5YFtDfP-.js 12.5, spotLiveLine-CB6O75Yo.js 0.2, PlanMode-B6bLDXqz.js 153.1, tileView-CEgQhmqg.js 0.5, fov-DhpBb6xe.js 0.5, airspaceOverlay-DCYBTyrm.js 9.7, quality3d-DK6vHqH1.js 1.0, lighting-D4c4vTvz.js 1.0, groundView-DfTUvrtm.js 0.8, lightCopy-xEK-5c-Z.js 0.8, TopBar-fcI-rDNH.js 0.7, venuePack-DACsmZc5.js 6.2, sightlineCopy-D03WcTIR.js 3.2, radarLayer-rismgeNE.js 1.4, worldRain-B9kihN8z.js 5.3, sunInverse-C2H2E3mK.js 1.4, shootIcs-BnLwrPe_.js 0.9, MarineLine-d17CYJLB.js 0.5, SkyPreview-CKsR0U5F.js 5.3, fireLog-CX3NZJfr.js 1.0, coverage-qpc09wAA.js 0.6, sky3d-BxrkZDE_.js 0.4, plan-DuzL5eN2.js 2.1, FieldMode-B8M8f1jQ.js 2.8, NowScreen-CEDLrJhJ.js 3.7, overpass-CgMrEB0u.js 1.7, SetupMode-CLkmfo8S.js 6.7, KitSavedDrawer-BxCg9SCI.js 8.3, PrivacyPage-DvEYpuCX.js 2.0, CreditsPage-BZXZzaf0.js 4.0, Viewfinder-5IdM0pnd.js 6.6, DaySheetPage-CNEZG5er.js 5.8, WeatherPage-D0cyH_Co.js 16.0, stationNear-Cza2nJ0j.js 0.5, SkyGlyph-B6x-NW7s.js 5.9, SkyPage-Cka1vmW-.js 13.9, bestsky-DNRpmfeF.js 2.8, SunMoonNightPage-RJd76Ezf.js 0.3, BestSkyPage-ruSZPQM5.js 5.0, DronePage-DR3kZfYb.js 14.5, tokens-BMYlvGCd.js 257.5).
++All JS in dist/assets: 118 files, 4151.3 KB gzip. The ten largest: refuges-Xn8rX4EI.js 1073.8, restrictions-Bie0PqXj.js 737.2, airspace-CtPiQ-4_.js 585.0, boot-CmjQireU.js 273.1, tokens-BMYlvGCd.js 257.5, uasfm-g-roHRDl.js 175.2, PlanMode-B6bLDXqz.js 153.1, three-DbA_Yj0K.js 148.7, maplibre-gl-worker-QvP2zWIP.js 131.8, usgsWaterTemp-CVNcLVvA.js 67.9.
++
++Cold run 1, requests by host: 127.0.0.1:5300 128, mesonet.agron.iastate.edu 41, api.weather.gov 6, api.tidesandcurrents.noaa.gov 5, nowcoast.noaa.gov 4, www.spc.noaa.gov 4, tiles.openfreemap.org 3, nominatim.openstreetmap.org 1, overpass.kumi.systems 1.
++Warm run 1, requests by host: 127.0.0.1:5300 127, mesonet.agron.iastate.edu 41, api.weather.gov 6, nowcoast.noaa.gov 4, www.spc.noaa.gov 4, api.tidesandcurrents.noaa.gov 4, tiles.openfreemap.org 3, overpass.kumi.systems 1.
++
++<details><summary>Cold run 1, every request (ms after the first)</summary>
++
++- 0 ms · Document · 127.0.0.1:5300/ · 200 · 2.8 KB
++- 588 ms · Script · 127.0.0.1:5300/assets/index-CmmvGgEs.js · 200 · 0.7 KB
++- 589 ms · Script · 127.0.0.1:5300/assets/rolldown-runtime-hePW80VL.js · 200 · 0.7 KB
++- 589 ms · Script · 127.0.0.1:5300/assets/boot-CmjQireU.js · 200 · 273.9 KB
++- 589 ms · Stylesheet · 127.0.0.1:5300/assets/boot-C6NGl6a0.css · 200 · 61.6 KB
++- 594 ms · Fetch · 127.0.0.1:5300/api/home · 200 · 2.8 KB
++- 3222 ms · Script · 127.0.0.1:5300/assets/Menu-4_d3fbRJ.js · 200 · 1.3 KB
++- 3224 ms · Script · 127.0.0.1:5300/assets/specialLightData-Bl-Q03SJ.js · 200 · 3.2 KB
++- 3224 ms · Stylesheet · 127.0.0.1:5300/assets/Menu-C3zQFqL9.css · 200 · 1.3 KB
++- 3233 ms · Font · 127.0.0.1:5300/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 · 200 · 34.4 KB
++- 3277 ms · Fetch · api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json · 200 · 0.5 KB
++- 3278 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
++- 3280 ms · Script · 127.0.0.1:5300/assets/coastCams-C_1CEE7q.js · 200 · 11.0 KB
++- 3282 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
++- 3284 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3284 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3284 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3285 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3285 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 3289 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
++- 3289 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
++- 3290 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
++- 3290 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
++- 3290 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
++- 3290 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
++- 3290 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
++- 3291 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
++- 3291 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
++- 3291 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 3293 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 3293 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 3293 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 3294 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 3297 ms · Script · 127.0.0.1:5300/assets/place-KJZSH3Gc.js · 200 · 1.4 KB
++- 3297 ms · Script · 127.0.0.1:5300/assets/offlineCache-Bni2EIBk.js · 200 · 11.5 KB
++- 3297 ms · Script · 127.0.0.1:5300/assets/siting-BmjHpWOy.js · 200 · 5.5 KB
++- 3297 ms · Script · 127.0.0.1:5300/assets/buildings-C3u2RIKg.js · 200 · 1.7 KB
++- 3297 ms · Script · 127.0.0.1:5300/assets/trees-B3cHJhUK.js · 200 · 0.6 KB
++- 3300 ms · Script · 127.0.0.1:5300/assets/search-CB55L0ro.js · 200 · 2.7 KB
++- 3322 ms · Script · 127.0.0.1:5300/assets/asosStations-CG8MMVv5.js · 200 · 37.2 KB
++- 3323 ms · Script · 127.0.0.1:5300/assets/coopsMet-CYWYUqPd.js · 200 · 8.2 KB
++- 3329 ms · Other · 127.0.0.1:5300/favicon.svg · 200 · 0.7 KB
++- 3425 ms · Script · 127.0.0.1:5300/assets/tz-BjgOb2w3.js · 200 · 28.0 KB
++- 3448 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
++- 3452 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 3453 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 3453 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 3500 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 3.3 KB
++- 3500 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 0.7 KB
++- 3501 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 0.5 KB
++- 3875 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
++- 3876 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
++- 3895 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
++- 3896 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
++- 3896 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
++- 3896 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
++- 3897 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
++- 3897 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
++- 3897 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
++- 3897 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
++- 3897 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
++- 3899 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
++- 3899 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
++- 3899 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
++- 3899 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
++- 3899 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
++- 3900 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
++- 3900 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
++- 3900 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
++- 3900 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
++- 3902 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
++- 3902 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
++- 3902 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
++- 3902 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
++- 3902 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
++- 3903 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
++- 3903 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
++- 3903 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
++- 3904 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
++- 4518 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
++- 4522 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
++- 4523 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
++- 4641 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
++- 4699 ms · Fetch · nominatim.openstreetmap.org/reverse · 200 · 0.4 KB
++- 5067 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
++- 5068 ms · Fetch · 127.0.0.1:5300/api/metar · 404 · 0.2 KB
++- 5068 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
++- 5068 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
++- 5068 ms · Fetch · 127.0.0.1:5300/api/metar · 200 · 0.3 KB
++- 6893 ms · Script · 127.0.0.1:5300/assets/useScan-BibWGwSC.js · 200 · 10.5 KB
++- 6893 ms · Script · 127.0.0.1:5300/assets/grid-BE8C4lWs.js · 200 · 0.7 KB
++- 6894 ms · Script · 127.0.0.1:5300/assets/store-CMrDJRtu.js · 200 · 1.0 KB
++- 6894 ms · Script · 127.0.0.1:5300/assets/raster-JPYENurn.js · 200 · 0.5 KB
++- 6897 ms · Script · 127.0.0.1:5300/assets/coopsWaterTemp-DigecnU1.js · 200 · 5.4 KB
++- 6963 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 6964 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 6964 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 6965 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 7128 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 0.8 KB
++- 7132 ms · Script · 127.0.0.1:5300/assets/airspaceAtPoint-Dodj3JTw.js · 200 · 0.6 KB
++- 7132 ms · Script · 127.0.0.1:5300/assets/restrictions-CG1LNqdS.js · 200 · 1.7 KB
++- 7132 ms · Script · 127.0.0.1:5300/assets/uasfm-g-roHRDl.js · 200 · 176.4 KB
++- 7133 ms · Script · 127.0.0.1:5300/assets/Landing-OFnR6ueJ.js · 200 · 4.3 KB
++- 7133 ms · Script · 127.0.0.1:5300/assets/mapConstants-DFTuAWuE.js · 200 · 0.4 KB
++- 7133 ms · Stylesheet · 127.0.0.1:5300/assets/Landing-BXAMsoBs.css · 200 · 1.3 KB
++- 7134 ms · Script · 127.0.0.1:5300/assets/backup-CKwaNDlm.js · 200 · 2.9 KB
++- 7134 ms · Script · 127.0.0.1:5300/assets/saveText-5VzYmGX4.js · 200 · 0.5 KB
++- 7134 ms · Script · 127.0.0.1:5300/assets/nearMe-jQk9iIKD.js · 200 · 2.1 KB
++- 7135 ms · Script · 127.0.0.1:5300/assets/locateOnce-B82C0OHP.js · 200 · 1.4 KB
++- 7135 ms · Script · 127.0.0.1:5300/assets/touchDebug-Dcauf8TX.js · 200 · 1.7 KB
++- 7637 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
++- 8280 ms · Script · 127.0.0.1:5300/assets/NearYou-Hu7IlvVA.js · 200 · 0.6 KB
++- 9235 ms · Script · 127.0.0.1:5300/assets/ActivityPicker-Dx97226R.js · 200 · 1.5 KB
++- 9235 ms · Script · 127.0.0.1:5300/assets/ActivityIcon-B-VvzTGw.js · 200 · 0.8 KB
++- 9238 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 1.0 KB
++- 9245 ms · Script · 127.0.0.1:5300/assets/airspace-CtPiQ-4_.js · 200 · 587.4 KB
++- 9245 ms · Script · 127.0.0.1:5300/assets/restrictions-Bie0PqXj.js · 200 · 739.4 KB
++- 9245 ms · Script · 127.0.0.1:5300/assets/refuges-Xn8rX4EI.js · 200 · 1075.4 KB
++- 9878 ms · Script · 127.0.0.1:5300/assets/Home-CiOcQ4z3.js · 200 · 12.1 KB
++- 9879 ms · Script · 127.0.0.1:5300/assets/NetDebug-D-qrVx2y.js · 200 · 1.0 KB
++- 9879 ms · Script · 127.0.0.1:5300/assets/skyCams-C9eb5UPU.js · 200 · 1.0 KB
++- 9879 ms · Script · 127.0.0.1:5300/assets/droneWindow-Dbi6rBoR.js · 200 · 0.9 KB
++- 9879 ms · Script · 127.0.0.1:5300/assets/WaterLine-RzJPnbgE.js · 200 · 0.9 KB
++- 9880 ms · Script · 127.0.0.1:5300/assets/ics-CJoHgn9r.js · 200 · 1.3 KB
++- 9880 ms · Stylesheet · 127.0.0.1:5300/assets/WaterLine-D7nG0LiI.css · 200 · 0.4 KB
++- 9880 ms · Script · 127.0.0.1:5300/assets/MoonGlyph-C7TbQOu9.js · 200 · 0.6 KB
++- 9880 ms · Script · 127.0.0.1:5300/assets/moonGlyph-D-NwcY_q.js · 200 · 0.8 KB
++- 9880 ms · Script · 127.0.0.1:5300/assets/chartLabels-C6K1I4s3.js · 200 · 1.0 KB
++- 9881 ms · Stylesheet · 127.0.0.1:5300/assets/Home-Dgl0cQ6p.css · 200 · 2.8 KB
++- 12287 ms · Script · 127.0.0.1:5300/assets/FishPage-CCqNcbKO.js · 200 · 2.8 KB
++- 12288 ms · Script · 127.0.0.1:5300/assets/TapInPage-Be6x4Dr7.js · 200 · 1.8 KB
++- 12288 ms · Script · 127.0.0.1:5300/assets/PageShell-DjV4Jw4l.js · 200 · 1.4 KB
++- 12288 ms · Stylesheet · 127.0.0.1:5300/assets/TapInPage-nw-0kPWm.css · 200 · 1.5 KB
++- 12288 ms · Script · 127.0.0.1:5300/assets/tapin-surf-CRAukTrM.js · 200 · 4.4 KB
++- 12288 ms · Stylesheet · 127.0.0.1:5300/assets/tapin-surf-CrlI79rA.css · 200 · 1.1 KB
++- 12288 ms · Script · 127.0.0.1:5300/assets/weatherTiles-CZCiWZyJ.js · 200 · 2.2 KB
++- 14139 ms · Script · 127.0.0.1:5300/assets/FieldReportCard-B3-Bp08-.js · 200 · 4.5 KB
++- 14140 ms · Script · 127.0.0.1:5300/assets/safetyWords-CS5-WOY0.js · 200 · 0.5 KB
++- 14140 ms · Script · 127.0.0.1:5300/assets/Page-CAsWUQQZ.js · 200 · 1.0 KB
++- 14140 ms · Script · 127.0.0.1:5300/assets/ui-DS-oHTRq.js · 200 · 0.7 KB
++- 14141 ms · Stylesheet · 127.0.0.1:5300/assets/FieldReportCard-Gj9-XbH0.css · 200 · 0.9 KB
++- 15354 ms · Script · 127.0.0.1:5300/assets/SpotPicker-5YFtDfP-.js · 200 · 12.8 KB
++- 15354 ms · Script · 127.0.0.1:5300/assets/spotLiveLine-CB6O75Yo.js · 200 · 0.5 KB
++- 15354 ms · Stylesheet · 127.0.0.1:5300/assets/SpotPicker-C0LrFUbD.css · 200 · 1.0 KB
++- 16234 ms · Script · 127.0.0.1:5300/assets/PlanMode-B6bLDXqz.js · 200 · 153.8 KB
++- 16235 ms · Script · 127.0.0.1:5300/assets/tileView-CEgQhmqg.js · 200 · 0.8 KB
++- 16235 ms · Script · 127.0.0.1:5300/assets/fov-DhpBb6xe.js · 200 · 0.8 KB
++- 16235 ms · Script · 127.0.0.1:5300/assets/airspaceOverlay-DCYBTyrm.js · 200 · 9.9 KB
++- 16235 ms · Script · 127.0.0.1:5300/assets/quality3d-DK6vHqH1.js · 200 · 1.3 KB
++- 16236 ms · Script · 127.0.0.1:5300/assets/lighting-D4c4vTvz.js · 200 · 1.3 KB
++- 16236 ms · Script · 127.0.0.1:5300/assets/groundView-DfTUvrtm.js · 200 · 1.1 KB
++- 16236 ms · Script · 127.0.0.1:5300/assets/lightCopy-xEK-5c-Z.js · 200 · 1.1 KB
++- 16236 ms · Script · 127.0.0.1:5300/assets/TopBar-fcI-rDNH.js · 200 · 1.0 KB
++- 16237 ms · Script · 127.0.0.1:5300/assets/venuePack-DACsmZc5.js · 200 · 6.5 KB
++- 16237 ms · Script · 127.0.0.1:5300/assets/sightlineCopy-D03WcTIR.js · 200 · 3.5 KB
++- 16237 ms · Stylesheet · 127.0.0.1:5300/assets/sightlineCopy-BCvLhw4q.css · 200 · 3.0 KB
++- 16237 ms · Script · 127.0.0.1:5300/assets/radarLayer-rismgeNE.js · 200 · 1.7 KB
++- 16238 ms · Script · 127.0.0.1:5300/assets/worldRain-B9kihN8z.js · 200 · 5.6 KB
++- 16238 ms · Script · 127.0.0.1:5300/assets/sunInverse-C2H2E3mK.js · 200 · 1.7 KB
++- 16238 ms · Script · 127.0.0.1:5300/assets/shootIcs-BnLwrPe_.js · 200 · 1.2 KB
++- 16238 ms · Script · 127.0.0.1:5300/assets/MarineLine-d17CYJLB.js · 200 · 0.8 KB
++- 16238 ms · Script · 127.0.0.1:5300/assets/SkyPreview-CKsR0U5F.js · 200 · 5.6 KB
++- 16239 ms · Stylesheet · 127.0.0.1:5300/assets/SkyPreview-BZrtGr6u.css · 200 · 2.9 KB
++- 16239 ms · Script · 127.0.0.1:5300/assets/fireLog-CX3NZJfr.js · 200 · 1.3 KB
++- 16239 ms · Stylesheet · 127.0.0.1:5300/assets/fireLog-BnT5kNyN.css · 200 · 1.6 KB
++- 16239 ms · Script · 127.0.0.1:5300/assets/coverage-qpc09wAA.js · 200 · 0.9 KB
++- 16240 ms · Script · 127.0.0.1:5300/assets/sky3d-BxrkZDE_.js · 200 · 0.7 KB
++- 16240 ms · Stylesheet · 127.0.0.1:5300/assets/PlanMode-DtXCEJnK.css · 200 · 4.0 KB
++- 16240 ms · Script · 127.0.0.1:5300/assets/plan-DuzL5eN2.js · 200 · 2.4 KB
++- 22625 ms · Script · 127.0.0.1:5300/assets/FieldMode-B8M8f1jQ.js · 200 · 3.1 KB
++- 23240 ms · Script · 127.0.0.1:5300/assets/NowScreen-CEDLrJhJ.js · 200 · 4.0 KB
++- 23240 ms · Script · 127.0.0.1:5300/assets/overpass-CgMrEB0u.js · 200 · 2.0 KB
++- 23865 ms · Script · 127.0.0.1:5300/assets/SetupMode-CLkmfo8S.js · 200 · 7.0 KB
++- 23865 ms · Script · 127.0.0.1:5300/assets/KitSavedDrawer-BxCg9SCI.js · 200 · 8.6 KB
++- 24569 ms · Script · 127.0.0.1:5300/assets/PrivacyPage-DvEYpuCX.js · 200 · 2.3 KB
++- 25154 ms · Script · 127.0.0.1:5300/assets/CreditsPage-BZXZzaf0.js · 200 · 4.3 KB
++- 25742 ms · Script · 127.0.0.1:5300/assets/Viewfinder-5IdM0pnd.js · 200 · 7.0 KB
++- 25743 ms · Stylesheet · 127.0.0.1:5300/assets/Viewfinder-BskEmoGI.css · 200 · 1.0 KB
++- 26361 ms · Script · 127.0.0.1:5300/assets/DaySheetPage-CNEZG5er.js · 200 · 6.1 KB
++- 26362 ms · Stylesheet · 127.0.0.1:5300/assets/DaySheetPage-D4MH9dEZ.css · 200 · 1.4 KB
++- 26982 ms · Script · 127.0.0.1:5300/assets/WeatherPage-D0cyH_Co.js · 200 · 16.4 KB
++- 26982 ms · Script · 127.0.0.1:5300/assets/stationNear-Cza2nJ0j.js · 200 · 0.8 KB
++- 26983 ms · Script · 127.0.0.1:5300/assets/SkyGlyph-B6x-NW7s.js · 200 · 6.2 KB
++- 27698 ms · Script · 127.0.0.1:5300/assets/SkyPage-Cka1vmW-.js · 200 · 14.2 KB
++- 27698 ms · Script · 127.0.0.1:5300/assets/bestsky-DNRpmfeF.js · 200 · 3.1 KB
++- 27699 ms · Stylesheet · 127.0.0.1:5300/assets/bestsky-XIEeLON0.css · 200 · 1.2 KB
++- 28373 ms · Script · 127.0.0.1:5300/assets/SunMoonNightPage-RJd76Ezf.js · 200 · 0.6 KB
++- 28374 ms · Stylesheet · 127.0.0.1:5300/assets/SunMoonNightPage-BMRbo02Z.css · 200 · 1.6 KB
++- 28969 ms · Script · 127.0.0.1:5300/assets/BestSkyPage-ruSZPQM5.js · 200 · 5.4 KB
++- 28969 ms · Stylesheet · 127.0.0.1:5300/assets/BestSkyPage-B9_g9pB8.css · 200 · 1.3 KB
++- 29580 ms · Script · 127.0.0.1:5300/assets/DronePage-DR3kZfYb.js · unfinished
++- 29581 ms · Script · 127.0.0.1:5300/assets/tokens-BMYlvGCd.js · unfinished
++- 29581 ms · Stylesheet · 127.0.0.1:5300/assets/DronePage-BU9pTNuy.css · unfinished
++
++</details>
++
++<details><summary>Warm run 1, every request (ms after the first)</summary>
++
++- 0 ms · Document · 127.0.0.1:5300/ · 200 · 2.8 KB
++- 617 ms · Script · 127.0.0.1:5300/assets/index-CmmvGgEs.js (cache) · 200 · 0.0 KB
++- 617 ms · Script · 127.0.0.1:5300/assets/rolldown-runtime-hePW80VL.js (cache) · 200 · 0.0 KB
++- 617 ms · Script · 127.0.0.1:5300/assets/boot-CmjQireU.js (cache) · 200 · 0.0 KB
++- 618 ms · Stylesheet · 127.0.0.1:5300/assets/boot-C6NGl6a0.css (cache) · 200 · 0.0 KB
++- 621 ms · Fetch · 127.0.0.1:5300/api/home · 200 · 2.8 KB
++- 625 ms · Font · 127.0.0.1:5300/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 (cache) · 200 · 0.0 KB
++- 697 ms · Script · 127.0.0.1:5300/assets/Menu-4_d3fbRJ.js (cache) · 200 · 0.0 KB
++- 697 ms · Script · 127.0.0.1:5300/assets/specialLightData-Bl-Q03SJ.js (cache) · 200 · 0.0 KB
++- 697 ms · Stylesheet · 127.0.0.1:5300/assets/Menu-C3zQFqL9.css (cache) · 200 · 0.0 KB
++- 729 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
++- 731 ms · Script · 127.0.0.1:5300/assets/coastCams-C_1CEE7q.js (cache) · 200 · 0.0 KB
++- 731 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
++- 732 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 732 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 733 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 733 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 733 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 735 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
++- 736 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
++- 737 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
++- 737 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
++- 737 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
++- 738 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
++- 738 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
++- 739 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
++- 739 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
++- 739 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 740 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 740 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 740 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 741 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 742 ms · Script · 127.0.0.1:5300/assets/tz-BjgOb2w3.js (cache) · 200 · 0.0 KB
++- 742 ms · Script · 127.0.0.1:5300/assets/place-KJZSH3Gc.js (cache) · 200 · 0.0 KB
++- 742 ms · Script · 127.0.0.1:5300/assets/offlineCache-Bni2EIBk.js (cache) · 200 · 0.0 KB
++- 742 ms · Script · 127.0.0.1:5300/assets/siting-BmjHpWOy.js (cache) · 200 · 0.0 KB
++- 742 ms · Script · 127.0.0.1:5300/assets/buildings-C3u2RIKg.js (cache) · 200 · 0.0 KB
++- 743 ms · Script · 127.0.0.1:5300/assets/trees-B3cHJhUK.js (cache) · 200 · 0.0 KB
++- 764 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
++- 764 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
++- 765 ms · Script · 127.0.0.1:5300/assets/asosStations-CG8MMVv5.js (cache) · 200 · 0.0 KB
++- 765 ms · Script · 127.0.0.1:5300/assets/coopsMet-CYWYUqPd.js (cache) · 200 · 0.0 KB
++- 768 ms · Other · 127.0.0.1:5300/favicon.svg · 200 · 0.7 KB
++- 775 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
++- 775 ms · Fetch · 127.0.0.1:5300/api/metar · 404 · 0.2 KB
++- 775 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
++- 775 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
++- 776 ms · Fetch · 127.0.0.1:5300/api/metar · 200 · 0.3 KB
++- 834 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 835 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 836 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 836 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 849 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
++- 850 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
++- 850 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
++- 851 ms · Script · 127.0.0.1:5300/assets/airspaceAtPoint-Dodj3JTw.js (cache) · 200 · 0.0 KB
++- 851 ms · Script · 127.0.0.1:5300/assets/restrictions-CG1LNqdS.js (cache) · 200 · 0.0 KB
++- 851 ms · Script · 127.0.0.1:5300/assets/uasfm-g-roHRDl.js (cache) · 200 · 0.0 KB
++- 855 ms · Script · 127.0.0.1:5300/assets/airspace-CtPiQ-4_.js (cache) · 200 · 0.0 KB
++- 856 ms · Script · 127.0.0.1:5300/assets/restrictions-Bie0PqXj.js (cache) · 200 · 0.0 KB
++- 856 ms · Script · 127.0.0.1:5300/assets/refuges-Xn8rX4EI.js (cache) · 200 · 0.0 KB
++- 1333 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
++- 1334 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
++- 1337 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
++- 1337 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
++- 1337 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
++- 1337 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
++- 1337 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
++- 1338 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
++- 1338 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
++- 1338 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
++- 1338 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
++- 1340 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
++- 1340 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
++- 1340 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
++- 1340 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
++- 1341 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
++- 1341 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
++- 1341 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
++- 1341 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
++- 1341 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
++- 1481 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
++- 1482 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 1483 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 1483 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 1585 ms · Script · 127.0.0.1:5300/assets/Landing-OFnR6ueJ.js (cache) · 200 · 0.0 KB
++- 1585 ms · Script · 127.0.0.1:5300/assets/mapConstants-DFTuAWuE.js (cache) · 200 · 0.0 KB
++- 1585 ms · Stylesheet · 127.0.0.1:5300/assets/Landing-BXAMsoBs.css (cache) · 200 · 0.0 KB
++- 2659 ms · Script · 127.0.0.1:5300/assets/coopsWaterTemp-DigecnU1.js (cache) · 200 · 0.0 KB
++- 2723 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
++- 2743 ms · Script · 127.0.0.1:5300/assets/NearYou-Hu7IlvVA.js (cache) · 200 · 0.0 KB
++- 2798 ms · Script · 127.0.0.1:5300/assets/backup-CKwaNDlm.js (cache) · 200 · 0.0 KB
++- 2798 ms · Script · 127.0.0.1:5300/assets/saveText-5VzYmGX4.js (cache) · 200 · 0.0 KB
++- 2799 ms · Script · 127.0.0.1:5300/assets/nearMe-jQk9iIKD.js (cache) · 200 · 0.0 KB
++- 2799 ms · Script · 127.0.0.1:5300/assets/locateOnce-B82C0OHP.js (cache) · 200 · 0.0 KB
++- 2800 ms · Script · 127.0.0.1:5300/assets/touchDebug-Dcauf8TX.js (cache) · 200 · 0.0 KB
++- 2835 ms · Script · 127.0.0.1:5300/assets/useScan-BibWGwSC.js (cache) · 200 · 0.0 KB
++- 2835 ms · Script · 127.0.0.1:5300/assets/grid-BE8C4lWs.js (cache) · 200 · 0.0 KB
++- 2835 ms · Script · 127.0.0.1:5300/assets/store-CMrDJRtu.js (cache) · 200 · 0.0 KB
++- 2835 ms · Script · 127.0.0.1:5300/assets/raster-JPYENurn.js (cache) · 200 · 0.0 KB
++- 2838 ms · Script · 127.0.0.1:5300/assets/ActivityPicker-Dx97226R.js (cache) · 200 · 0.0 KB
++- 2839 ms · Script · 127.0.0.1:5300/assets/ActivityIcon-B-VvzTGw.js (cache) · 200 · 0.0 KB
++- 2920 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
++- 2921 ms · Script · 127.0.0.1:5300/assets/Home-CiOcQ4z3.js (cache) · 200 · 0.0 KB
++- 2921 ms · Script · 127.0.0.1:5300/assets/NetDebug-D-qrVx2y.js (cache) · 200 · 0.0 KB
++- 2921 ms · Script · 127.0.0.1:5300/assets/skyCams-C9eb5UPU.js (cache) · 200 · 0.0 KB
++- 2921 ms · Script · 127.0.0.1:5300/assets/droneWindow-Dbi6rBoR.js (cache) · 200 · 0.0 KB
++- 2922 ms · Script · 127.0.0.1:5300/assets/WaterLine-RzJPnbgE.js (cache) · 200 · 0.0 KB
++- 2922 ms · Script · 127.0.0.1:5300/assets/ics-CJoHgn9r.js (cache) · 200 · 0.0 KB
++- 2923 ms · Stylesheet · 127.0.0.1:5300/assets/WaterLine-D7nG0LiI.css (cache) · 200 · 0.0 KB
++- 2923 ms · Script · 127.0.0.1:5300/assets/MoonGlyph-C7TbQOu9.js (cache) · 200 · 0.0 KB
++- 2923 ms · Script · 127.0.0.1:5300/assets/moonGlyph-D-NwcY_q.js (cache) · 200 · 0.0 KB
++- 2923 ms · Script · 127.0.0.1:5300/assets/chartLabels-C6K1I4s3.js (cache) · 200 · 0.0 KB
++- 2923 ms · Stylesheet · 127.0.0.1:5300/assets/Home-Dgl0cQ6p.css (cache) · 200 · 0.0 KB
++- 2928 ms · Script · 127.0.0.1:5300/assets/FishPage-CCqNcbKO.js (cache) · 200 · 0.0 KB
++- 2928 ms · Script · 127.0.0.1:5300/assets/TapInPage-Be6x4Dr7.js (cache) · 200 · 0.0 KB
++- 2928 ms · Script · 127.0.0.1:5300/assets/PageShell-DjV4Jw4l.js (cache) · 200 · 0.0 KB
++- 2928 ms · Stylesheet · 127.0.0.1:5300/assets/TapInPage-nw-0kPWm.css (cache) · 200 · 0.0 KB
++- 2928 ms · Script · 127.0.0.1:5300/assets/tapin-surf-CRAukTrM.js (cache) · 200 · 0.0 KB
++- 2929 ms · Stylesheet · 127.0.0.1:5300/assets/tapin-surf-CrlI79rA.css (cache) · 200 · 0.0 KB
++- 2929 ms · Script · 127.0.0.1:5300/assets/weatherTiles-CZCiWZyJ.js (cache) · 200 · 0.0 KB
++- 2931 ms · Script · 127.0.0.1:5300/assets/FieldReportCard-B3-Bp08-.js (cache) · 200 · 0.0 KB
++- 2932 ms · Script · 127.0.0.1:5300/assets/safetyWords-CS5-WOY0.js (cache) · 200 · 0.0 KB
++- 2932 ms · Script · 127.0.0.1:5300/assets/Page-CAsWUQQZ.js (cache) · 200 · 0.0 KB
++- 2932 ms · Script · 127.0.0.1:5300/assets/ui-DS-oHTRq.js (cache) · 200 · 0.0 KB
++- 2932 ms · Stylesheet · 127.0.0.1:5300/assets/FieldReportCard-Gj9-XbH0.css (cache) · 200 · 0.0 KB
++- 2934 ms · Script · 127.0.0.1:5300/assets/SpotPicker-5YFtDfP-.js (cache) · 200 · 0.0 KB
++- 2934 ms · Script · 127.0.0.1:5300/assets/search-CB55L0ro.js (cache) · 200 · 0.0 KB
++- 2935 ms · Script · 127.0.0.1:5300/assets/spotLiveLine-CB6O75Yo.js (cache) · 200 · 0.0 KB
++- 2935 ms · Stylesheet · 127.0.0.1:5300/assets/SpotPicker-C0LrFUbD.css (cache) · 200 · 0.0 KB
++- 2944 ms · Script · 127.0.0.1:5300/assets/PlanMode-B6bLDXqz.js (cache) · 200 · 0.0 KB
++- 2944 ms · Script · 127.0.0.1:5300/assets/tileView-CEgQhmqg.js (cache) · 200 · 0.0 KB
++- 2945 ms · Script · 127.0.0.1:5300/assets/fov-DhpBb6xe.js (cache) · 200 · 0.0 KB
++- 2945 ms · Script · 127.0.0.1:5300/assets/airspaceOverlay-DCYBTyrm.js (cache) · 200 · 0.0 KB
++- 2945 ms · Script · 127.0.0.1:5300/assets/quality3d-DK6vHqH1.js (cache) · 200 · 0.0 KB
++- 2946 ms · Script · 127.0.0.1:5300/assets/lighting-D4c4vTvz.js (cache) · 200 · 0.0 KB
++- 2946 ms · Script · 127.0.0.1:5300/assets/groundView-DfTUvrtm.js (cache) · 200 · 0.0 KB
++- 2946 ms · Script · 127.0.0.1:5300/assets/lightCopy-xEK-5c-Z.js (cache) · 200 · 0.0 KB
++- 2946 ms · Script · 127.0.0.1:5300/assets/TopBar-fcI-rDNH.js (cache) · 200 · 0.0 KB
++- 2947 ms · Script · 127.0.0.1:5300/assets/venuePack-DACsmZc5.js (cache) · 200 · 0.0 KB
++- 2947 ms · Script · 127.0.0.1:5300/assets/sightlineCopy-D03WcTIR.js (cache) · 200 · 0.0 KB
++- 2947 ms · Stylesheet · 127.0.0.1:5300/assets/sightlineCopy-BCvLhw4q.css (cache) · 200 · 0.0 KB
++- 2947 ms · Script · 127.0.0.1:5300/assets/radarLayer-rismgeNE.js (cache) · 200 · 0.0 KB
++- 2948 ms · Script · 127.0.0.1:5300/assets/worldRain-B9kihN8z.js (cache) · 200 · 0.0 KB
++- 2948 ms · Script · 127.0.0.1:5300/assets/sunInverse-C2H2E3mK.js (cache) · 200 · 0.0 KB
++- 2948 ms · Script · 127.0.0.1:5300/assets/shootIcs-BnLwrPe_.js (cache) · 200 · 0.0 KB
++- 2949 ms · Script · 127.0.0.1:5300/assets/MarineLine-d17CYJLB.js (cache) · 200 · 0.0 KB
++- 2949 ms · Script · 127.0.0.1:5300/assets/SkyPreview-CKsR0U5F.js (cache) · 200 · 0.0 KB
++- 2949 ms · Stylesheet · 127.0.0.1:5300/assets/SkyPreview-BZrtGr6u.css (cache) · 200 · 0.0 KB
++- 2949 ms · Script · 127.0.0.1:5300/assets/fireLog-CX3NZJfr.js (cache) · 200 · 0.0 KB
++- 2950 ms · Stylesheet · 127.0.0.1:5300/assets/fireLog-BnT5kNyN.css (cache) · 200 · 0.0 KB
++- 2950 ms · Script · 127.0.0.1:5300/assets/coverage-qpc09wAA.js (cache) · 200 · 0.0 KB
++- 2950 ms · Script · 127.0.0.1:5300/assets/sky3d-BxrkZDE_.js (cache) · 200 · 0.0 KB
++- 2950 ms · Stylesheet · 127.0.0.1:5300/assets/PlanMode-DtXCEJnK.css (cache) · 200 · 0.0 KB
++- 2951 ms · Script · 127.0.0.1:5300/assets/plan-DuzL5eN2.js (cache) · 200 · 0.0 KB
++- 2960 ms · Script · 127.0.0.1:5300/assets/FieldMode-B8M8f1jQ.js (cache) · 200 · 0.0 KB
++- 2969 ms · Script · 127.0.0.1:5300/assets/NowScreen-CEDLrJhJ.js (cache) · 200 · 0.0 KB
++- 2970 ms · Script · 127.0.0.1:5300/assets/overpass-CgMrEB0u.js (cache) · 200 · 0.0 KB
++- 2971 ms · Script · 127.0.0.1:5300/assets/SetupMode-CLkmfo8S.js (cache) · 200 · 0.0 KB
++- 2971 ms · Script · 127.0.0.1:5300/assets/KitSavedDrawer-BxCg9SCI.js (cache) · 200 · 0.0 KB
++- 2973 ms · Script · 127.0.0.1:5300/assets/PrivacyPage-DvEYpuCX.js (cache) · 200 · 0.0 KB
++- 2975 ms · Script · 127.0.0.1:5300/assets/CreditsPage-BZXZzaf0.js (cache) · 200 · 0.0 KB
++- 2976 ms · Script · 127.0.0.1:5300/assets/Viewfinder-5IdM0pnd.js (cache) · 200 · 0.0 KB
++- 2976 ms · Stylesheet · 127.0.0.1:5300/assets/Viewfinder-BskEmoGI.css (cache) · 200 · 0.0 KB
++- 2978 ms · Script · 127.0.0.1:5300/assets/DaySheetPage-CNEZG5er.js (cache) · 200 · 0.0 KB
++- 2978 ms · Stylesheet · 127.0.0.1:5300/assets/DaySheetPage-D4MH9dEZ.css (cache) · 200 · 0.0 KB
++- 2979 ms · Script · 127.0.0.1:5300/assets/WeatherPage-D0cyH_Co.js (cache) · 200 · 0.0 KB
++- 2979 ms · Script · 127.0.0.1:5300/assets/stationNear-Cza2nJ0j.js (cache) · 200 · 0.0 KB
++- 2980 ms · Script · 127.0.0.1:5300/assets/SkyGlyph-B6x-NW7s.js (cache) · 200 · 0.0 KB
++- 2981 ms · Script · 127.0.0.1:5300/assets/SkyPage-Cka1vmW-.js (cache) · 200 · 0.0 KB
++- 2981 ms · Script · 127.0.0.1:5300/assets/bestsky-DNRpmfeF.js (cache) · 200 · 0.0 KB
++- 2981 ms · Stylesheet · 127.0.0.1:5300/assets/bestsky-XIEeLON0.css (cache) · 200 · 0.0 KB
++- 2983 ms · Script · 127.0.0.1:5300/assets/SunMoonNightPage-RJd76Ezf.js (cache) · 200 · 0.0 KB
++- 2984 ms · Stylesheet · 127.0.0.1:5300/assets/SunMoonNightPage-BMRbo02Z.css (cache) · 200 · 0.0 KB
++- 2985 ms · Script · 127.0.0.1:5300/assets/BestSkyPage-ruSZPQM5.js (cache) · 200 · 0.0 KB
++- 2985 ms · Stylesheet · 127.0.0.1:5300/assets/BestSkyPage-B9_g9pB8.css (cache) · 200 · 0.0 KB
++- 2986 ms · Script · 127.0.0.1:5300/assets/DronePage-DR3kZfYb.js (cache) · 200 · 0.0 KB
++- 2987 ms · Script · 127.0.0.1:5300/assets/tokens-BMYlvGCd.js · 200 · 258.6 KB
++- 2987 ms · Stylesheet · 127.0.0.1:5300/assets/DronePage-BU9pTNuy.css (cache) · 200 · 0.0 KB
++- 5115 ms · Script · 127.0.0.1:5300/assets/WeatherHome-BJAfUtiU.js · 200 · 2.1 KB
++- 5704 ms · Script · 127.0.0.1:5300/assets/MapView-BkPHpWtP.js · 200 · 27.7 KB
++- 5705 ms · Script · 127.0.0.1:5300/assets/floatingChrome-Q7T1OXa9.js · 200 · 0.6 KB
++- 5705 ms · Stylesheet · 127.0.0.1:5300/assets/MapView-i69rrGB6.css · 200 · 0.6 KB
++
++</details>
++
++## after-speed9
++
++Run: 2026-12-08T18:21:33.442Z, 3 runs, app http://127.0.0.1:5300 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed9-after-dist (build 61c1f9b), machine load (1 min) at the end 2.1, the app's /api answers' content-encoding: gzip.
++
++| what | each run | median (mean for counts) | worst |
++|---|---|---|---|
++| cold · first paint (ms) | 1392, 1384, 1372 | 1384 | 1392 |
++| cold · first number on home (ms) | 3158, 3163, 3157 | 3158 | 3163 |
++| cold · all tiles drawn (ms) | 8062, 7991, 8007 | 8007 | 8062 |
++| cold · requests | 192, 192, 192 | 192 |  |
++| cold · KB on the wire | 3728.0, 3728.0, 3728.0 | 3728 |  |
++| cold · requests asked before all tiles drawn | 102, 102, 102 | 102 |  |
++| cold · KB of those | 763.2, 763.2, 763.2 | 763 |  |
++| warm · first paint (ms) | 636, 620, 632 | 632 | 636 |
++| warm · first number on home (ms) | 700, 701, 699 | 700 | 701 |
++| warm · all tiles drawn (ms) | 700, 701, 699 | 700 | 701 |
++| warm · requests | 197, 197, 197 | 197 |  |
++| warm · of them from the HTTP cache (0 bytes on the wire) | 113, 113, 113 | 113 |  |
++| warm · KB on the wire | 567.9, 568.0, 568.0 | 568 |  |
++
++JS asked before the first number (cold run 1), the home's boot JS: 12 files, 310.5 KB gzip; the largest boot-C5YqtYu2.js 273.8, offlineCache-CwcJpRq7.js 11.2, coastCams-C_1CEE7q.js 10.4, siting-HsWe48_o.js 5.2, specialLightData-D9UiPUyu.js 2.9. CSS before it: 15.0 KB on the wire.
++JS the cold home asked for until the network was quiet (pages' code and idle work included): 93 files, 3314.2 KB gzip (index-DcMsQnxK.js 0.4, rolldown-runtime-hePW80VL.js 0.4, boot-C5YqtYu2.js 273.8, Menu-CVXKVUZx.js 1.0, specialLightData-D9UiPUyu.js 2.9, coastCams-C_1CEE7q.js 10.4, place-BMPd0Lev.js 1.1, offlineCache-CwcJpRq7.js 11.2, siting-HsWe48_o.js 5.2, buildings-pTXCnYo2.js 1.4, trees-FjbFuK0B.js 0.3, search-CYo3KEYy.js 2.4, tz-BjgOb2w3.js 27.7, coopsMet-CYWYUqPd.js 7.9, asosStations-CG8MMVv5.js 36.5, useScan-BRXAGYGX.js 10.2, grid-BE8C4lWs.js 0.4, store-CMrDJRtu.js 0.7, raster-JPYENurn.js 0.2, coopsWaterTemp-DigecnU1.js 5.1, airspaceAtPoint-Z8oNMP8a.js 0.3, restrictions-B_ca5x2F.js 1.4, uasfm-g-roHRDl.js 175.2, Landing-D46zG2HI.js 4.0, mapConstants-DlLHE6xi.js 0.1, backup-DHPdlFx0.js 2.6, saveText-5VzYmGX4.js 0.2, nearMe-DNlj-MbL.js 1.8, locateOnce-57L5czRM.js 1.1, touchDebug-X3gLFJDV.js 1.4, NearYou-IzxvpolT.js 0.3, airspace-CtPiQ-4_.js 585.0, restrictions-Bie0PqXj.js 737.2, refuges-Xn8rX4EI.js 1073.8, ActivityPicker-029mzq-d.js 1.2, ActivityIcon-D1VQUmKT.js 0.5, Home-CJVRFDEc.js 11.8, NetDebug-DcDCdHVd.js 0.7, skyCams-bcCqKIiC.js 0.7, droneWindow-BUwM4lv6.js 0.6, WaterLine-QM6LPVPM.js 0.6, ics-6Vs_gjbQ.js 1.0, MoonGlyph-wEwklCAb.js 0.3, moonGlyph-D-NwcY_q.js 0.5, chartLabels-C6K1I4s3.js 0.7, FishPage-Dc7n26Us.js 2.5, TapInPage-Ce4cckpI.js 1.5, PageShell-HcNAw_n2.js 1.1, tapin-surf-BK0jiXH8.js 4.1, weatherTiles-2W0HogUP.js 1.9, FieldReportCard-CWTQudr6.js 4.1, safetyWords-CS5-WOY0.js 0.2, Page-BIPNh7dT.js 0.7, ui-rMpAEnkr.js 0.4, SpotPicker-C-252iF-.js 12.5, spotLiveLine-D9qtvIMz.js 0.2, PlanMode-3ownWewZ.js 153.1, tileView-CEgQhmqg.js 0.5, fov-DhpBb6xe.js 0.5, airspaceOverlay-B-gxyjhb.js 9.7, quality3d-DK6vHqH1.js 1.0, lighting-CVLfmzxQ.js 1.0, groundView-DfTUvrtm.js 0.8, lightCopy-4CQuZAZp.js 0.8, TopBar-urZC7FGi.js 0.7, venuePack-3Faf9DCY.js 6.2, sightlineCopy-DBrH561o.js 3.2, radarLayer-Dj3Hn5kU.js 1.4, worldRain-CZbC9ou2.js 5.3, sunInverse-BXGYjEK5.js 1.4, shootIcs-B3PYrlOc.js 0.9, MarineLine-Z24VIWCV.js 0.5, SkyPreview-D2PDkh1B.js 5.4, fireLog-VUsr340T.js 1.0, coverage-BBGImUSb.js 0.6, sky3d-Br4CUW6k.js 0.4, plan-DYqBkd02.js 2.1, FieldMode-x1UWCBX5.js 2.8, NowScreen-BiHyVbJ2.js 3.7, overpass-BK5OUsc1.js 1.7, SetupMode-B4Sz09li.js 6.7, KitSavedDrawer-CnurUNvn.js 8.3, PrivacyPage-C5oSHz_m.js 2.0, CreditsPage-DuwU2a0k.js 4.0, Viewfinder-lU095niT.js 6.7, DaySheetPage-BOcNqqZu.js 5.8, WeatherPage-BnGapkzo.js 16.0, stationNear-DFsi3kcQ.js 0.4, SkyGlyph-Gna5ZmW1.js 5.8, SkyPage-YjIBHFuq.js 13.9, bestsky-CeI0ZXje.js 2.8, SunMoonNightPage-B22SvxPb.js 0.3, BestSkyPage-tfK2ovFJ.js 5.0).
++All JS in dist/assets: 118 files, 4152.3 KB gzip. The ten largest: refuges-Xn8rX4EI.js 1073.8, restrictions-Bie0PqXj.js 737.2, airspace-CtPiQ-4_.js 585.0, boot-C5YqtYu2.js 273.8, tokens-BMYlvGCd.js 257.5, uasfm-g-roHRDl.js 175.2, PlanMode-3ownWewZ.js 153.1, three-DbA_Yj0K.js 148.7, maplibre-gl-worker-QvP2zWIP.js 131.8, usgsWaterTemp-CVNcLVvA.js 67.9.
++
++Cold run 1, requests by host: 127.0.0.1:5300 127, mesonet.agron.iastate.edu 41, api.weather.gov 6, api.tidesandcurrents.noaa.gov 5, nowcoast.noaa.gov 4, www.spc.noaa.gov 4, tiles.openfreemap.org 3, nominatim.openstreetmap.org 1, overpass.kumi.systems 1.
++Warm run 1, requests by host: 127.0.0.1:5300 134, mesonet.agron.iastate.edu 41, api.weather.gov 6, nowcoast.noaa.gov 4, www.spc.noaa.gov 4, api.tidesandcurrents.noaa.gov 4, tiles.openfreemap.org 3, overpass.kumi.systems 1.
++
++<details><summary>Cold run 1, every request (ms after the first)</summary>
++
++- 0 ms · Document · 127.0.0.1:5300/ · 200 · 2.8 KB
++- 593 ms · Script · 127.0.0.1:5300/assets/index-DcMsQnxK.js · 200 · 0.7 KB
++- 593 ms · Script · 127.0.0.1:5300/assets/rolldown-runtime-hePW80VL.js · 200 · 0.7 KB
++- 594 ms · Script · 127.0.0.1:5300/assets/boot-C5YqtYu2.js · 200 · 274.6 KB
++- 594 ms · Stylesheet · 127.0.0.1:5300/assets/boot-tpdmEYjW.css · 200 · 13.7 KB
++- 599 ms · Fetch · 127.0.0.1:5300/api/home · 200 · 2.8 KB
++- 2957 ms · Script · 127.0.0.1:5300/assets/Menu-CVXKVUZx.js · 200 · 1.3 KB
++- 2958 ms · Script · 127.0.0.1:5300/assets/specialLightData-D9UiPUyu.js · 200 · 3.2 KB
++- 2959 ms · Stylesheet · 127.0.0.1:5300/assets/Menu-C3zQFqL9.css · 200 · 1.3 KB
++- 2967 ms · Font · 127.0.0.1:5300/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 · 200 · 34.4 KB
++- 3007 ms · Fetch · api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json · 200 · 0.5 KB
++- 3009 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
++- 3012 ms · Script · 127.0.0.1:5300/assets/coastCams-C_1CEE7q.js · 200 · 11.0 KB
++- 3014 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
++- 3015 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3016 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3016 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3017 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 3017 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 3020 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
++- 3020 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
++- 3021 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
++- 3021 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
++- 3021 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
++- 3022 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
++- 3022 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
++- 3023 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
++- 3023 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
++- 3023 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 3025 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 3025 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 3025 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 3026 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 3029 ms · Script · 127.0.0.1:5300/assets/place-BMPd0Lev.js · 200 · 1.4 KB
++- 3029 ms · Script · 127.0.0.1:5300/assets/offlineCache-CwcJpRq7.js · 200 · 11.5 KB
++- 3029 ms · Script · 127.0.0.1:5300/assets/siting-HsWe48_o.js · 200 · 5.5 KB
++- 3029 ms · Script · 127.0.0.1:5300/assets/buildings-pTXCnYo2.js · 200 · 1.7 KB
++- 3029 ms · Script · 127.0.0.1:5300/assets/trees-FjbFuK0B.js · 200 · 0.6 KB
++- 3030 ms · Fetch · 127.0.0.1:5300/ · 200 · 2.8 KB
++- 3032 ms · Script · 127.0.0.1:5300/assets/search-CYo3KEYy.js · 200 · 2.7 KB
++- 3058 ms · Other · 127.0.0.1:5300/favicon.svg · 200 · 0.7 KB
++- 3184 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
++- 3189 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 3189 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 3189 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 3232 ms · Stylesheet · 127.0.0.1:5300/assets/boot-tpdmEYjW.all.css · 200 · 51.5 KB
++- 3232 ms · Script · 127.0.0.1:5300/assets/tz-BjgOb2w3.js · 200 · 28.0 KB
++- 3233 ms · Script · 127.0.0.1:5300/assets/coopsMet-CYWYUqPd.js · 200 · 8.2 KB
++- 3233 ms · Script · 127.0.0.1:5300/assets/asosStations-CG8MMVv5.js · 200 · 37.2 KB
++- 3237 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 3.3 KB
++- 3238 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 0.7 KB
++- 3238 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 0.5 KB
++- 3603 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
++- 3604 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
++- 3627 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
++- 3627 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
++- 3627 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
++- 3627 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
++- 3628 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
++- 3628 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
++- 3628 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
++- 3628 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
++- 3628 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
++- 3630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
++- 3630 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
++- 3631 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
++- 3631 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
++- 3631 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
++- 3631 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
++- 3631 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
++- 3631 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
++- 3632 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
++- 3633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
++- 3633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
++- 3633 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
++- 3634 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
++- 3634 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
++- 3634 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
++- 3635 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
++- 3635 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
++- 3635 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
++- 4367 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
++- 4429 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
++- 4430 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
++- 4494 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
++- 4840 ms · Fetch · nominatim.openstreetmap.org/reverse · 200 · 0.4 KB
++- 6842 ms · Script · 127.0.0.1:5300/assets/useScan-BRXAGYGX.js · 200 · 10.5 KB
++- 6843 ms · Script · 127.0.0.1:5300/assets/grid-BE8C4lWs.js · 200 · 0.7 KB
++- 6843 ms · Script · 127.0.0.1:5300/assets/store-CMrDJRtu.js · 200 · 1.0 KB
++- 6844 ms · Script · 127.0.0.1:5300/assets/raster-JPYENurn.js · 200 · 0.5 KB
++- 6847 ms · Script · 127.0.0.1:5300/assets/coopsWaterTemp-DigecnU1.js · 200 · 5.4 KB
++- 6852 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
++- 6852 ms · Fetch · 127.0.0.1:5300/api/metar · 404 · 0.2 KB
++- 6853 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
++- 6853 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
++- 6853 ms · Fetch · 127.0.0.1:5300/api/metar · 200 · 0.3 KB
++- 6928 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 6929 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 6929 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 6929 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 7044 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 0.8 KB
++- 7605 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
++- 8078 ms · Script · 127.0.0.1:5300/assets/airspaceAtPoint-Z8oNMP8a.js · 200 · 0.6 KB
++- 8079 ms · Script · 127.0.0.1:5300/assets/restrictions-B_ca5x2F.js · 200 · 1.7 KB
++- 8079 ms · Script · 127.0.0.1:5300/assets/uasfm-g-roHRDl.js · 200 · 176.4 KB
++- 8080 ms · Script · 127.0.0.1:5300/assets/Landing-D46zG2HI.js · 200 · 4.3 KB
++- 8080 ms · Script · 127.0.0.1:5300/assets/mapConstants-DlLHE6xi.js · 200 · 0.4 KB
++- 8080 ms · Stylesheet · 127.0.0.1:5300/assets/Landing-BXAMsoBs.css · 200 · 1.3 KB
++- 8081 ms · Script · 127.0.0.1:5300/assets/backup-DHPdlFx0.js · 200 · 2.9 KB
++- 8081 ms · Script · 127.0.0.1:5300/assets/saveText-5VzYmGX4.js · 200 · 0.5 KB
++- 8082 ms · Script · 127.0.0.1:5300/assets/nearMe-DNlj-MbL.js · 200 · 2.1 KB
++- 8082 ms · Script · 127.0.0.1:5300/assets/locateOnce-57L5czRM.js · 200 · 1.4 KB
++- 8082 ms · Script · 127.0.0.1:5300/assets/touchDebug-X3gLFJDV.js · 200 · 1.7 KB
++- 8737 ms · Script · 127.0.0.1:5300/assets/NearYou-IzxvpolT.js · 200 · 0.6 KB
++- 9540 ms · Fetch · 127.0.0.1:5300/api/forecast · 200 · 1.0 KB
++- 9741 ms · Script · 127.0.0.1:5300/assets/airspace-CtPiQ-4_.js · 200 · 587.4 KB
++- 9741 ms · Script · 127.0.0.1:5300/assets/restrictions-Bie0PqXj.js · 200 · 739.4 KB
++- 9741 ms · Script · 127.0.0.1:5300/assets/refuges-Xn8rX4EI.js · 200 · 1075.4 KB
++- 9814 ms · Script · 127.0.0.1:5300/assets/ActivityPicker-029mzq-d.js · 200 · 1.5 KB
++- 9815 ms · Script · 127.0.0.1:5300/assets/ActivityIcon-D1VQUmKT.js · 200 · 0.8 KB
++- 10450 ms · Script · 127.0.0.1:5300/assets/Home-CJVRFDEc.js · 200 · 12.2 KB
++- 10451 ms · Script · 127.0.0.1:5300/assets/NetDebug-DcDCdHVd.js · 200 · 1.0 KB
++- 10451 ms · Script · 127.0.0.1:5300/assets/skyCams-bcCqKIiC.js · 200 · 1.0 KB
++- 10451 ms · Script · 127.0.0.1:5300/assets/droneWindow-BUwM4lv6.js · 200 · 0.9 KB
++- 10451 ms · Script · 127.0.0.1:5300/assets/WaterLine-QM6LPVPM.js · 200 · 0.9 KB
++- 10451 ms · Script · 127.0.0.1:5300/assets/ics-6Vs_gjbQ.js · 200 · 1.3 KB
++- 10451 ms · Stylesheet · 127.0.0.1:5300/assets/WaterLine-D7nG0LiI.css · 200 · 0.4 KB
++- 10452 ms · Script · 127.0.0.1:5300/assets/MoonGlyph-wEwklCAb.js · 200 · 0.6 KB
++- 10452 ms · Script · 127.0.0.1:5300/assets/moonGlyph-D-NwcY_q.js · 200 · 0.8 KB
++- 10452 ms · Script · 127.0.0.1:5300/assets/chartLabels-C6K1I4s3.js · 200 · 1.0 KB
++- 10452 ms · Stylesheet · 127.0.0.1:5300/assets/Home-Dgl0cQ6p.css · 200 · 2.8 KB
++- 12869 ms · Script · 127.0.0.1:5300/assets/FishPage-Dc7n26Us.js · 200 · 2.8 KB
++- 12870 ms · Script · 127.0.0.1:5300/assets/TapInPage-Ce4cckpI.js · 200 · 1.8 KB
++- 12870 ms · Script · 127.0.0.1:5300/assets/PageShell-HcNAw_n2.js · 200 · 1.4 KB
++- 12870 ms · Stylesheet · 127.0.0.1:5300/assets/TapInPage-nw-0kPWm.css · 200 · 1.5 KB
++- 12871 ms · Script · 127.0.0.1:5300/assets/tapin-surf-BK0jiXH8.js · 200 · 4.4 KB
++- 12871 ms · Stylesheet · 127.0.0.1:5300/assets/tapin-surf-CrlI79rA.css · 200 · 1.1 KB
++- 12871 ms · Script · 127.0.0.1:5300/assets/weatherTiles-2W0HogUP.js · 200 · 2.2 KB
++- 14719 ms · Script · 127.0.0.1:5300/assets/FieldReportCard-CWTQudr6.js · 200 · 4.5 KB
++- 14719 ms · Script · 127.0.0.1:5300/assets/safetyWords-CS5-WOY0.js · 200 · 0.5 KB
++- 14719 ms · Script · 127.0.0.1:5300/assets/Page-BIPNh7dT.js · 200 · 1.0 KB
++- 14720 ms · Script · 127.0.0.1:5300/assets/ui-rMpAEnkr.js · 200 · 0.7 KB
++- 14720 ms · Stylesheet · 127.0.0.1:5300/assets/FieldReportCard-Gj9-XbH0.css · 200 · 0.9 KB
++- 15926 ms · Script · 127.0.0.1:5300/assets/SpotPicker-C-252iF-.js · 200 · 12.8 KB
++- 15927 ms · Script · 127.0.0.1:5300/assets/spotLiveLine-D9qtvIMz.js · 200 · 0.5 KB
++- 15927 ms · Stylesheet · 127.0.0.1:5300/assets/SpotPicker-C0LrFUbD.css · 200 · 1.0 KB
++- 16800 ms · Script · 127.0.0.1:5300/assets/PlanMode-3ownWewZ.js · 200 · 153.8 KB
++- 16801 ms · Script · 127.0.0.1:5300/assets/tileView-CEgQhmqg.js · 200 · 0.8 KB
++- 16801 ms · Script · 127.0.0.1:5300/assets/fov-DhpBb6xe.js · 200 · 0.8 KB
++- 16801 ms · Script · 127.0.0.1:5300/assets/airspaceOverlay-B-gxyjhb.js · 200 · 10.0 KB
++- 16802 ms · Script · 127.0.0.1:5300/assets/quality3d-DK6vHqH1.js · 200 · 1.3 KB
++- 16802 ms · Script · 127.0.0.1:5300/assets/lighting-CVLfmzxQ.js · 200 · 1.3 KB
++- 16802 ms · Script · 127.0.0.1:5300/assets/groundView-DfTUvrtm.js · 200 · 1.1 KB
++- 16803 ms · Script · 127.0.0.1:5300/assets/lightCopy-4CQuZAZp.js · 200 · 1.1 KB
++- 16803 ms · Script · 127.0.0.1:5300/assets/TopBar-urZC7FGi.js · 200 · 1.0 KB
++- 16803 ms · Script · 127.0.0.1:5300/assets/venuePack-3Faf9DCY.js · 200 · 6.5 KB
++- 16803 ms · Script · 127.0.0.1:5300/assets/sightlineCopy-DBrH561o.js · 200 · 3.5 KB
++- 16803 ms · Stylesheet · 127.0.0.1:5300/assets/sightlineCopy-BCvLhw4q.css · 200 · 3.0 KB
++- 16804 ms · Script · 127.0.0.1:5300/assets/radarLayer-Dj3Hn5kU.js · 200 · 1.7 KB
++- 16804 ms · Script · 127.0.0.1:5300/assets/worldRain-CZbC9ou2.js · 200 · 5.6 KB
++- 16804 ms · Script · 127.0.0.1:5300/assets/sunInverse-BXGYjEK5.js · 200 · 1.7 KB
++- 16804 ms · Script · 127.0.0.1:5300/assets/shootIcs-B3PYrlOc.js · 200 · 1.2 KB
++- 16804 ms · Script · 127.0.0.1:5300/assets/MarineLine-Z24VIWCV.js · 200 · 0.8 KB
++- 16805 ms · Script · 127.0.0.1:5300/assets/SkyPreview-D2PDkh1B.js · 200 · 5.7 KB
++- 16805 ms · Stylesheet · 127.0.0.1:5300/assets/SkyPreview-BZrtGr6u.css · 200 · 2.9 KB
++- 16805 ms · Script · 127.0.0.1:5300/assets/fireLog-VUsr340T.js · 200 · 1.3 KB
++- 16805 ms · Stylesheet · 127.0.0.1:5300/assets/fireLog-BnT5kNyN.css · 200 · 1.6 KB
++- 16806 ms · Script · 127.0.0.1:5300/assets/coverage-BBGImUSb.js · 200 · 0.9 KB
++- 16806 ms · Script · 127.0.0.1:5300/assets/sky3d-Br4CUW6k.js · 200 · 0.7 KB
++- 16806 ms · Stylesheet · 127.0.0.1:5300/assets/PlanMode-DtXCEJnK.css · 200 · 4.0 KB
++- 16806 ms · Script · 127.0.0.1:5300/assets/plan-DYqBkd02.js · 200 · 2.4 KB
++- 23193 ms · Script · 127.0.0.1:5300/assets/FieldMode-x1UWCBX5.js · 200 · 3.1 KB
++- 23804 ms · Script · 127.0.0.1:5300/assets/NowScreen-BiHyVbJ2.js · 200 · 4.0 KB
++- 23804 ms · Script · 127.0.0.1:5300/assets/overpass-BK5OUsc1.js · 200 · 2.0 KB
++- 24422 ms · Script · 127.0.0.1:5300/assets/SetupMode-B4Sz09li.js · 200 · 7.0 KB
++- 24422 ms · Script · 127.0.0.1:5300/assets/KitSavedDrawer-CnurUNvn.js · 200 · 8.6 KB
++- 25122 ms · Script · 127.0.0.1:5300/assets/PrivacyPage-C5oSHz_m.js · 200 · 2.3 KB
++- 25709 ms · Script · 127.0.0.1:5300/assets/CreditsPage-DuwU2a0k.js · 200 · 4.3 KB
++- 26297 ms · Script · 127.0.0.1:5300/assets/Viewfinder-lU095niT.js · 200 · 7.0 KB
++- 26298 ms · Stylesheet · 127.0.0.1:5300/assets/Viewfinder-BskEmoGI.css · 200 · 1.0 KB
++- 26910 ms · Script · 127.0.0.1:5300/assets/DaySheetPage-BOcNqqZu.js · 200 · 6.1 KB
++- 26910 ms · Stylesheet · 127.0.0.1:5300/assets/DaySheetPage-D4MH9dEZ.css · 200 · 1.4 KB
++- 27529 ms · Script · 127.0.0.1:5300/assets/WeatherPage-BnGapkzo.js · 200 · 16.4 KB
++- 27530 ms · Script · 127.0.0.1:5300/assets/stationNear-DFsi3kcQ.js · 200 · 0.7 KB
++- 27531 ms · Script · 127.0.0.1:5300/assets/SkyGlyph-Gna5ZmW1.js · 200 · 6.1 KB
++- 28244 ms · Script · 127.0.0.1:5300/assets/SkyPage-YjIBHFuq.js · 200 · 14.2 KB
++- 28245 ms · Script · 127.0.0.1:5300/assets/bestsky-CeI0ZXje.js · 200 · 3.1 KB
++- 28245 ms · Stylesheet · 127.0.0.1:5300/assets/bestsky-XIEeLON0.css · 200 · 1.2 KB
++- 28920 ms · Script · 127.0.0.1:5300/assets/SunMoonNightPage-B22SvxPb.js · 200 · 0.6 KB
++- 28920 ms · Stylesheet · 127.0.0.1:5300/assets/SunMoonNightPage-BMRbo02Z.css · 200 · 1.6 KB
++- 29519 ms · Script · 127.0.0.1:5300/assets/BestSkyPage-tfK2ovFJ.js · unfinished
++- 29520 ms · Stylesheet · 127.0.0.1:5300/assets/BestSkyPage-B9_g9pB8.css · unfinished
++
++</details>
++
++<details><summary>Warm run 1, every request (ms after the first)</summary>
++
++- 0 ms · Document · 127.0.0.1:5300/ · 200 · 2.8 KB
++- 50 ms · Script · 127.0.0.1:5300/assets/DronePage-CGTKuofp.js · unfinished
++- 51 ms · Script · 127.0.0.1:5300/assets/tokens-BMYlvGCd.js · unfinished
++- 51 ms · Stylesheet · 127.0.0.1:5300/assets/DronePage-BU9pTNuy.css · unfinished
++- 52 ms · Stylesheet · 127.0.0.1:5300/assets/maplibre-gl-CKRTiAqP.css · unfinished
++- 599 ms · Script · 127.0.0.1:5300/assets/index-DcMsQnxK.js (cache) · 200 · 0.0 KB
++- 599 ms · Script · 127.0.0.1:5300/assets/rolldown-runtime-hePW80VL.js (cache) · 200 · 0.0 KB
++- 599 ms · Script · 127.0.0.1:5300/assets/boot-C5YqtYu2.js (cache) · 200 · 0.0 KB
++- 599 ms · Stylesheet · 127.0.0.1:5300/assets/boot-tpdmEYjW.css (cache) · 200 · 0.0 KB
++- 603 ms · Fetch · 127.0.0.1:5300/api/home · 200 · 2.8 KB
++- 613 ms · Font · 127.0.0.1:5300/assets/archivo-latin-wght-normal-E0tuGl4L.woff2 (cache) · 200 · 0.0 KB
++- 678 ms · Script · 127.0.0.1:5300/assets/Menu-CVXKVUZx.js (cache) · 200 · 0.0 KB
++- 679 ms · Script · 127.0.0.1:5300/assets/specialLightData-D9UiPUyu.js (cache) · 200 · 0.0 KB
++- 680 ms · Stylesheet · 127.0.0.1:5300/assets/Menu-C3zQFqL9.css (cache) · 200 · 0.0 KB
++- 711 ms · Fetch · api.weather.gov/points/#,# (failed: net::ERR_ABORTED) · 503
++- 712 ms · Script · 127.0.0.1:5300/assets/coastCams-C_1CEE7q.js (cache) · 200 · 0.0 KB
++- 712 ms · Fetch · mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json · 200 · 0.3 KB
++- 713 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 713 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 714 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 714 ms · Fetch · nowcoast.noaa.gov/geoserver/ows · 200 · 0.5 KB
++- 715 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 717 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/48.png · 200 · 0.5 KB
++- 717 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/48.png · 200 · 0.5 KB
++- 717 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/48.png · 200 · 0.5 KB
++- 718 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/49.png · 200 · 0.5 KB
++- 718 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/49.png · 200 · 0.5 KB
++- 719 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/49.png · 200 · 0.5 KB
++- 719 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/35/50.png · 200 · 0.5 KB
++- 720 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/36/50.png · 200 · 0.5 KB
++- 720 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/hrrr::REFD-F0180-202611021200/7/37/50.png · 200 · 0.5 KB
++- 720 ms · Fetch · api.weather.gov/alerts/active (failed: net::ERR_ABORTED) · 503
++- 720 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 721 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 721 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 722 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 723 ms · Script · 127.0.0.1:5300/assets/place-BMPd0Lev.js (cache) · 200 · 0.0 KB
++- 723 ms · Script · 127.0.0.1:5300/assets/offlineCache-CwcJpRq7.js (cache) · 200 · 0.0 KB
++- 724 ms · Script · 127.0.0.1:5300/assets/siting-HsWe48_o.js (cache) · 200 · 0.0 KB
++- 724 ms · Script · 127.0.0.1:5300/assets/buildings-pTXCnYo2.js (cache) · 200 · 0.0 KB
++- 724 ms · Script · 127.0.0.1:5300/assets/trees-FjbFuK0B.js (cache) · 200 · 0.0 KB
++- 724 ms · Fetch · 127.0.0.1:5300/ · 200 · 2.8 KB
++- 745 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.5 KB
++- 745 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 11.2 KB
++- 749 ms · Other · 127.0.0.1:5300/favicon.svg · 200 · 0.7 KB
++- 762 ms · Stylesheet · 127.0.0.1:5300/assets/boot-tpdmEYjW.all.css (cache) · 200 · 0.0 KB
++- 763 ms · Script · 127.0.0.1:5300/assets/tz-BjgOb2w3.js (cache) · 200 · 0.0 KB
++- 763 ms · Script · 127.0.0.1:5300/assets/coopsMet-CYWYUqPd.js (cache) · 200 · 0.0 KB
++- 763 ms · Script · 127.0.0.1:5300/assets/asosStations-CG8MMVv5.js (cache) · 200 · 0.0 KB
++- 812 ms · Fetch · api.weather.gov/stations/KNTU/observations/latest (failed: net::ERR_ABORTED) · 503
++- 813 ms · Fetch · 127.0.0.1:5300/api/metar · 404 · 0.2 KB
++- 814 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 0.4 KB
++- 814 ms · Fetch · api.weather.gov/stations/KORF/observations/latest (failed: net::ERR_ABORTED) · 503
++- 814 ms · Fetch · 127.0.0.1:5300/api/metar · 200 · 0.3 KB
++- 853 ms · Fetch · www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 854 ms · Fetch · www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson · 200 · 0.2 KB
++- 854 ms · Fetch · mesonet.agron.iastate.edu/api/1/spc_watch_outline.geojson · 200 · 0.2 KB
++- 855 ms · Fetch · mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson · 200 · 0.2 KB
++- 857 ms · Fetch · tiles.openfreemap.org/planet/latest/12/1183/1596.pbf · 200 · 45.7 KB
++- 862 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6385.pbf · 200 · 74.0 KB
++- 864 ms · Fetch · tiles.openfreemap.org/planet/latest/14/4734/6386.pbf · 200 · 82.0 KB
++- 874 ms · Script · 127.0.0.1:5300/assets/airspaceAtPoint-Z8oNMP8a.js (cache) · 200 · 0.0 KB
++- 874 ms · Script · 127.0.0.1:5300/assets/restrictions-B_ca5x2F.js (cache) · 200 · 0.0 KB
++- 875 ms · Script · 127.0.0.1:5300/assets/uasfm-g-roHRDl.js (cache) · 200 · 0.0 KB
++- 879 ms · Script · 127.0.0.1:5300/assets/airspace-CtPiQ-4_.js (cache) · 200 · 0.0 KB
++- 879 ms · Script · 127.0.0.1:5300/assets/restrictions-Bie0PqXj.js (cache) · 200 · 0.0 KB
++- 879 ms · Script · 127.0.0.1:5300/assets/refuges-Xn8rX4EI.js (cache) · 200 · 0.0 KB
++- 1354 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/48.png · 200 · 0.5 KB
++- 1354 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/48.png · 200 · 0.5 KB
++- 1354 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/48.png · 200 · 0.5 KB
++- 1355 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/49.png · 200 · 0.5 KB
++- 1355 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/49.png · 200 · 0.5 KB
++- 1355 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/49.png · 200 · 0.5 KB
++- 1355 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/35/50.png · 200 · 0.5 KB
++- 1355 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/36/50.png · 200 · 0.5 KB
++- 1356 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301110/7/37/50.png · 200 · 0.5 KB
++- 1357 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/48.png · 200 · 0.5 KB
++- 1357 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/48.png · 200 · 0.5 KB
++- 1357 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/48.png · 200 · 0.5 KB
++- 1358 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/49.png · 200 · 0.5 KB
++- 1358 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/49.png · 200 · 0.5 KB
++- 1358 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/49.png · 200 · 0.5 KB
++- 1358 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/35/50.png · 200 · 0.5 KB
++- 1358 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/36/50.png · 200 · 0.5 KB
++- 1359 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301120/7/37/50.png · 200 · 0.5 KB
++- 1360 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/48.png · 200 · 0.5 KB
++- 1360 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/48.png · 200 · 0.5 KB
++- 1361 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/48.png · 200 · 0.5 KB
++- 1361 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/49.png · 200 · 0.5 KB
++- 1361 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/49.png · 200 · 0.5 KB
++- 1361 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/49.png · 200 · 0.5 KB
++- 1362 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/35/50.png · 200 · 0.5 KB
++- 1362 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/36/50.png · 200 · 0.5 KB
++- 1362 ms · Fetch · mesonet.agron.iastate.edu/cache/tile.py/#.0/ridge::USCOMP-N0Q-202610301130/7/37/50.png · 200 · 0.5 KB
++- 1555 ms · Fetch · api.weather.gov/zones (failed: net::ERR_ABORTED) · 503
++- 1556 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 1557 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 1557 ms · Fetch · 127.0.0.1:5300/api/buoy · 200 · 0.5 KB
++- 1622 ms · Script · 127.0.0.1:5300/assets/Landing-D46zG2HI.js (cache) · 200 · 0.0 KB
++- 1622 ms · Script · 127.0.0.1:5300/assets/mapConstants-DlLHE6xi.js (cache) · 200 · 0.0 KB
++- 1623 ms · Stylesheet · 127.0.0.1:5300/assets/Landing-BXAMsoBs.css (cache) · 200 · 0.0 KB
++- 1625 ms · Script · 127.0.0.1:5300/assets/NearYou-IzxvpolT.js (cache) · 200 · 0.0 KB
++- 2749 ms · Fetch · api.tidesandcurrents.noaa.gov/api/prod/datagetter · 200 · 1.0 KB
++- 2765 ms · Script · 127.0.0.1:5300/assets/coopsWaterTemp-DigecnU1.js (cache) · 200 · 0.0 KB
++- 2771 ms · Script · 127.0.0.1:5300/assets/ActivityPicker-029mzq-d.js (cache) · 200 · 0.0 KB
++- 2771 ms · Script · 127.0.0.1:5300/assets/ActivityIcon-D1VQUmKT.js (cache) · 200 · 0.0 KB
++- 2773 ms · Script · 127.0.0.1:5300/assets/backup-DHPdlFx0.js (cache) · 200 · 0.0 KB
++- 2773 ms · Script · 127.0.0.1:5300/assets/saveText-5VzYmGX4.js (cache) · 200 · 0.0 KB
++- 2773 ms · Script · 127.0.0.1:5300/assets/nearMe-DNlj-MbL.js (cache) · 200 · 0.0 KB
++- 2773 ms · Script · 127.0.0.1:5300/assets/locateOnce-57L5czRM.js (cache) · 200 · 0.0 KB
++- 2773 ms · Script · 127.0.0.1:5300/assets/touchDebug-X3gLFJDV.js (cache) · 200 · 0.0 KB
++- 2864 ms · Script · 127.0.0.1:5300/assets/useScan-BRXAGYGX.js (cache) · 200 · 0.0 KB
++- 2865 ms · Script · 127.0.0.1:5300/assets/grid-BE8C4lWs.js (cache) · 200 · 0.0 KB
++- 2865 ms · Script · 127.0.0.1:5300/assets/store-CMrDJRtu.js (cache) · 200 · 0.0 KB
++- 2865 ms · Script · 127.0.0.1:5300/assets/raster-JPYENurn.js (cache) · 200 · 0.0 KB
++- 2935 ms · Fetch · overpass.kumi.systems/api/interpreter · 200 · 0.2 KB
++- 2936 ms · Script · 127.0.0.1:5300/assets/Home-CJVRFDEc.js (cache) · 200 · 0.0 KB
++- 2936 ms · Script · 127.0.0.1:5300/assets/NetDebug-DcDCdHVd.js (cache) · 200 · 0.0 KB
++- 2936 ms · Script · 127.0.0.1:5300/assets/skyCams-bcCqKIiC.js (cache) · 200 · 0.0 KB
++- 2936 ms · Script · 127.0.0.1:5300/assets/droneWindow-BUwM4lv6.js (cache) · 200 · 0.0 KB
++- 2936 ms · Script · 127.0.0.1:5300/assets/WaterLine-QM6LPVPM.js (cache) · 200 · 0.0 KB
++- 2936 ms · Script · 127.0.0.1:5300/assets/ics-6Vs_gjbQ.js (cache) · 200 · 0.0 KB
++- 2937 ms · Stylesheet · 127.0.0.1:5300/assets/WaterLine-D7nG0LiI.css (cache) · 200 · 0.0 KB
++- 2938 ms · Script · 127.0.0.1:5300/assets/MoonGlyph-wEwklCAb.js (cache) · 200 · 0.0 KB
++- 2938 ms · Script · 127.0.0.1:5300/assets/moonGlyph-D-NwcY_q.js (cache) · 200 · 0.0 KB
++- 2938 ms · Script · 127.0.0.1:5300/assets/chartLabels-C6K1I4s3.js (cache) · 200 · 0.0 KB
++- 2939 ms · Stylesheet · 127.0.0.1:5300/assets/Home-Dgl0cQ6p.css (cache) · 200 · 0.0 KB
++- 2941 ms · Script · 127.0.0.1:5300/assets/FishPage-Dc7n26Us.js (cache) · 200 · 0.0 KB
++- 2941 ms · Script · 127.0.0.1:5300/assets/TapInPage-Ce4cckpI.js (cache) · 200 · 0.0 KB
++- 2942 ms · Script · 127.0.0.1:5300/assets/PageShell-HcNAw_n2.js (cache) · 200 · 0.0 KB
++- 2942 ms · Stylesheet · 127.0.0.1:5300/assets/TapInPage-nw-0kPWm.css (cache) · 200 · 0.0 KB
++- 2942 ms · Script · 127.0.0.1:5300/assets/tapin-surf-BK0jiXH8.js (cache) · 200 · 0.0 KB
++- 2942 ms · Stylesheet · 127.0.0.1:5300/assets/tapin-surf-CrlI79rA.css (cache) · 200 · 0.0 KB
++- 2943 ms · Script · 127.0.0.1:5300/assets/weatherTiles-2W0HogUP.js (cache) · 200 · 0.0 KB
++- 2945 ms · Script · 127.0.0.1:5300/assets/FieldReportCard-CWTQudr6.js (cache) · 200 · 0.0 KB
++- 2945 ms · Script · 127.0.0.1:5300/assets/safetyWords-CS5-WOY0.js (cache) · 200 · 0.0 KB
++- 2945 ms · Script · 127.0.0.1:5300/assets/Page-BIPNh7dT.js (cache) · 200 · 0.0 KB
++- 2946 ms · Script · 127.0.0.1:5300/assets/ui-rMpAEnkr.js (cache) · 200 · 0.0 KB
++- 2946 ms · Stylesheet · 127.0.0.1:5300/assets/FieldReportCard-Gj9-XbH0.css (cache) · 200 · 0.0 KB
++- 2948 ms · Script · 127.0.0.1:5300/assets/SpotPicker-C-252iF-.js (cache) · 200 · 0.0 KB
++- 2948 ms · Script · 127.0.0.1:5300/assets/search-CYo3KEYy.js (cache) · 200 · 0.0 KB
++- 2948 ms · Script · 127.0.0.1:5300/assets/spotLiveLine-D9qtvIMz.js (cache) · 200 · 0.0 KB
++- 2948 ms · Stylesheet · 127.0.0.1:5300/assets/SpotPicker-C0LrFUbD.css (cache) · 200 · 0.0 KB
++- 2958 ms · Script · 127.0.0.1:5300/assets/PlanMode-3ownWewZ.js (cache) · 200 · 0.0 KB
++- 2959 ms · Script · 127.0.0.1:5300/assets/tileView-CEgQhmqg.js (cache) · 200 · 0.0 KB
++- 2959 ms · Script · 127.0.0.1:5300/assets/fov-DhpBb6xe.js (cache) · 200 · 0.0 KB
++- 2959 ms · Script · 127.0.0.1:5300/assets/airspaceOverlay-B-gxyjhb.js (cache) · 200 · 0.0 KB
++- 2959 ms · Script · 127.0.0.1:5300/assets/quality3d-DK6vHqH1.js (cache) · 200 · 0.0 KB
++- 2959 ms · Script · 127.0.0.1:5300/assets/lighting-CVLfmzxQ.js (cache) · 200 · 0.0 KB
++- 2960 ms · Script · 127.0.0.1:5300/assets/groundView-DfTUvrtm.js (cache) · 200 · 0.0 KB
++- 2960 ms · Script · 127.0.0.1:5300/assets/lightCopy-4CQuZAZp.js (cache) · 200 · 0.0 KB
++- 2960 ms · Script · 127.0.0.1:5300/assets/TopBar-urZC7FGi.js (cache) · 200 · 0.0 KB
++- 2960 ms · Script · 127.0.0.1:5300/assets/venuePack-3Faf9DCY.js (cache) · 200 · 0.0 KB
++- 2961 ms · Script · 127.0.0.1:5300/assets/sightlineCopy-DBrH561o.js (cache) · 200 · 0.0 KB
++- 2961 ms · Stylesheet · 127.0.0.1:5300/assets/sightlineCopy-BCvLhw4q.css (cache) · 200 · 0.0 KB
++- 2961 ms · Script · 127.0.0.1:5300/assets/radarLayer-Dj3Hn5kU.js (cache) · 200 · 0.0 KB
++- 2962 ms · Script · 127.0.0.1:5300/assets/worldRain-CZbC9ou2.js (cache) · 200 · 0.0 KB
++- 2962 ms · Script · 127.0.0.1:5300/assets/sunInverse-BXGYjEK5.js (cache) · 200 · 0.0 KB
++- 2962 ms · Script · 127.0.0.1:5300/assets/shootIcs-B3PYrlOc.js (cache) · 200 · 0.0 KB
++- 2962 ms · Script · 127.0.0.1:5300/assets/MarineLine-Z24VIWCV.js (cache) · 200 · 0.0 KB
++- 2963 ms · Script · 127.0.0.1:5300/assets/SkyPreview-D2PDkh1B.js (cache) · 200 · 0.0 KB
++- 2963 ms · Stylesheet · 127.0.0.1:5300/assets/SkyPreview-BZrtGr6u.css (cache) · 200 · 0.0 KB
++- 2964 ms · Script · 127.0.0.1:5300/assets/fireLog-VUsr340T.js (cache) · 200 · 0.0 KB
++- 2964 ms · Stylesheet · 127.0.0.1:5300/assets/fireLog-BnT5kNyN.css (cache) · 200 · 0.0 KB
++- 2964 ms · Script · 127.0.0.1:5300/assets/coverage-BBGImUSb.js (cache) · 200 · 0.0 KB
++- 2964 ms · Script · 127.0.0.1:5300/assets/sky3d-Br4CUW6k.js (cache) · 200 · 0.0 KB
++- 2965 ms · Stylesheet · 127.0.0.1:5300/assets/PlanMode-DtXCEJnK.css (cache) · 200 · 0.0 KB
++- 2965 ms · Script · 127.0.0.1:5300/assets/plan-DYqBkd02.js (cache) · 200 · 0.0 KB
++- 2988 ms · Script · 127.0.0.1:5300/assets/FieldMode-x1UWCBX5.js (cache) · 200 · 0.0 KB
++- 2996 ms · Script · 127.0.0.1:5300/assets/NowScreen-BiHyVbJ2.js (cache) · 200 · 0.0 KB
++- 2997 ms · Script · 127.0.0.1:5300/assets/overpass-BK5OUsc1.js (cache) · 200 · 0.0 KB
++- 2997 ms · Script · 127.0.0.1:5300/assets/SetupMode-B4Sz09li.js (cache) · 200 · 0.0 KB
++- 2997 ms · Script · 127.0.0.1:5300/assets/KitSavedDrawer-CnurUNvn.js (cache) · 200 · 0.0 KB
++- 3001 ms · Script · 127.0.0.1:5300/assets/PrivacyPage-C5oSHz_m.js (cache) · 200 · 0.0 KB
++- 3001 ms · Script · 127.0.0.1:5300/assets/CreditsPage-DuwU2a0k.js (cache) · 200 · 0.0 KB
++- 3002 ms · Script · 127.0.0.1:5300/assets/Viewfinder-lU095niT.js (cache) · 200 · 0.0 KB
++- 3003 ms · Stylesheet · 127.0.0.1:5300/assets/Viewfinder-BskEmoGI.css (cache) · 200 · 0.0 KB
++- 3004 ms · Script · 127.0.0.1:5300/assets/DaySheetPage-BOcNqqZu.js (cache) · 200 · 0.0 KB
++- 3004 ms · Stylesheet · 127.0.0.1:5300/assets/DaySheetPage-D4MH9dEZ.css (cache) · 200 · 0.0 KB
++- 3005 ms · Script · 127.0.0.1:5300/assets/WeatherPage-BnGapkzo.js (cache) · 200 · 0.0 KB
++- 3005 ms · Script · 127.0.0.1:5300/assets/stationNear-DFsi3kcQ.js (cache) · 200 · 0.0 KB
++- 3005 ms · Script · 127.0.0.1:5300/assets/SkyGlyph-Gna5ZmW1.js (cache) · 200 · 0.0 KB
++- 3007 ms · Script · 127.0.0.1:5300/assets/SkyPage-YjIBHFuq.js (cache) · 200 · 0.0 KB
++- 3007 ms · Script · 127.0.0.1:5300/assets/bestsky-CeI0ZXje.js (cache) · 200 · 0.0 KB
++- 3007 ms · Stylesheet · 127.0.0.1:5300/assets/bestsky-XIEeLON0.css (cache) · 200 · 0.0 KB
++- 3009 ms · Script · 127.0.0.1:5300/assets/SunMoonNightPage-B22SvxPb.js (cache) · 200 · 0.0 KB
++- 3010 ms · Stylesheet · 127.0.0.1:5300/assets/SunMoonNightPage-BMRbo02Z.css (cache) · 200 · 0.0 KB
++- 3011 ms · Script · 127.0.0.1:5300/assets/BestSkyPage-tfK2ovFJ.js (cache) · 200 · 0.0 KB
++- 3012 ms · Stylesheet · 127.0.0.1:5300/assets/BestSkyPage-B9_g9pB8.css (cache) · 200 · 0.0 KB
++- 3012 ms · Script · 127.0.0.1:5300/assets/DronePage-CGTKuofp.js · 200 · 14.8 KB
++- 3012 ms · Script · 127.0.0.1:5300/assets/tokens-BMYlvGCd.js · 200 · 258.6 KB
++- 3012 ms · Stylesheet · 127.0.0.1:5300/assets/DronePage-BU9pTNuy.css · 200 · 3.2 KB
++- 3013 ms · Stylesheet · 127.0.0.1:5300/assets/maplibre-gl-CKRTiAqP.css · 200 · 10.6 KB
++- 5321 ms · Script · 127.0.0.1:5300/assets/WeatherHome-BeRP4HMM.js · 200 · 2.1 KB
++- 5915 ms · Script · 127.0.0.1:5300/assets/MapView-CWHG5eod.js · 200 · 28.0 KB
++- 5917 ms · Script · 127.0.0.1:5300/assets/floatingChrome-Q7T1OXa9.js · 200 · 0.6 KB
++- 5917 ms · Stylesheet · 127.0.0.1:5300/assets/MapView-i69rrGB6.css · 200 · 0.6 KB
++
++</details>
+diff --git a/scripts/audit-speed.mjs b/scripts/audit-speed.mjs
+index 5acbfbd..bd99ba7 100644
+--- a/scripts/audit-speed.mjs
++++ b/scripts/audit-speed.mjs
+@@ -11,8 +11,10 @@
+  * (562.5 ms per request, 1474.56 kbit/s down). The app's code comes gzipped,
+  * as Vercel sends it: the page carries the cookie scoutngo_gzip=1, which the
+  * gate's server honours (scripts/gate/server.mjs); every other audit is
+- * served as before. The fixtures through the proxy stay as the gate sends
+- * them (uncompressed): stricter than a phone, never kinder.
++ * served as before. From 8 Dec (SIMPLE-8, speed9) the cookie also gets the
++ * app's own /api answers gzipped, as Vercel sends them (it answered
++ * /api/home with content-encoding br). The fixtures through the proxy stay
++ * as the gate sends them (uncompressed): stricter than a phone, never kinder.
+  *
+  * "First number": the first home tile not loading whose value shows a digit
+  * (the Weather tile's temperature, or any tile's value). Cold: a new context,
+@@ -29,12 +31,15 @@ import { ensureApp, findChrome, guardAudit, startWatchdog, APP_ORIGIN } from './
+ /*
+  * The batch's target is 2500 ms cold; the home is not there yet (3777 ms on 7 Dec after the station list left the
+  * boot code, measurements/2026-12-07-home-speed.md; 3602 ms on 8 Dec after the zone table and the planner's
+- * arithmetic left it, 3868 ms on the same machine before, measurements/2026-12-08-home-speed.md, final-speed8).
++ * arithmetic left it, 3868 ms on the same machine before, measurements/2026-12-08-home-speed.md, final-speed8;
++ * 3158 ms on 8 Dec after speed9: the home's own CSS alone before the first paint, MapLibre's sheet with the map,
++ * the station and zone files and the buoy list after the first number, from 3426 ms with the /api answers
++ * gzipped as Vercel sends them, the same file, before-speed9 and after-speed9).
+  * Until it is, the gate holds the line where it stands: a ratchet at the last cold median plus about 10 %,
+  * lowered as each cut lands, never raised. The target is printed with every run.
+  */
+ export const COLD_TARGET_MS = 2500
+-export const COLD_BUDGET_MS = 3960
++export const COLD_BUDGET_MS = 3470
+ export const WARM_BUDGET_MS = 1000
+ const RUNS = Number(process.env.RUNS ?? 3)
+ 
+diff --git a/scripts/gate/server.mjs b/scripts/gate/server.mjs
+index 4b5fc46..a768b91 100644
+--- a/scripts/gate/server.mjs
++++ b/scripts/gate/server.mjs
+@@ -93,6 +93,12 @@ const app = createServer((req, res) => {
+   })
+ })
+ 
++/* A timed run asks for what Vercel compresses, compressed: SCOUTNGO_GATE_GZIP=1, or the speed budget's cookie (see below). */
++function asksGzip(req) {
++  const asked = process.env.SCOUTNGO_GATE_GZIP === '1' || /(?:^|;\s*)scoutngo_gzip=1(?:;|$)/.test(String(req.headers.cookie ?? ''))
++  return asked && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))
++}
++
+ async function handle(req, res) {
+   const url = new URL(req.url, `http://127.0.0.1:${GATE_APP_PORT}`)
+   if (url.pathname === '/__gate/ledger') {
+@@ -115,8 +121,25 @@ async function handle(req, res) {
+     }
+     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req)
+     const response = await mod[req.method](new Request(url.href, { method: req.method, headers: req.headers, body }))
+-    res.writeHead(response.status, Object.fromEntries(response.headers))
+-    return res.end(Buffer.from(await response.arrayBuffer()))
++    const out = Buffer.from(await response.arrayBuffer())
++    /*
++     * Batch SIMPLE-8, H7 (speed9): Vercel compresses the functions' answers
++     * too (checked 8 Dec: https://scoutngo.com/api/home answered
++     * content-encoding br), so a timed run (SCOUTNGO_GATE_GZIP=1 or the speed
++     * cookie, as for the code above) gets /api/* gzipped when the browser asks.
++     * Before this the home's /api/home (35 KB) and /api/forecast (252 KB)
++     * were timed uncompressed on slow 4G, sharing the line with the boot
++     * code. Audits: unchanged.
++     */
++    const zipApi = asksGzip(req) && !response.headers.has('content-encoding') && /json|text|xml|csv/.test(response.headers.get('content-type') ?? '') && out.length > 1024
++    const headers = Object.fromEntries(response.headers)
++    if (zipApi) {
++      const zipped = gzipSync(out)
++      res.writeHead(response.status, { ...headers, 'content-encoding': 'gzip', 'content-length': String(zipped.length), vary: 'accept-encoding' })
++      return res.end(zipped)
++    }
++    res.writeHead(response.status, headers)
++    return res.end(out)
+   }
+   if (url.pathname === '/sw.js') {
+     res.writeHead(404)
+@@ -144,8 +167,7 @@ async function handle(req, res) {
+    * sets (scripts/audit-speed.mjs), so the gate times the code as a phone
+    * downloads it while every other audit is served as before.
+    */
+-  const asked = process.env.SCOUTNGO_GATE_GZIP === '1' || /(?:^|;\s*)scoutngo_gzip=1(?:;|$)/.test(String(req.headers.cookie ?? ''))
+-  const gzip = asked && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && /\.(js|css|html|json|svg)$/.test(file)
++  const gzip = asksGzip(req) && /\.(js|css|html|json|svg)$/.test(file)
+   res.writeHead(200, {
+     'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+     'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+diff --git a/scripts/measure-home-speed.mjs b/scripts/measure-home-speed.mjs
+index 5da30d9..d7b38b2 100644
+--- a/scripts/measure-home-speed.mjs
++++ b/scripts/measure-home-speed.mjs
+@@ -75,6 +75,9 @@ if (enc !== 'gzip') {
+   process.exit(1)
+ }
+ 
++/* Batch SIMPLE-8, H7 (speed9): whether the app's own /api answers come compressed, as Vercel sends them (scripts/gate/server.mjs); said in each section's Run line. */
++const apiEnc = await fetch(`${APP_ORIGIN}/api/home?lat=36.85&lon=-75.95&hr=${CLOCK.toISOString().slice(0, 13)}`, { headers: { 'accept-encoding': 'gzip' } }).then((r) => r.headers.get('content-encoding') ?? 'none', () => 'not asked (failed)')
++
+ /* The phone, the network, the marks and one open: scripts/gate/homeSpeedProbe.mjs (shared with the gate's budget, scripts/audit-speed.mjs). */
+ 
+ const browser = await chromium.launch({ executablePath: findChrome() })
+@@ -147,7 +150,7 @@ if (!existsSync(file)) {
+     `# How fast the home opens (Batch SIMPLE-6, H7)
+ 
+ Written by scripts/measure-home-speed.mjs. Each section is one labelled run.
+-The phone: Chromium, 390 x 844 (Pixel 7 profile), CPU throttled ${CPU}x. The network: Lighthouse mobile slow 4G as DevTools applies it, ${NET.latencyMs} ms per request, ${NET.downKbps} kbit/s down, ${NET.upKbps} kbit/s up (Network.emulateNetworkConditions). JS, CSS and HTML gzipped as Vercel sends them (the gate server with SCOUTNGO_GATE_GZIP=1). Every request answered by the gate's fixtures on this machine; no service worker (the gate's server has none). Spot: Virginia Beach Fishing Pier. Page clock (Date only, shifted): ${CLOCK.toISOString()} at the first open.
++The phone: Chromium, 390 x 844 (Pixel 7 profile), CPU throttled ${CPU}x. The network: Lighthouse mobile slow 4G as DevTools applies it, ${NET.latencyMs} ms per request, ${NET.downKbps} kbit/s down, ${NET.upKbps} kbit/s up (Network.emulateNetworkConditions). JS, CSS and HTML gzipped as Vercel sends them (the gate server with SCOUTNGO_GATE_GZIP=1); from 8 Dec (speed9) the app's /api answers too. Every request answered by the gate's fixtures on this machine; no service worker (the gate's server has none). Spot: Virginia Beach Fishing Pier. Page clock (Date only, shifted): ${CLOCK.toISOString()} at the first open.
+ Times in ms from the navigation's start. Cold: a new context (no storage, no HTTP cache). Warm: the same context opened again (HTTP cache, saved home).
+ `,
+   )
+@@ -157,7 +160,7 @@ appendFileSync(
+   `
+ ## ${LABEL}
+ 
+-Run: ${new Date().toISOString()}, ${RUNS} runs, app ${APP_ORIGIN} serving ${DIST.replace(ROOT, '')} (build ${/scoutngo-build" content="([^"]*)"/.exec(readFileSync(`${DIST}/index.html`, 'utf8'))?.[1] ?? '?'}), machine load (1 min) at the end ${loadavg()[0].toFixed(1)}.
++Run: ${new Date().toISOString()}, ${RUNS} runs, app ${APP_ORIGIN} serving ${DIST.replace(ROOT, '')} (build ${/scoutngo-build" content="([^"]*)"/.exec(readFileSync(`${DIST}/index.html`, 'utf8'))?.[1] ?? '?'}), machine load (1 min) at the end ${loadavg()[0].toFixed(1)}, the app's /api answers' content-encoding: ${apiEnc}.
+ 
+ | what | each run | median (mean for counts) | worst |
+ |---|---|---|---|
+diff --git a/src/App.tsx b/src/App.tsx
+index 15759ff..aee7e9b 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,6 +1,8 @@
+ import { useBundledPlaceName } from './lib/useBundledPlaceName.ts'
++import { loadMaplibreCss } from './lib/maplibreCssUrl.ts'
++import { restCssWhenFree } from './lib/restCss.ts'
+ import { lazyPage, preloadPages } from './lib/lazyPage.ts'
+-import { afterHomeDrawn } from './lib/homeSpeed.ts'
++import { afterHomeDrawn, BOOT_HOLD_CAP_MS, holdForHomeNumber, releaseBootHold } from './lib/homeSpeed.ts'
+ import { afterPaint, installTilePress, takeTileTap } from './lib/tapGuard.ts'
+ import { seaReach } from './lib/coast.ts'
+ import { placeKeyOf, resolveReach } from './lib/placeMemory.ts'
+@@ -252,7 +254,8 @@ const WeatherPage = lazyPage(() => import('./components/WeatherPage.tsx').then((
+ const SkyPage = lazyPage(() => import('./components/SkyPage.tsx').then((m) => ({ default: m.SkyPage })))
+ const SunMoonNightPage = lazyPage(() => import('./components/SunMoonNightPage.tsx').then((m) => ({ default: m.SunMoonNightPage })))
+ const BestSkyPage = lazyPage(() => import('./components/BestSkyPage.tsx').then((m) => ({ default: m.BestSkyPage })))
+-const DronePage = lazyPage(() => import('./components/DronePage.tsx').then((m) => ({ default: m.DronePage })))
++/* Batch SIMPLE-8, H7 (speed9): its airspace map wants MapLibre's stylesheet (src/lib/maplibreCss.ts). */
++const DronePage = lazyPage(() => Promise.all([import('./components/DronePage.tsx'), loadMaplibreCss()]).then(([m]) => ({ default: m.DronePage })))
+ 
+ /*
+  * The calibration venue is a DEVELOPER SHORTCUT and means nothing to anyone
+@@ -1615,6 +1618,16 @@ function App() {
+   /* Batch CORE, Section 2.1: 3D or Fly open when iOS reloaded the tab (15 Nov): back on the map, saying so, never the home. */
+   const [died, setDied] = useState(() => diedIn())
+   const [briefOpen, setBriefOpen] = useState(() => died === null && shouldOpenBriefing(typeof window === 'undefined' ? null : window, landingSeen))
++  /* Batch SIMPLE-8, H7 (speed9): an open that starts on the home holds the station and zone files until its first number is painted; leaving the home lets them go (src/lib/homeSpeed.ts, THE BOOT HOLD). Set in render, before any effect asks for them. */
++  useState(() => {
++    if (briefOpen) holdForHomeNumber(BOOT_HOLD_CAP_MS)
++    /* And the rest of the CSS with them (src/lib/restCss.ts): at once on an open that does not start on the home. */
++    void restCssWhenFree()
++    return null
++  })
++  useEffect(() => {
++    if (!briefOpen) releaseBootHold()
++  }, [briefOpen])
+   /* The Weather page (Batch Pages, Section 2): over the home or the map, from the home's "Weather ›" or the map's Sky sheet. */
+   const [weatherOpen, setWeatherOpen] = useState(false)
+   /* Batch SIMPLE-3, Section 2.5: the hour the Weather page opens on (a tap on an hour of the home's strip); null is now. */
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 3fe833b..da6f11c 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -1,4 +1,5 @@
+ import { buildingsBox, type Box as BuildingsBox } from '../core/buildingsBox.ts'
++import { loadMaplibreCss } from '../lib/maplibreCssUrl.ts'
+ import { lazyPage } from '../lib/lazyPage.ts'
+ import { skyWordNowFor } from '../lib/skyWordNow.ts'
+ import { ScreenBoundary, ScreenFailCard } from './ScreenBoundary.tsx'
+@@ -536,7 +537,8 @@ interface PlanModeProps {
+  * Batch Polish, Section 1, step 3: the map (MapLibre) and the 3D view
+  * (three.js) are their own downloads, asked for when they first mount.
+  */
+-const MapView = lazyPage(() => import('./MapView.tsx').then((m) => ({ default: m.MapView })))
++/* Batch SIMPLE-8, H7 (speed9): with MapLibre's stylesheet, before the boot CSS (src/lib/maplibreCss.ts). */
++const MapView = lazyPage(() => Promise.all([import('./MapView.tsx'), loadMaplibreCss()]).then(([m]) => ({ default: m.MapView })))
+ const Clay3D = lazyPage(() => import('./Clay3D.tsx').then((m) => ({ default: m.Clay3D })), { preload: false })
+ 
+ /* The card requests that open a full page (or the calendar) over the map. */
+diff --git a/src/components/SetupMode.tsx b/src/components/SetupMode.tsx
+index f30dc32..124998b 100644
+--- a/src/components/SetupMode.tsx
++++ b/src/components/SetupMode.tsx
+@@ -1,4 +1,5 @@
+ import { nowWindow } from '../core/nowWindow.ts'
++import { loadMaplibreCss } from '../lib/maplibreCssUrl.ts'
+ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+ import { destinationPoint, type LatLon } from '../core/geo.ts'
+ import type { KitProfile as KitProfileType } from '../core/kit.ts'
+@@ -13,7 +14,8 @@ import { KitSavedDrawer } from './KitSavedDrawer.tsx'
+ import type { MapHandle } from './MapView.tsx'
+ 
+ /* Batch Polish, Section 1, step 3: MapLibre is its own download, asked for when the map first mounts. */
+-const MapView = lazy(() => import('./MapView.tsx').then((m) => ({ default: m.MapView })))
++/* Batch SIMPLE-8, H7 (speed9): with MapLibre's stylesheet, before the boot CSS (src/lib/maplibreCss.ts). */
++const MapView = lazy(() => Promise.all([import('./MapView.tsx'), loadMaplibreCss()]).then(([m]) => ({ default: m.MapView })))
+ import { ReachSlider } from './ReachSlider.tsx'
+ import { SearchField } from './SearchField.tsx'
+ import type { ResolvedName } from '../core/venueName.ts'
+diff --git a/src/lib/asosLazy.ts b/src/lib/asosLazy.ts
+new file mode 100644
+index 0000000..ff6bf30
+--- /dev/null
++++ b/src/lib/asosLazy.ts
+@@ -0,0 +1,14 @@
++import { afterBootHold } from './homeSpeed.ts'
++
++/*
++ * THE AIRPORT STATIONS' LIST, OFF THE HOME'S FIRST NUMBER (Batch SIMPLE-8,
++ * H7, speed9). 2478 rows, 36.5 KB gzip, its own file since SIMPLE-6; on a
++ * cold open it was still asked for before the home's first number
++ * (measurements/2026-12-08-home-speed.md, final-speed8). Every loader of it
++ * comes through here, and waits for the boot hold (src/lib/homeSpeed.ts):
++ * on an open that starts on the home, until the first number is painted.
++ * tests/asosLazy.test.ts holds every caller to it.
++ */
++export function loadAsosStations(): Promise<typeof import('../data/asosStations.ts')> {
++  return afterBootHold().then(() => import('../data/asosStations.ts'))
++}
+diff --git a/src/lib/blendData.ts b/src/lib/blendData.ts
+index cbfac22..7d34e48 100644
+--- a/src/lib/blendData.ts
++++ b/src/lib/blendData.ts
+@@ -1,3 +1,4 @@
++import { loadAsosStations } from './asosLazy.ts'
+ /*
+  * THE BLENDED FORECAST, FETCHED AND SCORED (Batch K, Section 1). The
+  * arithmetic is src/core/modelSkill.ts; this asks, reads and keeps.
+@@ -97,7 +98,7 @@ export interface Station {
+ /** The two nearest reporting stations within SKILL_STATION_KM: KNTU and KORF at Virginia Beach. */
+ export async function skillStations(venue: LatLon, n = 2): Promise<Station[]> {
+   /* Batch Polish 2, Section 4: the station list is loaded when first asked, not with the first paint. */
+-  const { ASOS_STATIONS } = await import('../data/asosStations.ts')
++  const { ASOS_STATIONS } = await loadAsosStations()
+   return ASOS_STATIONS.map(([id, name, lat, lon]) => ({ id, name, at: { lat, lon }, km: distanceMeters(venue, { lat, lon }) / 1000 }))
+     .filter((s) => s.km <= SKILL_STATION_KM)
+     .sort((a, b) => a.km - b.km)
+diff --git a/src/lib/bootCssSplit.ts b/src/lib/bootCssSplit.ts
+new file mode 100644
+index 0000000..6bfb967
+--- /dev/null
++++ b/src/lib/bootCssSplit.ts
+@@ -0,0 +1,177 @@
++/*
++ * THE HOME'S CSS BEFORE THE FIRST PAINT, THE REST AFTER (Batch SIMPLE-8, H7,
++ * speed9). Build time only (vite.config.ts bootCss); nothing here ships.
++ *
++ * The boot CSS was every sheet the boot code imports, 61.6 KB on the wire
++ * (measurements/2026-12-08-home-speed.md), most of it app.css rules for
++ * pages the home never draws, downloaded beside the code before the home's
++ * first number. The build now writes two files from it:
++ *
++ *   boot  the rules the home's code can match, in their order: a rule stays
++ *         when some selector in it names only classes that appear in the
++ *         source of the boot code (and the Weather page the Just-weather home
++ *         draws inline), and every rule with no class at all (:root, html,
++ *         body, elements, attributes), every @font-face, @keyframes,
++ *         @property, @import and @charset
++ *   all   the whole boot CSS, unchanged
++ *
++ * index.html links `boot`; the app links `all` right AFTER it once the home's
++ * first number is painted (src/lib/restCss.ts), and every page waits for it
++ * (src/lib/lazyPage.ts). With `all` in, the cascade is exactly what it was:
++ * `all` holds every rule in its original order and sits where the one boot
++ * sheet sat, before every page's own sheet; `boot`'s rules come before it
++ * and are each repeated in it, so they decide nothing a second time.
++ *
++ * A class counts as named by the code when it is a word anywhere in the
++ * code, or starts with a word that ends in "-" or "_" (a class built as
++ * `hwtile--${kind}`). Classes inside :not(), :is(), :where(), :has() and
++ * the like are not required (keeping more, never less).
++ */
++
++/** One top-level piece of a stylesheet: a rule, or an at-rule with or without a block. */
++interface Piece {
++  /** The text before `{` (or the whole statement for a block-less at-rule). */
++  head: string
++  /** The text inside the braces; null for a statement such as @import. */
++  body: string | null
++}
++
++/** Split CSS text into its top-level pieces; strings, comments and url() are skipped over. */
++export function cssPieces(css: string): Piece[] {
++  const out: Piece[] = []
++  let i = 0
++  const n = css.length
++  while (i < n) {
++    while (i < n && /\s/.test(css[i])) i += 1
++    if (i >= n) break
++    if (css.startsWith('/*', i)) {
++      const end = css.indexOf('*/', i + 2)
++      i = end === -1 ? n : end + 2
++      continue
++    }
++    const start = i
++    let depth = 0
++    let open = -1
++    let paren = 0
++    for (; i < n; i += 1) {
++      const c = css[i]
++      if (c === '"' || c === "'") {
++        i = skipString(css, i)
++        continue
++      }
++      if (css.startsWith('/*', i)) {
++        const end = css.indexOf('*/', i + 2)
++        i = (end === -1 ? n : end + 2) - 1
++        continue
++      }
++      if (c === '(') paren += 1
++      else if (c === ')') paren = Math.max(0, paren - 1)
++      else if (paren > 0) continue
++      else if (c === '{') {
++        if (depth === 0) open = i
++        depth += 1
++      } else if (c === '}') {
++        depth -= 1
++        if (depth === 0) {
++          out.push({ head: css.slice(start, open).trim(), body: css.slice(open + 1, i) })
++          i += 1
++          break
++        }
++      } else if (c === ';' && depth === 0) {
++        out.push({ head: css.slice(start, i + 1).trim(), body: null })
++        i += 1
++        break
++      }
++    }
++    if (i >= n && depth > 0) throw new Error(`unbalanced CSS from ${start}`)
++  }
++  return out
++}
++
++function skipString(css: string, at: number): number {
++  const q = css[at]
++  let i = at + 1
++  while (i < css.length && css[i] !== q) i += css[i] === '\\' ? 2 : 1
++  return i
++}
++
++/** The selector list split at its top-level commas. */
++export function selectorList(head: string): string[] {
++  const out: string[] = []
++  let depth = 0
++  let from = 0
++  for (let i = 0; i < head.length; i += 1) {
++    const c = head[i]
++    if (c === '"' || c === "'") i = skipString(head, i)
++    else if (c === '(' || c === '[') depth += 1
++    else if (c === ')' || c === ']') depth -= 1
++    else if (c === ',' && depth === 0) {
++      out.push(head.slice(from, i).trim())
++      from = i + 1
++    }
++  }
++  out.push(head.slice(from).trim())
++  return out
++}
++
++/** The classes a selector requires: attribute brackets, strings and every functional pseudo-class's argument left out. */
++export function requiredClasses(selector: string): string[] {
++  let plain = ''
++  let depth = 0
++  for (let i = 0; i < selector.length; i += 1) {
++    const c = selector[i]
++    if (c === '"' || c === "'") {
++      i = skipString(selector, i)
++      continue
++    }
++    if (c === '(' || c === '[') depth += 1
++    else if (c === ')' || c === ']') depth -= 1
++    else if (depth === 0) plain += c
++  }
++  return [...plain.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1].replace(/\\/g, ''))
++}
++
++/**
++ * Every word in the code that could be a class name: the whole source, not
++ * only its strings. A first version read the string literals and lost the
++ * classes inside a template's ${...} (`hwtile__h${sun ? ' hwtile__h--sun' :
++ * ''}`): the home's sun hours drew white, not gold, until the whole sheet
++ * came (the computed-style proof of 8 Dec). Words from comments and names
++ * only ever keep more rules, never fewer.
++ */
++export function codeTokens(sources: readonly string[]): Set<string> {
++  const tokens = new Set<string>()
++  for (const src of sources) for (const m of src.matchAll(/-?[A-Za-z_][\w-]*/g)) tokens.add(m[0])
++  return tokens
++}
++
++/** Whether the code names a class (exactly, or by a prefix ending in "-" or "_"). */
++export function namedBy(tokens: ReadonlySet<string>, prefixes: readonly string[], cls: string): boolean {
++  if (tokens.has(cls)) return true
++  return prefixes.some((p) => cls.startsWith(p))
++}
++
++const KEEP_WHOLE = /^@(font-face|keyframes|-webkit-keyframes|property|import|charset|namespace|layer\s*[^{]*$|counter-style|font-feature-values|page)/i
++const RECURSE = /^@(media|supports|container|layer|document|scope)/i
++
++/** The boot sheet: the rules the code can match, in their order (see the head of this file). */
++export function homeCss(css: string, tokens: ReadonlySet<string>): string {
++  const prefixes = [...tokens].filter((t) => /[-_]$/.test(t) && t.length >= 3)
++  const keep = (pieces: Piece[]): string =>
++    pieces
++      .map((p) => {
++        if (p.body === null) return p.head
++        if (p.head.startsWith('@')) {
++          if (KEEP_WHOLE.test(p.head)) return `${p.head}{${p.body}}`
++          if (RECURSE.test(p.head)) {
++            const inner = keep(cssPieces(p.body))
++            return inner === '' ? '' : `${p.head}{${inner}}`
++          }
++          return `${p.head}{${p.body}}`
++        }
++        const matches = selectorList(p.head).some((s) => requiredClasses(s).every((c) => namedBy(tokens, prefixes, c)))
++        return matches ? `${p.head}{${p.body}}` : ''
++      })
++      .join('')
++  return keep(cssPieces(css))
++}
+diff --git a/src/lib/coastData.ts b/src/lib/coastData.ts
+index 96c033a..8985f75 100644
+--- a/src/lib/coastData.ts
++++ b/src/lib/coastData.ts
+@@ -1,3 +1,4 @@
++import { loadAsosStations } from './asosLazy.ts'
+ /*
+  * COAST AND TROPICS, FETCHED (Batch K, Section 5). Arithmetic and reading
+  * are src/core/coastWx.ts.
+@@ -116,7 +117,7 @@ export interface Tropics {
+ /** The PWS rows are named for places; the nearest is found among weather stations whose names start them, within 100 km. */
+ async function pwsPlaces(venue: LatLon): Promise<{ name: string; at: LatLon }[]> {
+   /* Batch Polish 2, Section 4: the station list is loaded when first asked. */
+-  const { ASOS_STATIONS } = await import('../data/asosStations.ts')
++  const { ASOS_STATIONS } = await loadAsosStations()
+   return ASOS_STATIONS.filter(([, , lat, lon]) => distanceMeters(venue, { lat, lon }) <= 100_000).map(([, name, lat, lon]) => ({ name: name.toUpperCase(), at: { lat, lon } }))
+ }
+ 
+diff --git a/src/lib/dramaNow.ts b/src/lib/dramaNow.ts
+index b802de3..b9b35a9 100644
+--- a/src/lib/dramaNow.ts
++++ b/src/lib/dramaNow.ts
+@@ -1,3 +1,4 @@
++import { loadAsosStations } from './asosLazy.ts'
+ import { getPosition } from 'suncalc'
+ import { dramaticSky, type Drama, type DramaStation } from '../core/dramaticSky.ts'
+ import { bearingBetween, distanceMeters, type LatLon } from '../core/geo.ts'
+@@ -24,7 +25,7 @@ import type { MetarSky } from '../core/metar.ts'
+ let where: Map<string, LatLon> | null = null
+ let loading: Promise<void> | null = null
+ export function loadStationPlaces(): Promise<void> {
+-  loading ??= import('../data/asosStations.ts').then(({ ASOS_STATIONS }) => {
++  loading ??= loadAsosStations().then(({ ASOS_STATIONS }) => {
+     where = new Map(ASOS_STATIONS.map(([sid, , lat, lon]) => [sid, { lat, lon }] as const))
+   })
+   return loading
+diff --git a/src/lib/homeSpeed.test.ts b/src/lib/homeSpeed.test.ts
+index 5ccc68d..76f5a03 100644
+--- a/src/lib/homeSpeed.test.ts
++++ b/src/lib/homeSpeed.test.ts
+@@ -1,5 +1,5 @@
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+-import { afterHomeDrawn, afterHomeNumber, IDLE_WAIT_MS, markHomeNumber, markHomeTiles, readSpeedFacts, resetHomeSpeed, speedLine } from './homeSpeed.ts'
++import { afterBootHold, afterHomeDrawn, afterHomeNumber, bootHeld, holdForHomeNumber, IDLE_WAIT_MS, markHomeNumber, markHomeTiles, readSpeedFacts, releaseBootHold, resetHomeSpeed, speedLine } from './homeSpeed.ts'
+ 
+ /* Batch SIMPLE-6, H7: Settings › Debug › Speed. */
+ describe('the Debug speed line', () => {
+@@ -77,18 +77,25 @@ describe('after the first number', () => {
+     vi.useRealTimers()
+   })
+ 
+-  it('runs when a tile first shows a value, once', () => {
++  it('runs once a tile first shows a value and that has been painted, once', () => {
++    vi.useFakeTimers()
+     const run = vi.fn()
+     afterHomeNumber(run, 4_000)
+     expect(run).not.toHaveBeenCalled()
+     markHomeNumber()
++    /* speed9: not in the frame that draws the number, after its paint. */
++    expect(run).not.toHaveBeenCalled()
++    vi.advanceTimersByTime(20)
+     expect(run).toHaveBeenCalledTimes(1)
+     markHomeNumber()
++    vi.advanceTimersByTime(20)
+     expect(run).toHaveBeenCalledTimes(1)
+   })
+ 
+   it('runs at once when the number is already on screen', () => {
++    vi.useFakeTimers()
+     markHomeNumber()
++    vi.advanceTimersByTime(20)
+     const run = vi.fn()
+     afterHomeNumber(run, 4_000)
+     expect(run).toHaveBeenCalledTimes(1)
+@@ -111,3 +118,66 @@ describe('after the first number', () => {
+     expect(never).not.toHaveBeenCalled()
+   })
+ })
++
++/* Batch SIMPLE-8, H7 (speed9): the station and zone files are held off an open that starts on the home until its first number is painted. */
++describe('the boot hold', () => {
++  afterEach(() => {
++    resetHomeSpeed()
++    vi.useRealTimers()
++  })
++
++  const settled = async () => {
++    for (let i = 0; i < 5; i += 1) await Promise.resolve()
++  }
++
++  it('lets nothing wait when nothing is held (an open on a page, a test)', async () => {
++    const got = vi.fn()
++    void afterBootHold().then(got)
++    await settled()
++    expect(got).toHaveBeenCalledTimes(1)
++  })
++
++  it('holds until the first number has been painted, not the frame that draws it', async () => {
++    vi.useFakeTimers()
++    holdForHomeNumber(6_000)
++    expect(bootHeld()).toBe(true)
++    const got = vi.fn()
++    void afterBootHold().then(got)
++    markHomeNumber()
++    await settled()
++    expect(got).not.toHaveBeenCalled()
++    vi.advanceTimersByTime(20)
++    await settled()
++    expect(got).toHaveBeenCalledTimes(1)
++    expect(bootHeld()).toBe(false)
++  })
++
++  it('lets go when the home is left first, and at the cap when no number comes', async () => {
++    vi.useFakeTimers()
++    holdForHomeNumber(6_000)
++    const left = vi.fn()
++    void afterBootHold().then(left)
++    releaseBootHold()
++    await settled()
++    expect(left).toHaveBeenCalledTimes(1)
++
++    resetHomeSpeed()
++    holdForHomeNumber(6_000)
++    const capped = vi.fn()
++    void afterBootHold().then(capped)
++    vi.advanceTimersByTime(5_999)
++    await settled()
++    expect(capped).not.toHaveBeenCalled()
++    vi.advanceTimersByTime(1)
++    await settled()
++    expect(capped).toHaveBeenCalledTimes(1)
++  })
++
++  it('does not hold again once the number has been painted', async () => {
++    vi.useFakeTimers()
++    markHomeNumber()
++    vi.advanceTimersByTime(20)
++    holdForHomeNumber(6_000)
++    expect(bootHeld()).toBe(false)
++  })
++})
+diff --git a/src/lib/homeSpeed.ts b/src/lib/homeSpeed.ts
+index 5211534..02519b4 100644
+--- a/src/lib/homeSpeed.ts
++++ b/src/lib/homeSpeed.ts
+@@ -38,11 +38,75 @@ const nowMs = (): number | null => (typeof performance !== 'undefined' && typeof
+ 
+ /** The first tile with a value; only the first call counts. */
+ let numberShown = false
++/** The first number has been through a paint: what waits for it may go. */
++let numberPainted = false
++/* Tests reset the page load; a paint wait from before a reset does nothing. */
++let loadGen = 0
+ export function markHomeNumber(): void {
+   if (numberShown) return
+   numberShown = true
+   firstNumber = nowMs()
+-  for (const w of numberWaiting.splice(0)) w()
++  /* Batch SIMPLE-8, H7 (speed9): what waits for the number is asked once that number is PAINTED, not in the frame that draws it (measurements/2026-12-08-home-speed.md, final-speed8 cold run 1: the zone table asked at 3602 ms, the number seen at 3603 ms). */
++  const gen = loadGen
++  afterNextPaint(() => {
++    if (gen !== loadGen) return
++    numberPainted = true
++    for (const w of numberWaiting.splice(0)) w()
++    releaseBootHold()
++  })
++}
++
++function afterNextPaint(fn: () => void): void {
++  if (typeof requestAnimationFrame !== 'function') {
++    setTimeout(fn, 0)
++    return
++  }
++  requestAnimationFrame(() => setTimeout(fn, 0))
++}
++
++/*
++ * THE BOOT HOLD (Batch SIMPLE-8, H7, speed9). The airport stations' list
++ * (36.5 KB gzip) and the zone table (27.7 KB) were asked for by the home's
++ * own hooks while its code was still drawing the first number
++ * (measurements/2026-12-08-home-speed.md, final-speed8: asosStations at
++ * 3495 ms, the number at 3602 ms). On an open that starts on the home, App
++ * holds them (holdForHomeNumber) until the first number has been painted;
++ * leaving the home before that, or `capMs` with no number, lets them go.
++ * Every loader of those two files waits on afterBootHold() (src/lib/asosLazy.ts,
++ * src/lib/useZoneTable.ts). A value that needs them shows its dash until then,
++ * as it did while their files were on the line.
++ */
++/* At most this long from the app's first render: a home with no number by then (no spot's forecast yet, no signal) lets them go anyway. */
++export const BOOT_HOLD_CAP_MS = 6_000
++let held = false
++let holdCap: ReturnType<typeof setTimeout> | null = null
++const holdWaiting: (() => void)[] = []
++
++/** An open that starts on the home: hold the station and zone files until its first number is painted, at most `capMs`. */
++export function holdForHomeNumber(capMs: number): void {
++  if (numberPainted || held) return
++  held = true
++  holdCap = setTimeout(releaseBootHold, capMs)
++}
++
++/** Let the held files go (the number is painted, the home was left, or the cap ran out). */
++export function releaseBootHold(): void {
++  if (holdCap !== null) clearTimeout(holdCap)
++  holdCap = null
++  if (!held) return
++  held = false
++  for (const w of holdWaiting.splice(0)) w()
++}
++
++/** Resolves at once when nothing is held; otherwise when the hold is let go. */
++export function afterBootHold(): Promise<void> {
++  if (!held) return Promise.resolve()
++  return new Promise((go) => holdWaiting.push(go))
++}
++
++/** Whether the station and zone files are being held for the home's first number. */
++export function bootHeld(): boolean {
++  return held
+ }
+ 
+ /*
+@@ -64,7 +128,7 @@ export function afterHomeNumber(run: () => void, capMs: number): () => void {
+     run()
+   }
+   const cap = setTimeout(go, capMs)
+-  if (numberShown) go()
++  if (numberPainted) go()
+   else numberWaiting.push(go)
+   return () => {
+     done = true
+@@ -85,9 +149,15 @@ export function markHomeTiles(): void {
+ export function resetHomeSpeed(): void {
+   firstNumber = null
+   numberShown = false
++  numberPainted = false
++  loadGen += 1
+   allTiles = null
+   waiting.length = 0
+   numberWaiting.length = 0
++  if (holdCap !== null) clearTimeout(holdCap)
++  holdCap = null
++  held = false
++  holdWaiting.length = 0
+ }
+ 
+ /*
+diff --git a/src/lib/lazyPage.ts b/src/lib/lazyPage.ts
+index 06abcd9..f2928ca 100644
+--- a/src/lib/lazyPage.ts
++++ b/src/lib/lazyPage.ts
+@@ -1,6 +1,7 @@
+ import { lazy, type ComponentType } from 'react'
+ import { PageNotLoaded } from '../components/PageNotLoaded.tsx'
+ import { describe, recordError, stackOf } from './errorLog.ts'
++import { restCssWhenFree } from './restCss.ts'
+ 
+ /**
+  * React's lazy(), but a page whose code does not arrive (no signal, before the
+@@ -49,7 +50,8 @@ export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ def
+   let got: Promise<{ default: T }> | null = null
+   let ready: { default: T } | null = null
+   const once = () => {
+-    got ??= load().then(
++    /* Batch SIMPLE-8, H7 (speed9): and with the whole CSS, so no page draws with only the home's rules (src/lib/restCss.ts). */
++    got ??= Promise.all([load(), restCssWhenFree()]).then(([m]) => m).then(
+       (m) => {
+         ready = m
+         return m
+diff --git a/src/lib/maplibreCss.ts b/src/lib/maplibreCss.ts
+new file mode 100644
+index 0000000..701578a
+--- /dev/null
++++ b/src/lib/maplibreCss.ts
+@@ -0,0 +1,39 @@
++/*
++ * MAPLIBRE'S STYLESHEET, WITH THE MAP, NOT THE HOME (Batch SIMPLE-8, H7,
++ * speed9). It was the first thing in the boot CSS (src/main.tsx), about
++ * 10.5 KB gzip a cold phone downloaded before the home's first number, and
++ * the home draws no map. Now it is asked for by the two maps' loaders
++ * (PlanMode's and SetupMode's MapView, App's DronePage for DroneAirspace),
++ * which wait for it, so no map ever draws without it.
++ *
++ * IN THE SAME PLACE IN THE CASCADE. It must come BEFORE the app's sheets
++ * (src/main.tsx: app.css themes .maplibregl-* with the same specificity, and
++ * the sheet that lands last wins). So the link goes in before the first
++ * stylesheet already in the document (the boot CSS), where the import in
++ * main.tsx used to put it, never appended after the app's own.
++ * tests/maplibreCss.test.ts. The address comes from src/lib/maplibreCssUrl.ts.
++ */
++let loading: Promise<void> | null = null
++
++/** Put the link before the first stylesheet in `doc` (once); resolves when it has loaded or failed. */
++export function ensureMaplibreCss(href: string, doc: Document | null = typeof document === 'undefined' ? null : document): Promise<void> {
++  if (doc === null) return Promise.resolve()
++  if (loading !== null) return loading
++  const link = doc.createElement('link')
++  link.rel = 'stylesheet'
++  link.href = href
++  link.dataset.maplibre = ''
++  loading = new Promise<void>((done) => {
++    link.addEventListener('load', () => done(), { once: true })
++    /* Not come (offline before the worker held it): the map draws as it would have without it, the next open asks again. */
++    link.addEventListener('error', () => done(), { once: true })
++  })
++  const first = doc.head.querySelector('link[rel="stylesheet"], style')
++  doc.head.insertBefore(link, first)
++  return loading
++}
++
++/** Tests only. */
++export function forgetMaplibreCssForTest(): void {
++  loading = null
++}
+diff --git a/src/lib/maplibreCssUrl.ts b/src/lib/maplibreCssUrl.ts
+new file mode 100644
+index 0000000..055d5ad
+--- /dev/null
++++ b/src/lib/maplibreCssUrl.ts
+@@ -0,0 +1,5 @@
++import href from 'maplibre-gl/dist/maplibre-gl.css?url'
++import { ensureMaplibreCss } from './maplibreCss.ts'
++
++/* MapLibre's stylesheet, as the build names it, put in before the boot CSS (src/lib/maplibreCss.ts). */
++export const loadMaplibreCss = (): Promise<void> => ensureMaplibreCss(href)
+diff --git a/src/lib/nearWind.ts b/src/lib/nearWind.ts
+index cb9183e..a4ff03b 100644
+--- a/src/lib/nearWind.ts
++++ b/src/lib/nearWind.ts
+@@ -1,3 +1,5 @@
++import { loadAsosStations } from './asosLazy.ts'
++import { afterBootHold } from './homeSpeed.ts'
+ /*
+  * THE WIND AT THE STATIONS NEAR THE SPOT: NEAREST, THEN FRESHEST (Batch TRUTH,
+  * Section 3). On 12 Nov at 7:24 the Wind page said "Station KNTU 3 kt S ·
+@@ -140,7 +142,7 @@ async function coastalReading(st: NearStation, fetchImpl: typeof fetch): Promise
+  * nearest fresh airport. Inland, the freshest as before.
+  */
+ export async function nearWind(at: LatLon, now: Date, fetchImpl: typeof fetch = fetch, coastal = false): Promise<{ stations: NearStation[]; readings: (NearReading | null)[]; best: NearReading | null }> {
+-  const [{ ASOS_STATIONS }, { COOPS_MET }] = await Promise.all([import('../data/asosStations.ts'), import('../data/coopsMet.ts')])
++  const [{ ASOS_STATIONS }, { COOPS_MET }] = await afterBootHold().then(() => Promise.all([loadAsosStations(), import('../data/coopsMet.ts')]))
+   const near = nearStations(at, ASOS_STATIONS, COOPS_MET)
+   const coast = coastal && !near.some((s) => s.kind === 'coastal') ? nearStations(at, [], COOPS_MET, NEAR_KM, 1) : []
+   const stations = [...near, ...coast]
+diff --git a/src/lib/restCss.ts b/src/lib/restCss.ts
+new file mode 100644
+index 0000000..4f8c47b
+--- /dev/null
++++ b/src/lib/restCss.ts
+@@ -0,0 +1,54 @@
++import { afterBootHold } from './homeSpeed.ts'
++
++/*
++ * THE REST OF THE CSS, AFTER THE HOME'S FIRST NUMBER (Batch SIMPLE-8, H7,
++ * speed9). The build splits the boot CSS (src/lib/bootCssSplit.ts,
++ * vite.config.ts bootCss): index.html links `boot-<hash>.css`, the rules the
++ * home's code can match; `boot-<hash>.all.css` is the whole boot CSS as it
++ * was. This puts the whole one in, right AFTER the boot link, so every rule
++ * is back in its original order and before every page's own sheet: once it
++ * has loaded, every screen is styled exactly as before the split.
++ *
++ * Asked once the boot hold lets go (src/lib/homeSpeed.ts: the home's first
++ * number painted, the home left, or the cap), and at once on an open that
++ * does not start on the home. Every page waits for it (src/lib/lazyPage.ts),
++ * so no page draws with only the home's rules. The dev server has one boot
++ * sheet per file and no split: nothing to do there.
++ */
++let loading: Promise<void> | null = null
++
++/** The boot sheet's link and the whole sheet's address, or null when there is no split (dev, tests). */
++export function restCssOf(doc: Document): { after: Element; href: string } | null {
++  const link = doc.querySelector('link[rel="stylesheet"][href*="/assets/boot-"]')
++  const href = link?.getAttribute('href') ?? null
++  if (link == null || href === null || !/\.css$/.test(href) || /\.all\.css$/.test(href)) return null
++  return { after: link, href: href.replace(/\.css$/, '.all.css') }
++}
++
++/** Put the whole boot CSS in after the boot sheet (once); resolves when it has loaded or failed. */
++export function loadRestCss(doc: Document | null = typeof document === 'undefined' ? null : document): Promise<void> {
++  if (loading !== null) return loading
++  const at = doc === null ? null : restCssOf(doc)
++  if (doc === null || at === null) return Promise.resolve()
++  const link = doc.createElement('link')
++  link.rel = 'stylesheet'
++  link.href = at.href
++  link.dataset.restCss = ''
++  loading = new Promise<void>((done) => {
++    link.addEventListener('load', () => done(), { once: true })
++    /* Not come (no signal, the worker without it): the pages draw with the home's rules; the next open asks again. */
++    link.addEventListener('error', () => done(), { once: true })
++  })
++  at.after.parentNode?.insertBefore(link, at.after.nextSibling)
++  return loading
++}
++
++/** After the boot hold: what every page waits for. */
++export function restCssWhenFree(): Promise<void> {
++  return afterBootHold().then(() => loadRestCss())
++}
++
++/** Tests only. */
++export function forgetRestCssForTest(): void {
++  loading = null
++}
+diff --git a/src/lib/skyFireData.ts b/src/lib/skyFireData.ts
+index a424374..3dfab74 100644
+--- a/src/lib/skyFireData.ts
++++ b/src/lib/skyFireData.ts
+@@ -1,3 +1,4 @@
++import { loadAsosStations } from './asosLazy.ts'
+ /*
+  * THE FIGURES BEHIND SKY FIRE, fetched. Arithmetic is src/core/skyFire.ts.
+  *
+@@ -229,7 +230,7 @@ async function stationsWithin(venue: LatLon, rows: readonly StationFeature[]): P
+     const c = f.geometry?.coordinates
+     let at: LatLon | null = Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number' ? { lat: c[1], lon: c[0] } : null
+     if (at === null) {
+-      bundled ??= new Map((await import('../data/asosStations.ts')).ASOS_STATIONS.map(([sid, , lat, lon]) => [sid, { lat, lon }] as const))
++      bundled ??= new Map((await loadAsosStations()).ASOS_STATIONS.map(([sid, , lat, lon]) => [sid, { lat, lon }] as const))
+       at = bundled.get(id) ?? null
+     }
+     if (at !== null && distanceMeters(venue, at) <= STATION_SKY_KM * 1000) out.push(id)
+diff --git a/src/lib/skyObsData.ts b/src/lib/skyObsData.ts
+index c4641a0..4b50a3a 100644
+--- a/src/lib/skyObsData.ts
++++ b/src/lib/skyObsData.ts
+@@ -1,3 +1,4 @@
++import { loadAsosStations } from './asosLazy.ts'
+ /*
+  * WHAT IS UP THERE NOW, FETCHED (Batch J): the observations the Sky fire
+  * call leans on in the three hours before a sunrise or sunset. Arithmetic is
+@@ -293,7 +294,7 @@ export async function fetchEchoes(venue: LatLon, azimuthDeg: number, reachKm: nu
+ 
+ /** Every station along the line, from the baked list (loaded only for this). */
+ export async function lineStations(venue: LatLon, azimuthDeg: number): Promise<LineStation[]> {
+-  const { ASOS_STATIONS } = await import('../data/asosStations.ts')
++  const { ASOS_STATIONS } = await loadAsosStations()
+   return stationsAlong(venue, azimuthDeg, ASOS_STATIONS)
+ }
+ 
+diff --git a/src/lib/stationNear.ts b/src/lib/stationNear.ts
+index 13a5fdf..b9eaaa8 100644
+--- a/src/lib/stationNear.ts
++++ b/src/lib/stationNear.ts
+@@ -1,3 +1,4 @@
++import { loadAsosStations } from './asosLazy.ts'
+ /*
+  * THE STATION UNDER THE CROSSHAIR (Batch Map, Section 1): when an airport
+  * weather station (ASOS/AWOS, src/data/asosStations.ts) is within
+@@ -15,7 +16,7 @@ type Row = readonly [string, string, number, number]
+ let list: readonly Row[] | null = null
+ 
+ export async function nearestStation(at: LatLon, km = STATION_KM): Promise<{ id: string; name: string; km: number } | null> {
+-  list ??= (await import('../data/asosStations.ts')).ASOS_STATIONS
++  list ??= (await loadAsosStations()).ASOS_STATIONS
+   let best: { id: string; name: string; km: number } | null = null
+   for (const [id, name, lat, lon] of list) {
+     if (Math.abs(lat - at.lat) > 0.3 || Math.abs(lon - at.lon) > 0.4) continue
+diff --git a/src/lib/useBundledPlaceName.ts b/src/lib/useBundledPlaceName.ts
+index a6479d9..83e953f 100644
+--- a/src/lib/useBundledPlaceName.ts
++++ b/src/lib/useBundledPlaceName.ts
+@@ -1,3 +1,5 @@
++import { loadAsosStations } from './asosLazy.ts'
++import { afterBootHold } from './homeSpeed.ts'
+ import { useEffect, useState } from 'react'
+ import type { LatLon } from '../core/geo.ts'
+ import { bundledPlaceName, type NamedPoint } from '../core/nearestPlace.ts'
+@@ -11,7 +13,8 @@ import { bundledPlaceName, type NamedPoint } from '../core/nearestPlace.ts'
+ let loaded: Promise<{ spots: NamedPoint[]; towns: NamedPoint[] }> | null = null
+ 
+ export function bundledPlaces(): Promise<{ spots: NamedPoint[]; towns: NamedPoint[] }> {
+-  loaded ??= Promise.all([import('../data/coastCams.ts'), import('../data/asosStations.ts')]).then(([cams, asos]) => ({
++  /* speed9: the cams' list waits with the stations' (src/lib/asosLazy.ts), off the home's first number. */
++  loaded ??= afterBootHold().then(() => Promise.all([import('../data/coastCams.ts'), loadAsosStations()])).then(([cams, asos]) => ({
+     spots: cams.COAST_CAMS.map((c) => ({ name: c.name, at: c.at })),
+     towns: asos.ASOS_STATIONS.map(([, name, lat, lon]) => ({ name, at: { lat, lon } })),
+   }))
+diff --git a/src/lib/useSurfSea.ts b/src/lib/useSurfSea.ts
+index af59977..0770b68 100644
+--- a/src/lib/useSurfSea.ts
++++ b/src/lib/useSurfSea.ts
+@@ -17,7 +17,7 @@ import { factorHere, jettyHere } from './beachFactorHere.ts'
+ import type { Shelter } from '../core/jettyFactor.ts'
+ import { readReports, REPORTS_CHANGED } from './fieldReportStore.ts'
+ import type { LatLon } from '../core/geo.ts'
+-import { latestBuoys, type BuoyReading } from './buoy.ts'
++import type { BuoyReading } from './buoy.ts'
+ import { coastFacing } from './coast.ts'
+ import { briefWindUrl, fetchBriefWind, fetchMarine, marineUrl, type Hourly } from './tideSheetData.ts'
+ import type { ModelSea } from './waveModels.ts'
+@@ -123,7 +123,8 @@ export function watchSurfSea(key: string, at: LatLon): () => void {
+           facingState: f === 'inland' ? 'inland' : f === 'unavailable' ? 'unavailable' : 'ok',
+         })
+       }
+-      const all = await latestBuoys(at, facing ?? null).catch(() => null)
++      /* Batch SIMPLE-8, H7 (speed9): the buoy code and the NDBC list are their own download, asked here, not with the boot code. */
++      const all = await import('./buoy.ts').then((b) => b.latestBuoys(at, facing ?? null)).catch(() => null)
+       const buoy = all === null ? null : (all[0] ?? null)
+       const buoyLost = buoy === null || (buoy.status === 'none' && buoy.reason === "The buoy didn't load.")
+       /* A lost buoy never replaces one that answered. */
+diff --git a/src/lib/useZoneTable.ts b/src/lib/useZoneTable.ts
+index 5ccc66a..7b54186 100644
+--- a/src/lib/useZoneTable.ts
++++ b/src/lib/useZoneTable.ts
+@@ -1,6 +1,6 @@
+ import { useEffect, useState } from 'react'
+ import { loadZoneTable, onZoneTable, zoneTableReady } from '../core/timezone.ts'
+-import { afterHomeNumber } from './homeSpeed.ts'
++import { afterBootHold, afterHomeNumber } from './homeSpeed.ts'
+ 
+ /* Asked once a home tile shows its first value, at most this long after the first paint; a page that reads a zone asks for it itself when it opens (src/App.tsx withZones). */
+ export const ZONE_TABLE_CAP_MS = 4_000
+@@ -20,8 +20,9 @@ export function useZoneTable(): boolean {
+   const [ready, setReady] = useState(zoneTableReady)
+   useEffect(() => {
+     const off = onZoneTable(() => setReady(true))
++    /* speed9: and never while the boot hold keeps it off the home's first number (src/lib/homeSpeed.ts). */
+     const load = () =>
+-      void loadZoneTable().catch(() => {
++      void afterBootHold().then(loadZoneTable).catch(() => {
+         /* The file did not come (offline, no worker yet): asked again on the next open; the clocks keep their dashes. */
+       })
+     const cancel = afterHomeNumber(load, ZONE_TABLE_CAP_MS)
+diff --git a/src/lib/waterTemp.ts b/src/lib/waterTemp.ts
+index d7d5dc5..e3d99b2 100644
+--- a/src/lib/waterTemp.ts
++++ b/src/lib/waterTemp.ts
+@@ -24,12 +24,10 @@ import { useEffect, useMemo, useState } from 'react'
+ import { useRefreshGeneration } from './freshness.ts'
+ import type { LatLon } from '../core/geo.ts'
+ import { modelSst, parseBuoyWater, parseCoopsWater, parseUsgsWater, pickWater, sitesNear, STATION_KM, RIVER_KM, type WaterReading, type WaterSite } from '../core/waterTemp.ts'
+-import { postBuoy } from './buoy.ts'
+ import { COOPS_URL } from './nearWind.ts'
+ import { TIMEOUT_MS } from './forecast.ts'
+ import { placeKeyOf, resolveReach } from './placeMemory.ts'
+ import { SURF_COAST_M } from './surfSetting.ts'
+-import { NDBC_BUOYS } from '../data/ndbc.ts'
+ 
+ export const USGS_IV_URL = 'https://waterservices.usgs.gov/nwis/iv/'
+ export const WATER_KEY = 'scoutngo.waterTemp.v1'
+@@ -118,11 +116,12 @@ async function defaultSst(at: LatLon): Promise<{ times: readonly number[]; value
+ 
+ const DEFAULT_DEPS: WaterDeps = {
+   fetchImpl: (...a) => fetch(...a),
+-  buoy: (id) => postBuoy(id),
++  /* Batch SIMPLE-8, H7 (speed9): the buoy code and the NDBC list (about 25 KB before minifying) are their own download, asked with the water temperature, not with the boot code. */
++  buoy: async (id) => (await import('./buoy.ts')).postBuoy(id),
+   ocean: defaultOcean,
+   sst: defaultSst,
+   lists: async () => {
+-    const { COOPS_WATER_TEMP } = await import('../data/coopsWaterTemp.ts')
++    const [{ COOPS_WATER_TEMP }, { NDBC_BUOYS }] = await Promise.all([import('../data/coopsWaterTemp.ts'), import('../data/ndbc.ts')])
+     return { coops: COOPS_WATER_TEMP, buoys: NDBC_BUOYS, usgs: async () => (await import('../data/usgsWaterTemp.ts')).USGS_WATER_TEMP }
+   },
+ }
+diff --git a/src/main.tsx b/src/main.tsx
+index 3e02f01..0538b40 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -5,7 +5,9 @@ import { createRoot } from 'react-dom/client'
+ // .maplibregl-ctrl-* with single class selectors, the same specificity we use to
+ // theme them, so whichever sheet lands last wins. Importing it from MapView.tsx
+ // put it last and silently beat every override in app.css.
+-import 'maplibre-gl/dist/maplibre-gl.css'
++// Batch SIMPLE-8, H7 (speed9): no longer in the boot CSS; the maps' loaders put
++// it in, before the first stylesheet, where this import put it
++// (src/lib/maplibreCss.ts).
+ import './styles/tokens.css'
+ import './styles/base.css'
+ import './styles/app.css'
+diff --git a/tests/asosLazy.test.ts b/tests/asosLazy.test.ts
+new file mode 100644
+index 0000000..5b448f2
+--- /dev/null
++++ b/tests/asosLazy.test.ts
+@@ -0,0 +1,67 @@
++import { readdirSync, readFileSync, statSync } from 'node:fs'
++import { join } from 'node:path'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { loadAsosStations } from '../src/lib/asosLazy.ts'
++import { holdForHomeNumber, markHomeNumber, resetHomeSpeed } from '../src/lib/homeSpeed.ts'
++
++/*
++ * Batch SIMPLE-8, H7 (speed9): the airport stations' list and the zone table
++ * stay off the home's first number. Every loader of the stations comes
++ * through src/lib/asosLazy.ts (which waits for the boot hold), and only
++ * src/core/timezone.ts asks for tz-lookup (its callers on the home wait for
++ * the hold, src/lib/useZoneTable.ts).
++ */
++const SRC = join(__dirname, '..', 'src')
++
++function sources(dir: string): string[] {
++  const out: string[] = []
++  for (const name of readdirSync(dir)) {
++    const path = join(dir, name)
++    if (statSync(path).isDirectory()) out.push(...sources(path))
++    else if (/\.tsx?$/.test(name) && !/\.(test|d)\.tsx?$/.test(name)) out.push(path)
++  }
++  return out
++}
++
++const rel = (p: string) => p.slice(SRC.length + 1)
++
++describe('the station and zone files, off the first number', () => {
++  afterEach(() => {
++    resetHomeSpeed()
++    vi.useRealTimers()
++  })
++
++  it('every import of the stations list goes through asosLazy (feedObs, imported by nothing, aside)', () => {
++    const asking = sources(SRC).filter((p) => /from ['"][./]+data\/asosStations\.ts['"]|import\(['"][./]+data\/asosStations\.ts['"]\)/.test(readFileSync(p, 'utf8')))
++    expect(asking.map(rel).sort()).toEqual(['lib/asosLazy.ts', 'lib/feedObs.ts'])
++    const feedObsUsers = sources(SRC).filter((p) => /lib\/feedObs(\.ts)?['"]|\.\/feedObs(\.ts)?['"]/.test(readFileSync(p, 'utf8')))
++    expect(feedObsUsers.map(rel)).toEqual([])
++  })
++
++  it('only core/timezone.ts asks for tz-lookup', () => {
++    const asking = sources(SRC).filter((p) => /['"]tz-lookup['"]/.test(readFileSync(p, 'utf8')))
++    expect(asking.map(rel)).toEqual(['core/timezone.ts'])
++  })
++
++  it('the zone table hook waits for the boot hold', () => {
++    expect(readFileSync(join(SRC, 'lib', 'useZoneTable.ts'), 'utf8')).toMatch(/afterBootHold\(\)\.then\(loadZoneTable\)/)
++  })
++
++  it('the stations list is not asked while the home is held, and is once the number is painted', async () => {
++    vi.useFakeTimers()
++    holdForHomeNumber(6_000)
++    let got = false
++    const asked = loadAsosStations().then((m) => {
++      got = true
++      return m
++    })
++    for (let i = 0; i < 5; i += 1) await Promise.resolve()
++    expect(got).toBe(false)
++    markHomeNumber()
++    vi.advanceTimersByTime(20)
++    vi.useRealTimers()
++    const m = await asked
++    expect(got).toBe(true)
++    expect(m.ASOS_STATIONS.length).toBeGreaterThan(1000)
++  })
++})
+diff --git a/tests/bootCssSplit.test.ts b/tests/bootCssSplit.test.ts
+new file mode 100644
+index 0000000..7f9fe23
+--- /dev/null
++++ b/tests/bootCssSplit.test.ts
+@@ -0,0 +1,39 @@
++import { readFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { describe, expect, it } from 'vitest'
++import { codeTokens, cssPieces, homeCss, requiredClasses, selectorList } from '../src/lib/bootCssSplit.ts'
++
++/* Batch SIMPLE-8, H7 (speed9): the home's CSS before the first paint, the rest after (src/lib/bootCssSplit.ts). */
++describe('the boot CSS split', () => {
++  it('reads top-level rules, at-rules and statements, past strings, comments and url()', () => {
++    const css = `@charset "utf-8";/* a { b } */.a{content:"}"}@media (min-width:1px){.b{x:y}.c{x:z}}.d{background:url(data:image/svg+xml,%3Csvg%3E)}`
++    expect(cssPieces(css).map((p) => p.head)).toEqual(['@charset "utf-8";', '.a', '@media (min-width:1px)', '.d'])
++  })
++
++  it('requires the classes outside brackets and pseudo-class arguments', () => {
++    expect(requiredClasses('.home .tile:not(.off)>a[class~="x.y"]')).toEqual(['home', 'tile'])
++    expect(selectorList('.a,.b:is(.c,.d),e')).toEqual(['.a', '.b:is(.c,.d)', 'e'])
++  })
++
++  it('keeps what the code names, every class-less rule and every font face, in their order', () => {
++    const tokens = codeTokens([`const a = 'home tile'; const b = \`hwtile--\${kind} \${x}\`; el.classList.add("lit"); const c = \`hwtile__h\${s ? ' hwtile__h--sun' : ''}\`; const t = 'hwtile__t'`])
++    const css = ':root{--a:1}.fly{a:1}.home{b:2}@font-face{font-family:x}.hwtile--sky{c:3}.home .fly__x{d:4}@media (x){.fly{e:5}.lit{f:6}}.home,.fly{g:7}body{h:8}.hwtile__h--sun .hwtile__t{i:9}'
++    expect(homeCss(css, tokens)).toBe(':root{--a:1}.home{b:2}@font-face{font-family:x}.hwtile--sky{c:3}@media (x){.lit{f:6}}.home,.fly{g:7}body{h:8}.hwtile__h--sun .hwtile__t{i:9}')
++  })
++
++  it('reads the app sheets whole, and the home sheet is a subsequence of them', () => {
++    const css = ['tokens.css', 'base.css', 'app.css', 'one-style.css', 'look-d.css', 'home-tiles.css'].map((f) => readFileSync(join(__dirname, '..', 'src', 'styles', f), 'utf8')).join('\n')
++    const all = cssPieces(css)
++    expect(all.length).toBeGreaterThan(1000)
++    const home = cssPieces(homeCss(css, codeTokens([readFileSync(join(__dirname, '..', 'src', 'components', 'TileHome.tsx'), 'utf8')])))
++    expect(home.length).toBeGreaterThan(10)
++    expect(home.length).toBeLessThan(all.length)
++    /* In their order: each kept piece is found after the one before it. */
++    let at = 0
++    for (const p of home.filter((q) => !q.head.startsWith('@'))) {
++      const i = all.findIndex((q, k) => k >= at && q.head === p.head && q.body === p.body)
++      expect(i, p.head).toBeGreaterThanOrEqual(at)
++      at = i + 1
++    }
++  })
++})
+diff --git a/tests/maplibreCss.test.ts b/tests/maplibreCss.test.ts
+new file mode 100644
+index 0000000..a3e0677
+--- /dev/null
++++ b/tests/maplibreCss.test.ts
+@@ -0,0 +1,56 @@
++import { readFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { afterEach, describe, expect, it } from 'vitest'
++import { ensureMaplibreCss, forgetMaplibreCssForTest } from '../src/lib/maplibreCss.ts'
++
++/*
++ * Batch SIMPLE-8, H7 (speed9): MapLibre's stylesheet left the boot CSS. The
++ * maps' loaders put it in BEFORE the first stylesheet (where main.tsx's
++ * import used to put it: app.css overrides .maplibregl-* at the same
++ * specificity, and the last sheet wins), and wait for it.
++ */
++const SRC = join(__dirname, '..', 'src')
++const read = (p: string) => readFileSync(join(SRC, p), 'utf8')
++
++interface FakeNode { tag: string; rel?: string; href?: string; dataset: Record<string, string>; on: Record<string, () => void>; addEventListener: (t: string, f: () => void) => void }
++
++function fakeDoc(sheets: string[]) {
++  const node = (tag: string, rel?: string, href?: string): FakeNode => {
++    const n: FakeNode = { tag, rel, href, dataset: {}, on: {}, addEventListener: (t, f) => (n.on[t] = f) }
++    return n
++  }
++  const children: FakeNode[] = [node('meta'), ...sheets.map((h) => node('link', 'stylesheet', h)), node('script')]
++  const head = {
++    children,
++    querySelector: () => children.find((c) => c.tag === 'style' || (c.tag === 'link' && c.rel === 'stylesheet')) ?? null,
++    insertBefore: (n: FakeNode, before: FakeNode | null) => {
++      const at = before === null ? children.length : children.indexOf(before)
++      children.splice(at, 0, n)
++    },
++  }
++  return { head, createElement: (tag: string) => node(tag) } as unknown as Document & { head: typeof head }
++}
++
++describe("MapLibre's stylesheet, with the map", () => {
++  afterEach(() => forgetMaplibreCssForTest())
++
++  it('goes in before the boot CSS, once', async () => {
++    const doc = fakeDoc(['/assets/boot.css', '/assets/Menu.css'])
++    const asked = ensureMaplibreCss('/assets/maplibre-gl.css', doc)
++    const kids = (doc.head as unknown as { children: FakeNode[] }).children
++    expect(kids.map((c) => c.href ?? c.tag)).toEqual(['meta', '/assets/maplibre-gl.css', '/assets/boot.css', '/assets/Menu.css', 'script'])
++    expect(ensureMaplibreCss('/assets/maplibre-gl.css', doc)).toBe(asked)
++    expect(kids.filter((c) => c.href === '/assets/maplibre-gl.css')).toHaveLength(1)
++    kids[1].on.load()
++    await asked
++  })
++
++  it('is not in the boot code, and every map loader waits for it', () => {
++    expect(read('main.tsx')).not.toMatch(/^import ['"]maplibre-gl\/dist\/maplibre-gl\.css['"]/m)
++    /* The two modules that build a maplibregl.Map, and the loaders that bring them in. */
++    expect(read('components/PlanMode.tsx')).toMatch(/Promise\.all\(\[import\('\.\/MapView\.tsx'\), loadMaplibreCss\(\)\]\)/)
++    expect(read('components/SetupMode.tsx')).toMatch(/Promise\.all\(\[import\('\.\/MapView\.tsx'\), loadMaplibreCss\(\)\]\)/)
++    expect(read('App.tsx')).toMatch(/Promise\.all\(\[import\('\.\/components\/DronePage\.tsx'\), loadMaplibreCss\(\)\]\)/)
++    expect(read('components/DronePage.tsx')).toMatch(/from '\.\/DroneAirspace\.tsx'/)
++  })
++})
+diff --git a/tests/restCss.test.ts b/tests/restCss.test.ts
+new file mode 100644
+index 0000000..8dca1f9
+--- /dev/null
++++ b/tests/restCss.test.ts
+@@ -0,0 +1,82 @@
++import { readFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { holdForHomeNumber, markHomeNumber, resetHomeSpeed } from '../src/lib/homeSpeed.ts'
++import { forgetRestCssForTest, loadRestCss, restCssOf, restCssWhenFree } from '../src/lib/restCss.ts'
++
++/*
++ * Batch SIMPLE-8, H7 (speed9): the whole boot CSS goes in right after the
++ * home's boot sheet, once the home's first number is painted, so every rule
++ * is back in its order before any page's own sheet (src/lib/restCss.ts).
++ */
++interface FakeNode { tag: string; rel?: string; href?: string; dataset: Record<string, string>; on: Record<string, () => void>; parentNode: unknown; getAttribute: (k: string) => string | null; addEventListener: (t: string, f: () => void) => void }
++
++function fakeDoc(sheets: string[]) {
++  const children: FakeNode[] = []
++  const head = {
++    children,
++    insertBefore: (n: FakeNode, before: FakeNode | null) => {
++      n.parentNode = head
++      children.splice(before === null ? children.length : children.indexOf(before), 0, n)
++    },
++  }
++  const node = (tag: string, rel?: string, href?: string): FakeNode => {
++    const n: FakeNode = { tag, rel, href, dataset: {}, on: {}, parentNode: head, getAttribute: (k) => (k === 'href' ? (n.href ?? null) : null), addEventListener: (t, f) => (n.on[t] = f) }
++    Object.defineProperty(n, 'nextSibling', { get: () => children[children.indexOf(n) + 1] ?? null })
++    return n
++  }
++  children.push(node('meta'), ...sheets.map((h) => node('link', 'stylesheet', h)), node('script'))
++  return {
++    head,
++    createElement: (tag: string) => node(tag),
++    querySelector: () => children.find((c) => c.tag === 'link' && c.rel === 'stylesheet' && (c.href ?? '').includes('/assets/boot-')) ?? null,
++  } as unknown as Document
++}
++
++const kidsOf = (doc: Document) => (doc as unknown as { head: { children: FakeNode[] } }).head.children
++
++describe('the rest of the CSS', () => {
++  afterEach(() => {
++    forgetRestCssForTest()
++    resetHomeSpeed()
++    vi.useRealTimers()
++  })
++
++  it('goes in right after the boot sheet, before any page sheet already there, once', async () => {
++    const doc = fakeDoc(['/assets/boot-Ab12.css', '/assets/Menu-Cd34.css'])
++    expect(restCssOf(doc)?.href).toBe('/assets/boot-Ab12.all.css')
++    const asked = loadRestCss(doc)
++    expect(loadRestCss(doc)).toBe(asked)
++    const kids = kidsOf(doc)
++    expect(kids.map((c) => c.href ?? c.tag)).toEqual(['meta', '/assets/boot-Ab12.css', '/assets/boot-Ab12.all.css', '/assets/Menu-Cd34.css', 'script'])
++    kids[2].on.load()
++    await asked
++  })
++
++  it('does nothing where there is no split (the dev server)', async () => {
++    const doc = fakeDoc([])
++    expect(restCssOf(doc)).toBeNull()
++    await loadRestCss(doc)
++    expect(kidsOf(doc)).toHaveLength(2)
++  })
++
++  it('waits for the home number to be painted when the open starts on the home', async () => {
++    vi.useFakeTimers()
++    holdForHomeNumber(6_000)
++    let done = false
++    void restCssWhenFree().then(() => (done = true))
++    for (let i = 0; i < 5; i += 1) await Promise.resolve()
++    expect(done).toBe(false)
++    markHomeNumber()
++    vi.advanceTimersByTime(20)
++    for (let i = 0; i < 5; i += 1) await Promise.resolve()
++    /* No document here: nothing to link, it settles. */
++    expect(done).toBe(true)
++  })
++
++  it('every page waits for it, and App asks for it with the hold', () => {
++    const src = (p: string) => readFileSync(join(__dirname, '..', 'src', p), 'utf8')
++    expect(src('lib/lazyPage.ts')).toMatch(/Promise\.all\(\[load\(\), restCssWhenFree\(\)\]\)/)
++    expect(src('App.tsx')).toMatch(/holdForHomeNumber\(BOOT_HOLD_CAP_MS\)[\s\S]{0,300}void restCssWhenFree\(\)/)
++  })
++})
+diff --git a/vite.config.ts b/vite.config.ts
+index b2a3ee4..ee50286 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,4 +1,6 @@
+ import { execSync } from 'node:child_process'
++import { readFileSync } from 'node:fs'
++import { codeTokens, homeCss } from './src/lib/bootCssSplit.ts'
+ import react from '@vitejs/plugin-react'
+ import { configDefaults, defineConfig } from 'vitest/config'
+ 
+@@ -222,6 +224,49 @@ function serviceWorker(id: string) {
+ }
+ 
+ 
++/*
++ * THE HOME'S CSS FIRST (Batch SIMPLE-8, H7, speed9; src/lib/bootCssSplit.ts).
++ * The boot sheet keeps the rules the home's code can match; the whole sheet,
++ * unchanged, is written beside it as boot-<hash>.all.css, which the app
++ * links right after it once the home's first number is painted
++ * (src/lib/restCss.ts). Runs before the service worker's plugin, so the
++ * worker keeps both. tests/bootCssSplit.test.ts.
++ */
++/* Drawn by the home but not in the boot code: the Just-weather home shows the Weather page inline (src/components/TileHome.tsx). */
++const HOME_CSS_EXTRA_ROOTS = ['/src/components/WeatherPage.tsx']
++type BundleFile = { type: string; fileName: string; name?: string; source?: string | Uint8Array; modules?: Record<string, unknown>; viteMetadata?: { importedCss?: Set<string> } }
++function bootCss() {
++  return {
++    name: 'scoutngo-boot-css',
++    apply: 'build' as const,
++    generateBundle(
++      this: { emitFile: (file: { type: 'asset'; fileName: string; source: string }) => string; getModuleInfo: (id: string) => { importedIds: readonly string[] } | null },
++      _options: unknown,
++      bundle: Record<string, BundleFile>,
++    ) {
++      const boot = Object.values(bundle).find((f) => f.type === 'chunk' && f.name === 'boot')
++      const cssName = [...(boot?.viteMetadata?.importedCss ?? [])].find((n) => /^assets\/boot-[^/]+\.css$/.test(n)) ?? Object.keys(bundle).find((n) => /^assets\/boot-[^/]+\.css$/.test(n))
++      const css = cssName === undefined ? undefined : bundle[cssName]
++      if (boot === undefined || css === undefined || css.type !== 'asset' || css.source === undefined) throw new Error('scoutngo-boot-css: no boot chunk or no boot CSS to split')
++      const ids = new Set(Object.keys(boot.modules ?? {}))
++      const todo = HOME_CSS_EXTRA_ROOTS.map((r) => `${process.cwd()}${r}`)
++      const walked = new Set<string>()
++      while (todo.length > 0) {
++        const id = todo.pop() as string
++        if (walked.has(id)) continue
++        walked.add(id)
++        ids.add(id)
++        for (const next of this.getModuleInfo(id)?.importedIds ?? []) todo.push(next)
++      }
++      const src = `${process.cwd()}/src/`
++      const sources = [...ids].filter((id) => id.startsWith(src) && /\.tsx?$/.test(id)).map((id) => readFileSync(id, 'utf8'))
++      const whole = typeof css.source === 'string' ? css.source : new TextDecoder().decode(css.source)
++      this.emitFile({ type: 'asset', fileName: cssName!.replace(/\.css$/, '.all.css'), source: whole })
++      css.source = homeCss(whole, codeTokens(sources))
++    },
++  }
++}
++
+ const BUILD_ID_ONCE = buildId()
+ 
+ /*
+@@ -250,7 +295,7 @@ function bootModules(info: (id: string) => { importedIds: readonly string[] } |
+ }
+ 
+ export default defineConfig({
+-  plugins: [react(), stampBuildId(BUILD_ID_ONCE), serviceWorker(BUILD_ID_ONCE)],
++  plugins: [react(), stampBuildId(BUILD_ID_ONCE), bootCss(), serviceWorker(BUILD_ID_ONCE)],
+   define: {
+     __BUILD_ID__: JSON.stringify(BUILD_ID_ONCE),
+     __BUILD_DIRTY__: JSON.stringify(buildDirty()),
