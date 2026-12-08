@@ -62,12 +62,13 @@ describe('one Weather page', () => {
     expect(page({ focus: 'fog' })).toContain('data-focus="fog"')
     expect(page()).not.toContain('data-focus')
   })
-  it('an hour of the home\'s strip: that hour in the headline, with Back to now', () => {
+  /* SIMPLE-8 item 3: with WEATHER_HOUR_HEADLINE off the header is always now, even here; no "Back to now". */
+  it('an hour of the home\'s strip: the headline still at now, no Back to now', () => {
     const at = H0 + 4 * 3_600_000
     const h = page({ at })
-    expect(h).toContain(`data-weather-at="${at}"`)
-    expect(h).toContain('Back to now')
-    expect(h).not.toContain('data-shared="temp"')
+    expect(h).not.toContain('data-weather-at')
+    expect(h).not.toMatch(/Back to now/i)
+    expect(h).toContain('data-shared="temp"')
   })
 })
 

@@ -335,3 +335,30 @@
   text-align: center;
   color: rgb(255 255 255 / 0.8);
 }
+
+/* ---------------------------------------------------------------- the picked hour (SIMPLE-8 item 3) */
+/* A tap on an hour highlights it here and says its values under the strip; the header stays at now. */
+.wglass__hourbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.wglass__hour--picked .wglass__hourbtn {
+  background: rgb(255 255 255 / 0.18);
+}
+.wglass__picked {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--d-edge);
+  font-size: var(--text-sm);
+}

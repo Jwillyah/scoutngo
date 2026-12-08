@@ -81,6 +81,19 @@ export const WEATHER_TWO_PAGES = false
 export const WEATHER_GLASS = true
 
 /**
+ * Batch SIMPLE-8, item 3 ("Weather page"; phone check 8 Dec 7:59 AM): an hour
+ * of the home's strip put THAT hour in the Weather page's header ("10 AM ·
+ * Few clouds · 48° · 7 kt") with a "Back to now" button, while the tiles
+ * under it said now ("Clear · 12 kt NNE"): it read as a contradiction. OFF:
+ * the header always says now and there is no "Back to now"; an hour of the
+ * home's strip opens the Sky Glass page with that hour highlighted in its
+ * 48-hour strip, its values said there, and a tap on an hour of that strip
+ * does the same. On: the old one page with the hour in its header and "Back
+ * to now", unchanged.
+ */
+export const WEATHER_HOUR_HEADLINE = false
+
+/**
  * The Surf page's old body (the headline, the day's range chart, the buoy
  * card, the cam link, the week, the field report) as the page itself. OFF:
  * the Surf page is the tap-in skeleton now (Batch SIMPLE-2, Section 4, boards

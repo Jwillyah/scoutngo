@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getMoonIllumination, getMoonPosition, getPosition, getTimes } from 'suncalc'
 import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
 import type { LatLon } from '../core/geo.ts'
 import { fogWords } from '../core/fogRisk.ts'
-import { freshSky, skyCondition } from '../core/skyWord.ts'
+import { skyCondition } from '../core/skyWord.ts'
+import { FORECAST_SAID, weatherSkyNow } from '../core/weatherSkyNow.ts'
+import { satLatestFor } from '../lib/useBriefing.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
@@ -59,6 +61,8 @@ export interface WeatherGlassProps {
   units: Units
   now: Date
   layout: 'page' | 'home'
+  /** SIMPLE-8 item 3: an hour (ms, the hour's start) to highlight in the 48-hour strip, from an hour of the home's strip; the header stays at now. */
+  at?: number | null
   onBack: () => void
   onMap?: () => void
   onRadar: (scanAt: Date | null) => void
@@ -76,13 +80,20 @@ export interface WeatherGlassProps {
 
 const NOT_SAID = 'the forecast did not say'
 
-export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, onBack, onMap, onRadar, onTile, onSpot, alerts = null, skyCall = null, details }: WeatherGlassProps) {
+export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, at: openAt = null, onBack, onMap, onRadar, onTile, onSpot, alerts = null, skyCall = null, details }: WeatherGlassProps) {
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
   const [wx, setWx] = useState<Hourly | null>(null)
   const [extra, setExtra] = useState<Hourly | null>(null)
   const [view, setView] = useState<'main' | 'days' | 'models' | 'details'>('main')
+  /*
+   * SIMPLE-8 item 3: the hour picked in the strip. It is highlighted there and
+   * its values said there; the header, H/L and the tiles stay at now (8 Dec
+   * 7:59: the header at 10 AM over tiles at now read as a contradiction).
+   */
+  const [picked, setPicked] = useState<number | null>(openAt)
+  const hoursRef = useRef<HTMLOListElement | null>(null)
   const fr = useFogRain(venue, now, timeZone, { radar: nowcast?.radar ?? null })
   useEffect(() => {
     let live = true
@@ -92,6 +103,14 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, o
       live = false
     }
   }, [venue.lat, venue.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* An hour opened from the home's strip: the strip scrolls sideways to show it (the page itself does not move). */
+  useEffect(() => {
+    if (openAt === null || view !== 'main') return
+    const ol = hoursRef.current
+    const li = ol?.querySelector<HTMLElement>('[data-weather-at]') ?? null
+    if (ol === null || li === null) return
+    ol.scrollLeft += li.getBoundingClientRect().left - ol.getBoundingClientRect().left - li.getBoundingClientRect().width
+  }, [openAt, view])
 
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   const degDiff = (c: number) => `${Math.round(units.temperature === 'F' ? (c * 9) / 5 : c)}°`
@@ -107,8 +126,17 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, o
   const today = localDate(now, timeZone)
   const dayTemps = wx === null ? [] : wx.times.map((t, i) => ({ t, v: wx.values.temperature_2m?.[i] ?? null })).filter((x) => x.v !== null && localDate(new Date(x.t), timeZone) === today).map((x) => x.v as number)
   const temp = at(wx, 'temperature_2m', now)
-  const skyAt = (t: Date, station: ReturnType<typeof freshSky>) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station })
-  const cond = skyAt(now, freshSky(obs, now))
+  /* An hour of the forecast's sky (src/core/skyWord.ts). */
+  const skyAt = (t: Date) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station: null })
+  /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts: a report under 45 min, else the satellite's frame, else the forecast, said as such). The header, the strip's Now and the sky behind are all this. */
+  const cond = weatherSkyNow({
+    station: obs?.sky != null && obs.skyAt != null ? { sky: obs.sky, at: obs.skyAt, visMi: obs.visMi } : null,
+    sat: satLatestFor(venue.lat, venue.lon),
+    code: at(wx, 'weather_code', now),
+    layers: wx === null ? null : { low: at(wx, 'cloud_cover_low', now), mid: at(wx, 'cloud_cover_mid', now), high: at(wx, 'cloud_cover_high', now) },
+    day: sunUp(now),
+    now,
+  })
   const wind = windAt(wx, now, obs)
   const feels = at(extra, 'apparent_temperature', now)
   const hum = at(extra, 'relative_humidity_2m', now)
@@ -304,7 +332,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, o
 
   const how = (
     <>
-      <p>The temperature, the sky word, high and low: Open-Meteo's forecast for this spot, the home's own numbers.</p>
+      <p>The temperature, high and low: Open-Meteo's forecast for this spot, the home's own numbers.</p>
+      <p>The sky word: {cond === null ? 'nothing said it.' : cond.from === 'station' ? `${cond.source}: the nearest airport's report, under 45 minutes old.` : cond.from === 'satellite' ? "the satellite's latest frame over the spot (no airport report under 45 minutes old)." : 'the forecast, and it says so (no airport report or satellite frame under 45 minutes old).'}</p>
       <p>The summary is built from those numbers: the rain chance by the hour, the strongest gust in the next 12 hours, tomorrow's high against today's.</p>
       <p>Rain in the last hours: the forecast's own hourly amounts, added up. "Rain ended" only after a tenth of an inch or more in the last 3 hours.</p>
       <p>The 7 days: {state === null ? 'the forecast models, once they answer.' : `${state.models.length} forecast models, each corrected for how it has done here and blended by it.`}</p>
@@ -317,12 +346,23 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, o
   const forecasts = state === null ? null : forecastsWord(dayAgreement(state.hours.filter((h) => localDate(h.at, timeZone) === today)))
   if (view === 'details') return <>{details(() => setView('main'))}</>
 
+  /* SIMPLE-8 item 3: the picked hour's values, said in the strip's card, never in the header. */
+  const pickedLine = (() => {
+    if (picked === null || picked <= now.getTime() || picked >= hour0 + 48 * 3_600_000) return null
+    const t = new Date(picked + 1_800_000)
+    const w = windAt(wx, t, obs, now)
+    const chance = blendAt(picked)?.rain.chance ?? null
+    const word = skyAt(t)?.word ?? null
+    const temp1 = at(wx, 'temperature_2m', t)
+    const rest = [word, temp1 === null ? null : deg(temp1), chance === null ? null : `rain ${Math.round(chance * 100)}%`, w === null ? null : `wind ${speed(w.mps)}${w.fromDeg === null ? '' : ` ${compass(w.fromDeg)}`}`].filter((x) => x !== null)
+    return `${hourWord(new Date(picked))}: ${rest.length === 0 ? NOT_SAID : rest.join(' · ')}`
+  })()
   const hl = (
     <p className="wglass__hl num">
       H:{deg(dayTemps.length === 0 ? (days[0]?.hi ?? null) : Math.max(...dayTemps))} L:{deg(dayTemps.length === 0 ? (days[0]?.lo ?? null) : Math.min(...dayTemps))}
     </p>
   )
-  const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
+  const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), cond?.from === 'forecast' ? FORECAST_SAID : null, fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
 
   const body = (
     <>
@@ -356,7 +396,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, o
         <p className="wglass__words" data-fog-rain={fr.rainLine ?? undefined}>
           {sentences.length > 0 ? sentences.join(' ') : wx === null ? 'Reading the forecast…' : `The forecast did not say.`}
         </p>
-        <ol className="hstrip wpage__hours wpage__hours--48 wglass__hours" aria-label="The next 48 hours">
+        <ol ref={hoursRef} className="hstrip wpage__hours wpage__hours--48 wglass__hours" aria-label="The next 48 hours: tap an hour for its values here">
           {strip.map((c) => {
             if (c.kind === 'sun') {
               return (
@@ -368,19 +408,29 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, o
               )
             }
             const t = new Date(c.at + 1_800_000)
-            const cc = skyAt(t, null)
             const isNow = c.at <= now.getTime()
+            /* The strip's Now is the header's one sky word (its icon), never a second reading; later hours are the forecast's. */
+            const cc = isNow && cond?.icon != null ? { icon: cond.icon } : skyAt(t)
             const chance = blendAt(c.at)?.rain.chance ?? null
+            const on = !isNow && picked === c.at
+            const label = isNow ? 'Now' : formatShortHour(new Date(c.at), timeZone)
             return (
-              <li key={c.at} className="hstrip__step wglass__hour">
-                <span className="wglass__at">{isNow ? 'Now' : formatShortHour(new Date(c.at), timeZone)}</span>
-                {cc === null ? <span className="wglass__icon">—</span> : <SkyIconSvg icon={cc.icon} className="wglass__icon" />}
-                <span className="wglass__pct num">{chance === null || chance < 0.1 ? '' : `${Math.round(chance * 100)}%`}</span>
-                <span className="wglass__t num">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
+              <li key={c.at} className={`hstrip__step wglass__hour${on ? ' wglass__hour--picked' : ''}`} data-weather-at={on ? String(c.at) : undefined}>
+                <button type="button" className="wglass__hourbtn" aria-pressed={on} aria-label={isNow ? 'Now' : `${hourWord(new Date(c.at))}: its values here`} onClick={() => setPicked(isNow || on ? null : c.at)}>
+                  <span className="wglass__at">{label}</span>
+                  {cc === null ? <span className="wglass__icon">—</span> : <SkyIconSvg icon={cc.icon} className="wglass__icon" />}
+                  <span className="wglass__pct num">{chance === null || chance < 0.1 ? '' : `${Math.round(chance * 100)}%`}</span>
+                  <span className="wglass__t num">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
+                </button>
               </li>
             )
           })}
         </ol>
+        {pickedLine === null ? null : (
+          <p className="wglass__picked" data-hour-picked={String(picked)}>
+            {pickedLine}
+          </p>
+        )}
       </section>
 
       {state === null ? (

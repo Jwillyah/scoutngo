@@ -228,6 +228,21 @@ export function satFor(lat: number, lon: number, event: number): { read: SatRead
   loadSats()
   return sats.get(satKey(lat, lon, event)) ?? null
 }
+/**
+ * SIMPLE-8 item 3: the newest satellite read kept for this spot, with its event, for the Weather page's one sky
+ * word now (src/core/weatherSkyNow.ts, which judges its age by src/core/skyFace.ts nowSky). Only what the
+ * briefing already read: nothing is asked.
+ */
+export function satLatestFor(lat: number, lon: number): { read: SatRead; event: Date } | null {
+  loadSats()
+  const prefix = `${lat.toFixed(2)},${lon.toFixed(2)}@`
+  let best: { read: SatRead; event: Date } | null = null
+  for (const [k, v] of sats) {
+    if (!k.startsWith(prefix) || v.read === null) continue
+    if (best === null || v.read.at.getTime() > best.read.at.getTime()) best = { read: v.read, event: new Date(v.event) }
+  }
+  return best
+}
 /** H10: the frame read before satFor's, this session; null with only one. */
 export function satBeforeFor(lat: number, lon: number, event: number): SatRead | null {
   return prevSats.get(satKey(lat, lon, event)) ?? null

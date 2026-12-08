@@ -271,8 +271,11 @@ try {
             await page.locator('.home .hwtile__h[data-slot="hour"]').nth(4).click({ timeout: 3000 }).catch(() => {})
             await page.waitForTimeout(2500)
             const got = await page.evaluate(`document.querySelector('[data-weather-at]')?.dataset.weatherAt ?? null`)
-            console.log(`    tap on hour ${want}: the Weather page at ${got}`)
+            /* SIMPLE-8 item 3: the hour is picked inside the page's strip; the header stays at now and nothing says "Back to now". */
+            const head = JSON.parse(await page.evaluate(`JSON.stringify({ inStrip: document.querySelector('[data-weather-at]')?.closest('.wpage__hours') != null, headAt: document.querySelector('[data-weather-head][data-weather-at], [data-weather-head] [data-weather-at]') !== null, back: /Back to now/i.test(document.querySelector('.wpage')?.innerText ?? '') })`))
+            console.log(`    tap on hour ${want}: the Weather page at ${got} (in its strip ${head.inStrip}, header at the hour ${head.headAt}, "Back to now" ${head.back})`)
             if (got === null || got !== want) fail(`${name}: a tap on an hour of the strip did not open the Weather page at it (wanted ${want}, got ${got})`)
+            else if (!head.inStrip || head.headAt || head.back) fail(`${name}: the hour opened in the header, not the strip (${JSON.stringify(head)})`)
             else taps += 1
           }
         }

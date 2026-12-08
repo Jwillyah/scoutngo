@@ -3,15 +3,15 @@ import { getPosition, getTimes } from 'suncalc'
 import type { LatLon } from '../core/geo.ts'
 import { groundOf } from '../core/homeDay.ts'
 import { fogWords } from '../core/fogRisk.ts'
-import { freshSky, skyCondition } from '../core/skyWord.ts'
-import { cloudWords, localDate } from '../core/modelSkill.ts'
-import type { MetarSky } from '../core/metar.ts'
+import { skyCondition } from '../core/skyWord.ts'
+import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
-import { cloudTile, pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
+import { pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
 import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../core/weatherWords.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
-import { nearestStation, stationReport } from '../lib/stationNear.ts'
+import { satLatestFor } from '../lib/useBriefing.ts'
+import { cloudTileNow, skyNowLine, weatherSkyNow } from '../core/weatherSkyNow.ts'
 import { fetchBriefWind, fetchWeatherExtras, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { formatTemperature, type Units } from '../lib/units.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
@@ -28,7 +28,7 @@ import { DaysPage, ModelsPage } from './WeatherPages.tsx'
 import { TapInPage, type TapInPageProps, type TapInRow } from './TapInPage.tsx'
 import { WeatherChart } from './WeatherChart.tsx'
 import { CHART_HOURS, type ChartHour } from '../core/weatherChart.ts'
-import { WEATHER_GLASS, WEATHER_PAGE_OLD_FIRST, WEATHER_TWO_PAGES } from '../config/flags.ts'
+import { WEATHER_GLASS, WEATHER_HOUR_HEADLINE, WEATHER_PAGE_OLD_FIRST, WEATHER_TWO_PAGES } from '../config/flags.ts'
 import { WeatherGlass, type GlassTarget } from './WeatherGlass.tsx'
 import type { SkyStep } from '../core/skyStep.ts'
 import { WeatherDayChart } from './WeatherDayChart.tsx'
@@ -128,7 +128,8 @@ interface WeatherPageProps {
 export function WeatherPage(props: WeatherPageProps) {
   const now0 = Math.floor(props.now.getTime() / 3_600_000) * 3_600_000
   const later = props.at != null && props.at >= now0 + 3_600_000
-  if (!WEATHER_GLASS || props.focus === 'fog' || (later && props.layout !== 'home')) return <WeatherPageOld {...props} />
+  /* SIMPLE-8 item 3: an hour opens the glass page with that hour highlighted in its strip; the header stays at now (src/config/flags.ts WEATHER_HOUR_HEADLINE). */
+  if (!WEATHER_GLASS || props.focus === 'fog' || (WEATHER_HOUR_HEADLINE && later && props.layout !== 'home')) return <WeatherPageOld {...props} />
   return (
     <WeatherGlass
       venue={props.venue}
@@ -137,6 +138,7 @@ export function WeatherPage(props: WeatherPageProps) {
       units={props.units}
       now={props.now}
       layout={props.layout ?? 'page'}
+      at={later ? (props.at ?? null) : null}
       onBack={props.onBack}
       onMap={props.onMap}
       onRadar={props.onRadar}
@@ -155,12 +157,11 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const obs = useStationObs(venue)
   const [wx, setWx] = useState<Hourly | null>(null)
   const [extra, setExtra] = useState<Hourly | null>(null)
-  const [sky, setSky] = useState<MetarSky | null>(null)
   const [view, setView] = useState<'main' | 'days' | 'models'>('main')
   /* Batch SIMPLE-2, Section 4: the skeleton page first; "More details ›" opens the old page, unchanged (src/config/flags.ts WEATHER_PAGE_OLD_FIRST). */
   const [more, setMore] = useState(WEATHER_PAGE_OLD_FIRST)
-  /* The hour on show: the one the home's strip opened (a later hour), else now; "Back to now" brings it back. The page mounts afresh each time it opens. */
-  const [hourAt, setHourAt] = useState<number | null>(openAt !== null && openAt >= Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 3_600_000 ? openAt : null)
+  /* The hour on show: the one the home's strip opened (a later hour), else now; "Back to now" brings it back. The page mounts afresh each time it opens. SIMPLE-8 item 3: only with WEATHER_HOUR_HEADLINE on; off, the header is always now. */
+  const [hourAt, setHourAt] = useState<number | null>(WEATHER_HOUR_HEADLINE && openAt !== null && openAt >= Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 3_600_000 ? openAt : null)
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, the home's own (src/lib/useFogRain.ts), with this page's radar scan. */
   const fr = useFogRain(venue, now, timeZone, { radar: nowcast?.radar ?? null })
   /* Addendum 5, F5: the one chart's hours, from the hour now, and the fog in each (src/core/fogRisk.ts through useFogRain: the home's own fog). */
@@ -224,10 +225,6 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
     let live = true
     void fetchBriefWind(venue).then((w) => live && setWx(w), () => undefined)
     void fetchWeatherExtras(venue).then((x) => live && setExtra(x), () => undefined)
-    /* The Cloud tile: the nearest airport station's latest report (only its id is asked), within 25 km. */
-    void nearestStation(venue, 25)
-      .then((s) => (s === null ? null : stationReport(s.id)))
-      .then((r) => live && setSky(r?.sky ?? null), () => undefined)
     return () => {
       live = false
     }
@@ -249,9 +246,18 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const today = localDate(now, timeZone)
   const dayTemps = wx === null ? [] : wx.times.map((t, i) => ({ t, v: wx.values.temperature_2m?.[i] ?? null })).filter((x) => x.v !== null && localDate(new Date(x.t), timeZone) === today).map((x) => x.v as number)
   const temp = at(wx, 'temperature_2m', now)
-  /* One sky word (src/core/skyWord.ts, Batch NOW 1.3): the station's when fresh, else the layers. */
-  const skyAt = (t: Date, station: ReturnType<typeof freshSky>) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station })
-  const cond = skyAt(now, freshSky(obs, now))
+  /* One sky word (src/core/skyWord.ts, Batch NOW 1.3) for an hour of the forecast. */
+  const skyAt = (t: Date, station: null) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station })
+  /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts); the header and the Cloud tile are both this. */
+  const cond = weatherSkyNow({
+    station: obs?.sky != null && obs.skyAt != null ? { sky: obs.sky, at: obs.skyAt, visMi: obs.visMi } : null,
+    sat: satLatestFor(venue.lat, venue.lon),
+    code: at(wx, 'weather_code', now),
+    layers: wx === null ? null : { low: at(wx, 'cloud_cover_low', now), mid: at(wx, 'cloud_cover_mid', now), high: at(wx, 'cloud_cover_high', now) },
+    day: sunUp(now),
+    now,
+  })
+  const condLine = skyNowLine(cond)
   const feels = at(extra, 'apparent_temperature', now)
   const wind = windAt(wx, now, obs)
 
@@ -277,9 +283,8 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const dew = at(extra, 'dew_point_2m', now)
   const hpa = at(extra, 'pressure_msl', now)
   const trend = pressureTrend(hpa, at(extra, 'pressure_msl', new Date(now.getTime() - 3 * 3_600_000)))
-  const blendNow = state?.hours.find((h) => Math.abs(h.at.getTime() - now.getTime()) <= 1_800_000) ?? null
-  /* Batch NOW, Section 1.3: without a station, the tile says the headline's one sky word, never a second one. */
-  const cloud = cloudTile(sky, blendNow?.cloud.value ?? null, (pct) => cond?.word ?? cloudWords(pct))
+  /* SIMPLE-8 item 3: the tile says the headline's one sky word, from the same value, never a second reading (src/core/weatherSkyNow.ts cloudTileNow). */
+  const cloud = cloudTileNow(cond)
   const imperial = units.distance === 'ft'
   const tiles: { k: string; label: string; big: string; line: string }[] = [
     { k: 'wind', label: 'Wind', big: windWords(wind, units.wind) ?? '—', line: gustWords(wind, units.wind) ?? 'gusts not said' },
@@ -312,7 +317,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
       <p>The temperature, the sky word, high and low: Open-Meteo's forecast for this spot, the home's own numbers.</p>
       <p>The wind: the same forecast{obs === null ? '' : `, leaned toward ${obs.id}'s report of ${formatShortHour(obs.at, timeZone)}`}, worked out on this phone.</p>
       <p>Feels-like, UV, humidity, dew point, pressure: Open-Meteo, by the hour. Pressure's trend: now against three hours ago; under 1 hPa is steady.</p>
-      <p>Cloud: {sky === null ? 'the blended forecast\'s cover (no report came back from an airport station within 25 km).' : `${sky.station}'s latest report, the most cloud it gives and how high.`}</p>
+      <p>The sky word and Cloud: {cond === null ? 'nothing said it.' : cond.from === 'station' ? `${cond.source}: the nearest airport's report, under 45 minutes old.` : cond.from === 'satellite' ? 'the satellite\'s latest frame over the spot (no airport report under 45 minutes old).' : 'the forecast (no airport report or satellite frame under 45 minutes old).'}</p>
       <p>Rain and the 7 days: {state === null ? 'the models, once they answer.' : `${state.models.length} models (${state.models.map(modelName).join(', ')}), each corrected for how it has done here and blended by it.`}</p>
       <p>Radar: the nearest rain on the latest scan.</p>
     </>
@@ -356,7 +361,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
               {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
             </p>
             <div className="wpage__side">
-              <p className="wpage__cond">{cond?.word ?? '—'}</p>
+              <p className="wpage__cond" data-condition>{condLine ?? '—'}</p>
               <p className="wpage__line num">
                 feels {deg(feels)} · H {deg(dayTemps.length === 0 ? null : Math.max(...dayTemps))} L {deg(dayTemps.length === 0 ? null : Math.min(...dayTemps))}
               </p>
@@ -483,7 +488,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
                   {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
                 </p>
                 <div className="wpage__side">
-                  <p className="wpage__cond">{cond?.word ?? '—'}</p>
+                  <p className="wpage__cond" data-condition>{condLine ?? '—'}</p>
                   <p className="wpage__line num">
                     feels {deg(feels)} · H {deg(dayHiOne)} L {deg(dayLoOne)}
                   </p>
@@ -628,7 +633,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
             {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
           </p>
           <div className="wpage__side">
-            <p className="wpage__cond">{cond?.word ?? '—'}</p>
+            <p className="wpage__cond" data-condition>{condLine ?? '—'}</p>
             <p className="wpage__line num">
               feels {deg(feels)} · H {deg(dayHi)} L {deg(dayLo)}
             </p>

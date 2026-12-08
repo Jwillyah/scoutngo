@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { WEATHER_GLASS } from '../config/flags.ts'
+import { WEATHER_GLASS, WEATHER_HOUR_HEADLINE } from '../config/flags.ts'
 import { weatherDoor } from '../lib/weatherDoor.ts'
 import { GLASS_TILE_OPENS, GLASS_TILES } from '../core/weatherGlass.ts'
 
@@ -74,11 +74,40 @@ describe('the Weather page is Sky Glass (W1)', () => {
     expect([...h.matchAll(/data-tile-open="([a-z-]+)"/g)].map((m) => m[1])).toEqual(GLASS_TILES.map((k) => GLASS_TILE_OPENS[k]))
     expect(h).not.toMatch(/planner|Plan a shoot/i)
   })
-  it('the fog door and an hour of the strip still open the one page behind the flag (its fog window, that hour)', () => {
+  it('the fog door still opens the one page behind the flag (its fog window)', () => {
     expect(page({ focus: 'fog' })).toContain('data-focus="fog"')
     expect(page({ focus: 'fog' })).not.toContain('data-sky-glass=')
+  })
+  /*
+   * SIMPLE-8 item 3 (8 Dec 7:59: the header at 10 AM, the tiles at now): an
+   * hour of the home's strip opens THIS page, the hour highlighted in its
+   * strip with its values said there; the header is now, and there is no
+   * "Back to now" anywhere.
+   */
+  it('an hour of the home\'s strip: the glass page, that hour picked in the strip, the header at now, no "Back to now"', () => {
+    expect(WEATHER_HOUR_HEADLINE).toBe(false)
     const later = Math.floor(NOW.getTime() / 3_600_000) * 3_600_000 + 3 * 3_600_000
-    expect(page({ at: later })).toContain(`data-weather-at="${later}"`)
+    for (const layout of ['page', 'home'] as const) {
+      const h = page({ at: later, layout })
+      expect(h, layout).toContain('data-sky-glass=')
+      expect(h, layout).not.toMatch(/Back to now/i)
+      expect(h, layout).not.toContain('wpage__back')
+      /* The hour is picked inside the strip, and only there. */
+      const picked = [...h.matchAll(/<li class="hstrip__step wglass__hour wglass__hour--picked" data-weather-at="(\d+)"/g)].map((m) => Number(m[1]))
+      expect(picked, layout).toEqual([later])
+      expect(h.indexOf('data-weather-at'), layout).toBeGreaterThan(h.indexOf('wpage__hours--48'))
+      expect(h, layout).toContain(`data-hour-picked="${later}"`)
+      expect(h, layout).toMatch(/class="wglass__picked"[^>]*>3 PM: /)
+      /* The header is the same as with no hour at all: now. */
+      const head = (x: string) => x.slice(x.indexOf('data-weather-head'), x.indexOf('</section>', x.indexOf('data-weather-head')))
+      expect(head(h), layout).toBe(head(page({ layout })))
+    }
+  })
+  it('with no hour opened nothing is picked, and every hour of the strip is a button', () => {
+    const h = page()
+    expect(h).not.toContain('data-weather-at')
+    expect(h).not.toContain('data-hour-picked')
+    expect(h.match(/class="wglass__hourbtn"/g)?.length).toBe(48)
   })
   it('the home layout: no page shell, no spot name of its own (the home’s header has it)', () => {
     const h = page({ layout: 'home' })
