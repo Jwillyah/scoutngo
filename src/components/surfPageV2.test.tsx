@@ -260,6 +260,15 @@ describe('one surf series (Batch FIX, Section 3.3)', () => {
     expect(surfNowFrom(sea, NONE, NOW, 'America/New_York').week[0].call?.choppy).toBe(false)
     expect(render()).not.toContain('Poor · choppy')
   })
+  /* SIMPLE-7, S2.5: one surf object. Given the home's read (useSurfNow), the page prints it, never a sum of its own. */
+  it('given the one surf read, the head prints that read, not one worked again from the sea', () => {
+    const own = surfNowFrom(sea, NONE, NOW, 'America/New_York')
+    const call = own.week[0].call!
+    const read = { ...own, week: [{ ...own.week[0], call: { ...call, words: '7–9 ft', quality: 'Good' as const } }, ...own.week.slice(1)] }
+    const html = render({ read })
+    expect(html).toContain('data-shared="surf">7–9 ft<')
+    expect(html).toContain('>Good<')
+  })
 })
 
 /* Batch FIX, Section 4: the header carries the water line (src/components/WaterLine.tsx), under the size line. */

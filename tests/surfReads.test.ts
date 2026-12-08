@@ -40,8 +40,10 @@ describe('a short forecast period is said in plain words', () => {
     expect(periodRead(null, false, null, 4.2)).toEqual({ s: 4, words: 'short-period wind chop', from: 'forecast-mean' })
     expect(periodRead(null, false, 5.4, 4.2)?.words).toBe('short-period wind chop')
   })
-  it('the cut is surfTransform\'s swell rule (8 s), and "mean" is never printed', () => {
-    expect(periodRead(null, false, null, 7.9)?.words).toBe('short-period wind chop')
+  it('the cut is surfTransform\'s wind-sea rule (6 s since SIMPLE-7), and "mean" is never printed', () => {
+    /* SIMPLE-7, S2.2: from 6 s it is swell (seaKind), said in seconds; 7.9 s is no longer "wind chop". */
+    expect(periodRead(null, false, null, 7.9)?.words).toBe('8 s average')
+    expect(periodRead(null, false, null, 5.9)?.words).toBe('short-period wind chop')
     expect(periodRead(null, false, null, 8)?.words).toBe('8 s average')
     for (let s = 2; s <= 25; s += 0.5) expect(periodRead(null, false, null, s)?.words ?? '').not.toMatch(/mean/)
   })
@@ -59,8 +61,9 @@ describe('swell parts', () => {
   })
   it('a buoy\'s parts are what its .spec has, never a third', () => {
     const p = buoyParts({ swellM: 0.6, swellS: 11.8, swellFrom: 'ESE', windWaveM: 0.8, windWaveS: 6.2, windWaveFrom: 'E' })
-    expect(p.map((x) => x.name)).toEqual(['Swell', 'Wind waves'])
-    expect(p[0].fromDeg).toBe(112.5)
+    /* SIMPLE-7, S2.2: NDBC's 6.2 s "wind waves" are short-period swell, and the bigger part. */
+    expect(p.map((x) => x.name)).toEqual(['Short-period swell', 'Swell'])
+    expect(p[1].fromDeg).toBe(112.5)
     /* Batch TRUTH, Section 2: NDBC's "wind waves" at 8 s or longer are swell (12 Nov, 44099: 1.3 ft · 9 s SE beside a 0.3 ft swell). */
     const truth = buoyParts({ swellM: 0.3 / 3.28084, swellS: 11, swellFrom: 'ESE', windWaveM: 1.3 / 3.28084, windWaveS: 9, windWaveFrom: 'SE' })
     expect(truth.map((x) => [x.name, x.ft.toFixed(1), x.periodS])).toEqual([['Swell', '1.3', 9], ['Second swell', '0.3', 11]])

@@ -11,8 +11,8 @@ import { surfTag, windTag, type SurfTag, type WindTag } from '../core/briefing.t
 import { windSide } from '../core/coastFacing.ts'
 import { shelteredMps, type Shelter } from '../core/jettyFactor.ts'
 import { BEACH_CAP, surfShape, type SurfShape } from '../core/surf.ts'
-import { seaChop, surfChop, surfQuality, type SurfQuality } from '../core/surfCall.ts'
-import { buoySeaParts, forecastSeaKinds, seaEnergyAtBeach, seaFaceFt, seaReach, windSeaDominates, type KindPart } from '../core/surfTransform.ts'
+import { chopAt, surfQuality, type SurfQuality } from '../core/surfCall.ts'
+import { buoySeaKinds, buoySeaParts, forecastSeaKinds, seaEnergyAtBeach, seaFaceFt, seaReach, windSeaDominates, type KindPart } from '../core/surfTransform.ts'
 import { nowcastAt, type StationObs } from '../core/nowcast.ts'
 import { buoyFaceFt, correctedRange, type SkillSample, type SpotStats, type SurfRange } from '../core/spotSkill.ts'
 import { buoyConsensus, cappedMiss, LEAN_CAP_FT, leanRange, surfLean, type SurfLean } from '../core/surfNowcast.ts'
@@ -105,7 +105,8 @@ export function rangeHourAt(marine: Hourly, wind: Hourly | null, at: Date, facin
   const b = obs?.buoy ?? null
   const kinds = b !== null && Math.abs(at.getTime() - b.at) <= LEAN_BUOY_MAX_AGE_MS ? b.parts : forecastSeaKinds((n) => hourlyAt(marine, n, at))
   const windSeaDominant = windSeaDominates(seaEnergyAtBeach(kinds, facing, factor))
-  const chop = surfChop(windKt, from === null || facing === null ? null : windSide(from, facing)) || seaChop(windKt, from, facing, windSeaDominant)
+  /* SIMPLE-7, S2.5: the one chop rule (src/core/surfCall.ts chopAt): offshore at 15 kt or less is never choppy. */
+  const chop = chopAt(windKt, from, facing, windSeaDominant)
   /* Batch DRONE, Section 1.4: chop is never clean. */
   const shape = chop && shape0 === 'Clean' ? 'Bumpy' : shape0
   const spread = seaSpreadFt(s.estimate.faceFt, wholeSeaFaceFt(marine, at, facing, factor))
@@ -176,12 +177,14 @@ export function buoyLean(marine: Hourly, wind: Hourly | null, buoy: BuoyReading 
   if (!Number.isFinite(at) || now - at > LEAN_BUOY_MAX_AGE_MS || at > now + 3_600_000) return null
   const fresh = others.filter((o): o is OkReading => o.status === 'ok' && o.buoy.id !== buoy.buoy.id && Math.abs(o.at.getTime() - at) <= LEAN_BUOY_MAX_AGE_MS)
   const faces = [buoy, ...fresh].map((b) => buoyFaceWeighed(b, facing, factor)).filter((f): f is { faceFt: number; weight: number } => f !== null)
+  /* SIMPLE-7, S2.2: every buoy's sea at this beach is swell (no wind sea dominates it): agreeing buoys are followed the whole way (cappedMiss). */
+  const swellLed = [buoy, ...fresh].every((b) => windSeaDominates(seaEnergyAtBeach(buoySeaKinds(b), facing, factor)) === false)
   const there = rangeHourAt(marine, wind, buoy.at, facing, stats, factor, null, shelter)
   const centre = there === null ? null : there.centerFt
   const raw = surfLean(buoyConsensus(faces), centre, at)
   if (raw === null || centre === null) return raw
   const floor = -(1 - FLOOR_SHARE) * centre
-  return { ...raw, missFt: Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt))) }
+  return { ...raw, missFt: Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt), swellLed)) }
 }
 
 /* The hours the page draws, local: 5 AM to 8 PM, each at half past (the home's hours). */

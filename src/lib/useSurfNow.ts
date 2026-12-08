@@ -18,7 +18,7 @@ import { buoySeaKinds } from '../core/surfTransform.ts'
 import { obsFresh, type StationObs } from '../core/nowcast.ts'
 import { sideWords } from '../core/homeDay.ts'
 import { rangeWords } from '../core/surfRange.ts'
-import { buoyParts, forecastParts, periodRead, rangeSizeWords, type PeriodRead, type SwellPart } from '../core/surfReads.ts'
+import { buoyParts, forecastParts, periodRead, rangeSizeWords, swellOf, type PeriodRead, type SwellPart } from '../core/surfReads.ts'
 import { hourlyAt } from './tideSheetData.ts'
 import { saneRange } from '../core/sanity.ts'
 import { venueToday } from '../core/eventDay.ts'
@@ -67,7 +67,15 @@ export interface SurfNow {
   settled: boolean
   /** Batch SIMPLE-4, Section 1.1: the stores the call reads (src/lib/freshness.ts freshKey), for the Surf tile's age. */
   fresh?: string[]
+  /**
+   * SIMPLE-7, S2.5: the station the call applied as measured wind (null when the hourly wind already leans to it).
+   * A screen that works its own hours from `sea` (the Surf page's chart) passes this, never the station again.
+   */
+  measured?: StationObs | null
 }
+
+/** The surf read every screen shows (SIMPLE-7, S2.5: one surf object): the hour now, the week's calls, the series. */
+export type SurfRead = Pick<SurfNow, 'now' | 'tomorrow' | 'week' | 'series' | 'watch'>
 
 export interface SurfDay {
   date: string
@@ -99,15 +107,16 @@ export function seaNow(sea: SurfSea, now: Date, meanS: number | null = null): Se
   const b = sea.buoy
   const fresh = b !== null && b.status === 'ok' && Math.abs(now.getTime() - b.at.getTime()) <= 2 * 3_600_000
   const own = fresh && b !== null && b.status === 'ok' ? buoyParts(b.split) : []
-  const swellOf = (parts: SwellPart[]) => parts.find((p) => p.name === 'Swell')?.periodS ?? null
+  /* SIMPLE-7, S2.2: the biggest swell part, short-period or not (src/core/surfReads.ts swellOf), not the one named "Swell". */
+  const periodOf = (parts: SwellPart[]) => swellOf(parts)?.periodS ?? null
   if (own.length > 0 && b !== null && b.status === 'ok') {
-    const s = swellOf(own) ?? b.periodS
+    const s = periodOf(own) ?? b.periodS
     return { parts: own, period: s === null || !(s > 0) ? null : { s: Math.round(s), words: `${Math.round(s)} s at ${b.buoy.id}`, from: 'buoy' }, from: 'buoy' }
   }
   const half = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 1_800_000)
   const marine = sea.marine
   const parts = marine === null ? [] : forecastParts((n) => hourlyAt(marine, n, half))
-  const s = swellOf(parts)
+  const s = periodOf(parts)
   const period = s !== null && s > 0 ? { s: Math.round(s), words: `${Math.round(s)} s`, from: 'forecast-peak' as const } : periodRead(null, false, marine === null ? null : hourlyAt(marine, 'swell_wave_peak_period', half), meanS)
   return { parts, period, from: marine === null ? null : 'forecast' }
 }
@@ -297,6 +306,7 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
     series: read.series,
     watch: read.watch,
     settled: answered,
+    measured,
     fresh: [...(spot === null ? [] : [surfSeaFresh(spot)]), ...(venue === null ? [] : [stationObsFresh(venue)])],
   }
 }

@@ -51,8 +51,12 @@ describe('the surf nowcast: the next 6 h lean to the buoy, then the model', () =
     const face = buoyFaceFt({ waveM: 3.0 / 3.28084, periodS: 12, fromDeg: 90 }, MIRLO.facing, beachFactorAt(MIRLO.at)) as number
     expect(face).toBeGreaterThanOrEqual(3)
     const lean = buoyLean(marine, wind, buoy(at), MIRLO.facing, NO_STATS, beachFactorAt(MIRLO.at), NOW)
-    /* Batch LIVE, Section 9A: a buoy against the model is capped at 1 ft or half the centre, not followed. */
-    expect(lean?.missFt).toBeCloseTo(Math.max(PULL_MAX_FT, (without?.centerFt as number) / 2), 6)
+    /*
+     * Batch LIVE, Section 9A capped a buoy against the model at 1 ft. SIMPLE-7, S2.2: a buoy whose sea is swell (this
+     * 12 s E sea) and more than a foot off the model is followed the whole way: the miss is its face less the model's.
+     */
+    expect(lean?.missFt).toBeGreaterThan(PULL_MAX_FT)
+    expect(lean?.missFt).toBeCloseTo(face - (without?.centerFt as number), 1)
     const withBuoy = surfNowFrom(sea(buoy(at)), NO_STATS, new Date(NOW), TZ).now
     /* Read at half past: 50 minutes after the reading, the lean is still 1 - 50/360. */
     expect(withBuoy?.centerFt).toBeCloseTo((without?.centerFt as number) + (1 - 50 / 360) * (lean?.missFt as number), 6)

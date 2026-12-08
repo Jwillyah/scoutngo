@@ -15,7 +15,7 @@
  */
 import { rangeEnds } from './surfRange.ts'
 import { saneAzimuth, sanePeriod } from './sanity.ts'
-import { seaKind, SWELL_FROM_S, type SeaKind } from './surfTransform.ts'
+import { seaKind, SWELL_FROM_S, WIND_SEA_MAX_S, type SeaKind } from './surfTransform.ts'
 
 /** The body ruler, by whole feet of face (board LOOKS · Surf, S6). */
 const PART = ['flat', 'ankle', 'knee', 'waist', 'chest', 'shoulder', 'head', 'head', 'overhead'] as const
@@ -30,12 +30,12 @@ export function rangeSizeWords(lowFt: number, highFt: number): string {
   return `${a} to ${b}`
 }
 
-/** A forecast period under SWELL_FROM_S, in plain words (SIMPLE-5 F6). */
+/** A forecast period under WIND_SEA_MAX_S, in plain words (SIMPLE-5 F6; the line moved down from SWELL_FROM_S in SIMPLE-7, S2.2). */
 export const WIND_CHOP = 'short-period wind chop'
 
 export interface PeriodRead {
   s: number
-  /** "13 s at 44099" / "11 s peak" / "9 s average" / "short-period wind chop" (a forecast period under SWELL_FROM_S). */
+  /** "13 s at 44099" / "11 s peak" / "9 s average" / "short-period wind chop" (a forecast period under WIND_SEA_MAX_S). */
   words: string
   from: 'buoy' | 'forecast-peak' | 'forecast-mean'
 }
@@ -49,13 +49,13 @@ export function periodRead(buoyDominantS0: number | null, buoyFresh: boolean, fo
   if (buoyFresh && buoyDominantS !== null && buoyDominantS > 0) return { s: Math.round(buoyDominantS), words: `${Math.round(buoyDominantS)} s${buoyId === null ? '' : ` at ${buoyId}`}`, from: 'buoy' }
   /*
    * Plain words (SIMPLE-5 F6, 6 Dec 8:59 AM Sandbridge: the tile read
-   * "flat to ankle · 4 s mean"). A forecast period under SWELL_FROM_S is the
-   * wind's own sea by surfTransform's one rule, so it is named as that,
+   * "flat to ankle · 4 s mean"). A forecast period under WIND_SEA_MAX_S is the
+   * wind's own sea by surfTransform's one rule (seaKind), so it is named as that,
    * "short-period wind chop", and the jargon word "mean" is never printed:
    * a longer mean period says "average".
    */
-  if (forecastPeakS !== null && forecastPeakS > 0) return { s: Math.round(forecastPeakS), words: forecastPeakS < SWELL_FROM_S ? WIND_CHOP : `${Math.round(forecastPeakS)} s peak`, from: 'forecast-peak' }
-  if (forecastMeanS !== null && forecastMeanS > 0) return { s: Math.round(forecastMeanS), words: forecastMeanS < SWELL_FROM_S ? WIND_CHOP : `${Math.round(forecastMeanS)} s average`, from: 'forecast-mean' }
+  if (forecastPeakS !== null && forecastPeakS > 0) return { s: Math.round(forecastPeakS), words: forecastPeakS < WIND_SEA_MAX_S ? WIND_CHOP : `${Math.round(forecastPeakS)} s peak`, from: 'forecast-peak' }
+  if (forecastMeanS !== null && forecastMeanS > 0) return { s: Math.round(forecastMeanS), words: forecastMeanS < WIND_SEA_MAX_S ? WIND_CHOP : `${Math.round(forecastMeanS)} s average`, from: 'forecast-mean' }
   return null
 }
 
@@ -79,15 +79,32 @@ const FT = 3.28084
  * one sea, joined by energy (root-sum-square) with the bigger one's period
  * and direction.
  */
+/*
+ * SHORT-PERIOD SWELL (SIMPLE-7, S2.2; 7 Dec, Sandbridge: the page said "swell
+ * 0.3 ft 11 s E" beside "wind waves 4.9 ft 8 s SE", and the 8 s sea was the
+ * surf). A swell part under SWELL_FROM_S (WIND_SEA_MAX_S or longer, by
+ * seaKind) is named "Short-period swell", never "Wind waves"; the others
+ * Swell, Second swell, Third swell by height. The swell the headline reads
+ * (swellOf) is the biggest of them all, short-period or not.
+ */
+export const WIND_WAVES = 'Wind waves'
+export const SHORT_SWELL = 'Short-period swell'
 const SWELL_NAMES = ['Swell', 'Second swell', 'Third swell'] as const
 type Kinded = SwellPart & { kind: SeaKind }
 const named = (parts: readonly Kinded[]): SwellPart[] => {
   const winds = parts.filter((p) => p.kind === 'wind').sort((a, b) => b.ft - a.ft)
-  const wind: SwellPart[] = winds.length === 0 ? [] : [{ name: 'Wind waves', ft: Math.sqrt(winds.reduce((m, p) => m + p.ft * p.ft, 0)), periodS: winds[0].periodS, fromDeg: winds[0].fromDeg }]
+  const wind: SwellPart[] = winds.length === 0 ? [] : [{ name: WIND_WAVES, ft: Math.sqrt(winds.reduce((m, p) => m + p.ft * p.ft, 0)), periodS: winds[0].periodS, fromDeg: winds[0].fromDeg }]
+  let shortNamed = false
+  let ordinal = 0
   const swells = parts
     .filter((p) => p.kind === 'swell')
     .sort((a, b) => b.ft - a.ft)
-    .map((p, i) => ({ name: SWELL_NAMES[Math.min(i, SWELL_NAMES.length - 1)] as string, ft: p.ft, periodS: p.periodS, fromDeg: p.fromDeg }))
+    .map((p) => {
+      const short = !shortNamed && p.periodS !== null && p.periodS < SWELL_FROM_S
+      if (short) shortNamed = true
+      const name = short ? SHORT_SWELL : (SWELL_NAMES[Math.min(ordinal++, SWELL_NAMES.length - 1)] as string)
+      return { name, ft: p.ft, periodS: p.periodS, fromDeg: p.fromDeg }
+    })
   return [...swells, ...wind]
 }
 
@@ -139,4 +156,4 @@ export const partWords = (p: SwellPart): string => `${p.ft.toFixed(1)} ft${p.per
  * the sea's parts from one place (src/lib/useSurfNow.ts seaNow: the fresh
  * buoy's split, else the forecast's parts) and the swell from them here.
  */
-export const swellOf = (parts: readonly SwellPart[]): SwellPart | null => parts.find((p) => p.name === 'Swell') ?? null
+export const swellOf = (parts: readonly SwellPart[]): SwellPart | null => [...parts].filter((p) => p.name !== WIND_WAVES).sort((a, b) => b.ft - a.ft)[0] ?? null

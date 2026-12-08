@@ -18,13 +18,14 @@ import { capeHenryAt, recordedDay, seaAt, spotPlace, TZ, VB } from './surfReplay
 const stats = spotStats([], 0)
 
 describe('which part is wind sea', () => {
-  it('by period first: under 6 s wind sea, 8 s and over swell, between as the source named it', () => {
+  it('by period: under 6 s wind sea, 6 s and over swell (SIMPLE-7, S2.2: no band between)', () => {
     expect(WIND_SEA_MAX_S).toBe(6)
     expect(SWELL_FROM_S).toBe(8)
     expect(seaKind(3.5, 'swell')).toBe('wind')
     expect(seaKind(9, 'wind')).toBe('swell')
     expect(seaKind(7, 'swell')).toBe('swell')
-    expect(seaKind(7, 'wind')).toBe('wind')
+    expect(seaKind(7, 'wind')).toBe('swell')
+    expect(seaKind(5.9, 'swell')).toBe('wind')
     expect(seaKind(null, 'swell')).toBe('swell')
   })
 

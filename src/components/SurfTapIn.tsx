@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import type { SpotStats } from '../core/spotSkill.ts'
-import { chartTopFt } from '../core/surfRange.ts'
+import { chartTopFt, runsAhead } from '../core/surfRange.ts'
 import { swellOf } from '../core/surfReads.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { formatShortClock, formatShortHour } from '../core/timezone.ts'
@@ -13,7 +13,7 @@ import { metresToFeet, compass } from '../lib/tideWords.ts'
 import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
 import { surfWeekRows } from '../core/surfWeekRows.ts'
 import { KT_PER_MPS } from '../core/windViewport.ts'
-import { seaNow, sideWord, surfNowFrom } from '../lib/useSurfNow.ts'
+import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
 import type { TideInfo } from '../lib/useTide.ts'
 import { useBuoyPage, type BuoyPageData } from '../lib/useBuoyPage.ts'
@@ -62,6 +62,8 @@ export interface SurfTapInProps {
   how: ReactNode
   onBack: () => void
   onMore: () => void
+  /** SIMPLE-7, S2.5: the one surf read (useSurfNow), the home's own; absent (tests), worked here from the same inputs. */
+  read?: SurfRead
 }
 
 const SURF_SAFETY_LINE = 'Forecasts can be wrong · look first'
@@ -135,10 +137,11 @@ function BuoysTab({ venue, placeName, timeZone, units, data }: { venue: LatLon; 
   )
 }
 
-export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, units, ground, station, tide, how, onBack, onMore }: SurfTapInProps) {
+export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, units, ground, station, tide, how, onBack, onMore, read: given }: SurfTapInProps) {
   const [tab, setTab] = useState<string>('now')
   const miles = units.distance === 'ft'
-  const read = useMemo(() => surfNowFrom(sea, stats, now, timeZone, station), [sea, stats, now, timeZone, station])
+  const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
+  const read = given ?? (worked as SurfRead)
   const water = useWaterTemp(spot)
   const cams = useSurfCams(venue, tab === 'cams')
   const buoyPage = useBuoyPage(venue, tab === 'buoys')
@@ -150,7 +153,8 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   const { from, to, bars } = surfBars(read.series, now)
   /* Batch SIMPLE-3, Section 0.3: the one surf window, the home's card's too (src/lib/surfTapIn.ts surfWindow). */
   const daylight = daylightAt(spot)
-  const runs = surfRuns(read.series, daylight)
+  /* SIMPLE-7, S2.5: only the clean stretches still to come are lit; Best is the first of them (src/core/surfRange.ts runsAhead). */
+  const runs = runsAhead(surfRuns(read.series, daylight), now.getTime())
   const best = surfWindow(read.series, now, daylight)
   const turn = tide.status === 'ok' ? nextTurns(tide.predictions.extremes, now).next : null
 

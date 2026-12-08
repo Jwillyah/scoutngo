@@ -27,7 +27,7 @@ import { buoyFaceFt } from '../core/spotSkill.ts'
 import type { BuoyReading } from '../lib/buoy.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { readSkillBook } from '../lib/spotSkillStore.ts'
-import { seaNow, surfNowFrom, surfObs, useSurfNow } from '../lib/useSurfNow.ts'
+import { seaNow, surfNowFrom, surfObs, useSurfNow, type SurfRead } from '../lib/useSurfNow.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import { spotKey } from '../core/spotSkill.ts'
@@ -116,10 +116,12 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   const tide = useTide(venue, now)
   const how = <SurfHow sea={sea} stats={skill.stats} away={awayWords} placeName={placeName} spot={spot} today={venueToday(now, timeZone)} />
 
-  if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={station} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+  /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */
+  const measured = surf.measured ?? null
+  if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
   return (
     <DetailShell id="surf" ground={ground} onBack={SURF_PAGE_OLD_FIRST ? onBack : () => setMore(false)} onSwitch={onSwitch} onMap={onMap} how={how}>
-      <SurfBody now={now} timeZone={timeZone} spot={spot} spotName={awayWords?.name ?? placeName} away={awayWords} sea={sea} stats={skill.stats} kept={kept} shoot={shootPicked(picked)} cam={cam} miles={units.distance === 'ft'} station={station} water={<WaterLine at={spot} unit={units.temperature} miles={units.distance === 'ft'} className="dhead__line" source />} />
+      <SurfBody now={now} timeZone={timeZone} spot={spot} spotName={awayWords?.name ?? placeName} away={awayWords} sea={sea} stats={skill.stats} kept={kept} shoot={shootPicked(picked)} cam={cam} miles={units.distance === 'ft'} station={measured} read={surf} water={<WaterLine at={spot} unit={units.temperature} miles={units.distance === 'ft'} className="dhead__line" source />} />
     </DetailShell>
   )
 }
@@ -142,11 +144,13 @@ export interface SurfBodyProps {
   station?: StationObs | null
   /** Batch FIX, Section 4: the header's water line ("Water 58° · 4/3", src/components/WaterLine.tsx). */
   water?: ReactNode
+  /** SIMPLE-7, S2.5: the one surf read (useSurfNow); absent (tests), worked here from the same inputs. */
+  read?: SurfRead
 }
 
 
 /** The page's body, from data in hand (rendered on its own in tests). */
-export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept, shoot, cam, miles, station = null, water = null }: SurfBodyProps) {
+export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept, shoot, cam, miles, station = null, water = null, read: given }: SurfBodyProps) {
   const clock = (t: Date) => formatClock(t, timeZone)
   const { marine, wind, facing, factor } = sea
   const today = venueToday(now, timeZone)
@@ -158,7 +162,8 @@ export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept
   const obs = useMemo(() => surfObs(sea, now, station), [sea, now, station])
   const hours = useMemo(() => (marine === null ? [] : dayHours(marine, wind, today, timeZone, facing, stats, factor, lean, shelter, obs)), [marine, wind, today, timeZone, facing, stats, factor, lean, shelter, obs])
   /* Batch TRUTH, Section 1: the head and the week strip read the day calls the home reads (useSurfNow's week, src/core/surfCall.ts). */
-  const read = useMemo(() => surfNowFrom(sea, stats, now, timeZone, station), [sea, stats, now, timeZone, station])
+  const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
+  const read = given ?? (worked as SurfRead)
   const week = read.week
   const head = read.now
   const headCall = week[0]?.call ?? null

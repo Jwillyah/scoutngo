@@ -3,7 +3,7 @@ import type { LatLon } from '../core/geo.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { nowcastAt, obsFresh, type StationObs } from '../core/nowcast.ts'
 import { CALM_GLASSY_WORDS, isCalmGlassy, SHAPE_WORD, type SurfCall } from '../core/surfCall.ts'
-import { cleanRuns } from '../core/surfRange.ts'
+import { cleanRuns, runsAhead } from '../core/surfRange.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import { hourlyAt } from './tideSheetData.ts'
 import { compass } from './tideWords.ts'
@@ -104,7 +104,7 @@ export const daylightAt = (at: LatLon) => (t: Date): boolean => getPosition(t, a
 
 /** The one window: the first surf run not yet over; null when none is left in the series. */
 export function surfWindow(series: readonly RangeHour[], now: Date, daylight: (t: Date) => boolean): BestStretch | null {
-  return surfRuns(series, daylight).find((r) => r.to.getTime() > now.getTime()) ?? null
+  return runsAhead(surfRuns(series, daylight), now.getTime())[0] ?? null
 }
 
 /** The window's first hour still to come (now's, when it is on): the size the home's card says, the tile's when it is on now. */

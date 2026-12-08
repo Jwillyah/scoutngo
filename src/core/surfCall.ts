@@ -13,7 +13,7 @@
  *   wind    the water's shape and the wind to the beach, "clean, offshore".
  *   sure    firm for the first WEEK_SURE_DAYS days, a guess after.
  */
-import { angleApart, type WindSide } from './coastFacing.ts'
+import { angleApart, windSide, type WindSide } from './coastFacing.ts'
 import { surfTag, type SurfShape, type SurfTag } from './surf.ts'
 
 /** Days from today this sure; after, the models drift apart (src/core/homeDay.ts WEEK_SURE_DAYS). */
@@ -83,6 +83,24 @@ export function nearOffshore(fromDeg: number, facing: number, halfDeg: number = 
 export function seaChop(windKt: number | null, fromDeg: number | null, facing: number | null, windSeaDominant: boolean | null): boolean {
   if (windSeaDominant !== true || windKt === null || fromDeg === null || facing === null) return false
   return windKt >= CHOP_WIND_KT && !nearOffshore(fromDeg, facing)
+}
+
+/*
+ * OFFSHORE IS NEVER CHOPPY UNDER 15 KT (SIMPLE-7, S2.5; 7 Dec, Sandbridge:
+ * an 11 kt SW wind, offshore on the home, read "Poor · choppy" on the Surf
+ * page). seaChop's own "near offshore" was within OFFSHORE_HALF_DEG, 30°, of
+ * straight offshore while the side every screen says (src/core/coastFacing.ts
+ * windSide) is offshore within 45°: the same wind was offshore and choppy at
+ * once. A wind the side calls offshore at OFFSHORE_NO_CHOP_KT or less never
+ * chops the water, whatever the sea; over it, the rules above as before.
+ */
+export const OFFSHORE_NO_CHOP_KT = 15
+
+/** The one chop rule every screen reads: surfChop or seaChop, never for an offshore wind of OFFSHORE_NO_CHOP_KT or less. */
+export function chopAt(windKt: number | null, fromDeg: number | null, facing: number | null, windSeaDominant: boolean | null): boolean {
+  const side = fromDeg === null || facing === null ? null : windSide(fromDeg, facing)
+  if (side === 'offshore' && windKt !== null && windKt <= OFFSHORE_NO_CHOP_KT) return false
+  return surfChop(windKt, side) || seaChop(windKt, fromDeg, facing, windSeaDominant)
 }
 
 /*

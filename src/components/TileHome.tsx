@@ -56,7 +56,7 @@ import { useFogRain } from '../lib/useFogRain.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import { useStormPlay } from '../lib/useStormPlay.ts'
-import { callOf, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
+import { callOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
 import { keepHomeLine } from '../lib/homeLine.ts'
@@ -314,7 +314,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
   /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word, named, within 25 mi (src/core/homeDay.ts windSideAt). */
   const beachKm = surf.away !== null && surf.spot !== null ? distanceMeters(venue, surf.spot) / 1000 : null
-  const side = windSideAt(wind?.fromDeg ?? null, brief.facing, beachKm === null || surf.away === null ? null : { km: beachKm, facing: surf.sea.facing ?? null, name: shortBeach(surf.away.name) })
+  /* SIMPLE-7, S2.5: on the spot's own surf beach, the surf read's side (one surf object). */
+  const side = windSideAt(wind?.fromDeg ?? null, brief.facing, beachKm === null || surf.away === null ? null : { km: beachKm, facing: surf.sea.facing ?? null, name: shortBeach(surf.away.name) }, surf.away === null && surf.now !== null ? sideWord(surf.now) : null)
   /* SIMPLE-5 addendum 6, G4: these same words, held for the spot picker's live line under this spot (src/core/spotLiveLine.ts); settled only, nothing asked. */
   const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm === null ? (surfCall?.words ?? null) : null
   const lineQuality = lineSurf === null ? null : (surfCall?.quality ?? null)

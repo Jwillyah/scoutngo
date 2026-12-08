@@ -178,14 +178,23 @@ export const PART_GONE_DEG = 90 + PART_SPREAD_DEG
  *                          wind waves at 4.3-5.0 s and 16 Nov's at 5.3 s
  *                          (tests/data/surf-2026-11-16/44099.spec,
  *                          tests/data/surf-2026-11-17/44099.spec)
- *   SWELL_FROM_S and over  swell, even when the source called it wind waves
+ *   WIND_SEA_MAX_S and up  swell, even when the source called it wind waves
  *                          (src/core/surfReads.ts, Batch TRUTH 2: 44099's
- *                          9 s "wind waves" on 12 Nov were clean lines)
- *   between                as the source named it
+ *                          9 s "wind waves" on 12 Nov were clean lines;
+ *                          SIMPLE-7: its 7.7 s "wind waves" on 7 Dec too)
  *
  * 6 s: about the peak period of a sea fully grown under a 16 kt wind
  * (Pierson-Moskowitz, T ≈ 0.73 × U in m/s), so a part under it can be the
  * local wind's own sea; the measured splits above sit under it.
+ *
+ * NO BAND BETWEEN (SIMPLE-7, S2.2; 7 Dec 8:26 AM, Sandbridge): 44099 split
+ * its 1.5 m sea as "wind waves" at 7.7 s SE beside a 0.1 m 10.5 s E swell,
+ * under a SW wind blowing off the beach (tests/data/surf-2026-12-07-sandbridge/).
+ * That 7.7 s sea was the surf; the page named it wind waves, put the 0.3 ft
+ * swell on the headline, and the chop rule counted it as the wind's own sea.
+ * On this coast 6-9 s is the surf, so from WIND_SEA_MAX_S up a part is swell,
+ * whatever the source called it; SWELL_FROM_S stays as the line under which
+ * swell is said "short-period swell" (src/core/surfReads.ts).
  */
 export const WIND_SEA_MAX_S = 6
 export const SWELL_FROM_S = 8
@@ -195,12 +204,10 @@ export interface KindPart extends SeaPart {
   kind: SeaKind
 }
 
-/** Wind sea or swell, by the period first and the source's own name between the two lines. */
+/** Wind sea or swell, by the period: under WIND_SEA_MAX_S wind sea, from it up swell; the source's own name only when it gave no period. */
 export function seaKind(periodS: number | null, named: SeaKind): SeaKind {
   if (periodS === null || !(periodS > 0)) return named
-  if (periodS < WIND_SEA_MAX_S) return 'wind'
-  if (periodS >= SWELL_FROM_S) return 'swell'
-  return named
+  return periodS < WIND_SEA_MAX_S ? 'wind' : 'swell'
 }
 
 /** The forecast's parts, each named wind sea or swell (forecastSeaParts, kept apart). */

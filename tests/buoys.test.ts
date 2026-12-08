@@ -58,7 +58,8 @@ describe("the spectral file: the swell and the wind waves apart, only what it ha
     if (ok.status !== 'ok') throw new Error('ok')
     expect(buoyName(ok)).toBe('Cape Henry, VA · 44099 · 24 km')
     expect(buoySea(ok)).toBe('2.3 ft · 8 s · from ESE')
-    expect(buoySplit(ok)).toBe('swell 0.3 ft 11 s E · wind waves 2.3 ft 8 s ESE')
+    /* SIMPLE-7, S2.2: the split in the app's one naming (buoyParts): NDBC's 8.3 s "wind waves" are swell, the bigger part first. */
+    expect(buoySplit(ok)).toBe('swell 2.3 ft 8 s ESE · second swell 0.3 ft 11 s E')
     expect(buoySplit({ ...ok, split: null })).toBeNull()
   })
 })

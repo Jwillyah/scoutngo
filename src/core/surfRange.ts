@@ -80,6 +80,18 @@ export function cleanRuns(hours: readonly { at: number; clean: boolean }[], step
   return out
 }
 
+/*
+ * THE CLEAN STRETCHES STILL TO COME (SIMPLE-7, S2.5; 7 Dec, Sandbridge: the
+ * chart said "clean 8a–9a" beside "Best 10a–12p"). The bars start an hour
+ * before now, so a stretch already over was lit and labelled clean while the
+ * Best row, rightly, named the next one. The chart lights only these, and
+ * the Best row is the first of them (src/lib/surfTapIn.ts surfWindow): the
+ * best window is always one of the lit clean stretches, never beside them.
+ */
+export function runsAhead<R extends { to: Date | number }>(runs: readonly R[], nowMs: number): R[] {
+  return runs.filter((r) => (typeof r.to === 'number' ? r.to : r.to.getTime()) > nowMs)
+}
+
 /** The hour with the biggest centre; null for none. Ties go to the earlier hour. */
 export function peakHour<T extends { centerFt: number }>(hours: readonly T[]): T | null {
   let best: T | null = null

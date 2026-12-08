@@ -63,6 +63,16 @@ export function leanRange(range: SurfRange, lean: SurfLean | null, t: number): {
  *   cap      ±LEAN_CAP_FT when the buoys disagree with each other, or with
  *            the forecast, by more than DISAGREE_FT: no one measurement to
  *            follow, so the lean is held to a foot
+ *   follow   except when the buoys agree with each other and their sea at
+ *            this beach is swell (6 s and up, src/core/surfTransform.ts
+ *            seaKind; no buoy's wind sea dominates): then the whole miss,
+ *            however far the forecast is off (SIMPLE-7, S2.2: 7 Dec 8:26 AM
+ *            at Sandbridge 44099 and 44100 read 2.2 and 2.3 ft at the beach
+ *            from 7-8 s SE swell, the forecast 0.7; the cap held the call to
+ *            1–2 ft while the beach had 2–3, tests/surfSandbridge7Dec.test.ts).
+ *            A buoy measuring a short wind sea stays capped: 16 Nov 10:50 the
+ *            buoys' 5.6 s NE wind sea read 2.1-2.3 ft at 1st St Jetty and the
+ *            truth was knee to thigh (tests/surfNoBoundary.test.ts)
  *   floor    never below FLOOR_SHARE of the forecast's centre (applied by
  *            the caller, src/lib/surfPageData.ts buoyLean)
  */
@@ -84,9 +94,13 @@ export function buoyConsensus(faces: readonly BuoyFace[]): number | null {
   return ok.reduce((m, f) => m + f.faceFt * f.weight, 0) / w
 }
 
-/** The buoys' miss, capped at ±LEAN_CAP_FT when they disagree with each other or with the forecast by more than DISAGREE_FT. */
-export function cappedMiss(missFt: number, faces: readonly number[]): number {
+/**
+ * The buoys' miss, capped at ±LEAN_CAP_FT when they disagree with each other by more than DISAGREE_FT, or with the
+ * forecast by more than that unless `swellLed` (every buoy's sea at the beach is swell, none wind-sea dominated):
+ * buoys that agree on a swell the forecast missed are followed the whole way.
+ */
+export function cappedMiss(missFt: number, faces: readonly number[], swellLed = false): number {
   const apart = faces.length < 2 ? 0 : Math.max(...faces) - Math.min(...faces)
-  const disagree = apart > DISAGREE_FT || Math.abs(missFt) > DISAGREE_FT
+  const disagree = apart > DISAGREE_FT || (!swellLed && Math.abs(missFt) > DISAGREE_FT)
   return disagree ? Math.max(-LEAN_CAP_FT, Math.min(LEAN_CAP_FT, missFt)) : missFt
 }

@@ -321,7 +321,16 @@ export function windSideWords(fromDeg: number | null, facing: number | null): st
  * further, no word. A spot on a beach keeps its own word, unnamed.
  */
 export const WIND_BEACH_MI = 25
-export function windSideAt(fromDeg: number | null, spotFacing: number | null, beach: { km: number; facing: number | null; name: string } | null): string | null {
+/*
+ * ONE SIDE ON A SURF BEACH (SIMPLE-7, S2.5; 7 Dec, Sandbridge: the home said
+ * "offshore" while the Surf page said "Choppy · cross-offshore"). The Wind
+ * tile read the minute's wind against the briefing's facing, the surf the
+ * hour's wind against the surf beach's: two sources for one fact. On its own
+ * surf beach the spot says the surf read's side (`surfSide`, the one surf
+ * object, src/lib/useSurfNow.ts sideWord), whenever that read has one.
+ */
+export function windSideAt(fromDeg: number | null, spotFacing: number | null, beach: { km: number; facing: number | null; name: string } | null, surfSide: string | null = null): string | null {
+  if (spotFacing !== null && beach === null && surfSide !== null) return surfSide
   if (spotFacing !== null) return windSideWords(fromDeg, spotFacing)
   if (beach === null || beach.facing === null || beach.km / 1.609344 > WIND_BEACH_MI) return null
   const w = windSideWords(fromDeg, beach.facing)

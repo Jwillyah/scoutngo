@@ -67,3 +67,24 @@ Notes:
 - Ranges, not picks, where the log's words span two steps ("fired", "kinda good", "Some / Good"): a hit
   is the forecast step inside the range, the miss is the steps to its nearer end (src/core/skyStep.ts
   stepMiss).
+
+## SIMPLE-7 S2.2 · surf: ours vs Surfline vs buoy, 7 days (Mon 7 – Sun 13 Dec)
+
+Logged here, not coded. Once a day at about 8–9 AM and 2–4 PM, Sandbridge
+and VB Pier: our call (size, quality, the swell line), Surfline's (size,
+quality, primary swell), and 44099's reading (WVHT, DPD, the spectral split)
+with its time. Since S2.2 a buoy whose sea agrees with the others is followed
+the whole way when it is more than 1 ft off the forecast (no 1 ft cap), and
+6–8 s "wind waves" are short-period swell; this week says whether that
+over-corrects (44099 sits at the bay's mouth).
+
+| day | time | spot | ours | Surfline | 44099 | notes |
+|---|---|---|---|---|---|---|
+| Mon 7 Dec | ~8:30 AM | Sandbridge | 1–2 ft Poor, "swell 0.3 ft 11 s E" (before S2.2); 2–3 ft on the fixture after | 2–3 ft Poor–Fair, 3.9 ft 7 s SSE | 4.9 ft 8 s SE (8:26 AM: 0.1 m 10.5 s E swell, 1.5 m 7.7 s SE wind waves) | fixture tests/data/surf-2026-12-07-sandbridge/ |
+| Mon 7 Dec | 4:50 PM | VB Pier | 1–2 ft | 1–2 ft knee–thigh, 2.7 ft 8 s SE | | agrees (S2.9) |
+| Tue 8 Dec | | Sandbridge | | 3–4 ft at 10:42 AM, revised to 0–1 ft by 4:38 PM | | not a fixture: Surfline moved |
+| Wed 9 Dec | | | | | | |
+| Thu 10 Dec | | | | | | |
+| Fri 11 Dec | | | | | | |
+| Sat 12 Dec | | | | | | |
+| Sun 13 Dec | | | | | | |
