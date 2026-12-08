@@ -84,6 +84,15 @@ export function cellPolygon(
   return [[...ring, ring[0]]]
 }
 
+/*
+ * HIGH CLOUD DRAWN LIGHTER (Batch SIMPLE-7, S2.11; 7 Dec 5:02 PM the clouds
+ * map drew a full white sheet for the model's "high 100%" over a mostly blue
+ * sky of thin cirrus and contrails). The models' high cover is how much of
+ * the sky has some cirrus in it; it is drawn at this share of its cover, so a
+ * high-only sky is a thin veil and a low or mid deck still draws solid.
+ */
+export const HIGH_DRAW_SHARE = 0.4
+
 /**
  * Total cloud from the three layers, for shading one cell.
  *
@@ -102,7 +111,9 @@ export function cellCover(layers: {
   const known = [layers.low, layers.mid, layers.high].filter(
     (v): v is number => v !== null,
   )
-  return known.length === 0 ? null : Math.max(...known)
+  if (known.length === 0) return null
+  /* S2.11: high cloud drawn at HIGH_DRAW_SHARE of its cover: thin, the sky shows through it. */
+  return Math.max(layers.low ?? 0, layers.mid ?? 0, layers.high === null ? 0 : layers.high * HIGH_DRAW_SHARE)
 }
 
 /**

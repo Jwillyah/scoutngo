@@ -7,7 +7,7 @@ import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
-import { bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
@@ -48,7 +48,10 @@ const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ defaul
 import { shareSkyWordNow } from '../lib/skyWordNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
-import { gapClosingAt, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
+import { gapClosingAt, satFor, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
+import { nowSky } from '../core/skyFace.ts'
+import { betterAt, pinkOverOcean } from '../core/colorTonightLines.ts'
+import { useKeptBestSky } from '../lib/bestSkyKept.ts'
 import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
 import { airspaceBlocker } from '../core/droneAirRead.ts'
 import { droneScale, droneTileWords } from '../core/droneTile.ts'
@@ -95,7 +98,7 @@ import { useWaterLevel } from '../lib/waterLevel.ts'
  * it at 390 × 844, 390 × 664 and 412 × 915, tab and standalone.
  */
 /** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). 'kit': Kit's drawer (SIMPLE-6, H6). */
-export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | 'kit' | TileKind
+export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | 'kit' | 'bestsky' | TileKind
 
 interface TileHomeProps {
   venue: { lat: number; lon: number }
@@ -307,10 +310,21 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     coast: brief.facing !== null && surf.away === null,
   }
   /* The sky tile's cloud band: the cover now and the first change by the event. */
+  /* S2.9.1: its "now" only from what was seen, a report under 45 min or the satellite's frame (src/core/skyFace.ts nowSky, src/core/homeWeather.ts bandHeadSeen). */
+  const satKept = call === null ? null : satFor(venue.lat, venue.lon, call.event.getTime())
+  const bandSeen = bandHeadSeen(
+    nowSky(obs?.sky != null && obs.skyAt != null ? { sky: obs.sky, at: obs.skyAt } : null, satKept?.read == null || call === null ? null : { read: satKept.read, event: call.event }, cover, now),
+    cover,
+  )
   const bandRead = call === null ? null : cloudBand(at('cloud_cover', now), Array.from({ length: Math.max(0, Math.min(18, Math.ceil((call.event.getTime() - now.getTime()) / HOUR))) }, (_, k) => {
     const t = new Date(Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR)
     return { at: t, pct: at('cloud_cover', new Date(t.getTime() + HOUR / 2)) }
-  }), timeZone)
+  }), timeZone, bandSeen)
+  /* Batch SIMPLE-7, S2.9: Color tonight's kept answer (src/lib/bestSkyKept.ts), read here, never asked. */
+  const kept = useKeptBestSky(venue, now)
+  const pinkLine = kept.event === null || kept.event.kind !== 'sunset' ? null : pinkOverOcean({ event: kept.event.at, here: kept.here, facing: brief.facing, at: venue, now }, (a, b) => `${short(a)}–${short(b)}`)
+  const pink = pinkLine === null || kept.event === null ? null : { text: pinkLine.text, event: kept.event.at.getTime() }
+  const better = call === null || kept.event === null || Math.abs(kept.event.at.getTime() - call.event.getTime()) > 30 * 60_000 ? null : betterAt(kept.ranked, skyStep(call.read), venue, units.distance === 'ft')
   const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), peak: peakOf(call.read, call.verdict)?.getTime() ?? null }
   const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
   const said = windWords(wind, units.wind)
@@ -727,7 +741,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       /* H10: now or wait, at this minute (src/core/skyTrend.ts); the tile's word already says the step, so the phrase goes without it. */
       /* Batch SIMPLE-6, H9: "Dramatic sky" on the line only on the computed evidence (src/lib/dramaNow.ts), the same the Sky page's rare-light row says. */
       const drama = brief.drama ?? null
-      const trend = c === null || ev === null ? null : skyTrend({ kind: c.kind, event: ev, step, peak: c.peak == null ? null : new Date(c.peak), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, c.event), dramatic: drama !== null }, now, short)
+      const trend = c === null || ev === null ? null : skyTrend({ kind: c.kind, event: ev, step, peak: c.peak == null ? null : new Date(c.peak), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, c.event), dramatic: drama !== null, color: { from: c.from == null ? null : new Date(c.from), to: c.to == null ? null : new Date(c.to) } }, now, short)
       return {
         label: 'Sky',
         tag: step === null ? null : stepDots(step),
@@ -737,6 +751,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             ? null
             : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }, ...(drama === null ? [] : [{ text: ' · Dramatic sky', trend: 'dramatic' }]), ...(trend === null ? [] : [{ text: ` · ${trend.rest}`, trend: trend.phase }])],
         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
+        /* Batch SIMPLE-7, S2.9: Color tonight's own reads (src/core/colorTonightLines.ts), from the page's kept answer; never asked from here. */
+        chip: pink === null || ev === null || Math.abs(pink.event - ev.getTime()) > 30 * 60_000 ? null : pink.text,
+        add: better === null ? undefined : { words: `${better.text} ›`, onOpen: () => onOpen('bestsky'), door: 'bestsky' },
       }
     }
     if (k === 'fish') {
@@ -890,7 +907,9 @@ interface TileBody {
   /** Batch SIMPLE-5, Section 0.8: "Didn't load" when the part has no value and its sources gave up (src/lib/freshness.ts tileSays); nothing else. */
   says?: TileSays
   /** Batch SIMPLE-6, H6: a small door of its own under the line ("Add your drone for a limit ›"), never the tile's own tap. */
-  add?: { words: string; onOpen: () => void }
+  add?: { words: string; onOpen: () => void; door?: string }
+  /** Batch SIMPLE-7, S2.9: the Sky tile's own chip under the line ("Pink over the ocean to the E · 4:35–5:05", src/core/colorTonightLines.ts), never in the line. */
+  chip?: string | null
 }
 
 function Chev() {
@@ -917,9 +936,9 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, chip = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
   /* H12: the sky's dots are read out as "3 of 5". */
-  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text)].filter((x) => x !== null && x !== '').join(', ')
+  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text), chip].filter((x) => x !== null && x !== '').join(', ')
   return (
     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
       <button type="button" className="htile__open" aria-label={named} />
@@ -949,6 +968,11 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
               {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
             </span>
           )}
+          {chip === null ? null : (
+            <span className="htile__chip" data-pink-ocean="">
+              {chip}
+            </span>
+          )}
           {add === undefined ? null : <AddDoor add={add} />}
           <span className="htile__pic">{pic}</span>
         </>
@@ -962,7 +986,7 @@ const DRONE_ADD_WORDS = 'Add your drone for a limit ›'
 function AddDoor({ add }: { add: NonNullable<TileBody['add']> }) {
   const go = add.onOpen
   return (
-    <button type="button" className="htile__add" data-add="kit" onClick={(e) => (e.stopPropagation(), go())}>
+    <button type="button" className="htile__add" data-add={add.door ?? 'kit'} onClick={(e) => (e.stopPropagation(), go())}>
       {add.words}
     </button>
   )

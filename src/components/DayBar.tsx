@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { barDays, dayArrows, dayAverages, dayHourLabels, dayOfHour, dayTabs, edgeSwipe, hourCentre, hourIndexAt, limitSide, sameHourIn, type BarDay } from '../core/dayBar.ts'
-import { HOUR_MS, KT_PER_MPS, LABEL_CHAR_PX, limitBottomPct, percentBand, windPlot, type BarSpan, type WindHour } from '../core/layerTimeline.ts'
+import { HOUR_MS, KT_PER_MPS, LABEL_CHAR_PX, limitBottomPct, cloudHourBand, windPlot, type BarSpan, type WindHour } from '../core/layerTimeline.ts'
 import { formatShortHour, wallClock } from '../core/timezone.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 
@@ -123,7 +123,7 @@ export function DayBar({ layer, span, at, timeZone, onAt, onHold, onTouch, wind,
 
   /* The bars, the caps and the limit of this day, on the whole bar's scale so a calm day looks calm. */
   const plot = useMemo(() => (layer === 'wind' && wind !== undefined ? windPlot(wind.hours, span, timeZone, wind.limitMps) : null), [layer, wind, span, timeZone])
-  const band = useMemo(() => (layer === 'clouds' && percent !== undefined ? percentBand(percent, span) : []), [layer, percent, span])
+  const band = useMemo(() => (layer === 'clouds' && percent !== undefined ? cloudHourBand(percent, span) : []), [layer, percent, span])
   const bars = plot === null ? [] : plot.bars.filter((b) => Math.round(b.x * span.hours) >= day.from && Math.round(b.x * span.hours) < day.to)
   const pcts = band.filter((b) => Math.round(b.x * span.hours) >= day.from && Math.round(b.x * span.hours) < day.to)
   const arrows = useMemo(() => (layer === 'wind' && wind !== undefined ? dayArrows(wind.hours, day, span, timeZone) : []), [layer, wind, day, span, timeZone])
@@ -222,7 +222,7 @@ export function DayBar({ layer, span, at, timeZone, onAt, onHold, onTouch, wind,
             })}
             {pcts.map((b) => {
               const k = Math.round(b.x * span.hours) - day.from
-              return <rect key={k} className="ltl__pct" x={k * cellW + 0.5} y={100 - b.h * 100} width={Math.max(1, cellW - 1)} height={b.h * 100} />
+              return <rect key={k} className={b.none ? 'ltl__pct ltl__pct--none' : 'ltl__pct'} data-no-data={b.none ? '' : undefined} x={k * cellW + 0.5} y={100 - b.h * 100} width={Math.max(1, cellW - 1)} height={b.h * 100} />
             })}
             {plot?.limitH == null ? null : <line className="ltl__limit" x1={0} x2={W} y1={100 - plot.limitH * 100} y2={100 - plot.limitH * 100} vectorEffect="non-scaling-stroke" />}
           </svg>

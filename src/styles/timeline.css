@@ -433,6 +433,15 @@
   fill: var(--white);
   fill-opacity: 0.5;
 }
+/* Batch SIMPLE-7, S2.11: an hour the forecast said nothing for: a faint dashed outline, "no data", never an empty slot. */
+.ltl__pct--none {
+  fill: none;
+  stroke: var(--white);
+  stroke-opacity: 0.35;
+  stroke-dasharray: 2 2;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
 .ltl__peak,
 .ltl__limitword {
   position: absolute;

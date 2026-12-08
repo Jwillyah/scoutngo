@@ -8,7 +8,7 @@ import {
   HOUR_MS,
   KT_PER_MPS,
   nightSpans,
-  percentBand,
+  cloudHourBand,
   tidePlot,
   windArrows,
   windPlot,
@@ -131,7 +131,7 @@ function probeDrag() {
 function hourValueLine(layer: 'wind' | 'clouds', i: number, wind: WindProps | undefined, percent: readonly (number | null)[] | undefined): string {
   if (layer === 'clouds') {
     const v = percent?.[i]
-    return v === null || v === undefined ? 'cloud cover: the forecast did not say' : `${Math.round(v)}% cloud cover`
+    return v === null || v === undefined ? 'cloud cover: no data' : `${Math.round(v)}% cloud cover`
   }
   const h = wind?.hours[i]
   const unit = wind?.unit ?? 'kt'
@@ -434,7 +434,7 @@ const Plot = memo(function Plot({ layer, span, timeZone, lat, lon, wind, tide, p
   const arrows = useMemo(() => (layer === 'wind' && windHours !== undefined ? windArrows(windHours, span, timeZone) : []), [layer, windHours, span, timeZone])
   const curve = tide?.curve
   const water = useMemo(() => (layer === 'tide' && curve !== undefined ? tidePlot(curve, span) : null), [layer, curve, span])
-  const band = useMemo(() => (layer === 'clouds' && percent !== undefined ? percentBand(percent, span) : []), [layer, percent, span])
+  const band = useMemo(() => (layer === 'clouds' && percent !== undefined ? cloudHourBand(percent, span) : []), [layer, percent, span])
   const unit = wind?.unit ?? 'kt'
   const W = 1000
   const H = 100
@@ -482,7 +482,7 @@ const Plot = memo(function Plot({ layer, span, timeZone, lat, lon, wind, tide, p
             </>
           )}
           {band.map((b) => (
-            <rect key={b.x} className="ltl__pct" x={b.x * W + 0.5} y={H - b.h * H} width={Math.max(1, b.w * W - 1)} height={b.h * H} />
+            <rect key={b.x} className={b.none ? 'ltl__pct ltl__pct--none' : 'ltl__pct'} data-no-data={b.none ? '' : undefined} x={b.x * W + 0.5} y={H - b.h * H} width={Math.max(1, b.w * W - 1)} height={b.h * H} />
           ))}
         </svg>
         {/* Batch FIX 2.4: the limit at the bar's left end, and no peak under it (src/core/layerTimeline.ts windLabels). */}

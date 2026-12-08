@@ -33,6 +33,8 @@ import { hourlyAt } from '../lib/tideSheetData.ts'
 import { CAM_MAX_KM } from '../core/skyCams.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
 import { gapClosingAt, satFor, useBriefing } from '../lib/useBriefing.ts'
+import { useKeptBestSky } from '../lib/bestSkyKept.ts'
+import { betterAt, pinkOverOcean } from '../core/colorTonightLines.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { stationWord } from '../core/skyWord.ts'
 import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
@@ -111,6 +113,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
   const one = useSkyCalls(brief, venue, realNow, timeZone)
   /* Batch SIMPLE-3, Section 1.2: the spot's one fog line (src/lib/useFogRain.ts, the same the home and the call read). */
   const fogLineNow = useFogRain(venue, realNow, timeZone, { facing: brief.facing }).fog?.line ?? null
+  /* Batch SIMPLE-7, S2.9: Color tonight's kept answer (src/lib/bestSkyKept.ts), read, never asked: the pink over the ocean and "Better at". */
+  const kept = useKeptBestSky(venue, realNow)
   const soonest: Kind = one.now?.kind ?? 'sunset'
   const stationAt = station === null || station.at === '' ? null : new Date(station.at)
   const fresh = station !== null && stationAt !== null && realNow.getTime() - stationAt.getTime() <= STATION_FRESH_MS ? { sky: station.sky, at: stationAt, via: station.via } : null
@@ -265,7 +269,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     /* Batch SIMPLE-6, H10: now or wait, one phrase from the sun and the call's peak (src/core/skyTrend.ts); the home Sky tile says the same. */
     /* Batch SIMPLE-6, H9: "Dramatic sky now" only on the computed evidence, all of it (src/core/dramaticSky.ts via src/lib/dramaNow.ts). */
     const drama = brief.drama ?? null
-    const trend = one.now === null ? null : skyTrend({ kind: one.now.kind, event: one.now.event, step: skyStep(one.now.read), peak: peakOf(one.now.read, one.now.verdict), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, one.now.event.getTime()), dramatic: drama !== null }, realNow, clock)
+    const trend = one.now === null ? null : skyTrend({ kind: one.now.kind, event: one.now.event, step: skyStep(one.now.read), peak: peakOf(one.now.read, one.now.verdict), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, one.now.event.getTime()), dramatic: drama !== null, color: { from: one.now.read?.colorFrom ?? null, to: one.now.read?.colorTo ?? null } }, realNow, clock)
     /* Batch SIMPLE-4, Section 4.3: the afterglow on show is named, never "Nothing special now" (src/core/skyNowWords.ts). The call is the event's only within the hour round it. */
     const nearCall = one.now !== null && Math.abs(one.now.event.getTime() - realNow.getTime()) <= 3_600_000 ? one.now : null
     const glow = afterglowNow({ sunAltDeg: sunNow.altitude, stationDeck: nowSt === null ? null : nowDeckOverhead, model: model === null ? null : { mid: model.mid, high: model.high }, call: nearCall?.call ?? null, afterglowFires: nearCall?.verdict?.afterglow?.sky.fires ?? null, layerFires: nearCall?.verdict == null ? null : nearCall.verdict.sky.layers.some((l) => l.fires) })
@@ -407,6 +411,10 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
      * else the picture's own sentence. Then the picture.
      */
     const whyLine = face.why
+    /* Batch SIMPLE-7, S2.9 (src/core/colorTonightLines.ts): from Color tonight's own computation, for this event only. */
+    const sameEvent = kept.event !== null && event !== null && kept.event.kind === kind && Math.abs(kept.event.at.getTime() - event.getTime()) <= 30 * 60_000
+    const pink = !sameEvent || kept.event === null || kind !== 'sunset' ? null : pinkOverOcean({ event: kept.event.at, here: kept.here, facing: brief.facing ?? null, at: venue, now: realNow }, (a, b) => `${clock(a)}–${clock(b)}`)
+    const better = !sameEvent ? null : betterAt(kept.ranked, skyStep(read), venue, miles)
     const whyFrom = face.whyFrom
     /* Batch SIMPLE-6, H12: how the call moved, from the steps this phone showed (src/lib/skyCallSteps.ts); none kept, no strip. */
     const hourStart = (d: Date) => new Date(Math.floor(d.getTime() / 60_000) * 60_000 - (wallClock(d, timeZone)?.minute ?? 0) * 60_000)
@@ -431,6 +439,16 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
             <p className="spage__why spage__behind" data-opposite-sky>
               <span className="spage__behindlabel">Behind you</span> {face.behind}
             </p>
+          )}
+          {pink === null ? null : (
+            <p className="spage__why spage__behind" data-pink-ocean>
+              {pink.text}
+            </p>
+          )}
+          {better === null || onBestSky === undefined ? null : (
+            <button type="button" className="spage__better" data-better-at onClick={onBestSky}>
+              {better.text} ›
+            </button>
           )}
         </div>
       ),

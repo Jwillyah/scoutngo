@@ -1931,6 +1931,10 @@ function App() {
         setDroneTab('preflight')
         setDroneOpen(true)
         return
+      case 'bestsky':
+        /* Batch SIMPLE-7, S2.9: the Sky tile's "Better at … ›" is Color tonight, over the home. */
+        setBestSkyOpen(true)
+        return
       case 'kit':
         /* Batch SIMPLE-6, H6: the Drone tile's "Add your drone for a limit ›" is Kit, the one drawer (G2), over the home. */
         onMenuPick('kit')

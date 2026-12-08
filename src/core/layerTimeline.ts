@@ -330,6 +330,28 @@ export function dayExtremes(extremes: readonly TideExtreme[], at: Date, timeZone
   return { high, low }
 }
 
+/*
+ * THE CLOUDS BAR SHOWS EVERY HOUR (Batch SIMPLE-7, S2.11; 7 Dec 5:02 PM the
+ * clouds map's hourly bars had "missing hours" at 1–5 PM and 10 PM). Nothing
+ * was missing: Open-Meteo's answer for 36.85, -76.29 that evening (the 6:53
+ * PM run) had every hour, with 0–10% cloud at 12, 2, 3, 4 and 5 PM and 0% at
+ * 10 PM (measurements/2026-12-07-cloud-bar-gaps.md). A 0% hour drew a bar 0 px
+ * high, which reads as a gap. Now a known hour draws at least CLOUD_BAR_FLOOR
+ * high, and an hour the forecast said nothing for is drawn as "no data"
+ * (`none`), never as an empty slot. With no hour known, no bars: still loading.
+ */
+export const CLOUD_BAR_FLOOR = 0.04
+export function cloudHourBand(values: readonly (number | null)[], span: BarSpan): { x: number; w: number; h: number; none: boolean }[] {
+  const out: { x: number; w: number; h: number; none: boolean }[] = []
+  for (let i = 0; i < span.hours; i += 1) {
+    const v = i < values.length ? values[i] : null
+    const known = v !== null && v !== undefined && Number.isFinite(v)
+    out.push({ x: i / span.hours, w: 1 / span.hours, h: known ? Math.max(CLOUD_BAR_FLOOR, Math.max(0, Math.min(100, v)) / 100) : 1, none: !known })
+  }
+  /* Nothing known at all is the answer not in yet ("Reading the clouds…"), not a bar of "no data". */
+  return out.every((b) => b.none) ? [] : out
+}
+
 /** A % band (cloud cover, chance of rain) by the hour: each hour's height 0 to 1; null where the forecast said nothing. */
 export function percentBand(values: readonly (number | null)[], span: BarSpan): { x: number; w: number; h: number }[] {
   const out: { x: number; w: number; h: number }[] = []

@@ -324,6 +324,20 @@
 .spage__behindlabel {
   font-weight: 600;
 }
+/* Batch SIMPLE-7, S2.9: "Better at Rudee Inlet · 10 mi E · Good ›", Color tonight's door. */
+.spage__better {
+  display: block;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
 
 /* Now: the cams. Every one a link out (embed false), so a card with words, no picture. */
 .snow {

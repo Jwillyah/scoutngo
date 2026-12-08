@@ -35,6 +35,7 @@ import type { CallRead } from './briefing.ts'
 import type { FireVerdict } from './fireOutlook.ts'
 import { fromSatellite } from './gapWatch.ts'
 import type { SatRead } from './goesNowcast.ts'
+import { DEEPEST_MIN_BRIGHTNESS, GAP_PARTIAL, glows } from './skyColour.ts'
 import { STEP_WORD, type SkyStep } from './skyStep.ts'
 
 /** The peak window runs this long either side of the peak minute. */
@@ -51,11 +52,41 @@ export const CLOSING_MAX_APART_MS = 60 * 60_000
 
 type Kind = 'sunrise' | 'sunset'
 
-/** The peak minute the Sky page's light steps say (briefing.ts lightSteps): the under-lit peak, else the first firing layer's deepest red. */
-export function peakOf(read: Pick<CallRead, 'peak'> | null | undefined, verdict: FireVerdict | null | undefined): Date | null {
-  if (read?.peak instanceof Date) return read.peak
+/*
+ * THE PEAK SITS IN THE COLOUR WINDOW (Batch SIMPLE-7, S2.9.2; 7 Dec near
+ * Norfolk: "peak ~5:08–5:18" under a colour window of 4:47–5:08, inside blue
+ * hour). The call's read and its window are HELD for SKY_CALL_HOLD_MS
+ * (src/core/skyCallHold.ts holdCall keeps read, from, to) while the verdict
+ * beside them is the fresh one: the peak came from one run of the strips, the
+ * window from another. So the peak is the reddest glowing minute of the
+ * verdict's firing layers INSIDE the read's window (its colorFrom–colorTo);
+ * a verdict with no glowing minute in it says no peak. No window on the
+ * read: the verdict's own lead layer, as before.
+ */
+type Win = { from: Date; to: Date }
+const winOf = (read: Partial<Pick<CallRead, 'colorFrom' | 'colorTo'>> | null | undefined): Win | null =>
+  read?.colorFrom instanceof Date && read.colorTo instanceof Date && read.colorTo.getTime() >= read.colorFrom.getTime() ? { from: read.colorFrom, to: read.colorTo } : null
+const inside = (d: Date, w: Win) => d.getTime() >= w.from.getTime() && d.getTime() <= w.to.getTime()
+
+/** The peak minute the Sky page's light steps say (briefing.ts lightSteps): the under-lit peak, else the first firing layer's deepest red; always inside the read's colour window when it has one. */
+export function peakOf(read: (Pick<CallRead, 'peak'> & Partial<Pick<CallRead, 'colorFrom' | 'colorTo'>>) | null | undefined, verdict: FireVerdict | null | undefined): Date | null {
+  const w = winOf(read)
+  if (read?.peak instanceof Date && (w === null || inside(read.peak, w))) return read.peak
   const lead = verdict?.sky.layers.find((l) => l.fires && l.times?.deepest != null)
-  return lead?.times?.deepest ?? null
+  const deepest = lead?.times?.deepest ?? null
+  if (w === null) return deepest
+  if (deepest !== null && inside(deepest, w)) return deepest
+  /* The reddest glowing minute in the window, of the layers that fire, bright enough to be seen (skyColour.ts stripTimes' own test). */
+  let best: { at: Date; g: number } | null = null
+  for (const l of verdict?.sky.layers ?? []) {
+    if (!l.fires || l.strip === null) continue
+    for (const m of l.strip.minutes) {
+      if (m.light === null || !glows(m.light) || m.light.brightness < DEEPEST_MIN_BRIGHTNESS || !inside(m.at, w)) continue
+      if (m.open != null && m.open < GAP_PARTIAL) continue
+      if (best === null || m.light.rgb[1] < best.g) best = { at: m.at, g: m.light.rgb[1] }
+    }
+  }
+  return best?.at ?? null
 }
 
 /** The golden window round the event and where blue hour ends: suncalc's, at the spot. */
@@ -95,6 +126,8 @@ export interface TrendIn {
   dramatic?: boolean
   /** gapClosing from two frames. */
   closing?: boolean
+  /** The call's colour window (the read's colorFrom–colorTo): the peak range said never runs outside it (S2.9.2). */
+  color?: { from: Date | null; to: Date | null } | null
 }
 
 export type TrendPhase = 'building' | 'closing' | 'peak' | 'fading'
@@ -121,8 +154,12 @@ export function skyTrend(t: TrendIn, now: Date, clock: (d: Date) => string): Tre
   if (n < w.from.getTime() || n > w.to.getTime()) return null
   /* To its minute, as the clock says it: the window on screen and the phase agree. */
   const mid = Math.round(t.peak.getTime() / 60_000) * 60_000
-  const from = mid - PEAK_HALF_MS
-  const to = mid + PEAK_HALF_MS
+  const cf = t.color?.from instanceof Date ? t.color.from.getTime() : -Infinity
+  const ct = t.color?.to instanceof Date ? t.color.to.getTime() : Infinity
+  /* A peak outside the colour window is not a peak (peakOf keeps it in; this holds any other caller to it). */
+  if (mid < cf || mid > ct) return null
+  const from = Math.max(mid - PEAK_HALF_MS, cf)
+  const to = Math.min(mid + PEAK_HALF_MS, ct)
   const lead = good ? `${STEP_WORD[t.step as SkyStep]} now` : null
   const out = (phase: TrendPhase, rest: string, withLead: boolean): Trend => ({ phase, lead: withLead ? lead : null, rest, text: withLead && lead !== null ? `${lead} · ${rest}` : cap(rest) })
   if (n < from) {

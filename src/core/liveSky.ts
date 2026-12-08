@@ -86,8 +86,16 @@ export function liveSkyOf(s: LiveSkyIn): LiveSky {
   if (night) state = pct >= NIGHT_CLOUDY_PCT ? 'night-cloudy' : 'night-clear'
   else if (s.code === 45 || s.code === 48 || word === 'fog') state = 'fog'
   else if (s.code !== null && s.code >= 51) state = 'rain'
-  else if (pct >= DECK_PCT) state = 'overcast'
+  /*
+   * Batch SIMPLE-7, S2.9.3 (7 Dec 4:44 PM: the home grey at sunset under a
+   * blue sky with contrails, Weather "Partly cloudy"). The deck was checked
+   * before the sun, and the cover is the most of any layer: the model's thin
+   * high cloud at 100% made it 'overcast', grey. The sun first: from
+   * GOLDEN_SUN_DEG down to civil dusk the warm gradient wins, the cloud
+   * drawn over it (clouds below) to tone it, never replacing it.
+   */
   else if (s.sunDeg < GOLDEN_SUN_DEG) state = 'golden'
+  else if (pct >= DECK_PCT) state = 'overcast'
   else if (pct >= CLEAR_PCT) state = 'cloudy'
   else state = 'clear-day'
   const cover = Math.max(0, Math.min(1, pct / 100))
@@ -98,7 +106,7 @@ export function liveSkyOf(s: LiveSkyIn): LiveSky {
   /* D1.4: never with rain, snow or fog coming down (the night's state does not say it; the code does). */
   const wet = s.code !== null && (s.code >= 51 || s.code === 45 || s.code === 48)
   const stars = state === 'night-clear' && !wet ? Math.round(STAR_MAX * (1 - cover) * dark * (1 - moonLoss)) : 0
-  const clouds = state === 'cloudy' || state === 'night-cloudy' ? Math.max(1, Math.round(cover * CLOUD_MAX)) : state === 'overcast' || state === 'rain' ? CLOUD_MAX + 4 : 0
+  const clouds = state === 'cloudy' || state === 'night-cloudy' || (state === 'golden' && pct >= CLEAR_PCT) ? Math.max(1, Math.round(cover * CLOUD_MAX)) : state === 'overcast' || state === 'rain' ? CLOUD_MAX + 4 : 0
   /*
    * The moon on the page as you face south: east on the left, west on the
    * right, higher in the top band when higher; kept to the band above the

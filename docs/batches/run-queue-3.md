@@ -49,8 +49,9 @@ words in the log, as a range where the words span two steps. Held in a test: tes
 | Fri 4 Dec sunset, Norfolk | Likely from about 4:45 PM (fixtures/truth/2026-12-04-norfolk-sunset.json) | Likely → 4 (no counts logged; the gap was never seen, so not 5) | 4 Good | none, straight to grey blue hour | 1 | 3 |
 | Sun 6 Dec sunrise, Sandbridge | Possible (docs/batches/run-queue-3.md, F7) | Possible | 3 Some color | cams: pink layered streaks, "Some / Good" | 3–4 | 0 |
 | Sun 6 Dec sunset, Norfolk | Possible all afternoon; "Unlikely" only at 4:57, ten minutes after the 4:47 sunset (fixtures/truth/2026-12-06-norfolk-sunset.json) | Possible | 3 Some color | weak yellow glow, one small orange streak; "about 2 of 5" | 2 | 1 |
+| Mon 7 Dec sunset, Norfolk | "Some color ●●●○○ could go 2–4" (docs/batches/batch-simple7.md, S2.9) | the call's step 3, its range 2–4 | 3 Some color (range 2–4) | 4:44–4:48: mostly blue, a few spreading contrails lit cream/peach low WSW; "≈ 2 A little" | 2 | 1 (inside the range) |
 
-**Hit rate (9 events): exact 2 of 9 (22%); within one step 8 of 9 (89%).** The one miss by more than a
+**Hit rate (10 events, with 7 Dec): exact 2 of 10 (20%); within one step 9 of 10 (90%).** The one miss by more than a
 step is 4 Dec (Good said, Flat seen), the evening A1 was written for: under today's code (no Go without
 the gap seen open) that call is Some color, still 2 off.
 
@@ -88,3 +89,15 @@ over-corrects (44099 sits at the bay's mouth).
 | Fri 11 Dec | | | | | | |
 | Sat 12 Dec | | | | | | |
 | Sun 13 Dec | | | | | | |
+
+### SIMPLE-7 · 7 Dec sunset (batch-simple7.md S2.9, S2.11)
+
+- **Forecast 3 (range 2–4) vs observed 2** near Norfolk at 4:44–4:48 PM (the row above). The afterglow at
+  4:55–5:00 PM (S2.11), thin streaks and contrails lit pink and orange over a strong orange band WSW, was
+  graded 3–4: the 3 said is a hit for that part of the evening.
+- **HIT · Color tonight's pick.** At 4:53 PM the best-spot map said "Best: Rudee Inlet · 10 mi E · Good ·
+  patch overhead · faces away from the sun · color 4:41–5:03", with VB Pier #2 and First Landing #3. The VB
+  oceanfront cams (24th St, 15th St Pier) showed a pink and peach band over the ocean to the east from about
+  4:20–4:41 PM through blue hour (the Belt of Venus), better than the WSW view inland. The E-facing
+  oceanfront pick matched the cams. Held in tests/skyTruth1207.test.ts (S2.9.4–5: the 7 Dec shape fires the
+  pink line and ranks an E-facing oceanfront spot Good; 4 Dec's deck overhead does not fire).

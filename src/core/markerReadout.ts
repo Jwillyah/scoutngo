@@ -134,6 +134,27 @@ export function percentLine(pct: number | null, what: 'cloud' | 'rain'): string 
 }
 
 /*
+ * HIGH CLOUD ONLY IS NOT A COVERED SKY (Batch SIMPLE-7, S2.11; 7 Dec 5:02 PM
+ * near Norfolk the clouds map said "100% cloud · high 100%" under a mostly
+ * blue sky with thin cirrus and contrails). The model's high cloud % is how
+ * much of the sky has some cirrus in it, not how much is covered: with no low
+ * or mid deck (each under HIGH_ONLY_UNDER) it is "Thin high cloud · sky shows
+ * through", never a total.
+ */
+export const HIGH_ONLY_UNDER = 25
+export const THIN_HIGH_LINE = 'Thin high cloud · sky shows through'
+/** The layers are high cloud only: low and mid under HIGH_ONLY_UNDER, high at or over it. */
+export const highOnly = (low: number | null, mid: number | null, high: number | null): boolean =>
+  low !== null && mid !== null && high !== null && low < HIGH_ONLY_UNDER && mid < HIGH_ONLY_UNDER && high >= HIGH_ONLY_UNDER
+/** The clouds readout: "62% cloud" and the layers, or THIN_HIGH_LINE and the layers when only high cloud is there. */
+export function cloudLines(total: number | null, layers: readonly [number | null, number | null, number | null] | null): string[] {
+  const known = layers !== null && layers.every((v) => v !== null && Number.isFinite(v))
+  const split = known ? [`low ${round(layers[0] as number)}% · mid ${round(layers[1] as number)}% · high ${round(layers[2] as number)}%`] : []
+  if (known && highOnly(layers[0], layers[1], layers[2])) return [THIN_HIGH_LINE, ...split]
+  return [percentLine(total, 'cloud'), ...split]
+}
+
+/*
  * WHERE THE READOUT SITS (Batch FIX, Section 2.3). Beside the marker, never on
  * it: to the right when the card fits there, to the left when it fits there,
  * and otherwise on the side with more room, narrowed to that room (its lines

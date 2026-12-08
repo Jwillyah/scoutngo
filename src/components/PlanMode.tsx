@@ -7,7 +7,7 @@ import { NetDebug } from './NetDebug.tsx'
 import { WindHours } from './WindTimeBar.tsx'
 import { LayerChips, LayerTimeline, type TimelineLayer, type TimelinePick } from './LayerTimeline.tsx'
 import { barSpan, onBar, rainSpan, type WindHour, type WindStrip } from '../core/layerTimeline.ts'
-import { percentLine, tideLines } from '../core/markerReadout.ts'
+import { cloudLines, tideLines } from '../core/markerReadout.ts'
 import { tideStateAt } from '../core/tide.ts'
 import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
@@ -2223,7 +2223,8 @@ export function PlanMode({
     if (timelineLayer === 'clouds') {
       const pct = briefHours === null ? null : hourlyAt(briefHours, 'cloud_cover', scrubbedAt)
       const layers = briefHours === null ? null : (['low', 'mid', 'high'] as const).map((k) => hourlyAt(briefHours, `cloud_cover_${k}`, scrubbedAt))
-      return [percentLine(pct, 'cloud'), ...(layers === null || layers.some((v) => v === null) ? [] : [`low ${Math.round(layers[0] ?? 0)}% · mid ${Math.round(layers[1] ?? 0)}% · high ${Math.round(layers[2] ?? 0)}%`])]
+      /* Batch SIMPLE-7, S2.11: high cloud only is "Thin high cloud · sky shows through", never "100% cloud" (src/core/markerReadout.ts cloudLines). */
+      return cloudLines(pct, layers === null ? null : [layers[0], layers[1], layers[2]])
     }
     if (timelineLayer === 'tide') {
       if (tideWeek === null || tideWeek.curve.length === 0) return [tideProblem ?? 'Reading the tide…']

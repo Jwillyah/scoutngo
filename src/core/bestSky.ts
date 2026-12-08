@@ -102,6 +102,8 @@ export interface ScoredPoint extends LatLon {
   word: ColorWord
   /** In three words or so: "patch overhead", "gap open WSW". */
   why: string[]
+  /** The low cloud over the opposite sky (the point and its anti-sun half in reach), mean %, the grid's; null where it did not say (Batch SIMPLE-7, S2.9: the pink over the ocean). Absent in answers kept by an older build. */
+  oppositeLow?: number | null
 }
 
 export const CANVAS_FROM = 25
@@ -177,7 +179,9 @@ export function scoreGrid(points: readonly PointSky[], sunAzDeg: number, farLow:
       gap >= 0.7 ? `gap open ${toward}` : gap >= 0.4 ? `gap partly ${toward}` : `gap shut ${toward}`,
     ]
     const why = glow > sunScore && ag !== null ? [ag.fires ? `cloud to the ${away} to catch the pink` : `Belt of Venus ${away}`, gap >= 0.7 ? `light in from the ${toward}` : `light partly in from the ${toward}`] : sunWhy
-    return { lat: p.lat, lon: p.lon, sunScore, sunWhy, glow, glowFires: ag?.fires === true, belt: ag?.belt === true, canvas, overhead: Math.max(upper(p) >= CANVAS_FROM ? overhead : 0, patch ? 0.9 : 0), gap, blocked, score, word, why }
+    const lowsOpp = [p, ...opposite].map((q) => q.low).filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+    const oppositeLow = lowsOpp.length === 0 ? null : lowsOpp.reduce((a, b) => a + b, 0) / lowsOpp.length
+    return { lat: p.lat, lon: p.lon, oppositeLow, sunScore, sunWhy, glow, glowFires: ag?.fires === true, belt: ag?.belt === true, canvas, overhead: Math.max(upper(p) >= CANVAS_FROM ? overhead : 0, patch ? 0.9 : 0), gap, blocked, score, word, why }
   })
 }
 

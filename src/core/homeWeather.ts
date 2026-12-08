@@ -158,12 +158,51 @@ export function cloudBandWords(nowPct: number | null, later: readonly { at: Date
  * The band with the time its turn names (Batch SIMPLE-5, Section 0.9): a held
  * band is shown against now (bandNow), so "clears 2p" is never said at 4:24.
  */
-export function cloudBand(nowPct: number | null, later: readonly { at: Date; pct: number | null }[], timeZone: string): { words: string; head: string; turnAt: number | null } | null {
+export function cloudBand(nowPct: number | null, later: readonly { at: Date; pct: number | null }[], timeZone: string, seen?: string | null): { words: string; head: string; turnAt: number | null } | null {
   if (nowPct === null || !Number.isFinite(nowPct)) return null
-  const head = `${coverWord(nowPct)} now`
-  const turn = nowPct >= 60 ? later.find((h) => h.pct !== null && h.pct < 40) : nowPct < 40 ? later.find((h) => h.pct !== null && h.pct >= 70) : undefined
+  /* S2.9.1: given what was SEEN (bandHeadSeen), only that may say now; null: nothing seen, nothing said. */
+  if (seen === null) return null
+  const head = `${seen ?? coverWord(nowPct)} now`
+  /* A turn is said only when the model's now agrees with the seen word's side (cloudy side clears, light side clouds over). */
+  const heavy = seen === undefined ? nowPct >= 60 : seen === 'overcast' || seen === 'cloudy'
+  const light = seen === undefined ? nowPct < 40 : !heavy && seen !== 'some cloud'
+  const turn = heavy && nowPct >= 60 ? later.find((h) => h.pct !== null && h.pct < 40) : light && nowPct < 40 ? later.find((h) => h.pct !== null && h.pct >= 70) : undefined
   if (turn === undefined) return { words: head, head, turnAt: null }
   return { words: `${head} · ${nowPct >= 60 ? 'clears' : 'clouds'} ${formatShortHour(turn.at, timeZone)}`, head, turnAt: turn.at.getTime() }
+}
+
+/*
+ * "NOW" IS SEEN, NEVER MODELLED (Batch SIMPLE-7, S2.9.1; 7 Dec 4:44 PM near
+ * Norfolk: the Sky tile's chip said "overcast now" under a mostly blue sky
+ * with a few spreading contrails). The band's head came from the model's
+ * total cloud_cover at this hour (cloudBand's nowPct), and the model's
+ * total counts thin cirrus as cover. The rule is A1/H13's (src/core/skyFace.ts
+ * nowSky): now is said from a station report under NOW_STATION_MS (45 min)
+ * or a satellite frame under NOW_SAT_MS; a model's cloud % alone never says
+ * now, so with neither the band says nothing. High cloud only (the station
+ * sees nothing under its ceilometer, or the satellite sees cold cloud, while
+ * the model has no low or mid deck) is "thin high cloud", never "overcast".
+ */
+export const THIN_HIGH_WORD = 'thin high cloud'
+/** Under this, per cent, the model's low and mid layers are no deck: what is up there is high cloud. */
+export const NO_DECK_PCT = 25
+const SEEN_STATION: Record<string, string> = { Overcast: 'overcast', 'Mostly cloudy': 'cloudy', 'Partly cloudy': 'some cloud', 'Few clouds': 'little cloud', 'High cloud': THIN_HIGH_WORD }
+export function bandHeadSeen(
+  now: { word: string | null; from: 'station' | 'satellite' | 'forecast' | null },
+  model: { low: number | null; mid: number | null; high: number | null } | null,
+): string | null {
+  if (now.word === null || (now.from !== 'station' && now.from !== 'satellite')) return null
+  const noDeck = model !== null && (model.low ?? 0) < NO_DECK_PCT && (model.mid ?? 0) < NO_DECK_PCT
+  const highUp = model !== null && (model.high ?? 0) >= NO_DECK_PCT
+  if (now.from === 'station') {
+    /* The ceilometer reaches 12,000 ft: a clear report under high cloud the model has is thin high cloud. */
+    if (now.word === 'Clear') return noDeck && highUp ? THIN_HIGH_WORD : 'little cloud'
+    return SEEN_STATION[now.word] ?? null
+  }
+  /* Infrared sees cold cloud, and thin cirrus and contrails are cold: with no deck under them they are thin high cloud. */
+  if (now.word === 'No mid or high cloud') return 'no high cloud'
+  if (noDeck) return THIN_HIGH_WORD
+  return now.word === 'Cloud overhead' ? 'cloud overhead' : 'some cloud'
 }
 
 /**
