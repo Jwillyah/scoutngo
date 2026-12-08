@@ -128,3 +128,39 @@ It shows "(src/core/nowcast.ts)". No file paths in user text; plain words only.
 
 ### S2.8 · License (DECISION FOR JWILLY, don't change yet)
 Data & credits says MIT. Earlier advice: AGPL stops someone from taking the code closed. Note it in the decisions doc and leave it as is until Jwilly decides.
+
+### S2.9 · Sunset 7 Dec, 4:44–4:48 PM near Norfolk (field truth)
+- **The sky:** mostly clear blue with a few spreading contrail streaks, lit cream/peach low in the WSW; a clean gradient at the horizon. Grade ≈ 2 "A little".
+- **The app:** "Some color ●●●○○ could go 2–4": acceptable. BUT:
+  1. **"overcast now"** on the Sky tile chip was wrong. Same rule as A1/H13: "Now" comes from satellite + a METAR ≤ 45 min old; never from a model cloud % alone. Spreading contrails/thin cirrus count as "thin high cloud", never "overcast".
+  2. **"peak ~5:08–5:18"** sits OUTSIDE the computed color window (4:47–5:08), and inside blue hour. Peak must fall inside the color window (typically 5–15 min after sunset).
+  3. **Home background was grey at sunset** with Weather "Partly cloudy". The warm golden/sunset gradient (d8b3850) has to win during golden hour → color window, toned down by cloud cover, never replaced by grey. Use the same sky engine as W1 (sun altitude first, clouds second), so home and the Weather page always match.
+- Log in the run-queue: forecast 3 (range 2–4) vs observed 2.
+- **4:20–4:41 PM, VB oceanfront cams (24th St, 15th St Pier):** a pink/peach band over the ocean to the EAST, from about 10 minutes before sunset through blue hour. This is the anti-twilight arch (Belt of Venus): the sun lighting the sky opposite it. It was better than the WSW view inland. So the "pink ENE behind you" idea is REAL; it was just mislabeled earlier.
+  - **Keep it as its own line** (never in the headline's subline): "Pink over the ocean to the E · 4:35–5:05".
+  - **Computed, never guessed:** sun altitude between +2° and −6°, low cloud < 30% toward the east (satellite), and the spot faces east (beach angle).
+  - Show it on the Sky page and as a chip on the Sky tile for east-facing beaches.
+  - **DON'T BUILD A SECOND ENGINE.** "Color tonight" (the best-spot map) already called it right at 4:53: "Best: Rudee Inlet · 10 mi E · Good · patch overhead · faces away from the sun · color 4:41–5:03", with VB Pier #2 and First Landing #3. Reuse that computation for the line above.
+  - **Surface it where people look:** when the best spot nearby beats the current spot by ≥ 1 step, the home Sky tile and Sky › Sunset add one line: "Better at Rudee Inlet · 10 mi E · Good ›" (tap → Color tonight). Tonight: Norfolk "Some color" vs Rudee "Good" → it shows.
+  - Log as a HIT in the run-queue: Color tonight's 7 Dec pick (Rudee/VB Pier, E-facing, 4:41–5:03) matched the cams.
+  - Fixture: 7 Dec VB oceanfront, must fire; 4 Dec (deck overhead) must not.
+- **Surf check:** Surfline VB Pier at 4:50 said 1–2 ft knee–thigh, swell 2.7 ft 8 s SE. Our VB 1–2 ft agrees; the Sandbridge under-call (S2.2) still stands.
+
+### S2.10 · Sky page = mockup sky_A.png (Sunset/Sunrise) + sky_night_A.png (Night), same Sky Glass style
+- **Sunset/Sunrise tab:**
+  1. big call word + 5 dots, "Peak ~4:55 · look WSW", range + cloud type;
+  2. **the "Color tonight" map as the hero card** (best nearby spot, Good badge, numbered spots, pink glow, sun line, "Pink over the ocean behind you · 4:41–5:03", radius chips, Go ›). The separate Color tonight page becomes this card (tap = full screen);
+  3. "The light" timeline (golden → sunset → blue → dark, with a peak marker);
+  4. 2×2 tiles: Why · Call today (2p/now dots) · Moon · Cams;
+  5. "How was it?" 5 dots.
+- Move into "More details": the long cloud lines, the cross-section drawing, the station rows.
+- **Night tab:** a starry header with one answer ("Darkest sky · new moon · stars after 6:15"), a "Next moment" card (biggest upcoming moon event + Plan ›), a 2-week moon strip, 2×2 tiles (Dark nights · Meteors · Milky Way · Full moon).
+- **Now tab:** the same style: one word + one line, the clouds/moving rows, cams. "Rare light" only when it fires.
+- **Home Sky tile:** add "Better at Rudee Inlet · Good ›" when the best spot beats the current spot by ≥ 1 step.
+
+### S2.11 · Sunset 7 Dec, ~4:55–5:00 PM, near Norfolk (afterglow, field truth)
+- **The sky:** after sunset, thin streaks and contrails lit pink/orange, with a strong orange band on the WSW horizon. Grade ≈ 3–4. The app said 3 ("Some color"), so it's a HIT. The same evening gave the Belt of Venus pink over the ocean to the E at VB.
+- **Clouds map at 5:02 said "100% cloud · high 100%"** while the sky was mostly blue with thin cirrus/contrails. Model "high cloud %" means thin cirrus, not a covered sky.
+  - Label high-only cover as "Thin high cloud · sky shows through", never "100% cloud".
+  - Draw high cloud lighter on the map.
+  - The hourly bar chart has missing hours (dashes at 1–5 PM and 10 PM): fill the gaps or mark them "no data".
