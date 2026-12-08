@@ -29,7 +29,7 @@ A check that depends on somebody else's server is measuring that server.
 | `scripts/preflight.mjs` `chromeArgs` | the CDP audits' Chrome, on :9333, behind the proxy. |
 | `scripts/cdp.mjs` | each CDP audit gets a browser context of its own, so audits side by side share no storage. |
 | `scripts/gate/nodeGuard.mjs` | loaded into every audit process: a fetch from the audit script itself to any non-local host is refused and reported. |
-| `scripts/gate/run-audits.mjs` | runs the audits four at a time (the gesture and projection audits alone, since they time things), every one even after a failure, and prints each failure's log tail. |
+| `scripts/gate/run-audits.mjs` | runs the audits four at a time (the gesture and projection audits alone, since they time things), every one even after a failure, and prints each failure's log tail. A timing audit that fails runs once more, alone, after all the others have finished (SIMPLE-8). |
 | `scripts/audit-network-guard.mjs` | last: proves Chrome and WebKit are behind the proxy (a request to `guard-canary.invalid` must reach it), then reads the proxy's ledger and fails on any host no fixture covers and on any request an audit's own process tried to send outside. |
 
 The unit tests have the same rule in `tests/setup.ts`: a fetch to a host other

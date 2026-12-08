@@ -132,15 +132,25 @@ const results = new Map()
  * fails the gate. Only these: an audit that does not time anything gets no
  * second chance, because a re-run there could only hide something.
  */
+/*
+ * SIMPLE-8: THE SECOND RUN IS ALONE, AT THE END. It used to start at once, in
+ * the same slot, while up to five other audits were still running beside it
+ * (quiet mode only stops new ones starting): a second look taken under the
+ * same load as the first. On 7-8 Dec the gesture audit failed its first run
+ * in most gates and, twice, its second, then passed alone on the same build
+ * every time. Now a timing audit that fails is run again only after every
+ * other audit has finished, with nothing beside it. A second failure there is
+ * the code, and fails the gate.
+ */
 async function run(audit) {
   const first = await runOnce(audit)
   if (first.code === 0 || audit.timing !== true) return first
   const firstLog = first.log.replace(/\.log$/, '.first.log')
   writeFileSync(firstLog, first.text)
   const reasons = first.text.split('\n').filter((l) => /PROBLEM|ABORTED/.test(l)).slice(0, 3).map((l) => l.trim()).join(' | ')
-  console.log(`${YELLOW}↻ ${audit.name} failed its first run; running it once more. First run: ${reasons || 'see ' + firstLog}${OFF}`)
-  retried.push({ name: audit.name, reasons, firstLog })
-  return runOnce({ ...audit, retried: true })
+  console.log(`${YELLOW}↻ ${audit.name} failed its first run; it runs once more, alone, when the rest have finished. First run: ${reasons || 'see ' + firstLog}${OFF}`)
+  retried.push({ name: audit.name, reasons, firstLog, audit })
+  return first
 }
 const retried = []
 
@@ -226,6 +236,9 @@ await Promise.all([
     }
   }),
 ])
+
+/* The second runs, one at a time, with nothing else running. */
+for (const r of retried) await runOnce({ ...r.audit, retried: true })
 
 /* Last, when the whole set ran: what reached the proxy, and proof the browsers were behind it. */
 if (only.length === 0) await run({ name: 'network guard', script: 'audit-network-guard.mjs', summary: /NETWORK GUARD PROBLEMS/ })
