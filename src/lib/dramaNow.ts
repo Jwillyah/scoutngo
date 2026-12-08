@@ -1,5 +1,4 @@
 import { getPosition } from 'suncalc'
-import { ASOS_STATIONS } from '../data/asosStations.ts'
 import { dramaticSky, type Drama, type DramaStation } from '../core/dramaticSky.ts'
 import { bearingBetween, distanceMeters, type LatLon } from '../core/geo.ts'
 import { windsNear, type LevelWind } from '../core/deckMotion.ts'
@@ -15,10 +14,23 @@ import type { MetarSky } from '../core/metar.ts'
  * at that event), and the models' winds by height for the hour nearest now.
  * Nothing is asked for this; with any piece missing, nothing is said.
  */
-const where = new Map<string, LatLon>()
-function stationAt(id: string): LatLon | null {
-  if (where.size === 0) for (const [sid, , lat, lon] of ASOS_STATIONS) where.set(sid, { lat, lon })
-  return where.get(id) ?? null
+/*
+ * Batch SIMPLE-7, H7: the ASOS list (39 KB gzipped) is not in the home's boot
+ * code. It is read here once loaded (loadStationPlaces, awaited by the
+ * briefing before it keeps any station report: src/lib/useBriefing.ts), and
+ * until it is, a report's station has no known place, so dramaNow says
+ * nothing rather than reading the stations without where they are.
+ */
+let where: Map<string, LatLon> | null = null
+let loading: Promise<void> | null = null
+export function loadStationPlaces(): Promise<void> {
+  loading ??= import('../data/asosStations.ts').then(({ ASOS_STATIONS }) => {
+    where = new Map(ASOS_STATIONS.map(([sid, , lat, lon]) => [sid, { lat, lon }] as const))
+  })
+  return loading
+}
+function stationAt(places: ReadonlyMap<string, LatLon>, id: string): LatLon | null {
+  return places.get(id) ?? null
 }
 
 /** The sun's compass bearing (this app's suncalc gives degrees from north, as SkyPage's compassPoint(sunNow.azimuth) reads it). */
@@ -31,8 +43,11 @@ export function dramaNow(
   sat: { read: SatRead | null; event: Date } | null,
   windsByHour: readonly { at: number; winds: readonly LevelWind[] }[] | null,
 ): Drama | null {
+  const places = where
+  /* Reports to read and the list not loaded yet: not known, so nothing is said (never read without the stations' places). */
+  if (places === null && (stations ?? []).length > 0) return null
   const list: DramaStation[] = (stations ?? []).flatMap((s) => {
-    const p = stationAt(s.sky.station)
+    const p = places === null ? null : stationAt(places, s.sky.station)
     const t = new Date(s.at)
     if (s.at === '' || Number.isNaN(t.getTime())) return []
     return [{ sky: s.sky, at: t, km: p === null ? null : distanceMeters(at, p) / 1000, bearingDeg: p === null ? null : bearingBetween(at, p) }]

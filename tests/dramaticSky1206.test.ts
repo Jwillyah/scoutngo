@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { getPosition } from 'suncalc'
 import { CEILING_FT, DRAMA_DECK_KT, dramaticSky, NEAR_KM, SUN_OVER_DEG, SUN_UNDER_DEG } from '../src/core/dramaticSky.ts'
 import { FAST_CLOUD_KT, type LevelWind } from '../src/core/deckMotion.ts'
 import { satRead, type SatRead } from '../src/core/goesNowcast.ts'
 import { parseMetarSky } from '../src/core/metar.ts'
-import { dramaNow } from '../src/lib/dramaNow.ts'
+import { dramaNow, loadStationPlaces } from '../src/lib/dramaNow.ts'
+
+/* Batch SIMPLE-7, H7: the stations' places load off the boot code; the briefing awaits them before keeping a report. */
+beforeAll(() => loadStationPlaces())
 
 /*
  * "DRAMATIC SKY NOW" (Batch SIMPLE-6, H9) on the two evenings the batch names:

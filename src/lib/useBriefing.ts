@@ -44,7 +44,7 @@ import { fetchSatRead } from './goesNowcast.ts'
 import { inNowcast, type SatRead } from '../core/goesNowcast.ts'
 import { gapClosing } from '../core/skyTrend.ts'
 import type { Drama } from '../core/dramaticSky.ts'
-import { dramaNow } from './dramaNow.ts'
+import { dramaNow, loadStationPlaces } from './dramaNow.ts'
 import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
 import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
 import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
@@ -352,7 +352,8 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
 /** The stations near the next event, in the two hours before it. */
 export function watchBriefStations(key: string, at: LatLon, event: number): () => void {
   return keepFresh('brief-stations', `${key}@${event}`, async (): Promise<Answer> => {
-    const list = await fetchStationSkies(at)
+    /* Batch SIMPLE-7, H7: the stations' places (the ASOS list, off the boot code) are in before any report is kept, so "Dramatic sky now" reads them the moment the reports land. */
+    const [list] = await Promise.all([fetchStationSkies(at), loadStationPlaces()])
     const had = inputs.get(key)?.stations
     /* fetchStationSkies says [] for a failure and for no station alike: an empty answer never replaces a report. */
     if (list.length === 0 && had !== undefined && had.length > 0) return { ok: false, reason: 'No station report came back.' }

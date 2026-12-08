@@ -42,23 +42,25 @@
  * navigations, so on 6 Dec the first version read the warm open's first
  * number as 30.7 s when the tiles were on screen inside 1 s (a probe's
  * screenshots). The script fails loudly when a number was never seen.
+ *
+ * Batch SIMPLE-7, H7: /api/home's answer is stamped on the page's clock too
+ * (scripts/gate/homeSpeedProbe.mjs shiftHomeAnswer). Before that, the moved
+ * Date made the app drop every boot answer as stamped in the future, and the
+ * cold runs of 6-7 Dec timed a home that asked Open-Meteo again after its
+ * code came down (measurements/2026-12-07-home-speed.md, the SIMPLE-7 sections).
  */
 import { mkdirSync, readFileSync, readdirSync, existsSync, appendFileSync, writeFileSync } from 'node:fs'
 import { loadavg } from 'node:os'
 import { gzipSync } from 'node:zlib'
-import { chromium, devices } from './gate/playwright.mjs'
+import { chromium } from './gate/playwright.mjs'
+import { CLOCK, CPU, NET, speedPhone } from './gate/homeSpeedProbe.mjs'
 import { ensureApp, findChrome, APP_ORIGIN } from './preflight.mjs'
 
 const RUNS = Number(process.env.RUNS ?? 3)
 const LABEL = process.argv[2] ?? 'run'
-const CPU = 4
-/* Lighthouse mobile slow 4G, DevTools-applied: 150 ms RTT x 3.75, 1.6 Mbit/s x 0.9, 750 kbit/s x 0.9. */
-const NET = { latencyMs: 562.5, downKbps: 1474.56, upKbps: 675 }
-const QUIET_MS = 2000
 /* The repo, whatever the working directory; dist/ as the gate's server serves it (SCOUTNGO_GATE_DIST, else dist/). */
 const ROOT = new URL('..', import.meta.url).pathname
 const DIST = process.env.SCOUTNGO_GATE_DIST ?? `${ROOT}dist`
-const CAP_MS = 30_000
 
 if (process.env.SCOUTNGO_PROXY === undefined) {
   console.error('HOME SPEED ABORTED: SCOUTNGO_PROXY is not set; run behind the gate server (see the head of this file), never a live host')
@@ -73,163 +75,17 @@ if (enc !== 'gzip') {
   process.exit(1)
 }
 
-const SPOT = { at: { lat: 36.8435575, lon: -75.9713104 }, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }
-const CLOCK = new Date('2026-11-02T14:00:00Z')
-
-/* In the page, first: Date moved by a fixed offset (the fixtures' week), running at the real rate; performance untouched. */
-function shiftDate(offset) {
-  const Real = Date
-  class Shifted extends Real {
-    constructor(...a) {
-      if (a.length === 0) super(Real.now() + offset)
-      else super(...a)
-    }
-    static now() {
-      return Real.now() + offset
-    }
-  }
-  globalThis.Date = Shifted
-}
-
-/* In the page, before any of the app: the marks, from native clocks. */
-function marks() {
-  const w = window
-  const now = () => performance.now()
-  const m = (w.__speed = { fcp: null, firstNumber: null, allTiles: null, tilesSeen: 0 })
-  try {
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) if (e.name === 'first-contentful-paint' && m.fcp === null) m.fcp = e.startTime
-    }).observe({ type: 'paint', buffered: true })
-  } catch {
-    /* no paint timing: the number stays null and the script says so */
-  }
-  const look = () => {
-    const tiles = [...document.querySelectorAll('.hwtile[data-tile], .htile[data-tile]')]
-    if (m.firstNumber === null) {
-      for (const t of tiles) {
-        if (t.hasAttribute('data-loading')) continue
-        const v = t.querySelector('.hwtile__temp, .htile__value')
-        if (v !== null && /\d/.test(v.textContent ?? '')) {
-          m.firstNumber = now()
-          break
-        }
-      }
-    }
-    if (m.allTiles === null) {
-      const weather = tiles.filter((t) => t.classList.contains('hwtile')).length
-      const others = tiles.length - weather
-      if (weather >= 1 && others >= 3 && tiles.every((t) => !t.hasAttribute('data-loading') && t.querySelector('.hskel') === null)) {
-        m.allTiles = now()
-        m.tilesSeen = tiles.length
-      }
-    }
-  }
-  new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
-}
-
-const mask = (url) => {
-  try {
-    const u = new URL(url)
-    return `${u.host}${u.pathname.replace(/-?\d+\.\d+/g, '#')}`
-  } catch {
-    return url.slice(0, 80)
-  }
-}
-
-async function open(page, cdp, log) {
-  log.length = 0
-  const t0 = Date.now()
-  await page.goto(`${APP_ORIGIN}/`, { waitUntil: 'commit' })
-  /* Quiet: no request started or finished for QUIET_MS, after the tiles are drawn or the cap. */
-  for (;;) {
-    await page.waitForTimeout(250)
-    const s = await page.evaluate(() => window.__speed ?? null).catch(() => null)
-    if (s === null) continue
-    const last = Math.max(t0, ...log.map((r) => r.endWall ?? r.startWall))
-    const open = log.some((r) => r.endWall === undefined)
-    if (Date.now() - t0 > CAP_MS) break
-    if (s.allTiles !== null && !open && Date.now() - last > QUIET_MS) break
-  }
-  const s = await page.evaluate(() => window.__speed)
-  const done = log.filter((r) => r.endWall !== undefined)
-  const net = done.filter((r) => !r.cached)
-  return {
-    fcp: s.fcp,
-    firstNumber: s.firstNumber,
-    allTiles: s.allTiles,
-    tiles: s.tilesSeen,
-    requests: log.length,
-    network: net.length,
-    cached: done.length - net.length,
-    failed: log.filter((r) => r.failed).length,
-    kb: net.reduce((a, r) => a + (r.bytes ?? 0), 0) / 1024,
-    /* Asked before every tile was drawn: the home's own requests, not the idle work after it. */
-    beforeTiles: s.allTiles === null ? log.length : log.filter((r) => (r.t - (log[0]?.t ?? 0)) * 1000 <= s.allTiles).length,
-    kbBeforeTiles: (s.allTiles === null ? net : net.filter((r) => (r.t - (log[0]?.t ?? 0)) * 1000 <= s.allTiles)).reduce((a, r) => a + (r.bytes ?? 0), 0) / 1024,
-    list: log.map((r) => ({ ...r })),
-  }
-}
+/* The phone, the network, the marks and one open: scripts/gate/homeSpeedProbe.mjs (shared with the gate's budget, scripts/audit-speed.mjs). */
 
 const browser = await chromium.launch({ executablePath: findChrome() })
 const cold = []
 const warm = []
 try {
   for (let run = 0; run < RUNS; run += 1) {
-    const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
-    await ctx.addInitScript((spot) => {
-      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
-      localStorage.setItem('scoutngo.landing.v1', 'true')
-      localStorage.setItem('scoutngo.nearMe.v1', 'off')
-      localStorage.setItem('scoutngo.persona.v1', 'shoot')
-      if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
-    }, SPOT)
-    await ctx.addInitScript(shiftDate, CLOCK.getTime() - Date.now())
-    await ctx.addInitScript(marks)
-    const page = await ctx.newPage()
-    const cdp = await ctx.newCDPSession(page)
-    const log = []
-    const byId = new Map()
-    cdp.on('Network.requestWillBeSent', (e) => {
-      if (e.request.url.startsWith('data:') || e.request.url.startsWith('blob:')) return
-      if (byId.has(e.requestId)) return /* a redirect: one request */
-      const r = { url: mask(e.request.url), type: e.type ?? '?', startWall: Date.now(), t: e.timestamp }
-      byId.set(e.requestId, r)
-      log.push(r)
-    })
-    cdp.on('Network.responseReceived', (e) => {
-      const r = byId.get(e.requestId)
-      if (r !== undefined) {
-        r.status = e.response.status
-        r.cached = e.response.fromDiskCache === true || e.response.fromServiceWorker === true || e.response.fromPrefetchCache === true
-      }
-    })
-    cdp.on('Network.requestServedFromCache', (e) => {
-      const r = byId.get(e.requestId)
-      if (r !== undefined) r.cached = true
-    })
-    cdp.on('Network.loadingFinished', (e) => {
-      const r = byId.get(e.requestId)
-      if (r !== undefined) {
-        r.endWall = Date.now()
-        r.bytes = e.encodedDataLength
-        /* Nothing on the wire for a finished request: served from the HTTP cache (an in-memory profile reports no fromDiskCache). */
-        if (e.encodedDataLength === 0) r.cached = true
-      }
-    })
-    cdp.on('Network.loadingFailed', (e) => {
-      const r = byId.get(e.requestId)
-      if (r !== undefined) {
-        r.endWall = Date.now()
-        r.failed = e.errorText
-      }
-    })
-    await cdp.send('Network.enable')
-    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: NET.latencyMs, downloadThroughput: (NET.downKbps * 1024) / 8, uploadThroughput: (NET.upKbps * 1024) / 8 })
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
-    const c = await open(page, cdp, log)
+    const { ctx, open } = await speedPhone(browser)
+    const c = await open()
     cold.push(c)
-    byId.clear()
-    const w = await open(page, cdp, log)
+    const w = await open()
     warm.push(w)
     await ctx.close()
     const f = (v) => (v === null ? 'NEVER' : `${Math.round(v)} ms`)

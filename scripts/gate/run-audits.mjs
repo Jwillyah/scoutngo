@@ -106,6 +106,8 @@ export const AUDITS = [
   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },
   /* Batch SIMPLE-5, Section 0.10: the one refresh engine in WebKit: a 2 h return fresh in 10 s, a 429, a drop mid-fetch, offline and back, slow 3G, a persisted pageshow, Sky on pull, one failure line. */
   { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/ },
+  /* Batch SIMPLE-7, H7: the speed budget, the home's first number on slow 4G at 4x CPU, cold <= 2.5 s and warm <= 1 s (median of 3). Timed: its own lane. */
+  { name: 'speed', script: 'audit-speed.mjs', summary: /SPEED PROBLEMS/, pattern: /PROBLEM|ABORTED|ok: /, alone: true, timing: true },
   { name: 'service worker', script: 'audit-sw-update.mjs', summary: /SERVICE WORKER PROBLEMS/, alone: true, timing: true },
   /* Batch SIMPLE-5, B2: Android Chrome (a Pixel 7): the manifest installs with no errors, each tile opens and the system Back closes it, the pull does not reload. */
   { name: 'android', script: 'audit-android.mjs', summary: /ANDROID PROBLEMS/, pattern: /PROBLEM|ABORTED/ },

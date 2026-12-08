@@ -139,9 +139,13 @@ async function handle(req, res) {
    * Batch Beach, Section 4: as the host sends them, gzipped, when
    * SCOUTNGO_GATE_GZIP=1 (scripts/measure-network.mjs only: a slow-3G paint
    * measured with the files uncompressed counts bytes no phone downloads).
-   * The audits run without it, as before.
+   * The audits run without it, as before. Batch SIMPLE-7, H7: or when the
+   * page carries the cookie scoutngo_gzip=1, which only the speed budget
+   * sets (scripts/audit-speed.mjs), so the gate times the code as a phone
+   * downloads it while every other audit is served as before.
    */
-  const gzip = process.env.SCOUTNGO_GATE_GZIP === '1' && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && /\.(js|css|html|json|svg)$/.test(file)
+  const asked = process.env.SCOUTNGO_GATE_GZIP === '1' || /(?:^|;\s*)scoutngo_gzip=1(?:;|$)/.test(String(req.headers.cookie ?? ''))
+  const gzip = asked && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && /\.(js|css|html|json|svg)$/.test(file)
   res.writeHead(200, {
     'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
     'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
