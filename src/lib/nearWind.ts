@@ -50,7 +50,12 @@ export interface NearReading {
   visMi: number | null
   /** An airport's raw METAR, for the fog and rain nowcasts' present weather, air and dew point (Batch SIMPLE-3, Sections 1 and 1b, src/core/fogRisk.ts stationFog); absent for a coastal station. */
   raw?: string
+  /** SIMPLE-8, 4.1: an airport's earlier METARs of the last HISTORY_HOURS (newest first), for today's observed high and low (src/core/tempNow.ts); absent for a coastal station or when they did not come back. */
+  past?: readonly string[]
 }
+
+/** SIMPLE-8, 4.1: the hours of an airport's reports asked for, enough to reach back to any local midnight. */
+export const HISTORY_HOURS = 24
 
 type Asos = readonly [string, string, number, number]
 type Coops = readonly [string, string | null, string, number, number]
@@ -114,11 +119,15 @@ async function airport(st: NearStation, now: Date, fetchImpl: typeof fetch): Pro
   const nws = fetchImpl(`${NWS}/stations/${st.id}/observations/latest`, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
     .then(async (r) => (r.ok ? (((await r.json()) as { properties?: { rawMessage?: string } }).properties?.rawMessage ?? null) : null))
     .catch(() => null)
-  const avwx = fetchImpl(METAR_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ station: st.id }), signal: AbortSignal.timeout(TIMEOUT_MS) })
-    .then(async (r) => (r.ok ? (((await r.json()) as { metar?: string }).metar ?? null) : null))
+  /* SIMPLE-8, 4.1: the day's reports come back with the latest (only the id is sent). */
+  const avwx = fetchImpl(METAR_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ station: st.id, hours: HISTORY_HOURS }), signal: AbortSignal.timeout(TIMEOUT_MS) })
+    .then(async (r) => (r.ok ? ((await r.json()) as { metar?: string; metars?: unknown }) : null))
     .catch(() => null)
-  const got = (await Promise.all([nws, avwx])).flatMap((raw) => (typeof raw === 'string' && raw !== '' ? [parseMetarReading(raw, st, now)] : []))
-  return got.filter((r): r is NearReading => r !== null).sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null
+  const [nwsRaw, av] = await Promise.all([nws, avwx])
+  const past = Array.isArray(av?.metars) ? av.metars.filter((x): x is string => typeof x === 'string' && x !== '') : []
+  const got = [nwsRaw, av?.metar ?? null].flatMap((raw) => (typeof raw === 'string' && raw !== '' ? [parseMetarReading(raw, st, now)] : []))
+  const best = got.filter((r): r is NearReading => r !== null).sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null
+  return best === null ? null : past.length === 0 ? best : { ...best, past: past.filter((raw) => raw !== best.raw) }
 }
 
 async function coastalReading(st: NearStation, fetchImpl: typeof fetch): Promise<NearReading | null> {

@@ -1,6 +1,8 @@
 import { getPosition } from 'suncalc'
 import { skyCondition } from '../core/skyWord.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
+import type { StationReport } from '../lib/useStationObs.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import type { MetarSky } from '../core/metar.ts'
 import { hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
@@ -16,13 +18,15 @@ import { SkyIconSvg } from './SkyIconSvg.tsx'
  */
 export const HOME_HOURS = 8
 
-export function HomeHours({ wx, now, venue, timeZone, units, obs, onOpen }: { wx: Hourly | null; now: Date; venue: { lat: number; lon: number }; timeZone: string; units: Units; obs: { sky?: MetarSky | null; visMi?: number | null; skyAt?: Date | null } | null; onOpen: () => void }) {
+export function HomeHours({ wx, now, venue, timeZone, units, obs, onOpen }: { wx: Hourly | null; now: Date; venue: { lat: number; lon: number }; timeZone: string; units: Units; obs: { sky?: MetarSky | null; visMi?: number | null; skyAt?: Date | null; reports?: readonly StationReport[] } | null; onOpen: () => void }) {
   if (wx === null) return null
   const start = Math.floor(now.getTime() / 3_600_000) * 3_600_000
   const hours = Array.from({ length: HOME_HOURS }, (_, i) => new Date(start + i * 3_600_000))
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   /* SIMPLE-8: Now's icon is the one sky word's (src/lib/skyNowHere.ts); later hours are the forecast's. */
   const skyNow = skyNowHere(venue, wx, obs, now)
+  /* SIMPLE-8, 4.1: Now's temperature is the headline's (src/lib/tempNowHere.ts); later hours are the forecast's. */
+  const nowC = tempNowHere(wx, obs, now, timeZone).now.tempC
   return (
     <button type="button" className="hhours" data-home-hours onClick={onOpen} aria-label="The next eight hours: the weather">
       {hours.map((h, i) => {
@@ -35,7 +39,7 @@ export function HomeHours({ wx, now, venue, timeZone, units, obs, onOpen }: { wx
           <span key={h.getTime()} className="hhours__h">
             <span className="hhours__at">{i === 0 ? 'Now' : formatShortHour(h, timeZone)}</span>
             {cc === null ? <span className="hhours__icon">—</span> : <SkyIconSvg icon={cc.icon} className="hhours__icon" />}
-            <span className="hhours__t num">{deg(at('temperature_2m'))}</span>
+            <span className="hhours__t num">{deg(i === 0 ? nowC : at('temperature_2m'))}</span>
             <span className="hhours__r num">{rain === null ? '—' : `${Math.round(rain)}%`}</span>
           </span>
         )

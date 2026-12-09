@@ -6,6 +6,8 @@ import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
+import { feelsNow, todayRow } from '../core/tempNow.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
@@ -124,14 +126,16 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
   /* ------------------------------------------------ now */
   const today = localDate(now, timeZone)
-  const dayTemps = wx === null ? [] : wx.times.map((t, i) => ({ t, v: wx.values.temperature_2m?.[i] ?? null })).filter((x) => x.v !== null && localDate(new Date(x.t), timeZone) === today).map((x) => x.v as number)
-  const temp = at(wx, 'temperature_2m', now)
+  /* SIMPLE-8, 4.1: now's temperature and today's high and low, the home tile's (src/lib/tempNowHere.ts): the nearest airport's report under an hour old, else the forecast, said as such; the high and low with the day's reports in them. */
+  const tn = tempNowHere(wx, obs, now, timeZone)
+  const temp = tn.now.tempC
   /* An hour of the forecast's sky (src/core/skyWord.ts). */
   const skyAt = (t: Date) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station: null })
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts: a report under 45 min, else the satellite's frame, else the forecast, said as such). The header, the strip's Now and the sky behind are all this. */
   const cond = skyNowHere(venue, wx, obs, now)
   const wind = windAt(wx, now, obs)
-  const feels = at(extra, 'apparent_temperature', now)
+  /* SIMPLE-8, 4.1: beside a station's temperature, the forecast's feels-like moved by the station's miss (src/core/tempNow.ts feelsNow). */
+  const feels = feelsNow(at(extra, 'apparent_temperature', now), at(wx, 'temperature_2m', now), tn.now)
   const hum = at(extra, 'relative_humidity_2m', now)
   const dew = at(extra, 'dew_point_2m', now)
   const uv = at(extra, 'uv_index', now)
@@ -201,8 +205,10 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   ].sort((a, b) => a.at - b.at)
 
   /* ------------------------------------------------ the week */
-  const weekLo = Math.min(...days.map((d) => d.lo).filter((v): v is number => v !== null))
-  const weekHi = Math.max(...days.map((d) => d.hi).filter((v): v is number => v !== null))
+  /* SIMPLE-8, 4.1: today's row has the day's reports in it (the night's observed low), as the header's H/L. */
+  const rowOf = (d: (typeof days)[number]) => (d.date === today ? todayRow(d.lo, d.hi, { hiC: tn.hiC, loC: tn.loC, observed: tn.observed }) : { lo: d.lo, hi: d.hi })
+  const weekLo = Math.min(...days.map((d) => rowOf(d).lo).filter((v): v is number => v !== null))
+  const weekHi = Math.max(...days.map((d) => rowOf(d).hi).filter((v): v is number => v !== null))
 
   /* ------------------------------------------------ the tiles */
   const toward = wind?.fromDeg == null ? null : blowsToward(wind.fromDeg)
@@ -325,7 +331,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
   const how = (
     <>
-      <p>The temperature, high and low: Open-Meteo's forecast for this spot, the home's own numbers.</p>
+      <p>The temperature: {tn.now.from === 'station' ? `${tn.source}: the nearest airport's report, under an hour old.` : tn.now.from === 'forecast' ? "Open-Meteo's forecast for this spot, and it says so (no airport report under an hour old)." : 'nothing said it.'} High and low: {tn.observed ? "that station's reports since midnight with the forecast's hours still to come." : "Open-Meteo's forecast for today."} The home's own numbers.</p>
       <p>The sky word: {cond === null ? 'nothing said it.' : cond.from === 'station' ? `${cond.source}: the nearest airport's report, under 45 minutes old.` : cond.from === 'satellite' ? "the satellite's latest frame over the spot (no airport report under 45 minutes old)." : 'the forecast, and it says so (no airport report or satellite frame under 45 minutes old).'}</p>
       <p>The summary is built from those numbers: the rain chance by the hour, the strongest gust in the next 12 hours, tomorrow's high against today's.</p>
       <p>Rain in the last hours: the forecast's own hourly amounts, added up. "Rain ended" only after a tenth of an inch or more in the last 3 hours.</p>
@@ -352,7 +358,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   })()
   const hl = (
     <p className="wglass__hl num">
-      H:{deg(dayTemps.length === 0 ? (days[0]?.hi ?? null) : Math.max(...dayTemps))} L:{deg(dayTemps.length === 0 ? (days[0]?.lo ?? null) : Math.min(...dayTemps))}
+      H:{deg(tn.hiC ?? days[0]?.hi ?? null)} L:{deg(tn.loC ?? days[0]?.lo ?? null)}
     </p>
   )
   const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), cond?.from === 'forecast' ? FORECAST_SAID : null, fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
@@ -372,6 +378,13 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
           {condLine}
         </p>
         {hl}
+        {/* SIMPLE-8, 4.1: where the temperature came from, quietly: "Oceana station · 7:35 AM", or "forecast". */}
+        {/* "forecast" is said once: the condition line says it already when the sky word is the forecast's too. */}
+        {temp === null || tn.source === null || (tn.now.from === 'forecast' && cond?.from === 'forecast') ? null : (
+          <p className="wglass__src" data-temp-src={tn.source}>
+            {tn.source}
+          </p>
+        )}
       </section>
       {alerts}
       {(nowcast?.alerts ?? []).slice(0, layout === 'home' ? 0 : 1).map((a) => (
@@ -432,7 +445,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
         <button type="button" className="wglass__card wglass__week" data-week onClick={() => setView('days')}>
           <span className="wglass__label">7-day</span>
           {days.map((d, i) => {
-            const bar = weekBar(d.lo, d.hi, weekLo, weekHi, i === 0 ? temp : null)
+            const row = rowOf(d)
+            const bar = weekBar(row.lo, row.hi, weekLo, weekHi, i === 0 ? temp : null)
             return (
               <span key={d.date} className="wglass__day">
                 <span className="wglass__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
@@ -440,12 +454,12 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
                   <SkyGlyph icon={dayIcon(d)} size={20} />
                   <span className="wglass__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
                 </span>
-                <span className="wglass__lo num">{deg(d.lo)}</span>
+                <span className="wglass__lo num">{deg(row.lo)}</span>
                 <span className="wglass__bar" aria-hidden="true">
                   {bar === null ? null : <i className="wglass__fill" style={{ left: `${bar.left}%`, right: `${bar.right}%` }} />}
                   {bar === null || bar.dot === null ? null : <b className="wglass__now" style={{ left: `${bar.dot}%` }} />}
                 </span>
-                <span className="wglass__hi num">{deg(d.hi)}</span>
+                <span className="wglass__hi num">{deg(row.hi)}</span>
               </span>
             )
           })}

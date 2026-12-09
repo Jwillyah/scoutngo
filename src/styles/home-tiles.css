@@ -1527,3 +1527,22 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+/* SIMPLE-8, 4.1: where the big number came from, quietly, under it: "Oceana · 7:35 AM", or "forecast". */
+.hwtile__src {
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+/* SIMPLE-8, 4.1: on a short screen (Safari's bars up, 390 × 664) the line would push the tiles below out of their words (home fit); the number's aria-label still says it. */
+@media (max-height: 700px) {
+  .hwtile__src {
+    display: none;
+  }
+}

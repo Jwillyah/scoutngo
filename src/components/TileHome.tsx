@@ -19,6 +19,7 @@ import { EVENT_LINGER_MS } from '../core/skyCall.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { skyNowLine } from '../core/weatherSkyNow.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { compassPoint } from '../core/field.ts'
 import { distanceMeters } from '../core/geo.ts'
@@ -217,6 +218,8 @@ interface WeatherPart {
   cond: string | null
   hiC: number | null
   loC: number | null
+  /** SIMPLE-8, 4.1: where now's temperature came from, said quietly under it: "Oceana · 7:35 AM", "forecast" (src/lib/tempNowHere.ts). */
+  tempSrc?: string | null
   /** Batch SIMPLE-3, Section 2.5: the next 48 hours (src/core/homeWeather.ts weatherStrip). */
   strip?: StripSlot[] | null
   /** Batch SIMPLE-3, Section 1.2: the fog's one line, and what the moment card needs of it. */
@@ -297,7 +300,6 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const glassSky = useSkyGlassNow(venue, now, at('weather_code', now), cover, cond?.word ?? null)
   const ground = play.inPlay || live === null ? groundOf(getPosition(now, venue.lat, venue.lon).altitude, at('weather_code', now), play.inPlay) : live.ground
 
-  const day = brief.days[0] ?? null
   const wind = windAt(wx, now, obs)
   const short = (d: Date) => formatShortClock(d, timeZone)
 
@@ -399,14 +401,17 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     return e !== null && e.at > now.getTime() && e.at <= now.getTime() + 12 * HOUR ? e : null
   })()
   const fishPart: FishPart = { run: null, windy: windsLeft.length === 0 ? null : windsLeft.every((w) => (kt(w.mps) ?? 0) >= 10), noWind: wx === null, moon: moonNext }
-  const temps = day === null ? [] : Array.from({ length: 24 }, (_, i) => at('temperature_2m', new Date(day.start.getTime() + i * HOUR + HOUR / 2))).filter((x): x is number => x !== null)
+  /* SIMPLE-8, 4.1: now's temperature and today's high and low, the Weather page's (src/lib/tempNowHere.ts: the nearest airport's report under an hour old, else the forecast, said as such; the low and high with the day's reports in them). */
+  const tn = tempNowHere(wx, obs, now, timeZone)
   const fog = fr.fog
   const rain = fr.rain
   const weatherPart: WeatherPart = {
-    tempC: at('temperature_2m', now),
+    tempC: tn.now.tempC,
+    /* "forecast" is said once: the sky word's line says it already when both are the forecast's. */
+    tempSrc: tn.now.from === 'forecast' && cond?.from === 'forecast' ? null : tn.sourceShort,
     cond: skyNowLine(cond),
-    hiC: temps.length === 0 ? null : Math.max(...temps),
-    loC: temps.length === 0 ? null : Math.min(...temps),
+    hiC: tn.hiC,
+    loC: tn.loC,
     strip:
       wx === null
         ? null
@@ -418,7 +423,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             hour: (t, first) => {
               /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
               const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
-              return { icon: c?.icon ?? null, tC: at('temperature_2m', t), rainPct: at('precipitation_probability', t) }
+              /* SIMPLE-8, 4.1: the strip's Now is the big number's temperature. */
+              return { icon: c?.icon ?? null, tC: first ? tn.now.tempC : at('temperature_2m', t), rainPct: at('precipitation_probability', t) }
             },
           }),
     fog: fog === null || fog.line === null ? null : { line: fog.line, high: fog.now.level === 'high', windows: fog.windows.map((w) => ({ from: w.from.getTime(), to: w.to.getTime(), level: w.level })), say: fogSay(fog.now), strip: fogStripLine(fog, now) },
@@ -1125,11 +1131,17 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
   }
   return (
     <div className="hwtile" data-tile="weather" data-loading={shown === null ? '' : undefined} onClick={() => open(null)}>
-      <button type="button" className="hwtile__main" onClick={(e) => (e.stopPropagation(), open(null))} aria-label={`Weather: ${t === null ? (shown === null ? 'on its way' : 'no temperature') : deg(t)}${w?.cond == null ? '' : `, ${words}`}`}>
+      <button type="button" className="hwtile__main" onClick={(e) => (e.stopPropagation(), open(null))} aria-label={`Weather: ${t === null ? (shown === null ? 'on its way' : 'no temperature') : deg(t)}${t === null || w?.tempSrc == null ? '' : ` (${w.tempSrc})`}${w?.cond == null ? '' : `, ${words}`}`}>
         <span className="htile__label">Weather</span>
         <span className="hwtile__temp num" data-shared="temp" data-value={t === null ? '' : deg(t)}>
           {shown === null ? <Skel /> : t === null ? '—' : deg(t)}
         </span>
+        {/* SIMPLE-8, 4.1: where the number came from, quietly: the station and its report's time, or "forecast". */}
+        {shown === null || t === null || w?.tempSrc == null ? null : (
+          <span className="hwtile__src" data-temp-src={w.tempSrc}>
+            {w.tempSrc}
+          </span>
+        )}
       </button>
       <div className="hwtile__strip" data-end={atEnd ? '' : undefined}>
         <div

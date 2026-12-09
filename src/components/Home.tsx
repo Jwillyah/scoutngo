@@ -31,6 +31,7 @@ import { useStationObs, type StationNow } from '../lib/useStationObs.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { skyNowLine } from '../core/weatherSkyNow.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
 import { colorNowLine } from '../core/colorNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { compass } from '../lib/tideWords.ts'
@@ -302,8 +303,10 @@ function DayView({ which, brief, day, order, venue, timeZone, units, drone, now,
   const when = which === 'today' ? now : day === null ? now : new Date(day.start.getTime() + 13 * 3_600_000)
   const dayHours = day === null ? [] : Array.from({ length: 24 }, (_, i) => new Date(day.start.getTime() + i * 3_600_000 + 1_800_000))
   const temps = dayHours.map((h) => at('temperature_2m', h)).filter((t): t is number => t !== null)
-  const hi = temps.length === 0 ? null : Math.max(...temps)
-  const lo = temps.length === 0 ? null : Math.min(...temps)
+  /* SIMPLE-8, 4.1: today, now's temperature and the day's high and low are the tile's and the Weather page's (src/lib/tempNowHere.ts); tomorrow the forecast's. */
+  const tn = which === 'today' ? tempNowHere(wx, obs, now, timeZone) : null
+  const hi = tn !== null ? tn.hiC : temps.length === 0 ? null : Math.max(...temps)
+  const lo = tn !== null ? tn.loC : temps.length === 0 ? null : Math.min(...temps)
   const sunUp = getPosition(when, venue.lat, venue.lon).altitude > -0.8
   /* SIMPLE-8: today says now's one sky word, the Weather page's (src/lib/skyNowHere.ts); tomorrow the forecast's 1 PM. */
   const skyNow = which === 'today' ? skyNowHere(venue, wx, obs, now) : null
@@ -322,7 +325,7 @@ function DayView({ which, brief, day, order, venue, timeZone, units, drone, now,
   /* 18 Nov: never asked by the home (7 of an open's 14 questions, 175 of its ~224 billed calls). The Best Sky page asks; its answer is kept 30 minutes and read here (src/lib/bestSkyKept.ts). */
   const bestSky = useKeptBestSky(which === 'today' && order.includes('shoot') ? venue : null, now)
   const colorNow = which !== 'today' || day === null ? null : colorNowLine([day.reads.sunrise, day.reads.sunset], now, venue, timeZone, bestSky.event === null ? null : bestSpotWords(bestSky.ranked, bestSky.here, venue, units.distance === 'ft'))
-  const bigTemp = which === 'today' ? at('temperature_2m', now) : hi
+  const bigTemp = tn !== null ? tn.now.tempC : hi
   /* The one wind now (src/lib/windNow.ts), as the wind card and the Wind page read it. */
   const heroWind = windAt(wx, when, obs)
   const windMps = heroWind?.mps ?? null

@@ -5,6 +5,7 @@ import { fetchSpecialWeek, specialsFrom } from '../lib/specialLightData.ts'
 import { getPosition } from 'suncalc'
 import { droneTag, windTag } from '../core/briefing.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
 import { colorWords, groundOf, rainLine, sideWords, type CardKind } from '../core/homeDay.ts'
 import { menuCardList, type MenuCard } from '../core/menuCards.ts'
 import { formatClock } from '../core/timezone.ts'
@@ -181,8 +182,9 @@ function MenuSheet({ venue, placeShort, timeZone, units, drone, rows, photoTools
   /* Batch Polish, Section 4: the home's live sky behind the menu (night, golden, day, cloud, rain, fog), by the home's own groundOf. */
   const ground = venue === null ? 'night' : groundOf(getPosition(now, venue.lat, venue.lon).altitude, at('weather_code', now), false)
   const wind = windAt(wx, now, obs)
+  /* SIMPLE-8, 4.1: now's temperature and today's high and low, the home tile's and the Weather page's (src/lib/tempNowHere.ts). */
+  const tn = venue === null ? null : tempNowHere(wx, obs, now, timeZone)
   const day = brief.days[0] ?? null
-  const dayTemps = day === null ? [] : Array.from({ length: 24 }, (_, k) => at('temperature_2m', new Date(day.start.getTime() + k * 3_600_000 + 1_800_000))).filter((t): t is number => t !== null)
   const rainHours = Array.from({ length: 8 }, (_, k) => {
     const h = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 + k * 3_600_000)
     return { at: h, mm: at('precipitation', h) }
@@ -208,7 +210,7 @@ function MenuSheet({ venue, placeShort, timeZone, units, drone, rows, photoTools
   }
   const card = (k: MenuCard): { title: string; big: string; line: string; target: MenuTarget } => {
     if (k === 'weather') {
-      return { title: 'Weather', big: `${temp(at('temperature_2m', now))} ${cond?.word ?? ''}`.trim(), line: `H ${temp(dayTemps.length === 0 ? null : Math.max(...dayTemps))} L ${temp(dayTemps.length === 0 ? null : Math.min(...dayTemps))}${rain === null ? '' : ` · ${rain.replace(/^No rain next/, 'dry')}`}`, target: 'weather' }
+      return { title: 'Weather', big: `${temp(tn?.now.tempC ?? null)} ${cond?.word ?? ''}`.trim(), line: `H ${temp(tn?.hiC ?? null)} L ${temp(tn?.loC ?? null)}${rain === null ? '' : ` · ${rain.replace(/^No rain next/, 'dry')}`}`, target: 'weather' }
     }
     if (k === 'sky') {
       const past = day?.events.sunset != null && now.getTime() > day.events.sunset.getTime()

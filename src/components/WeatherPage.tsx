@@ -11,6 +11,8 @@ import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../cor
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
+import { feelsNow } from '../core/tempNow.ts'
 import { cloudTileNow, skyNowLine } from '../core/weatherSkyNow.ts'
 import { fetchBriefWind, fetchWeatherExtras, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { formatTemperature, type Units } from '../lib/units.ts'
@@ -158,6 +160,8 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const [wx, setWx] = useState<Hourly | null>(null)
   const [extra, setExtra] = useState<Hourly | null>(null)
   const [view, setView] = useState<'main' | 'days' | 'models'>('main')
+  /* SIMPLE-8, 4.1: now's temperature and today's high and low, the glass page's and the home's (src/lib/tempNowHere.ts). */
+  const tn = tempNowHere(wx, obs, now, timeZone)
   /* Batch SIMPLE-2, Section 4: the skeleton page first; "More details ›" opens the old page, unchanged (src/config/flags.ts WEATHER_PAGE_OLD_FIRST). */
   const [more, setMore] = useState(WEATHER_PAGE_OLD_FIRST)
   /* The hour on show: the one the home's strip opened (a later hour), else now; "Back to now" brings it back. The page mounts afresh each time it opens. SIMPLE-8 item 3: only with WEATHER_HOUR_HEADLINE on; off, the header is always now. */
@@ -171,9 +175,9 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
       Array.from({ length: DAY_CHART_HOURS + 1 }, (_, i) => {
         const t = new Date(hour0 + i * 3_600_000)
         const h = state?.hours.find((x) => Math.abs(x.at.getTime() - t.getTime()) <= 1_800_000) ?? null
-        return { at: t, tempC: wx === null ? null : hourlyAt(wx, 'temperature_2m', i === 0 ? now : t), rain: h === null ? null : h.rain.chance }
+        return { at: t, tempC: i === 0 ? tn.now.tempC : wx === null ? null : hourlyAt(wx, 'temperature_2m', t), rain: h === null ? null : h.rain.chance }
       }),
-    [hour0, wx, state], // eslint-disable-line react-hooks/exhaustive-deps
+    [hour0, wx, state, tn.now.tempC], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const dayFog = useMemo<FogHour[]>(
     () =>
@@ -244,14 +248,15 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
 
   /* The home's numbers: the briefing's hour now, its day's high and low. */
   const today = localDate(now, timeZone)
-  const dayTemps = wx === null ? [] : wx.times.map((t, i) => ({ t, v: wx.values.temperature_2m?.[i] ?? null })).filter((x) => x.v !== null && localDate(new Date(x.t), timeZone) === today).map((x) => x.v as number)
-  const temp = at(wx, 'temperature_2m', now)
+  /* SIMPLE-8, 4.1: the day's high and low (the reports since midnight with the forecast's hours to come) and now's temperature, from the one selector. */
+  const dayTemps = [tn.loC, tn.hiC].filter((v): v is number => v !== null)
+  const temp = tn.now.tempC
   /* One sky word (src/core/skyWord.ts, Batch NOW 1.3) for an hour of the forecast. */
   const skyAt = (t: Date, station: null) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station })
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts); the header and the Cloud tile are both this. */
   const cond = skyNowHere(venue, wx, obs, now)
   const condLine = skyNowLine(cond)
-  const feels = at(extra, 'apparent_temperature', now)
+  const feels = feelsNow(at(extra, 'apparent_temperature', now), at(wx, 'temperature_2m', now), tn.now)
   const wind = windAt(wx, now, obs)
 
   /* The hours: six from this one, the sunset or sunrise in place of the hour nearest it. */
@@ -307,7 +312,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
 
   const how = (
     <>
-      <p>The temperature, the sky word, high and low: Open-Meteo's forecast for this spot, the home's own numbers.</p>
+      <p>The temperature: {tn.now.from === 'station' ? `${tn.source}, the nearest airport's report under an hour old` : "Open-Meteo's forecast for this spot"}; high and low: {tn.observed ? "that station's reports since midnight with the forecast's hours to come" : "Open-Meteo's forecast"}. The sky word: the same chain as the home's. The home's own numbers.</p>
       <p>The wind: the same forecast{obs === null ? '' : `, leaned toward ${obs.id}'s report of ${formatShortHour(obs.at, timeZone)}`}, worked out on this phone.</p>
       <p>Feels-like, UV, humidity, dew point, pressure: Open-Meteo, by the hour. Pressure's trend: now against three hours ago; under 1 hPa is steady.</p>
       <p>The sky word and Cloud: {cond === null ? 'nothing said it.' : cond.from === 'station' ? `${cond.source}: the nearest airport's report, under 45 minutes old.` : cond.from === 'satellite' ? 'the satellite\'s latest frame over the spot (no airport report under 45 minutes old).' : 'the forecast (no airport report or satellite frame under 45 minutes old).'}</p>
@@ -581,7 +586,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const chartHours: ChartHour[] = Array.from({ length: CHART_HOURS + 1 }, (_, i) => {
     const t = new Date(start + i * 3_600_000)
     const h = state?.hours.find((x) => Math.abs(x.at.getTime() - t.getTime()) <= 1_800_000) ?? null
-    return { at: t, tempC: at(wx, 'temperature_2m', i === 0 && hourAt === null ? now : t), rain: h === null ? null : h.rain.chance }
+    return { at: t, tempC: i === 0 && hourAt === null ? temp : at(wx, 'temperature_2m', t), rain: h === null ? null : h.rain.chance }
   })
   const word = (k: string) => tiles.find((t) => t.k === k)
   const rows: TapInRow[] = (['rain', 'cloud', 'humidity', 'uv'] as const).flatMap((k) => {

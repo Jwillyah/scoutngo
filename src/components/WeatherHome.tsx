@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { skyCondition } from '../core/skyWord.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
+import type { StationReport } from '../lib/useStationObs.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
@@ -30,7 +32,7 @@ interface Props {
   units: Units
   now: Date
   wx: Hourly | null
-  obs: (StationObs & { sky?: MetarSky | null; visMi?: number | null; skyAt?: Date | null }) | null
+  obs: (StationObs & { sky?: MetarSky | null; visMi?: number | null; skyAt?: Date | null; reports?: readonly StationReport[] }) | null
   /** The home's fit (Home.tsx DayView): above 0, the week is left to the Weather page. */
   drop: number
   onOpen: () => void
@@ -52,6 +54,8 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
   const sunUp = (t: Date) => getPosition(t, venue.lat, venue.lon).altitude > -0.8
   /* SIMPLE-8: Now's icon is the one sky word's (src/lib/skyNowHere.ts); later hours are the forecast's. */
   const skyNow = skyNowHere(venue, wx, obs, now)
+  /* SIMPLE-8, 4.1: Now's temperature is the home's one (src/lib/tempNowHere.ts); later hours are the forecast's. */
+  const nowC = tempNowHere(wx, obs, now, timeZone).now.tempC
 
   const hours = useMemo(() => {
     const start = Math.floor(now.getTime() / 3_600_000) * 3_600_000
@@ -97,7 +101,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
             <span key={h.getTime()} className="hstrip__step">
               <span className="hstrip__at">{i === 0 ? 'Now' : formatShortHour(h, timeZone)}</span>
               {cc === null ? <span className="hstrip__icon">—</span> : <SkyIconSvg icon={cc.icon} className="hstrip__icon" />}
-              <span className="hstrip__t num">{deg(at(wx, 'temperature_2m', i === 0 ? now : t))}</span>
+              <span className="hstrip__t num">{deg(i === 0 ? nowC : at(wx, 'temperature_2m', t))}</span>
             </span>
           )
         })}

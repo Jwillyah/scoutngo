@@ -41,6 +41,7 @@ import { facilityCellAt } from '../lib/uasfm.ts'
 import { aloftHours, calmDirection, droneWindAt, windAt } from '../lib/windNow.ts'
 import { saneAloft } from '../core/windProfile.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
+import { tempNowHere } from '../lib/tempNowHere.ts'
 import { DroneAirspace } from './DroneAirspace.tsx'
 import { DroneHeightView } from './DroneHeight.tsx'
 import { DroneNowView, type DroneRow } from './DroneNow.tsx'
@@ -234,8 +235,10 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const usAir = isUsOnlySourceAvailableAt('faa-airspace', venue.lat, venue.lon)
   const ceilingFt = read?.ceilingFt ?? null
   const rated = keptFlightMinutes()
-  const tempC = at('temperature_2m', now)
-  const dewC = extras === null ? null : hourlyAt(extras, 'dew_point_2m', now)
+  /* SIMPLE-8, 4.1: the air now is the home's and the Weather page's (src/lib/tempNowHere.ts: the nearest airport's report under an hour old, else the forecast); with a station's air, its dew point too, so the lens's spread is one report's. */
+  const tn = tempNowHere(wx, near, now, timeZone)
+  const tempC = tn.now.tempC
+  const dewC = tn.now.from === 'station' && tn.now.dewC !== null ? tn.now.dewC : extras === null ? null : hourlyAt(extras, 'dew_point_2m', now)
   const rainPct = at('precipitation_probability', now)
   const vis = visibilityWords(skyHours === null ? null : hourlyAt(skyHours, 'visibility', now))
   const stationAt = station === null || station.at === '' ? null : new Date(station.at)

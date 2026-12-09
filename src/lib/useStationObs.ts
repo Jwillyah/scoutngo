@@ -70,6 +70,10 @@ export interface StationReport {
   km: number
   at: Date
   raw: string
+  /** SIMPLE-8, 4.1: the airport's plain name ("Oceana"), for "Oceana station · 7:35". */
+  name?: string
+  /** SIMPLE-8, 4.1: its earlier METARs of the day (src/lib/nearWind.ts HISTORY_HOURS), for today's observed high and low. */
+  past?: readonly string[]
 }
 
 /** One load's answers: the stations asked, each one's reading (null: no answer). */
@@ -116,7 +120,7 @@ export function stationNowFrom(load: StationLoad, facing: number | null, now: Da
       visMi: air?.visMi ?? null,
       skyAt: air?.at ?? null,
       skyId: air?.station.id ?? null,
-      reports: load.readings.flatMap((r) => (r === null || r.raw === undefined || r.station.kind !== 'airport' ? [] : [{ id: r.station.id, km: r.station.km, at: r.at, raw: r.raw }])),
+      reports: load.readings.flatMap((r) => (r === null || r.raw === undefined || r.station.kind !== 'airport' ? [] : [{ id: r.station.id, km: r.station.km, at: r.at, raw: r.raw, name: r.station.name, ...(r.past === undefined ? {} : { past: r.past }) }])),
     },
   }
 }

@@ -362,3 +362,11 @@
   border-top: 1px solid var(--d-edge);
   font-size: var(--text-sm);
 }
+
+/* SIMPLE-8, 4.1: where the temperature came from, quietly, under the high and low. */
+.wglass__src {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+  opacity: 0.85;
+}
