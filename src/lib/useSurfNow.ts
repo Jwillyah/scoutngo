@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { spotKey, spotStats, type SpotStats } from '../core/spotSkill.ts'
+import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { surfBand, surfCall, type SurfCall } from '../core/surfCall.ts'
 import { buoySeaKinds } from '../core/surfTransform.ts'
@@ -299,9 +300,10 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
     sea,
     stats: use,
     now: read.now,
-    nowWords: surfWords(read.now),
+    /* SIMPLE-8, 4.13: under a foot, "Flat" / "Ankle high", never a range (src/core/surfSizeWords.ts). */
+    nowWords: surfSizeWords(read.now?.centerFt, surfWords(read.now)),
     tomorrow: read.tomorrow,
-    tomorrowWords: surfWords(read.tomorrow),
+    tomorrowWords: surfSizeWords(read.tomorrow?.centerFt, surfWords(read.tomorrow)),
     week: read.week,
     series: read.series,
     watch: read.watch,

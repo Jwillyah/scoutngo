@@ -1,0 +1,147 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { BRIEF_WIND_NAMES, parseHourly, type Hourly } from '../lib/tideSheetData.ts'
+import { parseWindModels } from '../lib/windModelsData.ts'
+import { DEFAULT_UNITS } from '../lib/units.ts'
+import { formatShortHour } from '../core/timezone.ts'
+
+/*
+ * SIMPLE-8, 4.13: ONE WIND NUMBER FOR ONE HOUR. 9 Dec, 8:32 AM, Virginia
+ * Beach, the same minute: the home's Wind tile 6 / 8 / 10 kt at 10a / 12p /
+ * 2p, Wind › Charts "building to 8 kt by 2 PM", the Wind page's hour strip
+ * (Surf › Wind) 4 at 11a, 5 at 1p, 3 at 3p. The tile read the briefing's
+ * forecast leaned to the station (windAt); Charts the map layer's grid or the
+ * five models' median; the strip the five models' median. Drawn here for the
+ * same moment from the forecasts kept that morning (tests/data/
+ * wind-2026-12-09-vb): the tile, Charts' bars and trend and the strip each say
+ * one number for each hour, with a station report and without one.
+ */
+vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
+vi.stubGlobal('document', { body: {} })
+
+const FIX = import.meta.glob('/tests/data/wind-2026-12-09-vb/*.json', { import: 'default', eager: true }) as Record<string, unknown>
+const WX: Hourly = parseHourly(FIX['/tests/data/wind-2026-12-09-vb/wind.json'], BRIEF_WIND_NAMES) as Hourly
+const VENUE = { lat: 36.8985, lon: -75.9873 }
+const MODELS = parseWindModels(FIX['/tests/data/wind-2026-12-09-vb/windModels.json'], VENUE)
+const NOW = new Date('2026-12-09T13:32:00Z')
+const NY = 'America/New_York'
+const H = 3_600_000
+const KT = 1.943844
+/* A coastal station 20 minutes old, 3 kt over the forecast: the lean every screen gets (src/core/nowcast.ts). */
+const STATION = { id: 'CHYV2', label: 'Cape Henry', kind: 'coast', km: 9, why: 'nearest', sky: null, visMi: null, skyAt: null, skyId: null, at: new Date(NOW.getTime() - 20 * 60_000), mps: 4, gustMps: 5, fromDeg: 300, rawMps: 4, rawGustMps: 5 }
+
+const input: { obs: unknown } = { obs: null }
+vi.mock('../lib/useStationObs.ts', async (orig) => ({ ...(await orig<object>()), useStationObs: () => input.obs, stationObsFresh: () => null }))
+vi.mock('../lib/useBriefWind.ts', () => ({ useBriefWind: () => WX }))
+vi.mock('../lib/useBriefing.ts', async (orig) => {
+  const o = await orig<typeof import('../lib/useBriefing.ts')>()
+  return { ...o, satLatestFor: () => null, useBriefing: (...a: Parameters<typeof o.useBriefing>) => ({ ...o.useBriefing(...a), wx: WX, settled: { sky: true, sea: true, facing: true, tide: true } }) }
+})
+vi.mock('../lib/useFogRain.ts', () => ({ useFogRain: () => ({ fog: null, fogAt: () => null, fogHigh: () => null, rain: null, rainLine: null, settled: true }) }))
+vi.mock('../lib/blendData.ts', () => ({ useBlend: () => ({ state: null, reason: null }) }))
+vi.mock('../lib/stormData.ts', async (orig) => ({ ...(await orig<object>()), useNowcast: () => null }))
+vi.mock('../lib/useLiveSky.ts', () => ({ useLiveSky: () => null }))
+const { TileHome } = await import('./TileHome.tsx')
+const { WindCharts } = await import('./WindCharts.tsx')
+const { WindContent } = await import('./WindPageV2.tsx')
+const { windHours } = await import('../lib/windNow.ts')
+const { clearHomeSnapshots } = await import('../lib/homeSnapshot.ts')
+
+beforeAll(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+})
+afterAll(() => {
+  vi.useRealTimers()
+  clearHomeSnapshots()
+})
+
+const UNITS = { ...DEFAULT_UNITS, wind: 'kt' as const }
+const hourOf = (at: Date) => formatShortHour(at, NY)
+
+/** The home's Wind tile: "now" and every 2 h, each with its speed, keyed by the hour they fall in. */
+function tile(): Map<string, number> {
+  clearHomeSnapshots()
+  const h = renderToStaticMarkup(<TileHome venue={VENUE} placeName="North End" timeZone={NY} units={UNITS} drone={null} now={NOW} persona="surf" onClose={() => {}} onOpenMap={() => {}} onMenu={() => {}} onSwitchSpot={() => {}} onPersona={() => {}} onOpen={() => {}} />)
+  const i = h.indexOf('data-tile="wind"')
+  expect(i).toBeGreaterThan(-1)
+  const cells = [...h.slice(i).matchAll(/hpic__arrowkt num">([^<]*)<\/span><span class="hpic__arrowat">([^<]*)</g)]
+  expect(cells.length).toBe(5)
+  return new Map(cells.map((c, k) => [k === 0 ? hourOf(NOW) : c[2], Number(c[1])]))
+}
+
+/** Wind › Charts: each bar's knots by its hour (the bars start at the hour holding now), and the trend line. */
+function charts(): { bars: Map<string, number>; source: string; sub: string } {
+  const h = renderToStaticMarkup(<WindCharts venue={VENUE} placeName="North End" timeZone={NY} units={UNITS} ground="day" onBack={() => {}} onMap={() => {}} onMore={() => {}} strip={null} />)
+  const kts = [...h.matchAll(/class="wbar7__bar[^"]*"[^>]*data-kt="([\d.]+)"/g)].map((m) => Number(m[1]))
+  expect(kts.length).toBe(24)
+  const from = Math.floor(NOW.getTime() / H) * H
+  return { bars: new Map(kts.map((v, k) => [hourOf(new Date(from + k * H)), v])), source: /data-wind-chart="(\w+)"/.exec(h)?.[1] ?? '', sub: h }
+}
+
+/** The Wind page's (and Surf › Wind's) hour strip: "now" and every 2 h, as WindPageV2 feeds it. */
+function strip(obs: unknown, oneSeries = true): Map<string, number> {
+  const from = new Date(Math.floor(NOW.getTime() / H) * H)
+  const hourly = oneSeries ? { from, hours: windHours(WX, { from, hours: 12 }, obs as never, NOW) } : null
+  const first = windHours(WX, { from, hours: 1 }, obs as never, NOW)[0]
+  const shared = first.mps === null ? null : { mps: first.mps, fromDeg: first.fromDeg, gustMps: first.gustMps }
+  const h = renderToStaticMarkup(<WindContent now={NOW} data={{ models: MODELS, measured: [] }} facing={100} placeName="North End" timeZone={NY} units={UNITS} drone={null} shared={shared} hourly={hourly} />)
+  const cells = [...h.matchAll(/class="dwind__ht">([^<]*)<\/span>.*?class="dwind__hs"[^>]*>([^<]*)</g)]
+  expect(cells.length).toBe(6)
+  return new Map(cells.map((c) => [c[1] === 'now' ? hourOf(NOW) : c[1], Number(c[2])]))
+}
+
+describe('the forecasts kept on 9 Dec are what this test reads', () => {
+  it('the briefing\'s wind and the five models both answer 8 AM to 4 PM', () => {
+    expect(MODELS).not.toBeNull()
+    expect(WX.times.length).toBeGreaterThan(100)
+  })
+})
+
+for (const [label, obs] of [['the forecast alone', null], ['with a station report 20 min old', STATION]] as const) {
+  describe(`one number for one hour, home tile = Wind › Charts = the Wind page's strip (${label})`, () => {
+    it('every hour the tile shows, Charts\' bar and the strip say the same knots', () => {
+      input.obs = obs
+      const t = tile()
+      const c = charts()
+      const s = strip(obs)
+      expect(c.source).toBe('forecast')
+      const said: string[] = []
+      for (const [hour, kt] of t) {
+        const bar = c.bars.get(hour)
+        expect(bar, `Charts has ${hour}`).toBeDefined()
+        expect(Math.round(bar as number), `Charts at ${hour}`).toBe(kt)
+        if (s.has(hour)) expect(s.get(hour), `the strip at ${hour}`).toBe(kt)
+        said.push(`${hour} ${kt}`)
+      }
+      /* The strip's hours are the tile's: now (8a), 10a, 12p, 2p, 4p (it read 9a as "now", then 11a, 1p, 3p). */
+      expect([...s.keys()].slice(0, 5)).toEqual([...t.keys()])
+      expect(said.length).toBe(5)
+    })
+    it('Charts\' "building to / easing to" names a speed one of its bars (the tile\'s series) has', () => {
+      input.obs = obs
+      const c = charts()
+      const m = /(building|easing) to (\d+ kt|calm) by (\d+ [AP]M)/.exec(c.sub)
+      if (m === null) return expect(c.sub).toMatch(/steady the next 12 h|data-wind-trend="steady"/)
+      const at = m[3].replace(/ ([AP])M/, (_, x: string) => x.toLowerCase())
+      if (m[2] === 'calm') expect(c.bars.get(at) as number).toBeLessThan(3)
+      else expect(Math.round(c.bars.get(at) as number)).toBe(Number(m[2].replace(' kt', '')))
+    })
+  })
+}
+
+describe('before SIMPLE-8 the strip was the five models\' median from the nearest hour: it disagreed with the tile on this morning', () => {
+  it('the old strip (no one series) labels 9a as now and 11a, 1p, 3p after it, and says 3 at 3p where the tile says 6 at 2p (so the test above bites)', () => {
+    input.obs = null
+    const old = strip(null, false)
+    expect([...old.keys()].slice(1, 4)).toEqual(['11a', '1p', '3p'])
+    const t = tile()
+    expect(old.has('2p')).toBe(false)
+    expect(t.get('2p')).toBe(6)
+    expect(old.get('3p')).toBe(3)
+  })
+  it('the one series is windAt by the hour: the tile\'s +2 h is the hour that holds it', () => {
+    const hrs = windHours(WX, { from: new Date(Math.floor(NOW.getTime() / H) * H), hours: 8 }, null, NOW)
+    const t = tile()
+    expect(Math.round((hrs[2].mps as number) * KT)).toBe(t.get('10a'))
+  })
+})

@@ -16,10 +16,14 @@ describe('the tile home', () => {
       expect(tiles(html(p))).toEqual(['weather', 'sky', 'drone', 'wind', 'tide', 'surf'])
     }
   })
-  it('the spot ⌄ and the persona pill up top; the dock is Map and ☰, nothing else', () => {
+  it('the spot ⌄ up top, the persona pill only as "Pick yours"; the dock is Map and ☰, nothing else', () => {
     const h = html('surf')
     expect(h).toContain('Chic&#x27;s Beach')
-    expect(h).toContain('Surf first')
+    /* SIMPLE-8, 3.1 + 4.13: no "Surf first" / "Weather first" pill (src/config/flags.ts HOME_PERSONA_PILL). */
+    for (const p of ['surf', 'weather', 'drone', 'shoot'] as const) {
+      expect(html(p)).not.toContain('data-persona-pill')
+      expect(html(p)).not.toMatch(/(Surf|Weather|Drone|Shoot) first/)
+    }
     expect(html(null)).toContain('Pick yours')
     const dock = h.slice(h.indexOf('homep__dock'))
     expect(dock.match(/<button/g)?.length).toBe(2)

@@ -1,0 +1,10 @@
+{
+  "why": "SIMPLE-8, 4.13: the wind numbers the home, Wind › Charts and the Wind page drew for one hour at Virginia Beach (North End square), 9 Dec. Kept by hand with curl at 8:53 AM EST (13:53 UTC), 21 minutes after the 8:32 AM phone check, so the values are that hour's run, not the phone's.",
+  "fetched": "2026-12-09T13:53:55Z",
+  "square": { "lat": "36.90", "lon": "-76.00" },
+  "userAgent": "ScoutNGo (+https://github.com/Jwillyah/scoutngo)",
+  "files": {
+    "wind.json": "src/lib/tideSheetData.ts briefWindUrl, sent straight to api.open-meteo.com/v1/forecast (the briefing's request)",
+    "windModels.json": "src/lib/windModelsData.ts windModelsUrl (the five models), sent straight to api.open-meteo.com/v1/forecast"
+  }
+}

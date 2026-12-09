@@ -32,6 +32,7 @@ import { PageShell } from './PageShell.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { spotKey } from '../core/spotSkill.ts'
 import { BEACH_CAP } from '../core/surf.ts'
+import { sizeHasFeet, surfSizeWords } from '../core/surfSizeWords.ts'
 import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
 import { SURF_EMPTY_TILES } from '../config/flags.ts'
 import { TideCurve } from './TideCurve.tsx'
@@ -254,7 +255,7 @@ function PartArrow({ fromDeg }: { fromDeg: number }) {
   )
 }
 
-export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given }: SurfGlassProps) {
+export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given }: SurfGlassProps) {
   const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
   const [tab, setTab] = useState<Tab>('Surf')
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
@@ -263,7 +264,12 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
   const water = useWaterTemp(spot)
   /* SIMPLE-8, 1.3: the cams' distances from the spot the page reads, never the phone's place (8 Dec, Sandbridge: its own cam said "11 mi"). */
   const cams = useSurfCams(spot, true)
-  const buoyPage = useBuoyPage(venue, view === 'buoys')
+  /*
+   * SIMPLE-8, 4.13: the Buoys tab reads the surf spot the header calls (`spot`, its listed facing), not the
+   * venue: 9 Dec 8:32 the header said North End's 1–2 ft (facing 100°) while this tab worked the same 44099
+   * reading at the venue's map-tile facing, about 345° (the bay side), to "≈ 0.2 ft at this beach". Two beaches.
+   */
+  const buoyPage = useBuoyPage(spot, view === 'buoys')
   const weekRef = useRef<HTMLElement | null>(null)
   const camsRef = useRef<HTMLElement | null>(null)
   const topRef = useRef<HTMLElement | null>(null)
@@ -303,6 +309,7 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
   /* ------------------------------------------------ the answer */
   const head = read.now
   const call = read.week[0]?.call ?? null
+  const sizeSaid = surfSizeWords(read.week[0]?.hour?.centerFt, call?.words)
   const step = surfQualityStep(call?.quality ?? null)
   const sea0 = seaNow(sea, now, head?.periodS ?? null)
   const parts = swellRows(sea0.parts, sea.facing)
@@ -386,9 +393,10 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
     <>
       <section className="sglass__hero" ref={topRef} data-surf-hero>
         <p className="sglass__spot">{placeName}</p>
-        <p className="sglass__size num" data-shared="surf" data-value={call?.words ?? ''}>
-          {call === null ? '—' : call.words.replace(/ ft$/, '')}
-          {call === null ? null : <span className="sglass__unit"> ft</span>}
+        {/* SIMPLE-8, 4.13: under a foot of face, "Flat" / "Ankle high" with no unit, the home tile's words (src/core/surfSizeWords.ts). */}
+        <p className="sglass__size num" data-shared="surf" data-value={sizeSaid ?? ''}>
+          {sizeSaid === null ? '—' : sizeSaid.replace(/ ft$/, '')}
+          {sizeSaid === null || !sizeHasFeet(sizeSaid) ? null : <span className="sglass__unit"> ft</span>}
         </p>
         <span className="sglass__steps" role="img" aria-label={step === null ? 'Quality not known' : `Quality ${step} of 5, ${stepWord(step)}`} data-step={step ?? ''}>
           {SURF_QUALITY_STEPS.map((s) => (
@@ -564,7 +572,7 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
       {tabs}
       {view === 'buoys' ? (
         <section className="wglass__card sglass__card" data-surf-buoys>
-          <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={buoyPage.board} onRetry={buoyPage.retry} marine={buoyPage.marine} marineFailed={buoyPage.marineFailed} facing={buoyPage.facing} />
+          <BuoysBody venue={spot} placeName={placeName} timeZone={timeZone} units={units} board={buoyPage.board} onRetry={buoyPage.retry} marine={buoyPage.marine} marineFailed={buoyPage.marineFailed} facing={sea.facing ?? buoyPage.facing} />
         </section>
       ) : view === 'report' ? (
         <FieldReportCard spot={spotKey(spot)} at={spot} name={placeName} timeZone={timeZone} buoyFt={buoy !== null && now.getTime() - buoy.at.getTime() <= LEAN_BUOY_MAX_AGE_MS ? buoyFaceFt(buoy, sea.facing, BEACH_CAP) : null} now={() => Date.now()} startOpen

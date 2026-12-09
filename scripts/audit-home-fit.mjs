@@ -14,7 +14,7 @@
  * font at 125%), each with every persona (Surf, Shoot, Fish, Drone, Just
  * weather) and none picked. Checked, as positives (docs/failure-modes.md B, C):
  *
- *   - the parts are there: the spot, the persona pill, the Weather tile, five
+ *   - the parts are there: the spot (the persona pill only as "Pick yours", SIMPLE-8), the Weather tile, five
  *     tiles (Sky Drone Wind Tide Surf, src/core/homeTiles.ts HOME_ORDER), the
  *     same for every persona, the Surf one wide, the dock with
  *     Map and Menu and nothing else
@@ -277,7 +277,9 @@ try {
         if (order.includes('surf') && (m.surfW < m.gridW - 2 || m.gridW === 0)) fail(`${name}: the Surf tile is ${m.surfW} px in a ${m.gridW} px grid, not the wide one`)
         if (m.rainLine !== null && /\bclear\b|\bsafe\b/i.test(m.rainLine)) fail(`${name}: the rain line says clear or safe: ${m.rainLine}`)
         if (JSON.stringify(m.dock) !== JSON.stringify(['Open the map', 'Menu'])) fail(`${name}: the dock is ${JSON.stringify(m.dock)}, not Map and Menu alone`)
-        if (m.pill === null || m.pill.trim() === '') fail(`${name}: no persona pill`)
+        /* SIMPLE-8, 3.1 + 4.13: no "Surf first" / "Weather first" pill (src/config/flags.ts HOME_PERSONA_PILL); "Pick yours" only while nothing is picked. */
+        if (persona === null && (m.pill === null || m.pill.trim() !== 'Pick yours')) fail(`${name}: nothing picked, and no "Pick yours" pill (${JSON.stringify(m.pill)})`)
+        if (m.pill !== null && m.pill.trim() !== 'Pick yours') fail(`${name}: the header still has the persona pill ${JSON.stringify(m.pill)}`)
         for (const x of m.scrolls) fail(`${name}: ${x} scrolls`)
         for (const x of m.below) fail(`${name}: below the screen's foot: ${x}`)
         for (const x of m.unsafe) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)

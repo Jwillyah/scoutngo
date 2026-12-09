@@ -5,15 +5,14 @@ import { compassPoint } from '../core/field.ts'
 import { formatHour, formatShortHour } from '../core/timezone.ts'
 import { modelsAgreeing, hourIndexOf } from '../core/windDial.ts'
 import type { WindStrip } from '../core/layerTimeline.ts'
-import { chartSpan, hoursSaid, modelHours, stripHours, windGrid, windTrend, WIND_TABS } from '../core/windCharts.ts'
+import { chartSpan, hoursSaid, modelHours, oneWindHours, stripHours, windGrid, windTrend, WIND_TABS } from '../core/windCharts.ts'
 import { coastFacing } from '../lib/coast.ts'
 import { agoWords, MAX_AGE_MS } from '../lib/nearWind.ts'
 import { retrying } from '../lib/retrying.ts'
-import { fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
+import { useBriefWind } from '../lib/useBriefWind.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
-import { useWeatherEpoch } from '../lib/useWeatherStatus.ts'
 import { windIn, windUnitLabel, type Units } from '../lib/units.ts'
-import { calmDirection, windAt, windWords } from '../lib/windNow.ts'
+import { calmDirection, isCalm, windAt, windHours, windWords } from '../lib/windNow.ts'
 import { fetchMeasuredWind, fetchWindModels, MODEL_NAME, WIND_MODELS } from '../lib/windModelsData.ts'
 import { TapInPage, type TapInRow } from './TapInPage.tsx'
 import { WindBar } from './WindBar.tsx'
@@ -27,9 +26,9 @@ import '../styles/windview.css'
  *   hero    "NOW · CROSS-SHORE", the one wind now ("8 kt NNE"), the gusts and
  *           where the next 12 hours take it ("building to 13 kt by 3 AM")
  *   chart   the next 24 hours, the one wind bar (WindBar: bars, gust caps,
- *           arrows), drawn from the map layer's own strip at the spot when the
- *           map has it, so Map and Charts show the same bars; else from the
- *           five models' median
+ *           arrows), drawn from the one wind by the hour (SIMPLE-8, 4.13:
+ *           src/lib/windNow.ts windHours, the home's); until it answers, the
+ *           map layer's own strip at the spot, else the five models' median
  *   grid    the wind by height, the next 12 hours (gnd, 100, 200, 400 ft),
  *           in the bars' colours
  *   rows    Station (the one the headline leans to, with its age) and Models
@@ -72,8 +71,6 @@ export function WindCharts({ venue, placeName, timeZone, units, ground, onBack, 
   const key = `${venue.lat},${venue.lon}`
   const [data, setData] = useState<{ key: string; value: WindData } | null>(null)
   const [facing, setFacing] = useState<{ key: string; value: FacingState } | null>(null)
-  const [wx, setWx] = useState<{ key: string; value: Hourly | null } | null>(null)
-  const epoch = useWeatherEpoch()
   /* The same asks as the Wind page v2 (and through the same stores): the five models, the stations, the beach. */
   useEffect(() => {
     let live = true
@@ -95,23 +92,15 @@ export function WindCharts({ venue, placeName, timeZone, units, ground, onBack, 
       stop()
     }
   }, [key, venue.lat, venue.lon])
-  useEffect(() => {
-    let live = true
-    void fetchBriefWind({ lat: venue.lat, lon: venue.lon })
-      .catch(() => null)
-      .then((h) => {
-        if (live) setWx((prev) => (h === null && prev !== null && prev.key === key ? prev : { key, value: h }))
-      })
-    return () => {
-      live = false
-    }
-  }, [key, venue.lat, venue.lon, epoch])
+  /* SIMPLE-8, 4.13: the briefing's wind, the home's series (src/lib/useBriefWind.ts); undefined while asking. */
+  const brief = useBriefWind(venue)
+  const wx = brief ?? null
   const loaded = data !== null && data.key === key ? data.value : null
   const face = facing !== null && facing.key === key ? facing.value : null
   const faceDeg = typeof face === 'number' ? face : null
   const stationObs = useStationObs(venue)
   /* The one wind now (src/lib/windNow.ts), the home's and the map readout's. */
-  const told = windAt(wx !== null && wx.key === key ? wx.value : null, now, stationObs)
+  const told = windAt(wx, now, stationObs)
   const models = loaded?.models ?? null
   /* With no forecast answer for the one wind now, the five models' median this hour (the Wind page v2's own fallback); else nothing. */
   const i0 = models === null ? -1 : hourIndexOf(models.hours, now)
@@ -125,17 +114,24 @@ export function WindCharts({ venue, placeName, timeZone, units, ground, onBack, 
 
   const span = useMemo(() => chartSpan(now), [now])
   const fromStrip = useMemo(() => (strip === null ? null : stripHours(strip, span)), [strip, span])
-  const hours = useMemo(() => {
-    if (fromStrip !== null && hoursSaid(fromStrip) > 0) return fromStrip
-    return models === null ? [] : modelHours(models.hours, models.byLevel.ground, span)
-  }, [fromStrip, models, span])
-  const source = fromStrip !== null && hoursSaid(fromStrip) > 0 ? 'map' : 'models'
+  /*
+   * SIMPLE-8, 4.13: the bars and the trend are the one wind by the hour (src/lib/windNow.ts windHours: the
+   * home Wind tile's, station-leaned), so "building to 8 kt by 2 PM" and the tile's 2p say one number. Until the
+   * briefing's wind answers, the map layer's strip at the spot, then the five models' median, as before.
+   */
+  const picked = useMemo(
+    () => oneWindHours([['forecast', windHours(wx, span, stationObs, now)], ['map', fromStrip], ['models', models === null ? null : modelHours(models.hours, models.byLevel.ground, span)]] as const),
+    [wx, span, stationObs, now, fromStrip, models],
+  )
+  const hours = picked.hours
+  const source = picked.from ?? 'models'
   const grid = useMemo(() => (models === null ? null : windGrid(models.hours, models.byLevel.ground, models.byLevel['120m'], now)), [models, now])
 
   /* The hero: the one wind now, its side to the beach, the gusts, where the next 12 hours take it. */
   const side = shared === null || shared.fromDeg === null || faceDeg === null ? null : windSide(shared.fromDeg, faceDeg)
   const trend = windTrend(shared?.mps ?? null, hours, span, now)
-  const trendWords = trend === null ? null : trend.kind === 'steady' ? 'steady the next 12 h' : `${trend.kind} to ${say(trend.mps)} by ${formatHour(trend.at as Date, timeZone)}`
+  /* SIMPLE-8 (3.4): a trend down to calm says "calm", never "easing to 0 kt". */
+  const trendWords = trend === null ? null : trend.kind === 'steady' ? 'steady the next 12 h' : `${trend.kind} to ${isCalm(trend.mps) ? 'calm' : say(trend.mps)} by ${formatHour(trend.at as Date, timeZone)}`
   const sub = [shared?.gustMps == null ? null : `Gusts ${Math.round(windIn(shared.gustMps, unit) ?? 0)}`, trendWords].filter((x): x is string => x !== null).join(' · ')
 
   /* Station: the one the headline leans to (src/lib/useStationObs.ts), fresh only; else the page's own measured list. */
@@ -178,7 +174,7 @@ export function WindCharts({ venue, placeName, timeZone, units, ground, onBack, 
       }}
       hero={{
         eyebrow: side === null ? 'Now' : `Now · ${KIND_WORD[side]}`,
-        value: shared === null ? (wx === null && loaded === null ? '…' : '—') : (windWords(shared, unit) ?? '—'),
+        value: shared === null ? (brief === undefined && loaded === null ? '…' : '—') : (windWords(shared, unit) ?? '—'),
         sub: sub === '' ? undefined : sub,
         shared: { key: 'wind', value: windWords(shared, unit) ?? '' },
         subData: { 'data-wind-trend': trend?.kind ?? 'none' },

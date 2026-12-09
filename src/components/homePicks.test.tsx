@@ -71,7 +71,8 @@ describe('pick all that apply: the store and the home (H4, H1.3)', () => {
       const h = home(readHomeShow())
       expect(tiles(h), key).toEqual(['weather', ...order])
       expect(readPersona()).toBe(picks[0])
-      expect(h).toContain(`${picks[0].charAt(0).toUpperCase()}${picks[0].slice(1)} first`)
+      /* SIMPLE-8 4.13 / 3.1: no "Surf first" pill in the header (HOME_PERSONA_PILL off); the ☰ menu says it. */
+      expect(h).not.toContain(`${picks[0].charAt(0).toUpperCase()}${picks[0].slice(1)} first`)
       expect(readActivities()).toEqual(picks)
     }
   })

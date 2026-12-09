@@ -13,9 +13,10 @@ import { AGREE_MPS, beachLine, hourIndexOf, cardinalBoxes, DIAL_C, DIAL_SIZE, di
 import { WIND_DIAL_INLAND } from '../config/flags.ts'
 import { coastFacing } from '../lib/coast.ts'
 import { retrying } from '../lib/retrying.ts'
-import { fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
-import { useWeatherEpoch } from '../lib/useWeatherStatus.ts'
-import { calmDirection, droneWindAt, isCalm, windAt, windWords, type WindNow } from '../lib/windNow.ts'
+import { useBriefWind } from '../lib/useBriefWind.ts'
+import { calmDirection, droneWindAt, isCalm, windAt, windHours, windWords, type WindNow } from '../lib/windNow.ts'
+import type { WindHour } from '../core/layerTimeline.ts'
+import { hoursSaid } from '../core/windCharts.ts'
 import { saneAloft } from '../core/windProfile.ts'
 import { useStationObs, type StationNow } from '../lib/useStationObs.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
@@ -83,8 +84,6 @@ export function WindPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   const key = `${venue.lat},${venue.lon}`
   const [data, setData] = useState<{ key: string; value: WindData } | null>(null)
   const [facing, setFacing] = useState<{ key: string; value: FacingState } | null>(null)
-  const [wx, setWx] = useState<{ key: string; value: Hourly | null } | null>(null)
-  const epoch = useWeatherEpoch()
   useEffect(() => {
     let live = true
     const at = { lat: venue.lat, lon: venue.lon }
@@ -106,25 +105,18 @@ export function WindPageV2({ venue, placeName, timeZone, units, ground, onBack, 
       stop()
     }
   }, [key, venue.lat, venue.lon])
-  /* The one wind now (src/lib/windNow.ts): the briefing's wind through the forecast cache, as the home reads it. */
-  useEffect(() => {
-    let live = true
-    void fetchBriefWind({ lat: venue.lat, lon: venue.lon })
-      .catch(() => null)
-      .then((h) => {
-        if (live) setWx((prev) => (h === null && prev !== null && prev.key === key ? prev : { key, value: h }))
-      })
-    return () => {
-      live = false
-    }
-  }, [key, venue.lat, venue.lon, epoch])
+  /* The one wind now (src/lib/windNow.ts): the briefing's wind through the forecast cache, as the home reads it (src/lib/useBriefWind.ts). */
+  const wx = useBriefWind(venue) ?? null
   const loaded = data !== null && data.key === key ? data.value : null
   const face = facing !== null && facing.key === key ? facing.value : null
   /* Batch MAP2, Section 2: leaned toward a station within 15 km that reported in the last hour, as the home. */
   const stationObs = useStationObs(venue)
-  const shared = windAt(wx !== null && wx.key === key ? wx.value : null, now, stationObs)
+  const shared = windAt(wx, now, stationObs)
   /* Batch SIMPLE-4, 3.4: "At 400 ft" is the one wind at 400 ft (droneWindAt), the home's Drone tile's, never under 0.9 of the headline. */
-  const aloft = droneWindAt(wx !== null && wx.key === key ? wx.value : null, now, stationObs, now)
+  const aloft = droneWindAt(wx, now, stationObs, now)
+  /* SIMPLE-8, 4.13: the hour strip's hours are the one wind by the hour (windHours), the home Wind tile's and Charts'. */
+  const hourFrom = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000)
+  const hourly = { from: hourFrom, hours: windHours(wx, { from: hourFrom, hours: STRIP_HOURS }, stationObs, now) }
   return (
     <DetailShell id="wind" ground={ground} onBack={onBack} onSwitch={onSwitch} onMap={onMap} how={<WindHow now={now} data={loaded} facing={face} unit={units.wind} lean={stationObs} timeZone={timeZone} />}>
       {onWindMap === undefined ? null : (
@@ -138,7 +130,7 @@ export function WindPageV2({ venue, placeName, timeZone, units, ground, onBack, 
           </button>
         </div>
       )}
-      <WindContent now={now} data={loaded} facing={face} placeName={placeName} timeZone={timeZone} units={units} drone={drone} shared={shared} aloftMps={aloft?.mps ?? null} photo={squareThumbUrl(venue)} near={stationObs} />
+      <WindContent now={now} data={loaded} facing={face} placeName={placeName} timeZone={timeZone} units={units} drone={drone} shared={shared} aloftMps={aloft?.mps ?? null} photo={squareThumbUrl(venue)} near={stationObs} hourly={hourly} />
     </DetailShell>
   )
 }
@@ -148,7 +140,7 @@ const STRIP_HOURS = 12
 /** One arrow every this many hours across the twelve: six, as on the board. */
 const STRIP_STEP = 2
 
-export function WindContent({ now, data, facing, placeName, timeZone, units, drone, shared = null, aloftMps = null, photo = null, near = null }: { now: Date; data: WindData | null; facing: FacingState; placeName: string; timeZone: string; units: Units; drone: { name: string; maxWindMps: number | null } | null; shared?: WindNow | null; aloftMps?: number | null; photo?: string | null; near?: StationNow | null }) {
+export function WindContent({ now, data, facing, placeName, timeZone, units, drone, shared = null, aloftMps = null, photo = null, near = null, hourly = null }: { now: Date; data: WindData | null; facing: FacingState; placeName: string; timeZone: string; units: Units; drone: { name: string; maxWindMps: number | null } | null; shared?: WindNow | null; aloftMps?: number | null; photo?: string | null; near?: StationNow | null; /** SIMPLE-8, 4.13: the one wind by the hour from the hour holding now (src/lib/windNow.ts windHours); the models' median only while it has said nothing. */ hourly?: { from: Date; hours: readonly WindHour[] } | null }) {
   const unit = units.wind
   const say = (mps: number | null) => {
     const v = windIn(mps, unit)
@@ -193,11 +185,21 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
   const headFrom = shared === null ? hour.from : shared.fromDeg
   const headGust = shared === null ? hour.gust : shared.gustMps
   const headKind = headFrom === null || face === null ? null : windSide(headFrom, face)
-  const hours = models.byLevel.ground.slice(i, i + STRIP_HOURS).map((r0, k) => {
+  /*
+   * SIMPLE-8, 4.13: 9 Dec 8:32 the strip said 4 at 11a, 5 at 1p, 3 at 3p while the home said 10a / 12p / 2p:
+   * the five models' median, and from the NEAREST hour (hourIndexOf rounds at half past, so at 8:32 "now" was
+   * 9 AM's and every label an hour off the home's). Now the one wind by the hour, from the hour holding now,
+   * the home tile's hours; the models' median only while that has said nothing.
+   */
+  const one = hourly !== null && hoursSaid(hourly.hours) > 0 ? hourly : null
+  const rows: { at: Date; r0: { median: number | null; from: number | null; gust: number | null } }[] = one === null
+    ? models.byLevel.ground.slice(i, i + STRIP_HOURS).map((m0, k) => ({ at: models.hours[i + k], r0: m0 }))
+    : one.hours.map((o, k) => ({ at: new Date(one.from.getTime() + k * 3_600_000), r0: { median: o.mps, from: o.fromDeg, gust: o.gustMps } }))
+  const hours = rows.map(({ at, r0 }, k) => {
     const r = { ...r0, from: calmDirection(r0.median, r0.from) }
     /* Batch NOW, Section 2.1: the first hour is now, the headline's wind and side, so the strip's words agree with it. */
-    if (k === 0 && shared !== null) return { at: models.hours[i + k], r, kind: headKind }
-    return { at: models.hours[i + k], r, kind: r.from === null || face === null ? null : windSide(r.from, face) }
+    if (k === 0 && shared !== null) return { at, r, kind: headKind }
+    return { at, r, kind: r.from === null || face === null ? null : windSide(r.from, face) }
   })
   const flip = windFlip(hours)
   const shown = hours.filter((_, k) => k % STRIP_STEP === 0)

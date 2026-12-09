@@ -8,6 +8,7 @@
  * they have not arrived the page still has this (A4: never a blank page).
  */
 import type { Hourly } from './tideSheetData.ts'
+import type { BarSpan, WindHour } from '../core/layerTimeline.ts'
 import { CALM_KT, CALM_MPS, calmDirection, halfHour, isCalm } from '../core/markerWind.ts'
 import { nowcastAt, nowcastWeight, obsFresh, type StationObs } from '../core/nowcast.ts'
 import { hourlyAt } from './tideSheetData.ts'
@@ -100,6 +101,25 @@ export function aloftHours(wx: Hourly | null, obs: StationObs | null = null, now
     const mps10 = saneWind(leaned.values.wind_speed_10m?.[i] ?? null)
     const aloft = saneAloft(mps10, saneWind(leaned.values.wind_speed_120m?.[i] ?? null))?.mps ?? null
     return { at: new Date(t), mps: aloft, mps10, mps120: aloft }
+  })
+}
+
+/*
+ * SIMPLE-8, 4.13: THE ONE WIND BY THE HOUR. Each hour of `span` (on the
+ * hour) is windAt at that hour: the briefing's forecast, read at its half
+ * past, leaned toward a station's report under an hour old and fading back
+ * to the forecast over three hours (src/core/nowcast.ts). The home's Wind
+ * tile reads windAt at now + 2 h, + 4 h; the hour that holds that time here
+ * is the same call, so the tile, Wind › Charts (bars and "building to") and
+ * the Wind page's hour strip say one number for one hour. The station rule
+ * is the one "now" has had since Batch MAP2: a report under an hour old
+ * leads, and every screen passes the same report (src/lib/useStationObs.ts).
+ * An hour the forecast did not say stays null, never a zero.
+ */
+export function windHours(wx: Hourly | null, span: BarSpan, obs: StationObs | null = null, now: Date = new Date()): WindHour[] {
+  return Array.from({ length: span.hours }, (_, i) => {
+    const w = windAt(wx, new Date(span.from.getTime() + i * 3_600_000), obs, now)
+    return w === null ? { mps: null, gustMps: null, fromDeg: null } : { mps: w.mps, gustMps: w.gustMps, fromDeg: w.fromDeg }
   })
 }
 

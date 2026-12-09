@@ -20,17 +20,3 @@ Watch: .tcurve__tick is shared with the wind bar chart.
 Base: the tree of 977a6c4 + 4.1 (= main at 238e4a7 for these files). Not dry-run; the last edit (useRainHold) is not re-checked by tsc/lint.
 Nowcast-wet hours show the rain icon on the home strip; the dashed stubs removed (dry quarters not drawn); banner hysteresis (src/core/rainHold.ts: holds until 2 dry updates, then "Rain no longer expected" for 10 min); rain calls kept 36 h on the phone (src/lib/rainRecord.ts); tile: big temp, "H 53° · L 45°" under it, one condition.
 Risk: home fit at 390×664 (the H/L line adds height).
-
-## wind-surf-size-4.13.patch · one wind number, the surf size in words, no mode pill (4.13)
-Base: main + map (1.5/1.6) + the home and sky pieces as stacked in this run: cut against the tree of
-21111af + home + sky + map; applies cleanly to main at the map commit (checked by `git apply --check`).
-Not browser-audited (no lock turn and no gate slot left before the hard stop). tsc, oxlint and the
-whole unit suite ran on the stack: two failures, both fixed in this patch (an unused `venue` after the
-merge with 1.3's cams line, and tests' "Surf first" pill assertion, now "not shown").
-One series for wind (`windHours`) on the home tile, Wind › Charts and the hour strip (which sat an hour
-off: hourIndexOf rounded at half past); the Surf page's Buoys tab reads the surf spot's beach; under
-1 ft the size is "Flat" (< 0.6) or "Ankle high"; the persona pill hidden (HOME_PERSONA_PILL). The cause
-of the 9 Dec 1–2 ft over-call is in docs/batches/simple8-causes.md (a real MISS remains: the transform
-reads 0.6 m of 13 s E swell as 1.4 ft at North End).
-Gate it with: briefing, home fit, one number, weather, map layers, taps, style, overflow, reachability,
-standalone, safari tab, wind, pages, tap in.

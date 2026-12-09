@@ -363,7 +363,8 @@ try {
       if (kept !== JSON.stringify({ picks: ['drone'], tiles: ['drone', 'wind'] })) fail(`the picks were kept as ${JSON.stringify(kept)}`)
       if (after.open) fail('the picker stayed open after Done')
       if (after.tiles !== 'drone wind') fail(`Drone + Weather: the tiles are "${after.tiles}", not Drone · Wind (H4.3)`)
-      if (after.pill !== 'Drone first') fail(`Drone: the pill reads ${JSON.stringify(after.pill)}`)
+      /* SIMPLE-8, 3.1 + 4.13: no "Drone first" pill once something is picked (src/config/flags.ts HOME_PERSONA_PILL). */
+      if (after.pill !== null) fail(`Drone: the header still has the pill ${JSON.stringify(after.pill)}`)
       if (after.toast !== 'Home: Weather · Drone · change in Settings') fail(`the one line after the picker reads ${JSON.stringify(after.toast)}`)
       await page.screenshot({ path: join(OUT, `home-drone-first-run.png`) })
       /*

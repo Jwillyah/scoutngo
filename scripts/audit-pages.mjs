@@ -902,7 +902,8 @@ try {
         const h = await homeNow()
         console.log(`  Settings › Drone, Shoot, Tide › Back: ${JSON.stringify(h)}`)
         if (h.tiles !== 'weather drone wind sky tide') fail(`${label}: after Settings, the home's tiles are "${h.tiles}", not Weather · Drone · Wind · Sky · Tide`)
-        if (h.pill !== 'Drone first') fail(`${label}: after Settings, the pill reads ${JSON.stringify(h.pill)}`)
+        /* SIMPLE-8, 3.1 + 4.13: no "Drone first" pill (src/config/flags.ts HOME_PERSONA_PILL). */
+        if (h.pill !== null) fail(`${label}: after Settings, the header still has the pill ${JSON.stringify(h.pill)}`)
         await shotOf('sheet-home-drone-weather')
         await noUpsell('the Drone home')
         picksWalked += 1

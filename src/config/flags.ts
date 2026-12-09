@@ -304,6 +304,15 @@ export const RADAR_CLOUD_UNDER = false
 export const HOME_PULL_WORDS = false
 
 /**
+ * SIMPLE-8, 3.1 and 4.13: the home header's "SURF FIRST" / "WEATHER FIRST"
+ * pill (and "Drone first", "Everything") is jargon and took the header's
+ * room; ☰ › Settings › What I do changes it. OFF: the pill shows only on a
+ * phone that has picked nothing yet ("Pick yours", the first run's way in).
+ * On, every mode's pill again.
+ */
+export const HOME_PERSONA_PILL = false
+
+/**
  * Batch SIMPLE-6, H5: the app's own pull in a Safari or Chrome TAB. OFF: the
  * pull is the installed app's only (src/lib/displayMode.ts); a tab relies on
  * the refresh on open, on return and every 10 min (src/lib/freshness.ts).

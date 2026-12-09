@@ -61,6 +61,25 @@ export function modelHours(times: readonly Date[], rows: readonly (ModelHour | u
 /** How many hours of the bar the forecast said something for. */
 export const hoursSaid = (hours: readonly WindHour[]): number => hours.filter((h) => h.mps !== null).length
 
+/*
+ * SIMPLE-8, 4.13: ONE WIND BY THE HOUR (9 Dec, 8:32 AM, the same minute: the
+ * home's Wind tile 6 / 8 / 10 kt at 10a / 12p / 2p, Wind › Charts "building
+ * to 8 kt by 2 PM", the Wind page's hour strip 4 at 11a, 5 at 1p, 3 at 3p).
+ * The home read the briefing's forecast leaned to the station (src/lib/
+ * windNow.ts windAt); Charts drew and read its trend from the map layer's
+ * grid at the marker, else the five models' median; the strip read the five
+ * models' median. Three series, three answers for one hour. Now every wind
+ * screen takes its hours from the first source here that says any hour of
+ * the span, and the screens list them in one order: the briefing's, leaned
+ * (windHours, the home's), then whatever the screen had before as a stand-in
+ * while that has not come. Never one hour from one and the next from another.
+ */
+export function oneWindHours<K extends string>(sources: readonly (readonly [K, readonly WindHour[] | null])[]): { from: K | null; hours: WindHour[] } {
+  for (const [from, hours] of sources) if (hours !== null && hoursSaid(hours) > 0) return { from, hours: [...hours] }
+  const last = sources[sources.length - 1]
+  return { from: last === undefined ? null : last[0], hours: last === undefined || last[1] === null ? [] : [...last[1]] }
+}
+
 export interface Trend {
   kind: 'building' | 'easing' | 'steady'
   /** The strongest (building) or lightest (easing) hour's speed, m/s; for steady, the wind now. */

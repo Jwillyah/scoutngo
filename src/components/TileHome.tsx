@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
-import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
+import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -45,6 +45,7 @@ import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
 import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
+import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { justWeather, wideTiles, type HomeShow } from '../core/homePicks.ts'
 /* Batch SIMPLE-6, H1.1: the Weather page as the home for Just weather; loaded only then. */
 const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
@@ -311,7 +312,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const surfCall = surf.week[0]?.call ?? null
   const surfTag = storm !== null ? storm.surf : surfCall === null ? null : (surfCall.quality ?? surfCall.size)
   const surfPart: SurfPart = {
-    value: surfCall === null ? null : { text: surfCall.words, shared: { key: 'surf' } },
+    /* SIMPLE-8, 4.13: under a foot of face, "Flat" / "Ankle high", the Surf header's words (src/core/surfSizeWords.ts). */
+    value: surfCall === null ? null : { text: surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall.words) ?? surfCall.words, shared: { key: 'surf' } },
     tag: surfTag,
     line: [{ text: (surf.away !== null ? `at ${shortBeach(surf.away.name)}` : surfLine(surf.sea, surf.now, now)) ?? '' }].filter((x) => x.text !== ''),
     far: surf.away?.far ?? null,
@@ -364,7 +366,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* SIMPLE-7, S2.5: on the spot's own surf beach, the surf read's side (one surf object). */
   const side = windSideAt(wind?.fromDeg ?? null, brief.facing, beachKm === null || surf.away === null ? null : { km: beachKm, facing: surf.sea.facing ?? null, name: shortBeach(surf.away.name) }, surf.away === null && surf.now !== null ? sideWord(surf.now) : null)
   /* SIMPLE-5 addendum 6, G4: these same words, held for the spot picker's live line under this spot (src/core/spotLiveLine.ts); settled only, nothing asked. */
-  const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm === null ? (surfCall?.words ?? null) : null
+  const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm === null ? surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall?.words) : null
   const lineQuality = lineSurf === null ? null : (surfCall?.quality ?? null)
   const lineWind = !(brief.settled.sea && brief.settled.facing) || wind === null ? null : windIn(wind.mps, units.wind) === null ? null : said === 'Calm' ? 'Calm' : `${Math.round(windIn(wind.mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`
   useEffect(() => {
@@ -592,9 +594,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             {starred ? '★' : '☆'}
           </button>
         )}
-        <button type="button" className="homep__pill" data-persona-pill onClick={onPersona} aria-label={persona === null && show === null ? 'What do you do outside? Pick one' : `${pillWords}: change`}>
-          {pillWords}
-        </button>
+        {/* SIMPLE-8, 3.1 + 4.13: no "Surf first" / "Weather first" pill; only "Pick yours" while nothing is picked (HOME_PERSONA_PILL). ☰ › Settings changes it. */}
+        {!HOME_PERSONA_PILL && !(persona === null && show === null) ? null : (
+          <button type="button" className="homep__pill" data-persona-pill onClick={onPersona} aria-label={persona === null && show === null ? 'What do you do outside? Pick one' : `${pillWords}: change`}>
+            {pillWords}
+          </button>
+        )}
       </header>
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
       <RefreshLine online={online} timeZone={timeZone} now={now} />

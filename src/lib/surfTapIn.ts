@@ -3,6 +3,7 @@ import type { LatLon } from '../core/geo.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { nowcastAt, obsFresh, type StationObs } from '../core/nowcast.ts'
 import { CALM_GLASSY_WORDS, isCalmGlassy, SHAPE_WORD, type SurfCall } from '../core/surfCall.ts'
+import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { cleanRuns, runsAhead } from '../core/surfRange.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import { hourlyAt } from './tideSheetData.ts'
@@ -166,5 +167,7 @@ export function surfSub(hour: RangeHour | null, side: string | null, windFromDeg
 export function surfHero(call: SurfCall | null, hour: RangeHour | null, side: string | null, windFromDeg: number | null, units: Units): SurfHero {
   if (call === null) return { eyebrow: 'NOW', value: '—', sub: 'The forecast did not say for this hour', shared: null }
   const word = (call.quality ?? call.size).split(' · ')[0]
-  return { eyebrow: `NOW · ${word.toUpperCase()}`, value: call.words, sub: surfSub(hour, side, windFromDeg, units), shared: call.words }
+  /* SIMPLE-8, 4.13: under a foot of face, "Flat" / "Ankle high" (src/core/surfSizeWords.ts). */
+  const size = surfSizeWords(hour?.centerFt, call.words) ?? call.words
+  return { eyebrow: `NOW · ${word.toUpperCase()}`, value: size, sub: surfSub(hour, side, windFromDeg, units), shared: size }
 }
