@@ -1,5 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import '../styles/surf-quality.css'
+import '../styles/tapin.css'
+import { TideFade } from './TideFade.tsx'
 import type { MomentKind } from '../core/homeTiles.ts'
 import { limitLabelSide, placeTicks } from '../core/tileTicks.ts'
 
@@ -171,10 +173,13 @@ export function TidePic({ curve, now, turns }: { curve: readonly { x: number; fe
   const y = (f: number) => 36 - ((f - lo) / Math.max(0.1, hi - lo)) * 30
   const line = curve.map((c, i) => `${i === 0 ? 'M' : 'L'}${(c.x * W).toFixed(1)} ${y(c.feet).toFixed(1)}`).join(' ')
   const area = curve.length < 2 ? '' : `${line} L${(curve[curve.length - 1].x * W).toFixed(1)} 40 L${(curve[0].x * W).toFixed(1)} 40 Z`
+  /* SIMPLE-8, 3.2: the one tide look, a thin line over a faint fade (src/components/TideFade.tsx). */
+  const fade = `tfade${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   return (
     <Frame kind="tide" ticks={turns.map((t) => ({ x: t.x, text: t.text, tone: 'tide' }))} data={{ 'data-tide-curve': 'strip' }}>
       <svg className="hpic__svg" viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
-        <path d={area} className="hpic__tidearea" />
+        <TideFade id={fade} />
+        <path d={area} className="hpic__tidearea" fill={`url(#${fade})`} />
         <path d={line} className="hpic__tideline" />
         {turns.map((t) => (
           <circle key={t.x} cx={t.x * W} cy={y(t.feet)} r="3" className="hpic__tideturn" />

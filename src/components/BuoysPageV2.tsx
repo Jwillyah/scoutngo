@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import '../styles/surf.css'
 import type { LatLon } from '../core/geo.ts'
 import { factorHere } from '../lib/beachFactorHere.ts'
@@ -78,10 +79,20 @@ interface BodyProps {
   /** The beach's facing (src/lib/useBuoyPage.ts); null while asking or not known. */
   facing?: number | null
   now?: Date
+  /** SIMPLE-8, 3.2: the buoy the Surf page's tile was tapped for: its row is scrolled into view and marked. */
+  focusId?: string | null
 }
 
-export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, marine, marineFailed, facing = null, now = new Date() }: BodyProps) {
+export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, marine, marineFailed, facing = null, now = new Date(), focusId = null }: BodyProps) {
   const rows = buoyRows(boardReadings(board), venue)
+  /* SIMPLE-8, 3.2 and 4.6: opened from the Buoy tile, scrolled to that buoy once its row is drawn. */
+  const listRef = useRef<HTMLUListElement | null>(null)
+  const hasFocusRow = focusId !== null && rows.some((r) => r.b.buoy.id === focusId)
+  useEffect(() => {
+    if (!hasFocusRow || focusId === null) return
+    const row = listRef.current?.querySelector(`[data-buoy-row="${CSS.escape(focusId)}"]`) ?? null
+    row?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [hasFocusRow, focusId])
   const near = <p className="dhead__line dbuoy__near">{placeName === '' ? 'Near the spot' : `Near ${placeName}`}</p>
   const top = headlineRow(rows)
   if (board.kind !== 'data' || top === null) {
@@ -136,9 +147,9 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
         <BuoyMap venue={venue} rows={rows} units={units} />
       </section>
       <DCard className="dbuoy__listcard">
-        <ul className="dbuoy__list">
+        <ul className="dbuoy__list" ref={listRef}>
           {rows.map(({ b, leg }) => (
-            <li key={b.buoy.id} className="dbuoy__row">
+            <li key={b.buoy.id} className={`dbuoy__row${b.buoy.id === focusId ? ' dbuoy__row--focus' : ''}`} data-buoy-row={b.buoy.id} data-buoy-focus={b.buoy.id === focusId ? '' : undefined}>
               <span className={`dbuoy__dot${leg.aimed ? '' : ' dbuoy__dot--off'}`} aria-hidden="true" />
               <span className="dbuoy__what">
                 <span className="dbuoy__name">

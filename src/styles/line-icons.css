@@ -1,0 +1,9 @@
+/* SIMPLE-8, 3.2: the line icons (src/components/LineIcons.tsx), one colour, one size. */
+.licon {
+  display: inline-block;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--line-icon);
+  vertical-align: -3px;
+}

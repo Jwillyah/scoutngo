@@ -19429,6 +19429,13 @@ a.about__row * {
   padding: 7px 0;
   border-bottom: 1px solid rgb(255 255 255 / 0.14);
 }
+/* SIMPLE-8, 3.2: the buoy the Surf page's tile was tapped for, marked. */
+.dbuoy__row--focus {
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--d-edge);
+}
 .dbuoy__dot {
   flex: none;
   width: 10px;

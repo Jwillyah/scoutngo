@@ -155,16 +155,18 @@
 .tcurve__line {
   fill: none;
   stroke: var(--d-tide);
-  stroke-width: 3;
+  /* SIMPLE-8, 3.2: thin, over a faint fade (src/components/TideFade.tsx). */
+  stroke-width: 1.75px;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .tcurve--strip .tcurve__line {
   stroke-width: 2;
 }
-.tcurve__area {
-  fill: var(--d-tide);
-  fill-opacity: 0.12;
+/* The area's fill is the fade's gradient (the path's own fill attribute); its stops are the tide colour. */
+.tcurve__fadetop,
+.tcurve__fadebottom {
+  stop-color: var(--d-tide);
 }
 .tcurve__band {
   fill: var(--d-surf);
@@ -187,17 +189,23 @@
 .tcurve__nowdot {
   fill: var(--white);
 }
+/* SIMPLE-8, 3.2: small H/L dots in the tide colour, their words a weight lighter, light ticks. */
 .tcurve__mark circle {
-  fill: var(--caution);
+  fill: var(--d-tide);
 }
 .tcurve__mark text {
-  fill: var(--caution);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
+  fill: var(--glass-ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
 }
 .tcurve__tick {
   fill: var(--glass-ink-2);
   font-size: var(--text-md);
+}
+/* The tide's own ticks lighter; the wind bar (src/components/WindBar.tsx) shares the class and keeps its size. */
+.tcurve .tcurve__tick {
+  font-size: var(--text-sm);
+  fill-opacity: 0.85;
 }
 
 /* ------------------------------------------------------- the one wind bar */

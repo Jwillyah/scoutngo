@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { tideCurveModel, timeAtFraction } from '../core/tideCurve.ts'
 import type { TideSample } from '../core/tide.ts'
 import { formatShortClock, formatShortHour } from '../core/timezone.ts'
+import { TideFade } from './TideFade.tsx'
 import '../styles/tapin.css'
 
 /*
@@ -48,6 +49,7 @@ export interface TideCurveProps {
 
 export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, nights, ticksInside = false, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
   const size = SIZE[variant]
+  const fade = `tfade${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const model = useMemo(
     () => tideCurveModel({ curve, from, to, now, marks, band, nights, ticksInside, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
     [curve, from, to, now, marks, band, nights, ticksInside, timeZone, size.h, size.padTop, size.padBottom, size.axis],
@@ -106,7 +108,9 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
           )}
         </>
       )}
-      {variant === 'strip' ? null : <path className="tcurve__area" d={model.area} />}
+      {/* SIMPLE-8, 3.2: a thin line over a faint fade (src/components/TideFade.tsx), never a bold fill. */}
+      {variant === 'strip' ? null : <TideFade id={fade} />}
+      {variant === 'strip' ? null : <path className="tcurve__area" d={model.area} fill={`url(#${fade})`} />}
       <path className="tcurve__line" d={model.path} />
       {variant === 'page' && model.now !== null ? (
         <g data-now>
@@ -125,7 +129,7 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
             const words = marks.find((x) => x.at.getTime() === m.at.getTime())?.label ?? formatShortClock(m.at, timeZone)
             return (
               <g key={m.at.getTime()} className={`tcurve__mark tcurve__mark--${m.kind}`} data-tide-mark={m.kind}>
-                <circle cx={m.x} cy={m.y} r={5.5} />
+                <circle cx={m.x} cy={m.y} r={3.5} />
                 <text x={clampX(m.x, words.length)} y={m.kind === 'low' ? m.y + 20 : m.y - 11} textAnchor="middle">
                   {words}
                 </text>

@@ -182,3 +182,15 @@ describe('the Buoys page v2', () => {
     expect(travelWords(120)).toBe('~2 h')
   })
 })
+
+describe('SIMPLE-8, 3.2: opened from the Surf page\'s Buoy tile, at that buoy', () => {
+  it('the tapped buoy\'s row is marked and named for the scroll; no focus, no mark', () => {
+    const h = html({ focusId: '44100' })
+    expect(h.match(/data-buoy-row="/g)?.length).toBe(3)
+    expect(h).toMatch(/class="dbuoy__row dbuoy__row--focus" data-buoy-row="44100" data-buoy-focus=""/)
+    expect(h.match(/data-buoy-focus/g)?.length).toBe(1)
+    expect(html()).not.toContain('data-buoy-focus')
+    /* A buoy not on the board: nothing marked. */
+    expect(html({ focusId: '99999' })).not.toContain('data-buoy-focus')
+  })
+})

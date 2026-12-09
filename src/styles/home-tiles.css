@@ -1248,13 +1248,11 @@
   top: min(calc(var(--at) + 1px), calc(100% - 1em));
   transform: none;
 }
-.hpic__tidearea {
-  fill: rgb(158 201 255 / 0.22);
-}
+/* SIMPLE-8, 3.2: the area's fill is the one tide fade (src/components/TideFade.tsx); the line thin. */
 .hpic__tideline {
   fill: none;
   stroke: var(--d-tide);
-  stroke-width: 2;
+  stroke-width: 1.75px;
   vector-effect: non-scaling-stroke;
 }
 .hpic__tideturn {

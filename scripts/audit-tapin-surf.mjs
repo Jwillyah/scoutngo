@@ -372,6 +372,20 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
   await tap('.tipage--surf .ppage__back', 1500)
   await wait(600)
   if (!(await ev(`!!document.querySelector('.tipage--surf [data-sg-card="summary"]')`))) fail('Buoys: Back did not return to the Surf page')
+  /* SIMPLE-8, 3.2 and 4.6: the whole Buoy tile, with its chevron, opens Surf › Buoys with the Buoys tab lit; Back returns. */
+  const tile = await ev(`(() => { const t = document.querySelector('.tipage--surf [data-sg-card="buoy"]'); if (!t) return null; t.scrollIntoView({ block: 'center' }); const r = t.getBoundingClientRect(); return { role: t.getAttribute('role'), chev: !!t.querySelector('.sglass__chev'), icon: !!t.querySelector('[data-line-icon="buoy"]'), h: Math.round(r.height) } })()`)
+  if (tile === null || tile.role !== 'button' || !tile.chev || !tile.icon) fail(`Buoy tile: not one tap with a chevron and its icon: ${JSON.stringify(tile)}`)
+  else {
+    await wait(300)
+    await tap('.tipage--surf [data-sg-card="buoy"]')
+    await wait(900)
+    const opened = await ev(`({ buoys: !!document.querySelector('.tipage--surf [data-surf-buoys]'), on: document.querySelector('.tipage--surf [role="tab"][aria-selected="true"]')?.textContent ?? null })`)
+    console.log(`  buoy tile tap: ${JSON.stringify(opened)}`)
+    if (!opened.buoys || opened.on !== 'Buoys') fail(`Buoy tile: the tap did not open Surf › Buoys: ${JSON.stringify(opened)}`)
+    await tap('.tipage--surf .ppage__back', 1500)
+    await wait(600)
+    if (!(await ev(`!!document.querySelector('.tipage--surf [data-sg-card="summary"]')`))) fail('Buoy tile: Back did not return to the Surf page')
+  }
   /* More details: the old page, and Back returns. */
   await tap('.tipage--surf .tipage__more')
   await wait(1500)

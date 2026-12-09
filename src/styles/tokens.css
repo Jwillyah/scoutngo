@@ -526,6 +526,8 @@
   --d-edge: rgb(255 255 255 / 0.14);
   --d-surf: #5fe0c8;
   --d-tide: #9ec9ff;
+  /* SIMPLE-8, 3.2 (and 4.10): the line icons' stroke (src/components/LineIcons.tsx), the mockups' #8fd6ff. */
+  --line-icon: #8fd6ff;
   --d-drone: #f4b259;
   --d-day-bar: #8ec1f0;
   /* Batch SIMPLE-7, W1: the sky engine's middle stops (src/core/skyGlass.ts SKY_PALETTE; look-d.css's golden, cloud and rain grounds' own). */

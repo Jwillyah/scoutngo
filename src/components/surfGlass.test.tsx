@@ -278,3 +278,39 @@ describe('SIMPLE-8, 1.2: the wind tile', () => {
     expect(h).not.toContain('data-sg-card="swell"')
   })
 })
+
+describe('SIMPLE-8, 3.2: Surf page polish', () => {
+  const card = (h: string, k: string) => h.slice(h.indexOf(`data-sg-card="${k}"`), h.indexOf('</section>', h.indexOf(`data-sg-card="${k}"`)))
+  it('a line icon beside each tile\'s label, from the one set', () => {
+    state.water = WATER_OK
+    const h = page()
+    expect(card(h, 'wind')).toContain('data-line-icon="wind"')
+    expect(card(h, 'swell')).toContain('data-line-icon="wave"')
+    expect(card(h, 'buoy')).toContain('data-line-icon="buoy"')
+    expect(card(h, 'water')).toContain('data-line-icon="water"')
+    state.water = { status: 'none' }
+  })
+  it('the Buoy tile is one tap, with a chevron', () => {
+    const h = page()
+    expect(h).toMatch(/data-sg-card="buoy" role="button" tabindex="0" aria-label="Buoys, at Cape Henry"/)
+    expect(card(h, 'buoy')).toContain('class="sglass__chev" aria-hidden="true"')
+  })
+  it('the week: thin rounded range bars from each day\'s low to its high, the size and the quality word under each day, today outlined', () => {
+    const h = page()
+    const bars = [...h.matchAll(/<rect class="sglass__wbar" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" rx="([^"]+)"/g)]
+    expect(bars.length).toBeGreaterThan(0)
+    for (const b of bars) {
+      expect(Number(b[3])).toBeLessThan(20)
+      expect(Number(b[5])).toBeCloseTo(Number(b[3]) / 2, 5)
+    }
+    const words = [...h.matchAll(/data-wq="true"[^>]*>([^<]*)</g)].map((m) => m[1])
+    expect(words.length).toBe(7)
+    for (const w of words) expect(['', 'Very poor', 'Poor', 'Poor–fair', 'Fair', 'Good']).toContain(w)
+    /* The quality word stays inside today's outline and clear of the next day's: squeezed to the column less 4 (the outline is 1.5 in). */
+    const col = (330 - 22) / 7
+    for (const m of h.matchAll(/class="sglass__wq"[^>]*textLength="([^"]+)"/g)) expect(Number(m[1])).toBeLessThanOrEqual(col - 8)
+    expect(h).toMatch(/class="sglass__wq"[^>]*textLength=/)
+    expect(h.match(/data-today="true"/g)?.length).toBe(1)
+    expect(h).toMatch(/<rect class="sglass__wtoday"[^>]*data-today="true"/)
+  })
+})

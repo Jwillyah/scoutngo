@@ -60,3 +60,25 @@ describe('the one tide curve', () => {
     expect(h).not.toContain('tcurve__line')
   })
 })
+
+describe('SIMPLE-8, 3.2: one tide look, a thin line over a faint fade', () => {
+  it('the chart and the page fill the area with the fade (15% to nothing), small turn dots; the strip has no area', () => {
+    for (const variant of ['chart', 'page'] as const) {
+      const h = renderToStaticMarkup(<TideCurve variant={variant} {...base} marks={[{ at: new Date(LOW), kind: 'low' }]} />)
+      const id = /<linearGradient id="([^"]+)"/.exec(h)?.[1]
+      expect(id).toBeTruthy()
+      expect(h).toContain(`class="tcurve__area" d="`)
+      expect(h).toContain(`fill="url(#${id})"`)
+      expect(h).toMatch(/stop-opacity="0.15"/)
+      expect(h).toMatch(/stop-opacity="0"/)
+      expect(h).toMatch(/<circle cx="[^"]+" cy="[^"]+" r="3.5"/)
+    }
+    expect(renderToStaticMarkup(<TideCurve variant="strip" {...base} />)).not.toContain('linearGradient')
+  })
+  it('the home Tide tile draws the same fade', async () => {
+    const { TidePic } = await import('./HomePics.tsx')
+    const h = renderToStaticMarkup(<TidePic curve={[{ x: 0, feet: 1 }, { x: 0.5, feet: 3 }, { x: 1, feet: 1 }]} now={null} turns={[]} />)
+    const id = /<linearGradient id="([^"]+)"/.exec(h)?.[1]
+    expect(h).toContain(`class="hpic__tidearea" fill="url(#${id})"`)
+  })
+})
