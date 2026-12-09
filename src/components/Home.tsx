@@ -28,7 +28,9 @@ import { rangeSizeWords } from '../core/surfReads.ts'
 import { BUBBLE_ROOM, chartMarks, firstFun, homeCardsShown, homeLayout, nextLine, nightSpans, surfChartMarks, surfPath, tideAt, tideCurve, type HomeLayout, type SurfChartMarks } from '../core/homeCards.ts'
 import { gustWords, windAt, windWords } from '../lib/windNow.ts'
 import { useStationObs, type StationNow } from '../lib/useStationObs.ts'
-import { cloudRange, freshSky, rangeWord, skyCondition } from '../core/skyWord.ts'
+import { skyCondition } from '../core/skyWord.ts'
+import { skyNowLine } from '../core/weatherSkyNow.ts'
+import { skyNowHere } from '../lib/skyNowHere.ts'
 import { colorNowLine } from '../core/colorNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { compass } from '../lib/tideWords.ts'
@@ -181,7 +183,8 @@ export function Home({ venue, placeName, timeZone, units, drone, now, onClose, o
   /* Batch LIVE, Section 7: the live sky, from the sky word's own state (the station's report when fresh); its ground is the page's gradient. */
   const wxNow = (n: string) => (brief.wx === null ? null : hourlyAt(brief.wx, n, now))
   const liveCover = { low: wxNow('cloud_cover_low'), mid: wxNow('cloud_cover_mid'), high: wxNow('cloud_cover_high') }
-  const liveWord = skyCondition({ code: wxNow('weather_code'), layers: liveCover, day: getPosition(now, venue.lat, venue.lon).altitude > -0.8, station: freshSky(stationObs, now) })?.word ?? null
+  /* SIMPLE-8: now's one sky word, the Weather page's (src/lib/skyNowHere.ts). */
+  const liveWord = skyNowHere(venue, brief.wx, stationObs, now)?.word ?? null
   const live = useLiveSky('home', venue, now, wxNow('weather_code'), liveCover, liveWord)
   const sky = play.inPlay || live === null ? skyOf(brief, now, venue, play.inPlay) : live.ground
   const refreshing = refreshLine(brief.checkedAt, useWeatherRefreshing(), (d) => formatClock(d, timeZone))
@@ -302,20 +305,18 @@ function DayView({ which, brief, day, order, venue, timeZone, units, drone, now,
   const hi = temps.length === 0 ? null : Math.max(...temps)
   const lo = temps.length === 0 ? null : Math.min(...temps)
   const sunUp = getPosition(when, venue.lat, venue.lon).altitude > -0.8
-  /* One sky word with the map's strip (src/core/skyWord.ts): fog only from the station, else the layers. */
+  /* SIMPLE-8: today says now's one sky word, the Weather page's (src/lib/skyNowHere.ts); tomorrow the forecast's 1 PM. */
+  const skyNow = which === 'today' ? skyNowHere(venue, wx, obs, now) : null
   const cond = skyCondition({
     code: at('weather_code', when),
     layers: { low: at('cloud_cover_low', when), mid: at('cloud_cover_mid', when), high: at('cloud_cover_high', when) },
     day: sunUp,
-    station: which === 'today' ? freshSky(obs, now) : null,
+    station: null,
   })
-  /* Batch CORE, Section 1.5: on a fast cloud day the range, not a word that flips with each row (src/core/skyWord.ts cloudRange). */
-  const fast = which === 'today' ? cloudRange([-2, -1, 0, 1, 2].map((h) => at('cloud_cover', new Date(now.getTime() + h * 3_600_000))), at('wind_speed_500hPa', now)) : null
   /* Batch CORE, Section 4.1: the word for now, the one the map's strip says too (src/lib/skyWordNow.ts). */
   useEffect(() => {
-    /* A fast day's range is too long for a strip cell: "Coming and going" there, the range here. */
-    if (which === 'today') shareSkyWordNow(venue, fast !== null ? 'Coming and going' : (cond?.word ?? null))
-  }, [which, venue, fast?.lo, fast?.hi, cond?.word]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (which === 'today') shareSkyWordNow(venue, skyNow?.word ?? null)
+  }, [which, venue, skyNow?.word]) // eslint-disable-line react-hooks/exhaustive-deps
   /* Batch TRUTH, Section 0.5: a live colour window with a Maybe or better leads the home. */
   /* Batch BEST SKY, Section 4: today only, with Shoot picked: the grid within 15 mi (7 or so questions, each kept an hour). */
   /* 18 Nov: never asked by the home (7 of an open's 14 questions, 175 of its ~224 billed calls). The Best Sky page asks; its answer is kept 30 minutes and read here (src/lib/bestSkyKept.ts). */
@@ -427,7 +428,7 @@ function DayView({ which, brief, day, order, venue, timeZone, units, drone, now,
         </button>
         {/* Batch NOW, Section 3.1: the condition and the day's high and low open the Weather page too. */}
         <button type="button" className="hwx__cond" data-open-weather onClick={() => onOpen('weather')}>
-          {fast !== null ? rangeWord(fast) : (cond?.word ?? '—')} · H {temp(hi)} L {temp(lo)}
+          {(which === 'today' ? skyNowLine(skyNow) : (cond?.word ?? null)) ?? '—'} · H {temp(hi)} L {temp(lo)}
           {soonWord === null ? '' : ` · ${soonWord}`} ›
         </button>
       </div>

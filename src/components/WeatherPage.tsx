@@ -10,8 +10,8 @@ import { pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../c
 import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../core/weatherWords.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
-import { satLatestFor } from '../lib/useBriefing.ts'
-import { cloudTileNow, skyNowLine, weatherSkyNow } from '../core/weatherSkyNow.ts'
+import { skyNowHere } from '../lib/skyNowHere.ts'
+import { cloudTileNow, skyNowLine } from '../core/weatherSkyNow.ts'
 import { fetchBriefWind, fetchWeatherExtras, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { formatTemperature, type Units } from '../lib/units.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
@@ -249,14 +249,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   /* One sky word (src/core/skyWord.ts, Batch NOW 1.3) for an hour of the forecast. */
   const skyAt = (t: Date, station: null) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station })
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts); the header and the Cloud tile are both this. */
-  const cond = weatherSkyNow({
-    station: obs?.sky != null && obs.skyAt != null ? { sky: obs.sky, at: obs.skyAt, visMi: obs.visMi } : null,
-    sat: satLatestFor(venue.lat, venue.lon),
-    code: at(wx, 'weather_code', now),
-    layers: wx === null ? null : { low: at(wx, 'cloud_cover_low', now), mid: at(wx, 'cloud_cover_mid', now), high: at(wx, 'cloud_cover_high', now) },
-    day: sunUp(now),
-    now,
-  })
+  const cond = skyNowHere(venue, wx, obs, now)
   const condLine = skyNowLine(cond)
   const feels = at(extra, 'apparent_temperature', now)
   const wind = windAt(wx, now, obs)

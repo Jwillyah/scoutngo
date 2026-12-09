@@ -7,7 +7,7 @@ import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
-import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, skyPhrase, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
@@ -16,7 +16,9 @@ import { moonHomeMoment } from '../core/moonMoment.ts'
 import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
-import { cloudRange, freshSky, skyCondition } from '../core/skyWord.ts'
+import { skyCondition } from '../core/skyWord.ts'
+import { skyNowLine } from '../core/weatherSkyNow.ts'
+import { skyNowHere } from '../lib/skyNowHere.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { compassPoint } from '../core/field.ts'
 import { distanceMeters } from '../core/geo.ts'
@@ -279,12 +281,17 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const at = (n: string, t: Date) => (wx === null ? null : hourlyAt(wx, n, t))
   const sunUp = (t: Date) => getPosition(t, venue.lat, venue.lon).altitude > -0.8
   const cover = { low: at('cloud_cover_low', now), mid: at('cloud_cover_mid', now), high: at('cloud_cover_high', now) }
-  const cond = skyCondition({ code: at('weather_code', now), layers: cover, day: sunUp(now), station: freshSky(obs, now) })
-  const fast = cloudRange([-2, -1, 0, 1, 2].map((h) => at('cloud_cover', new Date(now.getTime() + h * HOUR))), at('wind_speed_500hPa', now))
+  /*
+   * SIMPLE-8: now's ONE sky word, the Weather page's (src/lib/skyNowHere.ts: a report under 45 min, else the
+   * satellite's frame, else the forecast, said as such). The tile's line, the strip's Now, the map strip's word
+   * (shareSkyWordNow) and the drawn skies are all this. The fast-cloud phrase (skyPhrase) is no longer put in its
+   * place: it was a second word for now, from the forecast's +-2 h range.
+   */
+  const cond = skyNowHere(venue, wx, obs, now)
   /* Batch CORE, Section 4.1: the word for now, the one the map's strip says too. */
   useEffect(() => {
-    shareSkyWordNow(venue, fast !== null ? 'Coming and going' : (cond?.word ?? null))
-  }, [venue, fast?.lo, fast?.hi, cond?.word]) // eslint-disable-line react-hooks/exhaustive-deps
+    shareSkyWordNow(venue, cond?.word ?? null)
+  }, [venue, cond?.word]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = useLiveSky('home', venue, now, at('weather_code', now), cover, cond?.word ?? null)
   /* SIMPLE-7, S2.9/S2.10: the home's drawn sky is W1's engine, fed as the Weather and Sky pages feed it (sun altitude first, clouds second), so the three always match. */
   const glassSky = useSkyGlassNow(venue, now, at('weather_code', now), cover, cond?.word ?? null)
@@ -397,7 +404,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const rain = fr.rain
   const weatherPart: WeatherPart = {
     tempC: at('temperature_2m', now),
-    cond: skyPhrase(cond?.word ?? null, fast),
+    cond: skyNowLine(cond),
     hiC: temps.length === 0 ? null : Math.max(...temps),
     loC: temps.length === 0 ? null : Math.min(...temps),
     strip:
@@ -409,7 +416,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             lat: venue.lat,
             lon: venue.lon,
             hour: (t, first) => {
-              const c = skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: first ? freshSky(obs, now) : null })
+              /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
+              const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
               return { icon: c?.icon ?? null, tC: at('temperature_2m', t), rainPct: at('precipitation_probability', t) }
             },
           }),

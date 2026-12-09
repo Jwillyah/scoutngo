@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getPosition, getTimes } from 'suncalc'
-import { freshSky, skyCondition } from '../core/skyWord.ts'
+import { skyCondition } from '../core/skyWord.ts'
+import { skyNowHere } from '../lib/skyNowHere.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
@@ -49,6 +50,8 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
   const hourWord = (d: Date) => formatClock(d, timeZone).replace(/:00 /, ' ')
   const at = (s: Hourly | null, name: string, t: Date) => (s === null ? null : hourlyAt(s, name, t))
   const sunUp = (t: Date) => getPosition(t, venue.lat, venue.lon).altitude > -0.8
+  /* SIMPLE-8: Now's icon is the one sky word's (src/lib/skyNowHere.ts); later hours are the forecast's. */
+  const skyNow = skyNowHere(venue, wx, obs, now)
 
   const hours = useMemo(() => {
     const start = Math.floor(now.getTime() / 3_600_000) * 3_600_000
@@ -89,7 +92,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
       <button type="button" className="hwh__hours" onClick={onOpen} aria-label="The next six hours: the weather">
         {hours.map((h, i) => {
           const t = new Date(h.getTime() + 1_800_000)
-          const cc = skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station: i === 0 ? freshSky(obs, now) : null })
+          const cc = i === 0 && skyNow?.icon != null ? { icon: skyNow.icon } : skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station: null })
           return (
             <span key={h.getTime()} className="hstrip__step">
               <span className="hstrip__at">{i === 0 ? 'Now' : formatShortHour(h, timeZone)}</span>

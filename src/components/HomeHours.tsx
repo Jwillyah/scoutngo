@@ -1,5 +1,6 @@
 import { getPosition } from 'suncalc'
-import { freshSky, skyCondition } from '../core/skyWord.ts'
+import { skyCondition } from '../core/skyWord.ts'
+import { skyNowHere } from '../lib/skyNowHere.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import type { MetarSky } from '../core/metar.ts'
 import { hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
@@ -20,13 +21,15 @@ export function HomeHours({ wx, now, venue, timeZone, units, obs, onOpen }: { wx
   const start = Math.floor(now.getTime() / 3_600_000) * 3_600_000
   const hours = Array.from({ length: HOME_HOURS }, (_, i) => new Date(start + i * 3_600_000))
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
+  /* SIMPLE-8: Now's icon is the one sky word's (src/lib/skyNowHere.ts); later hours are the forecast's. */
+  const skyNow = skyNowHere(venue, wx, obs, now)
   return (
     <button type="button" className="hhours" data-home-hours onClick={onOpen} aria-label="The next eight hours: the weather">
       {hours.map((h, i) => {
         /* Batch CORE, Section 4.5: "Now" is the headline's own reading, at this minute (it read the half hour: 50° under a 47° headline). */
         const t = i === 0 ? now : new Date(h.getTime() + 1_800_000)
         const at = (n: string) => hourlyAt(wx, n, t)
-        const cc = skyCondition({ code: at('weather_code'), layers: { low: at('cloud_cover_low'), mid: at('cloud_cover_mid'), high: at('cloud_cover_high') }, day: getPosition(t, venue.lat, venue.lon).altitude > -0.8, station: i === 0 ? freshSky(obs, now) : null })
+        const cc = i === 0 && skyNow?.icon != null ? { icon: skyNow.icon } : skyCondition({ code: at('weather_code'), layers: { low: at('cloud_cover_low'), mid: at('cloud_cover_mid'), high: at('cloud_cover_high') }, day: getPosition(t, venue.lat, venue.lon).altitude > -0.8, station: null })
         const rain = at('precipitation_probability')
         return (
           <span key={h.getTime()} className="hhours__h">

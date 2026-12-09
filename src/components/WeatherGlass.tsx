@@ -4,8 +4,8 @@ import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
 import type { LatLon } from '../core/geo.ts'
 import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
-import { FORECAST_SAID, weatherSkyNow } from '../core/weatherSkyNow.ts'
-import { satLatestFor } from '../lib/useBriefing.ts'
+import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
+import { skyNowHere } from '../lib/skyNowHere.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
@@ -129,14 +129,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   /* An hour of the forecast's sky (src/core/skyWord.ts). */
   const skyAt = (t: Date) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station: null })
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts: a report under 45 min, else the satellite's frame, else the forecast, said as such). The header, the strip's Now and the sky behind are all this. */
-  const cond = weatherSkyNow({
-    station: obs?.sky != null && obs.skyAt != null ? { sky: obs.sky, at: obs.skyAt, visMi: obs.visMi } : null,
-    sat: satLatestFor(venue.lat, venue.lon),
-    code: at(wx, 'weather_code', now),
-    layers: wx === null ? null : { low: at(wx, 'cloud_cover_low', now), mid: at(wx, 'cloud_cover_mid', now), high: at(wx, 'cloud_cover_high', now) },
-    day: sunUp(now),
-    now,
-  })
+  const cond = skyNowHere(venue, wx, obs, now)
   const wind = windAt(wx, now, obs)
   const feels = at(extra, 'apparent_temperature', now)
   const hum = at(extra, 'relative_humidity_2m', now)
