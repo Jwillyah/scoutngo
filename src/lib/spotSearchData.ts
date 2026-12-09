@@ -8,6 +8,7 @@
  * OpenStreetMap's own class and type kept, so the phone can group them
  * (beaches, towns, businesses) and sort them by distance itself.
  */
+import { geoFetch } from './geoProxy.ts'
 import { msUntilNominatim, markNominatim, NOMINATIM_URL, PHOTON_URL } from './search.ts'
 import { exactName, minorRow, missing, sameHouse, type Address, type GeoAsk, type GeoRow } from '../core/spotSearch.ts'
 import { askText, parsePlaceQuery, type PlaceQuery } from '../core/placeQuery.ts'
@@ -52,6 +53,8 @@ export function photonRows(payload: unknown, keep: string | null = 'us'): GeoRow
   })
 }
 
+export const PROMINENT_IMPORTANCE = 0.6
+
 export function nominatimRows(payload: unknown): GeoRow[] {
   if (!Array.isArray(payload)) return []
   return payload.flatMap((r: Record<string, unknown>) => {
@@ -65,7 +68,8 @@ export function nominatimRows(payload: unknown): GeoRow[] {
     /* H11: outside the US the country is said, so Raglan, New Zealand and Raglan, Australia read apart. */
     const land = parts.length > 2 ? parts[parts.length - 1] : ''
     const where = [...near, ...(land === '' || /united states/i.test(land) || near.includes(land) ? [] : [land])].join(', ')
-    return [{ id: `n${String(r.osm_type ?? '')}${String(r.osm_id ?? '')}`, name, where, at: { lat, lon }, osmKey: s(r.class), osmValue: s(r.type) }]
+    /* SIMPLE-8, 4.14: Nominatim's own importance (0 to 1): 0.6 and up is a place known the world over (Lisbon, Portugal 0.76; Lisbon, Iowa 0.46, 9 Dec). */
+    return [{ id: `n${String(r.osm_type ?? '')}${String(r.osm_id ?? '')}`, name, where, at: { lat, lon }, osmKey: s(r.class), osmValue: s(r.type), ...(Number(r.importance) >= PROMINENT_IMPORTANCE ? { prominent: true } : {}) }]
   })
 }
 
@@ -75,7 +79,8 @@ export type GeoAnswer = { status: 'ok'; rows: GeoRow[]; addresses: GeoRow[] } | 
 /** One request, its rows, or null when it did not answer. */
 async function ask<T>(url: string, parse: (b: unknown) => T[], signal?: AbortSignal): Promise<T[] | null> {
   try {
-    const r = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+    /* SIMPLE-8, 4.14: Photon and Nominatim through this app's function (api/geocode.ts): they see the app's server, not the phone. */
+    const r = await geoFetch(url, { signal })
     return r.ok ? parse(await r.json()) : null
   } catch {
     return null
@@ -131,7 +136,8 @@ export const isTheName = (nameWords: readonly string[], r: GeoRow): boolean => r
 /** A row that IS the name typed, as a place a person would mean: the whole name, not a street or a locality. */
 export const isStrongName = (pq: Pick<PlaceQuery, 'nameWords' | 'allWords'>, r: GeoRow): boolean => !minorRow(r) && (exactName(pq.nameWords, r.name) || exactName(pq.allWords, r.name))
 
-export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal): Promise<GeoAnswer> {
+/** `enter`: the person pressed Enter (search), so Nominatim is asked even when Photon has the name. */
+export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal, enter = false): Promise<GeoAnswer> {
   const stopped = () => signal?.aborted === true
   const variants = pq.variants.length > 0 ? pq.variants : [pq.raw]
   const text0 = askText(pq, variants[0])
@@ -140,10 +146,22 @@ export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal): Promis
   const world: GeoRow[] = []
   const photon = (b: unknown): GeoRow[] => {
     const all = photonRows(b, null)
+    /* SIMPLE-8, 4.14: Photon ranks by how known a place is; asked with no position, its first row abroad is the place the world means by the name. */
+    if (pq.bias === null && all.length > 0 && all[0].country !== '' && all[0].country !== iso.toUpperCase()) all[0] = { ...all[0], prominent: true }
     world.push(...all.filter((r) => r.country !== '' && r.country !== iso.toUpperCase()))
     return all.filter((r) => r.country === '' || r.country === iso.toUpperCase())
   }
-  const [a, b] = await Promise.all([askNominatim({ q: text0, ...nominatimBias(pq.bias) }, nominatimRows, signal, iso), ask(photonUrlFor(text0, pq.bias), photon, signal)])
+  /*
+   * SIMPLE-8, 4.14: PHOTON AS YOU TYPE, NOMINATIM ONLY WHEN IT IS NEEDED. Both
+   * were asked on every pause in the typing; Nominatim's policy says no
+   * autocomplete. Photon first; Nominatim on Enter, or when no Photon row is
+   * the name (nothing useful came back). Its rows go first, as before, when asked.
+   */
+  const b = await ask(photonUrlFor(text0, pq.bias), photon, signal)
+  if (stopped()) return { status: 'aborted' }
+  /* A row in the country asked that is the name, or a row abroad that is exactly the name (the world step below asks Nominatim for it anyway). */
+  const photonHasName = (b ?? []).some((r) => isTheName(pq.nameWords, r)) || world.some((r) => isStrongName(pq, r))
+  const a = enter || !photonHasName ? await askNominatim({ q: text0, ...nominatimBias(pq.bias) }, nominatimRows, signal, iso) : null
   if (stopped()) return { status: 'aborted' }
   let answered = a !== null || b !== null
   const rows: GeoRow[] = [...(a ?? []), ...(b ?? [])]
@@ -164,21 +182,29 @@ export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal): Promis
       rows.push(...more)
     }
   }
-  /* H11: nothing in the US is the name, and no country, town or state was typed: the world. */
-  if (pq.country === null && pq.town === null && pq.state === null && !rows.some((r) => isStrongName(pq, r))) {
+  /* H11: nothing in the US is the name, and no country, town or state was typed: the world. SIMPLE-8, 4.14: and when Photon did not answer, Nominatim asked worldwide stands in for Photon's worldwide answer. */
+  const anywhere = pq.country === null && pq.town === null && pq.state === null
+  if (anywhere && (b === null || !rows.some((r) => isStrongName(pq, r)))) {
     const more = await askNominatim({ q: text0 }, nominatimRows, signal, null)
     if (stopped()) return { status: 'aborted' }
     if (more !== null) answered = true
     /* Nominatim's rows first: where both have a place, its row is the canonical one (a municipality, not Photon's neighbourhood of it), and the second within 300 m is dropped. */
     rows.push(...(more ?? []), ...world)
+  } else if (anywhere) {
+    /* SIMPLE-8, 4.14: the US has the name, but a place abroad known the world over is the name too: it is kept, and ranked first (src/core/spotSearch.ts rankResults). */
+    rows.push(...world.filter((r) => r.prominent === true && isStrongName(pq, r)))
   }
   return answered ? { status: 'ok', rows, addresses: [] } : { status: 'failed' }
 }
 
-export async function geocodeWords(text: string, signal?: AbortSignal): Promise<GeoAnswer> {
+export async function geocodeWords(text: string, signal?: AbortSignal, enter = false): Promise<GeoAnswer> {
   if (text.trim() === '') return { status: 'ok', rows: [], addresses: [] }
-  const [a, b] = await Promise.all([askNominatim({ q: text }, nominatimRows, signal), ask(photonUrlFor(text), photonRows, signal)])
-  if (signal?.aborted === true) return { status: 'aborted' }
+  /* SIMPLE-8, 4.14: Photon first; Nominatim on Enter or when Photon had nothing. */
+  const stopped = () => signal?.aborted === true
+  const b = await ask(photonUrlFor(text), photonRows, signal)
+  if (stopped()) return { status: 'aborted' }
+  const a = enter || b === null || b.length === 0 ? await askNominatim({ q: text }, nominatimRows, signal) : null
+  if (stopped()) return { status: 'aborted' }
   if (a === null && b === null) return { status: 'failed' }
   return { status: 'ok', rows: [...(a ?? []), ...(b ?? [])], addresses: [] }
 }
@@ -282,7 +308,7 @@ async function askCensus(address: Address, signal?: AbortSignal): Promise<GeoRow
 }
 
 /** `words`: what the search by words would send (parseQuery's geocoderText), asked when no house matches. */
-export async function geocodeAddress(address: Address, words: string, signal?: AbortSignal): Promise<GeoAnswer> {
+export async function geocodeAddress(address: Address, words: string, signal?: AbortSignal, enter = false): Promise<GeoAnswer> {
   let answered = false
   /* A function, so the check after each await is read afresh. */
   const stopped = () => signal?.aborted === true
@@ -306,11 +332,11 @@ export async function geocodeAddress(address: Address, words: string, signal?: A
   if (stopped()) return { status: 'aborted' }
   if (census.length > 0) return { status: 'ok', rows: [], addresses: census }
   /* No house by that number: the words, as any other search. */
-  const byWords = await geocodeWords(words, signal)
+  const byWords = await geocodeWords(words, signal, enter)
   return byWords.status === 'failed' && answered ? { status: 'ok', rows: [], addresses: [] } : byWords
 }
 
 /** The spot picker's question, asked (src/core/spotSearch.ts geoAsk). */
-export function geocodeAsk(a: GeoAsk, signal?: AbortSignal): Promise<GeoAnswer> {
-  return a.kind === 'address' ? geocodeAddress(a.address, a.text, signal) : geocodePlace(a.place, signal)
+export function geocodeAsk(a: GeoAsk, signal?: AbortSignal, enter = false): Promise<GeoAnswer> {
+  return a.kind === 'address' ? geocodeAddress(a.address, a.text, signal, enter) : geocodePlace(a.place, signal, enter)
 }

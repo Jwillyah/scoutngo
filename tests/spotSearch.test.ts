@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mergeSameSpots, nearSpots, sameSpot, searchKnownSpots, type KnownSpot } from '../src/core/knownSpots.ts'
 import { COAST_CAMS } from '../src/data/coastCams.ts'
 import { markNominatim, searchPlacesUs } from '../src/lib/search.ts'
+import { requestKey } from './geocodeKey.ts'
 
 /*
  * E7: "Wrightsville beach" in the spot picker said "Nothing found by that
@@ -57,8 +58,9 @@ describe('the geocoder fallback', () => {
   const realFetch = globalThis.fetch
   let asked: string[] = []
   const serve = (photon: unknown, nominatim: 'fail' | 'empty' | 'throw') => {
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      /* SIMPLE-8, 4.14: asked through /api/geocode; the upstream URL it stands for. */
+      const href = requestKey(input, init)
       asked.push(href)
       const u = new URL(href)
       if (u.hostname === 'photon.komoot.io') {

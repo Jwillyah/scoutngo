@@ -115,7 +115,8 @@ async function check(label, marker) {
 try {
   await send('Network.enable', {})
   /* The name lookup answers with a long name: the case that broke the sheet. */
-  await send('Fetch.enable', { patterns: [{ urlPattern: 'https://nominatim.openstreetmap.org/reverse*', requestStage: 'Request' }] })
+  /* SIMPLE-8, 4.14: the lookup goes through the app's own function (api/geocode.ts), so its answer is caught there. */
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/geocode', requestStage: 'Request' }] })
   onEvent('Fetch.requestPaused', (p) => {
     const body = Buffer.from(JSON.stringify({ name: LONG_NAME, address: { city: 'Virginia Beach' } })).toString('base64')
     void send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Content-Type', value: 'application/json' }], body })

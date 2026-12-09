@@ -1,5 +1,6 @@
 import { dedupeNearby, biasBox, kindFromOsm, rankForShoot, type PlaceKind } from '../core/geocode.ts'
 import type { LatLon } from '../core/geo.ts'
+import { geoFetch } from './geoProxy.ts'
 /**
  * Venue search through Nominatim.
  *
@@ -11,6 +12,10 @@ import type { LatLon } from '../core/geo.ts'
  * header under the fetch spec and any attempt is silently dropped, so this
  * relies on the Referer the browser sends automatically. That is the identifying
  * mechanism Nominatim documents for web applications.
+ *
+ * SIMPLE-8, 4.14: no longer from the page. Every Photon and Nominatim question
+ * goes through this app's function (src/lib/geoProxy.ts, api/geocode.ts), which
+ * sends the project's User-Agent and keeps Nominatim's clock on the server too.
  *
  * RATE: MIN_INTERVAL_MS below, enforced on every call site through this module.
  */
@@ -173,17 +178,15 @@ export function parsePhotonFeatures(payload: unknown, usOnly = false): SearchHit
 }
 
 async function fromNominatim(query: string, bias?: SearchBias, signal?: AbortSignal) {
-  const response = await fetch(searchUrl(query, bias), {
-    signal,
-    headers: { Accept: 'application/json' },
-  })
+  /* SIMPLE-8, 4.14: through this app's function, not from the phone (src/lib/geoProxy.ts). */
+  const response = await geoFetch(searchUrl(query, bias), { signal })
   if (!response.ok) return []
   return parseSearchRows(await response.json())
 }
 
 /** Photon alone: no published rate rule, so it can run beside Mapbox. */
 export async function fromPhoton(query: string, bias?: SearchBias, signal?: AbortSignal) {
-  const response = await fetch(photonUrl(query, bias), { signal })
+  const response = await geoFetch(photonUrl(query, bias), { signal })
   if (!response.ok) return []
   return parsePhotonFeatures(await response.json())
 }
@@ -310,10 +313,8 @@ export async function reverseGeocode(
   const timer = setTimeout(abort, timeoutMs)
   try {
     markNominatim()
-    const response = await fetch(reverseUrl(at), {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    })
+    /* SIMPLE-8, 4.14: through this app's function, which names the pin to Nominatim as the app, not the phone. */
+    const response = await geoFetch(reverseUrl(at), { signal: controller.signal })
     if (!response.ok) return null
     return parseReverse(await response.json())
   } catch {
@@ -346,7 +347,7 @@ export type PlaceSearch =
 export async function searchPlacesUs(query: string, signal?: AbortSignal): Promise<PlaceSearch> {
   const ask = async (url: string, parse: (body: unknown) => SearchHit[]): Promise<SearchHit[] | null> => {
     try {
-      const response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+      const response = await geoFetch(url, { signal })
       if (!response.ok) return null
       return parse(await response.json())
     } catch {

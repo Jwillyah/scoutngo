@@ -109,7 +109,8 @@ for (const request of seen) {
   console.log(`  ${ok ? 'ok     ' : 'PROBLEM'} ${line}${request.hasBody ? '  (body)' : ''}`)
   if (!ok) problems += 1
 }
-for (const path of ['/api/search', '/api/streetview']) {
+/* SIMPLE-8, 4.14: the venue search's Photon question goes through /api/geocode too, so it is checked like the rest. */
+for (const path of ['/api/search', '/api/streetview', '/api/geocode']) {
   if (!seen.some((r) => r.path === path)) {
     console.log(`=== API URL AUDIT ABORTED: never saw ${path} called, so it was not checked ===`)
     process.exit(2)

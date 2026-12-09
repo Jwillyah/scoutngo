@@ -1,9 +1,12 @@
 import '../styles/search.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NEAREST_PICKS, nearSpots, roundToKm, savedByDistance } from '../core/knownSpots.ts'
-import type { LatLon } from '../core/geo.ts'
+import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { askKey, geoAsk, GROUP_TITLE, inChip, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
+import type { Candidate } from '../core/spotFind.ts'
 import { mapsLinkWords, parseMapsLink } from '../core/mapsLink.ts'
+import { parsePasted, pastedWords } from '../core/pastedPlace.ts'
+import { addRecent, clearRecents, readRecents, type Recent } from '../lib/recentSearches.ts'
 import type { SpotIn } from '../core/bestSky.ts'
 import { keptOsmSpots } from '../lib/bestSkyOsm.ts'
 import { locateOnce, locateWords } from '../lib/locateOnce.ts'
@@ -40,6 +43,13 @@ const miles = (km: number | null) => (km === null ? '' : km < 1.6 ? 'here' : dis
 const CURATED = OWN.map((s) => ({ id: s.id, name: s.name, at: s.at, facing: s.facing, state: s.state }))
 /* G4: the US coast, for towns when no location was given: every spot the app knows is on it. */
 const COAST = OWN.map((s) => s.at)
+/* SIMPLE-8, 4.14: as map apps search: from two letters, a quarter second after the last key. */
+export const MIN_CHARS = 2
+export const DEBOUNCE_MS = 250
+/* A recent pick, searched on the phone with your own spots. */
+const recentCandidate = (r: Recent, i: number): Candidate => ({ id: `recent-${i}`, name: r.name, aliases: [], where: r.where, at: r.at, note: 'recent', source: 'saved' })
+/* SIMPLE-8, 4.14: each row says what it is in plain words, then the town, then how it faces; a note that only repeats the kind is left out. */
+const rowSub = (r: Result) => [r.type, r.where, r.note === 'pier' || r.note === 'recent' || r.note === 'your spot' ? null : r.note].filter((x) => x !== null && x !== undefined && x !== '').join(' · ')
 
 interface SpotPickerProps {
   title: string
@@ -96,33 +106,50 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   const [link, setLink] = useState('')
   const linked = useMemo(() => parseMapsLink(link), [link])
 
-  /* Under three letters there is nothing to search: no list, derived rather than kept. */
-  const searching = query.trim().length >= 3
+  /* SIMPLE-8, 4.14: a position pasted or typed (a pair, degrees and minutes, a maps link, a plus code), read on the phone: a row of its own, nothing asked. */
+  const pasted = useMemo(() => parsePasted(query), [query])
+  const pastedAt = pasted !== null && !('short' in pasted) ? pasted : null
+  /* SIMPLE-8, 4.14: the last 10 places picked here, on this phone only (src/lib/recentSearches.ts). */
+  const [recents, setRecents] = useState<Recent[]>(() => readRecents())
+  /* SIMPLE-8, 4.14: from two letters (it was three), as map apps do; under that there is nothing to search: no list, derived rather than kept. */
+  const searching = query.trim().length >= MIN_CHARS && pasted === null
   /* Batch Map, Section 2: the words normalised, the region a filter (src/core/spotSearch.ts). */
   const q = useMemo(() => parseQuery(query), [query])
   const from = around ?? centre?.at ?? null
   /* Batch 3D, Section 2: our spots first and on the phone: yours, the surf spots, the starter list, the map's cached spots; fuzzy, with aliases. */
-  const own = useMemo(() => (searching ? ownSpots(q, from, OWN, localPool(saved, osm)) : []), [searching, q, from, saved, osm])
+  const own = useMemo(() => (searching ? ownSpots(q, from, OWN, [...localPool(saved, osm), ...recents.map(recentCandidate)]) : []), [searching, q, from, saved, osm, recents])
   /* Batch SIMPLE-1, Section 2: an address, when the words are one and nothing here matched them; the words otherwise. */
   const ownFound = own.length > 0
   const asked = useMemo(() => (searching ? geoAsk(query, ownFound) : null), [searching, query, ownFound])
   const key = asked === null ? '' : askKey(asked)
+  /* SIMPLE-8, 4.14: Enter asks at once, and asks Nominatim too (as you type only Photon is asked, Nominatim only when Photon has not the name). */
+  const [enterFor, setEnterFor] = useState<string | null>(null)
+  const entered = enterFor !== null && enterFor === key
   useEffect(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     if (asked === null) return
     const text = askKey(asked)
     const ctl = new AbortController()
-    timer.current = setTimeout(() => {
-      setOnline({ text, result: 'searching' })
-      /* Only the typed words go out, with the centre of a town if one was typed: never the venue or the map (src/lib/spotSearchData.ts). */
-      void geocodeAsk(asked, ctl.signal).then((result) => {
-        if (result.status !== 'aborted') setOnline({ text, result })
-      })
-    }, 300)
+    timer.current = setTimeout(
+      () => {
+        setOnline({ text, result: 'searching' })
+        /* Only the typed words go out, with the centre of a town if one was typed: never the venue or the map (src/lib/spotSearchData.ts), and by way of this app's function (src/lib/geoProxy.ts). */
+        void geocodeAsk(asked, ctl.signal, entered).then((result) => {
+          if (result.status !== 'aborted') setOnline({ text, result })
+        })
+      },
+      entered ? 0 : DEBOUNCE_MS,
+    )
+    /* The older question is cancelled: its request aborted, its answer never shown (E7). */
     return () => ctl.abort()
     // `asked` is a new object on every keystroke; `key` is the question, and the same question is not asked twice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, entered])
+  /* SIMPLE-8, 4.14: a pick from the search is kept as a recent, on this phone only, then picked as before (SIMPLE-6, H3: straight home on it). */
+  const pickPlace = (r: Recent) => {
+    setRecents(addRecent(r))
+    onPick(r.at, r.name)
+  }
 
   const askLocation = async () => {
     setLocating('Asking the phone once…')
@@ -262,11 +289,68 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
       </div>
       {switcher && !searching ? nearBlock : null}
       {switcher && !searching ? yoursBlock : null}
-      <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder={PICKER_PLACEHOLDER} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={PICKER_PLACEHOLDER} />
+      <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder={PICKER_PLACEHOLDER} enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
+          if (e.key === 'Enter' && key !== '') setEnterFor(key)
+        }} aria-label={PICKER_PLACEHOLDER} />
       <button type="button" className="spick__locate" onClick={() => void askLocation()}>
         Use my location once
       </button>
       {locating === null ? null : <p className="spick__note">{locating}</p>}
+      {/* SIMPLE-8, 4.14: a pasted position first, read on the phone; a short link is not opened. */}
+      {pastedAt === null ? null : (
+        <section className="spick__group" aria-label="Pasted position" data-pasted="">
+        <ul className="spick__list">
+          <li>
+            <button type="button" className="spick__row" onClick={() => pickPlace({ name: pastedAt.label ?? PINNED_PLACEHOLDER, where: '', at: pastedAt.at, type: PINNED_PLACEHOLDER })}>
+              <span className="spick__tile spick__tile--place" aria-hidden="true">
+                <TileGlyph group="place" />
+              </span>
+              <span className="spick__text">
+                <span className="spick__name">{pastedAt.label ?? PINNED_PLACEHOLDER}</span>
+                <span className="spick__sub">{[pastedAt.label === null ? null : PINNED_PLACEHOLDER, pastedWords(pastedAt.at)].filter((x) => x !== null).join(' · ')}</span>
+              </span>
+              <span className="spick__far">{from === null ? '' : miles(distanceMeters(from, pastedAt.at) / 1000)}</span>
+            </button>
+          </li>
+        </ul>
+        </section>
+      )}
+      {pasted !== null && 'short' in pasted ? (
+        <p className="spick__note" role="status">
+          {mapsLinkWords({ status: 'short' })}
+        </p>
+      ) : null}
+      {/* SIMPLE-8, 4.14: the last places picked here, kept on this phone only, with a way to clear them. */}
+      {query.trim() !== '' || recents.length === 0 ? null : (
+        <section className="spick__group" aria-label="Recent" data-recents="">
+          <div className="spick__labelrow">
+            <p className="spick__label">Recent</p>
+            <button
+              type="button"
+              className="spick__clear"
+              onClick={() => {
+                clearRecents()
+                setRecents([])
+              }}
+            >
+              Clear
+            </button>
+          </div>
+          <ul className="spick__list">
+            {recents.map((r) => (
+              <li key={`${r.name}|${r.at.lat}|${r.at.lon}`}>
+                <button type="button" className="spick__row" onClick={() => pickPlace(r)}>
+                  <span className="spick__text">
+                    <span className="spick__name">{r.name}</span>
+                    <span className="spick__sub">{[r.type, r.where].filter((x) => x !== null && x !== '').join(' · ')}</span>
+                  </span>
+                  <span className="spick__far">{from === null ? '' : miles(distanceMeters(from, r.at) / 1000)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {/* Batch CORE, Section 6.5: the empty first page gets a start: a word in the search, the cursor after it for the town. */}
       {!PICKER_TRY_CHIPS || searching || centre !== null || saved.length > 0 || query !== '' ? null : (
         <div className="spick__chips spick__try" role="group" aria-label="Try">
@@ -301,13 +385,13 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
           <ul className="spick__list">
             {list.map((r) => (
               <li key={r.id}>
-                <button type="button" className="spick__row" onClick={() => onPick(r.at, r.name)}>
+                <button type="button" className="spick__row" onClick={() => pickPlace({ name: r.name, where: r.where, at: r.at, type: r.type ?? null })}>
                   <span className={`spick__tile spick__tile--${r.group}`} aria-hidden="true">
                     <TileGlyph group={r.group} />
                   </span>
                   <span className="spick__text">
                     <span className="spick__name">{r.name}</span>
-                    <span className="spick__sub">{[r.type, r.where, r.note].filter((x) => x !== null && x !== undefined && x !== '').join(' · ')}</span>
+                    <span className="spick__sub">{rowSub(r)}</span>
                   </span>
                   <span className="spick__far">{miles(r.km)}</span>
                 </button>
@@ -343,7 +427,7 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
           )}
         </div>
       ) : null}
-      {searching ? <p className="spick__foot">Only the words you type are sent. Your own and our spots are found on your phone first. Businesses show when their name matches.</p> : null}
+      {searching ? <p className="spick__foot">Only the words you type are sent, by way of this app, never your position. Your own and our spots are found on your phone first. Businesses show when their name matches.</p> : null}
 
       {!switcher ? nearBlock : null}
       {switcher || (searching && yours.length === 0) ? null : yoursBlock}

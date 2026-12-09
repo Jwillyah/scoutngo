@@ -122,7 +122,8 @@ try {
   for (const task of TASKS) {
     console.log(`\n### ${task.name}`)
     const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } })
-    if (task.address === true) await ctx.route('https://photon.komoot.io/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(HOUSE) }))
+    /* SIMPLE-8, 4.14: the place search asks through the app's own function (api/geocode.ts): Photon's question answered with the house, Nominatim's with nothing. */
+    if (task.address === true) await ctx.route('**/api/geocode', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().postDataJSON()?.service === 'photon' ? HOUSE : []) }))
     const page = await ctx.newPage()
     await page.clock.install({ time: NOW })
     await page.clock.resume()

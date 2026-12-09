@@ -153,3 +153,20 @@
   flex: 1;
   min-width: 0;
 }
+
+/* SIMPLE-8, 4.14: Recent, with its Clear on the same line: a quiet text button, 44 px tall. */
+.spick__labelrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.spick__clear {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--glass-ink-2);
+  font: inherit;
+  font-weight: 700;
+}

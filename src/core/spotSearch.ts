@@ -153,7 +153,14 @@ export function localPool(saved: readonly { id: string; name: string; at: LatLon
 export function ownSpots(q: Query, from: LatLon | null, spots: readonly SurfSpot[] = SURF_SPOTS, extra: readonly Candidate[] = []): Result[] {
   if (q.words.length === 0) return []
   const pool = [...extra, ...spots.map(surfCandidate)].filter((c) => q.region === null || inBox(c.at, q.region.box))
-  return pickerOrder(findLocal(q.geocoderText, pool, from)).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, km: f.km }))
+  return pickerOrder(findLocal(q.geocoderText, pool, from)).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, type: ownType(f.candidate), km: f.km }))
+}
+
+/** SIMPLE-8, 4.14: what one of our own spots is, in a word, for the row: a pier, a surf spot, yours, or a recent pick; null when the list does not say. */
+export function ownType(c: Pick<Candidate, 'source' | 'note' | 'id'>): string | null {
+  if (c.note === 'pier') return 'Pier'
+  if (c.source === 'saved') return c.id.startsWith('recent-') ? 'Recent' : 'Your spot'
+  return c.source === 'spot' ? 'Surf spot' : null
 }
 
 /*
@@ -222,6 +229,12 @@ export interface GeoRow {
   osmValue: string
   /** ISO country code as the geocoder said it ("SV"), upper case; absent or "" when it did not say (H11). */
   country?: string
+  /**
+   * SIMPLE-8, 4.14: a place known the world over, by the gazetteer's own word: Nominatim's
+   * importance of 0.6 or more, or the first row of Photon's worldwide answer when it is
+   * abroad. "Lisbon" typed at Virginia Beach is Lisbon, Portugal, not Lisbon, Ohio.
+   */
+  prominent?: boolean
 }
 
 /*
@@ -296,12 +309,14 @@ export function rankResults(q: Query, own: readonly Result[], rows: readonly Geo
     if (missing(q.words, `${r.name} ${group === 'beach' ? '' : r.where}`) > 0 && missing(q.words, r.name) > 0) continue
     /* One place once: a row within 300 m of one of ours, or with one of our names within 5 km (Sandbridge the spot and Sandbridge the village), is ours. */
     const sameName = (o: Result) => words(o.name).join(' ') === words(r.name).join(' ') && distanceMeters(o.at, r.at) < 5000
-    if (own.some((o) => distanceMeters(o.at, r.at) < 300 || sameName(o)) || fromRows.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
+    /* SIMPLE-8, 4.14: two gazetteers' rows of one name within 1 km are one place (it was 300 m: Photon's and Nominatim's points for one beach sit further apart than that). */
+    if (own.some((o) => distanceMeters(o.at, r.at) < 300 || sameName(o)) || fromRows.some((o) => words(o.name).join(' ') === words(r.name).join(' ') && distanceMeters(o.at, r.at) < 1000)) continue
     /* The address's own building, said again by the other gazetteer: once. */
     if (fromAddresses.some((o) => distanceMeters(o.at, r.at) < 50)) continue
     if (generic.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
     const row: Result = { id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) }
-    tier.set(row, exactName(q.words, r.name) ? placeRank(r) : 10)
+    /* SIMPLE-8, 4.14: a place known the world over, with the name typed exactly, before every other row of that name. */
+    tier.set(row, exactName(q.words, r.name) ? (r.prominent === true && !minorRow(r) ? -1 : placeRank(r)) : 10)
     ;(genericOneWord(r.name) ? generic : fromRows).push(row)
   }
   const order: Group[] = ['spot', 'beach', 'town', 'place', 'business']

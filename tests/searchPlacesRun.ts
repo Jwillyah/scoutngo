@@ -15,6 +15,7 @@ import { distanceMeters, type LatLon } from '../src/core/geo.ts'
 import { sameHouse, addressParts, type Result } from '../src/core/spotSearch.ts'
 import * as census from '../api/census.ts'
 import { runPicker, type PickerRun } from './searchAddressRun.ts'
+import { hrefOf, requestKey } from './geocodeKey.ts'
 
 export type Kind = 'business' | 'address' | 'park'
 
@@ -72,9 +73,10 @@ export function judge(c: Pick<PlacesCase, 'kind' | 'name' | 'ref' | 'truth' | 't
   return { pass: false, why: near !== undefined && c.ref !== undefined ? `name found but ${Math.round(distanceMeters(near.at, c.ref) / 100) / 10} km from the reference (${near.name}, ${near.where})` : `no result named like /${c.name}/; saw ${seen}` }
 }
 
+/* SIMPLE-8, 4.14: Photon and Nominatim are asked through /api/geocode; the key is the upstream URL the function asks (tests/geocodeKey.ts). */
 const keyOf = (input: RequestInfo | URL, init?: RequestInit): string => {
-  const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  return href.startsWith('/api/census') ? `POST /api/census ${String(init?.body ?? '')}` : href
+  const href = hrefOf(input)
+  return href.startsWith('/api/census') ? `POST /api/census ${String(init?.body ?? '')}` : requestKey(input, init)
 }
 
 /** fetch answered from saved bodies; /api/census runs the real function over its saved upstream. An unsaved question is a failure that names it. */
@@ -99,7 +101,8 @@ export function recordingFetch(real: typeof fetch, into: Record<string, unknown>
     const k = keyOf(input, init)
     if (k.startsWith('POST /api/census')) return census.POST(new Request('https://app.test/api/census', { method: 'POST', body: String(init?.body ?? ''), headers: { 'content-type': 'application/json' } }))
     if (!k.includes('nominatim')) await new Promise((res) => setTimeout(res, 800))
-    const r = await real(input, { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'User-Agent': ua } })
+    /* The question the function would ask, asked from here the way it asks it (api/geocode.ts). */
+    const r = await real(k, { signal: init?.signal, headers: { Accept: 'application/json', 'Accept-Language': 'en', 'User-Agent': ua } })
     if (r.ok) into[k] = await r.clone().json()
     return r
   }) as typeof fetch

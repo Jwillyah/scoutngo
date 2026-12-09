@@ -231,7 +231,7 @@ export const CREDITS: readonly Credit[] = [
   },
   {
     name: 'Photon (komoot)',
-    hosts: ['photon.komoot.io'],
+    hosts: ['photon.komoot.io', 'this app (/api/geocode)'],
     use: 'Search, beside OpenStreetMap; first for a typed address',
     license: 'Free public instance, fair use; data ODbL',
     attribution: 'Search: Photon by komoot · © OpenStreetMap contributors',

@@ -10,6 +10,7 @@
 import { distanceMeters, type LatLon } from '../src/core/geo.ts'
 import { geoAsk, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Result } from '../src/core/spotSearch.ts'
 import { geocodeAsk, PICKER_SPOTS } from '../src/lib/spotSearchData.ts'
+import { requestKey } from './geocodeKey.ts'
 
 export interface PickerRun {
   results: Result[]
@@ -75,8 +76,9 @@ export interface AddressFixture {
 export function replayFetch(cases: readonly AddressCase[], asked: string[] = []): typeof fetch {
   const all = new Map<string, unknown>()
   for (const c of cases) for (const [u, body] of Object.entries(c.responses)) all.set(u, body)
-  return (async (input: RequestInfo | URL) => {
-    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    /* SIMPLE-8, 4.14: through /api/geocode; the key is the upstream URL the function asks. */
+    const href = requestKey(input, init)
     asked.push(href)
     /* SIMPLE-5: a town typed adds its centre (lat, lon, viewbox) to the question. The 18 Nov answers were saved without it; the answer to the bare question stands in (tests/searchPlaces.test.ts holds answers recorded WITH it). */
     if (!all.has(href)) {
