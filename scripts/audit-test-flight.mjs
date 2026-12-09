@@ -9,7 +9,10 @@
  *
  * Two platforms, each in its own browser, at the Virginia Beach pier:
  *   android  Chromium as a Pixel 7 (Labs is on by default off an iPhone)
- *   iphone   WebKit as an iPhone 13 (the gate's browsers have Labs on)
+ *   iphone   WebKit as an iPhone 13 (the gate's browsers have Labs on);
+ *            SIMPLE-8, 1.6: not opted back in to Test flight, so every round
+ *            must be "Test flight needs more memory than this phone allows",
+ *            decided before trying (never "Fly didn't load"), and logged
  * Each round: the home's Drone tile, the Preflight tab, "Test flight" (the
  * button must be there and say so), then whatever the guards decide: the fly
  * screen, or "3D needs more memory than this phone allows" with Back to 2D
@@ -25,6 +28,7 @@ import { APP_ORIGIN, findChrome, goToStage, guardAudit, homeTile, startWatchdog 
 import { shareLink } from '../src/lib/planShare.ts'
 import { placeKey } from '../src/core/venueName.ts'
 import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
+import { FLY_MEMORY_TITLE } from '../src/core/threeDGuard.ts'
 
 const ROUNDS = Number(process.env.SCOUTNGO_TEST_FLIGHT_ROUNDS ?? '') || 20
 guardAudit('test flight')
@@ -55,18 +59,21 @@ for (const [label, type, device] of PLATFORMS) {
   console.log(`\n### ${label}: ${ROUNDS} rounds of Preflight → Test flight → back`)
   const browser = await type.launch(type === chromium ? { executablePath: findChrome() } : {})
   const tally = { flew: 0, memory: 0, labs: 0 }
+  let iphoneTitle = null
   try {
     const ctx = await browser.newContext({ ...device, serviceWorkers: 'block' })
-    await ctx.addInitScript(() => {
+    await ctx.addInitScript((iphone) => {
       try {
         localStorage.setItem('scoutngo.landing.v1', 'true')
+        /* SIMPLE-8, 1.6: the iPhone as shipped, not the gate's opted-in tester (scripts/gate/playwright.mjs). */
+        if (iphone) localStorage.setItem('scoutngo.flyOnIphone.v1', 'off')
       } catch {
         /* about:blank */
       }
       /* A page load sets this once; a reload would set it again. */
       window.__loads = (Number(sessionStorage.getItem('audit.loads') ?? '0') || 0) + 1
       sessionStorage.setItem('audit.loads', String(window.__loads))
-    })
+    }, label === 'iphone')
     const page = await ctx.newPage()
     await page.clock.install({ time: new Date(AT) })
     await page.clock.resume()
@@ -97,6 +104,7 @@ for (const [label, type, device] of PLATFORMS) {
         await wait(1000)
         outcome = JSON.parse(await ev(`JSON.stringify(document.querySelector('.fly__stick') ? 'flew' : ${SAID})`))
       }
+      if (outcome !== null && /memory/.test(outcome)) iphoneTitle = await ev(`document.querySelector('.screenfail__title')?.textContent ?? null`)
       const loads = await ev('window.__loads')
       console.log(`  ${label} ${n}: ${outcome ?? 'nothing in 90 s'} · load ${loads}`)
       if (loads !== 1) fail(`${label} ${n}: the page reloaded (${loads} loads)`)
@@ -135,6 +143,13 @@ for (const [label, type, device] of PLATFORMS) {
     console.log(`  ${label}: ${JSON.stringify(tally)} over ${ROUNDS} rounds, ${loads} page load(s)`)
     /* Off an iPhone Fly is on: every round must fly. On the iPhone the guard may decide, but it must decide in words, never by a reload. */
     if (label === 'android' && tally.flew !== ROUNDS) fail(`android: flew ${tally.flew} of ${ROUNDS} rounds`)
+    /* SIMPLE-8, 1.6: on the iPhone the guard decides before trying, every round: its words, and the decision in Settings › Debug › Last errors. */
+    if (label === 'iphone') {
+      if (tally.memory !== ROUNDS) fail(`iphone: the memory words ${tally.memory} of ${ROUNDS} rounds (flew ${tally.flew})`)
+      if (iphoneTitle !== FLY_MEMORY_TITLE) fail(`iphone: the card's title is ${JSON.stringify(iphoneTitle)}, not "${FLY_MEMORY_TITLE}"`)
+      const logged = await ev(`(JSON.parse(localStorage.getItem('scoutngo.errors.v1') ?? '[]')).filter((e) => e.where === 'Fly' && /not started on this iPhone/.test(e.message)).length`)
+      if (logged === 0) fail('iphone: the decision is not in Settings › Debug › Last errors')
+    }
     await ctx.close()
   } finally {
     await browser.close()

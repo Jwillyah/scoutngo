@@ -155,6 +155,19 @@ export function cloudLines(total: number | null, layers: readonly [number | null
 }
 
 /*
+ * THE TIMELINE'S WORDS FOR ONE HOUR OF CLOUD (SIMPLE-8, 1.5; 8 Dec: the label
+ * said "Thin high cloud · sky shows through" and the bar's header under it
+ * "100% cloud cover" for the same hour). The same rule as the readout
+ * (highOnly): high cloud only is THIN_HIGH_LINE, in the same words; otherwise
+ * "40% cloud cover"; the forecast silent, the words for that, never a zero.
+ */
+export function cloudHourLine(total: number | null | undefined, layers: readonly [number | null | undefined, number | null | undefined, number | null | undefined] | null): string {
+  const [low, mid, high] = layers ?? [null, null, null]
+  if (highOnly(low ?? null, mid ?? null, high ?? null)) return THIN_HIGH_LINE
+  return total === null || total === undefined || !Number.isFinite(total) ? 'cloud cover: no data' : `${round(Math.max(0, Math.min(100, total)))}% cloud cover`
+}
+
+/*
  * WHERE THE READOUT SITS (Batch FIX, Section 2.3). Beside the marker, never on
  * it: to the right when the card fits there, to the left when it fits there,
  * and otherwise on the side with more room, narrowed to that room (its lines

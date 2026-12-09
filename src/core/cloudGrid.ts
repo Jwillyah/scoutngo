@@ -91,7 +91,13 @@ export function cellPolygon(
  * the sky has some cirrus in it; it is drawn at this share of its cover, so a
  * high-only sky is a thin veil and a low or mid deck still draws solid.
  */
-export const HIGH_DRAW_SHARE = 0.4
+/*
+ * SIMPLE-8, 1.5: 0.25, was 0.4. At 0.4 a high-only sky (high 100%) drew at
+ * cover 40, a third of a low deck's opacity, and over the dark map at 5 AM it
+ * read as a grey block, not a veil. At 0.25 it draws at a sixth of a low
+ * deck's (src/core/mapCloudField.ts fieldAlpha: 0.12 against 0.7).
+ */
+export const HIGH_DRAW_SHARE = 0.25
 
 /**
  * Total cloud from the three layers, for shading one cell.

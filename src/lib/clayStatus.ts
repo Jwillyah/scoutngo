@@ -1,4 +1,5 @@
 import type { PlaceState } from './place.ts'
+import { FLY_LOAD_DEFAULT_MS } from '../core/threeDGuard.ts'
 
 /*
  * THE 3D VIEW'S ONE STATUS, MOST IMPORTANT FIRST (src/components/Clay3D.tsx
@@ -14,8 +15,8 @@ export type ClayStatus =
 
 /** Batch LIVE, Section 5.2: the 3D view not shown this long after it was asked: "3D didn't load · Back to 2D". Batch SIMPLE-1, Section 4: shown is the first useful frame, not every tile. */
 export const CLAY_LOAD_MS = 10_000
-/** Batch CORE, Section 2.2: Fly opens within this, or says "Fly didn't load · Back". */
-export const FLY_LOAD_MS = 3000
+/** Batch CORE, Section 2.2: Fly opens within this, or says "Fly didn't load · Back". SIMPLE-8, 1.6: off Android and iPhone; Android gets 8 s, an iPhone is not started (src/core/threeDGuard.ts flyStart). */
+export const FLY_LOAD_MS = FLY_LOAD_DEFAULT_MS
 
 export function clayStatus(failed: string | null, shown: boolean, place: PlaceState): ClayStatus | null {
   if (failed !== null) return { kind: 'broken', why: failed }

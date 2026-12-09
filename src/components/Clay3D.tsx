@@ -1,6 +1,7 @@
-import { CLAY_LOAD_MS, clayStatus, FLY_LOAD_MS, FLY_NO_GRAPHICS, flyGate, type ClayStatus } from '../lib/clayStatus.ts'
+import { CLAY_LOAD_MS, clayStatus, FLY_NO_GRAPHICS, flyGate, type ClayStatus } from '../lib/clayStatus.ts'
 import { recordError } from '../lib/errorLog.ts'
-import { BACK_TO_2D, failedWords, MEMORY_TITLE, type Failed3DWhy } from '../core/threeDGuard.ts'
+import { BACK_TO_2D, failedWords, flyLoadMs, MEMORY_TITLE, type Failed3DWhy } from '../core/threeDGuard.ts'
+import { flyPlatformHere } from '../lib/quality3d.ts'
 import { writeFailed3D } from '../lib/threeDGuard.ts'
 import { ScreenFailCard } from './ScreenBoundary.tsx'
 /* The longest the 3D view waits for a kept scan before it builds without one (Batch LIVE, Section 5.2). */
@@ -571,7 +572,8 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
     }, CLAY_LOAD_MS)
     return () => clearTimeout(t)
   }, [shown, venue.lat, venue.lon, build])
-  /* Batch CORE, Section 2.2: Fly opens within FLY_LOAD_MS, or says it did not; Keep waiting lets it go on. */
+  /* Batch CORE, Section 2.2: Fly opens within FLY_LOAD_MS, or says it did not; Keep waiting lets it go on. SIMPLE-8, 1.6: 8 s on Android (src/core/threeDGuard.ts flyLoadMs). */
+  const flyWaitMs = flyLoadMs(flyPlatformHere())
   const [flyLate, setFlyLate] = useState<'no' | 'late' | 'waiting'>('no')
   /* What was so when the timer ran out, not when it was set. */
   const flyFacts = useRef({ made: ready > 0, drawn, shown, ground: flyGround !== null })
@@ -582,8 +584,8 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
     const t = setTimeout(() => {
       setFlyLate('late')
       const f = flyFacts.current
-      recordError('Fly', `not open in ${FLY_LOAD_MS / 1000} s (scene ${f.made ? 'made' : 'not made yet'}, first frame ${f.drawn ? 'drawn' : 'not drawn yet'}, first useful frame ${f.shown ? 'shown' : 'not shown yet'}, take-off ground ${f.ground ? 'read' : 'not read'})`)
-    }, FLY_LOAD_MS)
+      recordError('Fly', `not open in ${flyWaitMs / 1000} s (scene ${f.made ? 'made' : 'not made yet'}, first frame ${f.drawn ? 'drawn' : 'not drawn yet'}, first useful frame ${f.shown ? 'shown' : 'not shown yet'}, take-off ground ${f.ground ? 'read' : 'not read'})`)
+    }, flyWaitMs)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fly?.tick, flying])
@@ -612,7 +614,7 @@ function Clay3DView({ venue, venueLabel, at, timeZone, sheetOpen = false, moonSh
       {trouble?.kind === 'memory' ? null : fly !== null && gate.kind === 'no-graphics' ? (
         <ScreenFailCard title={"Fly didn't open"} message={`${FLY_NO_GRAPHICS}. ${gate.why}`} onBack={() => onLanded?.([], null)} />
       ) : (flyLate === 'late' || (!online && fly !== null && !flying)) && fly !== null && !flying ? (
-        <ScreenFailCard title={online ? "Fly didn't load" : 'Fly needs a signal'} message={online ? `Not open in ${FLY_LOAD_MS / 1000} s.` : 'The world to fly in comes from the map services.'} onWait={() => setFlyLate('waiting')} onBack={() => onLanded?.([], null)} />
+        <ScreenFailCard title={online ? "Fly didn't load" : 'Fly needs a signal'} message={online ? `Not open in ${flyWaitMs / 1000} s.` : 'The world to fly in comes from the map services.'} onWait={() => setFlyLate('waiting')} onBack={() => onLanded?.([], null)} />
       ) : null}
       {trouble === null ? null : trouble.kind === 'memory' ? (
         /* Batch SIMPLE-4, Section 0: 3D and Fly alike; nothing here rebuilds, and the planner will not reopen it until Try again. */

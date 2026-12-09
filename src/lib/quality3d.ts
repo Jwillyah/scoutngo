@@ -7,8 +7,21 @@
 import { BUDGET_IOS_BYTES, keptStepped, QUALITY_KEY, quality3D, type Quality3D } from '../core/lite3d.ts'
 import { isIOSDevice } from '../core/groundAtlas.ts'
 import { memoryLine } from '../core/gpuBudget.ts'
+import { FLY_ON_IPHONE_KEY, flyPlatform, type FlyPlatform } from '../core/threeDGuard.ts'
 
 export const onIOS = (): boolean => typeof navigator !== 'undefined' && isIOSDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+
+/** SIMPLE-8, 1.6: which Test flight rule this phone gets (src/core/threeDGuard.ts flyStart). */
+export const flyPlatformHere = (): FlyPlatform => (typeof navigator === 'undefined' ? 'other' : flyPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0))
+
+/** This phone opted back in to Test flight on an iPhone (FLY_ON_IPHONE_KEY "on"; the gate's browsers do). */
+export function flyOptedIn(): boolean {
+  try {
+    return localStorage.getItem(FLY_ON_IPHONE_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
 
 function stored(): string | null {
   try {

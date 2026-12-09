@@ -10,7 +10,8 @@
  * colder than the air (fog), broken low cloud on the 31st from 8 to 10 AM
  * (god rays), and showers round the venue on 1 Nov at 2-4 PM EST (a rainbow).
  *
- *   the map    the one status line reads "Fog likely now · 5 of 5 models"
+ *   the map    the one status line reads "Fog likely now" (SIMPLE-8, 1.6:
+ *              plain words, the models' count left to Sky › Special)
  *              and a tap on it opens the Sky page (Batch Pages, Section 3)
  *   the week   RARE LIGHT THIS WEEK: Fog Today, Light rays tomorrow, a
  *              Rainbow chance Sunday, each a row with its day and time and
@@ -134,7 +135,7 @@ try {
       if (status === null) await wait(500)
     }
     console.log(`  status line: ${status}`)
-    if (status === null || !/^Fog (likely|possible) now · 5 of 5 models$/.test(status)) fail(`${label}: the status line over the map reads ${JSON.stringify(status)}`)
+    if (status === null || !/^Fog (likely|possible) now$/.test(status)) fail(`${label}: the status line over the map reads ${JSON.stringify(status)}`)
     const box = await ev(`(() => { const e = document.querySelector('.offline-line--btn'); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, h: r.height, cut: e.scrollWidth > e.clientWidth + 1 } })()`)
     if (box !== null && (box.top < insets.top || box.cut || box.h < 24)) fail(`${label}: the status line is under the status bar, cut or too small to tap ${JSON.stringify(box)}`)
     await page.screenshot({ path: join(OUT, `special-map-${label}.png`) })

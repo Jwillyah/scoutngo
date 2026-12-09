@@ -14,6 +14,8 @@
  * out-of-memory reload the next tap opened the same view at the same size;
  * a second crash within minutes is what makes Safari say "repeatedly".
  */
+import { isIOSDevice } from './groundAtlas.ts'
+
 export const FAILED_3D_KEY = 'scoutngo.3dFailed.v1'
 
 /** The card's words, from the batch: one title, one way back. */
@@ -67,3 +69,50 @@ export function failedWords(f: Pick<Failed3D, 'where' | 'why'>): string {
   }
 }
 
+
+/*
+ * TEST FLIGHT IS DECIDED BEFORE IT IS TRIED (SIMPLE-8, 1.6; 8 Dec 5:48 PM at
+ * New Smyrna Beach on Jwilly's iPhone: "Fly didn't load · Not open in 3 s").
+ * Fly was started on every phone and judged by a 3 s timer; on an iPhone it
+ * did not open in time (29 Nov it took the app down for memory). Now the
+ * guard decides first, from the platform:
+ *
+ *   iphone   not started: FLY_MEMORY_TITLE and Back to 2D, nothing built,
+ *            nothing timed out, the decision written to Settings › Debug ›
+ *            Last errors. A phone can opt back in (FLY_ON_IPHONE_KEY "on"),
+ *            which the gate's browsers do so the fly screen is still checked
+ *            as an iPhone (scripts/gate/playwright.mjs).
+ *   android  started, given FLY_LOAD_ANDROID_MS (8 s, was 3) before "Fly
+ *            didn't load".
+ *   other    started, FLY_LOAD_DEFAULT_MS as before.
+ */
+export const FLY_MEMORY_TITLE = 'Test flight needs more memory than this phone allows'
+export const FLY_ON_IPHONE_KEY = 'scoutngo.flyOnIphone.v1'
+export const FLY_LOAD_DEFAULT_MS = 3000
+export const FLY_LOAD_ANDROID_MS = 8000
+
+export type FlyPlatform = 'iphone' | 'android' | 'other'
+
+/** Which rule a phone gets, from what its browser says it is (an iPad that says it is a Mac counts as an iPhone: src/core/groundAtlas.ts isIOSDevice). */
+export function flyPlatform(userAgent: string, maxTouchPoints: number): FlyPlatform {
+  if (isIOSDevice(userAgent, maxTouchPoints)) return 'iphone'
+  return /Android/i.test(userAgent) ? 'android' : 'other'
+}
+
+/** The Fly timer for this platform: how long it has to open before "Fly didn't load". */
+export const flyLoadMs = (platform: FlyPlatform): number => (platform === 'android' ? FLY_LOAD_ANDROID_MS : FLY_LOAD_DEFAULT_MS)
+
+export type FlyStart = { go: true; waitMs: number } | { go: false; title: string; words: string; log: string }
+
+/** Start Test flight, and how long to give it; or do not, and what to say and log. */
+export function flyStart(platform: FlyPlatform, optedIn: boolean): FlyStart {
+  if (platform === 'iphone' && !optedIn) {
+    return {
+      go: false,
+      title: FLY_MEMORY_TITLE,
+      words: 'Not started, so the app stays up. The 2D map, the sun and the shadows still work.',
+      log: 'Test flight not started on this iPhone: decided before trying (needs more memory than this phone allows); nothing built, no timer',
+    }
+  }
+  return { go: true, waitMs: flyLoadMs(platform) }
+}

@@ -96,6 +96,32 @@
   font-size: 17px;
   font-weight: 700;
 }
+/*
+ * SIMPLE-8, 1.5 (8 Dec: "Thin high cloud ·…"): the clouds' words wrap at a
+ * space, onto a second line, and are never cut. Wind's "5 kt NNE · g6" stays
+ * on one line as before.
+ */
+.lmark__card[data-marker-readout='clouds'] .lmark__line {
+  white-space: normal;
+  overflow-wrap: normal;
+  text-overflow: clip;
+}
+/* Each part kept whole on its line when it fits (src/components/LayerMarker.tsx); wider than the card, it wraps at its own spaces. */
+.lmark__card[data-marker-readout='clouds'] .lmark__seg {
+  display: inline-block;
+  max-width: 100%;
+}
+/*
+ * Held to the room beside a marker in the middle of a 390 px map (about 157
+ * px), "Thin high cloud ·" over "sky shows through" is two lines at 15 px
+ * with 10 px sides, three at 17 px with 12 (shot 9 Dec, SIMPLE-8 1.5).
+ */
+.lmark__card[data-marker-readout='clouds'][data-tight='1'] {
+  padding-inline: 10px;
+}
+.lmark__card[data-marker-readout='clouds'][data-tight='1'] .lmark__line--value {
+  font-size: 15px;
+}
 .lmark__line--second {
   color: var(--d-surf);
 }

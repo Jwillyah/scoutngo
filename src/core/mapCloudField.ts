@@ -3,7 +3,8 @@
  * smooth, soft field, not grid squares"). The model's cover at the grid's
  * points (src/core/cloudGrid.ts, 5 x 5 over 150 km), interpolated between
  * them (bilinear), its opacity by cover: nothing under FIELD_FROM_PCT, rising
- * to FIELD_MAX_ALPHA at 100%. The map blurs it once more as it draws. The
+ * to FIELD_MAX_ALPHA at 100%, and nothing at its outer edge (edgeFeather,
+ * SIMPLE-8 1.5). The map blurs it once more as it draws. The
  * label says it is a forecast ("Forecast · Sat 1 AM"): the softness no
  * longer tells it from the satellite's photograph, the words do.
  *
@@ -59,10 +60,32 @@ export function cloudFieldPixels(grid: readonly (readonly (number | null)[])[], 
       out[i] = 255
       out[i + 1] = 255
       out[i + 2] = 255
-      out[i + 3] = Math.round(fieldAlpha(cover) * opacity * 255)
+      /* SIMPLE-8, 1.5: faded to nothing at the field's own edge, never a square's hard side. */
+      out[i + 3] = Math.round(fieldAlpha(cover) * edgeFeather(x, y, px) * opacity * 255)
     }
   }
   return blurAlpha(out, px, BLUR_PASSES)
+}
+
+/*
+ * THE FIELD'S EDGE, FEATHERED (SIMPLE-8, 1.5; 8 Dec, the clouds map at Wed
+ * 5 AM: "a big grey square block covered Hampton Roads"). The field is the
+ * model's 5 x 5 grid, 150 km a side, drawn as one image. Bilinear blending
+ * stops at the outer cell centres and holds their value out to the image's
+ * edge, and the blur keeps it (a pixel past the edge is not counted, not
+ * counted as clear): a sky the model has evenly covered, the high deck at
+ * 5 AM, drew as one solid square with straight sides, edge alpha equal to
+ * the middle's. Now the outer FEATHER_SHARE of the field on every side
+ * fades to nothing (smoothstep), so the cloud has no edge the forecast does
+ * not have.
+ */
+export const FEATHER_SHARE = 0.18
+
+/** 0 at the field's outer edge, rising smoothly to 1 at FEATHER_SHARE of the field in from it. */
+export function edgeFeather(x: number, y: number, px: number, share = FEATHER_SHARE): number {
+  const d = Math.min(x + 0.5, px - x - 0.5, y + 0.5, px - y - 0.5) / px
+  const t = Math.max(0, Math.min(1, d / share))
+  return t * t * (3 - 2 * t)
 }
 
 /** Box-blur passes over the alpha once interpolated: the soft edge (a canvas filter is not on every phone's Safari). */

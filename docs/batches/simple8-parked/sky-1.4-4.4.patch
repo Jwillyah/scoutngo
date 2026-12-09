@@ -1,0 +1,770 @@
+diff --git a/scripts/audit-sky.mjs b/scripts/audit-sky.mjs
+index fd245e6..c9f0ef8 100644
+--- a/scripts/audit-sky.mjs
++++ b/scripts/audit-sky.mjs
+@@ -146,6 +146,9 @@ const LOOK = `(() => {
+     tiles: [...root.querySelectorAll('[data-sky-tile]')].map((e) => e.getAttribute('data-sky-tile')),
+     lightTicks: [...root.querySelectorAll('[data-light-tick]')].map((e) => e.getAttribute('data-light-tick')),
+     colorCard: root.querySelector('[data-color-card]')?.getAttribute('data-color-card') ?? null,
++    colorMap: !!root.querySelector('[data-color-card] .bsky__map'),
++    eventCams: [...root.querySelectorAll('[data-sky-tile="cams"] [data-event-cam]')].map((a) => { const b = a.querySelector('b'); const lh = b === null ? 0 : parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.2; return { id: a.getAttribute('data-event-cam'), lines: b === null || lh === 0 ? 0 : Math.round(b.getBoundingClientRect().height / lh), right: Math.round(a.getBoundingClientRect().right) } }),
++    camTile: root.querySelector('[data-sky-tile="cams"]')?.innerText ?? null,
+     how: foot?.querySelector('.dpage__link')?.textContent ?? null,
+     safety: foot?.querySelector('.dpage__safety')?.textContent ?? null,
+     top: { back: onTop(root.querySelector('.ppage__back')), title: onTop(root.querySelector('.ppage__title')), firstRow: rows.length === 0 || rows[0].getBoundingClientRect().bottom > innerHeight - 60 || onTop(rows[0]), foot: onTop(foot?.querySelector('.dpage__link')) },
+@@ -154,7 +157,7 @@ const LOOK = `(() => {
+     text: root.innerText,
+     vh: innerHeight,
+     docScrolls: document.documentElement.scrollWidth > innerWidth + 1,
+-    bodyWide: [...root.querySelectorAll('.ppage__body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[data-sideways]')).map((e) => e.className).slice(0, 3),
++    bodyWide: [...root.querySelectorAll('.ppage__body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[data-sideways]') && !(e.ownerSVGElement != null && e.ownerSVGElement.getBoundingClientRect().right <= innerWidth + 1)).map((e) => e.className).slice(0, 3),
+   }
+ })()`
+ 
+@@ -321,9 +324,28 @@ try {
+       if (tab.id === 'sunset' || tab.id === 'sunrise') {
+         /* SIMPLE-7, S2.10: the card, The light and the four tiles on the page; then More details opened, and what moved there read. */
+         if (t.colorCard === null) fail(`${k}: no Color tonight card`)
++        /* SIMPLE-8, 1.4 and 4.4: the map IS the card, never the sentence it said without one. */
++        if (!t.colorMap) fail(`${k}: the Color card has no map (data-color-card=${JSON.stringify(t.colorCard)})`)
++        if (/read when you open it/.test(t.text)) fail(`${k}: the Color card says "the area's cloud is read when you open it"`)
++        /* SIMPLE-8, 1.4: the cams facing this event's sun within 60°. At Chic's Beach the beach cams face the sea, east: the sunrise's, never the sunset's. */
++        console.log(`  ${tab.id} cams: ${JSON.stringify(t.eventCams)} · ${JSON.stringify(t.camTile)}`)
++        if (tab.id === 'sunrise' && t.eventCams.length === 0) fail(`${k}: no cam facing the sunrise (${JSON.stringify(t.camTile)})`)
++        if (tab.id === 'sunset' && t.eventCams.length > 0) fail(`${k}: cams facing the sea offered for the sunset: ${JSON.stringify(t.eventCams.map((c) => c.id))}`)
++        /* SIMPLE-8, 4.4: one line per cam (its name, the arrow), never wrapped into columns. */
++        for (const c of t.eventCams) if (c.lines !== 1 || c.right > look.w) fail(`${k}: the cam ${c.id} is not one line inside the screen (${JSON.stringify(c)})`)
++        /* The card and the tiles, for the contact sheet (SIMPLE-8, 1.4 and 4.4). */
++        for (const [part, sel] of [['card', '[data-color-card]'], ['tiles', '[data-sky-tile="cams"]']]) {
++          await page.locator(`.tipage.spage ${sel}`).first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {})
++          await wait(300)
++          await page.screenshot({ path: join(OUT, `sky-${tab.id}-${part}-${look.key}.png`) })
++        }
++        await ev(`document.querySelector('.tipage.spage .ppage__body')?.scrollTo({ top: 0 })`)
++        await wait(200)
+         const wantTicks = tab.id === 'sunset' ? 'golden|sunset|blue|dark' : 'blue|glow|sunrise|golden ends'
+         if (t.lightTicks.join('|') !== wantTicks) fail(`${k}: The light reads ${JSON.stringify(t.lightTicks)}, not ${wantTicks}`)
+-        if (t.tiles.join('|') !== 'why|call|moon|cams') fail(`${k}: the tiles are ${JSON.stringify(t.tiles)}`)
++        /* SIMPLE-8, 1.4: Call today only from two kept calls (the seeded two hours and now, on Sunset; none on Sunrise); the why only with something to say why with (4.4). */
++        const wantTiles = [...(t.tiles.includes('why') ? ['why'] : []), ...(tab.id === 'sunset' && t.dots !== null ? ['call'] : []), 'moon', 'cams']
++        if (t.tiles.join('|') !== wantTiles.join('|')) fail(`${k}: the tiles are ${JSON.stringify(t.tiles)}, not ${JSON.stringify(wantTiles)}`)
+         if (t.scene !== null) fail(`${k}: the drawing is on the page; it belongs in More details`)
+         const actions = t.actions
+         await page.locator('.tipage.spage .tipage__more').first().tap({ timeout: 4000 }).catch(() => fail(`${k}: no More details`))
+@@ -351,7 +373,8 @@ try {
+         if (t.scene === null) fail(`${k}: no sky scene ([data-sky-scene])`)
+         else {
+           if (t.scene.ground === 0) fail(`${k}: the scene has no water or land along the horizon`)
+-          if (!/\.$/.test(t.scene.sentence.trim())) fail(`${k}: the scene's sentence reads ${JSON.stringify(t.scene.sentence)}`)
++          /* SIMPLE-8, 4.4: no why line (and no Why tile) when nothing could say why. */
++          if (!(t.scene.sentence === '' && !t.tiles.includes('why')) && !/\.$/.test(t.scene.sentence.trim())) fail(`${k}: the scene's sentence reads ${JSON.stringify(t.scene.sentence)}`)
+         }
+         if (/high cirrus|\d km\b/.test(t.text)) fail(`${k}: a layer named by the models' band or in km: ${JSON.stringify(/.{0,30}(high cirrus|\d km\b).{0,30}/.exec(t.text)?.[0])}`)
+         if (!/^(Golden|Blue hour)/.test(t.values[0] ?? '') && !/\d:\d\d [AP]M–\d/.test(t.values[0] ?? '')) fail(`${k}: the first light row reads ${JSON.stringify(t.values[0])}`)
+diff --git a/src/App.tsx b/src/App.tsx
+index 15759ff..02abba7 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -3336,6 +3336,7 @@ function App() {
+           now={briefNow}
+           {...(skyTab === undefined ? {} : { initialTab: skyTab })}
+           miles={settings.units.distance === 'ft'}
++          saved={spots.map((sp) => ({ id: sp.id, name: sp.name, at: { lat: Number(sp.venue.latitude), lon: Number(sp.venue.longitude) } }))}
+           onBack={() => {
+             setSkyOpen(false)
+             setSkyTab(undefined)
+diff --git a/src/components/BestSkyMap.tsx b/src/components/BestSkyMap.tsx
+index 399f93a..c7f997a 100644
+--- a/src/components/BestSkyMap.tsx
++++ b/src/components/BestSkyMap.tsx
+@@ -21,9 +21,21 @@ const PILL_H = 24
+ const PILL_CHAR = 8.2
+ const FONT = 14
+ 
+-export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, onRadius }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void }) {
++/**
++ * `compact` (SIMPLE-8, 1.4): the Sky page's Color card. The box drawn a card wide is about 0.7 of its size here,
++ * so its words would be 8-10 px: the card draws the wash, the ring, the sun's line, the pins and you, with no
++ * words on the picture and no sheet; the card says the best spot above it and opens this page for the rest.
++ */
++export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, onRadius, compact = false }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void; compact?: boolean }) {
+   const ev = sky.event
+   const best = top[0] ?? null
++  if (compact) {
++    return (
++      <section className="bsky__page bsky__page--map bsky__page--compact" aria-label="Map">
++        <AreaMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
++      </section>
++    )
++  }
+   return (
+     <section className="bsky__page bsky__page--map" aria-label="Map">
+       <AreaMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={onPick} />
+@@ -54,7 +66,7 @@ export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, o
+   )
+ }
+ 
+-function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void }) {
++function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
+   const view = areaView(venue, radius)
+   const W = view.width
+   const H = view.height
+@@ -85,7 +97,7 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue:
+     W,
+     H,
+     sunLab === null ? [] : [sunLab.box],
+-  )
++  ).map((at) => (words ? at : null))
+   return (
+     <svg className="bsky__map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`The area within ${radiusWords(radius, miles)}: where the color scores, the ranked spots and you`}>
+       <defs>
+@@ -108,13 +120,15 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue:
+         ))}
+       </g>
+       <circle cx={you.x} cy={you.y} r={ring} className="bsky__ring" />
+-      <text x={you.x + ring * 0.72} y={you.y - ring * 0.72} className="bsky__ringlab">
+-        {radiusWords(radius, miles)}
+-      </text>
++      {!words ? null : (
++        <text x={you.x + ring * 0.72} y={you.y - ring * 0.72} className="bsky__ringlab">
++          {radiusWords(radius, miles)}
++        </text>
++      )}
+       {sun === null || ev === null ? null : (
+         <>
+           <line x1={you.x} y1={you.y} x2={you.x + sun.dx * reach} y2={you.y + sun.dy * reach} className="bsky__sunline" />
+-          {sunLab === null ? null : (
++          {sunLab === null || !words ? null : (
+             <text x={sunLab.cx} y={sunLab.cy} className="bsky__sunlab" data-bsky-sunlab>
+               {sunLab.text}
+             </text>
+@@ -126,9 +140,11 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue:
+         <g key={r.spot.id} className="bsky__spot" role="button" tabIndex={0} aria-label={`${i + 1}. ${r.spot.name}`} onClick={() => onPick(r.spot.id)} data-pin={`${p.x.toFixed(1)},${p.y.toFixed(1)}`}>
+           {Math.hypot(p.x - at.x, p.y - at.y) > 3 ? <line x1={at.x} y1={at.y} x2={p.x} y2={p.y} className="bsky__leader" /> : null}
+           <circle cx={p.x} cy={p.y} r="13" className={i === 0 ? 'bsky__spotdot bsky__spotdot--first' : 'bsky__spotdot'} />
+-          <text x={p.x} y={p.y + 5} className="bsky__spotnum">
+-            {i + 1}
+-          </text>
++          {!words ? null : (
++            <text x={p.x} y={p.y + 5} className="bsky__spotnum">
++              {i + 1}
++            </text>
++          )}
+         </g>
+       ))}
+       <rect x={youAt.x - 9} y={youAt.y - 9} width="18" height="18" rx="5" className="bsky__you" />
+diff --git a/src/components/SkyGlassParts.tsx b/src/components/SkyGlassParts.tsx
+index bc2c934..40c88e2 100644
+--- a/src/components/SkyGlassParts.tsx
++++ b/src/components/SkyGlassParts.tsx
+@@ -5,53 +5,67 @@ import { useState, type ReactNode } from 'react'
+ import type { LatLon } from '../core/geo.ts'
+ import type { LightBar } from '../core/skyLightBar.ts'
+ import { eventToLog } from '../core/skyFire.ts'
+-import { distanceWords } from '../core/bestSky.ts'
++import { distanceWords, type RadiusMi } from '../core/bestSky.ts'
+ import { OUTCOME_OF_RATING, RATING_LABEL, RATINGS, readFireLog, withEntry, writeFireLog, type FireEntry, type SkyRating } from '../lib/fireLog.ts'
+ import { useKeptBestSkyFull } from '../lib/bestSkyKept.ts'
+ import { BestSkyMap } from './BestSkyMap.tsx'
++import { DEFAULT_RADIUS, useBestSky, type BestSky } from '../lib/useBestSky.ts'
+ import { WordPill } from './bestSkyBits.tsx'
++import { radiusWords } from '../core/bestSkyWords.ts'
+ 
+ /*
+  * THE SKY PAGE'S GLASS PARTS (SIMPLE-7, S2.10; mockups sky_A.png and
+  * sky_night_A.png). They draw what src/components/SkyPage.tsx computed and
+  * decide nothing: the Color tonight card (Color tonight's own kept answer,
+- * src/lib/bestSkyKept.ts, never asked from here), The light bar
++ * src/lib/bestSkyKept.ts, else its own asking, src/lib/useBestSky.ts, since
++ * SIMPLE-8 1.4), The light bar
+  * (src/core/skyLightBar.ts), the 2×2 tiles and "How was it?" (the same log
+  * as the Sky color page, src/lib/fireLog.ts, on this phone only).
+  */
+ 
+ /* ------------------------------------------------- Color tonight, the card */
+-export function ColorTonightCard({ venue, now, kind, event, miles, timeZone, pink, onOpen }: { venue: LatLon; now: Date; kind: 'sunrise' | 'sunset'; event: Date | null; miles: boolean; timeZone: string; pink: string | null; onOpen?: () => void }) {
++/**
++ * SIMPLE-8, 1.4 and 4.4: the map IS the card. Before, it drew the map only from the Best Sky page's kept answer
++ * (src/lib/bestSkyKept.ts), written only when that page had been opened in the last 30 minutes, and only for the
++ * next colour: so on a plain opening, and always on the tab that is not the next event, the card was the sentence
++ * "Where the color shows nearby, on the map: the area's cloud is read when you open it." Now it reads the area
++ * itself (src/lib/useBestSky.ts, the same asking: each tile's question cached an hour, the next colour's answer
++ * kept 30 minutes), unless a fresh kept answer is there, whole, at the radius it was asked at.
++ */
++export function ColorTonightCard({ venue, now, kind, event, miles, timeZone, pink, saved = [], onOpen }: { venue: LatLon; now: Date; kind: 'sunrise' | 'sunset'; event: Date | null; miles: boolean; timeZone: string; pink: string | null; saved?: readonly { id: string; name: string; at: LatLon }[]; onOpen?: () => void }) {
+   const kept = useKeptBestSkyFull(venue, now)
+   /* The kept answer speaks for its own event only: the next colour, this tab's, within half an hour. */
+   const ok = kept !== null && kept.sky.event !== null && event !== null && kept.sky.event.kind === kind && Math.abs(kept.sky.event.at.getTime() - event.getTime()) <= 30 * 60_000
+-  const best = ok ? (kept.sky.ranked[0] ?? null) : null
++  /* Asked only when nothing kept speaks for this tab (a null spot asks nothing). */
++  const asked = useBestSky(ok ? null : venue, DEFAULT_RADIUS, now, saved, kind)
++  const sky: BestSky = ok && kept !== null ? kept.sky : asked
++  const radius: RadiusMi = ok && kept !== null ? kept.radius : DEFAULT_RADIUS
++  const best = sky.status === 'ok' ? (sky.ranked.find((r) => r.word !== 'Little') ?? null) : null
+   const open = onOpen ?? (() => {})
+   return (
+-    <section className="tipage__card sglass__color" aria-label="Color tonight" data-color-card={ok ? 'kept' : 'door'}>
++    <section className="tipage__card sglass__color" aria-label="Color tonight" data-color-card={ok ? 'kept' : sky.status}>
+       <p className="sglass__label">{best === null ? (kind === 'sunset' ? 'Color tonight' : 'Color at sunrise') : 'Best nearby'}</p>
+-      {ok && kept !== null ? (
+-        <>
+-          {best === null ? null : (
+-            <p className="sglass__best">
+-              <b>
+-                {best.spot.name} · {distanceWords(venue, best.spot.at, miles)}
+-              </b>
+-              <WordPill word={best.word} />
+-            </p>
+-          )}
+-          {/* Any tap on the map opens Color tonight full screen: the card is its door, the radius and the pins are the page's. */}
+-          <div className="sglass__map" data-no-swipe onClickCapture={(e) => {
+-            e.stopPropagation()
+-            e.preventDefault()
+-            open()
+-          }}>
+-            <BestSkyMap venue={venue} radius={kept.radius} sky={kept.sky} top={kept.sky.ranked.slice(0, 3)} miles={miles} timeZone={timeZone} onPick={open} onRadius={open} />
+-          </div>
+-        </>
++      {best !== null ? (
++        <p className="sglass__best" data-color-best>
++          <b>
++            {best.spot.name} · {distanceWords(venue, best.spot.at, miles)}
++          </b>
++          <WordPill word={best.word} />
++        </p>
+       ) : (
+-        <p className="sglass__line">Where the color shows nearby, on the map: the area&rsquo;s cloud is read when you open it.</p>
++        /* The map's own words for its state (src/components/BestSkyMap.tsx), said here: the card's map carries none. */
++        <p className="sglass__line sglass__colorstate" data-color-state={sky.status}>
++          {sky.status === 'loading' ? 'Reading the cloud over the area…' : sky.status === 'failed' ? 'The forecast did not answer for the area.' : `Flat to a little anywhere within ${radiusWords(radius, miles)}`}
++        </p>
+       )}
++      {/* Any tap on the map opens Color tonight full screen: the card is its door, the radius and the pins are the page's. */}
++      <div className="sglass__map" data-no-swipe onClickCapture={(e) => {
++        e.stopPropagation()
++        e.preventDefault()
++        open()
++      }}>
++        <BestSkyMap venue={venue} radius={radius} sky={sky} top={sky.ranked.filter((r) => r.word !== 'Little').slice(0, 3)} miles={miles} timeZone={timeZone} onPick={open} onRadius={open} compact />
++      </div>
+       {pink === null ? null : (
+         <p className="sglass__line" data-pink-ocean>
+           {pink}
+diff --git a/src/components/SkyPage.tsx b/src/components/SkyPage.tsx
+index 9b860a2..aa12739 100644
+--- a/src/components/SkyPage.tsx
++++ b/src/components/SkyPage.tsx
+@@ -6,7 +6,7 @@ import { useFogRain } from '../lib/useFogRain.ts'
+ import { stationNowAnswered } from '../lib/useStationNow.ts'
+ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+ import { getPosition } from 'suncalc'
+-import type { CamEntry } from '../core/camPick.ts'
++import { eventSkyCams, type CamEntry } from '../core/camPick.ts'
+ import { compassPoint } from '../core/field.ts'
+ import type { LatLon } from '../core/geo.ts'
+ import { leadLayer } from '../core/fireOutlook.ts'
+@@ -102,16 +102,21 @@ interface SkyPageProps {
+   onPlan?: (door: 'sky-night', date: Date) => void
+   /** Cam distances in miles (the app's feet-and-miles setting); kilometres otherwise. */
+   miles?: boolean
++  /** Your saved spots, ranked with the starter list on the Color card's map (as the Best Sky page does). */
++  saved?: readonly { id: string; name: string; at: LatLon }[]
+ }
+ 
+ type Kind = 'sunset' | 'sunrise'
++const NO_SAVED: readonly { id: string; name: string; at: LatLon }[] = []
+ 
+ const AMOUNT_WORD: Record<CloudGroup['amount'], string> = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Sky hidden' }
+ const ft = (n: number) => `${(Math.round(n / 100) * 100).toLocaleString('en-US')} ft`
+ const KT_PER_MPS = 1 / 0.514444
++/** SIMPLE-8, 1.4: Call today shows from two kept calls for the event (callStrip: at least one earlier hour, and now). */
++export const CALL_TILE_MIN = 2
+ const RARE_NOW = { rays: 'Light rays', iridescence: 'Iridescence', halo: 'A halo' } as const
+ 
+-export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder, onDetail, onBestSky, initialTab, onPlan, miles = true }: SkyPageProps) {
++export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder, onDetail, onBestSky, initialTab, onPlan, miles = true, saved = NO_SAVED }: SkyPageProps) {
+   const brief = useBriefing(venue, timeZone, now, true)
+   /* Batch Polish 2, Section 1: the nearest station's sky is this page's (a station reports now). */
+   const station = useStationNow(venue, now, typeof navigator === 'undefined' ? false : navigator.onLine)
+@@ -192,17 +197,19 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+ 
+   /* Sky › Now's cams: src/data/cams.json, its own chunk, loaded the first time Now is shown. */
+   const [camList, setCamList] = useState<readonly CamEntry[] | null>(null)
++  /* SIMPLE-8, 1.4: a list that did not load is not "no sky cam within 9 mi": it says it did not load. */
++  const [camsFailed, setCamsFailed] = useState(false)
+   useEffect(() => {
+-    if ((SKY_GLASS_PAGE ? tab === 'night' : tab !== 'now') || camList !== null) return
++    if ((SKY_GLASS_PAGE ? tab === 'night' : tab !== 'now') || camList !== null || camsFailed) return
+     let live = true
+     void import('../data/cams.json').then(
+       (m) => live && setCamList(m.default as unknown as CamEntry[]),
+-      () => live && setCamList([]),
++      () => live && setCamsFailed(true),
+     )
+     return () => {
+       live = false
+     }
+-  }, [tab, camList])
++  }, [tab, camList, camsFailed])
+   const minute = Math.floor(realNow.getTime() / 60_000)
+   const cams = useMemo<SkyNowCams | null>(() => (camList === null ? null : skyNowCams(venue, camList, new Date(minute * 60_000))), [camList, venue, minute])
+ 
+@@ -342,7 +349,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+       },
+       /* Batch SIMPLE-5, C2: the conditions first, then the cams in a row; no cam is the hero. */
+       rowsFirst: true,
+-      children: <NowCams cams={cams} miles={miles} showRoad={showRoad} onShowRoad={() => setShowRoad((s) => !s)} />,
++      children: <NowCams cams={cams} failed={camsFailed} miles={miles} showRoad={showRoad} onShowRoad={() => setShowRoad((s) => !s)} />,
+       rows: shownRows,
+       ...(onDetail === undefined ? {} : { onMore: () => onDetail('fire') }),
+       safety: 'Cams by their owners · look up too',
+@@ -401,7 +408,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+      * ONE STATE (Batch SIMPLE-6, H13; src/core/skyFace.ts): the picture, its sentence, the why line and the
+      * opposite sky's line all come from the one call. A layer is lit only under a call that stands.
+      */
+-    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d) })
++    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d), now: realNow })
+     const scene = face.scene
+     const pic = SKY_PICTURE_FLAT ? skyPicture({ sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, deck, gap }) : null
+     const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude)
+@@ -456,9 +463,11 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+     const callWhy = (glassy: boolean) => (
+       <div className="spage__callwhy">
+         {glassy ? null : <CallStrip cells={strip} />}
+-        <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
+-          {whyLine}
+-        </p>
++        {whyLine === null ? null : (
++          <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
++            {whyLine}
++          </p>
++        )}
+         {/* Batch SIMPLE-6, H13.2: the opposite sky, a line of its own, only when its own rule holds and the call stands. */}
+         {face.behind === null ? null : (
+           <p className="spage__why spage__behind" data-opposite-sky>
+@@ -495,10 +504,13 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+       const bar = sunEvent === null ? null : lightBar(kind, sunEvent, sunSegs, peak)
+       const moonAt = moon ?? (sunEvent === null ? null : tonightMoon(sunEvent, venue.lat, venue.lon, timeZone))
+       const trendWord = strip.length < 2 ? null : strip[strip.length - 1].step > strip[0].step ? 'building' : strip[strip.length - 1].step < strip[0].step ? 'fading' : 'steady'
+-      const camsHere = cams === null ? null : [...(cams.big === null ? [] : [cams.big]), ...cams.strip]
+-      const tiles: SkyTile[] = [
+-        { k: 'why', label: 'Why', body: <p className="sglass__tileline sglass__why">{whyLine}</p> },
+-        {
++      /* SIMPLE-8, 1.4: this event's cams, the ones facing its sun within 60° (src/core/camPick.ts eventSkyCams), not the sky now's. */
++      const camsHere = camList === null || sunEvent === null ? null : eventSkyCams(venue, camList, sunEvent).cams
++      const tiles: (SkyTile | null)[] = [
++        /* SIMPLE-8, 4.4: with nothing seen toward the sun after first light, no why at all (src/core/skyFace.ts). */
++        whyLine === null ? null : { k: 'why', label: 'Why', body: <p className="sglass__tileline sglass__why">{whyLine}</p> },
++        /* SIMPLE-8, 1.4: Call today only once this phone kept two calls for the event (an earlier hour and now). */
++        strip.length < CALL_TILE_MIN ? null : {
+           k: 'call',
+           label: 'Call today',
+           body:
+@@ -536,14 +548,16 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+           label: 'Cams',
+           body:
+             camsHere === null ? (
+-              <p className="sglass__tileline">Finding the cams…</p>
++              <p className="sglass__tileline">{camsFailed ? 'The cam list didn’t load' : 'Finding the cams…'}</p>
+             ) : camsHere.length === 0 ? (
+-              <p className="sglass__tileline">No sky cam within {distanceWords(CAM_MAX_KM, miles)}</p>
++              <p className="sglass__tileline">No cam facing the {kind} within {distanceWords(CAM_MAX_KM, miles)}</p>
+             ) : (
+               <>
++                {/* SIMPLE-8, 4.4: one line per cam, its name and the arrow out; where it faces is in its label. */}
+                 {camsHere.slice(0, 2).map((x) => (
+-                  <a key={x.cam.id} className="sglass__cam" href={x.cam.url} target="_blank" rel="noopener noreferrer">
+-                    <b>{x.cam.name}</b> · {x.cam.facing === null ? distanceWords(x.km, miles) : `faces ${compassPoint(x.cam.facing)}`} ↗
++                  <a key={x.cam.id} className="sglass__cam" href={x.cam.url} target="_blank" rel="noopener noreferrer" aria-label={`${x.cam.name}, faces ${compassPoint(x.cam.facing as number)}, opens its owner's page`} data-event-cam={x.cam.id}>
++                    <b>{x.cam.name}</b>
++                    <span aria-hidden="true">↗</span>
+                   </a>
+                 ))}
+                 {camsHere.length <= 2 ? null : (
+@@ -566,14 +580,14 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+         },
+         children: (
+           <>
+-            <ColorTonightCard venue={venue} now={realNow} kind={kind} event={event} miles={miles} timeZone={timeZone} pink={pink?.text ?? null} onOpen={onBestSky} />
++            <ColorTonightCard venue={venue} now={realNow} kind={kind} event={event ?? sunEvent} miles={miles} timeZone={timeZone} pink={pink?.text ?? null} saved={saved} onOpen={onBestSky} />
+             {better === null || onBestSky === undefined ? null : (
+               <button type="button" className="spage__better" data-better-at onClick={onBestSky}>
+                 {better.text} ›
+               </button>
+             )}
+             <LightBarCard bar={bar} clock={(d) => clock(d)} />
+-            <SkyTiles label={`The ${kind}`} tiles={tiles} />
++            <SkyTiles label={`The ${kind}`} tiles={tiles.filter((t): t is SkyTile => t !== null)} />
+             <HowWasIt venue={venue} timeZone={timeZone} placeName={placeName} kind={kind} event={event} now={realNow} forecast={skyStep(read) === null ? null : stepStored(skyStep(read)!)} />
+           </>
+         ),
+@@ -758,9 +772,10 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+ /* --------------------------------------------------------- Now's cams */
+ const WHY_WORD = { sun: 'faces the sun', deck: 'faces the deck', nearest: 'nearest' } as const
+ 
+-function NowCams({ cams, miles, showRoad, onShowRoad }: { cams: SkyNowCams | null; miles: boolean; showRoad: boolean; onShowRoad: () => void }) {
++function NowCams({ cams, failed = false, miles, showRoad, onShowRoad }: { cams: SkyNowCams | null; failed?: boolean; miles: boolean; showRoad: boolean; onShowRoad: () => void }) {
+   /* Batch SIMPLE-3, Sections 3.3 and 3.7: whole miles (or km), "here" under a kilometre, never "0 ft" (src/core/cloudLayerName.ts). */
+   const dist = (km: number) => (km < 1 ? 'here' : distanceWords(km, miles))
++  if (cams === null && failed) return <p className="snow__none">The cam list didn’t load. It is asked again when you next open Sky.</p>
+   if (cams === null) return <p className="snow__none">Finding the cams near you…</p>
+   const big = cams.big
+   return (
+diff --git a/src/components/skyGlassPage.test.tsx b/src/components/skyGlassPage.test.tsx
+index b3817df..a5bdccc 100644
+--- a/src/components/skyGlassPage.test.tsx
++++ b/src/components/skyGlassPage.test.tsx
+@@ -36,27 +36,36 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
+ describe('Sky › Sunset and Sunrise (mockup sky_A.png)', () => {
+   it('the flag is on', () => expect(SKY_GLASS_PAGE).toBe(true))
+   for (const tab of ['sunset', 'sunrise'] as const) {
+-    it(`${tab}: the call, Color tonight, The light, the four tiles, then More details; the drawn sky behind`, () => {
++    it(`${tab}: the call, Color tonight, The light, the tiles, then More details; the drawn sky behind`, () => {
+       const html = page(tab)
+       expect(html).toContain('class="skyglass"')
+-      order(html, ['tipage__hero', 'data-color-card', 'data-light-bar', 'data-sky-tile="why"', 'data-sky-tile="call"', 'data-sky-tile="moon"', 'data-sky-tile="cams"', 'tipage__more'])
++      order(html, ['tipage__hero', 'data-color-card', 'data-light-bar', 'data-sky-tile="why"', 'data-sky-tile="moon"', 'data-sky-tile="cams"', 'tipage__more'])
+       /* The light rows and the drawing are not on the page until More details opens. */
+       expect(html).not.toMatch(/data-sky-scene|data-sky-more/)
+       expect(html).not.toMatch(/>Golden<|>Blue hour</)
+-      /* Nothing kept from Color tonight: the card is its door, with no spot, word or time it was not given. */
+-      expect(html).toContain('data-color-card="door"')
++      /*
++       * SIMPLE-8, 1.4 and 4.4: nothing kept from Color tonight, and still the map: the card reads the area itself
++       * (it was the sentence "Where the color shows nearby, on the map: …", data-color-card="door"). Reading, it
++       * names no spot, word or time it was not given.
++       */
++      expect(html).toContain('data-color-card="loading"')
++      expect(html).toContain('bsky__map')
++      expect(html).toContain('Reading the cloud over the area')
++      expect(text(html)).not.toMatch(/Where the color shows nearby|read when you open it/)
++      expect(html).not.toContain('data-color-best')
+       expect(html).toContain('data-color-open')
+-      expect(html).not.toContain('bsky__map')
+       /* The light is the sun's alone: with no call it still has its four times (suncalc), and the moon its tile. */
+       expect(html).toContain(`data-light-tick="${tab}"`)
+       expect(text(html)).toMatch(/Moon \d+% · (up|down)/)
+     })
+   }
+-  it('no forecast: no peak, no step, no invented number; the call today says nothing was kept', () => {
+-    const t = text(page('sunset'))
++  it('no forecast: no peak, no step, no invented number; no Call today tile until two calls are kept (SIMPLE-8, 1.4)', () => {
++    const html = page('sunset')
++    const t = text(html)
+     expect(t).not.toMatch(/Peak ~/)
+     expect(t).not.toMatch(/\b0 (ft|mi|min|kt)\b|NaN|undefined/)
+-    expect(t).toMatch(/— · no earlier call kept on this phone/)
++    expect(html).not.toContain('data-sky-tile="call"')
++    expect(t).not.toMatch(/no earlier call kept on this phone/)
+     expect(t).not.toMatch(/\bclear\b|\bsafe\b/i)
+   })
+ })
+diff --git a/src/core/camPick.ts b/src/core/camPick.ts
+index 0ddf6bf..64338bb 100644
+--- a/src/core/camPick.ts
++++ b/src/core/camPick.ts
+@@ -12,7 +12,9 @@
+  * read from the cam's own name ("Toward Berkley Bridge"). A VDOT lane label
+  * is never a facing. A null facing is never offered as looking anywhere.
+  */
++import { getPosition } from 'suncalc'
+ import { angleApart } from './coastFacing.ts'
++import { normalizeBearing } from './sun.ts'
+ import { oneCamPerView } from './camIdentity.ts'
+ import { distanceMeters, type LatLon } from './geo.ts'
+ import { CAM_MAX_KM } from './skyCams.ts'
+@@ -125,6 +127,21 @@ export function skyCams(spot: LatLon, cams: readonly CamEntry[], moment: SkyMome
+   return { big, bigWhy, bigOffDeg, others: sky.filter((x) => x !== big), hiddenRoadOnlyCount }
+ }
+ 
++/*
++ * THE CAMS FOR ONE SUNRISE OR SUNSET (SIMPLE-8, 1.4). The Sunrise and Sunset
++ * tabs' Cams tile is about that event's sky, not the sky now: the cams whose
++ * recorded facing is within EVENT_CAM_DEG of the sun's azimuth at the event
++ * (suncalc, here), nearest first. At Virginia Beach the beach cams face the
++ * sea (95-100°): the sunrise's (about 118° in December), never the sunset's
++ * (about 242°). A null facing (a lane label, or nobody can say) never counts.
++ */
++export const EVENT_CAM_DEG = 60
++
++export function eventSkyCams(spot: LatLon, cams: readonly CamEntry[], event: Date, maxKm = CAM_MAX_KM): { sunAzDeg: number; cams: CamAt[] } {
++  const sunAzDeg = normalizeBearing(getPosition(event, spot.lat, spot.lon).azimuth)
++  return { sunAzDeg, cams: within(spot, cams, maxKm, (c) => c.facing !== null && Number.isFinite(c.facing) && angleApart(c.facing, sunAzDeg) <= EVENT_CAM_DEG) }
++}
++
+ /** A stored cam id found in a list (the remembered cam); null when it is not there any more. */
+ export function resolveCam(id: string | null | undefined, list: readonly CamAt[]): CamAt | null {
+   if (id === null || id === undefined || id === '') return null
+diff --git a/src/core/skyFace.ts b/src/core/skyFace.ts
+index 75ee2a9..109e01c 100644
+--- a/src/core/skyFace.ts
++++ b/src/core/skyFace.ts
+@@ -29,6 +29,8 @@ import type { CallRead } from './briefing.ts'
+ import { cloudLayerOfFt } from './cloudLayerName.ts'
+ import { afterglowWords, leadLayer, type FireVerdict } from './fireOutlook.ts'
+ import { FAST_DECK_FRESH_MS } from './deckMotion.ts'
++import { compassPoint } from './field.ts'
++import { NOWCAST_FROM_MS } from './goesNowcast.ts'
+ import type { FogHour } from './fogRisk.ts'
+ import type { SatRead } from './goesNowcast.ts'
+ import type { CloudGroup, MetarSky } from './metar.ts'
+@@ -40,6 +42,8 @@ import { skyCell } from './statStrip.ts'
+ import { stationWord } from './skyWord.ts'
+ 
+ const FT_PER_M = 3.28084
++/** The gap's words when no station along the sun's line and no satellite frame could read it (src/core/briefing.ts gapTowardSun). */
++const NO_GAP_EVIDENCE = /no station or satellite can say/
+ const AMOUNT_RANK: Record<CloudGroup['amount'], number> = { FEW: 1, SCT: 2, BKN: 3, OVC: 4, VV: 4 }
+ 
+ /** The deck a report speaks for, under 20,000 ft: its lowest broken or overcast (the ceiling), else its most covering, the lower of two alike. */
+@@ -66,12 +70,14 @@ export interface EventFaceIn {
+   miles: boolean
+   loading: boolean
+   clock: (d: Date) => string
++  /** The page's clock: with it, a gap nothing can read yet is said as when the satellite looks (SIMPLE-8, 4.4). */
++  now?: Date
+ }
+ 
+ export interface EventFace {
+   scene: SkySceneOut | null
+-  /** The one why line under the headline, from the call's own state. */
+-  why: string
++  /** The one why line under the headline, from the call's own state; null when there is nothing to say why with (SIMPLE-8, 4.4). */
++  why: string | null
+   whyFrom: 'fog' | 'gap' | 'doubt' | 'scene'
+   /**
+    * The opposite sky, a line of its own (never in the headline's subline):
+@@ -103,10 +109,21 @@ export function eventFace(f: EventFaceIn): EventFace {
+   const callWhy = plainReason(read?.why ?? null)
+   const scene = skyScene({ kind: f.kind, sunAzDeg: f.sun?.azimuth ?? null, sunAltDeg: f.sun?.altitude ?? null, call, why: callWhy, layers, gap, fog: fogAtEvent, facingDeg: f.facingDeg, miles: f.miles })
+   /* ONE why line: the fog's drop, else the gap the call was refused on, else the station's doubt, else the picture's own sentence (the call's). */
+-  const gapWhy = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
+-  const whyText = fog?.line ?? gapWhy ?? doubt?.line ?? scene?.sentence ?? callWhy ?? (f.loading ? 'Reading the forecast…' : 'The forecast did not say.')
+-  const why = /[.…]$/.test(whyText) ? whyText : `${whyText}.`
+-  const whyFrom = fog?.line != null ? 'fog' : gapWhy !== null ? 'gap' : doubt !== null ? 'doubt' : 'scene'
++  const gapRaw = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
++  /*
++   * SIMPLE-8, 4.4 (9 Dec sunrise): "Gap to the ESE: no station or satellite can say" read as nonsense. A gap with
++   * no evidence is no why: before the satellite's window (src/core/goesNowcast.ts, from 3 h before the event) it
++   * says when the satellite looks; after it, the station's doubt if there is one, else no why line at all.
++   */
++  const unread = gapRaw !== null && NO_GAP_EVIDENCE.test(gapRaw)
++  const leadMs = f.now === undefined || f.event === null ? null : f.event.getTime() - f.now.getTime()
++  const notYet = unread && leadMs !== null && leadMs > NOWCAST_FROM_MS && f.event !== null && f.sun !== null
++  const gapWhy = !unread ? gapRaw : notYet && f.event !== null && f.sun !== null ? `Can't see the ${compassPoint(f.sun.azimuth)} horizon yet · the satellite looks from ${f.clock(new Date(f.event.getTime() - NOWCAST_FROM_MS))}` : null
++  const whyText = unread
++    ? (fog?.line ?? gapWhy ?? doubt?.line ?? null)
++    : (fog?.line ?? gapWhy ?? doubt?.line ?? scene?.sentence ?? callWhy ?? (f.loading ? 'Reading the forecast…' : 'The forecast did not say.'))
++  const why = whyText === null ? null : /[.…]$/.test(whyText) ? whyText : `${whyText}.`
++  const whyFrom = fog?.line != null ? 'fog' : gapWhy !== null || (unread && doubt === null) ? 'gap' : doubt !== null ? 'doubt' : 'scene'
+   const glow = verdict?.afterglow ?? null
+   const behind = f.event === null || glow === null || !glow.counts || (call !== 'Go' && call !== 'Maybe') ? null : afterglowWords(verdict, f.clock)
+   return { scene, why, whyFrom, behind }
+diff --git a/src/lib/useBestSky.ts b/src/lib/useBestSky.ts
+index 6dcf1b0..7aa91d8 100644
+--- a/src/lib/useBestSky.ts
++++ b/src/lib/useBestSky.ts
+@@ -50,12 +50,12 @@ export interface BestSky {
+ 
+ const MIN = 60_000
+ 
+-/** The next sunrise or sunset after now (one still colouring, up to 20 min past, counts). */
+-export function nextColorEvent(at: LatLon, now: Date): BestSkyEvent | null {
++/** The next sunrise or sunset after now (one still colouring, up to 20 min past, counts); with `only`, the next of that kind. */
++export function nextColorEvent(at: LatLon, now: Date, only?: 'sunrise' | 'sunset'): BestSkyEvent | null {
+   const out: BestSkyEvent[] = []
+   for (const d of [0, 1]) {
+     const t = getTimes(new Date(now.getTime() + d * 86_400_000), at.lat, at.lon)
+-    for (const kind of ['sunrise', 'sunset'] as const) {
++    for (const kind of only === undefined ? (['sunrise', 'sunset'] as const) : ([only] as const)) {
+       const e = t[kind]
+       if (!(e instanceof Date) || Number.isNaN(e.getTime()) || e.getTime() < now.getTime() - 20 * MIN) continue
+       const sunset = kind === 'sunset'
+@@ -68,9 +68,19 @@ export function nextColorEvent(at: LatLon, now: Date): BestSkyEvent | null {
+   return out.sort((a, b) => a.at.getTime() - b.at.getTime())[0] ?? null
+ }
+ 
+-export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, saved: readonly { id: string; name: string; at: LatLon }[] = []): BestSky {
++/**
++ * `only` (SIMPLE-8, 1.4 and 4.4): the Sky page's Sunrise or Sunset card asks for its own event, which need not be
++ * the next one. Only the next colour's answer is kept (src/lib/bestSkyKept.ts holds one, the home's), so the
++ * other tab's never takes its place.
++ */
++export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, saved: readonly { id: string; name: string; at: LatLon }[] = [], only?: 'sunrise' | 'sunset'): BestSky {
+   const tenMin = Math.floor(now.getTime() / (10 * MIN))
+-  const event = useMemo(() => (spot === null ? null : nextColorEvent(spot, new Date(tenMin * 10 * MIN))), [spot?.lat, spot?.lon, tenMin]) // eslint-disable-line react-hooks/exhaustive-deps
++  const event = useMemo(() => (spot === null ? null : nextColorEvent(spot, new Date(tenMin * 10 * MIN), only)), [spot?.lat, spot?.lon, tenMin, only]) // eslint-disable-line react-hooks/exhaustive-deps
++  const isNext = useMemo(() => {
++    if (spot === null || event === null) return false
++    const next = nextColorEvent(spot, new Date(tenMin * 10 * MIN))
++    return next !== null && next.at.getTime() === event.at.getTime()
++  }, [spot?.lat, spot?.lon, tenMin, event]) // eslint-disable-line react-hooks/exhaustive-deps
+   const key = spot === null || event === null ? null : `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}|${radius}|${event.at.getTime()}`
+   const [got, setGot] = useState<{ key: string; grid: ScoredPoint[]; asked: number; satAt: Date | null; satAsked: boolean; failed: boolean; drift: Drift | null; station: BestSky['station'] } | null>(null)
+   /* Batch NOW, Section 0.4: the map's viewpoints, piers, boat ramps and parks on the water, beside the starter list. */
+@@ -122,7 +132,7 @@ export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, sav
+     return { status: got.failed ? 'failed' : 'ok', event, grid: got.grid, ranked: rankSpots(got.grid, spots, event.azimuth, spot), here: scoreAt(got.grid, spot), asked: got.asked, satAt: got.satAt, satAsked: got.satAsked, drift: got.drift, station: got.station }
+   }, [got, key, spot, event, radius, saved, osm])
+   useEffect(() => {
+-    if (got === null || got.key !== key || spot === null || event === null || result.status !== 'ok') return
++    if (got === null || got.key !== key || spot === null || event === null || result.status !== 'ok' || !isNext) return
+     keepBestSky(placeKey(spot, event.at), radius, got, result.ranked, result.here, Date.now())
+   }, [result]) // eslint-disable-line react-hooks/exhaustive-deps
+   return result
+diff --git a/src/styles/sky-glass.css b/src/styles/sky-glass.css
+index 1bea278..74f3b02 100644
+--- a/src/styles/sky-glass.css
++++ b/src/styles/sky-glass.css
+@@ -67,6 +67,13 @@
+ .sglass__map .bsky__page {
+   min-height: 0;
+ }
++.sglass__colorstate {
++  margin: 0 0 8px;
++}
++/* SIMPLE-8, 1.4: the card's Possible pill in the page's own violet (the Best Sky page's is its own). */
++.sglass__best .bsky__pill--possible {
++  background: var(--d-glow-violet);
++}
+ .sglass__map .bsky__map {
+   display: block;
+   width: 100%;
+@@ -173,6 +180,10 @@
+   min-width: 0;
+   margin: 0;
+ }
++/* SIMPLE-8, 1.4: with Call today hidden there are three; the last takes the row, no hole beside it. */
++.sglass__tile:last-child:nth-child(odd) {
++  grid-column: 1 / -1;
++}
+ .sglass__tilein {
+   display: block;
+   width: 100%;
+@@ -198,13 +209,25 @@
+   width: 36px;
+   height: 36px;
+ }
++/* SIMPLE-8, 4.4: one line per cam, its name then the arrow out; a long name ends in "…", it never wraps into columns. */
+ .sglass__cam {
+-  display: block;
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  min-width: 0;
+   min-height: 44px;
+-  padding: 10px 0 0;
+   color: var(--white);
+   text-decoration: none;
+-  overflow-wrap: anywhere;
++  white-space: nowrap;
++}
++.sglass__cam b {
++  flex: 0 1 auto;
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++.sglass__cam span {
++  flex: none;
+ }
+ 
+ /* How was it? */
+diff --git a/tests/skyPage1206.test.ts b/tests/skyPage1206.test.ts
+index f3aa7c9..52b25d7 100644
+--- a/tests/skyPage1206.test.ts
++++ b/tests/skyPage1206.test.ts
+@@ -126,7 +126,7 @@ describe('H13.1: the headline and the why are one state', () => {
+           for (const call of ['Go', 'Maybe', 'Skip', null] as const) {
+             const f = face({ ...r, call }, v)
+             looked += 1
+-            if (/lit from under/.test(f.why) || f.scene?.layers.some((l) => l.lit)) expect(call === 'Go' || call === 'Maybe', `${t} ${call} ${f.why}`).toBe(true)
++            if (/lit from under/.test(f.why ?? '') || f.scene?.layers.some((l) => l.lit)) expect(call === 'Go' || call === 'Maybe', `${t} ${call} ${f.why}`).toBe(true)
+           }
+         }
+     expect(looked).toBe(48)
+diff --git a/tests/skySunrise1209.test.ts b/tests/skySunrise1209.test.ts
+new file mode 100644
+index 0000000..ee87ae9
+--- /dev/null
++++ b/tests/skySunrise1209.test.ts
+@@ -0,0 +1,80 @@
++import { readFileSync } from 'node:fs'
++import { getPosition, getTimes } from 'suncalc'
++import { describe, expect, it } from 'vitest'
++import { gapTowardSun, type CallRead } from '../src/core/briefing.ts'
++import { EVENT_CAM_DEG, eventSkyCams, type CamEntry } from '../src/core/camPick.ts'
++import { NOWCAST_FROM_MS } from '../src/core/goesNowcast.ts'
++import { eventFace, type EventFaceIn } from '../src/core/skyFace.ts'
++import { formatClock } from '../src/core/timezone.ts'
++
++/*
++ * SIMPLE-8, 1.4 and 4.4: Sky › Sunrise at Virginia Beach, 8 and 9 Dec.
++ *
++ *   Cams   "No sky cam within 9 mi" on the Sunrise tab, while the beach cams
++ *          (Virginia Beach Pier, North End, Croatan) face the sea, 95-100°:
++ *          the sunrise's sky. The tile now lists the cams facing the event's
++ *          sun within 60° (src/core/camPick.ts eventSkyCams).
++ *   Why    "Gap to the ESE: no station or satellite can say": a gap nothing
++ *          read is no why. Before the satellite's window it says when the
++ *          satellite looks; after it, no why line (src/core/skyFace.ts).
++ */
++const TZ = 'America/New_York'
++const VB = { lat: 36.85, lon: -75.98 }
++const day = getTimes(new Date('2026-12-09T17:00:00Z'), VB.lat, VB.lon)
++const sunrise = day.sunrise as Date
++const sunset = day.sunset as Date
++const list = JSON.parse(readFileSync('src/data/cams.json', 'utf8')) as CamEntry[]
++
++describe('the cams for the event shown (1.4)', () => {
++  it('sunrise at Virginia Beach: the east-facing beach cams, nearest first', () => {
++    const r = eventSkyCams(VB, list, sunrise)
++    expect(r.sunAzDeg).toBeGreaterThan(110)
++    expect(r.sunAzDeg).toBeLessThan(125)
++    const ids = r.cams.map((x) => x.cam.id)
++    expect(ids.length).toBeGreaterThan(0)
++    expect(ids.some((id) => id.startsWith('va-virginia-beach-pier'))).toBe(true)
++    expect(ids).toContain('va-virginia-beach-north-end')
++    for (const x of r.cams) {
++      expect(x.cam.facing).not.toBeNull()
++      expect(Math.abs((((x.cam.facing as number) - r.sunAzDeg + 540) % 360) - 180)).toBeLessThanOrEqual(EVENT_CAM_DEG)
++    }
++    expect(r.cams.map((x) => x.km)).toEqual([...r.cams.map((x) => x.km)].sort((a, b) => a - b))
++  })
++  it('sunset at Virginia Beach: none of them (the sun sets about 240°, over the land)', () => {
++    const r = eventSkyCams(VB, list, sunset)
++    expect(r.sunAzDeg).toBeGreaterThan(230)
++    expect(r.cams.map((x) => x.cam.id)).toEqual([])
++  })
++  it('a cam with no recorded facing (a road cam tagged sky) is never a sunrise cam', () => {
++    const blind: CamEntry = { id: 'blind', name: 'Blind', lat: VB.lat, lon: VB.lon, source: 'vdot', operator: 'VDOT', url: 'https://example.org/b', access: 'free', tags: ['sky', 'road'], facing: null, facingIs: null, embed: false }
++    expect(eventSkyCams(VB, [blind], sunrise).cams).toEqual([])
++  })
++})
++
++describe('the why with nothing seen toward the sun (4.4)', () => {
++  const sun = getPosition(sunrise, VB.lat, VB.lon)
++  const clock = (d: Date) => formatClock(d, TZ)
++  /* The gap's own words when nothing read it: src/core/briefing.ts gapTowardSun, not a copy. */
++  const gapLine = gapTowardSun(null, null, sun.azimuth, sunrise).line
++  const read: CallRead = { kind: 'sunrise', event: sunrise, call: 'Maybe', why: `Not Likely: ${gapLine}. 3 of 5 models see lit mid cloud.`, confirmed: false, colorFrom: null, colorTo: null, setUp: null, agree: 3, of: 5 }
++  const face = (now: Date, over: Partial<EventFaceIn> = {}) =>
++    eventFace({ kind: 'sunrise', event: sunrise, read, verdict: null, doubt: null, fog: null, sun: { azimuth: sun.azimuth, altitude: sun.altitude }, station: null, facingDeg: null, miles: true, loading: false, clock, now, ...over })
++  it('the words it said on 9 Dec are the gap with no evidence', () => expect(gapLine).toBe('Gap to the ESE: no station or satellite can say'))
++  it('before the satellite looks (3 h before sunrise): says so, and when', () => {
++    const f = face(new Date(sunrise.getTime() - 5 * 3_600_000))
++    expect(f.why).toBe(`Can't see the ESE horizon yet · the satellite looks from ${clock(new Date(sunrise.getTime() - NOWCAST_FROM_MS))}.`)
++    expect(f.why).not.toMatch(/no station or satellite can say/)
++  })
++  it('after it, with nothing read: no why line at all', () => {
++    const f = face(new Date(sunrise.getTime() + 17 * 60_000))
++    expect(f.why).toBeNull()
++  })
++  it("a station's doubt is evidence: it is the why", () => {
++    const f = face(new Date(sunrise.getTime() - 60 * 60_000), { doubt: { line: 'KNTU sees broken mid cloud now · models clear it by 7:08 AM', layers: ['mid'] } })
++    expect(f.why).toBe('KNTU sees broken mid cloud now · models clear it by 7:08 AM.')
++  })
++  it('a gap that was read is still said', () => {
++    const shut: CallRead = { ...read, why: 'Not Likely: Gap to the ESE: shut · satellite cloud to the end. 3 of 5 models see lit mid cloud.' }
++    expect(face(new Date(sunrise.getTime() - 60 * 60_000), { read: shut }).why).toBe('Gap to the ESE: shut · satellite cloud to the end.')
++  })
++})

@@ -121,6 +121,22 @@ describe('the timeline bar, clouds', () => {
     /* Away from now: "now" is a button back to it, 44 px (timeline.css). */
     expect(html).toContain('aria-label="Back to now"')
   })
+  it('SIMPLE-8, 1.5: a high-only hour says the readout\'s words, "Thin high cloud · sky shows through", never "100% cloud cover"', () => {
+    const at = new Date(NOW.getTime() + 3 * 3_600_000)
+    const n = span.hours
+    const html = renderToStaticMarkup(
+      <LayerTimeline layer="clouds" span={span} at={at} now={NOW} timeZone={TZ} lat={SPOT.lat} lon={SPOT.lon} onAt={noop} onHold={noop} onPick={noop} percent={Array.from({ length: n }, () => 100)} cloudLayers={[Array.from({ length: n }, () => 0), Array.from({ length: n }, () => 5), Array.from({ length: n }, () => 100)]} />,
+    )
+    expect(html).toMatch(/data-bar-value[^>]*>Thin high cloud · sky shows through</)
+    expect(html).not.toContain('100% cloud cover')
+  })
+  it('SIMPLE-8, 1.5: the clouds readout wraps between its parts ("Thin high cloud ·" over "sky shows through"), never cut', () => {
+    const html = renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['Thin high cloud · sky shows through', 'low 0% · mid 0% · high 100%']} layer="clouds" atSpot />)
+    expect(html).toContain('<span class="lmark__seg">Thin high cloud ·</span> <span class="lmark__seg">sky shows through</span>')
+    expect(html).not.toContain('…')
+    /* Wind keeps its one line, unsplit. */
+    expect(renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['5 kt SSW · g6']} layer="wind" atSpot />)).not.toContain('lmark__seg')
+  })
 })
 
 describe('the one marker', () => {

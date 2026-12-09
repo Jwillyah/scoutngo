@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import { rareKept } from '../core/skyPage.ts'
-import { strong, type Special } from '../core/specialLight.ts'
+import { onNow, strong, type Special } from '../core/specialLight.ts'
+import { getSunPosition } from '../core/sun.ts'
 import { fetchSpecialWeek, specialsFrom } from './specialLightData.ts'
 import { useWeatherEpoch } from './useWeatherStatus.ts'
 
@@ -29,5 +30,7 @@ export function useSpecialNow(venue: LatLon | null, at: Date | null): Special | 
   }, [key, epoch])
   if (answer === null || answer.key !== key || at === null) return null
   /* The Sky page's list's own filter (src/core/skyPage.ts rareKept): what the map's card says, the list says too. */
-  return answer.list.find((s) => strong(s) && rareKept(s, venue) && s.from <= at && at < s.to) ?? null
+  /* SIMPLE-8, 1.6: the sun's height at `at`, computed here; god rays are not "now" once it is 2° down (src/core/specialLight.ts onNow). */
+  const sunAlt = venue === null ? Number.NaN : getSunPosition(at, venue.lat, venue.lon).altitude
+  return answer.list.find((s) => strong(s) && rareKept(s, venue) && onNow(s, at, sunAlt)) ?? null
 }

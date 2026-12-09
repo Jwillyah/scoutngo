@@ -79,7 +79,8 @@ describe('a failure is kept, and only the user clears it', () => {
     const clears = [...plan.matchAll(/clearFailed3D\(\)/g)].map((m) => m.index)
     expect(clears.length).toBe(1)
     const card = plan.slice(plan.indexOf('{memoryCard === null ? null : ('), plan.indexOf('{memoryCard === null ? null : (') + 900)
-    expect(card).toMatch(/waitLabel=\{TRY_AGAIN\}\s*onWait=\{\(\) => \{[\s\S]*clearFailed3D\(\)/)
+    /* SIMPLE-8, 1.6: no Try again on the card for Test flight not started on an iPhone (nothing failed, nothing to clear). */
+    expect(card).toMatch(/waitLabel=\{TRY_AGAIN\}\s*onWait=\{memoryCard\.noRetry === true \? undefined : \(\) => \{[\s\S]*clearFailed3D\(\)/)
     expect(card).toMatch(/backLabel=\{BACK_TO_2D\}/)
     for (const f of ['src/App.tsx', 'src/components/Clay3D.tsx', 'src/lib/errorLog.ts', 'src/three/world/scene.ts']) expect(strip(readFileSync(f, 'utf8'))).not.toMatch(/clearFailed3D/)
   })

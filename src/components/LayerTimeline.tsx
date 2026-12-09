@@ -21,6 +21,7 @@ import type { TideExtreme, TideSample } from '../core/tide.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 import { MODEL_CHIPS, type WindModelChip } from '../lib/useWindViewport.ts'
 import { compassPoint } from '../core/field.ts'
+import { cloudHourLine } from '../core/markerReadout.ts'
 import { WIND_BAR_FIVE_DAY } from '../config/flags.ts'
 import { DayBar } from './DayBar.tsx'
 import '../styles/timeline.css'
@@ -87,7 +88,11 @@ interface Props {
   tide?: TideProps
   /** Clouds: the cover at the marker by the hour, %. */
   percent?: readonly (number | null)[]
+  /** Clouds: low, mid and high cover by the same hours, %, so a high-only hour says the readout's words (SIMPLE-8, 1.5). */
+  cloudLayers?: CloudLayers
 }
+
+type CloudLayers = readonly [readonly (number | null)[], readonly (number | null)[], readonly (number | null)[]]
 
 interface ScrubProbe {
   frames: number
@@ -128,11 +133,9 @@ function probeDrag() {
  * "19 kt NNE · gusts 25" or "40% cloud cover"; the words for an hour the
  * forecast did not cover, never a zero.
  */
-function hourValueLine(layer: 'wind' | 'clouds', i: number, wind: WindProps | undefined, percent: readonly (number | null)[] | undefined): string {
-  if (layer === 'clouds') {
-    const v = percent?.[i]
-    return v === null || v === undefined ? 'cloud cover: no data' : `${Math.round(v)}% cloud cover`
-  }
+function hourValueLine(layer: 'wind' | 'clouds', i: number, wind: WindProps | undefined, percent: readonly (number | null)[] | undefined, cloudLayers?: CloudLayers): string {
+  /* SIMPLE-8, 1.5: high cloud only is "Thin high cloud · sky shows through" here as on the readout, never "100% cloud cover" (src/core/markerReadout.ts cloudHourLine). */
+  if (layer === 'clouds') return cloudHourLine(percent?.[i], cloudLayers === undefined ? null : [cloudLayers[0][i], cloudLayers[1][i], cloudLayers[2][i]])
   const h = wind?.hours[i]
   const unit = wind?.unit ?? 'kt'
   const speed = windIn(h?.mps ?? null, unit)
@@ -246,7 +249,7 @@ export function LayerChips({ layer, onPick, wind, estimate }: { layer: TimelineP
   )
 }
 
-export function LayerTimeline({ layer, span, at, now, timeZone, lat, lon, onAt, onNow, onHold, onPick, wind, tide, percent }: Props) {
+export function LayerTimeline({ layer, span, at, now, timeZone, lat, lon, onAt, onNow, onHold, onPick, wind, tide, percent, cloudLayers }: Props) {
   const [play, setPlay] = useState(false)
   const track = useRef<HTMLDivElement>(null)
   const thumb = useRef<HTMLDivElement>(null)
@@ -349,7 +352,7 @@ export function LayerTimeline({ layer, span, at, now, timeZone, lat, lon, onAt, 
       {dayMode ? (
         <>
           <p className="ltl__value num" data-bar-value aria-live="off">
-            {hourValueLine(layer as 'wind' | 'clouds', hourI, wind, percent)}
+            {hourValueLine(layer as 'wind' | 'clouds', hourI, wind, percent, cloudLayers)}
           </p>
           <DayBar layer={layer as 'wind' | 'clouds'} span={span} at={at} timeZone={timeZone} onAt={onAt} onHold={onHold} onTouch={() => setPlay(false)} wind={wind === undefined ? undefined : { hours: wind.hours, unit: wind.unit, limitMps: wind.limitMps }} percent={percent} onFrame={probeFrame} onDragStart={probeDrag} />
         </>

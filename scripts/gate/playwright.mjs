@@ -30,6 +30,8 @@ const labsOn = () => {
     if (localStorage.getItem('scoutngo.labs3d.v1') === null) localStorage.setItem('scoutngo.labs3d.v1', 'on')
     /* SIMPLE-8: the drawn sky as a still frame in every audit (src/lib/liveSkySetting.ts STILL_KEY): an animation in one audit's browser is load on the timed lane's gestures. */
     if (localStorage.getItem('scoutngo.liveSky.still.v1') === null) localStorage.setItem('scoutngo.liveSky.still.v1', 'on')
+    /* SIMPLE-8, 1.6: an iPhone is not given Test flight (src/core/threeDGuard.ts flyStart); the tester opts back in, so the fly screen is still checked as an iPhone. audit-test-flight.mjs's iPhone pass says off, and checks the refusal. */
+    if (localStorage.getItem('scoutngo.flyOnIphone.v1') === null) localStorage.setItem('scoutngo.flyOnIphone.v1', 'on')
   } catch {
     /* about:blank */
   }

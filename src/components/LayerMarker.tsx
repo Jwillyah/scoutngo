@@ -125,9 +125,29 @@ export function LayerMarker({ map, at, lines, children, layer, atSpot }: Props) 
               </p>
             )
           }
+          const text = typeof l === 'string' ? l : l.text
+          /*
+           * SIMPLE-8, 1.5 (8 Dec: "Thin high cloud ·…"): the clouds' words
+           * wrap between their parts, never inside one where it fits and
+           * never cut: "Thin high cloud ·" over "sky shows through".
+           */
+          if (layer === 'clouds' && text.includes(' · ')) {
+            const parts = text.split(' · ')
+            return (
+              <p key={i} className={`lmark__line lmark__line--${tone}`}>
+                {/* The space between parts is outside them: an inline-block drops its own trailing space. */}
+                {parts.flatMap((part, k) => [
+                  ...(k === 0 ? [] : [' ']),
+                  <span key={k} className="lmark__seg">
+                    {k < parts.length - 1 ? `${part} ·` : part}
+                  </span>,
+                ])}
+              </p>
+            )
+          }
           return (
             <p key={i} className={`lmark__line lmark__line--${tone}`}>
-              {typeof l === 'string' ? l : l.text}
+              {text}
             </p>
           )
         })}

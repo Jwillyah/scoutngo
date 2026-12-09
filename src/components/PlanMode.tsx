@@ -91,7 +91,7 @@ import { FEAT_PATH, featIcon } from './featIcons.tsx'
 import { RadarLegend, WeatherLayerCard } from './WeatherLayerCard.tsx'
 import { OPEN_RADAR_EVENT, OPEN_SKY_EVENT } from '../lib/pageEvents.ts'
 import { useSpecialNow } from '../lib/useSpecialNow.ts'
-import { specialNameOf } from '../core/specialLight.ts'
+import { specialNowLine } from '../core/specialLight.ts'
 import type { VenueCacheState } from '../lib/useVenueCache.ts'
 import type { Box } from '../lib/tileRange.ts'
 import type { ReadFile } from '../lib/scoutFile.ts'
@@ -182,7 +182,8 @@ import { getPosition, getTimes } from 'suncalc'
 import { hasWebGL2 } from '../lib/webgl.ts'
 import { LABS_OFF_NOTE, useLabs3D } from '../lib/labs3d.ts'
 import { clearFailed3D, readFailed3D } from '../lib/threeDGuard.ts'
-import { BACK_TO_2D, failedWords, MEMORY_TITLE, TRY_AGAIN } from '../core/threeDGuard.ts'
+import { BACK_TO_2D, failedWords, flyStart, MEMORY_TITLE, TRY_AGAIN } from '../core/threeDGuard.ts'
+import { flyOptedIn, flyPlatformHere } from '../lib/quality3d.ts'
 import { standAtPosition, standForLineUp, type StandRequest } from '../lib/standRequest.ts'
 import { SkyCard } from './SkyCard.tsx'
 import { CAMS, camKind } from '../data/cams.ts'
@@ -767,7 +768,8 @@ export function PlanMode({
    * it was open; src/core/threeDGuard.ts). Every way in says so instead of
    * opening, and only Try again, a tap, clears it and goes on.
    */
-  const [memoryCard, setMemoryCard] = useState<{ message: string; retry: (() => void) | null } | null>(null)
+  /* SIMPLE-8, 1.6: `title` and no Try again when Test flight was not started on an iPhone (nothing failed, nothing to clear). */
+  const [memoryCard, setMemoryCard] = useState<{ message: string; retry: (() => void) | null; title?: string; noRetry?: boolean } | null>(null)
   const no3D = (retry?: () => void): boolean => {
     if (!labs3D) {
       setThreeDNote(LABS_OFF_NOTE)
@@ -1355,6 +1357,19 @@ export function PlanMode({
   const startFly = (record: boolean) => {
     if (venue === null || pf.pilot === null || scrubbedAt === null) return
     if (no3D(() => startFly(record))) return
+    /*
+     * SIMPLE-8, 1.6 (8 Dec 5:48 PM, "Fly didn't load · Not open in 3 s" on the
+     * iPhone): the guard decides before anything is built. On an iPhone Test
+     * flight is not started: the card says so with Back to 2D, and the
+     * decision goes to Settings › Debug › Last errors (src/core/threeDGuard.ts flyStart).
+     */
+    const decided = flyStart(flyPlatformHere(), flyOptedIn())
+    if (!decided.go) {
+      recordError('Fly', decided.log)
+      logTouch(decided.log)
+      setMemoryCard({ title: decided.title, message: decided.words, retry: null, noRetry: true })
+      return
+    }
     const w = windLevels.find((l) => l.heightMeters === 80)
     const sunset = getTimes(scrubbedAt, venue.lat, venue.lon).sunset
     const nd = ndFor({ minutesBeforeSunset: sunset == null ? Number.NaN : (sunset.getTime() - scrubbedAt.getTime()) / 60_000, sky: 'full-sun', mode: 'default', overWater: false })
@@ -1523,7 +1538,8 @@ export function PlanMode({
   const away = awayDistance(venue, viewBounds, units.distance === 'ft')
   /* Batch 3D, Section 3.4: the map's middle (the venue until the map says its view); a banner speaks only of a place within 25 mi of it, and only before its event ends (src/core/awayWords.ts aboutHere). */
   const mapCentre = useMemo(() => (viewBounds !== null ? viewCentre(viewBounds) : venue === null ? null : { lat: venue.lat, lon: venue.lon }), [viewBounds, venue?.lat, venue?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
-  const specialStatus = specialNow === null || venue === null || !aboutHere(venue, mapCentre, specialNow.to, Date.now()) ? null : `${specialNameOf(specialNow)} ${specialNow.word} now · ${specialNow.agree} of ${specialNow.of} models${away === null ? '' : ` · ${awayLabel(venueNameLine, venue, viewBounds, units.distance === 'ft')}`}`
+  /* SIMPLE-8, 1.6: plain words, "God rays likely now", the models' count left to Sky › Special (src/core/specialLight.ts specialNowLine). */
+  const specialStatus = specialNow === null || venue === null || !aboutHere(venue, mapCentre, specialNow.to, Date.now()) ? null : `${specialNowLine(specialNow)}${away === null ? '' : ` · ${awayLabel(venueNameLine, venue, viewBounds, units.distance === 'ft')}`}`
   /* A rainbow's bow, drawn on the map from Sky › Special. */
   const [bow, setBow] = useState<GeoJSON.FeatureCollection | null>(null)
   /* Batch K, Section 6: the radar frame the Weather tab's slider is on. */
@@ -2213,6 +2229,8 @@ export function PlanMode({
     return { values: hoursOnBar(rainHours, 'precipitation_probability', s), span: s, nowX }
   }, [radarUp, rainHours, stripNow])
   const cloudHours = useMemo(() => hoursOnBar(briefHours, 'cloud_cover', span), [briefHours, span])
+  /* SIMPLE-8, 1.5: the layers by the same hours, so the bar's header says the readout's words for a high-only hour. */
+  const cloudLayerHours = useMemo(() => [hoursOnBar(briefHours, 'cloud_cover_low', span), hoursOnBar(briefHours, 'cloud_cover_mid', span), hoursOnBar(briefHours, 'cloud_cover_high', span)] as const, [briefHours, span])
   const tideWeek = useTideWeek(tide.status === 'ok' ? tide.station.id : null, span, timelineLayer === 'tide')
   const tideProblem =
     tide.status === 'no-station'
@@ -3440,12 +3458,12 @@ export function PlanMode({
       {screenFail === null ? null : <ScreenFailCard title={screenFail.title} message={screenFail.message} onBack={() => setScreenFail(null)} />}
       {memoryCard === null ? null : (
         <ScreenFailCard
-          title={MEMORY_TITLE}
+          title={memoryCard.title ?? MEMORY_TITLE}
           message={memoryCard.message}
           backLabel={BACK_TO_2D}
           onBack={() => setMemoryCard(null)}
           waitLabel={TRY_AGAIN}
-          onWait={() => {
+          onWait={memoryCard.noRetry === true ? undefined : () => {
             /* The user's tap, the only thing that clears the failure (Batch SIMPLE-4, Section 0). */
             const retry = memoryCard.retry
             clearFailed3D()
@@ -3779,6 +3797,7 @@ export function PlanMode({
                 wind={timelineLayer === 'wind' ? { hours: windHours, unit: units.wind, limitMps: ratedWindMps, levelFt: windLayerFt, onLevel: setWindLayerFt, model: windModel, onModel: setWindModel } : undefined}
                 tide={timelineLayer === 'tide' ? { curve: tideWeek?.curve ?? [], extremes: tideWeek?.extremes ?? [], problem: tideProblem } : undefined}
                 percent={timelineLayer === 'clouds' ? cloudHours : undefined}
+                cloudLayers={timelineLayer === 'clouds' ? cloudLayerHours : undefined}
               />
             ) : ((!TIME_MATTERS[card.kind] || (card.kind === 'sky' && skyTab !== 'now')) && !threeD) || venueWindow === null || scrubbedAt === null ? null : (
               <TimeBar

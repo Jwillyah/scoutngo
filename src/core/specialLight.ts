@@ -346,6 +346,26 @@ export function specialLine(s: Special, span: (from: Date, to: Date) => string):
 /** Enough models agree to interrupt: a map chip, a Near you card. */
 export const strong = (s: Special): boolean => s.of > 0 && s.agree / s.of >= MAP_SHARE
 
+/*
+ * ON NOW, NOT ONLY IN ITS HOUR (SIMPLE-8, 1.6; 8 Dec 5:48 PM at New Smyrna
+ * Beach, blue hour: "God rays likely now · 4 of 5 models"). A window is the
+ * model's hours, and the 5 PM hour's rule (godRaysRule, sun above 0 at 5 PM)
+ * held the window to 6 PM, past sunset at 5:26 (the sun 4.7° down at 5:48). Rays need the sun itself
+ * lighting the cloud's edges: "now" asks the sun's height at `at`, and god
+ * rays are not said once it is GOD_RAYS_NOW_SUN_MIN or lower.
+ */
+export const GOD_RAYS_NOW_SUN_MIN = -2
+
+/** The window holds `at`, and, for god rays, the sun at `at` (degrees, computed by the caller from suncalc) is above GOD_RAYS_NOW_SUN_MIN. */
+export function onNow(s: Pick<Special, 'kind' | 'from' | 'to'>, at: Date, sunAltitudeDeg: number): boolean {
+  if (!(s.from <= at && at < s.to)) return false
+  if (s.kind === 'rays' && !(sunAltitudeDeg > GOD_RAYS_NOW_SUN_MIN)) return false
+  return true
+}
+
+/** The map's status line for it, in plain words: "God rays likely now". The models' count stays on Sky › Special (SIMPLE-8, 1.6: "plain words"). */
+export const specialNowLine = (s: Pick<Special, 'kind' | 'event' | 'word'>): string => `${specialNameOf(s)} ${s.word} now`
+
 const share = (s: Special) => (s.of === 0 ? 0 : s.agree / s.of)
 
 /**
