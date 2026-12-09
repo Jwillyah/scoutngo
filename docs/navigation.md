@@ -116,3 +116,10 @@ home" last); from the home itself Back leaves. Gate: `android`
 (scripts/audit-android.mjs), logic in tests/systemBack.test.ts. When a new page
 or sheet is added, its Back or close button must be in `BACK_CONTROLS`, or the
 system Back will skip it.
+
+## Swipe back from the left edge, the installed iPhone app (SIMPLE-8, 4.7)
+
+In the app launched from the iPhone's home screen, a swipe from the left edge
+presses the ‹ of the page on top (`src/lib/edgeSwipeBack.ts`), so it lands
+exactly where the ‹ would. Not in a Safari tab and not on Android, which have
+their own. docs/gestures.md has the gesture; gate: `swipe back`.

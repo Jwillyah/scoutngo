@@ -144,3 +144,29 @@ Tilt by hand is the 3D view's alone.
 | one finger, drag sideways on the weather's hours | scrolls the hours; never starts a pull (the drag is decided on its first 12 px) |
 
 The home never scrolls up and down, so a pull down has no other meaning there.
+
+## Every page — swipe back from the left edge (SIMPLE-8, 4.7)
+
+Only in the installed iPhone app (`src/lib/displayMode.ts` `isIphoneInstalled`:
+Safari's `navigator.standalone`), where iOS gives a web app no swipe-back. Not
+in a Safari tab (Safari swipes back itself), not on Android (the system Back
+already works, navigation.md B2).
+
+| | |
+|---|---|
+| one finger, starts within 20 px of the left edge, drags right | the page follows the finger, 1:1; under it the home, dimmed, or the app's navy ground where the home is not drawn under the page |
+| released past 35% of the width, or flicked right (0.5 px/ms, past 30 px) | back: the page slides out and its ‹ is pressed, so it lands where the ‹ goes |
+| released short and slow, or the touch cancelled | snaps back |
+| from the edge, up or down first (decided at 10 px) | lets go: the page scrolls |
+| starts more than 20 px in | nothing of ours: the map, a chart, a slider, the hour strip keep their drags |
+| with a sheet or the Menu on top | nothing: only a page's ‹ is pressed (`PAGE_BACKS`) |
+
+Inside the 20 px edge zone of a page the swipe owns the touch: the map, a
+chart or the hour strip under it never sees it start. The decision is
+`src/core/edgeSwipe.ts`; the finger and the page `src/lib/edgeSwipeBack.ts`;
+gate: `swipe back` (`scripts/audit-swipe-back.mjs`). A light tick at the back
+line where the phone has `navigator.vibrate` (the iPhone has none for the web,
+so in practice none).
+
+Every page keeps its ‹ at the top left (`Page`, `PageShell`, `DetailShell`);
+the swipe never replaces it. The audit measures it on every page it opens.

@@ -113,6 +113,8 @@ export const AUDITS = [
   { name: 'service worker', script: 'audit-sw-update.mjs', summary: /SERVICE WORKER PROBLEMS/, alone: true, timing: true },
   /* Batch SIMPLE-5, B2: Android Chrome (a Pixel 7): the manifest installs with no errors, each tile opens and the system Back closes it, the pull does not reload. */
   { name: 'android', script: 'audit-android.mjs', summary: /ANDROID PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
+  /* SIMPLE-8, 4.7: the installed iPhone app's swipe back from the left edge on every page (and never from 60 px in, never in a Safari tab or on Android), and the ‹ the same size and place on every page. */
+  { name: 'swipe back', script: 'audit-swipe-back.mjs', summary: /SWIPE BACK PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
 ]
 
 const only = process.argv.slice(2)

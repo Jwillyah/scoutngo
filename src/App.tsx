@@ -177,6 +177,8 @@ import { revivalNote, revivePositions } from './lib/revivePositions.ts'
 import { generateBlock } from './lib/generateGate.ts'
 import { readLastSetup, writeLastSetup, type LastSetup } from './lib/lastSetup.ts'
 import { installSystemBack, systemBackEnv } from './lib/systemBack.ts'
+import { installEdgeSwipeBack } from './lib/edgeSwipeBack.ts'
+import { isIphoneInstalled } from './lib/displayMode.ts'
 
 /*
  * Batch Polish, Section 1, step 3: the screens past the home are their own
@@ -1067,6 +1069,8 @@ function App() {
 
   /* Batch SIMPLE-5, B2: Android's system Back presses the on-screen Back of the screen on top; it never leaves the app from a page (src/lib/systemBack.ts). */
   useEffect(() => installSystemBack(systemBackEnv(window)).remove, [])
+  /* SIMPLE-8, 4.7: in the installed iPhone app (no swipe back of its own there), a swipe from the left edge presses the page's ‹ (src/lib/edgeSwipeBack.ts). Not in a Safari tab, not on Android. */
+  useEffect(() => (isIphoneInstalled() ? installEdgeSwipeBack(window).remove : undefined), [])
 
   const [landingSeen, setLandingSeen] = usePersistentState<boolean>(
     'scoutngo.landing.v1',

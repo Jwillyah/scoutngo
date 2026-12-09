@@ -17,13 +17,15 @@ describe('a page with a route of its own', () => {
     expect(html).not.toContain('page__close')
     expect(html).toContain('role="dialog"')
   })
-  it('a page without one keeps Close', () => {
+  /* SIMPLE-8, 4.7: every page has its ‹ top left now; Close at the right is off (PAGE_CLOSE_WORD). */
+  it('a page without a route has the back arrow too, and no Close', () => {
     const html = renderToStaticMarkup(
       <Page title="Tides" onClose={() => {}}>
         <p>hello</p>
       </Page>,
     )
-    expect(html).toContain('page__close')
-    expect(html).not.toContain('page__back')
+    expect(html).toContain('page__back')
+    expect(html).toContain('aria-label="Back"')
+    expect(html).not.toContain('page__close')
   })
 })

@@ -13137,7 +13137,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: calc(var(--safe-top) + var(--space-2)) var(--page-pad) calc(var(--safe-bottom) + var(--space-2));
+  /* SIMPLE-8, 4.7: 6 px under the status bar, as the other pages' (.dpage), so the ‹ sits in the same place on every page (scripts/audit-swipe-back.mjs: it was 2 px lower here). */
+  padding: calc(var(--safe-top) + 6px) var(--page-pad) calc(var(--safe-bottom) + var(--space-2));
   background: var(--color-bg);
   color: var(--color-text);
 }
@@ -19610,4 +19611,17 @@ a.about__row * {
 .spick__tryword {
   font-size: 13px;
   opacity: 0.75;
+}
+
+/* SIMPLE-8, 4.7: under a page being swiped back from the left edge (src/lib/edgeSwipeBack.ts): the home dimmed, lighter as the page goes; or, where the home is not drawn under the page, the app's navy ground. */
+.eswipe__under {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: var(--black);
+  opacity: calc(var(--eswipe-dim, 1) * 0.35);
+}
+.eswipe__under--ground {
+  background: var(--d-night-top);
+  opacity: 1;
 }

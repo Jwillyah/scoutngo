@@ -8,7 +8,7 @@
  * live check naming the hosts this browser asked (a weather request is made
  * from the page first, so there is one to name), Vercel's log retention,
  * Export and Clear. Nothing runs past 390 px but the table, in its own box;
- * nothing under the status bar. Close goes back to /.
+ * nothing under the status bar. Back (‹, formerly Close) goes back to /.
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -106,10 +106,11 @@ try {
     await ev(`document.querySelector('.privacy__seen')?.scrollIntoView({ block: 'center' })`)
     await wait(300)
     await page.screenshot({ path: join(OUT, `privacy-live-${label}.png`) })
-    await page.getByRole('button', { name: 'Close' }).first().tap().catch(() => {})
+    /* SIMPLE-8, 4.7: the page's "Close" at the right is now its ‹ at the top left, as on every page (src/components/Page.tsx PAGE_CLOSE_WORD). */
+    await page.locator('.page.privacy .page__back, .page.privacy .page__close').first().tap().catch(() => {})
     await wait(800)
     const back = await ev(`location.pathname`)
-    if (back === '/privacy' || (await ev(`!!document.querySelector('.privacy')`))) fail(`${label}: Close left the privacy page open (${back})`)
+    if (back === '/privacy' || (await ev(`!!document.querySelector('.privacy')`))) fail(`${label}: Back (‹) left the privacy page open (${back})`)
     await ctx.close()
     watchdog.note(label)
   }

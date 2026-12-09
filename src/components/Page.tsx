@@ -9,6 +9,15 @@ import { createPortal } from 'react-dom'
  * page. Fits 390 x 844 with no scroll: the overflow audit opens each.
  */
 
+/*
+ * SIMPLE-8, 4.7: every page keeps its ‹ at the top left, the same size and
+ * place as every other page's (scripts/audit-swipe-back.mjs measures it), and
+ * a swipe from the left edge presses it in the installed iPhone app
+ * (src/lib/edgeSwipeBack.ts). The "Close" word at the right that Exposure,
+ * Terrain light, Privacy and Data & credits had is kept here, off.
+ */
+export const PAGE_CLOSE_WORD = false
+
 interface PageProps {
   title: string
   /** e.g. Simple / Advanced. */
@@ -24,7 +33,8 @@ interface PageProps {
   children: ReactNode
 }
 
-export function Page({ title, tabs, tab, onTab, onClose, back = false, className = '', seeOnMap = false, children }: PageProps) {
+export function Page({ title, tabs, tab, onTab, onClose, back: backAsked = false, className = '', seeOnMap = false, children }: PageProps) {
+  const back = backAsked || !PAGE_CLOSE_WORD
   const group = useContext(PageGroup)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
