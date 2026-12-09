@@ -104,6 +104,12 @@ function writeStored(stations: TideStation[]): void {
   }
 }
 
+/** SIMPLE-8, 1.1: the station list this tab or phone already holds, or null; never asks. */
+export function storedStations(): TideStation[] | null {
+  if (memory === null) memory = readStored()
+  return memory
+}
+
 export async function fetchStations(): Promise<StationsResult> {
   if (memory !== null) return { status: 'ok', stations: memory, cached: true }
 

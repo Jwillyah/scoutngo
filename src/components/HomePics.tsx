@@ -82,27 +82,43 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }: 
 
 /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
 export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
-  /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), top left (SIMPLE-7b). */
+  /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), on the row above the bars (SIMPLE-8, 1.1). */
   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
   const w = W / Math.max(1, values.length)
   const y = (v: number) => 40 - (v / top) * 40
   /*
    * SIMPLE-7b, item 2 (8 Dec, 7:56 AM: "2 ft" over "clean" at the tile's
-   * right edge). The one height label sits at the top LEFT of the drawing;
-   * the window's words ("clean → 5p") sit on a row of their own ABOVE the
-   * drawing, at the window's start and held inside the row (the shift by
-   * its own share), so the two never meet, and neither is on the time words
-   * under the bars.
+   * right edge): the window's words ("clean → 5p") on a row of their own
+   * ABOVE the drawing, at the window's start and held inside the row (the
+   * shift by its own share), never on the time words under the bars.
+   *
+   * SIMPLE-8, 1.1 (8 Dec 3:42 PM: "3 ft" printed on the Surf tile's bars, the
+   * Drone tile's "10 kt" on its bars). The one height label sat inside the
+   * drawing, top left, over the first bars whenever they were tall, which is
+   * always (the scale's top is the tallest hour's). It goes first on that row
+   * above the drawing, every bar chart's, and the window's words take the rest
+   * of the row after it, so the two never meet and neither is on a bar.
    */
   const windowShare = window === null ? 0 : clamp01(window.from)
-  const windowWords =
-    window === null ? undefined : (
-      <span className="hpic__windowt" data-window-words style={{ left: `${(windowShare * 100).toFixed(1)}%`, transform: `translateX(-${(windowShare * 100).toFixed(1)}%)` }}>
-        {window.text}
-      </span>
+  const topRow =
+    scale === null && window === null ? undefined : (
+      <>
+        {scale === null ? null : (
+          <span className="hpic__scale num" data-scale>
+            {scale.label}
+          </span>
+        )}
+        {window === null ? null : (
+          <span className="hpic__toprest">
+            <span className="hpic__windowt" data-window-words style={{ left: `${(windowShare * 100).toFixed(1)}%`, transform: `translateX(-${(windowShare * 100).toFixed(1)}%)` }}>
+              {window.text}
+            </span>
+          </span>
+        )}
+      </>
     )
   return (
-    <Frame kind={tone} ticks={ticks} top={windowWords} topClass="hpic__top--window">
+    <Frame kind={tone} ticks={ticks} top={topRow} topClass="hpic__top--window">
       <svg className={`hpic__svg hpic--bars hpic--${tone}`} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
         {window === null ? null : <rect x={clamp01(window.from) * W} y="0" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W)} height="40" rx="4" className="hpic__window" data-window />}
         {limit === null ? null : <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} className="hpic__limit" />}
@@ -110,11 +126,6 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
           x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} data-sq={x.tone !== undefined && /^q[1-5]$/.test(x.tone) ? x.tone.slice(1) : undefined} />,
         )}
       </svg>
-      {scale === null ? null : (
-        <span className="hpic__scale num" data-scale>
-          {scale.label}
-        </span>
-      )}
       {/* Batch SIMPLE-4, Section 5.7: on the side of the line with room (src/core/tileTicks.ts limitLabelSide), held inside the drawing by the CSS, never cut off at the top. */}
       {limit === null || limitText === null ? null : (
         <span className="hpic__limitt" data-side={limitLabelSide(limit / top)} style={{ '--at': `${((limitLabelSide(limit / top) === 'above' ? limit / top : 1 - limit / top) * 100).toFixed(1)}%` } as CSSProperties}>

@@ -237,6 +237,44 @@ export function tideCurve(turns: readonly Turn[], from: Date, hours: number, box
   }
 }
 
+/*
+ * THE TIDE TILE IS NEVER A LONE DASH (SIMPLE-8, 1.1; 8 Dec 3:42 PM, 1st
+ * Street Jetty: Tide "—"). The tile read one source, the briefing's month
+ * table, and showed it as it was once the home's wait ran out: a table still
+ * on its way (the coast's answer, the station list, the day's predictions,
+ * then the month, one after the other) or one that did not load was no turn
+ * at all, while the station's predictions useTide already held, or a month
+ * saved on this phone, had them. The tile takes the first source, in order,
+ * with a turn still to come; each is the station's own published table.
+ */
+export interface TileTurn {
+  at: number
+  feet: number
+  kind: 'high' | 'low'
+}
+/** How far back a turn is kept for the curve's left edge. */
+export const TILE_TURNS_BACK_MS = 14 * 3_600_000
+/** At most this many turns are kept (about three days). */
+export const TILE_TURNS_MAX = 12
+
+export function tideTileTurns(sources: readonly (readonly TileTurn[] | null | undefined)[], now: number): TileTurn[] {
+  for (const s of sources) {
+    if (s == null || !s.some((t) => t.at > now)) continue
+    return [...s]
+      .sort((a, b) => a.at - b.at)
+      .filter((t) => t.at > now - TILE_TURNS_BACK_MS)
+      .slice(0, TILE_TURNS_MAX)
+  }
+  return []
+}
+
+/** The tile's next turn and the one after it, or null when no turn is still to come. */
+export function tideTileNext(turns: readonly TileTurn[], now: number): { next: TileTurn; after: TileTurn | null } | null {
+  const next = turns.find((t) => t.at > now)
+  if (next === undefined) return null
+  return { next, after: turns.find((t) => t.at > next.at) ?? null }
+}
+
 /* --------------------------------------------------------------- drone */
 
 const LOG = (h: number) => Math.log(h / 10) / Math.log(120 / 10)

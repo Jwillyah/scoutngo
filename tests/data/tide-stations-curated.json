@@ -1,0 +1,1166 @@
+{
+ "source": "NOAA CO-OPS mdapi stations.json?type=tidepredictions, fetched 2026-12-09, stations within 85 km of a curated spot (src/data/surfSpots.ts, bestSkySpots.ts, searchSpots.ts) plus their reference stations; fields as NOAA gives them",
+ "stations": [
+  {
+   "id": "8570280",
+   "name": "OCEAN CITY (FISHING PIER)",
+   "lat": 38.3267,
+   "lng": -75.0833,
+   "state": "MD",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8631044",
+   "name": "Wachapreague, Wachapreague Channel",
+   "lat": 37.60777777777778,
+   "lng": -75.68583333333333,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8631234",
+   "name": "Revel Creek, Revel Island",
+   "lat": 37.4967,
+   "lng": -75.6833,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8570280"
+  },
+  {
+   "id": "8631287",
+   "name": "Upshur Neck, south end",
+   "lat": 37.4667,
+   "lng": -75.8,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8570280"
+  },
+  {
+   "id": "8631411",
+   "name": "Great Machipongo Inlet (inside)",
+   "lat": 37.3933,
+   "lng": -75.7133,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8570280"
+  },
+  {
+   "id": "8631542",
+   "name": "Sand Shoal Inlet (Coast Guard Station)",
+   "lat": 37.3017,
+   "lng": -75.7783,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8570280"
+  },
+  {
+   "id": "8631591",
+   "name": "Oyster Harbor",
+   "lat": 37.2883,
+   "lng": -75.925,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8570280"
+  },
+  {
+   "id": "8631874",
+   "name": "Smith Island (Coast Guard Station)",
+   "lat": 37.1233,
+   "lng": -75.9117,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8570280"
+  },
+  {
+   "id": "8632085",
+   "name": "Fishermans Island",
+   "lat": 37.0967,
+   "lng": -75.9833,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8632200",
+   "name": "Kiptopeke Beach",
+   "lat": 37.165199279785156,
+   "lng": -75.9884033203125,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8632314",
+   "name": "Old Plantation Light",
+   "lat": 37.2333,
+   "lng": -76.05,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8632366",
+   "name": "Cape Charles Harbor",
+   "lat": 37.2633,
+   "lng": -76.02,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8632837",
+   "name": "Rappahannock Light",
+   "lat": 37.538299560546875,
+   "lng": -76.01499938964844,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8632869",
+   "name": "Gaskins Point, Occohannock Creek",
+   "lat": 37.5567,
+   "lng": -75.9167,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8633091",
+   "name": "Harborton, Pungoteague Creek",
+   "lat": 37.6667,
+   "lng": -75.8333,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8636580",
+   "name": "Windmill Point",
+   "lat": 37.6155,
+   "lng": -76.28977777777777,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8636623",
+   "name": "Windmill Point Light",
+   "lat": 37.5967,
+   "lng": -76.2367,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8636654",
+   "name": "Mill Creek (Grey Point)",
+   "lat": 37.5833,
+   "lng": -76.4183,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8636735",
+   "name": "Jackson Creek, Deltaville",
+   "lat": 37.5483,
+   "lng": -76.3317,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8636831",
+   "name": "Dixie",
+   "lat": 37.5067,
+   "lng": -76.4167,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8636969",
+   "name": "Roane Point",
+   "lat": 37.4467,
+   "lng": -76.7083,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637072",
+   "name": "Belleville",
+   "lat": 37.4117,
+   "lng": -76.4383,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637144",
+   "name": "Wolf Trap Light",
+   "lat": 37.39,
+   "lng": -76.19,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637199",
+   "name": "Mobjack, East River",
+   "lat": 37.3733,
+   "lng": -76.3467,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637444",
+   "name": "Browns Bay",
+   "lat": 37.3,
+   "lng": -76.4,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637472",
+   "name": "Cheatham Annex",
+   "lat": 37.2917,
+   "lng": -76.5867,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637624",
+   "name": "Gloucester Point",
+   "lat": 37.2467,
+   "lng": -76.5,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8637663",
+   "name": "Tue Marshes Light",
+   "lat": 37.235,
+   "lng": -76.385,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637686",
+   "name": "Yorktown, Goodwin Neck",
+   "lat": 37.23,
+   "lng": -76.4367,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8637689",
+   "name": "Yorktown, USCG Training Center",
+   "lat": 37.2265,
+   "lng": -76.47880555555555,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8637712",
+   "name": "Jamestown",
+   "lat": 37.22010040283203,
+   "lng": -76.79139709472656,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638017",
+   "name": "Fort Eustis (MARAD)",
+   "lat": 37.13822222222223,
+   "lng": -76.62275,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638051",
+   "name": "Messick Point, Back River",
+   "lat": 37.1083,
+   "lng": -76.3183,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638288",
+   "name": "Old Point Comfort",
+   "lat": 37.0033,
+   "lng": -76.315,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638339",
+   "name": "Western Branch",
+   "lat": 36.82322222222222,
+   "lng": -76.39911111111111,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638379",
+   "name": "Newport News",
+   "lat": 36.9733,
+   "lng": -76.4333,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638401",
+   "name": "Huntington Park",
+   "lat": 37.0133,
+   "lng": -76.4583,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638406",
+   "name": "Town Point",
+   "lat": 36.8833,
+   "lng": -76.5083,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638407",
+   "name": "Menchville",
+   "lat": 37.0817,
+   "lng": -76.525,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638409",
+   "name": "Hollidays Point (Kings Highway bridge)",
+   "lat": 36.8383,
+   "lng": -76.55,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638418",
+   "name": "Smithfield, Pagan River",
+   "lat": 36.9833,
+   "lng": -76.63,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638421",
+   "name": "Burwell Bay",
+   "lat": 37.0567,
+   "lng": -76.6683,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638424",
+   "name": "Kingsmill",
+   "lat": 37.22,
+   "lng": -76.6633,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638433",
+   "name": "Scotland",
+   "lat": 37.185,
+   "lng": -76.7833,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638441",
+   "name": "Wright Island Landing",
+   "lat": 37.345,
+   "lng": -76.875,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638442",
+   "name": "Ferry Point (bridge)",
+   "lat": 37.2633,
+   "lng": -76.8767,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638449",
+   "name": "Claremont",
+   "lat": 37.2317,
+   "lng": -76.9483,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638450",
+   "name": "Tettington, James River",
+   "lat": 37.24,
+   "lng": -76.9433,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638514",
+   "name": "Pig Point",
+   "lat": 36.9167,
+   "lng": -76.435,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638596",
+   "name": "Craney Island Light",
+   "lat": 36.8917,
+   "lng": -76.3383,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638610",
+   "name": "HAMPTON ROADS (Sewells Point)",
+   "lat": 36.9427778,
+   "lng": -76.3286111,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638654",
+   "name": "Norfolk",
+   "lat": 36.8517,
+   "lng": -76.2983,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8638660",
+   "name": "Portsmouth, Naval Shipyard",
+   "lat": 36.8217,
+   "lng": -76.2933,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638671",
+   "name": "Lafayette River",
+   "lat": 36.88422222222222,
+   "lng": -76.27585833333333,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638776",
+   "name": "Little Creek, NAB",
+   "lat": 36.9117,
+   "lng": -76.175,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638854",
+   "name": "Buchanan Creek entrance",
+   "lat": 36.8617,
+   "lng": -76.115,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638863",
+   "name": "CHESAPEAKE BAY BRIDGE TUNNEL",
+   "lat": 36.96670150756836,
+   "lng": -76.11329650878906,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638867",
+   "name": "Bayville",
+   "lat": 36.8933,
+   "lng": -76.105,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638888",
+   "name": "Lynnhaven Inlet, Virginia Pilots Dock",
+   "lat": 36.9067,
+   "lng": -76.09,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638901",
+   "name": "CBBT, CHESAPEAKE CHANNEL",
+   "lat": 37.032901763916016,
+   "lng": -76.08329772949219,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8638916",
+   "name": "Long Creek",
+   "lat": 36.9033,
+   "lng": -76.07,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638922",
+   "name": "Brown Cove",
+   "lat": 36.875,
+   "lng": -76.0617,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638923",
+   "name": "Broad Bay Canal",
+   "lat": 36.9017,
+   "lng": -76.0617,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638863"
+  },
+  {
+   "id": "8638999",
+   "name": "Cape Henry",
+   "lat": 36.93000030517578,
+   "lng": -76.00666809082031,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639168",
+   "name": "Virginia Beach",
+   "lat": 36.8433,
+   "lng": -75.9717,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639207",
+   "name": "Rudee Inlet, interior channel",
+   "lat": 36.8317,
+   "lng": -75.9733,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8639208",
+   "name": "Rudee Inlet entrance",
+   "lat": 36.8317,
+   "lng": -75.9683,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639214",
+   "name": "Rudee Heights, Lake Wesley",
+   "lat": 36.825,
+   "lng": -75.975,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639219",
+   "name": "Lake Rudee, south end",
+   "lat": 36.825,
+   "lng": -75.9817,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8639348",
+   "name": "Money Point",
+   "lat": 36.77819444444445,
+   "lng": -76.30186111111111,
+   "state": "VA",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8639414",
+   "name": "Deep Creek Entrance",
+   "lat": 36.755,
+   "lng": -76.2933,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8638610"
+  },
+  {
+   "id": "8639428",
+   "name": "Sandbridge",
+   "lat": 36.6917,
+   "lng": -75.92,
+   "state": "VA",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8651370",
+   "name": "DUCK PIER",
+   "lat": 36.18330001831055,
+   "lng": -75.74669647216797,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8651605",
+   "name": "Kitty Hawk (ocean)",
+   "lat": 36.1017,
+   "lng": -75.71,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8652226",
+   "name": "Jennettes Pier, Nags Head (ocean)",
+   "lat": 35.91,
+   "lng": -75.59169444444444,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8651370"
+  },
+  {
+   "id": "8652247",
+   "name": "Manns Harbor, Croatan Sound",
+   "lat": 35.9033,
+   "lng": -75.77,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8652437",
+   "name": "Oyster Creek, Croatan Sound",
+   "lat": 35.845,
+   "lng": -75.655,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8652547",
+   "name": "Roanoke Marshes Light, Croatan Sound",
+   "lat": 35.8117,
+   "lng": -75.7,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8652587",
+   "name": "OREGON INLET MARINA",
+   "lat": 35.79569444444444,
+   "lng": -75.54819444444445,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8652591",
+   "name": "Roanoke Sound Channel",
+   "lat": 35.7983,
+   "lng": -75.5833,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8652587"
+  },
+  {
+   "id": "8652648",
+   "name": "Old House Channel",
+   "lat": 35.77669906616211,
+   "lng": -75.58499908447266,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8652657",
+   "name": "Oregon Inlet Channel",
+   "lat": 35.7733,
+   "lng": -75.5583,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8652587"
+  },
+  {
+   "id": "8652659",
+   "name": "Oregon Inlet Bridge",
+   "lat": 35.7733,
+   "lng": -75.5383,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8652587"
+  },
+  {
+   "id": "8652678",
+   "name": "Oregon Inlet (USCG Station)",
+   "lat": 35.7683,
+   "lng": -75.5267,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8652737",
+   "name": "Davis Slough",
+   "lat": 35.7483,
+   "lng": -75.5533,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8652587"
+  },
+  {
+   "id": "8653215",
+   "name": "Rodanthe, Pamlico Sound",
+   "lat": 35.595001220703125,
+   "lng": -75.4717025756836,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8653471",
+   "name": "Engelhard",
+   "lat": 35.5093994140625,
+   "lng": -75.98889923095703,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8653951",
+   "name": "Peter's Ditch",
+   "lat": 35.35013888888889,
+   "lng": -75.51202777777777,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8654400",
+   "name": "CAPE HATTERAS FISHING PIER",
+   "lat": 35.2233,
+   "lng": -75.635,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8654467",
+   "name": "Hatteras (ocean)",
+   "lat": 35.20859909057617,
+   "lng": -75.7042007446289,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8654769",
+   "name": "Ocracoke, Pamlico Sound",
+   "lat": 35.115501403808594,
+   "lng": -75.98690032958984,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8655151",
+   "name": "Cedar Island",
+   "lat": 35.01890182495117,
+   "lng": -76.31430053710938,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8655875",
+   "name": "Sea Level",
+   "lat": 34.875,
+   "lng": -76.3433,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8656613",
+   "name": "Swansboro, East Corbett Ave. Bridge",
+   "lat": 34.68659973144531,
+   "lng": -77.11810302734375,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8657002",
+   "name": "Sneads Ferry, New River",
+   "lat": 34.57630157470703,
+   "lng": -77.39540100097656,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8657167",
+   "name": "New River Inlet",
+   "lat": 34.5333,
+   "lng": -77.3417,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "8657419",
+   "name": "Ocean City Beach (fishing pier)",
+   "lat": 34.4517,
+   "lng": -77.495,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "8657813",
+   "name": "Hampstead",
+   "lat": 34.33940124511719,
+   "lng": -77.70600128173828,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8658120",
+   "name": "Wilmington",
+   "lat": 34.22669982910156,
+   "lng": -77.95330047607422,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8658145",
+   "name": "Shinn Point, ICWW",
+   "lat": 34.217899322509766,
+   "lng": -77.81230163574219,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8658163",
+   "name": "Wrightsville Beach",
+   "lat": 34.21330555555556,
+   "lng": -77.78669444444445,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8658501",
+   "name": "Orton Point",
+   "lat": 34.0567,
+   "lng": -77.94,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8658120"
+  },
+  {
+   "id": "8658559",
+   "name": "Wilmington Beach",
+   "lat": 34.0317,
+   "lng": -77.8933,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "8658579",
+   "name": "Sunny Point Army Base, Wharf no.3",
+   "lat": 34.0233,
+   "lng": -77.9467,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8658622",
+   "name": "Reaves Point",
+   "lat": 34.0033,
+   "lng": -77.955,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8658120"
+  },
+  {
+   "id": "8658654",
+   "name": "Sunny Point Army Base, Wharf no.1",
+   "lat": 33.99,
+   "lng": -77.9567,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8658120"
+  },
+  {
+   "id": "8658715",
+   "name": "Federal Point",
+   "lat": 33.9617,
+   "lng": -77.94,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8658120"
+  },
+  {
+   "id": "8658741",
+   "name": "Zekes Island",
+   "lat": 33.95,
+   "lng": -77.9517,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8658901",
+   "name": "Bald Head",
+   "lat": 33.88,
+   "lng": -78.0017,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8658120"
+  },
+  {
+   "id": "8659084",
+   "name": "Southport",
+   "lat": 33.915,
+   "lng": -78.0183,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8659086",
+   "name": "Fort Caswell",
+   "lat": 33.8967,
+   "lng": -78.0167,
+   "state": "NC",
+   "type": "S",
+   "reference_id": "8658120"
+  },
+  {
+   "id": "8659182",
+   "name": "Oak Island, Yaupon Beach",
+   "lat": 33.9017,
+   "lng": -78.0817,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8659414",
+   "name": "Varnamtown, Lockwoods Folly River",
+   "lat": 33.933101654052734,
+   "lng": -78.21890258789062,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8659665",
+   "name": "Bowen Point, Shallotte Inlet",
+   "lat": 33.915000915527344,
+   "lng": -78.37329864501953,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8659897",
+   "name": "Sunset Beach Pier",
+   "lat": 33.865,
+   "lng": -78.5067,
+   "state": "NC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8659899",
+   "name": "Sunset Beach Bridge",
+   "lat": 33.88166666666701,
+   "lng": -78.51,
+   "state": "",
+   "type": "S",
+   "reference_id": "8661070"
+  },
+  {
+   "id": "8660098",
+   "name": "Little River Neck, north end",
+   "lat": 33.87,
+   "lng": -78.5733,
+   "state": "SC",
+   "type": "S",
+   "reference_id": "8661070"
+  },
+  {
+   "id": "8660121",
+   "name": "Little River (town)",
+   "lat": 33.87,
+   "lng": -78.6083,
+   "state": "SC",
+   "type": "S",
+   "reference_id": "8665530"
+  },
+  {
+   "id": "8660147",
+   "name": "Dunn Sound, north end",
+   "lat": 33.86,
+   "lng": -78.58,
+   "state": "SC",
+   "type": "S",
+   "reference_id": "8661070"
+  },
+  {
+   "id": "8660148",
+   "name": "Dunn Sound, Little River Inlet",
+   "lat": 33.8583,
+   "lng": -78.57,
+   "state": "SC",
+   "type": "S",
+   "reference_id": "8661070"
+  },
+  {
+   "id": "8660195",
+   "name": "Dunn Sound, west end",
+   "lat": 33.8517,
+   "lng": -78.5883,
+   "state": "SC",
+   "type": "S",
+   "reference_id": "8661070"
+  },
+  {
+   "id": "8661070",
+   "name": "Springmaid Pier, Myrtle beach",
+   "lat": 33.654998779296875,
+   "lng": -78.91829681396484,
+   "state": "SC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "8665530",
+   "name": "CHARLESTON (Customhouse Wharf)",
+   "lat": 32.7808333,
+   "lng": -79.9236111,
+   "state": "SC",
+   "type": "R",
+   "reference_id": ""
+  },
+  {
+   "id": "TEC2789",
+   "name": "Cape Hatteras",
+   "lat": 35.23333333333299,
+   "lng": -75.516666666667,
+   "state": "",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "TEC2791",
+   "name": "Hatteras Inlet",
+   "lat": 35.2,
+   "lng": -75.733333333333,
+   "state": "",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "TEC2793",
+   "name": "Ocracoke Inlet",
+   "lat": 35.06666666666701,
+   "lng": -76.016666666667,
+   "state": "",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "TEC2837",
+   "name": "Bogue Inlet",
+   "lat": 34.650001525878906,
+   "lng": -77.0999984741211,
+   "state": "",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "TEC2847",
+   "name": "Cape Fear",
+   "lat": 33.85,
+   "lng": -77.96666666666701,
+   "state": "",
+   "type": "S",
+   "reference_id": "8654400"
+  },
+  {
+   "id": "TEC2863",
+   "name": "Castle Hayne, Northeast River",
+   "lat": 34.35,
+   "lng": -77.933333333333,
+   "state": "",
+   "type": "S",
+   "reference_id": "8658120"
+  }
+ ]
+}

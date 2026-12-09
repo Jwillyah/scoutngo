@@ -14,16 +14,34 @@
  */
 const HOUR = 3_600_000
 
-/** The hours the tile draws: the first daylight run with an hour still to come, at most `max`. */
-export function surfTileSpan<T extends { at: Date }>(series: readonly T[], now: Date, daylight: (t: Date) => boolean, max = 14): T[] {
+/*
+ * SIMPLE-8, 1.1 (8 Dec 3:42 PM, 1st Street Jetty: the chart was "one solid
+ * green block" with "clean → dark" and "3 ft" on it). An hour before dark the
+ * first daylight run is one hour long, and one bar drawn across the whole
+ * span is the block, the window shaded over all of it. A run with fewer than
+ * SURF_TILE_MIN_HOURS left is not a chart of hours: the next daylight run
+ * (tomorrow's) is drawn instead, when the series has one.
+ */
+export const SURF_TILE_MIN_HOURS = 3
+
+/** The series' daylight runs from this clock hour on, each a list of consecutive hours. */
+function daylightRuns<T extends { at: Date }>(series: readonly T[], now: Date, daylight: (t: Date) => boolean): T[][] {
   const hour0 = Math.floor(now.getTime() / HOUR) * HOUR
   const lit = series.filter((h) => h.at.getTime() >= hour0 && daylight(new Date(h.at.getTime() + HOUR / 2)))
-  if (lit.length === 0) return []
-  const run = [lit[0]]
-  for (const h of lit.slice(1)) {
-    if (h.at.getTime() - run[run.length - 1].at.getTime() > HOUR) break
-    run.push(h)
+  const runs: T[][] = []
+  for (const h of lit) {
+    const run = runs[runs.length - 1]
+    if (run !== undefined && h.at.getTime() - run[run.length - 1].at.getTime() <= HOUR) run.push(h)
+    else runs.push([h])
   }
+  return runs
+}
+
+/** The hours the tile draws: the first daylight run with an hour still to come (the next one when it has under SURF_TILE_MIN_HOURS left), at most `max`. */
+export function surfTileSpan<T extends { at: Date }>(series: readonly T[], now: Date, daylight: (t: Date) => boolean, max = 14): T[] {
+  const [first, second] = daylightRuns(series, now, daylight)
+  if (first === undefined) return []
+  const run = first.length < SURF_TILE_MIN_HOURS && second !== undefined ? second : first
   return run.slice(0, max)
 }
 

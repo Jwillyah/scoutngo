@@ -104,7 +104,9 @@ tests/surfMorning.ts loads a folder for a test.
 | Tue 8 Dec | 6:28 PM | 1st Street Jetty | | | | kept tests/data/surf-mornings/2026-12-08-1828-vb-1st-street-jetty/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
 | Tue 8 Dec | 6:28 PM | Virginia Beach Pier | | | | kept tests/data/surf-mornings/2026-12-08-1828-vb-fishing-pier/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
 | Tue 8 Dec | 6:28 PM | Sandbridge | | | | kept tests/data/surf-mornings/2026-12-08-1828-sandbridge/ (marine MISS (fresh), wind MISS (fresh), hr 2026-12-08T23Z); not a morning |
-| Wed 9 Dec | | | | | | |
+| Wed 9 Dec | ~7:30 AM | VB (1st St Jetty) | 1–2 ft Poor–fair · "Best 7a–12p clean and offshore" | 1st St Jetty 1–2 ft, "Clean but only knee+… offshore winds… dawn to midday"; Croatan 0–1 ft | | **HIT** on size, window and wind (SIMPLE-8 4.5) |
+| Wed 9 Dec | 8:03 AM | VB (North End) | 1–2 ft Poor–fair | North End Very poor 0–1 ft; 1st St Jetty 1–2 ft; Croatan 0–1 ft | | quality one step kind at North End (4.6); check "Virginia Beach" is not taking 1st St Jetty's exposure for the whole beach |
+| Wed 9 Dec | 8:25 AM | VB (North End) | 1–2 ft Poor–fair | North End **Flat** (0.4 ft) today and tomorrow | | **MISS** (4.11, 4.13): over-call. Buoys page the same minute: "≈ 0.2 ft at this beach, forecast ≈ 0.3 ft"; the header said 1–2 |
 | Thu 10 Dec | | | | | | |
 | Fri 11 Dec | | | | | | |
 | Sat 12 Dec | | | | | | |
@@ -121,3 +123,30 @@ tests/surfMorning.ts loads a folder for a test.
   4:20–4:41 PM through blue hour (the Belt of Venus), better than the WSW view inland. The E-facing
   oceanfront pick matched the cams. Held in tests/skyTruth1207.test.ts (S2.9.4–5: the 7 Dec shape fires the
   pink line and ranks an E-facing oceanfront spot Good; 4 Dec's deck overhead does not fire).
+
+## SIMPLE-8 · truth log, 8–9 Dec (batch-simple8.md)
+
+Logged here, not coded.
+
+- **HIT · Tue 8 Dec sunset, Virginia Beach (S1.4).** Called "Flat ●○○○○". The sky was clear with a faint
+  yellow horizon glow (photos 5:44 PM). Step 1 said, about 1 seen.
+- **HIT · Wed 9 Dec sunrise (S4.4).** Called "Some color ●●●○○ (2–4)". The Croatan / Sandbridge cams showed
+  orange and peach with a glowing low deck, about 3–4.
+- **HIT · Wed 9 Dec fog (S4.6).** "Fog possible now" on the home at 8:03 AM, the fog window shaded on the
+  Weather page's chart; the VB Pier cam at 8:03 showed haze and mist over the beach.
+- **Surf, 9 Dec:** HIT on size, window and wind at 1st St Jetty (4.5); one step kind at North End (4.6);
+  MISS at North End, Flat (0.4 ft) against our 1–2 ft (4.11, 4.13). Rows in the surf table above.
+- **Rain, Wed 9 Dec (S4.8, S4.9).** 8:15 AM: "Rain in 39 min · Light · from 8:55 AM". 8:19 AM: the banner
+  was gone (no rain expected). Jwilly to log whether it rained about 8:55. Both calls count for the rain
+  record (docs/our-record.md).
+- **Temperature now, Wed 9 Dec 7:46 AM (S4.1).** Ours 45° (the 7 AM forecast hour, "High cloud ·
+  forecast"), H/L 53/45; Apple 35°, 57/33; The Weather Channel (Pembroke) 41° (feels 39°), 55/46. A miss
+  of 4–10°. Still 45° on the home at 8:03.
+- **Tide times, Wed 9 Dec (S4.11).** Surfline (North End): high 7:31 AM 4.1 ft, low 1:58 PM 0.4 ft. Ours
+  (Cape Henry): high 7:51 AM 3.5 ft, low 2:22 PM 0.2 ft. A different station, about 20 minutes apart:
+  check the nearest-station pick for the Oceanfront (Rudee Inlet or Lynnhaven may fit better than Cape
+  Henry), and show the station name on the chart.
+- **Wind, 8:32 AM, 10 AM–2 PM, the same minute (S4.13):** home tile 6 / 8 / 10 kt; Wind page "building to
+  8 kt by 2 PM"; Surf › Wind 4 kt at 11 AM, 5 at 1 PM, 3 at 3 PM; the map 2 kt now. Not graded against a
+  station: the finding is that four pages disagreed.
+

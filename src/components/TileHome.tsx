@@ -5,7 +5,7 @@ import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
-import { firstFun, tideAt } from '../core/homeCards.ts'
+import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
 import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
@@ -75,7 +75,8 @@ import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormTiles, warningCard } from '../core/stormWords.ts'
 import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
-import { useTide } from '../lib/useTide.ts'
+import type { TideExtreme } from '../core/tide.ts'
+import { savedTideNear, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { stationLabel } from '../core/tideWater.ts'
 
@@ -340,7 +341,22 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const pink = pinkLine === null || kept.event === null ? null : { text: pinkLine.text, event: kept.event.at.getTime() }
   const better = call === null || kept.event === null || Math.abs(kept.event.at.getTime() - call.event.getTime()) > 30 * 60_000 ? null : betterAt(kept.ranked, skyStep(call.read), venue, units.distance === 'ft')
   const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), peak: peakOf(call.read, call.verdict)?.getTime() ?? null }
-  const tidePart: TidePart = { turns: brief.turns.filter((x) => x.at.getTime() > now.getTime() - 14 * HOUR).slice(0, 12).map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) }
+  /*
+   * SIMPLE-8, 1.1 (8 Dec 3:42 PM, 1st Street Jetty: Tide "—"): the month
+   * table first, else the day's predictions useTide holds (the same station),
+   * else a month saved on this phone; never a dash while any of them has a
+   * turn to come (src/core/homeCards.ts tideTileTurns).
+   */
+  const tideHere = useTide(venue, now)
+  const tideStation = tideHere.status === 'ok' ? tideHere.station.id : null
+  const toTurns = (list: readonly TideExtreme[] | null) => list?.map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) ?? null
+  const monthAhead = brief.turns.some((x) => x.at.getTime() > now.getTime())
+  const savedTurns = useMemo(
+    () => (monthAhead ? null : savedTideNear(venue, tideStation, new Date(now.getTime() - TILE_TURNS_BACK_MS))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [monthAhead, venue.lat, venue.lon, tideStation, Math.floor(now.getTime() / HOUR)],
+  )
+  const tidePart: TidePart = { turns: tideTileTurns([toTurns(brief.turns), toTurns(tideHere.status === 'ok' ? tideHere.predictions.extremes : null), toTurns(savedTurns)], now.getTime()) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
   /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word, named, within 25 mi (src/core/homeDay.ts windSideAt). */
@@ -469,7 +485,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       weather: { live: weatherPart, settled: st.sea && fr.settled, dataAt: freshOf.weather.dataAt, ...lastSaved<WeatherPart>((d) => d.tempC === null && d.hiC === null && (d.strip == null || d.strip.length === 0)) },
       sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt },
       surf: { live: surfPart, settled: surf.settled && st.facing, dataAt: freshOf.surf.dataAt, ...lastSaved<SurfPart>((d) => d.value === null && d.bars.length === 0) },
-      tide: { live: tidePart, settled: st.tide, valid: tideLive, dataAt: freshOf.tide.dataAt },
+      /* SIMPLE-8, 1.1: a table with a turn to come is an answer, whichever source it came from; one with none never covers the turns this phone last showed. */
+      tide: { live: tidePart, settled: st.tide || tideLive(tidePart, now.getTime()), valid: tideLive, dataAt: freshOf.tide.dataAt, empty: (d: TidePart) => !tideLive(d, now.getTime()), maxMs: SAVED_TODAY_MS },
       wind: { live: windPart, settled: st.sea && st.facing, dataAt: freshOf.wind.dataAt, ...lastSaved<WindPart>((d) => d.value === null && d.steps === null) },
       fish: { live: fishPart, settled: st.sea, dataAt: freshOf.fish.dataAt },
       drone: { live: dronePart, settled: st.sea, dataAt: freshOf.drone.dataAt, ...lastSaved<DronePart>((d) => d.value === null && d.bars.length === 0) },
@@ -712,9 +729,20 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon)) return { label: 'Tide', value: { text: 'None here' }, line: [{ text: OUTSIDE_US_SHORT['noaa-tide'] }], pic: null }
       const p = shown.tide
       if (p === null) return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
+      const head = tideTileNext(p.data.turns, now.getTime())
+      /*
+       * SIMPLE-8, 1.1: no turn to come from any source. While the station is
+       * still being asked that is a skeleton (a value on its way, never a
+       * dash); a station too far, or a table that did not load, says so.
+       */
+      if (head === null) {
+        if (tideHere.status === 'loading' || tideHere.status === 'idle') return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
+        if (tideHere.status === 'no-station') return { label: 'Tide', value: { text: 'None near' }, line: [{ text: 'no tide station near' }], pic: null }
+        return { label: 'Tide', value: null, line: [{ text: "the tide table didn't load" }], pic: null }
+      }
       const turns = p.data.turns.map((x) => ({ at: new Date(x.at), feet: x.feet, kind: x.kind }))
-      const next = turns.find((x) => x.at.getTime() > now.getTime()) ?? null
-      const after = next === null ? null : (turns.find((x) => x.at.getTime() > next.at.getTime()) ?? null)
+      const next = { ...head.next, at: new Date(head.next.at) }
+      const after = head.after === null ? null : { ...head.after, at: new Date(head.after.at) }
       const from = now.getTime() - 2 * HOUR
       const to = now.getTime() + 10 * HOUR
       const x = (t: number) => (t - from) / (to - from)
@@ -726,8 +754,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const inSpan = turns.filter((t) => t.at.getTime() > from && t.at.getTime() < to)
       return {
         label: 'Tide',
-        value: next === null ? null : { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
-        line: next === null ? null : [{ text: `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
+        value: { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
+        line: [{ text: `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
         pic: curve.length < 2 ? null : <TidePic curve={curve} now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }} turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))} />,
       }
     }

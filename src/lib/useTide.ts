@@ -1,9 +1,10 @@
 import { retrying } from './retrying.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import { STATION_USABLE_KM, type TideStation } from '../core/tide.ts'
+import { STATION_USABLE_KM, type TideExtreme, type TideStation } from '../core/tide.ts'
 import { tideStationOrder } from '../core/tideWater.ts'
-import { fetchPredictions, fetchStations, type TidePredictions } from './noaa.ts'
+import { fetchPredictions, fetchStations, storedStations, type TidePredictions } from './noaa.ts'
+import { savedMonthExtremes } from './tideSheetData.ts'
 import { coastFacing } from './coast.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 
@@ -54,6 +55,24 @@ export const chosenFor = (at: LatLon): string | null => chosen.get(spotKey(at)) 
 
 /** How many stations to try before giving up. See the loop below. */
 export const STATION_ATTEMPTS = 3
+
+/**
+ * SIMPLE-8, 1.1: a month of turns saved on this phone for the spot's station,
+ * read at once (never asked): the station useTide answered with when it has,
+ * else the one the spot used before, else the spot's station order from the
+ * list this phone holds (src/core/tideWater.ts tideStationOrder). Null when
+ * none is saved. The home's Tide tile shows it while the month is on its way.
+ */
+export function savedTideNear(at: LatLon, stationId: string | null, from: Date): TideExtreme[] | null {
+  const list = storedStations()
+  const ids = [stationId, chosenFor(at), ...(list === null ? [] : tideStationOrder(at, list, STATION_ATTEMPTS).map((c) => c.station.id))]
+  for (const id of [...new Set(ids)]) {
+    if (id === null) continue
+    const saved = savedMonthExtremes(id, from)
+    if (saved !== null) return saved.value
+  }
+  return null
+}
 
 /*
  * ONE TIDE PER SPOT AND DAY (Batch SIMPLE-3, Section 0). Every screen's

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { surfScale, surfTileSpan, surfTileTicks } from '../src/core/surfTileSpan.ts'
+import { surfScale, SURF_TILE_MIN_HOURS, surfTileSpan, surfTileTicks } from '../src/core/surfTileSpan.ts'
 import { daylightAt } from '../src/lib/surfTapIn.ts'
 import { formatShortHour } from '../src/core/timezone.ts'
 
@@ -51,5 +51,52 @@ describe('D1.1: one height label at the top of the scale, the bars by quality', 
   it('the top is whole feet and never under the floor', () => {
     expect(surfScale([0.8, 1.6, null], 2)).toEqual({ top: 2, label: '2 ft' })
     expect(surfScale([2.2, 3.1], 2)).toEqual({ top: 4, label: '4 ft' })
+  })
+})
+
+/*
+ * SIMPLE-8, 1.1 (Tue 8 Dec 3:42 PM, 1st Street Jetty: "one solid green
+ * block" with "clean → dark" and "3 ft" on it). Sunset there was 4:50 PM, so
+ * the first daylight run from 3 PM held ONE hour (the 3-4 PM hour, stamped
+ * 3:30): one bar across the whole tile, the window shaded over all of it.
+ */
+describe('SIMPLE-8, 1.1: an hour before dark is not a chart', () => {
+  const JETTY = { lat: 36.8318, lon: -75.9678 }
+  /* Mid-hour stamps, as the series has them. */
+  const half = Array.from({ length: 48 }, (_, i) => ({ at: new Date(Date.parse('2026-12-08T12:30:00Z') + i * HOUR) }))
+  const now = new Date('2026-12-08T20:42:00Z') /* 3:42 PM EST */
+  const firstRun = () => {
+    /* The rule before: the first daylight run from this hour, whatever its length. */
+    const hour0 = Math.floor(now.getTime() / HOUR) * HOUR
+    const lit = half.filter((h) => h.at.getTime() >= hour0 && daylightAt(JETTY)(new Date(h.at.getTime() + HOUR / 2)))
+    const run = [lit[0]]
+    for (const h of lit.slice(1)) {
+      if (h.at.getTime() - run[run.length - 1].at.getTime() > HOUR) break
+      run.push(h)
+    }
+    return run
+  }
+  it('evidence: the first daylight run at 3:42 PM is one hour', () => {
+    expect(firstRun()).toHaveLength(1)
+    expect(hour(firstRun()[0].at)).toBe('3p')
+  })
+  it('at 3:42 PM the tile draws tomorrow\'s daylight, hour by hour, and no dark hour', () => {
+    const span = surfTileSpan(half, now, daylightAt(JETTY))
+    expect(span.length).toBeGreaterThanOrEqual(9)
+    expect(hour(span[0].at)).toBe('7a')
+    expect(span.every((h) => daylightAt(JETTY)(new Date(h.at.getTime() + HOUR / 2)))).toBe(true)
+    expect(span.every((h, i) => i === 0 || h.at.getTime() - span[i - 1].at.getTime() === HOUR)).toBe(true)
+    expect(surfTileTicks(span, now, hour, day(now))[0].text).toBe('Wed 7a')
+  })
+  it('with SURF_TILE_MIN_HOURS or more of light left, today\'s run stays', () => {
+    /* 1:42 PM: the 1, 2 and 3 PM hours are lit. */
+    const early = new Date('2026-12-08T18:42:00Z')
+    const span = surfTileSpan(half, early, daylightAt(JETTY))
+    expect(span.length).toBeGreaterThanOrEqual(SURF_TILE_MIN_HOURS)
+    expect(surfTileTicks(span, early, hour, day(early))[0].text).toBe('now')
+  })
+  it('a short run with no next run in the series is still drawn (never nothing for something)', () => {
+    const short = half.filter((h) => h.at.getTime() < Date.parse('2026-12-08T22:00:00Z'))
+    expect(surfTileSpan(short, now, daylightAt(JETTY))).toHaveLength(1)
   })
 })

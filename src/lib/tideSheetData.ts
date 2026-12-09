@@ -99,21 +99,27 @@ export async function fetchMonthExtremes(stationId: string, from: Date) {
   const begin = ymd(from)
   const end = ymd(new Date(from.getTime() + MONTH_DAYS * 86_400_000))
   const params = new URLSearchParams({ product: 'predictions', application: APPLICATION, begin_date: begin, end_date: end, datum: 'MLLW', station: stationId, time_zone: 'gmt', units: 'english', format: 'json', interval: 'hilo' })
-  const parse = (p: unknown) => {
-    const list = parseExtremes(p)
-    return list.length === 0 ? null : list
-  }
-  const answer = await liveOrSaved<TideExtreme[]>(`tide-month|${stationId}|${begin}`, `${PREDICTIONS_URL}?${params}`, parse)
+  const answer = await liveOrSaved<TideExtreme[]>(`tide-month|${stationId}|${begin}`, `${PREDICTIONS_URL}?${params}`, parseMonth)
   if (answer !== null) return answer
-  /*
-   * NO SIGNAL, AND NOTHING SAVED FROM THIS EXACT DAY: a month saved from
-   * another start (a venue saved for offline days ago) still holds these
-   * turns. Only its turns from `from` on are used; a table that has none is
-   * not one.
-   */
+  return savedMonthExtremes(stationId, from)
+}
+
+const parseMonth = (p: unknown) => {
+  const list = parseExtremes(p)
+  return list.length === 0 ? null : list
+}
+
+/*
+ * NO SIGNAL, AND NOTHING SAVED FROM THIS EXACT DAY: a month saved from
+ * another start (a venue saved for offline days ago) still holds these
+ * turns. Only its turns from `from` on are used; a table that has none is
+ * not one. SIMPLE-8, 1.1: read on its own too, at once, by the home's Tide
+ * tile while the month is still on its way (src/lib/useTide.ts savedTideNear).
+ */
+export function savedMonthExtremes(stationId: string, from: Date): { value: TideExtreme[]; savedAt: string | null } | null {
   for (const key of savedKeys(`tide-month|${stationId}|`)) {
     const saved = readForecast(key)
-    const list = saved === null ? null : parse(saved.payload)
+    const list = saved === null ? null : parseMonth(saved.payload)
     const ahead = list?.filter((e) => e.at.getTime() >= from.getTime() - 86_400_000) ?? []
     if (saved !== null && ahead.length > 0) return { value: ahead, savedAt: saved.fetchedAt }
   }
