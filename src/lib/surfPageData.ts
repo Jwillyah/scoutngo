@@ -17,6 +17,7 @@ import { nowcastAt, type StationObs } from '../core/nowcast.ts'
 import { buoyFaceFt, correctedRange, type SkillSample, type SpotStats, type SurfRange } from '../core/spotSkill.ts'
 import { buoyConsensus, cappedMiss, LEAN_CAP_FT, leanRange, surfLean, type SurfLean } from '../core/surfNowcast.ts'
 import { peakHour, seaSpreadFt } from '../core/surfRange.ts'
+import { asSwellPart, drivingPeriodS, forecastParts } from '../core/surfReads.ts'
 import { zonedTimeToUtc } from '../core/timezone.ts'
 import type { WatchReading } from '../core/swellWatch.ts'
 import type { BuoyReading } from './buoy.ts'
@@ -48,6 +49,8 @@ export interface RangeHour {
   quality: SurfQuality
   /** Whether the wind sea dominates the swell at the beach this hour (src/core/surfTransform.ts windSeaDominates); null when the sea's parts could not be worked out. */
   windSeaDominant: boolean | null
+  /** SIMPLE-8, 1.2: the period of the part that drives the call (src/core/surfReads.ts drivingPeriodS), seconds; null when not known. */
+  drivingS: number | null
 }
 
 /*
@@ -103,7 +106,10 @@ export function rangeHourAt(marine: Hourly, wind: Hourly | null, at: Date, facin
   const windKt = mps === null ? null : mps / 0.514444
   /* Batch FIX, Section 3.1: the wind sea against the swell at the beach, the buoy's own near its reading, else the forecast's. */
   const b = obs?.buoy ?? null
-  const kinds = b !== null && Math.abs(at.getTime() - b.at) <= LEAN_BUOY_MAX_AGE_MS ? b.parts : forecastSeaKinds((n) => hourlyAt(marine, n, at))
+  const buoyHour = b !== null && Math.abs(at.getTime() - b.at) <= LEAN_BUOY_MAX_AGE_MS
+  const kinds = buoyHour ? b.parts : forecastSeaKinds((n) => hourlyAt(marine, n, at))
+  /* SIMPLE-8, 1.2: the part that drives the call, from the same parts the swell line reads (src/lib/useSurfNow.ts seaNow): the fresh buoy's, else the forecast's. */
+  const drivingS = drivingPeriodS(buoyHour ? b.parts.map(asSwellPart) : forecastParts((n) => hourlyAt(marine, n, at)), facing)
   const windSeaDominant = windSeaDominates(seaEnergyAtBeach(kinds, facing, factor))
   /* SIMPLE-7, S2.5: the one chop rule (src/core/surfCall.ts chopAt): offshore at 15 kt or less is never choppy. */
   const chop = chopAt(windKt, from, facing, windSeaDominant)
@@ -126,8 +132,9 @@ export function rangeHourAt(marine: Hourly, wind: Hourly | null, at: Date, facin
     tag: surfTag(range.centerFt, shape),
     windKt,
     chop,
-    quality: surfQuality(range.centerFt, chop, shape, s.periodS, { kt: windKt, side: from === null || facing === null ? null : windSide(from, facing) }),
+    quality: surfQuality(range.centerFt, chop, shape, s.periodS, { kt: windKt, side: from === null || facing === null ? null : windSide(from, facing) }, drivingS),
     windSeaDominant,
+    drivingS,
   }
 }
 

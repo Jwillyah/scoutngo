@@ -314,3 +314,9 @@
   color: var(--white);
   font: inherit;
 }
+/* SIMPLE-8, 1.2: calm with no direction, the calm circle in the arrow's white. */
+.sglass__calm {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 2.5;
+}

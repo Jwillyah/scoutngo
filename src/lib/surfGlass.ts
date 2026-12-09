@@ -14,6 +14,7 @@
  */
 import type { SwellPart } from '../core/surfReads.ts'
 import { swellOf } from '../core/surfReads.ts'
+import { isCalmGlassy } from '../core/surfCall.ts'
 import { bestWeekDay, surfQualityStep, type QualityStep } from '../core/surfWeekRows.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import type { RangeHour } from './surfPageData.ts'
@@ -106,4 +107,54 @@ export const WEEK_LABEL_GAP = 4
 export function weekLabelFit(text: string, colPx: number, fontPx: number): number | null {
   const room = colPx - WEEK_LABEL_GAP
   return text.length * fontPx * WEEK_LABEL_EM <= room ? null : Math.max(1, room)
+}
+
+/*
+ * THE TAB FOLLOWS THE PAGE (SIMPLE-8, 1.3; 8 Dec 3:43 PM: "Cams" lit while the
+ * page showed the Surf view). Surf, Week and Cams are places on one scroll,
+ * and the lit tab was only ever set by a tap: tap Cams, scroll back up by
+ * hand, and Cams stayed lit over the Surf view. Now the scroll decides: the
+ * last place whose top has reached the reading line (TAB_LINE of the view
+ * down from its top) is the lit tab; at the very end of the scroll, a place
+ * whose top is on screen (it cannot rise further) wins. Nothing reached:
+ * the first.
+ *
+ *   tops    each place's top, px, from the top of the scroll's view (above it: negative), page order
+ *   viewH   the view's height, px
+ *   atEnd   scrolled to the end (and not still at the start)
+ */
+export const TAB_LINE = 0.3
+export function tabAtScroll<T extends string>(tops: readonly { tab: T; top: number }[], viewH: number, atEnd: boolean): T | null {
+  if (tops.length === 0) return null
+  let lit = tops[0].tab
+  for (const p of tops) {
+    if (!Number.isFinite(p.top)) continue
+    if (p.top <= viewH * TAB_LINE || (atEnd && p.top < viewH)) lit = p.tab
+  }
+  return lit
+}
+
+/*
+ * THE WIND TILE'S WORDS (SIMPLE-8, 1.2; 8 Dec: "3 kt · the side not known",
+ * "0 kt · the side not known"). Under CALM_KT (3 kt) the one wind drops its
+ * direction (src/core/markerWind.ts calmDirection: calm has no direction),
+ * leanHourly writes that into the hour the surf read takes its side from, and
+ * the tile said it did not know a side it had no use for. Under
+ * CALM_GLASSY_KT (5 kt, the surf call's "Calm · glassy" and the home Wind
+ * tile's "Calm ·", src/core/homeDay.ts windCalmSide) the tile leads with
+ * "Calm", the side after it when the read has one; the speed goes to the
+ * small line. From 5 kt the side is the read's (the beach's facing against
+ * the wind), and when there is none the small line says which is missing.
+ */
+export interface WindTileWords {
+  /** "Calm" under CALM_GLASSY_KT; null: the speed leads. */
+  lead: string | null
+  small: string
+}
+export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null): WindTileWords {
+  if (windKt === null || !Number.isFinite(windKt)) return { lead: null, small: 'the forecast did not say' }
+  if (isCalmGlassy(windKt)) return { lead: 'Calm', small: [speed, turn].filter((x) => x !== null).join(' · ') || 'under 5 kt' }
+  if (turn !== null) return { lead: null, small: turn }
+  if (side === null) return { lead: null, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
+  return { lead: null, small: ONSHORE.has(side) ? 'onshore now' : 'no onshore turn in 24 h' }
 }

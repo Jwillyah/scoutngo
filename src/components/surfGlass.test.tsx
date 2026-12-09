@@ -24,9 +24,14 @@ import type { WaterState } from '../lib/waterTemp.ts'
 vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
 vi.stubGlobal('document', { body: {} })
 
-const state: { water: WaterState; cams: CamAt[] | null } = { water: { status: 'none' }, cams: null }
+const state: { water: WaterState; cams: CamAt[] | null; camsFrom: unknown } = { water: { status: 'none' }, cams: null, camsFrom: null }
 vi.mock('../lib/waterTemp.ts', async (orig) => ({ ...(await orig<object>()), useWaterTemp: () => state.water }))
-vi.mock('../lib/useSurfCams.ts', () => ({ useSurfCams: () => ({ list: state.cams, picked: null, pick: () => undefined }) }))
+vi.mock('../lib/useSurfCams.ts', () => ({
+  useSurfCams: (from: unknown) => {
+    state.camsFrom = from
+    return { list: state.cams, picked: null, pick: () => undefined }
+  },
+}))
 vi.mock('../lib/useBuoyPage.ts', () => ({ useBuoyPage: () => ({ board: { kind: 'none', reason: 'x' }, retry: () => undefined, marine: null, marineFailed: false, facing: null }) }))
 
 const { SurfGlass } = await import('./SurfGlass.tsx')
@@ -238,5 +243,38 @@ describe('SIMPLE-7b: the week chart and the Water tile', () => {
     expect(text(card)).not.toContain('—')
     state.water = WATER_OK
     expect(page()).toContain('data-sg-card="water"')
+  })
+})
+
+describe('SIMPLE-8, 1.3: the cams are measured from the spot the page reads', () => {
+  it('8 Dec, Sandbridge: the page asks the cams near the spot, not near the phone\'s place', () => {
+    const PHONE = { lat: 36.85, lon: -75.98 }
+    renderToStaticMarkup(<SurfGlass now={NOW} timeZone={TZ} venue={PHONE} spot={SPOT} placeName="Sandbridge" sea={sea} stats={NONE} units={UNITS} station={null} tide={{ status: 'loading' }} how={<p>how</p>} onBack={() => {}} onMore={() => {}} />)
+    expect(state.camsFrom).toEqual(SPOT)
+  })
+})
+
+describe('SIMPLE-8, 1.2: the wind tile', () => {
+  it('under 5 kt it leads with Calm, the speed on the small line; never "the side not known"', () => {
+    const still: Hourly = { times, values: { wind_speed_10m: flat(1.3), wind_direction_10m: flat(340) } }
+    const h = page({ sea: { ...sea, wind: still } })
+    const card = h.slice(h.indexOf('data-sg-card="wind"'), h.indexOf('</section>', h.indexOf('data-sg-card="wind"')))
+    expect(card).toContain('data-wind-lead="Calm"')
+    expect(text(card)).toMatch(/Calm/)
+    expect(text(card)).toMatch(/3 kt/)
+    expect(card).not.toMatch(/side not known/)
+    /* The direction is known at 2.5 kt in the forecast: the arrow is drawn on the land and sea. */
+    expect(card).toContain('data-arrow')
+    expect(card).toContain('data-sea')
+  })
+  it('at 7.8 kt the speed leads and the side follows', () => {
+    const card = page().slice(page().indexOf('data-sg-card="wind"'))
+    expect(card).toContain('data-wind-lead=""')
+    expect(card).not.toMatch(/side not known/)
+  })
+  it('no swell parts: no empty Swell tile beside the wind', () => {
+    const none: Hourly = { times, values: { wind_speed_10m: flat(4), wind_direction_10m: flat(270) } }
+    const h = page({ sea: { ...sea, marine: { times, values: { wave_height: flat(0), wave_period: flat(7), wave_direction: flat(100) } }, buoy: null, wind: none } })
+    expect(h).not.toContain('data-sg-card="swell"')
   })
 })

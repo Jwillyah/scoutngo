@@ -172,5 +172,11 @@ const drive = (p: SwellPart, facing: number | null): number =>
 export const swellOf = (parts: readonly SwellPart[], facing: number | null = null): SwellPart | null =>
   [...parts].sort((a, b) => drive(b, facing) - drive(a, facing) || b.ft - a.ft)[0] ?? null
 
+/** SIMPLE-8, 1.2: a transform part (metres) as a swell row (feet), unnamed, for swellOf. */
+export const asSwellPart = (p: { heightM: number | null; periodS: number | null; fromDeg: number | null }): SwellPart => ({ name: '', ft: (p.heightM ?? 0) * FT, periodS: sanePeriod(p.periodS), fromDeg: saneAzimuth(p.fromDeg) })
+
+/** SIMPLE-8, 1.2: the period of the part that drives the call (swellOf), seconds; null when it has none. The quality's short-sea cap reads it (src/core/surfCall.ts SHORT_DRIVE_CAP_S). */
+export const drivingPeriodS = (parts: readonly SwellPart[], facing: number | null = null): number | null => swellOf(parts.filter((p) => p.ft > 0), facing)?.periodS ?? null
+
 /** The row's name for the part that drives the call (SIMPLE-7b): a wind sea is never called a swell. */
 export const drivingPartLabel = (p: SwellPart | null): 'Swell' | 'Wind sea' => (p !== null && p.name === WIND_WAVES ? 'Wind sea' : 'Swell')

@@ -5,7 +5,7 @@ import { venueToday } from '../core/eventDay.ts'
 import { PROVISIONAL_BELOW, regionEvidence, regionOf } from '../core/beachFactor.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { LEAN_CAP_FT, SURF_FADE_MS } from '../core/surfNowcast.ts'
-import { CHOP_WIND_KT } from '../core/surfCall.ts'
+import { CHOP_WIND_KT, surfBand } from '../core/surfCall.ts'
 /* The pill's colour by quality (Fair the board's teal, Good its amber, the rest plain): one mapping with the Week bars, src/core/surfWeekRows.ts. */
 import { surfQualityTone } from '../core/surfWeekRows.ts'
 import { PART_GONE_DEG, PERIOD_LONG_S, PERIOD_SHORT_S, periodShare } from '../core/surfTransform.ts'
@@ -15,7 +15,7 @@ import { type LatLon } from '../core/geo.ts'
 import { camDistanceKnown, camsNear, type SkyCam } from '../core/skyCams.ts'
 import { distanceMeters } from '../core/geo.ts'
 import { BAND_FLOOR_FT, skillLine, UNTESTED_ERROR_FT, type SkillSample, type SpotStats } from '../core/spotSkill.ts'
-import { forecastWord } from '../core/buoyHeadline.ts'
+import { forecastRangeWord } from '../core/buoyHeadline.ts'
 import { BUOY_MATCH_FT, camDistance, chartTopFt, cleanRuns, SURF_SPREAD_SOURCE } from '../core/surfRange.ts'
 import { bestWindow, faceLight, type FaceLight } from '../core/surfShoot.ts'
 import { buoyParts, partWords, rangeSizeWords } from '../core/surfReads.ts'
@@ -394,6 +394,8 @@ function BuoyCard({ buoy, facing, factor, marine, wind, stats, clock }: { buoy: 
     )
   const face = buoyFaceFt(buoy, facing, factor)
   const there = marine === null ? null : rangeHourAt(marine, wind, buoy.at, facing, stats, factor)
+  /* SIMPLE-8, 1.2: the buoy against that hour's range, as the Sky Glass page says it (src/core/buoyHeadline.ts forecastRangeWord). */
+  const vsRange = there === null || face === null ? null : forecastRangeWord(face, ...surfBand(there.centerFt))
   const name = buoy.buoy.name
     .replace(/\s*\(\d+\)\s*$/, '')
     .replace(/,\s*[A-Z]{2}$/, '')
@@ -411,7 +413,7 @@ function BuoyCard({ buoy, facing, factor, marine, wind, stats, clock }: { buoy: 
         </p>
         {face === null ? null : (
           <p className="dsurf__small" data-buoy-faces>
-            As faces at this beach ≈ {face.toFixed(1)} ft{there === null ? ' · the forecast did not say for that hour' : forecastWord(face, there.centerFt) === null ? '' : ` · ${forecastWord(face, there.centerFt)}`}
+            As faces at this beach ≈ {face.toFixed(1)} ft{there === null ? ' · the forecast did not say for that hour' : vsRange === null || vsRange === 'matches the forecast' ? '' : ` · ${vsRange}`}
           </p>
         )}
         {split.length === 0 ? null : <p className="dsurf__small">{split.map((p) => `${p.name.toLowerCase()} ${partWords(p)}${p.fromDeg === null ? '' : ` ${compass(p.fromDeg)}`}`).join(' · ')}</p>}

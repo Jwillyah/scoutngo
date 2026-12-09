@@ -27,3 +27,23 @@ export function forecastWord(faceFt: number | null, forecastFaceFt: number | nul
   const v = buoyVsForecast(faceFt, forecastFaceFt)
   return v === 'in line with' ? null : `${v} forecast` as 'bigger than forecast' | 'smaller than forecast'
 }
+
+/*
+ * AGAINST THE RANGE THE HEADER PRINTS (SIMPLE-8, 1.2; 8 Dec 3:42 PM, 1st St
+ * Jetty: the header said 2–3 ft and the buoy tile "≈ 2.4 ft at this beach ·
+ * bigger than forecast"; Sandbridge, 2–3 ft and "≈ 1.6 ft · matches the
+ * forecast"). forecastWord set the buoy against the hour's centre with half a
+ * foot either way, so a 2.4 inside "2–3" could be "bigger" and a 1.6 below it
+ * "matches". Now the buoy's beach number against the forecast's range for the
+ * same hour (src/core/surfCall.ts surfBand, the range the header prints):
+ * inside it, ends included, "matches the forecast"; above the top, "bigger";
+ * below the bottom, "smaller". The face is compared as printed, to a tenth.
+ */
+export type RangeWord = 'matches the forecast' | 'bigger than forecast' | 'smaller than forecast'
+export function forecastRangeWord(faceFt: number | null, lowFt: number | null, highFt: number | null): RangeWord | null {
+  if (faceFt === null || lowFt === null || highFt === null || !Number.isFinite(faceFt) || !Number.isFinite(lowFt) || !Number.isFinite(highFt) || lowFt > highFt) return null
+  const f = Math.round(faceFt * 10) / 10
+  if (f > highFt) return 'bigger than forecast'
+  if (f < lowFt) return 'smaller than forecast'
+  return 'matches the forecast'
+}

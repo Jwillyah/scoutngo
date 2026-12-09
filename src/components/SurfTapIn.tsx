@@ -143,7 +143,8 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
   const read = given ?? (worked as SurfRead)
   const water = useWaterTemp(spot)
-  const cams = useSurfCams(venue, tab === 'cams')
+  /* SIMPLE-8, 1.3: from the spot the page reads (src/components/SurfGlass.tsx). */
+  const cams = useSurfCams(spot, tab === 'cams')
   const buoyPage = useBuoyPage(venue, tab === 'buoys')
   const head = read.now
   const call = read.week[0]?.call ?? null

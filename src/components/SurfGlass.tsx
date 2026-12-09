@@ -4,7 +4,7 @@ import type { LatLon } from '../core/geo.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import type { SpotStats } from '../core/spotSkill.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
-import { forecastWord } from '../core/buoyHeadline.ts'
+import { forecastRangeWord } from '../core/buoyHeadline.ts'
 import { camRows } from '../core/camRows.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { rangeSizeWords } from '../core/surfReads.ts'
@@ -15,14 +15,14 @@ import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
-import { blowsTo, footTicks, glassHours, summaryWords, swellRows, weekLabelFit, weekPick, windTurn } from '../lib/surfGlass.ts'
+import { blowsTo, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
 import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
 import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { compass, metresToFeet } from '../lib/tideWords.ts'
 import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
 import { useBuoyPage } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
-import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
+import { callOf, seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
 import type { TideInfo } from '../lib/useTide.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -33,6 +33,7 @@ import { SkyGlass } from './SkyGlass.tsx'
 import { spotKey } from '../core/spotSkill.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
+import { SURF_EMPTY_TILES } from '../config/flags.ts'
 import { TideCurve } from './TideCurve.tsx'
 import '../styles/weather-glass.css'
 import '../styles/surf-quality.css'
@@ -86,7 +87,6 @@ export interface SurfGlassProps {
 }
 
 const SAFETY = 'Forecasts can be wrong · look first'
-const ONSHORE_NOW = new Set(['onshore', 'cross-onshore'])
 const HOUR = 3_600_000
 const TABS = ['Surf', 'Week', 'Cams', 'Buoys'] as const
 type Tab = (typeof TABS)[number]
@@ -202,14 +202,14 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
 const summaryPick = (week: SurfRead['week']): number | null => weekPick(week)?.index ?? null
 
 /* The coastline and the wind's arrow. */
-function WindArt({ facing, fromDeg }: { facing: number | null; fromDeg: number | null }) {
+function WindArt({ facing, fromDeg, calm = false }: { facing: number | null; fromDeg: number | null; calm?: boolean }) {
   const clip = useId().replace(/:/g, '')
   const to = fromDeg === null ? null : blowsTo(fromDeg)
   const dir = (deg: number, r: number) => ({ x: 50 + Math.sin((deg * Math.PI) / 180) * r, y: 40 - Math.cos((deg * Math.PI) / 180) * r })
   const sea = facing === null ? null : dir(facing, 26)
   const land = facing === null ? null : dir(facing + 180, 26)
   return (
-    <svg className="sglass__windart" viewBox="0 0 100 80" role="img" aria-label={facing === null ? 'The beach’s facing is not known: no coastline drawn' : `Land and sea at this beach, the sea to the ${compass(facing)}${to === null ? '' : `; the wind blows toward the ${compass(to)}`}`} data-wind-to={to === null ? '' : Math.round(to)} data-facing={facing === null ? '' : Math.round(facing)}>
+    <svg className="sglass__windart" viewBox="0 0 100 80" role="img" aria-label={`${facing === null ? 'The beach’s facing is not known: no coastline drawn' : `Land and sea at this beach, the sea to the ${compass(facing)}`}${to === null ? (calm ? '; calm' : '') : `; the wind blows toward the ${compass(to)}`}`} data-wind-to={to === null ? '' : Math.round(to)} data-facing={facing === null ? '' : Math.round(facing)}>
       <defs>
         <clipPath id={clip}>
           <rect x="0" y="0" width="100" height="80" rx="8" />
@@ -233,6 +233,8 @@ function WindArt({ facing, fromDeg }: { facing: number | null; fromDeg: number |
       <text className="sglass__n" x="50" y="10" textAnchor="middle">
         N
       </text>
+      {/* SIMPLE-8, 1.2: calm with no direction (under 3 kt): the calm circle, never an arrow pointing nowhere. */}
+      {to === null && calm ? <circle className="sglass__calm" cx="50" cy="40" r="7" data-calm /> : null}
       {to === null ? null : (
         <g transform={`rotate(${to} 50 40)`} data-arrow>
           <line className="sglass__arrow" x1="50" y1="62" x2="50" y2="22" />
@@ -259,7 +261,8 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
   const read = given ?? (worked as SurfRead)
   const miles = units.distance === 'ft'
   const water = useWaterTemp(spot)
-  const cams = useSurfCams(venue, true)
+  /* SIMPLE-8, 1.3: the cams' distances from the spot the page reads, never the phone's place (8 Dec, Sandbridge: its own cam said "11 mi"). */
+  const cams = useSurfCams(spot, true)
   const buoyPage = useBuoyPage(venue, view === 'buoys')
   const weekRef = useRef<HTMLElement | null>(null)
   const camsRef = useRef<HTMLElement | null>(null)
@@ -322,10 +325,15 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
 
   /* ------------------------------------------------ the tiles */
   const wt = windTurn(read.series, now, timeZone)
+  /* SIMPLE-8, 1.2: under 5 kt "Calm", never "the side not known" (src/lib/surfGlass.ts windTileWords). */
+  const windSpeed = head === null || head.windKt === null ? null : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`
+  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing)
   const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
   const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
   const there = buoy === null ? null : (read.series.find((h) => Math.abs(h.at.getTime() - buoy.at.getTime()) <= HOUR / 2) ?? null)
-  const vsForecast = face === null || there === null ? null : (forecastWord(face, there.centerFt) ?? 'matches the forecast')
+  /* SIMPLE-8, 1.2: against the range the forecast gives for that hour (src/core/buoyHeadline.ts forecastRangeWord), never its centre. */
+  const thereCall = there === null ? null : callOf(there, 0)
+  const vsForecast = face === null || thereCall === null ? null : forecastRangeWord(face, thereCall.lowFt, thereCall.highFt)
   const buoyName = buoy === null ? null : buoy.buoy.name.replace(/\s*\(\d+\)\s*$/, '').replace(/,\s*[A-Z]{2}$/, '').trim()
   const rows = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
 
@@ -338,6 +346,31 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
       el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
     }
   }
+
+  /* SIMPLE-8, 1.3: the lit tab follows the scroll (src/lib/surfGlass.ts tabAtScroll), not only the last tap. */
+  useEffect(() => {
+    if (view !== 'main') return
+    const scroller = topRef.current?.closest('.dpage__body') ?? null
+    if (!(scroller instanceof HTMLElement)) return
+    let frame = 0
+    const read = () => {
+      frame = 0
+      const viewTop = scroller.getBoundingClientRect().top
+      const places = ([['Surf', topRef.current], ['Week', weekRef.current], ['Cams', camsRef.current]] as const).flatMap(([t, el]) => (el === null ? [] : [{ tab: t as Tab, top: el.getBoundingClientRect().top - viewTop }]))
+      const atEnd = scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
+      const lit = tabAtScroll(places, scroller.clientHeight, atEnd)
+      if (lit !== null) setTab(lit)
+    }
+    const onScroll = () => {
+      if (frame === 0) frame = requestAnimationFrame(read)
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    read()
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      if (frame !== 0) cancelAnimationFrame(frame)
+    }
+  }, [view])
 
   const tabs = (
     <div className="sglass__tabs" role="tablist" aria-label="Surf views">
@@ -403,14 +436,18 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
       <div className="sglass__tiles">
         <section className="wglass__card sglass__tile" data-sg-card="wind">
           <p className="wglass__label sglass__label">Wind</p>
-          <WindArt facing={sea.facing} fromDeg={windFrom} />
-          <p className="sglass__tline">
-            <b>{head === null || head.windKt === null ? '—' : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`}</b>
+          <WindArt facing={sea.facing} fromDeg={windFrom} calm={windWords.lead !== null} />
+          <p className="sglass__tline" data-wind-lead={windWords.lead ?? ''}>
+            <b>{windWords.lead ?? windSpeed ?? '—'}</b>
             {wt.side === null ? null : <b>{` · ${wt.side}`}</b>}
           </p>
-          <p className="sglass__small">{head === null || head.windKt === null ? 'the forecast did not say' : wt.turn ?? (wt.side === null ? 'the side not known' : ONSHORE_NOW.has(wt.side) ? 'onshore now' : 'no onshore turn in 24 h')}</p>
+          <p className="sglass__small" data-wind-small>
+            {windWords.small}
+          </p>
         </section>
 
+        {/* SIMPLE-8, 1.2: no parts, no Swell tile (src/config/flags.ts SURF_EMPTY_TILES): never an empty card beside the wind. */}
+        {parts.length === 0 && !SURF_EMPTY_TILES ? null : (
         <section className="wglass__card sglass__tile" data-sg-card="swell">
           <p className="wglass__label sglass__label">Swell</p>
           {parts.length === 0 ? (
@@ -428,6 +465,7 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
           )}
           {parts.length === 0 ? null : <p className="sglass__small">top line drives the call</p>}
         </section>
+        )}
 
         <section className="wglass__card sglass__tile" data-sg-card="buoy">
           <p className="wglass__label sglass__label">Buoy{buoyName === null ? '' : ` · ${buoyName}`}</p>
@@ -465,7 +503,7 @@ export function SurfGlass({ now, timeZone, venue, spot, placeName, sea, stats, u
       <section className="wglass__card sglass__card" ref={camsRef} data-sg-card="cams" data-surf-cams>
         <p className="wglass__label sglass__label">Cams nearby · open on owner’s site</p>
         {rows.length === 0 ? (
-          <p className="sglass__none">{cams.list === null ? 'Looking for cams near you…' : 'No surf cam within 30 mi.'}</p>
+          <p className="sglass__none">{cams.list === null ? 'Looking for cams near this spot…' : 'No surf cam within 30 mi.'}</p>
         ) : (
           <ul className="sglass__cams">
             {rows.map((r) => (

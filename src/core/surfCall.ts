@@ -41,6 +41,8 @@ export interface SurfHourIn {
   periodS?: number | null
   /** The wind at the beach, knots; absent or null: not known, and no "calm". */
   windKt?: number | null
+  /** SIMPLE-8, 1.2: the period of the part that drives the call (swellOf), seconds; absent: not known, no cap. */
+  drivingS?: number | null
 }
 
 /*
@@ -148,17 +150,36 @@ export interface QualityWind {
   side: string | null
 }
 
-export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null, wind: QualityWind | null = null): SurfQuality {
+/*
+ * A SHORT SEA IS NEVER FAIR (SIMPLE-8, 1.2; 8 Dec, Virginia Beach: 1st St
+ * Jetty 3:42 PM ours "Fair", Surfline "Poor", 2–3 ft on a 7 kt NNW
+ * cross-shore wind; Sandbridge 5:45 PM "Fair" on a 6 s ENE wind sea). The
+ * period the pill read was the forecast's swell partition's (13 s, a minor
+ * part), not the part that breaks: so a wind sea of a size worth riding was
+ * Fair. Now, when the part that drives the call (src/core/surfReads.ts
+ * swellOf, `drivingS`) is SHORT_DRIVE_CAP_S or shorter, as the page prints it
+ * (whole seconds), the pill is at most Poor-Fair, the chop words' Fair
+ * included. The batch's "unless the wind is offshore or under 4 kt AND the
+ * period is 9 s or more" can never hold at 7 s or less, so the cap has no
+ * exception. Not known: no cap.
+ */
+export const SHORT_DRIVE_CAP_S = 7
+const CAP_STEP = QUALITY_SCALE.indexOf('Poor-Fair')
+export const shortDrive = (drivingS: number | null | undefined): boolean => drivingS != null && Number.isFinite(drivingS) && drivingS > 0 && Math.round(drivingS) <= SHORT_DRIVE_CAP_S
+
+export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null, wind: QualityWind | null = null, drivingS: number | null = null): SurfQuality {
   const kt = wind?.kt ?? null
+  const capped = shortDrive(drivingS)
   if (chop) {
     if (kt !== null && kt >= HARD_CHOP_KT) return 'Poor · choppy'
     const size = surfTag(centerFt, 'Clean')
-    return size === 'Flat' || size === 'Small' ? 'Poor · choppy' : 'Fair · textured'
+    return size === 'Flat' || size === 'Small' ? 'Poor · choppy' : capped ? 'Poor-Fair' : 'Fair · textured'
   }
   const bySize = QUALITY_SIZE_FT.filter((ft) => centerFt >= ft).length
   const hardOffshore = kt !== null && kt >= HARD_OFFSHORE_KT && wind?.side === 'offshore'
   const drop = (shape === 'Clean' ? 0 : shape === 'Messy' ? 2 : 1) + (periodS !== null && periodS > 0 && periodS < QUALITY_SHORT_PERIOD_S ? 1 : 0) + (hardOffshore ? 1 : 0)
-  return QUALITY_SCALE[Math.max(0, bySize - drop)]
+  const step = Math.max(0, bySize - drop)
+  return QUALITY_SCALE[capped ? Math.min(step, CAP_STEP) : step]
 }
 
 /** Under this wind the water is glassy and the side of the beach it blows from means nothing: 5 kt (src/core/coastFacing.ts GLASSY_MPS). */
@@ -194,7 +215,7 @@ export function surfCall(h: SurfHourIn | null, dayIndex: number): SurfCall | nul
     size: surfTag(h.centerFt, h.shape),
     wind: calm ? CALM_GLASSY_WORDS : [h.shape === null ? 'wind not forecast' : SHAPE_WORD[h.shape], h.side].filter((x) => x !== null).join(', '),
     confidence: dayIndex < SURF_SURE_DAYS ? 'firm' : 'guess',
-    quality: surfQuality(h.centerFt, h.chop === true, h.shape, h.periodS ?? null, { kt: h.windKt ?? null, side: h.side }),
+    quality: surfQuality(h.centerFt, h.chop === true, h.shape, h.periodS ?? null, { kt: h.windKt ?? null, side: h.side }, h.drivingS ?? null),
     choppy: h.chop === true,
   }
 }

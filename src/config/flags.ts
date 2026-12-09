@@ -328,6 +328,14 @@ export const SURF_TAPIN_PAGE = false
 export const CAM_HORIZON_ART = false
 
 /**
+ * SIMPLE-8, 1.2 ("Remove the empty card beside it"): a Surf page tile with
+ * nothing to say (the Swell tile when the read has no parts) is not drawn;
+ * the tile left alone on its row takes the row. On, the empty tile with its
+ * "the forecast did not say" again.
+ */
+export const SURF_EMPTY_TILES = false
+
+/**
  * SIMPLE-7, S2.10 (mockups sky_A.png, sky_night_A.png): the Sky page in the
  * Sky Glass style. On: Sunset / Sunrise open on the call, the Color tonight
  * card (the best-spot map, Color tonight's own kept answer; a tap opens the
