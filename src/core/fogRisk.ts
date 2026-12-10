@@ -54,6 +54,7 @@ import type { SkyCall } from './skyCall.ts'
 import type { Call } from './briefing.ts'
 import { colorWords } from './homeDay.ts'
 import { formatHour, formatSpan } from './timezone.ts'
+import { airportName } from './stationNames.ts'
 
 export const SEA_DEW_MARGIN_F = 1
 export const SEA_WIND_KT = 12
@@ -354,7 +355,7 @@ export function fogAt(spot: FogSpot, t: Date): FogHour {
   for (const s of near) {
     const fog = reportsFog(s)
     const lowVis = s.visMi !== null && s.visMi <= CONFIRM_VIS_MI && (!reportsWet(s) || reportsMist(s))
-    if (fog || lowVis) seen.push(`${s.id} ${s.visMi === null ? '' : `${visWords(s.visMi)} `}${tokens(s.wx).filter((x) => FOG_TOKEN.test(x) || MIST_TOKEN.test(x)).join(' ') || 'low visibility'}`.trim())
+    if (fog || lowVis) seen.push(`${airportName(s.id)} ${s.visMi === null ? '' : `${visWords(s.visMi)} `}${tokens(s.wx).filter((x) => FOG_TOKEN.test(x) || MIST_TOKEN.test(x)).join(' ') || 'low visibility'}`.trim())
   }
   if (modelVis !== null && modelVis <= CONFIRM_VIS_MI && !modelWet) seen.push(`forecast visibility ${visWords(modelVis)}`)
   if (spot.sat != null && spot.sat.fogOrLowStratus && Math.abs(spot.sat.at.getTime() - t.getTime()) <= STATION_MAX_AGE_MS) seen.push('satellite fog or low stratus')

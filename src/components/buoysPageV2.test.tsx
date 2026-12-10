@@ -60,7 +60,7 @@ describe('the Buoys page v2', () => {
     expect(text).toContain('Travel time from swell period and distance · National Data Buoy Center')
   })
 
-  it('the map: a few Esri imagery tiles, a pin and a dotted path per buoy, "id · height · period" pills', () => {
+  it('the map: a few Esri imagery tiles, a pin and a dotted path per buoy, "name buoy · height · period" pills', () => {
     const h = html()
     const tiles = h.match(/server\.arcgisonline\.com\/ArcGIS\/rest\/services\/World_Imagery\/MapServer\/tile\/\d+\/\d+\/\d+/g) ?? []
     expect(tiles.length).toBeGreaterThan(0)
@@ -68,8 +68,11 @@ describe('the Buoys page v2', () => {
     expect(h.match(/class="dbuoy__path[ "]/g)?.length).toBe(3)
     expect(h.match(/class="dbuoy__pin[ "]/g)?.length).toBe(3)
     expect(h.match(/dbuoy__path--off/g)?.length).toBe(2)
-    expect(h).toContain('44056 · 3.0 ft · 9 s')
-    expect(h).toContain('44099 · 2.3 ft · 8 s')
+    /* SIMPLE-8, 3.4 leftovers (10 Dec): the pill says the buoy by name, as the rows do; never "44099 · 2.3 ft · 8 s". */
+    expect(h).toContain('Duck FRF buoy · 3.0 ft · 9 s')
+    expect(h).toContain('Cape Henry buoy · 2.3 ft · 8 s')
+    expect(h).not.toMatch(/>\d{5} · /)
+    expect(h.match(/class="dbuoy__pill"/g)?.length).toBe(3)
   })
 
   it('against the forecast: as forecast, smaller, bigger, and what it says when it cannot compare', () => {

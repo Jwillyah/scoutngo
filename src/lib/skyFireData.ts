@@ -16,6 +16,7 @@ import { metarTime, parseMetarSky, type MetarSky } from '../core/metar.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { inScrubDays, scrubDays } from '../core/layerTimeline.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
+import { loadAirportNames } from './airportNames.ts'
 import { FORECAST_MAX_AGE_MS, SLOW_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
 
 export interface FirePaths {
@@ -293,7 +294,8 @@ export function forgetStationReports(): void {
 const timeOf = (s: StationSky | null) => (s === null || s.at === '' ? NaN : Date.parse(s.at))
 
 export async function stationSky(id: string, fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<StationSky | null> {
-  const got = await stationSkyAsked(id, fetchImpl, now)
+  /* SIMPLE-8, 3.4 leftovers: the report goes on with its airport's name ready (src/core/stationNames.ts). */
+  const [got] = await Promise.all([stationSkyAsked(id, fetchImpl, now), loadAirportNames()])
   const kept = newest.get(id) ?? null
   const keptAt = timeOf(kept)
   const keptLive = kept !== null && Number.isFinite(keptAt) && now.getTime() - keptAt <= NEWEST_KEPT_MS && keptAt <= now.getTime() + 10 * 60_000

@@ -53,7 +53,8 @@ describe('the calendar feed in the hour before', () => {
     expect(ics).toContain('SUMMARY:Sunset Go')
     expect(ics).toMatch(/SEQUENCE:\d+/)
     expect(ics).toContain('BEGIN:VALARM')
-    expect(ics.replace(/\r\n /g, '')).toMatch(/The stations' call\\, from K(ORF|NTU)/)
+    /* SIMPLE-8, 3.4 leftovers: the station by its name, never its id. */
+    expect(ics.replace(/\r\n /g, '')).toMatch(/The stations' call\\, from (Norfolk|Oceana) airport/)
     const avwx = asked.filter((u) => u.includes('aviationweather.gov'))
     expect(avwx).toHaveLength(1)
     expect(new URL(avwx[0]).searchParams.get('ids')).toMatch(/^[A-Z0-9,]+$/)
@@ -84,16 +85,16 @@ describe('the calendar feed in the hour before', () => {
 })
 
 describe('the phone says the change', () => {
-  it('Maybe at 4:28, Go at 4:52 from KNTU: "Upgraded to Go at 4:52 PM from KNTU"; the same call again changes nothing', () => {
+  it('Maybe at 4:28, Go at 4:52 from KNTU: "Upgraded to Go at 4:52 PM from Oceana airport" (the book filled by src/lib/feedObs.ts); the same call again changes nothing', () => {
     const t428 = new Date('2026-11-02T21:28:00Z').getTime()
     const t452 = new Date('2026-11-02T21:52:00Z').getTime()
     const a = noteCall(null, null, 'Maybe', null, t428)
     expect(a.change).toBeNull()
     const b = noteCall(a.seen, a.change, 'Go', 'KNTU', t452)
-    expect(changeWords(b.change!, clock)).toBe('Upgraded to Go at 4:52 PM from KNTU')
+    expect(changeWords(b.change!, clock)).toBe('Upgraded to Go at 4:52 PM from Oceana airport')
     const c = noteCall(b.seen, b.change, 'Go', 'KNTU', t452 + 600_000)
     expect(c.change).toEqual(b.change)
     const d = noteCall(c.seen, c.change, 'Skip', 'KNTU', t452 + 900_000)
-    expect(changeWords(d.change!, clock)).toBe('Down to Skip at 5:07 PM from KNTU')
+    expect(changeWords(d.change!, clock)).toBe('Down to Skip at 5:07 PM from Oceana airport')
   })
 })

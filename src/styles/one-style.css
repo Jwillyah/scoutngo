@@ -156,6 +156,19 @@ samp {
   background: var(--map-glass);
   box-shadow: none;
 }
+/*
+ * THE MAP'S BACK IS THE PAGES' ‹ (SIMPLE-8, 4.7 follow-up, 10 Dec: the
+ * pages' ‹ is 44 × 44 at 16 px in; the map's Back was a 52 px glass button
+ * 12 px in). The same 44 px and the same 16 px in; it stays centred in the
+ * map's 52 px bar, beside the menu, so it sits a few px lower than a page's
+ * (scripts/audit-swipe-back.mjs holds the size and the left edge).
+ */
+.topbar__back {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+}
 .topbar__btn--on,
 .topbar__btn--add.topbar__btn--on {
   background: var(--white);

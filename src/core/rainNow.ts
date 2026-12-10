@@ -38,6 +38,7 @@ import { destinationPoint, type LatLon } from './geo.ts'
 import { compassPoint } from './field.ts'
 import { latLonPixel, nearestEcho, RAIN_DBZ, type Grid, type Track } from './stormCells.ts'
 import { formatClock } from './timezone.ts'
+import { airportName } from './stationNames.ts'
 
 /** 15 miles. */
 export const NEAR_KM = 24.14
@@ -223,7 +224,7 @@ export function rainNow(i: RainNowIn): RainNow {
   /* Raining now: the nearest station that says so, or the radar over the spot. */
   const st = wetAt[0] ?? null
   if (st !== null || radarHere !== null) {
-    if (st !== null) by.push(`${st.s.id} ${st.tok}`)
+    if (st !== null) by.push(`${airportName(st.s.id)} ${st.tok}`)
     if (radarHere !== null) by.push(`radar ${Math.round(radarHere)} dBZ at the spot`)
     const intensity = st !== null ? stationIntensity(st.tok as string) : dbzIntensity(radarHere as number)
     /* The end: the first dry 15 minutes in the forecast after a wet one now; else the radar's gap upstream reaching the spot. */
@@ -258,7 +259,7 @@ export function rainNow(i: RainNowIn): RainNow {
   const near = radar?.nearest != null && radar.nearest.km <= NEAR_KM ? radar.nearest : null
   if (near !== null || vicinity !== null) {
     if (near !== null) by.push(`radar rain ${Math.round(near.km / 1.609)} mi ${compassPoint(near.bearingDeg)}`)
-    if (vicinity !== null) by.push(`${vicinity.id} VCSH`)
+    if (vicinity !== null) by.push(`${airportName(vicinity.id)} VCSH`)
     return { ...base, state: 'nearby', intensity: null, startsAt: null, endsAt: null, endsBy: false }
   }
   return { ...base, state: 'dry', intensity: null, startsAt: null, endsAt: null, endsBy: false }

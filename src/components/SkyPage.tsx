@@ -56,6 +56,7 @@ import { stepStored } from '../core/skyStep.ts'
 import { LAYER_WORD } from '../core/skyColour.ts'
 import { MoonDrawing } from './MoonDrawing.tsx'
 import { ColorTonightCard, HowWasIt, LightBarCard, SkyTiles, type SkyTile } from './SkyGlassParts.tsx'
+import { skyStation } from '../core/stationNames.ts'
 
 /*
  * THE SKY PAGE (Batch SIMPLE-2, Section 4; mockups Sky_Now, Sky_Tonight,
@@ -646,7 +647,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         fresh === null
           ? null
           : {
-              words: `${fresh.sky.station} ${stationDeck === null ? (fresh.sky.clear ? 'none under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[stationDeck.amount].toLowerCase()} ${ft(stationDeck.baseFt)}`}`,
+              words: `${skyStation(fresh.sky)} ${stationDeck === null ? (fresh.sky.clear ? 'none under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[stationDeck.amount].toLowerCase()} ${ft(stationDeck.baseFt)}`}`,
               ageMin: Math.max(0, Math.round((realNow.getTime() - fresh.at.getTime()) / 60_000)),
             },
       stationAsked,

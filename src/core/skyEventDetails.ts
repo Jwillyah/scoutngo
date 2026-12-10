@@ -14,6 +14,7 @@
  */
 import { compassPoint } from './field.ts'
 import { cloudHeightWords, cloudLayerName, distanceWords, M_PER_FT } from './cloudLayerName.ts'
+import { airportName } from './stationNames.ts'
 
 export interface EventDetailsIn {
   /** The colour's window and its deepest minute, from the one sky call; null where it has none. */
@@ -55,7 +56,7 @@ export function eventDetails(i: EventDetailsIn): EventDetails {
     d === null
       ? ''
       : d.by !== null
-        ? ` over you (${d.by})`
+        ? ` over you (${airportName(d.by)})`
         : `, ${d.coverPct === null ? '' : `${Math.round(d.coverPct)}% `}over you${d.reachKm === null || d.reachKm < 1 || i.sunDeg === null ? '' : `, lit edge ${distanceWords(d.reachKm, i.miles)} ${compassPoint(i.sunDeg)}`}`
   const deck =
     d !== null

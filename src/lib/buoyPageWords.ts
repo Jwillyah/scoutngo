@@ -55,6 +55,18 @@ export function shortBuoyName(b: OkBuoy): string {
   return n === '' ? `Buoy ${b.buoy.id}` : n
 }
 
+/*
+ * THE MAP'S PILL SAYS WHICH BUOY BY NAME (SIMPLE-8, 3.4 leftovers, 10 Dec:
+ * the Buoys map's pills read "44099 · 2.3 ft · 8 s"; the rows already said
+ * "Cape Henry"). "Cape Henry buoy · 2.3 ft · 8 s"; the number only where the
+ * buoy has no name, "Buoy 44099 · 2.3 ft".
+ */
+export function buoyPillText(b: OkBuoy, units: Units): string {
+  const n = shortBuoyName(b)
+  const name = n.startsWith('Buoy ') ? n : `${n} buoy`
+  return [name, waveHeight(b.waveM, units), b.periodS === null ? null : `${Math.round(b.periodS)} s`].filter((x) => x !== null).join(' · ')
+}
+
 /** "~40 min", "~1 h 25 min". */
 export function travelWords(minutes: number): string {
   const m = Math.round(minutes)

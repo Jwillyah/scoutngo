@@ -14,6 +14,7 @@
  */
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { stationName } from '../core/markerReadout.ts'
+import { learnAirportNames } from '../core/stationNames.ts'
 import { stationOrder } from '../core/stationWind.ts'
 import { metarVisMiles } from '../core/skyWord.ts'
 import { parseMetarSky, parseMetarWind, type MetarSky } from '../core/metar.ts'
@@ -152,6 +153,8 @@ async function coastalReading(st: NearStation, fetchImpl: typeof fetch): Promise
  */
 export async function nearWind(at: LatLon, now: Date, fetchImpl: typeof fetch = fetch, coastal = false): Promise<{ stations: NearStation[]; readings: (NearReading | null)[]; best: NearReading | null }> {
   const [{ ASOS_STATIONS }, { COOPS_MET }] = await Promise.all([import('../data/asosStations.ts'), import('../data/coopsMet.ts')])
+  /* SIMPLE-8, 3.4 leftovers: every report handed on has its airport's name (src/core/stationNames.ts). */
+  learnAirportNames(ASOS_STATIONS)
   const near = nearStations(at, ASOS_STATIONS, COOPS_MET)
   const coast = coastal && !near.some((s) => s.kind === 'coastal') ? nearStations(at, [], COOPS_MET, NEAR_KM, 1) : []
   const stations = [...near, ...coast]

@@ -29,6 +29,7 @@ import type { FireVerdict } from './fireOutlook.ts'
 import type { CloudGroup, MetarSky } from './metar.ts'
 import { skyCell } from './statStrip.ts'
 import { compassPoint8 } from './field.ts'
+import { skyStation } from './stationNames.ts'
 
 export const NOW_AFTER_SUNRISE_MIN = 30
 export const NOW_BEFORE_SUNSET_MIN = 90
@@ -165,7 +166,7 @@ export function stationDoubt(
   const amount = missed.some((d) => d.amount === 'OVC') ? 'overcast' : 'broken'
   const named = layers.length === 1 ? layers[0] : `${layers.slice(0, -1).join(', ')} and ${layers[layers.length - 1]}`
   const trend = motion === null ? null : `deck moving ${point8(motion.fromDeg + 180)}${clearsAt !== null && clearsAt.getTime() < event.getTime() ? ` · clearing here by ~${clock(clearsAt)}` : ''}`
-  return { line: `${station.sky.station} sees ${amount} ${named} cloud now · ${trend ?? `models clear it by ${clock(event)}`}`, layers }
+  return { line: `${skyStation(station.sky)} sees ${amount} ${named} cloud now · ${trend ?? `models clear it by ${clock(event)}`}`, layers }
 }
 
 /** The call, one step less sure when the station disagrees: a Go or a Skip becomes a Maybe. */

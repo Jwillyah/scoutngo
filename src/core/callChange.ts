@@ -6,6 +6,7 @@
  * KNTU". A change the models alone made names no station.
  */
 import type { Call } from './briefing.ts'
+import { airportName } from './stationNames.ts'
 
 const RANK: Record<Call, number> = { Skip: 0, Maybe: 1, Go: 2 }
 
@@ -34,5 +35,5 @@ export function noteCall(prev: SeenCall | null, prevChange: CallChange | null, c
 /** "Upgraded to Go at 4:52 PM from KNTU", "Down to Skip at 4:40 PM". */
 export function changeWords(c: CallChange, clock: (d: Date) => string): string {
   const up = RANK[c.to] > RANK[c.from]
-  return `${up ? 'Upgraded' : 'Down'} to ${c.to} at ${clock(new Date(c.at))}${c.by === null ? '' : ` from ${c.by}`}`
+  return `${up ? 'Upgraded' : 'Down'} to ${c.to} at ${clock(new Date(c.at))}${c.by === null ? '' : ` from ${airportName(c.by)}`}`
 }

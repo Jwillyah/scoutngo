@@ -17,6 +17,7 @@ import { fetchOsmSpots } from './bestSkyOsm.ts'
 import { dedupeSpots } from '../core/osmSpots.ts'
 import type { Drift } from '../core/satDrift.ts'
 import { BEST_SKY_KEEP_MS, keepBestSky, keptGot, placeKey, type BestSkyGot } from './bestSkyKept.ts'
+import { skyStation } from '../core/stationNames.ts'
 
 export interface BestSkyEvent {
   kind: 'sunrise' | 'sunset'
@@ -95,7 +96,7 @@ export function askBestSky(spot: LatLon, radius: RadiusMi, event: BestSkyEvent, 
       const fresh = st !== null && Number.isFinite(at) && Date.now() - at <= 75 * MIN ? st : null
       const cover = fresh === null ? null : fresh.sky.groups.reduce((m, gr) => Math.max(m, { FEW: 25, SCT: 50, BKN: 75, OVC: 100, VV: 100 }[gr.amount]), fresh.sky.clear ? 0 : 0)
       const word = fresh === null ? null : stationWord(fresh.sky)
-      const seen = { stationCover: cover, satAsked: g.satAsked, stationLine: fresh === null || word === null ? null : `${fresh.sky.station} ${word.toLowerCase()}` }
+      const seen = { stationCover: cover, satAsked: g.satAsked, stationLine: fresh === null || word === null ? null : `${skyStation(fresh.sky)} ${word.toLowerCase()}` }
       return { grid: scoreGrid(g.points, event.azimuth, null, seen), asked: g.asked, satAt: g.satAt, satAsked: g.satAsked, failed: g.points.length === 0, drift: g.drift ?? null, station: fresh === null ? null : { cover, line: seen.stationLine } }
     })
     .catch((): BestSkyGot => ({ grid: [], asked: 0, satAt: null, satAsked: false, failed: true, drift: null, station: null }))

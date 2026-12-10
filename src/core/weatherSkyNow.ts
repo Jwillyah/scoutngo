@@ -38,6 +38,7 @@ import type { MetarSky } from './metar.ts'
 import { nowSky, type NowFrom } from './skyFace.ts'
 import { skyCondition, type Layers } from './skyWord.ts'
 import { cloudHeightWord } from './weatherTiles.ts'
+import { skyStation } from './stationNames.ts'
 
 export interface WeatherSkyNowIn {
   /** The station's latest airport report (any age; this rule judges it), its time and visibility. */
@@ -69,7 +70,7 @@ export function weatherSkyNow(s: WeatherSkyNowIn): WeatherSkyNow | null {
   const ns = nowSky(s.station === null ? null : { sky: s.station.sky, at: s.station.at }, s.sat, s.layers, s.now)
   if (ns.from === 'station' && ns.station !== null) {
     const c = skyCondition({ code: s.code, layers: s.layers, day: s.day, station: { sky: ns.station.sky, visMi: s.station?.visMi ?? null } })
-    if (c !== null) return { word: c.word, icon: c.icon, from: 'station', source: `${ns.station.sky.station} · ${ns.ageMin ?? 0} min`, report: ns.station.sky }
+    if (c !== null) return { word: c.word, icon: c.icon, from: 'station', source: `${skyStation(ns.station.sky)} · ${ns.ageMin ?? 0} min`, report: ns.station.sky }
   }
   if (ns.from === 'satellite' && ns.word !== null) {
     const icon: SkyIcon | null = ns.word === 'Cloud overhead' ? 'cloud' : ns.word === 'Some cloud overhead' ? (s.day ? 'partly' : 'partly-night') : null
@@ -94,10 +95,10 @@ export function cloudTileNow(n: WeatherSkyNow | null): { big: string; line: stri
   if (n === null) return { big: '—', line: 'not said' }
   if (n.report !== null) {
     const sky = n.report
-    if (sky.groups.length === 0) return { big: n.word, line: `nothing below 12,000 ft, at ${sky.station}` }
+    if (sky.groups.length === 0) return { big: n.word, line: `nothing below 12,000 ft, at ${skyStation(sky)}` }
     const rank = ['FEW', 'SCT', 'BKN', 'OVC', 'VV']
     const most = sky.groups.reduce((a, b) => (rank.indexOf(b.amount) > rank.indexOf(a.amount) ? b : a))
-    return { big: n.word, line: `${cloudHeightWord(most.baseFt)}, at ${sky.station}` }
+    return { big: n.word, line: `${cloudHeightWord(most.baseFt)}, at ${skyStation(sky)}` }
   }
   return { big: n.word, line: n.source }
 }

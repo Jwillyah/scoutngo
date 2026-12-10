@@ -302,7 +302,9 @@ try {
       if (b.body !== null && b.foot !== null && b.body.bottom > b.foot.top + 1) fail(`${k}: the body runs under the foot`)
       if (tab.id === 'now') {
         if (t.value === null || t.value === '—') fail(`${k}: Now's big value is ${JSON.stringify(t.value)} with a fresh station report`)
-        if (!/^Broken 5,500 ft KNTU · \d+ min$/.test(t.values[0] ?? '')) fail(`${k}: the Clouds row reads ${JSON.stringify(t.values[0])}, not the station's deck and its age`)
+        /* SIMPLE-8, 3.4 leftovers (10 Dec): the station by its name, "Oceana airport", never its bare id "KNTU". */
+        if (!/^Broken 5,500 ft Oceana airport · \d+ min$/.test(t.values[0] ?? '')) fail(`${k}: the Clouds row reads ${JSON.stringify(t.values[0])}, not the station's deck, by its name, and its age`)
+        if (/\b(?:[KP][A-Z]{3}|\d{5})\b/.test(t.values[0] ?? '')) fail(`${k}: the Clouds row says a station's bare id: ${JSON.stringify(t.values[0])}`)
         const nextAt = t.labels.indexOf('Next')
         if (!/^(Sunset|Sunrise) \d{1,2}:\d\d [AP]M/.test(t.values[nextAt] ?? '')) fail(`${k}: the Next row reads ${JSON.stringify(t.values[nextAt])}`)
         if (t.camLinks === 0 && !/No sky cam/.test(t.camText ?? '')) fail(`${k}: no cams and no words saying so`)

@@ -22,6 +22,7 @@
  */
 import { parseMetarWind } from './metar.ts'
 import type { TideSample } from './tide.ts'
+import { airportName } from './stationNames.ts'
 
 /** An observation older than this is not said. CO-OPS publishes its six-minute water levels within minutes. */
 export const WATER_FRESH_MS = 30 * 60_000
@@ -99,7 +100,7 @@ export function parsePeakWind(raw: string, reportAt: Date): { kt: number; at: Da
 }
 
 export interface GustSource {
-  /** What the screens call the station: "KORF", "Cape Henry". */
+  /** What the screens call the station: "Norfolk airport", "Cape Henry". */
   label: string
   km: number
   /** The report's time. */
@@ -131,7 +132,7 @@ export function nearestPeakGust(sources: readonly GustSource[], now: Date): Peak
   return n === undefined ? null : { label: n.label, kt: n.kt, at: n.at }
 }
 
-/** "Peak gust 41 kt · KORF 3:36 PM", in the user's wind unit. */
+/** "Peak gust 41 kt · Norfolk airport 3:36 PM", in the user's wind unit (SIMPLE-8, 3.4: the station by name). */
 export function peakGustWords(g: PeakGust, wind: (mps: number) => string, clock: (d: Date) => string): string {
   return `Peak gust ${wind(g.kt * KT)} · ${g.label} ${clock(g.at)}`
 }
@@ -150,6 +151,6 @@ export interface StationGustIn {
 /** The airport reports (each with its raw METAR, for the peak wind remark), then the picked station's own reading. */
 export function gustSources(obs: StationGustIn | null): GustSource[] {
   if (obs === null) return []
-  const reports = (obs.reports ?? []).map((r) => ({ label: r.id, km: r.km, at: r.at, gustKt: parseMetarWind(r.raw)?.gustKt ?? null, raw: r.raw }))
+  const reports = (obs.reports ?? []).map((r) => ({ label: airportName(r.id), km: r.km, at: r.at, gustKt: parseMetarWind(r.raw)?.gustKt ?? null, raw: r.raw }))
   return [...reports, { label: obs.label, km: obs.km, at: obs.at, gustKt: obs.rawGustMps === null ? null : Math.round(obs.rawGustMps / KT) }]
 }

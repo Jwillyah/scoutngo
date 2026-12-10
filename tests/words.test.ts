@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { LEADS_WITH_STATION_ID } from '../src/core/stationNames.ts'
 
 /*
  * ONE NAME EACH (Batch QA, Section 2; docs/words.md). Every string literal
@@ -44,6 +45,13 @@ const strings = (src: string): string[] => {
  * React key ("g${b.x}", at a string's start) is not text.
  */
 const SHORTHAND_TEMPLATE = /[\s·(][gG]\$\{/
+/*
+ * SIMPLE-8, 3.4 leftovers (10 Dec): a station is said by its name, "Oceana airport", "Cape Henry buoy".
+ * A line led by an airport's id ("KNTU sees …", "KORF 3:36 PM") or a buoy's bare number ("44099 · 2.3 ft")
+ * fails, written as a string or by a template: a METAR's station (`.sky.station`, `.station.station`) or a
+ * report's id put straight into the words (src/core/stationNames.ts airportName / skyStation say it by name).
+ */
+const STATION_ID_TEMPLATE = /\$\{[\w?.!]*\b(?:sky|station)\??\.station\}|`\$\{[\w?.!]*\b(?:s|vicinity|report)\.(?:id|station)\}|\[r\.b\.buoy\.id,/
 const code = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
 describe('the word list', () => {
@@ -52,6 +60,11 @@ describe('the word list', () => {
       const hits: string[] = []
       for (const f of files(dir)) for (const s of strings(readFileSync(f, 'utf8'))) for (const [re, say] of BANNED) if (re.test(s) && !allowed(f, s)) hits.push(`${f}: ${s.slice(0, 70)} (say "${say}")`)
       expect(hits).toEqual([])
+    })
+    it(`${dir}: no line led by a station's bare id`, () => {
+      const said = files(dir).flatMap((f) => strings(readFileSync(f, 'utf8')).filter((s) => LEADS_WITH_STATION_ID.test(s.replace(/^[`'"]/, ''))).map((s) => `${f}: ${s.slice(0, 70)}`))
+      const built = files(dir).flatMap((f) => code(readFileSync(f, 'utf8')).split('\n').filter((l) => STATION_ID_TEMPLATE.test(l)).map((l) => `${f}: ${l.trim().slice(0, 110)}`))
+      expect([...said, ...built]).toEqual([])
     })
     it(`${dir}: no "g\${…}" shorthand written by a template`, () => {
       const hits = files(dir).flatMap((f) => code(readFileSync(f, 'utf8')).split('\n').filter((l) => SHORTHAND_TEMPLATE.test(l)).map((l) => `${f}: ${l.trim().slice(0, 90)}`))
@@ -66,5 +79,14 @@ describe('the word list', () => {
     expect(SHORTHAND_TEMPLATE.test('return `storm G${n}`')).toBe(true)
     expect(SHORTHAND_TEMPLATE.test('<rect key={`g${b.x}`} />')).toBe(false)
     expect(BANNED.some(([re]) => re.test('5 kt SSW · gusts 9'))).toBe(false)
+  })
+  it('the scan sees a line led by a station id (10 Dec: "KORF sees …", "44099 · 2.3 ft · 8 s")', () => {
+    for (const s of ['KORF sees broken low cloud now', 'KNTU · 19 min', 'PHNL clear below', '44099 · 2.3 ft · 8 s']) expect(LEADS_WITH_STATION_ID.test(s)).toBe(true)
+    for (const s of ['Oceana airport · 19 min', 'Cape Henry buoy · 2.3 ft · 8 s', 'Kite 12 kt', 'Peak gust 41 kt · Norfolk airport 3:36 PM', 'POST', '44099', '12000 ft']) expect(LEADS_WITH_STATION_ID.test(s)).toBe(false)
+    expect(STATION_ID_TEMPLATE.test("line: `${station.sky.station} sees ${amount} cloud now`")).toBe(true)
+    expect(STATION_ID_TEMPLATE.test("{ big: 'Clear', line: `below 12,000 ft, at ${sky.station}` }")).toBe(true)
+    expect(STATION_ID_TEMPLATE.test("line: `${report.station}'s report is 40 min old`")).toBe(true)
+    expect(STATION_ID_TEMPLATE.test("const text = [r.b.buoy.id, waveHeight(r.b.waveM, units)]")).toBe(true)
+    expect(STATION_ID_TEMPLATE.test("line: `${skyStation(station.sky)} sees ${amount} cloud now`")).toBe(false)
   })
 })

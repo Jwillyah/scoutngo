@@ -12,7 +12,9 @@
  *                   "Fire possible" or "Fire likely" in one sentence, the side
  *                   view with a deck and the light's path, the colour strip,
  *                   the three checks as icons with yes / no, "Why" folded
- *                   with the numbers; "Sky right now" names KNTU in one line;
+ *                   with the numbers; "Sky right now" names KNTU in one line,
+ *                   by its name, "Oceana airport", never the bare id
+ *                   (SIMPLE-8, 3.4 leftovers);
  *                   no paragraph over two lines above the Why
  *   the chip        "CLOUD L·M·H", three numbers that fit the chip, and
  *                   "models split" when the five models are far apart
@@ -36,6 +38,8 @@ const watchdog = startWatchdog('sky fire', 420_000)
 const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'skyfire')
 mkdirSync(OUT, { recursive: true })
 const FIXTURE = JSON.parse(readFileSync('tests/data/sky-fire-2026-10-29-sunrise.json', 'utf8'))
+/* SIMPLE-8, 3.4 leftovers: a station line never says an airport's bare id (KNTU) or a buoy's (44099). */
+const BARE_ID = /\b(?:[KP][A-Z]{3}|\d{5})\b/
 const KNTU = 'METAR KNTU 291056Z 02007KT 10SM BKN030 OVC036 17/15 A3026 RMK AO2 SLP248 T01670150'
 
 const PIER = { lat: 36.8435575, lon: -75.9713104 }
@@ -160,6 +164,7 @@ try {
        * Batch Polish 2, Section 1: the station's sky is the Sky page's now, not the map strip's. Batch SIMPLE-2,
        * Section 4: on the tap-in Sky page it is Now's Clouds row, the ceiling and the report's age ("Broken
        * 3,000 ft KNTU · 19 min"); at 6:15 AM the page opens on the morning's tab, so Now is tapped first.
+       * SIMPLE-8, 3.4 leftovers (10 Dec): the station by its name, "Broken 3,000 ft Oceana airport · 19 min", never "KNTU".
        */
       if (phase === 'before') {
         await page.locator('.tipage.spage .tipage__tabs [role="tab"]', { hasText: /^Now$/ }).first().tap({ timeout: 4000 }).catch(() => fail(`${label}: no Now tab on the Sky page`))
@@ -169,7 +174,8 @@ try {
           if (st === null) await wait(500)
         }
         console.log(`  the Sky page's station: ${st}`)
-        if (st === null || !/^Broken 3,000 ft KNTU · \d+ min$/.test(st)) fail(`${label}: the Sky page does not say KNTU's sky (${JSON.stringify(st)})`)
+        if (st === null || !/^Broken 3,000 ft Oceana airport · \d+ min$/.test(st)) fail(`${label}: the Sky page does not say KNTU's sky as Oceana airport's (${JSON.stringify(st)})`)
+        if (st !== null && BARE_ID.test(st)) fail(`${label}: the Sky page's Clouds row says a station's bare id (${JSON.stringify(st)})`)
       }
       /* Batch SIMPLE-2, Section 4: the Sky color page in full is the Sky page's "More details ›". */
       await page.locator('.tipage.spage .tipage__more').first().tap()
@@ -216,8 +222,9 @@ try {
         /* Batch SIMPLE-4, Section 5.8: the "N of 5" badge is gone (src/config/flags.ts SKY_AGREE_BADGE); how many agree is said in Why. */
         if (fire.chip !== null) fail(`${label} ${phase}: an agreement badge beside the verdict (${fire.chip}); it was removed`)
         if (!/\d of \d see lit low deck/.test(fire.agreement)) fail(`${label} ${phase}: Why does not say how many models see the low deck lit`)
-        /* Batch G, Section 4: the sky right now in one line, KNTU's deck. */
-        if (fire.station === null || !/^Sky right now · KNTU .*: broken at 3,000 ft/.test(fire.station)) fail(`${label} ${phase}: near now "Sky right now" does not say KNTU's deck in one line (${fire.station})`)
+        /* Batch G, Section 4: the sky right now in one line, KNTU's deck; SIMPLE-8, 3.4 leftovers: by its name. */
+        if (fire.station === null || !/^Sky right now · Oceana airport .*: broken at 3,000 ft/.test(fire.station)) fail(`${label} ${phase}: near now "Sky right now" does not say Oceana airport's deck in one line (${fire.station})`)
+        if (fire.station !== null && BARE_ID.test(fire.station)) fail(`${label} ${phase}: "Sky right now" says a station's bare id (${fire.station})`)
         /* The order: switch, verdict, colour strip, the three checks, Why (folded; Batch J, Section 8: the side view is in it). */
         const order = fire.order
         if (order.some((t) => t === null) || order.some((t, i) => i > 0 && t < order[i - 1])) fail(`${label} ${phase}: the page is not switch → verdict → strips → checks → Why (${JSON.stringify(order)})`)
@@ -233,7 +240,7 @@ try {
         if (/\bclear of\b|\bsafe\b|\bcertain\b/i.test(fire.text)) fail(`${label} ${phase}: the card says something certain or safe`)
       }
       if (phase === 'before') {
-        if (fire?.now === null || !/KNTU/.test(fire?.now ?? '') || !/broken at 3,000 ft/.test(fire?.now ?? '')) fail(`${label}: an hour before sunrise "Sky right now" does not name KNTU's deck (${fire?.now})`)
+        if (fire?.now === null || !/Oceana airport/.test(fire?.now ?? '') || BARE_ID.test(fire?.now ?? '') || !/broken at 3,000 ft/.test(fire?.now ?? '')) fail(`${label}: an hour before sunrise "Sky right now" does not name Oceana airport's deck, by name (${fire?.now})`)
         await page.screenshot({ path: join(OUT, `fire-${label}.png`), fullPage: false })
         await ev(`[...document.querySelectorAll('.frow > summary')].find((x) => x.textContent.startsWith('Why'))?.click()`)
         await wait(300)

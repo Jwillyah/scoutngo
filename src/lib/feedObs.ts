@@ -16,6 +16,10 @@ import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { deckTruth, stationDeck } from '../core/layerTruth.ts'
 import { parseMetarSky, type MetarSky } from '../core/metar.ts'
 import { ASOS_STATIONS } from '../data/asosStations.ts'
+import { learnAirportNames } from '../core/stationNames.ts'
+
+/* SIMPLE-8, 3.4 leftovers: the calendar's "from …" names the airport (src/core/stationNames.ts). */
+learnAirportNames(ASOS_STATIONS)
 
 /** The venue's own station is the nearest within this. */
 export const OWN_STATION_KM = 30

@@ -32,6 +32,7 @@ import { useWeatherBusy, useWeatherEpoch } from '../lib/useWeatherStatus.ts'
 import { forecastAge } from '../lib/savedForecast.ts'
 import { fetchAerosol, fetchFirePaths, fetchStationSkies, nearestHour, pathsAt, type FirePaths, type StationSky } from '../lib/skyFireData.ts'
 import type { LatLon as Pin } from '../core/geo.ts'
+import { skyStation } from '../core/stationNames.ts'
 
 /*
  * SKY FIRE: will the clouds light up at this sunrise or sunset. Words, the
@@ -249,9 +250,9 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
   /* Sky right now, one line: the nearest station near now, else the stations asked in the two hours before. */
   const nowLine =
     stationNow !== null
-      ? `${stationNow.sky.station}${stationNow.at === '' ? '' : ` ${clock(new Date(stationNow.at))}`}: ${layersWords(stationNow.sky)}`
+      ? `${skyStation(stationNow.sky)}${stationNow.at === '' ? '' : ` ${clock(new Date(stationNow.at))}`}: ${layersWords(stationNow.sky)}`
       : stations !== null && stations[0] !== undefined
-        ? `${stations[0].sky.station}: ${skyWords(stations[0].sky)}`
+        ? `${skyStation(stations[0].sky)}: ${skyWords(stations[0].sky)}`
         : soon && stations === null
           ? 'asking the nearest stations…'
           : null
@@ -426,7 +427,7 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
                 Stations:{' '}
                 {stations.map((s) => {
                   const differs = disagreement(s.sky, overhead?.low ?? null)
-                  return `${s.sky.station} ${skyWords(s.sky)}${differs === null ? '' : ` (${differs})`}`
+                  return `${skyStation(s.sky)} ${skyWords(s.sky)}${differs === null ? '' : ` (${differs})`}`
                 }).join(' · ')}
               </p>
             )}

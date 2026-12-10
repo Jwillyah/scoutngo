@@ -21,6 +21,7 @@
  * already had stands, and no speed is made up.
  */
 import type { SatRead } from './goesNowcast.ts'
+import { airportName } from './stationNames.ts'
 
 export const FAST_CLOUD_KT = 20
 export const FAST_DECK_FRESH_MS = 45 * 60_000
@@ -110,5 +111,5 @@ export function staleFastDeck(
   const gone = satOver === null || satOver < DECK_STILL_OVER
   const ageMin = Math.round(age / 60_000)
   const sees = satOver === null ? 'no satellite read shows it still there' : `the satellite sees ${Math.round(satOver * 100)}% cloud over you then`
-  return { ageMin, kt, km, satOver, gone, line: `${report.station}'s report is ${ageMin} min old and the cloud moves at ${Math.round(kt)} kt: by the ${kind} that deck is about ${Math.round(km / 10) * 10} km on, and ${sees}` }
+  return { ageMin, kt, km, satOver, gone, line: `${airportName(report.station)}'s report is ${ageMin} min old and the cloud moves at ${Math.round(kt)} kt: by the ${kind} that deck is about ${Math.round(km / 10) * 10} km on, and ${sees}` }
 }

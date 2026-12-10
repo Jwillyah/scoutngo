@@ -25,6 +25,7 @@ import { skyWords } from '../core/metar.ts'
 import { fetchSkyHours, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { fetchAerosol, fetchFirePaths, fetchStationSkies, nearestHour, pathsAt, type FirePaths, type StationSky } from '../lib/skyFireData.ts'
 import { skyStep, STEP_WORD } from '../core/skyStep.ts'
+import { skyStation } from '../core/stationNames.ts'
 
 /*
  * SKY › PREVIEW: what colour the clouds will go, minute by minute.
@@ -304,7 +305,7 @@ export function SkyPreview({ venue, timeZone, at, now = () => new Date(), kind: 
             </div>
           )}
           {!past || after === null || after.length === 0 ? null : (
-            <p className="prev__note">What the stations saw: {after.map((x) => `${x.sky.station} ${skyWords(x.sky)}`).join(' · ')}</p>
+            <p className="prev__note">What the stations saw: {after.map((x) => `${skyStation(x.sky)} ${skyWords(x.sky)}`).join(' · ')}</p>
           )}
           <p className="prev__note">Clouds illustrative: how much and how high is each forecast’s; where they sit is drawn.</p>
         </section>

@@ -22,6 +22,7 @@
 import { compassPoint } from './field.ts'
 import { normalizeBearing } from './sun.ts'
 import { SIDE_TOP_M } from './skyPage.ts'
+import { airportName } from './stationNames.ts'
 
 /** The picture spans this far either side of the sun's azimuth (S to NW for a WSW sunset). */
 export const PICTURE_HALF_SPAN_DEG = 67.5
@@ -80,7 +81,7 @@ export function skyPicture(s: SkyPictureIn): SkyPictureOut | null {
   /* The sun on the horizon at the event (it is at about -0.8° then), a little above it when higher. */
   const alt = s.sunAltDeg !== null && Number.isFinite(s.sunAltDeg) ? s.sunAltDeg : 0
   const sun = { x: 0.5, y: Math.max(0.5, Math.min(PICTURE_HORIZON_Y, PICTURE_HORIZON_Y - Math.max(0, alt) * 0.02)), label: compassPoint(centre) }
-  const deck = s.deck === null ? null : { y: deckY(s.deck.baseFt), lit: s.deck.lit, label: `${s.deck.by === null ? '' : `${s.deck.by} `}deck ${(Math.round(s.deck.baseFt / 100) * 100).toLocaleString('en-US')} ft${s.deck.lit ? ' · lit from below' : ' · not lit'}` }
+  const deck = s.deck === null ? null : { y: deckY(s.deck.baseFt), lit: s.deck.lit, label: `${s.deck.by === null ? '' : `${airportName(s.deck.by)} `}deck ${(Math.round(s.deck.baseFt / 100) * 100).toLocaleString('en-US')} ft${s.deck.lit ? ' · lit from below' : ' · not lit'}` }
   /* The gap: a window under the deck toward the sun, as wide as it is open. Closed or not read: no window. */
   const gap =
     deck === null || s.gap === null || s.gap === 'closed'

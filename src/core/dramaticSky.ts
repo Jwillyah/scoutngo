@@ -34,6 +34,7 @@ import type { SatRead } from './goesNowcast.ts'
 import { LOW_TOP_FT } from './layerTruth.ts'
 import type { MetarSky } from './metar.ts'
 import { NOW_SAT_MS, NOW_STATION_MS } from './skyFace.ts'
+import { skyStation } from './stationNames.ts'
 
 export const CEILING_FT = 8000
 /** "Nearby": the gap watch's own corridor (src/core/gapWatch.ts GAP_CORRIDOR_KM). */
@@ -122,7 +123,7 @@ export function dramaticSky(i: DramaIn): Drama | null {
   if (kt < DRAMA_DECK_KT) return null
   const toward = compassPoint(i.sunAzDeg)
   const amount = deck.g.amount === 'BKN' ? 'Broken' : 'Overcast'
-  const where = `${deck.s.sky.station}${deck.s.km === null ? '' : `, ${Math.round(deck.s.km)} km${deck.s.bearingDeg == null ? '' : ` ${compassPoint(deck.s.bearingDeg)}`}`}, ${Math.max(0, Math.round((n - deck.s.at.getTime()) / 60_000))} min old`
+  const where = `${skyStation(deck.s.sky)}${deck.s.km === null ? '' : `, ${Math.round(deck.s.km)} km${deck.s.bearingDeg == null ? '' : ` ${compassPoint(deck.s.bearingDeg)}`}`}, ${Math.max(0, Math.round((n - deck.s.at.getTime()) / 60_000))} min old`
   const why = [
     `${amount} ${ftWords(deck.g.baseFt)} (${deckName(deck.g.baseFt)}) at ${where}`,
     `the satellite sees the way to the ${toward} clear past ${Math.round(gap.edgeKm ?? 0)} km`,

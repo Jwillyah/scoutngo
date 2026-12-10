@@ -41,6 +41,7 @@ import { rangeEnds } from './surfRange.ts'
 import { staleFastDeck, type LevelWind, type StaleFastDeck } from './deckMotion.ts'
 import type { SurfShape } from './surf.ts'
 import { curveFromExtremes, levelAt, type TideExtreme } from './tide.ts'
+import { airportName, skyStation } from './stationNames.ts'
 
 export type Call = 'Go' | 'Maybe' | 'Skip'
 export type Kind = 'sunrise' | 'sunset'
@@ -207,7 +208,7 @@ export function observedDeck(obs: CallObs | null, sat: SatRead | null, event: Da
     .sort((a, b) => rank[b.amount] - rank[a.amount] || a.baseFt - b.baseFt)[0]
   if (deck === undefined) return null
   const word = deck.amount === 'SCT' ? 'scattered cloud' : deck.amount === 'BKN' ? 'a broken deck' : 'an overcast deck'
-  const line = `${st.sky.station} reports ${word} at ${deck.baseFt.toLocaleString('en-US')} ft over you, and the satellite sees the way to the sun ${Math.round(sat.farCold * 100)}% cold`
+  const line = `${skyStation(st.sky)} reports ${word} at ${deck.baseFt.toLocaleString('en-US')} ft over you, and the satellite sees the way to the sun ${Math.round(sat.farCold * 100)}% cold`
   /*
    * Batch SIMPLE-4, 3.2: an old report under fast cloud is where the deck was.
    * Unless the satellite carried to the event still has it over you, it is
@@ -247,7 +248,7 @@ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat:
   const near = Math.abs(event.getTime() - now.getTime()) <= CONFIRM_WITHIN_MS
   if (sat !== null && sat.blocked) return { ...base, agree: v?.agree ?? 0, of: v?.of ?? 0, call: 'Skip', why: `${sat.line}.` }
   if (sat !== null && near && sat.canvas && v?.station?.lowClear === true && (v === null || v.word === 'unlikely')) {
-    return { ...base, agree: v?.agree ?? 0, of: v?.of ?? 0, confirmed: true, call: 'Go', why: `Nowcast over the models: ${sat.line.replace(/^The /, 'the ')}, and ${v.station.station} reports nothing under 6,500 ft.` }
+    return { ...base, agree: v?.agree ?? 0, of: v?.of ?? 0, confirmed: true, call: 'Go', why: `Nowcast over the models: ${sat.line.replace(/^The /, 'the ')}, and ${airportName(v.station.station)} reports nothing under 6,500 ft.` }
   }
   /*
    * OBSERVED OVER MODELLED (Batch J, Section 2: 2 Nov sunset). Within the
@@ -319,7 +320,7 @@ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat:
   const confirmed = near && w !== null && gapHolds && satAgrees
   /* Batch SIMPLE-4, 3.2: "nothing under the light" from a report the cloud has moved on from is not a confirmation. */
   if (v.word === 'likely' && confirmed && movedOn !== null && v.station?.station === obs?.sky?.sky.station) return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Not confirmed: ${movedOn.line}.` }
-  if (v.word === 'likely' && confirmed) return { ...base, ...timing, by: v.station?.station ?? null, confirmed, call: 'Go', why: `${lit ?? 'The models see a lit layer'}; ${v.station?.station ?? 'the station'} shows nothing under the light${sat !== null && sat.canvas ? '; the satellite sees the high cloud' : ''}.` }
+  if (v.word === 'likely' && confirmed) return { ...base, ...timing, by: v.station?.station ?? null, confirmed, call: 'Go', why: `${lit ?? 'The models see a lit layer'}; ${v.station == null ? 'the station' : airportName(v.station.station)} shows nothing under the light${sat !== null && sat.canvas ? '; the satellite sees the high cloud' : ''}.` }
   if (v.word === 'likely' && !satAgrees) return { ...base, ...timing, call: 'Maybe', why: `The models see color, but ${sat?.line.replace(/^The /, 'the ') ?? ''}.` }
   if (v.word === 'likely') return { ...base, ...timing, call: 'Maybe', why: `Likely: ${lit ?? 'the models see a lit layer'}. Final call within the hour, from the stations.` }
   return { ...base, ...timing, call: 'Maybe', why: `Possible: ${lit ?? 'some models see a lit layer'}.` }
@@ -327,7 +328,7 @@ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat:
 
 /** A mid or high deck over you that was observed, not forecast: the station's report, else the satellite's. */
 export function observedCanvas(truth: DeckTruth | null, sat: SatRead | null): { line: string; by: string | null } | null {
-  if (truth?.measured === true && truth.layer !== 'low') return { line: `${truth.station ?? 'The station'} reports a ${truth.words} over you`, by: truth.station }
+  if (truth?.measured === true && truth.layer !== 'low') return { line: `${truth.station == null ? 'The station' : airportName(truth.station)} reports a ${truth.words} over you`, by: truth.station }
   if (sat !== null && sat.canvas && !sat.blocked) return { line: 'The satellite sees high or mid cloud over you', by: null }
   return null
 }

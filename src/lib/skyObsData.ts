@@ -24,6 +24,8 @@ import { roundCoord } from '../core/skyFire.ts'
 import { RAOB_SITES, type RaobSite } from '../data/raobSites.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { nearestHour } from './skyFireData.ts'
+import { loadAirportNames } from './airportNames.ts'
+import { learnAirportNames } from '../core/stationNames.ts'
 import { FORECAST_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
 
 export const PRESSURE_LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200] as const
@@ -220,6 +222,8 @@ const NWS = 'https://api.weather.gov'
 export async function fetchLineSkies(ids: readonly string[], fetchImpl: typeof fetch = fetch): Promise<Map<string, MetarSky>> {
   const out = new Map<string, MetarSky>()
   if (ids.length === 0) return out
+  /* SIMPLE-8, 3.4 leftovers: the reports go on with their airports' names ready (src/core/stationNames.ts). */
+  const names = loadAirportNames()
   try {
     const r = await fetchImpl(METAR_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stations: ids }), signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (r.ok) {
@@ -245,6 +249,7 @@ export async function fetchLineSkies(ids: readonly string[], fetchImpl: typeof f
       }
     }),
   )
+  await names
   return out
 }
 
@@ -294,6 +299,7 @@ export async function fetchEchoes(venue: LatLon, azimuthDeg: number, reachKm: nu
 /** Every station along the line, from the baked list (loaded only for this). */
 export async function lineStations(venue: LatLon, azimuthDeg: number): Promise<LineStation[]> {
   const { ASOS_STATIONS } = await import('../data/asosStations.ts')
+  learnAirportNames(ASOS_STATIONS)
   return stationsAlong(venue, azimuthDeg, ASOS_STATIONS)
 }
 

@@ -89,7 +89,8 @@ describe('12 Nov sunrise at the Virginia Beach pier: Maybe or better at every st
     expect(FEED_OBS_MS).toBe(3 * 3_600_000)
     expect(FEED_OBS_MS).toBeGreaterThan(CONFIRM_WITHIN_MS)
     const { feedCall } = stage('T-3h', 3 * 3_600_000)
-    expect(feedCall.why).toMatch(/^KNTU reports a mid deck \(14,000 ft\) over you/)
+    /* SIMPLE-8, 3.4 leftovers: the station by its name. */
+    expect(feedCall.why).toMatch(/^Oceana airport reports a mid deck \(14,000 ft\) over you/)
   })
 
   it('at T-30 min the station\'s deck and the open gap make it a Go in the app', () => {

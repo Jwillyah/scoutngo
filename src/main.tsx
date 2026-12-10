@@ -20,6 +20,7 @@ import { setForecastEdge } from './lib/weatherStore.ts'
 import { takeHomeBoot } from './lib/homeBoot.ts'
 import { watchNet } from './lib/netLog.ts'
 import { cleanUpOldDefaultKit } from './lib/kitCleanup.ts'
+import { loadAirportNames } from './lib/airportNames.ts'
 
 /*
  * Batch 3D, Section 1.1: /?probe=webgl is the WebGL probe, a plain page with
@@ -71,6 +72,9 @@ function startApp() {
       <App />
     </StrictMode>,
   )
+
+  /* SIMPLE-8, 3.4 leftovers: the airports' names (src/core/stationNames.ts) for station reports kept from an earlier visit; the loaders ask for them too. */
+  window.addEventListener('load', () => void loadAirportNames())
 
   /*
    * THE APP SHELL, FOR A COLD LAUNCH WITH NO SIGNAL. Production builds only: the

@@ -13,7 +13,7 @@ import { fitView, inView, viewTiles } from '../core/tileView.ts'
 import { formatClock } from '../core/timezone.ts'
 import type { BuoyBoard } from '../core/buoyBoard.ts'
 import { BUOY_WITHIN_KM, BUOYS_SHOWN, SAME_WATER_DEG } from '../lib/buoy.ts'
-import { boardReadings, boardWords, buoyRows, headlineRow, readingLine, readingWhen, shortBuoyName, travelWords, waveHeight, type BuoyRow, type OkBuoy } from '../lib/buoyPageWords.ts'
+import { boardReadings, boardWords, buoyPillText, buoyRows, headlineRow, readingLine, readingWhen, shortBuoyName, travelWords, waveHeight, type BuoyRow, type OkBuoy } from '../lib/buoyPageWords.ts'
 import { buoySplit } from '../lib/buoyWords.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { IMAGERY_TEMPLATE } from '../lib/offlineSources.ts'
@@ -247,7 +247,7 @@ function BuoyMap({ venue, rows, units }: { venue: LatLon; rows: BuoyRow[]; units
   /* Batch MAP2, Section 2: each pill placed clear of every other pill and pin (src/core/pillPlace.ts); one that cannot be is left off. */
   const drafts = rows.map((r) => {
     const p = inView(view, r.b.buoy.at)
-    const text = [r.b.buoy.id, waveHeight(r.b.waveM, units), r.b.periodS === null ? null : `${Math.round(r.b.periodS)} s`].filter((x) => x !== null).join(' · ')
+    const text = buoyPillText(r.b, units)
     return { r, p, text, w: text.length * PILL_CHAR + 16 }
   })
   const spots = placePills([...drafts.map((d) => ({ x: d.p.x, y: d.p.y, w: d.w, h: PILL_H }))], MAP_W, MAP_H)

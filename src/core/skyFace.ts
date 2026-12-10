@@ -40,6 +40,7 @@ import { skyScene, type SceneLayerIn, type SkySceneOut } from './skyScene.ts'
 import type { StationDoubt } from './skyNow.ts'
 import { skyCell } from './statStrip.ts'
 import { stationWord } from './skyWord.ts'
+import { skyStation } from './stationNames.ts'
 
 const FT_PER_M = 3.28084
 /** The gap's words when no station along the sun's line and no satellite frame could read it (src/core/briefing.ts gapTowardSun). */
@@ -102,7 +103,7 @@ export function eventFace(f: EventFaceIn): EventFace {
       .map((l) => ({ layer: l.layer, baseFt: l.heightM * FT_PER_M, cover: l.cover, lit: l.fires, measured: l.heightM !== DECK_HEIGHT_M[l.layer], by: null })),
     ...(stationDeck === null || stationLayer === null
       ? []
-      : [{ layer: stationLayer, baseFt: stationDeck.baseFt, cover: null, lit: verdict?.sky.layers.find((l) => l.layer === stationLayer)?.fires === true, measured: true, by: f.station?.sky.station ?? null }]),
+      : [{ layer: stationLayer, baseFt: stationDeck.baseFt, cover: null, lit: verdict?.sky.layers.find((l) => l.layer === stationLayer)?.fires === true, measured: true, by: f.station === null ? null : skyStation(f.station.sky) }]),
   ]
   const gap = read?.confirmed === true ? 'open' : (lead?.gap ?? null)
   const fogAtEvent = fog === null ? null : { level: fog.hour.level, kind: fog.hour.kind }
@@ -176,7 +177,7 @@ export function nowSky(
   const ageMs = station === null ? null : now.getTime() - station.at.getTime()
   const ageMin = ageMs === null ? null : Math.max(0, Math.round(ageMs / 60_000))
   const usable = station !== null && ageMs !== null && ageMs <= NOW_STATION_MS ? station : null
-  const stationDetail = station === null ? null : `${station.sky.station} · ${ageMin} min${usable === null ? ' old' : ''}`
+  const stationDetail = station === null ? null : `${skyStation(station.sky)} · ${ageMin} min${usable === null ? ' old' : ''}`
   if (usable !== null) return { word: stationWord(usable.sky), from: 'station', station: usable, ageMin, stationDetail }
   const satNow =
     sat !== null && Math.abs(now.getTime() - sat.read.at.getTime()) <= NOW_SAT_MS && Math.abs(sat.event.getTime() - sat.read.at.getTime()) <= NOW_SAT_MS ? sat.read : null

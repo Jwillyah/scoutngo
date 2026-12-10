@@ -12,8 +12,8 @@
  *
  *   the ‹        every page opened below has its Back at the top left, the
  *                same size and the same place as every other page's, and
- *                at least 44 px (the map's top bar, the map's own chrome,
- *                is printed but not held to the pages' place)
+ *                at least 44 px; the map's Back (in the map's own top bar)
+ *                the pages' size and left edge, its top the bar's
  *   each tile    every tile's page: a swipe from 8 px to 268 px, slowly
  *                (the release is past 35% of the width, so its speed does
  *                not matter): the home is on top again
@@ -322,8 +322,13 @@ try {
   await p.ctx.close()
 
   /* -------------------------------------------- the ‹: the same size and place */
-  /* The map's top bar is the map's own chrome (board MapChrome: 52 px glass buttons, 12 px in), not a page's head: measured and printed, not held to the pages' place. */
+  /*
+   * The map's top bar is the map's own chrome (board MapChrome), not a page's head, but its Back is the pages' ‹
+   * (SIMPLE-8, 4.7 follow-up, 10 Dec: it was a 52 px glass button 12 px in): held to the pages' size and left
+   * edge; its top is the bar's (centred in the 52 px bar beside the menu), printed, not held.
+   */
   const pages = backs.filter((b) => !String(b.cls).includes('topbar__back'))
+  const maps = backs.filter((b) => String(b.cls).includes('topbar__back'))
   const ref = pages[0]
   if (ref === undefined) fail('the ‹: no page Back was measured')
   else {
@@ -331,6 +336,11 @@ try {
     const off = pages.filter((b) => Math.abs(b.left - ref.left) > 1 || Math.abs(b.top - ref.top) > 1 || Math.abs(b.width - ref.width) > 1 || Math.abs(b.height - ref.height) > 1)
     if (off.length > 0) for (const b of off) fail(`the ‹ on ${b.label} is at ${b.left.toFixed(1)}, ${b.top.toFixed(1)} (${b.width.toFixed(1)} × ${b.height.toFixed(1)}), not where ${ref.label}'s is: ${ref.left.toFixed(1)}, ${ref.top.toFixed(1)} (${ref.width.toFixed(1)} × ${ref.height.toFixed(1)})`)
     else pass(`the ‹: the same size and place on all ${pages.length} pages (${ref.left.toFixed(1)}, ${ref.top.toFixed(1)}, ${ref.width.toFixed(1)} × ${ref.height.toFixed(1)})`)
+    if (maps.length === 0) fail("the map's Back: not measured")
+    for (const b of maps) {
+      if (Math.abs(b.width - ref.width) > 1 || Math.abs(b.height - ref.height) > 1 || Math.abs(b.left - ref.left) > 1) fail(`the map's Back is ${b.width.toFixed(1)} × ${b.height.toFixed(1)} at ${b.left.toFixed(1)} px in, not the pages' ‹ (${ref.width.toFixed(1)} × ${ref.height.toFixed(1)} at ${ref.left.toFixed(1)} px in)`)
+      else pass(`the map's Back is the pages' ‹: ${b.width.toFixed(1)} × ${b.height.toFixed(1)} at ${b.left.toFixed(1)} px in (top ${b.top.toFixed(1)}, the bar's)`)
+    }
     const small = backs.filter((b) => b.width < 44 || b.height < 44)
     for (const b of small) fail(`the ‹ on ${b.label} is ${b.width.toFixed(1)} × ${b.height.toFixed(1)}, under 44 px`)
   }

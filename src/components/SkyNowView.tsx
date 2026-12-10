@@ -5,6 +5,7 @@ import type { MetarSky } from '../core/metar.ts'
 import { nowHeadline, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
 import { formatClock } from '../core/timezone.ts'
 import { hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
+import { skyStation } from '../core/stationNames.ts'
 
 /*
  * THE SKY PAGE'S NOW (Batch NOW, Section 1.1): the cloud over you in words
@@ -30,7 +31,7 @@ export function SkyNowView({ venue, now, timeZone, station, wx, next, onNext, co
       <section className="dcard spage__now" aria-label="The sky now">
         <p className="dcard__label">The sky now</p>
         <p className="spage__nowclouds" data-now-clouds>{read.clouds.replace(/^./, (c) => c.toUpperCase())}</p>
-        <p className="spage__nowsrc">{fresh !== null ? `${fresh.sky.station} ${clock(fresh.at)}${fresh.via === undefined ? '' : ` · ${fresh.via}`}` : 'Forecast: no station report in the last 75 minutes'}</p>
+        <p className="spage__nowsrc">{fresh !== null ? `${skyStation(fresh.sky)} ${clock(fresh.at)}${fresh.via === undefined ? '' : ` · ${fresh.via}`}` : 'Forecast: no station report in the last 75 minutes'}</p>
         {/* Batch CORE, Section 5.2: the lone bulleted line is gone; the headline and its line say each thing found. */}
       </section>
       {next === null ? null : (

@@ -4,6 +4,7 @@ import type { BlendState } from '../lib/blendData.ts'
 import type { StormRisk } from '../lib/stormRiskData.ts'
 import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
 import { StormWhy } from './StormOutlook.tsx'
+import { airportName } from '../core/stationNames.ts'
 
 /*
  * THE MODELS IN NUMBERS (Batch K): each model's value for the hour with its
@@ -80,7 +81,7 @@ export function WeatherDetails({ state, now, units, timeZone, risk }: { state: B
             {src.kind === 'shared' ? (
               <p className="fire__note">The last {scored} days against {src.station.id} {src.station.name} ({Math.round(src.station.km)} km), from the shared file: every model&rsquo;s forecast 0&ndash;72 hours ahead, hour by hour, against what the station measured, scored each night for the whole coast. Older than 3 days or offline, this phone&rsquo;s own scores are used.</p>
             ) : (
-              <p className="fire__note">The last {scored} days against {state.stations.map((s) => `${s.id} (${Math.round(s.km)} km)`).join(' and ')}: each model&rsquo;s forecast made the day before, hour by hour, against what the station measured.</p>
+              <p className="fire__note">The last {scored} days against {state.stations.map((s) => `${airportName(s.id)} (${Math.round(s.km)} km)`).join(' and ')}: each model&rsquo;s forecast made the day before, hour by hour, against what the station measured.</p>
             )}
           </div>
         )}

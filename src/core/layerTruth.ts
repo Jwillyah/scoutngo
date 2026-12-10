@@ -24,6 +24,7 @@
  */
 import type { Amount, MetarSky } from './metar.ts'
 import type { Layer } from './skyColour.ts'
+import { airportName } from './stationNames.ts'
 
 export const LOW_TOP_FT = 6500
 export const MID_TOP_FT = 20000
@@ -230,7 +231,7 @@ export function deckTruth(t: TruthIn): DeckTruth | null {
   const notes: string[] = []
   const st = t.station ?? null
   /* SIMPLE-8, 3.4: the station's report in words, never its code ("KNTU BKN120: a deck at 12k"). */
-  if (st !== null) notes.push(st.atLeast ? `${st.station}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)} or higher (the ceilometer sees to 12,000 ft)` : `${st.station}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)}`)
+  if (st !== null) notes.push(st.atLeast ? `${airportName(st.station)}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)} or higher (the ceilometer sees to 12,000 ft)` : `${airportName(st.station)}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)}`)
   const minFt = st === null ? 0 : st.baseFt
   let base: { ft: number; source: HeightSource } | null = null
   let top: number | null = null
