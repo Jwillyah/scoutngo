@@ -48,14 +48,17 @@ describe('the Surf tile\'s words never meet', () => {
 
 /* SIMPLE-8, 1.1 (8 Dec 3:42 PM: the Drone tile's "10 kt" on its bars): the drone's height label is on the row above the bars too, never inside the drawing. */
 describe('the Drone tile\'s height label', () => {
-  it('sits on the row above the drawing; the limit\'s words stay by their line', () => {
+  /* SIMPLE-8 (9 Dec: "limit 23" over the bars at 390 x 844): the limit's words joined it on that row, at its right end (src/components/homePicsWords.test.tsx). */
+  it('sits on the row above the drawing, and so do the limit\'s words', () => {
     const h = renderToStaticMarkup(<BarsPic values={[{ v: 9, on: false }, { v: 8, on: false }]} floor={0} tone="drone" limit={7} limitText="limit 7" scale={{ top: 10, label: '10 kt' }} ticks={[{ x: 0, text: 'now', tone: 'now' }]} />)
     const draw = h.indexOf('class="hpic__draw"')
     const drawEnd = h.indexOf('</svg>', draw)
     const scale = h.indexOf('data-scale')
     expect(scale).toBeGreaterThan(h.indexOf('class="hpic__top hpic__top--window"'))
     expect(scale).toBeLessThan(draw)
-    expect(h.indexOf('hpic__limitt')).toBeGreaterThan(drawEnd)
+    expect(drawEnd).toBeGreaterThan(draw)
+    expect(h.indexOf('hpic__limitt')).toBeGreaterThan(scale)
+    expect(h.indexOf('hpic__limitt')).toBeLessThan(draw)
     expect((h.match(/data-scale/g) ?? []).length).toBe(1)
   })
 })

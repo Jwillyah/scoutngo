@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LABS_3D_KEY, labs3DOn } from '../core/lite3d.ts'
 import { IOS_LABS_3D_DEFAULT_ON } from '../config/flags.ts'
-import { onIOS } from './quality3d.ts'
+import { flyOptedIn, onIOS, writeFlyOptedIn } from './quality3d.ts'
 import { hasWebGL2 } from './webgl.ts'
 
 /*
@@ -47,4 +47,22 @@ export function useLabs3D(): [boolean, (on: boolean) => void] {
     return () => window.removeEventListener(EVENT, f)
   }, [])
   return [on, writeLabs3D]
+}
+
+/*
+ * SETTINGS › LABS › "Test flight on iPhone" (SIMPLE-8, 9 Dec, Jwilly's
+ * decision): off by default, so an iPhone is not started
+ * (src/core/threeDGuard.ts flyStart); on, it is tried. The same key the
+ * gate's browsers set (FLY_ON_IPHONE_KEY). Shown on an iPhone only: nowhere
+ * else does it change anything.
+ */
+export function useFlyOnIphone(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(flyOptedIn)
+  return [
+    on,
+    (next: boolean) => {
+      writeFlyOptedIn(next)
+      setOn(flyOptedIn())
+    },
+  ]
 }

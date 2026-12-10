@@ -79,9 +79,10 @@ export function failedWords(f: Pick<Failed3D, 'where' | 'why'>): string {
  *
  *   iphone   not started: FLY_MEMORY_TITLE and Back to 2D, nothing built,
  *            nothing timed out, the decision written to Settings › Debug ›
- *            Last errors. A phone can opt back in (FLY_ON_IPHONE_KEY "on"),
- *            which the gate's browsers do so the fly screen is still checked
- *            as an iPhone (scripts/gate/playwright.mjs).
+ *            Last errors. A phone can opt back in (FLY_ON_IPHONE_KEY "on":
+ *            Settings › Labs › Test flight on iPhone, off by default, SIMPLE-8
+ *            9 Dec), which the gate's browsers do so the fly screen is still
+ *            checked as an iPhone (scripts/gate/playwright.mjs).
  *   android  started, given FLY_LOAD_ANDROID_MS (8 s, was 3) before "Fly
  *            didn't load".
  *   other    started, FLY_LOAD_DEFAULT_MS as before.

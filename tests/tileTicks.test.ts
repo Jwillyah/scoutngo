@@ -68,9 +68,11 @@ describe('the drone limit line’s words', () => {
     expect(limitLabelSide(0.2)).toBe('above')
   })
 
-  it('the CSS holds the words inside the drawing on either side (src/components/homePicsWords.test.tsx draws the 30 Nov tile)', () => {
+  /* SIMPLE-8 (9 Dec): the words left the drawing for the row above it, at its right end (src/components/homePicsWords.test.tsx draws the 30 Nov tile; scripts/audit-home-fit.mjs fails any word on a bar). */
+  it('the CSS puts the words at the right end of the row above the drawing, not placed inside it', () => {
     const css = readFileSync('src/styles/home-tiles.css', 'utf8')
-    expect(css).toMatch(/\.hpic__limitt\[data-side='below'\] \{\s*top: min\(calc\(var\(--at\) \+ 1px\), calc\(100% - 1em\)\);/)
-    expect(css).toMatch(/\.hpic__limitt\[data-side='above'\] \{\s*bottom: min\(calc\(var\(--at\) \+ 1px\), calc\(100% - 1em\)\);/)
+    expect(css).toMatch(/\.hpic__limitt \{\s*flex: none;\s*margin-left: auto;/)
+    expect(css).not.toMatch(/\.hpic__limitt\[data-side=/)
+    expect(css.slice(css.indexOf('.hpic__limitt {'), css.indexOf('}', css.indexOf('.hpic__limitt {')))).not.toMatch(/position: absolute/)
   })
 })

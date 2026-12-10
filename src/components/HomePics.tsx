@@ -1,9 +1,9 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import '../styles/surf-quality.css'
 import '../styles/tapin.css'
 import { TideFade } from './TideFade.tsx'
 import type { MomentKind } from '../core/homeTiles.ts'
-import { limitLabelSide, placeTicks } from '../core/tileTicks.ts'
+import { placeTicks } from '../core/tileTicks.ts'
 
 /*
  * THE HOME TILES' MINI PICTURES (Batch SIMPLE-3, Section 2.1; mockup
@@ -101,9 +101,18 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
    * above the drawing, every bar chart's, and the window's words take the rest
    * of the row after it, so the two never meet and neither is on a bar.
    */
+  /*
+   * SIMPLE-8 (9 Dec, after 1.1: the Drone tile's "limit 23" printed over its
+   * bars at 390 x 844): the limit's words sat in the drawing beside the dashed
+   * line, and with the line near the top they covered the tallest hours. They
+   * go on the same row above the drawing, at its right end, in the line's
+   * colour: the dashed line alone marks the height. scripts/audit-home-fit.mjs
+   * fails any word on a bar.
+   */
+  const limitWords = limit === null || limitText === null ? null : limitText
   const windowShare = window === null ? 0 : clamp01(window.from)
   const topRow =
-    scale === null && window === null ? undefined : (
+    scale === null && window === null && limitWords === null ? undefined : (
       <>
         {scale === null ? null : (
           <span className="hpic__scale num" data-scale>
@@ -117,6 +126,11 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
             </span>
           </span>
         )}
+        {limitWords === null ? null : (
+          <span className="hpic__limitt num" data-limit-words>
+            {limitWords}
+          </span>
+        )}
       </>
     )
   return (
@@ -128,12 +142,6 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
           x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} data-sq={x.tone !== undefined && /^q[1-5]$/.test(x.tone) ? x.tone.slice(1) : undefined} />,
         )}
       </svg>
-      {/* Batch SIMPLE-4, Section 5.7: on the side of the line with room (src/core/tileTicks.ts limitLabelSide), held inside the drawing by the CSS, never cut off at the top. */}
-      {limit === null || limitText === null ? null : (
-        <span className="hpic__limitt" data-side={limitLabelSide(limit / top)} style={{ '--at': `${((limitLabelSide(limit / top) === 'above' ? limit / top : 1 - limit / top) * 100).toFixed(1)}%` } as CSSProperties}>
-          {limitText}
-        </span>
-      )}
     </Frame>
   )
 }

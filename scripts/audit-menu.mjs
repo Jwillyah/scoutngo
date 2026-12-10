@@ -160,6 +160,8 @@ try {
         localStorage.setItem('scoutngo.landing.v1', 'true')
         /* The default, not the gate's switch (scripts/gate/playwright.mjs): nothing chosen on this phone. */
         localStorage.removeItem('scoutngo.labs3d.v1')
+        /* SIMPLE-8 (9 Dec): and Test flight on iPhone left alone, as the gate's switch is not the default either. */
+        localStorage.removeItem('scoutngo.flyOnIphone.v1')
         if (localStorage.getItem('scoutngo.errors.v1') === null) localStorage.setItem('scoutngo.errors.v1', JSON.stringify([{ at: '2026-11-17T17:27:00Z', where: '3D', message: 'Error: seeded for the audit', build: 'audit', stack: 'Error: seeded for the audit\n    at seededFrame (audit.js:1:1)' }]))
       } catch {
         /* about:blank */
@@ -190,6 +192,20 @@ try {
     })())`))
     console.log(`  settings rows: ${JSON.stringify(s.rows.slice(-6))}; labs ${s.labs}; Debug row ${s.debugH}px`)
     if (s.labs !== 'false') fail(`${label}: Labs › 3D and Fly is ${s.labs}, not off by default on an iPhone`)
+    /* SIMPLE-8 (9 Dec, Jwilly): Labs › Test flight on iPhone, off by default; a tap writes the key the guard reads (src/core/threeDGuard.ts flyStart). */
+    const fly = page.locator('[role="switch"][aria-label="Test flight on iPhone"]')
+    const flyWas = (await fly.count()) === 0 ? null : await fly.getAttribute('aria-checked')
+    console.log(`  Test flight on iPhone: ${flyWas}`)
+    if (flyWas !== 'false') fail(`${label}: Labs › Test flight on iPhone is ${flyWas}, not off by default on an iPhone`)
+    else {
+      await fly.tap()
+      await wait(300)
+      const kept = await ev(`localStorage.getItem('scoutngo.flyOnIphone.v1')`)
+      if ((await fly.getAttribute('aria-checked')) !== 'true' || kept !== 'on') fail(`${label}: tapping Test flight on iPhone left it ${await fly.getAttribute('aria-checked')}, key ${kept}`)
+      await fly.tap()
+      await wait(300)
+      if ((await ev(`localStorage.getItem('scoutngo.flyOnIphone.v1')`)) !== 'off') fail(`${label}: tapping Test flight on iPhone off did not keep off`)
+    }
     const at = s.rows.indexOf('About')
     if (at < 0 || s.rows[at + 1] !== 'Debug') fail(`${label}: no plain Debug row right under About (${JSON.stringify(s.rows.slice(at, at + 3))})`)
     if (s.debugH < 44) fail(`${label}: the Debug row is ${s.debugH}px, under a 44 px target`)

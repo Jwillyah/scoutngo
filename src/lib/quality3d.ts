@@ -23,6 +23,15 @@ export function flyOptedIn(): boolean {
   }
 }
 
+/** SIMPLE-8 (9 Dec, Jwilly): Settings › Labs › "Test flight on iPhone" keeps the choice here; off is the default. */
+export function writeFlyOptedIn(on: boolean): void {
+  try {
+    localStorage.setItem(FLY_ON_IPHONE_KEY, on ? 'on' : 'off')
+  } catch {
+    /* Not kept: off again next time. */
+  }
+}
+
 function stored(): string | null {
   try {
     return localStorage.getItem(QUALITY_KEY)

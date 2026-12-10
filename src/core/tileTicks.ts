@@ -75,7 +75,7 @@ export function ticksOverlap(placed: readonly TickPlaced[], rowPx = TICK_ROW_PX)
   return placed.some((a, i) => placed.some((b, j) => j > i && a.left < b.left + tickWidth(b.tick.text, rowPx) + gap && b.left < a.left + tickWidth(a.tick.text, rowPx) + gap))
 }
 
-/** The limit line's words: 'above' the line in the drawing's lower half, 'below' it in the upper half; `share` the line's height, 0 bottom to 1 top. */
+/** The limit line's words: 'above' the line in the drawing's lower half, 'below' it in the upper half; `share` the line's height, 0 bottom to 1 top. Not drawn since SIMPLE-8 (9 Dec): inside the drawing the words covered the tallest bars, and they went to the row above it (src/components/HomePics.tsx BarsPic); kept for a chart with room beside its line. */
 export function limitLabelSide(share: number): 'above' | 'below' {
   return clamp01(share) <= 0.5 ? 'above' : 'below'
 }

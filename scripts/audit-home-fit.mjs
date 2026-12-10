@@ -167,6 +167,9 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
  * the Drone tile's, and the Surf chart one solid block an hour before dark):
  * the one height label is ABOVE the drawing, at its left, on every bar chart,
  * and no bar is wider than a third of the drawing.
+ * SIMPLE-8 (9 Dec, the 1.1 contact sheet: the Drone tile's "limit 23" on its
+ * tallest bars): the limit's words are words like the others, and no word of
+ * the picture (height, window, limit, time) is on a bar.
  */
 const CHART_WORDS = (kind) => `JSON.stringify((() => {
   const pic = document.querySelector('.home .htile[data-tile="${kind}"] .hpic--${kind}')
@@ -175,7 +178,7 @@ const CHART_WORDS = (kind) => `JSON.stringify((() => {
   const draw = vis(pic.querySelector('.hpic__draw'))
   const box = vis(pic)
   const scales = [...pic.querySelectorAll('[data-scale]')].filter((e) => vis(e) !== null)
-  const words = [...scales.map((e) => ['height "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('[data-window-words]')].map((e) => ['window "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('.hpic__tick')].map((e) => ['time "' + e.textContent + '"', vis(e)])].filter(([, r]) => r !== null)
+  const words = [...scales.map((e) => ['height "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('[data-window-words]')].map((e) => ['window "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('.hpic__limitt')].map((e) => ['limit "' + e.textContent + '"', vis(e)]), ...[...pic.querySelectorAll('.hpic__tick')].map((e) => ['time "' + e.textContent + '"', vis(e)])].filter(([, r]) => r !== null)
   const problems = []
   if (scales.length > 1) problems.push(scales.length + ' height labels, not one')
   for (let i = 0; i < words.length; i += 1) for (let j = i + 1; j < words.length; j += 1) {
@@ -187,6 +190,10 @@ const CHART_WORDS = (kind) => `JSON.stringify((() => {
   const sc = scales[0] ? vis(scales[0]) : null
   if (sc && draw && (sc.left - draw.left > 2 || sc.bottom > draw.top + 1)) problems.push('the height label is not above the drawing at its left (' + Math.round(sc.left - draw.left) + ' px in, ' + Math.round(sc.bottom - draw.top) + ' px into the bars)')
   const bars = [...pic.querySelectorAll('.hpic__bar')].map((e) => vis(e)).filter((r) => r !== null)
+  for (const [w, r] of words) {
+    const on = bars.filter((b) => Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1).length
+    if (on > 0) problems.push(w + ' on ' + on + ' bar' + (on === 1 ? '' : 's'))
+  }
   if (draw && bars.some((r) => r.width > draw.width / 3)) problems.push('a bar ' + Math.round(Math.max(...bars.map((r) => r.width))) + ' px wide in a ' + Math.round(draw.width) + ' px drawing: a block, not hours')
   for (const e of pic.querySelectorAll('[data-window-words]')) {
     const r = vis(e)
@@ -200,6 +207,8 @@ const SURF_WORDS = CHART_WORDS('surf')
 const DRONE_WORDS = CHART_WORDS('drone')
 let surfWords = 0
 let droneWords = 0
+/* SIMPLE-8 (9 Dec): looks whose Drone tile showed the limit's words (the audit kit has a drone with a limit). */
+let droneLimit = 0
 
 const browsers = {}
 try {
@@ -297,6 +306,7 @@ try {
         const dw = JSON.parse(await page.evaluate(DRONE_WORDS))
         if (dw !== null) {
           droneWords += 1
+          if (dw.seen.some((w) => w.startsWith('limit '))) droneLimit += 1
           console.log(`    drone words: ${dw.seen.join(' · ')}`)
           for (const x of dw.problems) fail(`${name}: the Drone tile: ${x}`)
         }
@@ -561,6 +571,7 @@ if (strips === 0 || taps === 0) {
   process.exit(2)
 }
 if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words) ===`)
+if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

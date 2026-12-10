@@ -928,7 +928,7 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* Batch SIMPLE-7, S2.6: the drone chart's scale, on the row above its bars since SIMPLE-8, 1.1, clear of the limit's words inside the drawing on the right. */
+/* Batch SIMPLE-7, S2.6: the drone chart's scale, on the row above its bars since SIMPLE-8, 1.1, the limit's words at the other end of that row. */
 .hpic--drone .hpic__bar {
   fill: rgb(244 178 89 / 0.6);
 }
@@ -1228,26 +1228,24 @@
   white-space: nowrap;
 }
 .hpic__limitt {
-  position: absolute;
-  right: 0;
+  flex: none;
+  margin-left: auto;
   padding: 0 2px;
   border-radius: 3px;
   background: rgb(20 24 60 / 0.72); /* --d-card-solid */
   color: var(--wind-limit);
   font-size: var(--text-xs);
-  line-height: 1;
+  line-height: 1.3;
   white-space: nowrap;
-  transform: translateY(-2px);
+  pointer-events: none;
 }
-/* Batch SIMPLE-4, Section 5.7: above the line or under it (src/core/tileTicks.ts limitLabelSide), the box held inside the drawing. */
-.hpic__limitt[data-side='above'] {
-  bottom: min(calc(var(--at) + 1px), calc(100% - 1em));
-  transform: none;
-}
-.hpic__limitt[data-side='below'] {
-  top: min(calc(var(--at) + 1px), calc(100% - 1em));
-  transform: none;
-}
+/*
+ * SIMPLE-8 (9 Dec: "limit 23" over the Drone tile's bars at 390 x 844): the
+ * limit's words are on the row ABOVE the drawing (.hpic__top--window), at its
+ * right end, never inside it; the dashed line marks the height on its own.
+ * Batch SIMPLE-4, Section 5.7 held them inside the drawing beside the line
+ * (src/core/tileTicks.ts limitLabelSide), where the tallest bars are.
+ */
 /* SIMPLE-8, 3.2: the area's fill is the one tide fade (src/components/TideFade.tsx); the line thin. */
 .hpic__tideline {
   fill: none;
@@ -1294,7 +1292,8 @@
     height: 12px;
     margin-bottom: 1px;
   }
-  .hpic__top--window .hpic__scale {
+  .hpic__top--window .hpic__scale,
+  .hpic__top--window .hpic__limitt {
     line-height: 1;
   }
   .hpic__draw {

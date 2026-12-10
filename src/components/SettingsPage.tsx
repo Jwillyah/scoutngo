@@ -18,14 +18,14 @@ import { openCredits } from '../lib/creditsRoute.ts'
 import { seenHosts } from '../lib/privacy.ts'
 import { SURF_OPTIONS, useSurfSetting } from '../lib/surfSetting.ts'
 import { useTouchDebug } from '../lib/touchDebug.ts'
-import { debugMemoryLine } from '../lib/quality3d.ts'
+import { debugMemoryLine, onIOS } from '../lib/quality3d.ts'
 import { readSpeedFacts, speedLine } from '../lib/homeSpeed.ts'
 import { clearErrors, ERROR_LOG_MAX, onErrors, readErrors, type LoggedError } from '../lib/errorLog.ts'
 import { clearFailedFetches, failedFetchLine, FETCH_LOG_MAX, onFailedFetches, readFailedFetches } from '../lib/fetchLog.ts'
 import { errorReport } from '../core/errorReport.ts'
 import { copyText, gpuFacts } from '../lib/gpuInfo.ts'
 import { BUILD_ID } from '../lib/build.ts'
-import { useLabs3D } from '../lib/labs3d.ts'
+import { useFlyOnIphone, useLabs3D } from '../lib/labs3d.ts'
 import { formatWind, type Units } from '../lib/units.ts'
 import { deletePack, loadPacks, onPacksChanged, packBytes, type VenuePack } from '../lib/venuePack.ts'
 import { useNearMeSetting } from '../lib/nearMe.ts'
@@ -272,6 +272,7 @@ export function SettingsPage(props: Props) {
   /* Batch 3D, Section 0.3: Debug is its own page, from a plain row under About, Last errors, or a long press on the version. */
   const [debug, setDebug] = useState(false)
   const [labs3D, setLabs3D] = useLabs3D()
+  const [flyOnIphone, setFlyOnIphone] = useFlyOnIphone()
   const errorCount = useErrors().length
   const [nearMe, setNearMe] = useNearMeSetting()
   const [liveSky, setLiveSky] = useLiveSkySetting()
@@ -398,6 +399,8 @@ export function SettingsPage(props: Props) {
       {/* Batch 3D, Section 0.1; Batch SIMPLE-1, Section 4: on by default everywhere while 3D and Fly are tested; this switch turns them off. */}
       <Group title="Labs">
         <Row label="3D and Fly (testing)" sub="The 3D map and flying the drone in it. Off on an iPhone until it passes its tests there; switch it on to try it." end={<Toggle on={labs3D} label="3D and Fly (testing)" onChange={setLabs3D} />} />
+        {/* SIMPLE-8 (9 Dec, Jwilly): an iPhone is not given Test flight unless this is on (src/core/threeDGuard.ts flyStart); off by default, shown on an iPhone only. */}
+        {onIOS() && <Row label="Test flight on iPhone" sub="Try flying the drone in 3D here · may close the app on a phone with less memory" end={<Toggle on={flyOnIphone} label="Test flight on iPhone" onChange={setFlyOnIphone} />} />}
       </Group>
 
       <Group title="My data · on this phone only">
