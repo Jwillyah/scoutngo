@@ -155,3 +155,8 @@ Plans stay on the phone only (correct). The risk is losing them. Fix with what t
 **Weather:** looks good. Background still blocky (1.10).
 
 **Parked for the Plan a shoot / drone stage (not 8b):** Test flight's "Real" sky is sunny on an overcast day (should follow cloud cover); landing shows two pop-ups; after landing, offer one choice: "See your flight" (track + stats) or "Back to the drone view".
+
+## Run result (10 Dec ~09:45–16:47)
+- Landed: 0263fc4 docs · 08bde0b first run (picker, location feedback, tip) · 4d2ac30 one wind/temp/rain number, calm rows, onshore · 9d87e3b flat-day surf/tide, buoy wording, reflection icon · f052876 Find a spot · 623aa20 backdrop, safe area, Sky Flat rule, UV (NWS by ZIP), NWS feels-like · 50e88f3 surf words.
+- Parked: 1.5 plan backup (gesture audit failed alone → likely real, App.tsx/Saved drawer) · 1.3 Shoot home (3 home-fit problems at 390×664) · 1.2 planner reskin (engine untouched, golden tests identical; buildings audit fails on dark ground) · drone "7p" not reproducible.
+- Decisions (10 Dec): extra first-run tap OK · N wind at VB "cross-offshore" OK if computed from the beach angle · temp station stays put while fresh (no flicker) OK · rain: EACH hour shows its own rain icon + % when that hour has rain (not only the first hour) · Weather page: the header spot name stays tappable to change spot (chevron) · search beyond 50 mi old order OK · spot renames only where names collide, and the new name must match the coordinates (an "Oahu" spot only becomes "Pipeline" if it sits at Pipeline; otherwise "Oahu North Shore") · UV ZIP lookup: cache the ZIP per spot on the phone so it's looked up once per spot, not per session · 1.2 planner: no dark ground at building zoom.
