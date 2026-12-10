@@ -406,3 +406,11 @@ export const TIDE_MORE_DETAILS = false
  * this phone allows · Back to 2D", never a reload). On, the old door again.
  */
 export const DRONE_FLY_LABS_ONLY = false
+
+/*
+ * SIMPLE-8, 4.2: the public "Our record" page (src/components/OurRecordPage.tsx,
+ * src/lib/ourRecordData.ts). Off: nothing opens it and nothing asks for its
+ * file until the job that writes the file is placed and the page has a place
+ * in the app (docs/our-record.md, open questions 1 and 3, Jwilly's).
+ */
+export const OUR_RECORD_PAGE = false

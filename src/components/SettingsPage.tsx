@@ -27,6 +27,8 @@ import { copyText, gpuFacts } from '../lib/gpuInfo.ts'
 import { BUILD_ID } from '../lib/build.ts'
 import { useFlyOnIphone, useLabs3D } from '../lib/labs3d.ts'
 import { formatWind, type Units } from '../lib/units.ts'
+import { ACCURACY_EMPTY, ACCURACY_HOW, accuracyView } from '../lib/accuracyWords.ts'
+import { readBoard } from '../lib/scoreboardStore.ts'
 import { deletePack, loadPacks, onPacksChanged, packBytes, type VenuePack } from '../lib/venuePack.ts'
 import { useNearMeSetting } from '../lib/nearMe.ts'
 import { useLiveSkySetting } from '../lib/liveSkySetting.ts'
@@ -269,6 +271,8 @@ function MyPicks() {
 export function SettingsPage(props: Props) {
   const { units, onUnits, venue, drone } = props
   const [more, setMore] = useState(false)
+  /* SIMPLE-8, 4.2: How accurate are we?, a page of its own. */
+  const [accuracy, setAccuracy] = useState(false)
   /* Batch 3D, Section 0.3: Debug is its own page, from a plain row under About, Last errors, or a long press on the version. */
   const [debug, setDebug] = useState(false)
   const [labs3D, setLabs3D] = useLabs3D()
@@ -307,6 +311,7 @@ export function SettingsPage(props: Props) {
   }
 
   if (more) return <MorePage {...props} onBack={() => setMore(false)} />
+  if (accuracy && venue !== null) return <AccuracyPage venue={venue} units={units} onBack={() => setAccuracy(false)} />
   if (debug) return <DebugPage {...props} onBack={() => setDebug(false)} />
 
   return (
@@ -330,6 +335,8 @@ export function SettingsPage(props: Props) {
           }
         />
         <Row label="Use my location" value={locateLine ?? 'Ask each time'} onClick={locate} />
+        {/* SIMPLE-8, 4.2: the phone's own scoreboard for this spot (src/lib/scoreboardStore.ts). */}
+        <Row label="How accurate are we?" value={venue === null ? 'No spot yet' : undefined} onClick={venue === null ? undefined : () => setAccuracy(true)} />
       </Group>
 
       <Group title="Units">
@@ -433,6 +440,57 @@ export function SettingsPage(props: Props) {
       >
         {versionLine()}
       </button>
+    </Page>
+  )
+}
+
+/* ------------------------------------------------- How accurate are we? */
+
+/*
+ * SIMPLE-8, 4.2 (docs/our-record.md A): this spot's mean miss, ours at each
+ * lead, the blend and each model, the last 7 days, from the phone's own
+ * scoreboard. Under 24 scored hours, "Not enough yet" and the count.
+ */
+function AccuracyPage({ venue, units, onBack }: { venue: { lat: number; lon: number; name: string }; units: Units; onBack: () => void }) {
+  const [view] = useState(() => accuracyView(readBoard(venue), new Date(), units))
+  return (
+    <Page title="How accurate are we?" className="setpage set2" back onClose={onBack}>
+      <Group title={venue.name}>
+        <p className="set2__note set2__acc-head" data-accuracy-head>
+          {view.headline}
+        </p>
+        {view.enough ? (
+          <div className="set2__acc" role="table" aria-label="Mean miss">
+            <div className="set2__acc-row set2__acc-row--head" role="row">
+              <span role="columnheader" />
+              <span role="columnheader">{view.heads.temp}</span>
+              <span role="columnheader">{view.heads.wind}</span>
+              <span role="columnheader">{view.heads.sky}</span>
+            </div>
+            {view.rows.map((r) => (
+              <div key={r.label} className="set2__acc-row" role="row" data-accuracy-row>
+                <span role="rowheader" className="set2__acc-label">
+                  {r.label}
+                </span>
+                {[r.temp, r.wind, r.sky].map((c, i) => (
+                  <span key={i} role="cell" className="set2__acc-cell">
+                    <span className="set2__acc-miss">{c.miss}</span>
+                    <span className="set2__acc-n">{c.n}</span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="set2__note" data-accuracy-empty>
+            {ACCURACY_EMPTY}
+          </p>
+        )}
+        <p className="set2__note" data-accuracy-blend>
+          {view.blendLine}
+        </p>
+      </Group>
+      <p className="set2__note">{ACCURACY_HOW}</p>
     </Page>
   )
 }

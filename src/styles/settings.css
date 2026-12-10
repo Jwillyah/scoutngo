@@ -199,3 +199,82 @@
   text-transform: uppercase;
   font-size: var(--text-xs);
 }
+
+/* SIMPLE-8, 4.2: How accurate are we? A label and three numbers a row, each with its hours scored under it. */
+.set2__acc-head {
+  font-size: 15px;
+  color: var(--white);
+}
+.set2__acc {
+  padding: 0 14px 4px;
+}
+.set2__acc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--glass-edge);
+}
+.set2__acc-row--head {
+  min-height: 32px;
+  border-top: 0;
+  font-size: var(--text-xs);
+  color: var(--glass-ink-2);
+  text-align: right;
+}
+.set2__acc-label {
+  min-width: 0;
+  font-size: 15px;
+}
+.set2__acc-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.set2__acc-miss {
+  font-size: 17px;
+  font-weight: var(--weight-medium);
+}
+.set2__acc-n {
+  font-size: var(--text-xs);
+  color: var(--glass-ink-2);
+}
+
+/* SIMPLE-8, 4.2: Our record (src/components/OurRecordPage.tsx), not reachable yet. A day is a dot: white called right, dimmed within one step, a ring missed, nothing not scored. */
+.rec__card {
+  padding: 10px 14px;
+}
+.rec__line {
+  margin: 0;
+  font-size: 15px;
+}
+.rec__strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 10px 0 0;
+}
+.rec__day {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.rec__day--hit {
+  background: var(--white);
+}
+.rec__day--near {
+  background: var(--glass-ink-2);
+}
+.rec__day--miss {
+  border: 1.5px solid var(--white);
+}
+.rec__day--none {
+  background: var(--glass);
+}
+.rec__miss {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  color: var(--glass-ink-2);
+}

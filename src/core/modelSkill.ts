@@ -31,6 +31,11 @@
  * mean weight of those that have one, and with no history at all every
  * model weighs the same. Rain's weight is the model's hit rate. The spread
  * is the lowest and highest corrected model.
+ *
+ * THE PHONE'S OWN WEEK (SIMPLE-8, 4.2). On top of those weights, the phone's
+ * scoreboard (src/core/scoreboard.ts) may move a model's temperature and
+ * wind weight by its record at this spot this week, at most LOCAL_CAP either
+ * way, and only from 48 scored hours; `local` null leaves them as they are.
  */
 
 import { zoneDateFormatter, zoneHourFormatter } from './timezone.ts'
@@ -166,8 +171,15 @@ export interface Blended {
   models: { model: ModelId; raw: number; value: number; weight: number }[]
 }
 
-/** The weights for one variable at one hour, normalised; models with no history get the mean of the others. */
-export function weights(h: Scores, models: readonly ModelId[], v: SkillVar, hour: number, leadH = 0): Map<ModelId, number> {
+/**
+ * The phone's own record's factor on each model's weight, per variable
+ * (SIMPLE-8, 4.2: src/core/scoreboard.ts localFactors, already held within
+ * its cap). A variable or model it does not name keeps the weight as it is.
+ */
+export type LocalWeights = Partial<Record<SkillVar, ReadonlyMap<ModelId, number>>>
+
+/** The weights for one variable at one hour, normalised; models with no history get the mean of the others; then the phone's own factor, when it has one. */
+export function weights(h: Scores, models: readonly ModelId[], v: SkillVar, hour: number, leadH = 0, local: LocalWeights | null = null): Map<ModelId, number> {
   const raw = new Map<ModelId, number | null>()
   for (const m of models) {
     const s = skillAt(h, m, v, hour, leadH)
@@ -176,15 +188,16 @@ export function weights(h: Scores, models: readonly ModelId[], v: SkillVar, hour
   }
   const known = [...raw.values()].filter((x): x is number => x !== null)
   const fill = known.length === 0 ? 1 : known.reduce((a, b) => a + b, 0) / known.length
-  const total = models.reduce((a, m) => a + (raw.get(m) ?? fill), 0)
-  return new Map(models.map((m) => [m, (raw.get(m) ?? fill) / total]))
+  const f = (m: ModelId) => local?.[v]?.get(m) ?? 1
+  const total = models.reduce((a, m) => a + (raw.get(m) ?? fill) * f(m), 0)
+  return new Map(models.map((m) => [m, ((raw.get(m) ?? fill) * f(m)) / total]))
 }
 
 /** One variable at one hour: every model that has a value, corrected and weighed. */
-export function blendHour(h: Scores, v: NumVar, hour: number, values: Partial<Record<ModelId, number | null>>, leadH = 0): Blended {
+export function blendHour(h: Scores, v: NumVar, hour: number, values: Partial<Record<ModelId, number | null>>, leadH = 0, local: LocalWeights | null = null): Blended {
   const have = BLEND_MODELS.filter((m) => typeof values[m] === 'number' && Number.isFinite(values[m]))
   if (have.length === 0) return { value: null, lo: null, hi: null, models: [] }
-  const w = weights(h, have, v, hour, leadH)
+  const w = weights(h, have, v, hour, leadH, local)
   const models = have.map((m) => {
     const raw = values[m] as number
     return { model: m, raw, value: corrected(h, m, v, hour, raw, leadH), weight: w.get(m) ?? 0 }
@@ -334,14 +347,14 @@ export function localDate(at: Date, timeZone: string): string {
  * `issued` is when the run was fetched: the shared scores are by how far
  * ahead an hour is (0-24 h, 24-48 h, 48 h on). Defaults to the run's first hour.
  */
-export function blendRun(run: ModelRun, h: Scores, timeZone: string, issued?: Date): BlendedHour[] {
+export function blendRun(run: ModelRun, h: Scores, timeZone: string, issued?: Date, local: LocalWeights | null = null): BlendedHour[] {
   const t0 = issued?.getTime() ?? (run.times.length === 0 ? 0 : Date.parse(`${run.times[0]}:00Z`))
   return run.times.map((t, i) => {
     const at = new Date(`${t}:00Z`)
     const hour = localHour(at, timeZone)
     const leadH = Math.max(0, (at.getTime() - t0) / 3_600_000)
     const pick = (v: SkillVar | 'dir') => Object.fromEntries(BLEND_MODELS.map((m) => [m, run.series[m]?.[v]?.[i] ?? null])) as Partial<Record<ModelId, number | null>>
-    const wind = blendHour(h, 'wind', hour, pick('wind'), leadH)
+    const wind = blendHour(h, 'wind', hour, pick('wind'), leadH, local)
     const dirs = pick('dir')
     let x = 0
     let y = 0
@@ -353,9 +366,9 @@ export function blendRun(run: ModelRun, h: Scores, timeZone: string, issued?: Da
     }
     const fromDeg = x === 0 && y === 0 ? null : ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360
     /* A gust is never less than the wind it gusts over: corrected separately, the two can cross. */
-    const g = blendHour(h, 'gust', hour, pick('gust'), leadH)
+    const g = blendHour(h, 'gust', hour, pick('gust'), leadH, local)
     const gust = g.value !== null && wind.value !== null && g.value < wind.value ? { ...g, value: wind.value } : g
-    return { at, temp: blendHour(h, 'temp', hour, pick('temp'), leadH), wind, gust, cloud: blendHour(h, 'cloud', hour, pick('cloud'), leadH), rain: rainChance(h, hour, pick('rain'), leadH), fromDeg }
+    return { at, temp: blendHour(h, 'temp', hour, pick('temp'), leadH, local), wind, gust, cloud: blendHour(h, 'cloud', hour, pick('cloud'), leadH, local), rain: rainChance(h, hour, pick('rain'), leadH), fromDeg }
   })
 }
 

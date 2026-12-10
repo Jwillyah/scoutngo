@@ -14,6 +14,8 @@
  * when the Weather tab is open, and the scoring at most once a day. When the
  * shared file is fresh and has a station near, it corrects the blend and the
  * phone's own scores wait (Batch L); offline or stale, the phone's.
+ * SIMPLE-8, 4.2: the blend's calls go on the phone's scoreboard, and its
+ * record here moves the weights (src/lib/scoreboardStore.ts); neither is sent.
  */
 import { useEffect, useState } from 'react'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
@@ -42,6 +44,7 @@ import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { FORECAST_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
 import { pickScores, type SharedFile } from '../core/sharedSkill.ts'
 import { sharedFor } from './sharedSkillData.ts'
+import { localWeightsHere, onceAnHour, recordBlend } from './scoreboardStore.ts'
 
 export const PREVIOUS_RUNS_URL = 'https://previous-runs-api.open-meteo.com/v1/forecast'
 export const BLEND_DAYS = 7
@@ -261,10 +264,17 @@ export function useBlend(venue: LatLon | null, timeZone: string | null, on: bool
         return
       }
       let shared: SharedFile | null = null
+      let shown: BlendedHour[] = []
+      /* ...and the blend's calls go on the record, once an hour, once the shared file has answered. */
+      const keep = () => {
+        if (onceAnHour('blend', at, new Date())) recordBlend(at, shown, new Date())
+      }
       const show = (phone: SkillHistory | null) => {
         const pick = pickScores(shared, at, new Date(), phone)
         const source: ScoreSource = pick.station === null ? { kind: 'phone' } : { kind: 'shared', date: shared?.date ?? '', station: { id: pick.station.id, name: pick.station.name, km: pick.station.km }, days: shared?.window.days ?? 0 }
-        const hours = blendRun(run, pick.scores, timeZone, new Date(got.fetchedAt))
+        /* SIMPLE-8, 4.2: the phone's own week here moves the weights, within its cap, from 48 scored hours (src/core/scoreboard.ts). */
+        const hours = blendRun(run, pick.scores, timeZone, new Date(got.fetchedAt), localWeightsHere(at, new Date()))
+        shown = hours
         setState({ hours, days: blendDays(hours, timeZone, BLEND_DAYS), history: pick.scores, source, phone, stations, fetchedAt: got.fetchedAt, stale: got.stale, models: BLEND_MODELS.filter((m) => run.series[m] !== undefined) })
         setReason(null)
       }
@@ -272,6 +282,7 @@ export function useBlend(venue: LatLon | null, timeZone: string | null, on: bool
       shared = await sharedFor(at, new Date())
       if (!live) return
       if (shared !== null) show(kept)
+      keep()
       /* The phone keeps scoring either way: it is the fallback the day the shared file is stale. */
       const scored = await updateSkill(at, timeZone, new Date())
       if (live && scored !== null && scored.days.length !== (kept?.days.length ?? 0)) show(scored)

@@ -91,3 +91,10 @@ from the nearest station's cells: the bias at that hour and lead is
 subtracted, the weight is `1 / max(FLOOR, s)²`, rain's weight is its hit rate.
 A lead with no cell falls back to the nearest lead that has one; past 72 h
 uses `d2`. Fewer than 3 hours in a cell: no correction there.
+
+On top of that, the phone's own week at the spot (SIMPLE-8, 4.2,
+docs/our-record.md A): from 48 hours scored against the models, each model's
+temperature and wind weight is multiplied by its record here, in the same
+`1 / max(FLOOR, s)²` shape over the models' mean, held within ½ to 2 so one
+bad week cannot zero a model. Under 48 hours, nothing changes. It is never
+uploaded.

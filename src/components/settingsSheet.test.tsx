@@ -43,6 +43,13 @@ describe('Settings, a page of its own (30 Oct)', () => {
     expect(html).toMatch(/class="set2__version"/)
   })
 
+  /* SIMPLE-8, 4.2: the phone's scoreboard for this spot, a row under My spot (tests/scoreboard.test.ts has its page's words). */
+  it('my spot: How accurate are we? opens a page of its own', () => {
+    const html = page()
+    const spot = html.slice(html.indexOf('>My spot<'), html.indexOf('>Units<'))
+    expect(spot).toMatch(/<button[^>]*set2__row--tap[^>]*>.*How accurate are we\?/)
+  })
+
   /* Batch SIMPLE-2, Section 2: one persona; a row is a tap that makes it first (src/lib/persona.ts), not five switches. */
   /* Batch SIMPLE-5, addendum 6, G3: Fish is off behind HOME_FISH_TILE, so four (tests/fishHidden.test.tsx). */
   /* Batch SIMPLE-6, H4.6 and H1.3: the picker's four as toggles, then Show on home (Weather always on, then each tile). */

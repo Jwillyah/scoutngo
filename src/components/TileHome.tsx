@@ -63,6 +63,7 @@ import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
+import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { useStormPlay } from '../lib/useStormPlay.ts'
 import { callOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -303,6 +304,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const ground = play.inPlay || live === null ? groundOf(getPosition(now, venue.lat, venue.lon).altitude, at('weather_code', now), play.inPlay) : live.ground
 
   const wind = windAt(wx, now, obs)
+  /* SIMPLE-8, 4.2: this hour's calls and the station's readings go on the phone's scoreboard (src/lib/scoreboardStore.ts); nothing is sent. */
+  useScoreboard(venue, wx, obs, now)
   const short = (d: Date) => formatShortClock(d, timeZone)
 
   /* ----------------------------------------------------- the live parts */

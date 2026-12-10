@@ -1,6 +1,7 @@
 # Our record · design (SIMPLE-8, 4.2)
 
-**Design first (decided 9 Dec). Nothing in this file is built yet.** It
+**Design first (decided 9 Dec).** Section A, the phone's scoreboard, is
+built (9 Dec evening; see "As built" under it). Section B is not. It
 describes two things: a scoreboard kept on each phone, and one public page,
 "Our record", that covers every forecast feature with a measurable truth.
 Launch plan: the public page goes live at launch (stage 4).
@@ -46,6 +47,33 @@ local adjustment, capped so one bad week cannot zero a model, and it falls back
 to the shared weights when it has fewer than 48 scored hours. The weighting
 function is the same shape as the shared one (`1 / max(FLOOR, s)²`), so it is
 testable with the same fixtures.
+
+### As built (SIMPLE-8, 4.2)
+
+- `src/core/scoreboard.ts` (the arithmetic), `src/lib/scoreboardStore.ts`
+  (kept under `scoutngo.record.v1`), `src/lib/accuracyWords.ts` (the page's
+  words), Settings › My spot › How accurate are we? (`SettingsPage.tsx`).
+  `tests/scoreboard.test.ts` holds it.
+- **The 1/6/24 h-old forecasts are kept as calls, not read back.** The phone
+  keeps one copy of each forecast, the newest (`src/lib/weatherStore.ts`,
+  `src/lib/savedForecast.ts`), so a forecast made 6 h ago is not on the phone
+  to read later. Instead, each hour the home is open, the forecast on screen
+  says what the hours 1, 6 and 24 h on will be, and that is kept against
+  those hours; the first call for an hour and lead stays. An hour the app was
+  not open 6 h before has no 6 h call: skipped, never filled.
+- Sources: **ours** (what the screens say: the briefing's forecast, the wind
+  by `windAt`), the **blend**, and each of the six models as the blend uses
+  them (kept when the Weather page has the blend).
+- Truth: the airport temperature under 60 min (`tempNow`), the wind report
+  under an hour (`obsFresh`), the sky from a report under 45 min. Sky is a
+  step, 0 none to 4 OVC, scored only when the station reports a layer (CLR
+  says nothing above 12,000 ft, the shared skill's rule).
+- Size: 14 days, 3 spots, at most 300,000 characters, the oldest hours first.
+- The local weights: `localFactors`, temperature and wind only, from 48 hours
+  scored against the models; each model's `1 / max(FLOOR, s)²` (s its root
+  mean square miss this week) over the models' mean, held within ½ to 2, on
+  top of the shared (or the phone's own) weights in `modelSkill.ts weights`.
+  Gust, cloud and rain weights are as before.
 
 ## B · "Our record" (public page)
 

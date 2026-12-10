@@ -4,6 +4,7 @@ import { skyCondition } from '../core/skyWord.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
 import type { StationReport } from '../lib/useStationObs.ts'
+import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
@@ -40,6 +41,8 @@ interface Props {
 
 export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen }: Props) {
   const { state } = useBlend(venue, timeZone, true)
+  /* SIMPLE-8, 4.2: the phone's scoreboard, as on the tile home (src/lib/scoreboardStore.ts). */
+  useScoreboard(venue, wx, obs, now)
   const [extra, setExtra] = useState<Hourly | null>(null)
   useEffect(() => {
     let live = true
