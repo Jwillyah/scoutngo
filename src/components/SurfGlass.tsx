@@ -7,7 +7,6 @@ import { buoyFaceFt } from '../core/spotSkill.ts'
 import { forecastRangeWord } from '../core/buoyHeadline.ts'
 import { camRows } from '../core/camRows.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
-import { rangeSizeWords } from '../core/surfReads.ts'
 import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
 import { chartTopFt } from '../core/surfRange.ts'
 import { formatShortClock, formatShortHour } from '../core/timezone.ts'
@@ -32,7 +31,8 @@ import { PageShell } from './PageShell.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { spotKey } from '../core/spotSkill.ts'
 import { BEACH_CAP } from '../core/surf.ts'
-import { sizeHasFeet, surfSizeWords } from '../core/surfSizeWords.ts'
+import { sizeHasFeet, surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
+import { surfWhy } from '../core/surfWhy.ts'
 import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
 import { SURF_EMPTY_TILES } from '../config/flags.ts'
 import { TideCurve } from './TideCurve.tsx'
@@ -331,6 +331,17 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   const call = read.week[0]?.call ?? null
   const sizeSaid = surfSizeWords(read.week[0]?.hour?.centerFt, call?.words)
   const step = surfQualityStep(call?.quality ?? null)
+  /*
+   * SIMPLE-8b, 1.4: the quality word says why, size and surface (src/core/surfWhy.ts, the pill's own inputs):
+   * "Poor · too small, but glassy"; then the body word from the header's own centre (surfBodyWords), left out
+   * when the header already says the size in words ("Ankle to knee").
+   */
+  const hour0 = read.week[0]?.hour ?? null
+  const whyWords = hour0 === null ? null : surfWhy({ centerFt: hour0.centerFt, chop: hour0.chop, shape: hour0.shape, windKt: hour0.windKt, side: sideWord(hour0), periodS: hour0.periodS, drivingS: hour0.drivingS }).words
+  const heroWords =
+    call === null
+      ? ''
+      : [step === null ? call.quality : stepWord(step), whyWords ?? (call.choppy ? 'choppy' : null), sizeSaid !== null && !sizeHasFeet(sizeSaid) ? null : surfBodyWords(hour0?.centerFt, call.lowFt, call.highFt)].filter((x) => x !== null).join(' · ')
   const sea0 = seaNow(sea, now, head?.periodS ?? null)
   const parts = swellRows(sea0.parts, sea.facing)
   const lead = parts[0] ?? null
@@ -432,7 +443,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
           ))}
         </span>
         <p className="sglass__word" data-quality={call?.quality ?? ''}>
-          {noForecast ? why : call === null ? 'The forecast did not say for this hour' : `${step === null ? call.quality : stepWord(step)}${call.choppy ? ' · choppy' : ''} · ${rangeSizeWords(call.lowFt, call.highFt)}`}
+          {noForecast ? why : call === null ? 'The forecast did not say for this hour' : heroWords}
         </p>
         {noForecast || head === null ? null : <p className="sglass__line">{[swellLine, windLine].filter((x) => x !== null).join(' · ')}</p>}
       </section>

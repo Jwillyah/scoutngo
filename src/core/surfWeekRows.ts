@@ -139,7 +139,41 @@ export function bestWeekDay(days: readonly BestDayIn[]): number | null {
    * day is the same quality there is none, and no mark and no "pick".
    */
   const ranks = new Set(days.filter((d) => d.quality !== null && qualityRank(d.quality) >= 0).map((d) => qualityRank(d.quality ?? '')))
-  return ranks.size < 2 ? null : best
+  if (ranks.size < 2 || best === null) return null
+  /*
+   * SIMPLE-8b, 1.4 (9 Dec: "Tuesday is the pick: 1–2 ft, Poor-Fair" when today
+   * was the same 1–2 ft Poor-Fair; a Poor day elsewhere in the week made the
+   * ranks differ). A pick is a day that beats the day it is read against by
+   * PICK_MIN_STEPS quality step (surfQualityStep, the five colours) or
+   * PICK_MIN_FT of its biggest hour's middle: today, or, when today is the
+   * best, the next best day. Not that much better: no pick, no mark.
+   */
+  const ref = best !== 0 && days[0] !== undefined && days[0].quality !== null && qualityRank(days[0].quality) >= 0 ? 0 : runnerUp(days, best)
+  if (ref === null) return best
+  const stepGap = (surfQualityStep(days[best].quality) ?? 0) - (surfQualityStep(days[ref].quality) ?? 0)
+  const ftGap = (days[best].centerFt ?? Number.NaN) - (days[ref].centerFt ?? Number.NaN)
+  return stepGap >= PICK_MIN_STEPS || (stepGap >= 0 && ftGap >= PICK_MIN_FT - 1e-9) ? best : null
+}
+
+/** A pick beats the day it is read against by this many quality steps, or by PICK_MIN_FT. */
+export const PICK_MIN_STEPS = 1
+export const PICK_MIN_FT = 1
+
+/** The best called day other than `skip`, by bestWeekDay's own order; null when none. */
+function runnerUp(days: readonly BestDayIn[], skip: number): number | null {
+  let out: number | null = null
+  for (let i = 0; i < days.length; i += 1) {
+    const q = days[i].quality
+    if (i === skip || q === null || qualityRank(q) < 0) continue
+    if (out === null) {
+      out = i
+      continue
+    }
+    const dr = qualityRank(q)
+    const br = qualityRank(days[out].quality ?? '')
+    if (dr > br || (dr === br && (days[i].centerFt ?? -1) > (days[out].centerFt ?? -1))) out = i
+  }
+  return out
 }
 
 export interface WeekScale {

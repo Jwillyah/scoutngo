@@ -10,23 +10,54 @@
  *                                                own Flat line, so the word
  *                                                and the tag never disagree)
  *   0.6 to under 1 ft             "Ankle high"
- *   1 ft and up                   the call's range, "1–2 ft" (surfCall)
+ *   1 to under 1.5 ft             "Ankle to knee" (SIMPLE-8b, 1.4, below)
+ *   1.5 ft and up                 the call's range, "1–2 ft" (surfCall)
  *
  * Read from the centre the call was made from (RangeHour.centerFt), never
  * from the range's ends.
  */
 import { SURF_SMALL_FT } from './surf.ts'
+import { rangeSizeWords } from './surfReads.ts'
 
 /** Under this, feet of face, the size is said in words, not as a range. */
 export const SURF_WORDS_UNDER_FT = 1
 export const FLAT_WORDS = 'Flat'
 export const ANKLE_WORDS = 'Ankle high'
 
-/** "Flat", "Ankle high", or the call's own range words; null when there is no call. */
+/*
+ * THE HEADER AND THE BODY WORD, ONE ESTIMATE (SIMPLE-8b, 1.4; 9 Dec 10:10 AM,
+ * Sandbridge: the cam ankle to knee, glassy; ours "1–2 ft · Poor–fair · ankle
+ * to knee": the word a HIT, the number a MISS). The body word came from the
+ * range's ends (1 ft "ankle", 2 ft "knee", src/core/surfReads.ts
+ * rangeSizeWords) and the header from the centre's whole-foot band, so a
+ * centre of 1.2 ft said "1–2 ft" over "ankle to knee", which is under 1.5 ft.
+ * Now both read the one centre:
+ *
+ *   under ANKLE_KNEE_UNDER_FT (1.5 ft)  header "Ankle to knee", body "ankle to knee"
+ *   1.5 to under 2 ft                    header "1–2 ft", body "knee to thigh"
+ *   2 ft and up                          the range and its ends' words, as before
+ *
+ * (Under a foot, "Flat" and "Ankle high" as in 4.13.)
+ */
+export const ANKLE_KNEE_UNDER_FT = 1.5
+export const ANKLE_KNEE_WORDS = 'Ankle to knee'
+/* Where the range's own words take over again: the 2 ft the band "2–3" starts at. */
+const BODY_BY_CENTRE_UNDER_FT = 2
+
+/** "Flat", "Ankle high", "Ankle to knee", or the call's own range words; null when there is no call. */
 export function surfSizeWords(centerFt: number | null | undefined, rangeWords: string | null | undefined): string | null {
   if (rangeWords === null || rangeWords === undefined) return null
-  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt) || centerFt >= SURF_WORDS_UNDER_FT) return rangeWords
+  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt) || centerFt >= ANKLE_KNEE_UNDER_FT) return rangeWords
+  if (centerFt >= SURF_WORDS_UNDER_FT) return ANKLE_KNEE_WORDS
   return centerFt < SURF_SMALL_FT ? FLAT_WORDS : ANKLE_WORDS
+}
+
+/** The body word for the same centre the header reads: "ankle to knee" only under 1.5 ft, "knee to thigh" to 2 ft, then the range's ends' words (rangeSizeWords). */
+export function surfBodyWords(centerFt: number | null | undefined, lowFt: number, highFt: number): string {
+  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt) || centerFt >= BODY_BY_CENTRE_UNDER_FT) return rangeSizeWords(lowFt, highFt)
+  if (centerFt < SURF_SMALL_FT) return 'flat'
+  if (centerFt < SURF_WORDS_UNDER_FT) return 'ankle high'
+  return centerFt < ANKLE_KNEE_UNDER_FT ? 'ankle to knee' : 'knee to thigh'
 }
 
 /** Whether the words carry their own unit ("1–2 ft") or none ("Flat"). */

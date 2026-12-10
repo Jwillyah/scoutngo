@@ -100,11 +100,13 @@ describe('the week\'s bars: colour, scale, best day', () => {
     /* Same quality: the bigger. */
     expect(bestWeekDay([d('Fair', 1.5), d('Fair', 2.5), d('Poor', 5)])).toBe(1)
     /* A chop call ranks under its plain word. */
-    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
+    /* (SIMPLE-8b, 1.4: and a pick beats today by a colour step or a foot, so the plain Fair is a foot bigger here.) */
+    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 4)])).toBe(1)
     expect(bestWeekDay([d('Poor · choppy', 3), d('Poor', 1)])).toBe(1)
     expect(bestWeekDay([d('Poor', 1), d('Poor-Fair', 1)])).toBe(1)
-    /* Ties go to the earliest. */
-    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Poor', 2)])).toBe(0)
+    /* Ties go to the earliest; SIMPLE-8b, 1.4: but a day no better than the next best is no pick. */
+    expect(bestWeekDay([d('Poor', 1), d('Fair', 2), d('Fair', 2)])).toBe(1)
+    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Poor', 2)])).toBeNull()
     /* A day not called is never best; no called day, no mark. */
     expect(bestWeekDay([d(null, 9), d('Poor', 0.5), d('Poor-Fair', 0.5)])).toBe(2)
     expect(bestWeekDay([d(null, null), d(null, 2)])).toBeNull()
@@ -117,8 +119,9 @@ describe('the week\'s bars: colour, scale, best day', () => {
     expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 3)])).toBeNull()
     /* One called day is no better than another. */
     expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBeNull()
-    /* Different words, though drawn in one colour, are still different qualities. */
-    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
+    /* Different words, though drawn in one colour, are still different qualities; SIMPLE-8b, 1.4: but one colour and under a foot apart is no pick. */
+    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 4)])).toBe(1)
+    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBeNull()
   })
 
   it('the fixture week: its one Good day is the best', () => {

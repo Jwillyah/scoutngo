@@ -12,14 +12,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { spotKey, spotStats, type SpotStats } from '../core/spotSkill.ts'
-import { surfSizeWords } from '../core/surfSizeWords.ts'
+import { surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { surfBand, surfCall, type SurfCall } from '../core/surfCall.ts'
 import { buoySeaKinds } from '../core/surfTransform.ts'
 import { obsFresh, type StationObs } from '../core/nowcast.ts'
 import { sideWords } from '../core/homeDay.ts'
 import { rangeWords } from '../core/surfRange.ts'
-import { buoyParts, forecastParts, periodRead, rangeSizeWords, swellOf, type PeriodRead, type SwellPart } from '../core/surfReads.ts'
+import { buoyParts, forecastParts, periodRead, swellOf, type PeriodRead, type SwellPart } from '../core/surfReads.ts'
 import { hourlyAt } from './tideSheetData.ts'
 import { saneRange } from '../core/sanity.ts'
 import { venueToday } from '../core/eventDay.ts'
@@ -129,7 +129,8 @@ export function surfLine(sea: SurfSea, h: RangeHour | null, now: Date): string |
   if (h === null) return null
   const p = seaNow(sea, now, h.periodS).period
   const [lo, hi] = surfBand(h.centerFt)
-  return [rangeSizeWords(lo, hi), p?.words ?? null].filter((x) => x !== null).join(' · ')
+  /* SIMPLE-8b, 1.4: the body word from the centre the header reads (src/core/surfSizeWords.ts surfBodyWords). */
+  return [surfBodyWords(h.centerFt, lo, hi), p?.words ?? null].filter((x) => x !== null).join(' · ')
 }
 
 /** The words for a band, the one way every screen says it. */

@@ -16,7 +16,10 @@ describe('the surf size under a foot', () => {
     expect(words(0.59)).toBe('Flat')
     expect(words(0.6)).toBe(ANKLE_WORDS)
     expect(words(0.99)).toBe('Ankle high')
-    expect(words(1)).toBe('1–2 ft')
+    /* SIMPLE-8b, 1.4: 1 to under 1.5 ft is "Ankle to knee", the body word's own size. */
+    expect(words(1)).toBe('Ankle to knee')
+    expect(words(1.49)).toBe('Ankle to knee')
+    expect(words(1.5)).toBe('1–2 ft')
     expect(words(1.7)).toBe('1–2 ft')
     expect(words(4.2)).toBe('4–6 ft')
   })

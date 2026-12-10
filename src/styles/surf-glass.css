@@ -141,6 +141,16 @@
 .sglass__wbar {
   fill: rgb(255 255 255 / 0.35);
 }
+/*
+ * SIMPLE-8b, 1.4 (9 Dec: the 24 h bars olive and brown beside the legend's
+ * yellow and orange). The bars also carry the tap-in page's .sbars__bar
+ * (src/styles/tapin-surf.css), whose fill-opacity 0.45 let the dark glass
+ * through the quality colour. Solid, as the legend's keys are: the colour
+ * itself is the token (src/styles/surf-quality.css).
+ */
+.sglass__hbar.sbars__bar {
+  fill-opacity: 1;
+}
 .sglass__now {
   stroke: var(--white);
   stroke-width: 2;

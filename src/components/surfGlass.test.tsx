@@ -318,3 +318,20 @@ describe('SIMPLE-8, 3.2: Surf page polish', () => {
     expect(h).toMatch(/<rect class="sglass__wtoday"[^>]*data-today="true"/)
   })
 })
+
+/* SIMPLE-8b, 1.4: the hero's quality word says why (src/core/surfWhy.ts), and the body word reads the header's own centre. */
+describe('SIMPLE-8b, 1.4: the hero says why', () => {
+  it('the word, its two reasons from the hour the header reads, then the body word', async () => {
+    const { surfWhy } = await import('../core/surfWhy.ts')
+    const { surfBodyWords } = await import('../core/surfSizeWords.ts')
+    const { sideWord } = await import('../lib/useSurfNow.ts')
+    const read = surfNowFrom(sea, NONE, NOW, TZ)
+    const h0 = read.week[0].hour!
+    const c = read.week[0].call!
+    const why = surfWhy({ centerFt: h0.centerFt, chop: h0.chop, shape: h0.shape, windKt: h0.windKt, side: sideWord(h0), periodS: h0.periodS, drivingS: h0.drivingS }).words
+    const hero = /<p class="sglass__word"[^>]*>([^<]*)</.exec(page())![1]
+    expect(hero.startsWith(SURF_QUALITY_STEPS[surfQualityStep(c.quality)! - 1].word)).toBe(true)
+    if (why !== null) expect(hero).toContain(` · ${why}`)
+    if (h0.centerFt >= 1.5) expect(hero.endsWith(` · ${surfBodyWords(h0.centerFt, c.lowFt, c.highFt)}`)).toBe(true)
+  })
+})

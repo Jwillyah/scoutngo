@@ -4,11 +4,6 @@ Each is written in full; none is on main. Apply with `git apply --3way --index` 
 suite, tsc, lint and the audits named before gating. Each `.msg.txt` is the commit message drafted for it.
 The run lost about two hours to a usage limit (12:10–14:10), so these four never got a gate.
 
-## surf-words-1.4.patch · 1.4 surf words ("Poor · too small, but glassy", size header = body word, pick rule, bar colours)
-Base: the tree after the surf 1.12 commit (agent tree 0d240363). Whole suite passed with the 1.12 piece (6612 tests).
-Dry run 11/12 clean; "tap in" failed on the new pick rule, and audit-tapin-surf.mjs was updated to the rule
-afterwards, not re-run. Audits before landing: tap in, surface, one surface, briefing, home fit, pages, one number.
-
 ## plan-backup-1.5.patch · 1.5 saved plans kept safe (persist, back up / restore .json, link limit, calendar, nudge)
 Base: 3836e06. Whole suite passed with 1.3 on top (6603); 12 audits 0 problems (planner, call sheet, briefing,
 reachability, safari tab, standalone, style, overflow, taps, privacy, pages, one number). No valid contact sheet of
