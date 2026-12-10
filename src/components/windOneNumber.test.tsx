@@ -136,6 +136,18 @@ for (const [label, obs] of [['the forecast alone', null], ['with a station repor
       expect([...s.keys()].slice(0, 5)).toEqual([...t.keys()])
       expect(said.length).toBe(5)
     })
+    it('SIMPLE-8b, 0.2: the big word, the line\'s first point, the grid\'s ground cell and the home tile\'s now are one number', () => {
+      input.obs = obs
+      const t = tile()
+      for (const h of [charts().sub, renderToStaticMarkup(<WindPageV2 venue={VENUE} placeName="North End" timeZone={NY} units={UNITS} ground="day" onBack={() => {}} onSwitch={() => {}} onMap={() => {}} />)]) {
+        const big = Number(/data-wind-now="(\d+)"/.exec(h)?.[1])
+        const first = Number((/data-kts="([^"]*)"/.exec(h)?.[1] ?? '').split(',')[0])
+        const ground = Number(/role="rowheader">ground<\/span><span[^>]*>(\d+)</.exec(h)?.[1])
+        const row = Number(/class="wone__row" data-at="now" data-kt="(\d+)"/.exec(h)?.[1])
+        expect(Number.isFinite(big)).toBe(true)
+        expect([first, ground, row, t.get(hourOf(NOW))]).toEqual([big, big, big, big])
+      }
+    })
     it('Charts\' "Building to / Easing to" names a speed one of its hours (the tile\'s series) has', () => {
       input.obs = obs
       const c = charts()

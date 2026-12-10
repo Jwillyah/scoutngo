@@ -5,6 +5,8 @@ import type { LatLon } from '../core/geo.ts'
 import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
+import { restOfDayChance } from '../core/homeWeather.ts'
+import { rainChanceAt } from '../lib/rainChanceHere.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
 import { feelsNow, todayRow } from '../core/tempNow.ts'
@@ -187,13 +189,14 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
   /* ------------------------------------------------ the summary and the 48 hours */
   const hour0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
-  const blendAt = (t: number) => state?.hours.find((x) => Math.abs(x.at.getTime() - t) <= 1_800_000) ?? null
+  /* SIMPLE-8b, 1.12: the rain chance by the hour is the home strip's series, read the home's way (src/lib/rainChanceHere.ts), not the blend's. */
+  const rainAt = (t: number): number | null => rainChanceAt(wx, t, now)
   const days = state === null ? [] : state.days.filter((d) => d.date >= today)
   const sentences = summarySentences({
     now,
     hours: Array.from({ length: 14 }, (_, i) => {
       const t = hour0 + i * 3_600_000
-      return { at: new Date(t), rain: blendAt(t)?.rain.chance ?? null, gustMps: at(wx, 'wind_gusts_10m', new Date(t + 1_800_000)) }
+      return { at: new Date(t), rain: rainAt(t), gustMps: at(wx, 'wind_gusts_10m', new Date(t + 1_800_000)) }
     }),
     rainLine: fr.rainLine,
     todayHiC: days[0]?.hi ?? null,
@@ -246,7 +249,9 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const skyStep = skyCall !== null && nextSun !== undefined && Math.abs(skyCall.at - nextSun.at.getTime()) <= 30 * 60_000 ? skyCall.step : null
   const arc = sunArc(now, sunTimes.sunrise as Date, sunTimes.sunset as Date)
 
-  const next6 = state === null ? [] : state.hours.filter((h) => h.at.getTime() > now.getTime() - 3_600_000 && h.at.getTime() <= now.getTime() + 6 * 3_600_000).map((h) => ({ at: h.at, chance: h.rain.chance }))
+  const next6 = wx === null ? [] : Array.from({ length: 7 }, (_, i) => hour0 + i * 3_600_000).map((t) => ({ at: new Date(t), chance: rainAt(t) }))
+  /* Today's row says the most the same hours say for the rest of today. */
+  const todayChance = restOfDayChance(Array.from({ length: 24 }, (_, i) => hour0 + i * 3_600_000).map((t) => ({ at: t, chance: rainAt(t) })), hour0, today, timeZone)
   /* SIMPLE-8, 3.1: a known zero is "Dry"; nothing known, no tile (src/core/weatherGlass.ts rainTileBig). */
   const rainBig = rainTileBig(past6, imperial)
   /* SIMPLE-8, 4.3: Precipitation, today's and tomorrow's totals from the hours; Pressure, the gauge and its trend. */
@@ -331,7 +336,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       )
     },
     /* SIMPLE-8, 3.1: not drawn with nothing known; a known zero is "Dry · last 6 h". */
-    ...(rainBig === null ? [] : [{ k: 'rain' as const, icon: 'drop' as const, label: 'Rain', big: rainBig, line: <>last 6 h<br />Next: {state === null ? NOT_SAID : rainTileLine(next6, now, hourWord)}</> }]),
+    ...(rainBig === null ? [] : [{ k: 'rain' as const, icon: 'drop' as const, label: 'Rain', big: rainBig, line: <>last 6 h<br />Next: {wx === null ? NOT_SAID : rainTileLine(next6, now, hourWord)}</> }]),
     /* SIMPLE-8, 4.3: '<0.05" today · 0.2" expected tomorrow'; not drawn with today not known. */
     ...(precipToday === null ? [] : [{ k: 'precip' as const, icon: 'drop' as const, label: 'Precipitation', big: precipToday, line: <>today{precipTomorrow === null ? '' : <><br />{precipTomorrow} expected tomorrow</>}</> }]),
     {
@@ -387,7 +392,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
     if (picked === null || picked <= now.getTime() || picked >= hour0 + 48 * 3_600_000) return null
     const t = new Date(picked + 1_800_000)
     const w = windAt(wx, t, obs, now)
-    const chance = blendAt(picked)?.rain.chance ?? null
+    const chance = rainAt(picked)
     const word = skyAt(t)?.word ?? null
     const temp1 = at(wx, 'temperature_2m', t)
     const rest = [word, temp1 === null ? null : deg(temp1), chance === null ? null : `rain ${Math.round(chance * 100)}%`, w === null ? null : `wind ${speed(w.mps)}${w.fromDeg === null ? '' : ` ${compass(w.fromDeg)}`}`].filter((x) => x !== null)
@@ -398,7 +403,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       H:{deg(tn.hiC ?? days[0]?.hi ?? null)} L:{deg(tn.loC ?? days[0]?.lo ?? null)}
     </p>
   )
-  const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), cond?.from === 'forecast' ? FORECAST_SAID : null, fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
+  const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), cond?.from === 'forecast' && tn.now.from !== 'station' ? FORECAST_SAID : null, fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
 
   const body = (
     <>
@@ -454,7 +459,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
             const isNow = c.at <= now.getTime()
             /* The strip's Now is the header's one sky word (its icon), never a second reading; later hours are the forecast's. */
             const cc = isNow && cond?.icon != null ? { icon: cond.icon } : skyAt(t)
-            const chance = blendAt(c.at)?.rain.chance ?? null
+            const chance = rainAt(c.at)
             const on = !isNow && picked === c.at
             const label = isNow ? 'Now' : formatShortHour(new Date(c.at), timeZone)
             return (
@@ -489,7 +494,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
                 <span className="wglass__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
                 <span className="wglass__dicon">
                   <SkyIconFilled icon={dayIcon(d)} className="wglass__dayicon" />
-                  <span className="wglass__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+                  <span className="wglass__rain num">{((c) => (c === null || c < 0.1 ? '' : `${Math.round(c * 100)}%`))(d.date === today ? todayChance : d.rainChance)}</span>
                 </span>
                 <span className="wglass__lo num">{deg(row.lo)}</span>
                 <span className="wglass__bar" aria-hidden="true">

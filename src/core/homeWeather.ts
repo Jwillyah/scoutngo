@@ -1,5 +1,6 @@
 import { getTimes } from 'suncalc'
 import type { SkyIcon } from './homeDay.ts'
+import { localDate } from './moonTimes.ts'
 import type { RainNow } from './rainNow.ts'
 import { formatShortClock, formatShortHour, wallClock } from './timezone.ts'
 
@@ -64,7 +65,7 @@ export interface StripIn {
  */
 export function rainBarsDrawn(bars: readonly { from: number; mm: number | null }[]): { slot: number; from: number; share: number }[] {
   const top = Math.max(0.5, ...bars.map((b) => b.mm ?? 0))
-  return bars.flatMap((b, slot) => (b.mm === null || !(b.mm > 0) ? [] : [{ slot, from: b.from, share: b.mm / top }]))
+  return bars.flatMap((b, slot) => (b.mm === null || !(b.mm > 0) ? [] : [{ slot, from: b.from, share: Math.max(WET_BAR_MIN_SHARE, b.mm / top) }]))
 }
 
 /**
@@ -79,6 +80,21 @@ export function nowcastWetHour(bars: readonly { from: number; mm: number | null 
 
 const weekday = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
 
+/**
+ * SIMPLE-8b, 1.12: when an hour slot reads the forecast: now for the first
+ * slot, else the hour's half past. The home's strip and the Weather page's
+ * read the one rain series (the briefing's precipitation_probability) at this
+ * time, so the two say one chance for one hour (10 Dec: the home's 10a 9%,
+ * the page's 33%, the page reading the six-model blend's).
+ */
+export const stripReadAt = (slotAt: number, now: Date, first: boolean): Date => (first ? now : new Date(slotAt + HOUR / 2))
+
+/** The highest chance (0..1) among `hours` from `from` to the end of `day` (the venue's date); null when none was said. */
+export function restOfDayChance(hours: readonly { at: number; chance: number | null }[], from: number, day: string, timeZone: string): number | null {
+  const said = hours.filter((h): h is { at: number; chance: number } => h.at >= from && h.chance !== null && Number.isFinite(h.chance) && localDate(new Date(h.at), timeZone) === day)
+  return said.length === 0 ? null : Math.max(...said.map((h) => h.chance))
+}
+
 /** The strip's slots: the hours from this one on, the sunrises and sunsets among them in time order. */
 export function weatherStrip(i: StripIn): StripSlot[] {
   const n = i.hours ?? STRIP_HOURS
@@ -87,7 +103,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
   const hours: StripSlot[] = Array.from({ length: n }, (_, k) => {
     const at = start + k * HOUR
     const first = k === 0
-    const v = i.hour(first ? i.now : new Date(at + HOUR / 2), first)
+    const v = i.hour(stripReadAt(at, i.now, first), first)
     const wall = wallClock(new Date(at), i.timeZone)
     /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). */
     const wet = nowcastWetHour(i.nowcast, at)
@@ -154,12 +170,24 @@ export function skyPhrase(word: string | null, fast: { lo: number; hi: number } 
 
 /* ------------------------------------------------------------- the rain strip */
 
-/** The 2-hour rain strip replaces the line when it is raining now or rain is due within two hours. */
+/*
+ * SIMPLE-8b, 1.12 (10 Dec 8:47 AM: a blue dashed mark before "Rain starts
+ * ~10:15 AM", after 4.8 took the dry stubs out). The bars run two hours from
+ * now; rain due in 75 min is two light quarters at the right end of the 64 px
+ * strip, each drawn at the 1.5 px floor: a dash, not a picture of rain. The
+ * bars now come with the line only while it rains, or with a wet quarter in
+ * the first RAIN_BARS_AHEAD_MS; rain due later is said in words alone. A wet
+ * quarter drawn is at least WET_BAR_MIN_SHARE of the box tall.
+ */
+export const RAIN_BARS_AHEAD_MS = HOUR
+export const WET_BAR_MIN_SHARE = 0.3
+
+/** The 2-hour rain strip goes with the line when it is raining now or rain is due within RAIN_BARS_AHEAD_MS. */
 export function rainStripShown(r: RainNow | null, now: Date): boolean {
   if (r === null) return false
   if (r.state === 'raining') return true
-  if (r.state === 'starting' && r.startsAt !== null && r.startsAt.getTime() - now.getTime() <= 2 * HOUR) return true
-  return r.bars.some((b) => b.mm !== null && b.mm > 0)
+  if (r.state === 'starting' && r.startsAt !== null && r.startsAt.getTime() - now.getTime() <= RAIN_BARS_AHEAD_MS) return true
+  return r.bars.some((b) => b.mm !== null && b.mm > 0 && b.from.getTime() < now.getTime() + RAIN_BARS_AHEAD_MS)
 }
 
 /* ------------------------------------------------------------- the sky tile's cloud band */

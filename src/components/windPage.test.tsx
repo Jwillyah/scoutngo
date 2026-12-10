@@ -72,9 +72,12 @@ describe('Wind › Charts, top to bottom (the mockups)', () => {
     expect(h.match(/class="wone__calmdot"/g)?.length).toBe(4)
     expect(h).not.toContain('wbar7__cap')
   })
-  it('4: the hours: Now Calm — gusts 2 · 10a 6 kt WNW → ESE · … · 6p Calm, no direction', () => {
-    const rows = [...h.matchAll(/class="wone__row"[^>]*><span class="wone__rt">([^<]+)<\/span><b class="wone__rs">([^<]+)<\/b><span class="wone__rd">([^<]+)<\/span><span class="wone__rg">([^<]*)</g)].map((m) => m.slice(1).join(' | '))
-    expect(rows).toEqual(['Now | Calm | — | gusts 2', '10a | 6 kt | WNW → ESE | gusts 9', '12p | 8 kt | NW → SE | gusts 11', '2p | 7 kt | WNW → ESE | gusts 10', '4p | 5 kt | W → E | gusts 8', '6p | Calm | — | '])
+  it('4: the hours: Now Calm · 2 kt gusts 2 · 10a 6 kt WNW → ESE · … · 6p Calm with its number small (SIMPLE-8b, 1.12)', () => {
+    const rows = [...h.matchAll(/class="wone__row"[^>]*><span class="wone__rt">([^<]+)<\/span><b class="wone__rs">([^<]+)<\/b><span class="wone__rd[^"]*">([^<]+)<\/span><span class="wone__rg">([^<]*)</g)].map((m) => m.slice(1).join(' | '))
+    expect(rows.slice(1, 5)).toEqual(['10a | 6 kt | WNW → ESE | gusts 9', '12p | 8 kt | NW → SE | gusts 11', '2p | 7 kt | WNW → ESE | gusts 10', '4p | 5 kt | W → E | gusts 8'])
+    /* A calm row says "Calm" big and its knots small ("3 kt W"; under 3 kt no direction), never a bare dash. */
+    expect(rows[0]).toMatch(/^Now \| Calm \| \d kt( [NESW]{1,3})? \| gusts 2$/)
+    expect(rows[5]).toMatch(/^6p \| Calm \| \d kt( [NESW]{1,3})? \| $/)
   })
   it('5: At the beach: the picture with the arrow and one plain line', () => {
     expect(h).toContain('>At the beach<')

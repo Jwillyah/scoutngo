@@ -431,7 +431,7 @@ function DayView({ which, brief, day, order, venue, timeZone, units, drone, now,
         </button>
         {/* Batch NOW, Section 3.1: the condition and the day's high and low open the Weather page too. */}
         <button type="button" className="hwx__cond" data-open-weather onClick={() => onOpen('weather')}>
-          {(which === 'today' ? skyNowLine(skyNow) : (cond?.word ?? null)) ?? '—'} · H {temp(hi)} L {temp(lo)}
+          {(which === 'today' ? skyNowLine(skyNow, tn?.now.from === 'station') : (cond?.word ?? null)) ?? '—'} · H {temp(hi)} L {temp(lo)}
           {soonWord === null ? '' : ` · ${soonWord}`} ›
         </button>
       </div>

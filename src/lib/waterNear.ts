@@ -33,10 +33,24 @@ export async function metresToWater(venue: LatLon, withinM: number, classes: Rea
   return best
 }
 
+/*
+ * SIMPLE-8b, 1.9 BUG: the beach the wind's side is said against, on every
+ * screen: an ocean beach's facing; a bay or a sound (side 'enclosed') has no
+ * beach side (the Wind page says On the water there), nor has inland. The
+ * Wind page (spotWater) and the map's readout and stat strip (src/components/
+ * PlanMode.tsx) both read it here.
+ */
+export function oceanFacing(coast: Awaited<ReturnType<typeof coastFacing>>): number | null {
+  return coast === 'unavailable' || coast === 'inland' || coast.side === 'enclosed' ? null : coast.facing
+}
+
 export async function spotWater(venue: LatLon): Promise<SpotWater> {
   const coast = await coastFacing(venue)
   if (coast === 'unavailable') return { kind: 'unknown' }
-  if (coast !== 'inland') return coast.side === 'enclosed' ? { kind: 'bay', facing: coast.facing } : { kind: 'ocean', facing: coast.facing }
+  if (coast !== 'inland') {
+    const ocean = oceanFacing(coast)
+    return ocean === null ? { kind: 'bay', facing: coast.facing } : { kind: 'ocean', facing: ocean }
+  }
   const m = await metresToWater(venue, WATER_NEAR_M, INLAND)
   if (m === 'unavailable') return { kind: 'unknown' }
   return m === null ? { kind: 'none' } : { kind: 'lake', metres: m }

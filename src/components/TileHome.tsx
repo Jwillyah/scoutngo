@@ -434,7 +434,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     tempC: tn.now.tempC,
     /* "forecast" is said once: the sky word's line says it already when both are the forecast's. */
     tempSrc: tn.now.from === 'forecast' && cond?.from === 'forecast' ? null : tn.sourceShort,
-    cond: skyNowLine(cond),
+    cond: skyNowLine(cond, tn.now.from === 'station'),
     hiC: tn.hiC,
     loC: tn.loC,
     strip:

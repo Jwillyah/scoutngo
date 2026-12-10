@@ -4,7 +4,7 @@ import { compassPoint } from '../core/field.ts'
 import type { WindHour } from '../core/layerTimeline.ts'
 import { hoursSaid } from '../core/windCharts.ts'
 import { AGREE_MPS } from '../core/windDial.ts'
-import { beachWords, heightGrid, hourRows, hourWord, nextWind, nextWords, nowWord, stationSaid, waterWords, windLine, type HeightGrid } from '../core/windPage.ts'
+import { afterRows, afterRowsWords, beachWords, calmDetail, heightGrid, hourRows, hourWord, nextWind, nextWords, nowWord, stationSaid, waterWords, windLine, type HeightGrid } from '../core/windPage.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import { agoWords } from '../lib/nearWind.ts'
 import { daylightAt } from '../lib/surfTapIn.ts'
@@ -222,6 +222,7 @@ export function WindPageBody({ d, venue, timeZone, units, droneMps = null, drone
   const gust = num(shared?.gustMps ?? null)
   const small = [gust === null ? null : `Gusts ${gust} now`, d.station === null ? null : `${stationSaid(d.station.label)}, ${agoWords(d.station.at, now)}`].filter((x): x is string => x !== null).join(' · ')
   const rows = hourRows(hours, span, now, nowWind)
+  const afterLine = afterRowsWords(afterRows(rows, hours, span), say, timeZone)
   const grid = heightGrid(hours, d.aloft, span, now, droneMps)
   const water = d.water
   const beach = water !== null && water.kind === 'ocean' ? beachWords(nowWind, hours, span, now, water.facing, timeZone) : null
@@ -302,10 +303,17 @@ export function WindPageBody({ d, venue, timeZone, units, droneMps = null, drone
             <div key={r.at.getTime()} className="wone__row" data-at={r.now ? 'now' : hourWord(r.at, timeZone)} data-kt={r.mps === null ? '' : String(num(r.mps))}>
               <span className="wone__rt">{r.now ? 'Now' : formatShortHour(r.at, timeZone)}</span>
               <b className="wone__rs">{r.mps === null ? '—' : r.calm ? 'Calm' : say(r.mps)}</b>
-              <span className="wone__rd">{r.dir ?? '—'}</span>
+              {/* SIMPLE-8b, 1.12: a calm row keeps its number, small ("Calm" · "3 kt W"). */}
+              <span className={`wone__rd${r.calm ? ' wone__rd--calm' : ''}`}>{r.dir ?? (r.calm ? (calmDetail(r.mps, r.fromDeg, say) ?? '—') : '—')}</span>
               <span className="wone__rg">{r.gustMps === null || (r.calm && !r.now) ? '' : `gusts ${num(r.gustMps)}`}</span>
             </div>
           ))}
+          {/* SIMPLE-8b, 1.12: the rows stop 10 h out; what the rest of the 24 h does, in one line. */}
+          {afterLine === null ? null : (
+            <p className="wone__after" data-wind-after>
+              {afterLine}
+            </p>
+          )}
         </section>
       )}
       {beachFirst ? null : beachCard}

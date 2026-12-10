@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type * as maplibregl from 'maplibre-gl'
-import { windToBeach } from '../core/coastFacing.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
+import { beachSideWord } from '../core/windPage.ts'
 import { fadeEdges, particleCount, PX_PER_S_PER_MPS, sampleField, windRgb, type Field } from '../core/windViewport.ts'
 import { markerModelFor, markerStrip, markerWindAt, type MarkerWindIn } from '../core/markerWind.ts'
 import type { WindAt } from '../core/nowcast.ts'
@@ -399,7 +399,8 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
   const waterText = swell === null || water.status !== 'ok' ? null : waterHead(water.reading.c, tempUnit)
 
   const say = (mps: number | null) => (mps === null ? null : windIn(mps, unit))
-  const side = here === null || here.fromDeg === null || facing === null || spot === null || centre === null || distanceMeters(spot, centre) > 3000 ? null : windToBeach(here.fromDeg, facing)
+  /* SIMPLE-8b, 1.9 BUG: the At the beach card's word for this wind at this beach ("cross-offshore"), never a second rule. */
+  const side = here === null || here.fromDeg === null || facing === null || spot === null || centre === null || distanceMeters(spot, centre) > 3000 ? null : beachSideWord(here.speedMps, here.fromDeg, facing)
   const u = windUnitLabel(unit)
   /*
    * Batch FIX, Section 1 (17 Nov 7:06: the readout said KNTU at 1 h 10 min

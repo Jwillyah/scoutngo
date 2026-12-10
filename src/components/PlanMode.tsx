@@ -12,6 +12,7 @@ import { tideStateAt } from '../core/tide.ts'
 import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { coastFacing } from '../lib/coast.ts'
+import { oceanFacing } from '../lib/waterNear.ts'
 import type { WindModelChip } from '../lib/useWindViewport.ts'
 import { compass } from '../lib/tideWords.ts'
 import { ExposurePage } from './ExposurePage.tsx'
@@ -1616,7 +1617,7 @@ export function PlanMode({
     let live = true
     void coastFacing({ lat: venue.lat, lon: venue.lon })
       .then((f) => {
-        if (live) setWindFacing({ key: windSpotKey, deg: f === 'inland' || f === 'unavailable' ? null : f.facing })
+        if (live) setWindFacing({ key: windSpotKey, deg: oceanFacing(f) })
       })
       .catch(() => {})
     return () => {

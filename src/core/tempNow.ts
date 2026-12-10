@@ -61,14 +61,27 @@ export interface TempNow {
 
 const fresh = (r: TempReading | null, now: Date): r is TempReading => r !== null && now.getTime() - r.at.getTime() <= TEMP_OBS_MAX_MS && r.at.getTime() <= now.getTime() + AHEAD_MS
 
-/** The station whose report says now: the nearest with a fresh temperature; null when none is. */
-export function tempStation(stations: readonly TempStation[], now: Date): TempStation | null {
+/*
+ * SIMPLE-8b, 1.12 (10 Dec 7:56–7:58 AM: the home 47° "Oceana · 7:56", the
+ * Weather page 46° "Fentress station · 7:58", L46 against L45). Both read this
+ * rule from one store, but a minute apart: the navy fields report hourly at
+ * :56 and :58, a report is "now" for 60 min, and the store asks every 10 min,
+ * so for a few minutes each hour the nearer station's last report has aged
+ * out and its next is not yet on the phone. Nearest-fresh then names the other
+ * station, and the next load names the first again. `held`, the station "now"
+ * last named for this spot (src/lib/tempNowHere.ts), keeps its place while its
+ * own report is fresh; only when it goes stale does the nearest take over.
+ */
+/** The station whose report says now: the held one while its report is fresh, else the nearest with a fresh temperature; null when none is. */
+export function tempStation(stations: readonly TempStation[], now: Date, held: string | null = null): TempStation | null {
+  const kept = held === null ? undefined : stations.find((s) => s.id === held && fresh(s.latest, now))
+  if (kept !== undefined) return kept
   return [...stations].filter((s) => fresh(s.latest, now)).sort((a, b) => a.km - b.km || (b.latest as TempReading).at.getTime() - (a.latest as TempReading).at.getTime())[0] ?? null
 }
 
 /** Now's temperature: the station's report under an hour old, else the forecast's, else nothing. */
-export function tempNow(stations: readonly TempStation[], forecastC: number | null, now: Date): TempNow {
-  const s = tempStation(stations, now)
+export function tempNow(stations: readonly TempStation[], forecastC: number | null, now: Date, held: string | null = null): TempNow {
+  const s = tempStation(stations, now, held)
   if (s !== null && s.latest !== null) return { tempC: s.latest.tempC, from: 'station', station: { id: s.id, name: s.name, at: s.latest.at }, dewC: s.latest.dewC ?? null }
   if (forecastC !== null && Number.isFinite(forecastC)) return { tempC: forecastC, from: 'forecast', station: null, dewC: null }
   return { tempC: null, from: null, station: null, dewC: null }

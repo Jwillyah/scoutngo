@@ -255,7 +255,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const skyAt = (t: Date, station: null) => skyCondition({ code: at(wx, 'weather_code', t), layers: { low: at(wx, 'cloud_cover_low', t), mid: at(wx, 'cloud_cover_mid', t), high: at(wx, 'cloud_cover_high', t) }, day: sunUp(t), station })
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts); the header and the Cloud tile are both this. */
   const cond = skyNowHere(venue, wx, obs, now)
-  const condLine = skyNowLine(cond)
+  const condLine = skyNowLine(cond, tn.now.from === 'station')
   const feels = feelsNow(at(extra, 'apparent_temperature', now), at(wx, 'temperature_2m', now), tn.now)
   const wind = windAt(wx, now, obs)
 

@@ -154,6 +154,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* SIMPLE-8b, 1.12: a calm row's number, small. */
+.wone__rd--calm {
+  font-size: var(--text-sm);
+}
+/* What the rest of the 24 h does after the last row. */
+.wone__after {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--glass-ink-2);
+  font-size: var(--text-md);
+}
 
 /* The cards with a line icon. */
 .wone__cardhead {

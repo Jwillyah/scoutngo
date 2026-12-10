@@ -26,6 +26,7 @@ import { windSide, type WindSide } from './coastFacing.ts'
 import { windAtRow } from './droneHeight.ts'
 import { compassPoint } from './field.ts'
 import { HOUR_MS, KT_PER_MPS, type BarSpan, type WindHour } from './layerTimeline.ts'
+import { CALM_MPS } from './markerWind.ts'
 import { CALM_GLASSY_KT } from './surfCall.ts'
 import { formatShortHour } from './timezone.ts'
 import { GRID_FT, GRID_HOURS, TREND_MPS } from './windCharts.ts'
@@ -195,6 +196,8 @@ export interface HourRow {
   calm: boolean
   /** "NW → SE", null when calm or not said. */
   dir: string | null
+  /** Where it comes from, for a calm row's small "3 kt W" (calmDetail). */
+  fromDeg: number | null
   gustMps: number | null
 }
 
@@ -207,12 +210,84 @@ export function hourRows(hours: readonly WindHour[], span: BarSpan, now: Date, n
     const h = k === 0 && nowWind !== null ? nowWind : hours[i]
     if (h === undefined) break
     const at = new Date(span.from.getTime() + i * HOUR_MS)
-    rows.push({ at, now: k === 0, mps: h.mps, calm: calmWord(h.mps), dir: dirPair(h.mps, h.fromDeg), gustMps: h.gustMps })
+    rows.push({ at, now: k === 0, mps: h.mps, calm: calmWord(h.mps), dir: dirPair(h.mps, h.fromDeg), fromDeg: h.fromDeg, gustMps: h.gustMps })
   }
   return rows
 }
 
+/*
+ * SIMPLE-8b, 1.12 (10 Dec 8:47 AM: every row "Calm —" to 6p while the line
+ * climbed to 13 kt after midnight). A calm row keeps its number, small:
+ * "Calm" and "3 kt W" (no direction under 3 kt, calmDirection). Null when the
+ * row is not calm or its speed was not said.
+ */
+export function calmDetail(mps: number | null, fromDeg: number | null, say: (mps: number) => string): string | null {
+  if (mps === null || !Number.isFinite(mps) || !calmWord(mps)) return null
+  return `${say(mps)}${fromDeg === null || !Number.isFinite(fromDeg) || mps < CALM_MPS ? '' : ` ${compassPoint(fromDeg)}`}`
+}
+
+export interface AfterRows {
+  kind: 'builds' | 'eases'
+  /** The hour after which the change starts (the last hour still near the last row's speed). */
+  after: Date
+  mps: number
+  fromDeg: number | null
+}
+
+/**
+ * The rest of the 24 hours after the last hour row (1.12): the rows stop
+ * ROW_COUNT × ROW_STEP_H hours out, so a wind that builds after them is said
+ * in one line: "Builds to 13 kt from the W after 2a". The strongest hour past
+ * the last row when it is TREND_MPS or more over that row and not calm
+ * (else the lightest, "Eases to …", when that much under it); `after` is the
+ * last hour before it still within TREND_MPS of the last row. Null when the
+ * rest is steady, or nothing is said.
+ */
+export function afterRows(rows: readonly HourRow[], hours: readonly WindHour[], span: BarSpan): AfterRows | null {
+  const last = rows.at(-1)
+  if (last === undefined || last.mps === null || !Number.isFinite(last.mps)) return null
+  const base = last.mps
+  const i0 = Math.round((last.at.getTime() - span.from.getTime()) / HOUR_MS)
+  const rest = hours
+    .map((h, i) => ({ ...h, i }))
+    .slice(i0 + 1)
+    .filter((h): h is WindHour & { mps: number; i: number } => h.mps !== null && Number.isFinite(h.mps))
+  if (rest.length === 0) return null
+  const most = rest.reduce((a, b) => (b.mps > a.mps ? b : a))
+  const least = rest.reduce((a, b) => (b.mps < a.mps ? b : a))
+  const pick = most.mps - base >= TREND_MPS && !calmWord(most.mps) ? { kind: 'builds' as const, h: most } : base - least.mps >= TREND_MPS ? { kind: 'eases' as const, h: least } : null
+  if (pick === null) return null
+  let after = i0
+  for (const h of rest) {
+    if (h.i >= pick.h.i) break
+    if (Math.abs(h.mps - base) < TREND_MPS) after = h.i
+  }
+  return { kind: pick.kind, after: new Date(span.from.getTime() + after * HOUR_MS), mps: pick.h.mps, fromDeg: pick.h.fromDeg }
+}
+
+/** "Builds to 13 kt from the W after 2a", "Eases to calm after 9p". */
+export function afterRowsWords(a: AfterRows | null, say: (mps: number) => string, timeZone: string): string | null {
+  if (a === null) return null
+  const to = calmWord(a.mps) ? 'calm' : say(a.mps)
+  const from = to === 'calm' || a.fromDeg === null ? '' : ` from the ${compassPoint(a.fromDeg)}`
+  return `${a.kind === 'builds' ? 'Builds' : 'Eases'} to ${to}${from} after ${hourWord(a.after, timeZone)}`
+}
+
 /* ------------------------------------------------------------- at the beach */
+
+/**
+ * SIMPLE-8b, 1.9 BUG (9 Dec 1:34 PM: the map said "6 kt N · onshore" at
+ * Virginia Beach, whose oceanfront faces about east). The side of a wind to
+ * the beach in one word, as the At the beach card decides it (beachState
+ * below, src/core/coastFacing.ts windSide): none when calm (under
+ * NOW_CALM_KT), with no direction, or with no ocean beach. The map's marker
+ * readout says this word.
+ */
+export function beachSideWord(mps: number | null, fromDeg: number | null, facing: number | null): string | null {
+  if (facing === null || !Number.isFinite(facing)) return null
+  const s = beachState(mps === null ? undefined : { mps, fromDeg, gustMps: null }, facing)
+  return s === null || s.calm ? null : SIDE_WORD[s.side].toLowerCase()
+}
 
 /** What a wind from each side does at a beach, in plain words (the "(blowing out to sea)" of the mockup). */
 export const SIDE_GLOSS: Record<WindSide, string> = {

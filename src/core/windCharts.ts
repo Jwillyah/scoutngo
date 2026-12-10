@@ -12,6 +12,8 @@
  */
 import { HOUR_MS, KT_PER_MPS, onBar, windBand, type BarSpan, type WindBand, type WindHour, type WindStrip } from './layerTimeline.ts'
 import { windAtRow } from './droneHeight.ts'
+import { calmDirection, halfHour } from './markerWind.ts'
+import { nowcastAt, obsFresh, type StationObs, type WindAt } from './nowcast.ts'
 
 /** Map | Charts, the pill pair at the top of both (the map's top bar and the Charts page). */
 export const WIND_TABS = [
@@ -56,6 +58,41 @@ export function modelHours(times: readonly Date[], rows: readonly (ModelHour | u
     const r = k < 0 ? undefined : rows[k]
     return r === undefined ? { mps: null, gustMps: null, fromDeg: null } : { mps: r.median, gustMps: r.gust, fromDeg: r.from }
   })
+}
+
+/*
+ * SIMPLE-8b, 0.2: THE MODELS' HOURS LEANED LIKE EVERY OTHER WIND. With the
+ * briefing's forecast silent (the wind audit refuses it), Charts drew the map
+ * strip's hours, leaned to Oceana airport's 7 kt (10 kt at 9 AM), under a big
+ * word that was the five models' raw median (25 kt). The models' hours now
+ * lean to the same report by the same rule (src/core/nowcast.ts nowcastAt,
+ * the hour's half past, fading over three hours), on the models' own hours so
+ * a report from before the chart's first hour still counts.
+ */
+export function leanedModelHours(times: readonly Date[], rows: readonly (ModelHour | undefined)[], span: BarSpan, obs: StationObs | null, now: Date): WindHour[] {
+  const raw = modelHours(times, rows, span)
+  if (!obsFresh(obs, now)) return raw
+  const model = (t: Date): WindAt | null => {
+    const at = Math.floor(t.getTime() / HOUR_MS) * HOUR_MS
+    const k = times.findIndex((d) => d.getTime() === at)
+    const r = k < 0 ? undefined : rows[k]
+    return r === undefined || r.median === null ? null : { mps: r.median, fromDeg: r.from, gustMps: r.gust }
+  }
+  return raw.map((h, i) => {
+    const w = nowcastAt(model, obs, halfHour(new Date(span.from.getTime() + i * HOUR_MS)))
+    return w === null || h.mps === null ? h : { mps: w.mps, gustMps: w.gustMps, fromDeg: calmDirection(w.mps, w.fromDeg) }
+  })
+}
+
+/**
+ * SIMPLE-8b, 0.2: the wind now, from the one series by the hour: the hour that
+ * holds `now`. The big word, the line's first point and the grid's ground cell
+ * read this one hour; null when that hour was not said.
+ */
+export function hourHolding(hours: readonly WindHour[], span: BarSpan, now: Date): WindHour | null {
+  const i = Math.floor((now.getTime() - span.from.getTime()) / HOUR_MS)
+  const h = i < 0 ? undefined : hours[i]
+  return h === undefined || h.mps === null || !Number.isFinite(h.mps) ? null : h
 }
 
 /** How many hours of the bar the forecast said something for. */

@@ -4,6 +4,8 @@ import { skyCondition } from '../core/skyWord.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
 import type { StationReport } from '../lib/useStationObs.ts'
+import { restOfDayChance } from '../core/homeWeather.ts'
+import { rainChanceAt } from '../lib/rainChanceHere.ts'
 import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
@@ -64,11 +66,14 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
     const start = Math.floor(now.getTime() / 3_600_000) * 3_600_000
     return Array.from({ length: 6 }, (_, i) => new Date(start + i * 3_600_000))
   }, [now])
-  const next6 = state === null ? [] : state.hours.filter((h) => h.at.getTime() > now.getTime() - 3_600_000 && h.at.getTime() <= now.getTime() + 6 * 3_600_000).map((h) => ({ at: h.at, chance: h.rain.chance }))
+  /* SIMPLE-8b, 1.12: the rain chance by the hour is the one series the tile home and the Weather page read (src/lib/rainChanceHere.ts), not the blend's. */
+  const hour0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
+  const next6 = wx === null ? [] : Array.from({ length: 7 }, (_, i) => hour0 + i * 3_600_000).map((t) => ({ at: new Date(t), chance: rainChanceAt(wx, t, now) }))
   const rainNow = next6[0]?.chance ?? null
   const wind = windAt(wx, now, obs)
   const uv = at(extra, 'uv_index', now)
   const today = localDate(now, timeZone)
+  const todayChance = restOfDayChance(Array.from({ length: 24 }, (_, i) => hour0 + i * 3_600_000).map((t) => ({ at: t, chance: rainChanceAt(wx, t, now) })), hour0, today, timeZone)
   const uvLater = extra === null ? [] : extra.times.filter((t) => t > now.getTime() && localDate(new Date(t), timeZone) === today).map((t) => ({ at: new Date(t), uv: hourlyAt(extra, 'uv_index', new Date(t)) }))
   /* The next sunrise and sunset, in the order they come. */
   const sun = [0, 1]
@@ -82,7 +87,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
     .filter((s) => s.at instanceof Date && !Number.isNaN(s.at.getTime()) && s.at.getTime() > now.getTime())
     .sort((a, b) => a.at.getTime() - b.at.getTime())
   const tiles: { k: string; label: string; big: string; line: string }[] = [
-    { k: 'rain', label: 'Rain · next 6 h', big: rainNow === null ? '—' : `${Math.round(rainNow * 100)}%`, line: state === null ? 'asking the models…' : rainTileLine(next6, now, hourWord) },
+    { k: 'rain', label: 'Rain · next 6 h', big: rainNow === null ? '—' : `${Math.round(rainNow * 100)}%`, line: wx === null ? 'asking the forecast…' : rainTileLine(next6, now, hourWord) },
     { k: 'wind', label: 'Wind', big: windWords(wind, units.wind) ?? '—', line: gustWords(wind, units.wind) ?? 'gusts not said' },
     { k: 'uv', label: 'UV', big: uv === null ? '—' : String(Math.round(uv)), line: uvLine(uv === null ? null : Math.round(uv), uvLater.map((h) => ({ at: h.at, uv: h.uv === null ? null : Math.round(h.uv) })), hourWord) ?? (uv === null ? 'not said' : uvBand(uv).word) },
     { k: 'sun', label: sun[0]?.word ?? 'Sun', big: sun[0] === undefined ? '—' : formatClock(sun[0].at, timeZone), line: sun[1] === undefined ? '' : `${sun[1].word.toLowerCase()} ${formatClock(sun[1].at, timeZone)}` },
@@ -128,7 +133,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
             <span key={d.date} className="wweek__day">
               <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
               <SkyGlyph icon={dayIcon(d)} size={16} />
-              <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+              <span className="wweek__rain num">{((c) => (c === null || c < 0.1 ? '' : `${Math.round(c * 100)}%`))(d.date === today ? todayChance : d.rainChance)}</span>
               <span className="wweek__lo num">{deg(d.lo)}</span>
               <span className="wweek__bar" aria-hidden="true">
                 {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}

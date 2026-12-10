@@ -80,10 +80,15 @@ export function weatherSkyNow(s: WeatherSkyNowIn): WeatherSkyNow | null {
   return c === null ? null : { word: c.word, icon: c.icon, from: 'forecast', source: FORECAST_SAID, report: null }
 }
 
-/** The header's words: the one word, and "forecast" beside it when only the forecast said it. */
-export function skyNowLine(n: WeatherSkyNow | null): string | null {
+/**
+ * The header's words: the one word, and "forecast" beside it when only the
+ * forecast said it. SIMPLE-8b, 1.12: not beside a station's temperature
+ * (`besideStation`): "Overcast · forecast" under "47° Oceana · 7:56" read as
+ * a disclaimer on the number.
+ */
+export function skyNowLine(n: WeatherSkyNow | null, besideStation = false): string | null {
   if (n === null) return null
-  return n.from === 'forecast' ? `${n.word} · ${FORECAST_SAID}` : n.word
+  return n.from === 'forecast' && !besideStation ? `${n.word} · ${FORECAST_SAID}` : n.word
 }
 
 /**

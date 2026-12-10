@@ -335,6 +335,8 @@ try {
         if (arrows.length === 0 || !/Oceana airport/.test(sources)) return null
         return {
           big: p.querySelector('.wone__now')?.textContent ?? '',
+          /* SIMPLE-8b, 0.2: the big word's knots, the line's first point, the grid's ground cell (now). */
+          one: [p.querySelector('.wone__now')?.getAttribute('data-wind-now') ?? '', (p.querySelector('[data-kts]')?.getAttribute('data-kts') ?? '').split(',')[0], [...p.querySelectorAll('.wone__hrow')].find((r) => r.querySelector('.wone__rowk')?.textContent?.trim() === 'ground')?.querySelector('.wone__cell')?.textContent?.trim() ?? ''],
           next: p.querySelector('.wone__next')?.textContent ?? '',
           small: p.querySelector('.wone__small')?.textContent ?? '',
           tabs: [...p.querySelectorAll('.tipage__tabs [role="tab"]')].map((t) => (t.getAttribute('aria-selected') === 'true' ? '*' : '') + t.textContent.trim()),
@@ -361,6 +363,8 @@ try {
       if (w.tabs.join('|') !== 'Map|*Charts') fail(`${label}: Charts has no Map | Charts with Charts on: ${JSON.stringify(w.tabs)}`)
       if (!/^\d+ (kt|mph|km\/h|m\/s)$/.test(w.big)) fail(`${label}: a 10-15 m/s wind's big word reads "${w.big}"`)
       if (w.next === '') fail(`${label}: no line saying what is next under the big word`)
+      /* SIMPLE-8b, 0.2: the briefing refused here, the big word said the models' raw 25 kt over a line and a grid leaned to KNTU's 7 kt (10 kt). One wind now. */
+      if (w.one.some((v) => v === '') || new Set(w.one).size !== 1) fail(`${label}: the big word, the line's first point and the grid's ground cell are not one number: ${JSON.stringify(w.one)}`)
       if (!/^(Gusts \d+ now · )?Oceana airport, \d+ (min|h)/.test(w.small)) fail(`${label}: the small line is not "Gusts … now · Oceana airport, … ago": "${w.small}"`)
       if (w.line < 20) fail(`${label}: the 24 h line has ${w.line} hours`)
       if (!w.gust) fail(`${label}: no gust band's dashed top on the 24 h line`)

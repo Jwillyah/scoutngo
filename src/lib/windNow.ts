@@ -8,7 +8,9 @@
  * they have not arrived the page still has this (A4: never a blank page).
  */
 import type { Hourly } from './tideSheetData.ts'
-import type { BarSpan, WindHour } from '../core/layerTimeline.ts'
+import type { BarSpan, WindHour, WindStrip } from '../core/layerTimeline.ts'
+import { hourHolding, leanedModelHours, oneWindHours, stripHours } from '../core/windCharts.ts'
+import type { WindModels } from './windModelsData.ts'
 import { CALM_KT, CALM_MPS, calmDirection, halfHour, isCalm } from '../core/markerWind.ts'
 import { nowcastAt, nowcastWeight, obsFresh, type StationObs } from '../core/nowcast.ts'
 import { hourlyAt } from './tideSheetData.ts'
@@ -166,4 +168,23 @@ export function leanHourly(wx: Hourly | null, obs: StationObs | null, now: Date 
     moved = true
   })
   return moved ? { times: wx.times, values: { ...wx.values, wind_speed_10m: s2, wind_direction_10m: d2, wind_gusts_10m: g2 } } : wx
+}
+
+/*
+ * SIMPLE-8b, 0.2: THE ONE WIND NOW IS THE HOUR THAT HOLDS NOW. At the wind
+ * audit's pier (the briefing's forecast refused, Oceana airport 02007KT 34 min
+ * old) Charts' big word and Now row said 25 kt, the five models' raw median
+ * this hour, while the line and the grid's ground cell drew the map strip's
+ * hours, leaned to the station: 10 kt. The page's hours are the first source
+ * that says any (the briefing's leaned, the map's strip leaned, the models'
+ * median now leaned too, src/core/windCharts.ts leanedModelHours), and the
+ * wind now is that series' hour holding now: windAt itself when the briefing
+ * answered (the home tile's), never a second source.
+ */
+export function oneWindPage(wx: Hourly | null, strip: WindStrip | null, models: WindModels | null, span: BarSpan, obs: StationObs | null, now: Date): { picked: { from: 'forecast' | 'map' | 'models' | null; hours: WindHour[] }; shared: WindNow | null } {
+  const picked = oneWindHours([['forecast', windHours(wx, span, obs, now)], ['map', strip === null ? null : stripHours(strip, span)], ['models', models === null ? null : leanedModelHours(models.hours, models.byLevel.ground, span, obs, now)]] as const)
+  const told = windAt(wx, now, obs, now)
+  const h0 = hourHolding(picked.hours, span, now)
+  const shared: WindNow | null = picked.from === 'forecast' && told !== null ? told : h0 === null ? null : { mps: h0.mps as number, fromDeg: calmDirection(h0.mps, h0.fromDeg), gustMps: h0.gustMps }
+  return { picked, shared }
 }

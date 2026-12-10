@@ -17,6 +17,7 @@
  */
 import { compassPoint } from './field.ts'
 import { CALM_KT } from './markerWind.ts'
+import { CALM_GLASSY_KT } from './surfCall.ts'
 import { shortStationName } from './weatherMapRoute.ts'
 
 const round = (v: number) => String(Math.round(v))
@@ -135,9 +136,20 @@ export type ReadoutLine = string | SplitLine | ToneLine
  * wraps mid-phrase ("cross-/shore here"). Calm has no side: a wind under
  * CALM_KT blows no way worth naming (the home's rule, src/core/homeDay.ts).
  */
-export function windLines(speed: number | null, fromDeg: number | null, gust: number | null, unit: string, side: 'offshore' | 'onshore' | 'cross' | null, unitPerKt = 1): string[] {
+/*
+ * SIMPLE-8b, 1.12 (10 Dec: the map's readout "4 kt" beside Charts' "Calm"):
+ * calm is the Wind page's calm, under CALM_WORD_KT (5 kt, src/core/windPage.ts
+ * NOW_CALM_KT), decided from the same wind now. Between 3 and 5 kt the readout
+ * says "Calm · 4 kt N" and no side, as Charts' rows do. `side` is the word the
+ * At the beach card says (src/core/windPage.ts beachSideWord); the old three
+ * ("cross" is "cross-shore") still read.
+ */
+export const CALM_WORD_KT = CALM_GLASSY_KT
+export function windLines(speed: number | null, fromDeg: number | null, gust: number | null, unit: string, side: string | null, unitPerKt = 1): string[] {
   const head = windLine(speed, fromDeg, gust, unit, unitPerKt)
-  return side === null || head === 'Calm' ? [head] : [head, side === 'cross' ? 'cross-shore' : side]
+  if (head === 'Calm' || head.startsWith('—')) return [head]
+  if (speed !== null && speed / unitPerKt < CALM_WORD_KT) return [`Calm · ${head}`]
+  return side === null ? [head] : [head, side === 'cross' ? 'cross-shore' : side]
 }
 
 /*
