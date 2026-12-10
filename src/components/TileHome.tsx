@@ -6,8 +6,8 @@ import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/hom
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
-import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
-import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
@@ -20,6 +20,8 @@ import { skyCondition } from '../core/skyWord.ts'
 import { skyNowLine } from '../core/weatherSkyNow.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
+import { useRainHold } from '../lib/rainRecord.ts'
+import { FADE_MS as RAIN_FADE_MS } from '../core/rainHold.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { compassPoint } from '../core/field.ts'
 import { distanceMeters } from '../core/geo.ts'
@@ -281,6 +283,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
+  /* SIMPLE-8, 4.9: the rain card holds until the nowcast's next two updates agree it is dry, then says so (src/core/rainHold.ts); every call is kept on the phone (src/lib/rainRecord.ts). */
+  const rainHold = useRainHold(venue, fr.rain === null ? null : { state: fr.rain.state, startsAt: fr.rain.startsAt, intensity: fr.rain.intensity }, now)
   useRainMoonAlerts(fr.rain, moonHomeMoment(now, venue.lat, venue.lon, timeZone), now, timeZone)
 
   const wx = brief.wx
@@ -441,6 +445,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             timeZone,
             lat: venue.lat,
             lon: venue.lon,
+            nowcast: rain === null ? null : rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })),
             hour: (t, first) => {
               /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
               const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
@@ -529,7 +534,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
     const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
     const r = wShown?.rain ?? null
-    const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
+    const held = rainHold.call
+    const rainM =
+      rainGoneMoment(rainHold.gone, now, timeZone, RAIN_FADE_MS) ??
+      (held !== null ? rainMoment({ state: held.state, startsAt: held.startsAt === null ? null : new Date(held.startsAt), intensity: held.intensity }, now, timeZone) : r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone))
     const f = wShown?.fog ?? null
     /* Addendum 6, G5: the fog and a warning are the alert strip's lines, not cards (src/config/flags.ts HOME_FOG_MOMENT, HOME_WARNING_MOMENT). */
     const fogM = !HOME_FOG_MOMENT || f == null ? null : fogMoment({ line: f.line, now: { say: f.say ?? null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
@@ -537,7 +545,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
     return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
-  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
   const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
@@ -1111,13 +1119,13 @@ function Gauge({ c }: { c: number }) {
 
 /** The rain's next two hours, 15 minutes a bar (src/core/rainNow.ts rainBars); a dry quarter a stub, an unsaid one nothing. */
 function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }[] }) {
-  const top = Math.max(0.5, ...bars.map((b) => b.mm ?? 0))
   const w = 64 / Math.max(1, bars.length)
   return (
     <svg className="hwtile__rainbars" viewBox="0 0 64 16" preserveAspectRatio="none" aria-hidden="true" data-rain-bars={bars.length}>
-      {bars.map((b, i) =>
-        b.mm === null ? null : <rect key={b.from} x={i * w + 0.75} y={16 - Math.max(1.5, (b.mm / top) * 16)} width={Math.max(1, w - 1.5)} height={Math.max(1.5, (b.mm / top) * 16)} rx="1" className={b.mm > 0 ? 'hwtile__rainbar hwtile__rainbar--wet' : 'hwtile__rainbar'} />,
-      )}
+      {/* SIMPLE-8, 4.8: wet quarters only; a row of dry stubs read as a stray dashed line (src/core/homeWeather.ts rainBarsDrawn). */}
+      {rainBarsDrawn(bars).map((b) => (
+        <rect key={b.from} x={b.slot * w + 0.75} y={16 - Math.max(1.5, b.share * 16)} width={Math.max(1, w - 1.5)} height={Math.max(1.5, b.share * 16)} rx="1" className="hwtile__rainbar hwtile__rainbar--wet" />
+      ))}
     </svg>
   )
 }
@@ -1173,6 +1181,12 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
         <span className="hwtile__temp num" data-shared="temp" data-value={t === null ? '' : deg(t)}>
           {shown === null ? <Skel /> : t === null ? '—' : deg(t)}
         </span>
+        {/* SIMPLE-8, 4.9: the high and low under the number, smaller and dimmer, so they never read as another hour; neither known, no line (never "H — · L —"). */}
+        {shown === null || (w?.hiC == null && w?.loC == null) ? null : (
+          <span className="hwtile__hl num" data-hl>
+            {`H ${deg(w?.hiC ?? null)} · L ${deg(w?.loC ?? null)}`}
+          </span>
+        )}
         {/* SIMPLE-8, 4.1: where the number came from, quietly: the station and its report's time, or "forecast". */}
         {shown === null || t === null || w?.tempSrc == null ? null : (
           <span className="hwtile__src" data-temp-src={w.tempSrc}>
@@ -1222,7 +1236,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
               >
                 <span className="hwtile__at">{top}</span>
                 {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className="hwtile__icon" />}
-                {rainy ? <span className="hwtile__rain num">{s.rainPct === null || s.rainPct < RAIN_SHOW_PCT ? '' : `${s.rainPct}%`}</span> : null}
+                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ s.rainPct === null ? '' : `${s.rainPct}%`}</span> : null}
                 <span className="hwtile__t num">{s.kind === 'sun' ? (s.sun === 'sunrise' ? 'rise' : 'set') : deg(s.tC)}</span>
               </button>
             )
@@ -1238,7 +1252,8 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
         ) : shown === null ? (
           <Skel wide />
         ) : (
-          `${words} · H${deg(w?.hiC ?? null)} L${deg(w?.loC ?? null)}`
+          /* SIMPLE-8, 4.9: line 2 is ONE short condition; the high and low sit under the number. */
+          words
         )}
       </span>
       {/* B5: the rain line opens the Weather map on Radar at now; its "map ›" says so. No line, no link (nothing to say). */}

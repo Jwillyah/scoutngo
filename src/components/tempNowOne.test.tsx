@@ -81,7 +81,7 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
     const t = tile()
     expect(tempOf(t)).toBe('34°')
     expect(/aria-label="Now, (\d+°)/.exec(t)?.[1]).toBe('34°')
-    expect(/class="hwtile__line">[^<]* · H([^ <]+) L([^ <]+)</.exec(t)?.slice(1)).toEqual(['45°', '34°'])
+    expect(/data-hl="[^"]*">([^<]*)</.exec(t)?.[1]).toBe('H 45° · L 34°')
     expect(deg(tempNowHere(WX, input.obs as never, NOW, ZONE).now.tempC)).toBe(tempOf(t))
   })
   /*
@@ -97,13 +97,15 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
     expect(tempOf(t)).toBe('45°')
     expect(tempOf(t)).toBe(deg(sel.now.tempC))
     /* The sky word is the forecast's too here: its line says "forecast" once for both, and no second "forecast" under the number. */
-    expect(/class="hwtile__line">([^<]*)</.exec(t)?.[1]).toMatch(/ · forecast · H/)
+    expect(/class="hwtile__line">([^<]*)</.exec(t)?.[1]).toMatch(/ · forecast$/)
     expect(srcOf(t)).toBeNull()
   })
   it('no report: the forecast on the tile; nothing at all: a dash on both', () => {
     Object.assign(input, { obs: null, wx: WX })
     expect(tempOf(tile())).toBe('45°')
     Object.assign(input, { obs: null, wx: null })
+    /* SIMPLE-8, 4.9: no high and no low, no "H — · L —" line under the number. */
+    expect(tile()).not.toMatch(/H —|L —/)
     expect(tempOf(page())).toBe('')
     expect(srcOf(page())).toBeNull()
   })

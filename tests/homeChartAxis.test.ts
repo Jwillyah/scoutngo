@@ -48,10 +48,33 @@ describe('a home chart keeps its time words (F6)', () => {
   it('a short picture closes the row up to its 12 px words instead', () => {
     const short = blocks.find((b) => b.query === '(max-height: 48px)')
     const row = /\.hpic__ticks \{([^}]*)\}/.exec(short?.body ?? '')?.[1] ?? ''
-    expect(row).toMatch(/height:\s*12px/)
+    expect(row).toMatch(/height:\s*var\(--text-xs\);/)
     expect(row).toMatch(/line-height:\s*1;/)
     /* 12 px is --text-xs, the smallest type shown: the words are never shrunk to fit. */
     expect(readFileSync('src/styles/tokens.css', 'utf8')).toMatch(/--text-xs:\s*0\.75rem/)
+  })
+
+  /*
+   * SIMPLE-8, 4.9 (home fit, iPhone tab at the largest text, html 125%: the
+   * Drone tile's height label 2 px into its bars). The closed-up rows were
+   * 12 px while their words are --text-xs at line-height 1, a rem: 15 px at
+   * 125%, so the label hung 3 px out of its row, 2 px past the 1 px margin,
+   * into the drawing. A closed-up row is its words' height in the same unit.
+   */
+  it('a closed-up row grows with the text: its height is its words\' size, never px', () => {
+    const short = blocks.find((b) => b.query === '(max-height: 48px)')
+    const body = short?.body ?? ''
+    const ruleOf = (sel: string): string => new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(body)?.[1] ?? ''
+    for (const sel of ['.hpic__top--window', '.hpic__ticks']) {
+      const r = ruleOf(sel)
+      expect(r, sel).toMatch(/height:\s*var\(--text-xs\);/)
+      expect(r, sel).not.toMatch(/(?:^|[^-])height:\s*[\d.]+px/)
+    }
+    /* The words in those rows: --text-xs, at line-height 1 there. */
+    expect(css).toMatch(/\.hpic__scale \{[^}]*font-size: var\(--text-xs\);/)
+    expect(css).toMatch(/\.hpic__limitt \{[^}]*font-size: var\(--text-xs\);/)
+    expect(css).toMatch(/\.hpic__ticks \{[^}]*font-size: var\(--text-xs\);/)
+    expect(body).toMatch(/\.hpic__top--window \.hpic__scale,\s*\.hpic__top--window \.hpic__limitt \{\s*line-height: 1;/)
   })
 
   /* SIMPLE-5 D1.1: the Surf tile's ticks are its daylight run's three (src/core/surfTileSpan.ts surfTileTicks: "now" or the day and hour, the middle, the last; tests/surfTileSpan.test.ts), with its one height label. */

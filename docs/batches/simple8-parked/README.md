@@ -3,13 +3,6 @@
 Each is written in full; none is on main. Apply with `git apply --3way --index`, then run the whole suite,
 tsc, lint and the audits named below before gating. Each `.msg.txt` is the commit message drafted for it.
 
-## weather-tile-rain-4.8-4.9.patch · home Weather tile and rain banner (4.8, 4.9)
-Base: 3d04e00. One home fit failure left: at the largest text (iPhone tab, Surf, both clocks) the Drone
-tile's height label sits 2 px into its bars — it stayed at exactly 2 px while the Weather tile shrank, so
-start in the Drone picture, not the Weather tile. The last CSS change (big temperature 2.25rem) has not
-had the unit suite. The audit-briefing change (sky word alone; "H 53° · L 45°" under the number) is in
-the patch. Everything else ran clean (whole suite 6445; 10 audits 0 problems).
-
 ## wind-page-4.12.patch · one Wind page (4.12)
 Base: 0ef38ce. No browser audit has run on it (no dry run got past lint, fixed afterwards: the data hook
 moved to src/lib/useWindPage.ts). Whole suite passed before that move; after it tsc clean and the five

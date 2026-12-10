@@ -324,6 +324,23 @@ export function rainMoment(r: { state: string; startsAt: Date | null; intensity:
 }
 
 /**
+ * SIMPLE-8, 4.9: a rain call the nowcast's next two updates cleared
+ * (src/core/rainHold.ts) is not dropped without a word: "Rain no longer
+ * expected", until FADE_MS after it cleared.
+ */
+export function rainGoneMoment(g: { call: { startsAt: number | null }; at: number } | null, now: Date, timeZone: string, fadeMs: number): Moment | null {
+  if (g === null || now.getTime() - g.at >= fadeMs) return null
+  return {
+    kind: 'rain',
+    at: new Date(g.at),
+    eyebrow: 'Rain no longer expected',
+    line: g.call.startsAt === null ? 'The radar and the forecast cleared it' : `It was due ${clock(new Date(g.call.startsAt), timeZone)}`,
+    target: 'weather',
+    until: new Date(g.at + fadeMs),
+  }
+}
+
+/**
  * FOG (Batch SIMPLE-3, Section 1.2): fog now, or a window starting within
  * 3 h (src/core/fogRisk.ts fogLine), said in the fog's own phrase. Addendum
  * 6, G8: "Fog now" only when src/core/fogRisk.ts fogSay says 'now' (an

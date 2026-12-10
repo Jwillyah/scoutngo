@@ -11,7 +11,7 @@
  *   fits      390 x 844 (WebKit, tab and home screen), 412 x 915 (Chromium,
  *             tab and installed), 390 x 664 (a short Safari tab): nothing
  *             scrolled, nothing below the screen or off its side
- *   weather   a temperature, the sky in a word with H and L, the strip's 48 hours
+ *   weather   a temperature with H and L under it, the sky in a word, the strip's 48 hours
  *   tiles     five (Batch SIMPLE-5: Sky · Drone · Wind · Tide · Surf, Surf the
  *             wide one, no Fish, no Water, the same for every persona), each a label, a
  *             value (or a dash), one line and ›; their pictures live: the
@@ -70,7 +70,7 @@ const READ = `JSON.stringify((() => {
   const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev, .htile__maphint'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null, tag: t.querySelector('.htile__tag')?.textContent ?? null }))
   const w = home.querySelector('.hwtile')
   const tileBox = home.querySelector('.htiles')?.getBoundingClientRect()
-  return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
+  return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hl: w?.querySelector('[data-hl]')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
 })())`
 
 const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
@@ -129,7 +129,9 @@ try {
     for (const o of h.side) fail(`${label}: ${o} runs off the side`)
     if (/\bsafe\b|clear to fly|all clear/i.test(h.text)) fail(`${label}: says safe or clear: ${JSON.stringify(h.text.slice(0, 120))}`)
     if (!/^-?\d+°$/.test(h.temp)) fail(`${label}: the big temperature reads ${JSON.stringify(h.temp)}`)
-    if (!/^\S.* · H-?\d+° L-?\d+°$/.test(h.cond.trim()) || /^— /.test(h.cond)) fail(`${label}: no sky word with high and low under the temperature (${JSON.stringify(h.cond)})`)
+    /* SIMPLE-8, 4.9: the line is the sky in one word; the high and low sit under the temperature, "H 53° · L 45°". */
+    if (!/^\S/.test(h.cond.trim()) || /^— /.test(h.cond) || / · H-?\d+°/.test(h.cond)) fail(`${label}: no sky word alone on the line under the temperature (${JSON.stringify(h.cond)})`)
+    if (!/^H -?\d+° · L -?\d+°$/.test(h.hl.trim())) fail(`${label}: no "H 53° · L 45°" under the temperature (${JSON.stringify(h.hl)})`)
     if (h.hours !== 48) fail(`${label}: ${h.hours} hours on the Weather tile's strip, not 48 (Batch SIMPLE-3, Section 2.5)`)
     /* The five tiles (src/core/homeTiles.ts HOME_ORDER; Fish is off behind src/config/flags.ts HOME_FISH_TILE): Weather wide above, Sky + Drone, Wind + Tide, Surf wide. */
     if (h.tiles.map((t) => t.kind).join(' ') !== 'sky drone wind tide surf') fail(`${label}: the tiles are ${JSON.stringify(h.tiles.map((t) => t.kind))}, not sky drone wind tide surf`)

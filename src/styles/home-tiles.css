@@ -417,7 +417,8 @@
   align-items: center;
   column-gap: 8px;
   row-gap: 4px;
-  padding: 10px 12px 10px 14px;
+  /* SIMPLE-8, 4.9: 8 px top and bottom (was 10): the H/L line under the number is paid for here, so the tiles under it keep their height. */
+  padding: 8px 12px 8px 14px;
   border: 1px solid var(--d-edge);
   border-radius: 24px;
   background: var(--d-card);
@@ -542,7 +543,8 @@
 }
 .hwtile__t {
   font-size: var(--text-sm);
-  font-weight: 700;
+  /* SIMPLE-8, 4.9: a weight lighter than the big number, so the hours never compete with it. */
+  font-weight: 500;
   white-space: nowrap;
 }
 /* Batch SIMPLE-5, B5: the one rain line, its own row (bars, when rain is due within 2 h, then the words). Absent, no row. */
@@ -1057,6 +1059,10 @@
   .hwtile__temp {
     font-size: 2rem;
   }
+  /* SIMPLE-8, 4.9: on a short screen a little more of the H/L line's height back. */
+  .hwtile {
+    padding-block: 6px;
+  }
   .hmoment {
     min-height: 48px;
     padding-block: 8px;
@@ -1282,14 +1288,23 @@
   .hpic__arrowat {
     display: none;
   }
+  /*
+   * SIMPLE-8, 4.9 (home fit, iPhone tab at the largest text: the Drone tile's
+   * "25 kt" 2 px into its bars, whatever the Weather tile's height). Both rows
+   * close up to their words' height at line-height 1, which is --text-xs, in
+   * rem: 12 px at the default text, 15 px at 125%. A 12 px row held 15 px
+   * words, so the height label and the limit's words hung 3 px out of the
+   * row, 2 px past its 1 px margin into the drawing, and the time words were
+   * cut at the picture's foot. The rows grow with the text now.
+   */
   .hpic__ticks {
-    height: 12px;
+    height: var(--text-xs);
     margin-top: 1px;
     line-height: 1;
   }
   /* SIMPLE-8, 1.1: the height label's row closes up the same way (390 x 664: a 37 px picture lost its time words under the 16 px row). */
   .hpic__top--window {
-    height: 12px;
+    height: var(--text-xs);
     margin-bottom: 1px;
   }
   .hpic__top--window .hpic__scale,
@@ -1575,4 +1590,15 @@
   .hwtile__src {
     display: none;
   }
+}
+
+/* SIMPLE-8, 4.9: the day's high and low under the big number, smaller and dimmer: "H 53° · L 45°". */
+.hwtile__hl {
+  /* Tight under the number: the line must not make the tile taller than the hours beside it need (home fit at 390 x 664 and at the largest text). The number is digits and a degree sign, no descenders, so the bottom of its line box is empty: the line rises into it. */
+  margin-top: -4px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0.75;
 }

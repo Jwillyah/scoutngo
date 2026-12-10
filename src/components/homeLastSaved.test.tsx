@@ -49,7 +49,9 @@ describe('S2.6 drawn', () => {
     expect(t).not.toContain('hskel')
     expect(words(t)).not.toContain("The hours didn't load")
     expect(words(t)).not.toContain('H— L—')
-    expect(words(t)).toContain('Partly cloudy · H57° L43°')
+    /* SIMPLE-8, 4.9: the condition alone on its line; the high and low under the number. */
+    expect(words(t)).toContain('Partly cloudy')
+    expect(words(t)).toContain('H 57° · L 43°')
     expect(t.match(/data-slot="hour"/g)?.length ?? 0).toBeGreaterThan(5)
   })
 })

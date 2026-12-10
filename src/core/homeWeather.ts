@@ -52,6 +52,29 @@ export interface StripIn {
   /** The hour's sky, temperature and chance of rain (%), read at `t` (the hour's half past, or now for the first). */
   hour: (t: Date, first: boolean) => { icon: SkyIcon | null; tC: number | null; rainPct: number | null }
   hours?: number
+  /** SIMPLE-8, 4.8: the nowcast's quarter hours (src/core/rainNow.ts bars: start ms, mm), so an hour it says rains shows rain. */
+  nowcast?: readonly { from: number; mm: number | null }[] | null
+}
+
+/**
+ * SIMPLE-8, 4.8: the rain row's bars to draw: only the wet quarter hours,
+ * each its slot (0..n-1) and height as a share of the wettest. A dry quarter
+ * drew a 1.5 px stub, and a row of them read as a stray dashed line under the
+ * tile; now a dry quarter is empty space.
+ */
+export function rainBarsDrawn(bars: readonly { from: number; mm: number | null }[]): { slot: number; from: number; share: number }[] {
+  const top = Math.max(0.5, ...bars.map((b) => b.mm ?? 0))
+  return bars.flatMap((b, slot) => (b.mm === null || !(b.mm > 0) ? [] : [{ slot, from: b.from, share: b.mm / top }]))
+}
+
+/**
+ * SIMPLE-8, 4.8: does the nowcast put rain in the hour starting at
+ * `hourStart`. 9 Dec at 8:15 AM the card said "Rain in 39 min · from 8:55 AM"
+ * while the strip's 9a showed a plain cloud and no chance: the strip read the
+ * hourly forecast only.
+ */
+export function nowcastWetHour(bars: readonly { from: number; mm: number | null }[] | null | undefined, hourStart: number): boolean {
+  return (bars ?? []).some((b) => b.mm !== null && b.mm > 0 && b.from >= hourStart && b.from < hourStart + HOUR)
 }
 
 const weekday = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
@@ -66,13 +89,16 @@ export function weatherStrip(i: StripIn): StripSlot[] {
     const first = k === 0
     const v = i.hour(first ? i.now : new Date(at + HOUR / 2), first)
     const wall = wallClock(new Date(at), i.timeZone)
+    /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). */
+    const wet = nowcastWetHour(i.nowcast, at)
+    const pctOk = v.rainPct !== null && Number.isFinite(v.rainPct)
     return {
       kind: 'hour',
       at,
       dayBreak: !first && wall !== null && wall.hour === 0,
-      icon: v.icon,
+      icon: wet ? 'rain' : v.icon,
       tC: v.tC,
-      rainPct: v.rainPct !== null && Number.isFinite(v.rainPct) && v.rainPct >= RAIN_SHOW_PCT ? Math.round(v.rainPct) : null,
+      rainPct: pctOk && (wet || (v.rainPct as number) >= RAIN_SHOW_PCT) ? Math.round(v.rainPct as number) : null,
       sun: null,
     }
   })
