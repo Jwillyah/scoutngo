@@ -45,6 +45,22 @@ export function surfTileSpan<T extends { at: Date }>(series: readonly T[], now: 
   return run.slice(0, max)
 }
 
+/**
+ * SIMPLE-8b, 1.10 (9 Dec, Everything home after dark: the bars began "Thu 7a"
+ * with nothing to say today was over). The word over the bars when the span
+ * is the next day's: "tomorrow" when its first hour is tomorrow's date; null
+ * when it is today's (or later than tomorrow: the first tick names that day).
+ * `dateOf` is the spot's calendar date ("2026-12-09"), src/core/timezone.ts.
+ */
+export function spanDayNote(span: readonly { at: Date }[], now: Date, dateOf: (t: Date) => string): 'tomorrow' | null {
+  if (span.length === 0) return null
+  const first = dateOf(span[0].at)
+  if (first === dateOf(now)) return null
+  /* Tomorrow's date: the date 24 h on, or 25 h when a clock change makes a 23 h day reach the same date. */
+  const next = [24, 25].map((h) => dateOf(new Date(now.getTime() + h * HOUR))).find((d) => d !== dateOf(now))
+  return first === next ? 'tomorrow' : null
+}
+
 /** The scale's top, whole feet, never under `floor`; its one label. */
 export function surfScale(values: readonly (number | null)[], floor: number): { top: number; label: string } {
   const top = Math.max(floor, Math.ceil(Math.max(0, ...values.map((v) => v ?? 0))))

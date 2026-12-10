@@ -10,7 +10,7 @@ import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMome
 import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
-import { surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
+import { spanDayNote, surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
 import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
@@ -751,7 +751,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         tag: tag === '' ? null : tag,
         value: p.data.value,
         line: clean === null ? p.data.line : [{ text: clean }, ...rest.map((x, i) => (i === 0 ? { ...x, text: ` · ${x.text}` } : x))],
-        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
+        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
       }
     }
     if (k === 'tide') {

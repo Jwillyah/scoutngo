@@ -1,0 +1,62 @@
+SIMPLE-8b 1.5: saved plans kept safe with what the phone owns: the first save asks the browser to keep them and says once "Add ScoutNGo to your Home Screen so your plans stay put."; Settings › Plans backs them up as one .json through the share sheet and Restore merges (newer save wins); the plan link has a size bound; Add to calendar carries the link; "5 plans only on this phone · Back up"
+
+The cause. The planner does save plans today: ☰ › Saved › "Save this setup" writes
+a Spot (venue, window, kit, positions, marks) to scoutngo.spots.v1, and most of
+1.5's pieces existed in some shape, so this is the gaps, not a rebuild. What was
+there at 3836e06: src/lib/planShare.ts (the plan deflated after #plan=, never in
+a request, opened by App's "Open the shared plan?"), src/lib/scoutFile.ts (one
+schema-versioned ScoutNGo file) with "Export JSON" / "Save plan to a file"
+handed to the browser as a download, src/lib/backup.ts (askToPersist once per
+open, the full-backup .zip through the share sheet, "Back up? Last backup:
+never" after 7 days) and src/core/shootIcs.ts (the planner's shoot-day .ics).
+What was not: no persist on the first save and no Home Screen line; no plans
+backup in Settings (Back up to a file is the whole phone; restore overwrote
+keys, and the spots import replaced by id whatever was older); no bound on the
+link's length; the .ics carried no way back to the plan; no plans nudge.
+
+The fix.
+1. src/lib/planKeep.ts afterPlanSaved: the first saved plan (SpotsPanel's Save
+   spot) calls navigator.storage.persist() inside the tap and, once, only when
+   not installed (src/lib/displayMode.ts isInstalled), adds "Add ScoutNGo to
+   your Home Screen so your plans stay put." to the saved note. Marked in
+   scoutngo.plans.homeScreenHint.v1, not carried in backups.
+2. Settings › Plans (src/components/PlansSection.tsx, passed App → PlanMode →
+   SettingsPage as one prop, nothing in the planner engine): "Back up plans"
+   writes the plans as one ScoutNGo .json (scoutngo-plans-<day>.json) through
+   navigator.share with a File where canShare says yes, else the download;
+   remembered as backed up only when it went (a cancelled sheet is not a
+   backup). "Restore plans" reads a plans file, a full ScoutNGo backup, a
+   spots export or one plan, and merges: new ids added, a known id taken only
+   when the file's save is newer, then the usual one-place collapse
+   (mergeSpots); it says "Plans restored: 1 added, 1 updated, 1 already here."
+   A bad file says why and changes nothing.
+3. The link: SHARE_LINK_MAX 4000 characters (planShare.ts); a longer one is not
+   offered ("This plan is too big for a link. Save it to a file instead.").
+   tests/planKeep.test.ts prints the lengths: a plain plan 384 characters, a
+   plan with 12 positions (each with the model's three sentences) and 20 marks
+   1449, well under the bound.
+4. Add to calendar (☰ › Saved › This plan): the planner's own shoot-day .ics
+   (window, golden hour, civil twilight, each with an alarm) with the share
+   link in the window event's notes ("Open the plan: …") and as its URL, folded
+   to 75 octets. shootDayIcs takes an optional link; the planner's own button
+   is unchanged.
+5. The quiet nudge (backup.ts plansNudge): 5 or more saved plans and no backup
+   of them (a plans backup or a full one) in 30 days, nor a Not now in 30
+   days: the status line says "5 plans only on this phone" with Back up (the
+   existing full backup through the share sheet, which carries the plans) and
+   Not now. It goes before the 7-day line; both are read from this phone only.
+
+Nothing leaves the phone but what the person shares: no request is added.
+
+The tests. tests/planKeep.test.ts: the first save (once, persist asked, no line
+in the installed app); backup round trip (file name, format and version, the
+same plans back), the share-sheet path with one .json File, a cancelled sheet;
+restore merge (added / newer wins / older kept / twice in the file / the same
+backup twice changes nothing); bad files (not JSON, not ScoutNGo, newer
+version, no plans, one damaged plan left out); the link keeps spot, time,
+lens, positions and marks and stays under the bound; the calendar file has
+the whole link in URL and notes, every line ≤ 75 octets, none without a date;
+the nudge at 4/5/7 plans, after a plans or full backup at 10/29/31 days, after
+Not now.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

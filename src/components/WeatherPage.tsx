@@ -6,13 +6,15 @@ import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
-import { pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
+import { pressureTrend, pressureWords, rainTileLine } from '../core/weatherTiles.ts'
 import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../core/weatherWords.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
-import { feelsNow } from '../core/tempNow.ts'
+import { feelsLike } from '../core/feelsLike.ts'
+import { uvTileLine } from '../core/uvNws.ts'
+import { useUvNws, uvTodayHere } from '../lib/uvHere.ts'
 import { cloudTileNow, skyNowLine } from '../core/weatherSkyNow.ts'
 import { fetchBriefWind, fetchWeatherExtras, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { formatTemperature, type Units } from '../lib/units.ts'
@@ -157,6 +159,8 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
+  /* SIMPLE-8b, 1.8: the NWS UV forecast for the spot's ZIP (src/lib/uvHere.ts); the glass page asks the same, kept once. */
+  const uvNws = useUvNws(venue)
   const [wx, setWx] = useState<Hourly | null>(null)
   const [extra, setExtra] = useState<Hourly | null>(null)
   const [view, setView] = useState<'main' | 'days' | 'models'>('main')
@@ -256,8 +260,9 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts); the header and the Cloud tile are both this. */
   const cond = skyNowHere(venue, wx, obs, now)
   const condLine = skyNowLine(cond, tn.now.from === 'station')
-  const feels = feelsNow(at(extra, 'apparent_temperature', now), at(wx, 'temperature_2m', now), tn.now)
   const wind = windAt(wx, now, obs)
+  /* SIMPLE-8b, 1.7: feels like by the NWS's rules from the temperature, wind and humidity shown (src/core/feelsLike.ts). */
+  const feels = feelsLike(temp, wind?.mps ?? null, at(extra, 'relative_humidity_2m', now))?.c ?? null
 
   /* The hours: six from this one, the sunset or sunrise in place of the hour nearest it. */
   const cells = useMemo(() => {
@@ -275,8 +280,10 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   /* The tiles. */
   const next6 = state === null ? [] : state.hours.filter((h) => h.at.getTime() > now.getTime() - 3_600_000 && h.at.getTime() <= now.getTime() + 6 * 3_600_000).map((h) => ({ at: h.at, chance: h.rain.chance }))
   const rainNow = next6[0]?.chance ?? null
-  const uv = at(extra, 'uv_index', now)
-  const uvLater = extra === null ? [] : extra.times.filter((t) => t > now.getTime() && localDate(new Date(t), timeZone) === today).map((t) => ({ at: new Date(t), uv: hourlyAt(extra, 'uv_index', new Date(t)) }))
+  /* SIMPLE-8b, 1.7 + 1.8: the NWS's UV for the ZIP, else Open-Meteo's cloud-adjusted estimate (src/core/uvNws.ts). */
+  const uvDay = uvTodayHere(uvNws, extra, venue, now, timeZone)
+  const uv = uvDay?.now ?? null
+  const uvHour = (d: Date) => (hourWord(d) === '12 PM' ? 'noon' : hourWord(d))
   const hum = at(extra, 'relative_humidity_2m', now)
   const dew = at(extra, 'dew_point_2m', now)
   const hpa = at(extra, 'pressure_msl', now)
@@ -287,7 +294,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
   const tiles: { k: string; label: string; big: string; line: string }[] = [
     { k: 'wind', label: 'Wind', big: windWords(wind, units.wind) ?? '—', line: gustWords(wind, units.wind) ?? 'gusts not said' },
     { k: 'rain', label: 'Rain', big: rainNow === null ? '—' : `${Math.round(rainNow * 100)}%`, line: rainTileLine(next6, now, hourWord) },
-    { k: 'uv', label: 'UV', big: uv === null ? '—' : String(Math.round(uv)), line: uvLine(uv === null ? null : Math.round(uv), uvLater.map((h) => ({ at: h.at, uv: h.uv === null ? null : Math.round(h.uv) })), hourWord) ?? (uv === null ? 'not said' : uvBand(uv).word) },
+    { k: 'uv', label: 'UV', big: uv === null ? '—' : String(uv), line: uvDay === null ? 'not said' : uvTileLine(uvDay, uvHour) },
     { k: 'humidity', label: 'Humidity', big: hum === null ? '—' : `${Math.round(hum)}%`, line: dew === null ? 'dew point not said' : `dew point ${deg(dew)}` },
     { k: 'pressure', label: 'Pressure', big: pressureWords(hpa, imperial), line: trend ?? 'trend not said' },
     { k: 'cloud', label: 'Cloud', big: cloud.big, line: cloud.line },
@@ -314,7 +321,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
     <>
       <p>The temperature: {tn.now.from === 'station' ? `${tn.source}, the nearest airport's report under an hour old` : "Open-Meteo's forecast for this spot"}; high and low: {tn.observed ? "that station's reports since midnight with the forecast's hours to come" : "Open-Meteo's forecast"}. The sky word: the same chain as the home's. The home's own numbers.</p>
       <p>The wind: the same forecast{obs === null ? '' : `, leaned toward ${obs.id}'s report of ${formatShortHour(obs.at, timeZone)}`}, worked out on this phone.</p>
-      <p>Feels-like, UV, humidity, dew point, pressure: Open-Meteo, by the hour. Pressure's trend: now against three hours ago; under 1 hPa is steady.</p>
+      <p>Feels like: worked out on this phone by the National Weather Service's rules from the temperature, wind and humidity here (wind chill at 50 °F and below with 3 mph of wind or more, heat index from 80 °F, else the air). UV: the National Weather Service's forecast for the spot's ZIP code, from the EPA{uvDay?.source === 'estimate' ? "; here none, so Open-Meteo's estimate (with cloud)" : ''}. Humidity, dew point, pressure: Open-Meteo, by the hour. Pressure's trend: now against three hours ago; under 1 hPa is steady.</p>
       <p>The sky word and Cloud: {cond === null ? 'nothing said it.' : cond.from === 'station' ? `${cond.source}: the nearest airport's report, under 45 minutes old.` : cond.from === 'satellite' ? 'the satellite\'s latest frame over the spot (no airport report under 45 minutes old).' : 'the forecast (no airport report or satellite frame under 45 minutes old).'}</p>
       <p>Rain and the 7 days: {state === null ? 'the models, once they answer.' : `${state.models.length} models (${state.models.map(modelName).join(', ')}), each corrected for how it has done here and blended by it.`}</p>
       <p>Radar: the nearest rain on the latest scan.</p>

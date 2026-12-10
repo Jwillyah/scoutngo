@@ -9,7 +9,9 @@ import { rainChanceAt } from '../lib/rainChanceHere.ts'
 import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
-import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
+import { rainTileLine } from '../core/weatherTiles.ts'
+import { uvTileLine } from '../core/uvNws.ts'
+import { useUvNws, uvTodayHere } from '../lib/uvHere.ts'
 import { dayIcon } from '../core/weatherWords.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { fetchWeatherExtras, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
@@ -46,6 +48,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
   /* SIMPLE-8, 4.2: the phone's scoreboard, as on the tile home (src/lib/scoreboardStore.ts). */
   useScoreboard(venue, wx, obs, now)
   const [extra, setExtra] = useState<Hourly | null>(null)
+  const uvNws = useUvNws(venue)
   useEffect(() => {
     let live = true
     void fetchWeatherExtras(venue).then((x) => live && setExtra(x), () => undefined)
@@ -71,10 +74,11 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
   const next6 = wx === null ? [] : Array.from({ length: 7 }, (_, i) => hour0 + i * 3_600_000).map((t) => ({ at: new Date(t), chance: rainChanceAt(wx, t, now) }))
   const rainNow = next6[0]?.chance ?? null
   const wind = windAt(wx, now, obs)
-  const uv = at(extra, 'uv_index', now)
+  /* SIMPLE-8b, 1.7 + 1.8: the Weather page's UV (src/lib/uvHere.ts): the NWS's for the ZIP, else the estimate. */
+  const uvDay = uvTodayHere(uvNws, extra, venue, now, timeZone)
+  const uv = uvDay?.now ?? null
   const today = localDate(now, timeZone)
   const todayChance = restOfDayChance(Array.from({ length: 24 }, (_, i) => hour0 + i * 3_600_000).map((t) => ({ at: t, chance: rainChanceAt(wx, t, now) })), hour0, today, timeZone)
-  const uvLater = extra === null ? [] : extra.times.filter((t) => t > now.getTime() && localDate(new Date(t), timeZone) === today).map((t) => ({ at: new Date(t), uv: hourlyAt(extra, 'uv_index', new Date(t)) }))
   /* The next sunrise and sunset, in the order they come. */
   const sun = [0, 1]
     .flatMap((k) => {
@@ -89,7 +93,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
   const tiles: { k: string; label: string; big: string; line: string }[] = [
     { k: 'rain', label: 'Rain · next 6 h', big: rainNow === null ? '—' : `${Math.round(rainNow * 100)}%`, line: wx === null ? 'asking the forecast…' : rainTileLine(next6, now, hourWord) },
     { k: 'wind', label: 'Wind', big: windWords(wind, units.wind) ?? '—', line: gustWords(wind, units.wind) ?? 'gusts not said' },
-    { k: 'uv', label: 'UV', big: uv === null ? '—' : String(Math.round(uv)), line: uvLine(uv === null ? null : Math.round(uv), uvLater.map((h) => ({ at: h.at, uv: h.uv === null ? null : Math.round(h.uv) })), hourWord) ?? (uv === null ? 'not said' : uvBand(uv).word) },
+    { k: 'uv', label: 'UV', big: uv === null ? '—' : String(uv), line: uvDay === null ? 'not said' : uvTileLine(uvDay, (d) => (hourWord(d) === '12 PM' ? 'noon' : hourWord(d))) },
     { k: 'sun', label: sun[0]?.word ?? 'Sun', big: sun[0] === undefined ? '—' : formatClock(sun[0].at, timeZone), line: sun[1] === undefined ? '' : `${sun[1].word.toLowerCase()} ${formatClock(sun[1].at, timeZone)}` },
   ]
 

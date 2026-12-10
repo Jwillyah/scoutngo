@@ -1,0 +1,523 @@
+diff --git a/scripts/audit-tapin-surf.mjs b/scripts/audit-tapin-surf.mjs
+index ca48221..ccfe3e2 100644
+--- a/scripts/audit-tapin-surf.mjs
++++ b/scripts/audit-tapin-surf.mjs
+@@ -299,7 +299,7 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
+   if (!/\d.*ft$/.test(s.value ?? '')) fail(`${key}: the Surf size reads ${JSON.stringify(s.value)}, not a range in feet`)
+   if (JSON.stringify(s.cards) !== JSON.stringify(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])) fail(`${key}: the Surf cards read ${JSON.stringify(s.cards)}, not the mockup's order`)
+   if (s.bars !== 24) fail(`${key}: ${s.bars} hourly bars, not 24`)
+-  const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), wquality: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-quality')), yticks: [...r.querySelectorAll('.sglass__week [data-ytick]')].map((t) => t.textContent), wtop: r.querySelector('.sglass__week')?.getAttribute('data-week-top') ?? null, wlabels: (() => { const ls = [...r.querySelectorAll('.sglass__week text[data-size], .sglass__week .sglass__wname')].map((t) => [t.textContent, t.getBoundingClientRect()]); const hit = []; for (let i = 0; i < ls.length; i += 1) for (let j = i + 1; j < ls.length; j += 1) { const a = ls[i][1]; const b = ls[j][1]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) hit.push(ls[i][0] + ' on ' + ls[j][0]) } return { n: ls.length, hit } })(), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
++  const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, sum: r.querySelector('[data-summary]')?.textContent ?? '', wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), wquality: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-quality')), yticks: [...r.querySelectorAll('.sglass__week [data-ytick]')].map((t) => t.textContent), wtop: r.querySelector('.sglass__week')?.getAttribute('data-week-top') ?? null, wlabels: (() => { const ls = [...r.querySelectorAll('.sglass__week text[data-size], .sglass__week .sglass__wname')].map((t) => [t.textContent, t.getBoundingClientRect()]); const hit = []; for (let i = 0; i < ls.length; i += 1) for (let j = i + 1; j < ls.length; j += 1) { const a = ls[i][1]; const b = ls[j][1]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) hit.push(ls[i][0] + ' on ' + ls[j][0]) } return { n: ls.length, hit } })(), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
+   console.log(`  surf (glass) colours: ${JSON.stringify(g)}`)
+   for (const st of [...g.steps, ...g.wsteps]) if (st !== null && !/^[1-5]$/.test(st)) fail(`${key}: a surf bar's quality step is ${st}, not 1-5`)
+   /* The same step paints the same colour on every bar and on the legend's key (src/styles/surf-quality.css, the one source). */
+@@ -313,7 +313,14 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
+   if (g.week !== 7) fail(`${key}: ${g.week} days in the week, not 7`)
+   /* SIMPLE-7b, item 2: one pick when the days differ in quality, none when every day is the same quality. */
+   const sameWeek = new Set(g.wquality).size <= 1
+-  if (g.wsteps.length > 0 && g.picks !== (sameWeek ? 0 : 1)) fail(`${key}: ${g.picks} days outlined as the pick, not ${sameWeek ? 'none (every day one quality)' : 'one'}`)
++  /*
++   * SIMPLE-8b, 1.4: and a pick only for a day a colour step or a foot better than the one it is read against
++   * (src/core/surfWeekRows.ts bestWeekDay), so a week that differs may have none. The outline and the summary's
++   * pick sentence are one rule: both or neither.
++   */
++  const named = /is the pick:|Maybe [A-Z][a-z]+:/.test(g.sum)
++  if (g.wsteps.length > 0 && (sameWeek ? g.picks !== 0 : g.picks > 1)) fail(`${key}: ${g.picks} days outlined as the pick, not ${sameWeek ? 'none (every day one quality)' : 'one at most'}`)
++  if (g.wsteps.length > 0 && (g.picks === 1) !== named) fail(`${key}: ${g.picks} days outlined as the pick, the summary ${named ? 'names one' : 'names none'}: ${g.sum}`)
+   /* SIMPLE-7b, item 2: a real y axis, every foot to the week's top under 4 ft, and no size label or day name on another. */
+   const top = Number(g.wtop)
+   if (!Number.isFinite(top) || top < 3) fail(`${key}: the week's scale top is ${g.wtop}`)
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+index 8f742bc..55843a0 100644
+--- a/src/components/SurfGlass.tsx
++++ b/src/components/SurfGlass.tsx
+@@ -7,7 +7,6 @@ import { buoyFaceFt } from '../core/spotSkill.ts'
+ import { forecastRangeWord } from '../core/buoyHeadline.ts'
+ import { camRows } from '../core/camRows.ts'
+ import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
+-import { rangeSizeWords } from '../core/surfReads.ts'
+ import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
+ import { chartTopFt } from '../core/surfRange.ts'
+ import { formatShortClock, formatShortHour } from '../core/timezone.ts'
+@@ -32,7 +31,8 @@ import { PageShell } from './PageShell.tsx'
+ import { SkyGlass } from './SkyGlass.tsx'
+ import { spotKey } from '../core/spotSkill.ts'
+ import { BEACH_CAP } from '../core/surf.ts'
+-import { sizeHasFeet, surfSizeWords } from '../core/surfSizeWords.ts'
++import { sizeHasFeet, surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
++import { surfWhy } from '../core/surfWhy.ts'
+ import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
+ import { SURF_EMPTY_TILES } from '../config/flags.ts'
+ import { TideCurve } from './TideCurve.tsx'
+@@ -331,6 +331,17 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+   const call = read.week[0]?.call ?? null
+   const sizeSaid = surfSizeWords(read.week[0]?.hour?.centerFt, call?.words)
+   const step = surfQualityStep(call?.quality ?? null)
++  /*
++   * SIMPLE-8b, 1.4: the quality word says why, size and surface (src/core/surfWhy.ts, the pill's own inputs):
++   * "Poor · too small, but glassy"; then the body word from the header's own centre (surfBodyWords), left out
++   * when the header already says the size in words ("Ankle to knee").
++   */
++  const hour0 = read.week[0]?.hour ?? null
++  const whyWords = hour0 === null ? null : surfWhy({ centerFt: hour0.centerFt, chop: hour0.chop, shape: hour0.shape, windKt: hour0.windKt, side: sideWord(hour0), periodS: hour0.periodS, drivingS: hour0.drivingS }).words
++  const heroWords =
++    call === null
++      ? ''
++      : [step === null ? call.quality : stepWord(step), whyWords ?? (call.choppy ? 'choppy' : null), sizeSaid !== null && !sizeHasFeet(sizeSaid) ? null : surfBodyWords(hour0?.centerFt, call.lowFt, call.highFt)].filter((x) => x !== null).join(' · ')
+   const sea0 = seaNow(sea, now, head?.periodS ?? null)
+   const parts = swellRows(sea0.parts, sea.facing)
+   const lead = parts[0] ?? null
+@@ -432,7 +443,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+           ))}
+         </span>
+         <p className="sglass__word" data-quality={call?.quality ?? ''}>
+-          {noForecast ? why : call === null ? 'The forecast did not say for this hour' : `${step === null ? call.quality : stepWord(step)}${call.choppy ? ' · choppy' : ''} · ${rangeSizeWords(call.lowFt, call.highFt)}`}
++          {noForecast ? why : call === null ? 'The forecast did not say for this hour' : heroWords}
+         </p>
+         {noForecast || head === null ? null : <p className="sglass__line">{[swellLine, windLine].filter((x) => x !== null).join(' · ')}</p>}
+       </section>
+diff --git a/src/components/surfGlass.test.tsx b/src/components/surfGlass.test.tsx
+index 36d1988..bd27960 100644
+--- a/src/components/surfGlass.test.tsx
++++ b/src/components/surfGlass.test.tsx
+@@ -318,3 +318,20 @@ describe('SIMPLE-8, 3.2: Surf page polish', () => {
+     expect(h).toMatch(/<rect class="sglass__wtoday"[^>]*data-today="true"/)
+   })
+ })
++
++/* SIMPLE-8b, 1.4: the hero's quality word says why (src/core/surfWhy.ts), and the body word reads the header's own centre. */
++describe('SIMPLE-8b, 1.4: the hero says why', () => {
++  it('the word, its two reasons from the hour the header reads, then the body word', async () => {
++    const { surfWhy } = await import('../core/surfWhy.ts')
++    const { surfBodyWords } = await import('../core/surfSizeWords.ts')
++    const { sideWord } = await import('../lib/useSurfNow.ts')
++    const read = surfNowFrom(sea, NONE, NOW, TZ)
++    const h0 = read.week[0].hour!
++    const c = read.week[0].call!
++    const why = surfWhy({ centerFt: h0.centerFt, chop: h0.chop, shape: h0.shape, windKt: h0.windKt, side: sideWord(h0), periodS: h0.periodS, drivingS: h0.drivingS }).words
++    const hero = /<p class="sglass__word"[^>]*>([^<]*)</.exec(page())![1]
++    expect(hero.startsWith(SURF_QUALITY_STEPS[surfQualityStep(c.quality)! - 1].word)).toBe(true)
++    if (why !== null) expect(hero).toContain(` · ${why}`)
++    if (h0.centerFt >= 1.5) expect(hero.endsWith(` · ${surfBodyWords(h0.centerFt, c.lowFt, c.highFt)}`)).toBe(true)
++  })
++})
+diff --git a/src/core/surfSizeWords.ts b/src/core/surfSizeWords.ts
+index 74cf195..26649f0 100644
+--- a/src/core/surfSizeWords.ts
++++ b/src/core/surfSizeWords.ts
+@@ -10,24 +10,55 @@
+  *                                                own Flat line, so the word
+  *                                                and the tag never disagree)
+  *   0.6 to under 1 ft             "Ankle high"
+- *   1 ft and up                   the call's range, "1–2 ft" (surfCall)
++ *   1 to under 1.5 ft             "Ankle to knee" (SIMPLE-8b, 1.4, below)
++ *   1.5 ft and up                 the call's range, "1–2 ft" (surfCall)
+  *
+  * Read from the centre the call was made from (RangeHour.centerFt), never
+  * from the range's ends.
+  */
+ import { SURF_SMALL_FT } from './surf.ts'
++import { rangeSizeWords } from './surfReads.ts'
+ 
+ /** Under this, feet of face, the size is said in words, not as a range. */
+ export const SURF_WORDS_UNDER_FT = 1
+ export const FLAT_WORDS = 'Flat'
+ export const ANKLE_WORDS = 'Ankle high'
+ 
+-/** "Flat", "Ankle high", or the call's own range words; null when there is no call. */
++/*
++ * THE HEADER AND THE BODY WORD, ONE ESTIMATE (SIMPLE-8b, 1.4; 9 Dec 10:10 AM,
++ * Sandbridge: the cam ankle to knee, glassy; ours "1–2 ft · Poor–fair · ankle
++ * to knee": the word a HIT, the number a MISS). The body word came from the
++ * range's ends (1 ft "ankle", 2 ft "knee", src/core/surfReads.ts
++ * rangeSizeWords) and the header from the centre's whole-foot band, so a
++ * centre of 1.2 ft said "1–2 ft" over "ankle to knee", which is under 1.5 ft.
++ * Now both read the one centre:
++ *
++ *   under ANKLE_KNEE_UNDER_FT (1.5 ft)  header "Ankle to knee", body "ankle to knee"
++ *   1.5 to under 2 ft                    header "1–2 ft", body "knee to thigh"
++ *   2 ft and up                          the range and its ends' words, as before
++ *
++ * (Under a foot, "Flat" and "Ankle high" as in 4.13.)
++ */
++export const ANKLE_KNEE_UNDER_FT = 1.5
++export const ANKLE_KNEE_WORDS = 'Ankle to knee'
++/* Where the range's own words take over again: the 2 ft the band "2–3" starts at. */
++const BODY_BY_CENTRE_UNDER_FT = 2
++
++/** "Flat", "Ankle high", "Ankle to knee", or the call's own range words; null when there is no call. */
+ export function surfSizeWords(centerFt: number | null | undefined, rangeWords: string | null | undefined): string | null {
+   if (rangeWords === null || rangeWords === undefined) return null
+-  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt) || centerFt >= SURF_WORDS_UNDER_FT) return rangeWords
++  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt) || centerFt >= ANKLE_KNEE_UNDER_FT) return rangeWords
++  if (centerFt >= SURF_WORDS_UNDER_FT) return ANKLE_KNEE_WORDS
+   return centerFt < SURF_SMALL_FT ? FLAT_WORDS : ANKLE_WORDS
+ }
+ 
++/** The body word for the same centre the header reads: "ankle to knee" only under 1.5 ft, "knee to thigh" to 2 ft, then the range's ends' words (rangeSizeWords). */
++export function surfBodyWords(centerFt: number | null | undefined, lowFt: number, highFt: number): string {
++  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt) || centerFt >= BODY_BY_CENTRE_UNDER_FT) return rangeSizeWords(lowFt, highFt)
++  if (centerFt < SURF_SMALL_FT) return 'flat'
++  if (centerFt < SURF_WORDS_UNDER_FT) return 'ankle high'
++  return centerFt < ANKLE_KNEE_UNDER_FT ? 'ankle to knee' : 'knee to thigh'
++}
++
+ /** Whether the words carry their own unit ("1–2 ft") or none ("Flat"). */
+ export const sizeHasFeet = (words: string | null): boolean => words !== null && /\d/.test(words)
+diff --git a/src/core/surfWeekRows.ts b/src/core/surfWeekRows.ts
+index a44cf81..20ca25a 100644
+--- a/src/core/surfWeekRows.ts
++++ b/src/core/surfWeekRows.ts
+@@ -139,7 +139,41 @@ export function bestWeekDay(days: readonly BestDayIn[]): number | null {
+    * day is the same quality there is none, and no mark and no "pick".
+    */
+   const ranks = new Set(days.filter((d) => d.quality !== null && qualityRank(d.quality) >= 0).map((d) => qualityRank(d.quality ?? '')))
+-  return ranks.size < 2 ? null : best
++  if (ranks.size < 2 || best === null) return null
++  /*
++   * SIMPLE-8b, 1.4 (9 Dec: "Tuesday is the pick: 1–2 ft, Poor-Fair" when today
++   * was the same 1–2 ft Poor-Fair; a Poor day elsewhere in the week made the
++   * ranks differ). A pick is a day that beats the day it is read against by
++   * PICK_MIN_STEPS quality step (surfQualityStep, the five colours) or
++   * PICK_MIN_FT of its biggest hour's middle: today, or, when today is the
++   * best, the next best day. Not that much better: no pick, no mark.
++   */
++  const ref = best !== 0 && days[0] !== undefined && days[0].quality !== null && qualityRank(days[0].quality) >= 0 ? 0 : runnerUp(days, best)
++  if (ref === null) return best
++  const stepGap = (surfQualityStep(days[best].quality) ?? 0) - (surfQualityStep(days[ref].quality) ?? 0)
++  const ftGap = (days[best].centerFt ?? Number.NaN) - (days[ref].centerFt ?? Number.NaN)
++  return stepGap >= PICK_MIN_STEPS || (stepGap >= 0 && ftGap >= PICK_MIN_FT - 1e-9) ? best : null
++}
++
++/** A pick beats the day it is read against by this many quality steps, or by PICK_MIN_FT. */
++export const PICK_MIN_STEPS = 1
++export const PICK_MIN_FT = 1
++
++/** The best called day other than `skip`, by bestWeekDay's own order; null when none. */
++function runnerUp(days: readonly BestDayIn[], skip: number): number | null {
++  let out: number | null = null
++  for (let i = 0; i < days.length; i += 1) {
++    const q = days[i].quality
++    if (i === skip || q === null || qualityRank(q) < 0) continue
++    if (out === null) {
++      out = i
++      continue
++    }
++    const dr = qualityRank(q)
++    const br = qualityRank(days[out].quality ?? '')
++    if (dr > br || (dr === br && (days[i].centerFt ?? -1) > (days[out].centerFt ?? -1))) out = i
++  }
++  return out
+ }
+ 
+ export interface WeekScale {
+diff --git a/src/core/surfWhy.ts b/src/core/surfWhy.ts
+new file mode 100644
+index 0000000..bfee7a7
+--- /dev/null
++++ b/src/core/surfWhy.ts
+@@ -0,0 +1,79 @@
++/*
++ * WHY THE PILL SAYS WHAT IT SAYS (SIMPLE-8b, 1.4; 9 Dec 10:10 AM, Sandbridge:
++ * the cam glassy, a small shorebreak about ankle to knee; ours "1–2 ft ·
++ * Poor–fair · ankle to knee · Calm · glassy"). "Poor" beside "glassy" read as
++ * a contradiction: the pill is two things at once, the size and the surface,
++ * and it named neither. Now the quality word carries its two reasons, worked
++ * from the same inputs the pill is (src/core/surfCall.ts surfQuality):
++ *
++ *   size     under POOR_FAIR_MIN_FT "too small" (the 2 ft the pill needs to
++ *            be more than Poor); a period under QUALITY_SHORT_PERIOD_S, or a
++ *            driving part of SHORT_DRIVE_CAP_S or less, "short period" (the
++ *            pill's own drop and cap); else "good size"
++ *   surface  the chop rule fired, or Messy: "choppy"; Bumpy "bumpy"; offshore at
++ *            HARD_OFFSHORE_KT or more "blown out" (the pill's own drop); under
++ *            CALM_GLASSY_KT "glassy"; Clean "clean"; no wind known: nothing
++ *
++ * Said as "too small, but glassy" (a bad size on good water), "good size,
++ * choppy" (the other way), "too small, choppy" (both). Both good: no reasons,
++ * the word alone ("Good"). Nothing is guessed: an unknown surface leaves the
++ * size alone.
++ */
++import { CALM_GLASSY_KT, HARD_OFFSHORE_KT, POOR_FAIR_MIN_FT, QUALITY_SHORT_PERIOD_S, shortDrive } from './surfCall.ts'
++import type { SurfShape } from './surf.ts'
++
++export type SizeWhy = 'too small' | 'short period' | 'good size'
++export type SurfaceWhy = 'glassy' | 'clean' | 'bumpy' | 'choppy' | 'blown out'
++
++export interface SurfWhyIn {
++  centerFt: number
++  chop: boolean
++  shape: SurfShape | null
++  windKt?: number | null
++  /** The side in words ("offshore"); absent or null: not known. */
++  side?: string | null
++  periodS?: number | null
++  drivingS?: number | null
++}
++
++export interface SurfWhy {
++  size: SizeWhy | null
++  surface: SurfaceWhy | null
++  /** "too small, but glassy"; null when both are good or nothing is known. */
++  words: string | null
++}
++
++const GOOD_SURFACE: ReadonlySet<SurfaceWhy> = new Set<SurfaceWhy>(['glassy', 'clean'])
++
++export function surfWhy(i: SurfWhyIn): SurfWhy {
++  const size: SizeWhy | null = !Number.isFinite(i.centerFt)
++    ? null
++    : i.centerFt < POOR_FAIR_MIN_FT
++      ? 'too small'
++      : (i.periodS != null && i.periodS > 0 && i.periodS < QUALITY_SHORT_PERIOD_S) || shortDrive(i.drivingS)
++        ? 'short period'
++        : 'good size'
++  const kt = i.windKt ?? null
++  /* The shape the pill read first (a Bumpy hour is bumpy whatever the speed), then the calm. */
++  const surface: SurfaceWhy | null =
++    i.chop || i.shape === 'Messy'
++      ? 'choppy'
++      : i.shape === 'Bumpy'
++        ? 'bumpy'
++        : kt !== null && kt >= HARD_OFFSHORE_KT && i.side === 'offshore'
++          ? 'blown out'
++          : kt !== null && Number.isFinite(kt) && kt < CALM_GLASSY_KT
++            ? 'glassy'
++            : i.shape === 'Clean'
++              ? 'clean'
++              : null
++  const sizeOk = size === 'good size'
++  const surfaceOk = surface !== null && GOOD_SURFACE.has(surface)
++  let words: string | null
++  if (size === null) words = surface
++  else if (surface === null) words = sizeOk ? null : size
++  else if (sizeOk && surfaceOk) words = null
++  else if (!sizeOk && surfaceOk) words = `${size}, but ${surface}`
++  else words = `${size}, ${surface}`
++  return { size, surface, words }
++}
+diff --git a/src/lib/useSurfNow.ts b/src/lib/useSurfNow.ts
+index 184402a..00ccecc 100644
+--- a/src/lib/useSurfNow.ts
++++ b/src/lib/useSurfNow.ts
+@@ -12,14 +12,14 @@
+ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+ import { distanceMeters, type LatLon } from '../core/geo.ts'
+ import { spotKey, spotStats, type SpotStats } from '../core/spotSkill.ts'
+-import { surfSizeWords } from '../core/surfSizeWords.ts'
++import { surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
+ import { BEACH_CAP } from '../core/surf.ts'
+ import { surfBand, surfCall, type SurfCall } from '../core/surfCall.ts'
+ import { buoySeaKinds } from '../core/surfTransform.ts'
+ import { obsFresh, type StationObs } from '../core/nowcast.ts'
+ import { sideWords } from '../core/homeDay.ts'
+ import { rangeWords } from '../core/surfRange.ts'
+-import { buoyParts, forecastParts, periodRead, rangeSizeWords, swellOf, type PeriodRead, type SwellPart } from '../core/surfReads.ts'
++import { buoyParts, forecastParts, periodRead, swellOf, type PeriodRead, type SwellPart } from '../core/surfReads.ts'
+ import { hourlyAt } from './tideSheetData.ts'
+ import { saneRange } from '../core/sanity.ts'
+ import { venueToday } from '../core/eventDay.ts'
+@@ -129,7 +129,8 @@ export function surfLine(sea: SurfSea, h: RangeHour | null, now: Date): string |
+   if (h === null) return null
+   const p = seaNow(sea, now, h.periodS).period
+   const [lo, hi] = surfBand(h.centerFt)
+-  return [rangeSizeWords(lo, hi), p?.words ?? null].filter((x) => x !== null).join(' · ')
++  /* SIMPLE-8b, 1.4: the body word from the centre the header reads (src/core/surfSizeWords.ts surfBodyWords). */
++  return [surfBodyWords(h.centerFt, lo, hi), p?.words ?? null].filter((x) => x !== null).join(' · ')
+ }
+ 
+ /** The words for a band, the one way every screen says it. */
+diff --git a/src/styles/surf-glass.css b/src/styles/surf-glass.css
+index d871106..7577cbe 100644
+--- a/src/styles/surf-glass.css
++++ b/src/styles/surf-glass.css
+@@ -141,6 +141,16 @@
+ .sglass__wbar {
+   fill: rgb(255 255 255 / 0.35);
+ }
++/*
++ * SIMPLE-8b, 1.4 (9 Dec: the 24 h bars olive and brown beside the legend's
++ * yellow and orange). The bars also carry the tap-in page's .sbars__bar
++ * (src/styles/tapin-surf.css), whose fill-opacity 0.45 let the dark glass
++ * through the quality colour. Solid, as the legend's keys are: the colour
++ * itself is the token (src/styles/surf-quality.css).
++ */
++.sglass__hbar.sbars__bar {
++  fill-opacity: 1;
++}
+ .sglass__now {
+   stroke: var(--white);
+   stroke-width: 2;
+diff --git a/tests/surfSizeWords.test.ts b/tests/surfSizeWords.test.ts
+index 3575eb1..862f5c4 100644
+--- a/tests/surfSizeWords.test.ts
++++ b/tests/surfSizeWords.test.ts
+@@ -16,7 +16,10 @@ describe('the surf size under a foot', () => {
+     expect(words(0.59)).toBe('Flat')
+     expect(words(0.6)).toBe(ANKLE_WORDS)
+     expect(words(0.99)).toBe('Ankle high')
+-    expect(words(1)).toBe('1–2 ft')
++    /* SIMPLE-8b, 1.4: 1 to under 1.5 ft is "Ankle to knee", the body word's own size. */
++    expect(words(1)).toBe('Ankle to knee')
++    expect(words(1.49)).toBe('Ankle to knee')
++    expect(words(1.5)).toBe('1–2 ft')
+     expect(words(1.7)).toBe('1–2 ft')
+     expect(words(4.2)).toBe('4–6 ft')
+   })
+diff --git a/tests/surfWeekRows.test.ts b/tests/surfWeekRows.test.ts
+index b73e3ea..c981f02 100644
+--- a/tests/surfWeekRows.test.ts
++++ b/tests/surfWeekRows.test.ts
+@@ -100,11 +100,13 @@ describe('the week\'s bars: colour, scale, best day', () => {
+     /* Same quality: the bigger. */
+     expect(bestWeekDay([d('Fair', 1.5), d('Fair', 2.5), d('Poor', 5)])).toBe(1)
+     /* A chop call ranks under its plain word. */
+-    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
++    /* (SIMPLE-8b, 1.4: and a pick beats today by a colour step or a foot, so the plain Fair is a foot bigger here.) */
++    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 4)])).toBe(1)
+     expect(bestWeekDay([d('Poor · choppy', 3), d('Poor', 1)])).toBe(1)
+     expect(bestWeekDay([d('Poor', 1), d('Poor-Fair', 1)])).toBe(1)
+-    /* Ties go to the earliest. */
+-    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Poor', 2)])).toBe(0)
++    /* Ties go to the earliest; SIMPLE-8b, 1.4: but a day no better than the next best is no pick. */
++    expect(bestWeekDay([d('Poor', 1), d('Fair', 2), d('Fair', 2)])).toBe(1)
++    expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Poor', 2)])).toBeNull()
+     /* A day not called is never best; no called day, no mark. */
+     expect(bestWeekDay([d(null, 9), d('Poor', 0.5), d('Poor-Fair', 0.5)])).toBe(2)
+     expect(bestWeekDay([d(null, null), d(null, 2)])).toBeNull()
+@@ -117,8 +119,9 @@ describe('the week\'s bars: colour, scale, best day', () => {
+     expect(bestWeekDay([d('Fair', 2), d('Fair', 2), d('Fair', 3)])).toBeNull()
+     /* One called day is no better than another. */
+     expect(bestWeekDay([d(null, 9), d('Poor', 0.5)])).toBeNull()
+-    /* Different words, though drawn in one colour, are still different qualities. */
+-    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBe(1)
++    /* Different words, though drawn in one colour, are still different qualities; SIMPLE-8b, 1.4: but one colour and under a foot apart is no pick. */
++    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 4)])).toBe(1)
++    expect(bestWeekDay([d('Fair · textured', 3), d('Fair', 2)])).toBeNull()
+   })
+ 
+   it('the fixture week: its one Good day is the best', () => {
+diff --git a/tests/surfWhy.test.ts b/tests/surfWhy.test.ts
+new file mode 100644
+index 0000000..2e38122
+--- /dev/null
++++ b/tests/surfWhy.test.ts
+@@ -0,0 +1,118 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { spotStats } from '../src/core/spotSkill.ts'
++import { surfBand, surfCall, surfQuality } from '../src/core/surfCall.ts'
++import { rangeSizeWords } from '../src/core/surfReads.ts'
++import { ANKLE_KNEE_WORDS, surfBodyWords, surfSizeWords } from '../src/core/surfSizeWords.ts'
++import { bestWeekDay, surfQualityStep } from '../src/core/surfWeekRows.ts'
++import { surfWhy } from '../src/core/surfWhy.ts'
++import { SURF_SPOTS } from '../src/data/surfSpots.ts'
++import { summaryWords } from '../src/lib/surfGlass.ts'
++import { surfLine, surfNowFrom, type SurfDay } from '../src/lib/useSurfNow.ts'
++import type { RangeHour } from '../src/lib/surfPageData.ts'
++import { loadSurfMorning } from './surfMorning.ts'
++
++/*
++ * SIMPLE-8b, 1.4: SURF WORDS (9 Dec 10:10 AM, Sandbridge cam: glassy, a small
++ * shorebreak, about ankle to knee; ours "1–2 ft · Poor–fair · ankle to knee ·
++ * Calm · glassy", and "Tuesday is the pick: 1–2 ft, Poor-Fair" with today the
++ * same).
++ */
++
++describe('the rating says its two reasons, size and surface', () => {
++  it('the batch\'s three: "Poor · too small, but glassy", "Fair · good size, choppy", "Good"', () => {
++    expect(surfWhy({ centerFt: 1.2, chop: false, shape: 'Clean', windKt: 3, periodS: 10 }).words).toBe('too small, but glassy')
++    expect(surfWhy({ centerFt: 3, chop: true, shape: 'Bumpy', windKt: 11, side: 'onshore', periodS: 9 }).words).toBe('good size, choppy')
++    expect(surfQuality(3, true, 'Bumpy', 9, { kt: 11, side: 'onshore' })).toBe('Fair · textured')
++    expect(surfWhy({ centerFt: 4.5, chop: false, shape: 'Clean', windKt: 8, side: 'offshore', periodS: 12 }).words).toBeNull()
++    expect(surfQuality(4.5, false, 'Clean', 12, { kt: 8, side: 'offshore' })).toBe('Good')
++  })
++
++  it('both wrong: "too small, choppy"; a short sea: "short period"; hard offshore: "blown out"; nothing known: the size alone', () => {
++    expect(surfWhy({ centerFt: 1.5, chop: true, shape: 'Bumpy', windKt: 12 }).words).toBe('too small, choppy')
++    expect(surfWhy({ centerFt: 2.5, chop: false, shape: 'Clean', windKt: 7, periodS: 5 }).words).toBe('short period, but clean')
++    expect(surfWhy({ centerFt: 2.5, chop: false, shape: 'Clean', windKt: 8, drivingS: 6 }).size).toBe('short period')
++    expect(surfWhy({ centerFt: 3, chop: false, shape: 'Clean', windKt: 22, side: 'offshore' }).words).toBe('good size, blown out')
++    expect(surfWhy({ centerFt: 1.2, chop: false, shape: null }).words).toBe('too small')
++    expect(surfWhy({ centerFt: 3, chop: false, shape: null }).words).toBeNull()
++  })
++
++  it('the same inputs as the pill: "too small" exactly where the pill is Poor at best; both good only where it is Fair or better', () => {
++    for (const ft of [0.3, 0.8, 1.2, 1.7, 1.99, 2, 2.6, 3.5, 4.4, 6])
++      for (const shape of ['Clean', 'Bumpy', 'Messy'] as const)
++        for (const kt of [2, 7, 12, 21])
++          for (const s of [5, 7, 10, 13]) {
++            const chop = shape !== 'Clean' && kt >= 10
++            const side = kt >= 20 ? 'offshore' : 'cross-shore'
++            const q = surfQuality(ft, chop, shape, s, { kt, side }, s)
++            const w = surfWhy({ centerFt: ft, chop, shape, windKt: kt, side, periodS: s, drivingS: s })
++            const step = surfQualityStep(q)!
++            if (w.size === 'too small') expect(step, `${ft} ${shape} ${kt} ${s}`).toBeLessThanOrEqual(2)
++            if (w.words === null) expect(step, `${ft} ${shape} ${kt} ${s}`).toBeGreaterThanOrEqual(4)
++          }
++  })
++})
++
++describe('the size header matches the body word: one centre for both', () => {
++  const said = (c: number) => {
++    const call = surfCall({ centerFt: c, shape: 'Clean', side: null }, 0)!
++    return { header: surfSizeWords(c, call.words), body: surfBodyWords(c, call.lowFt, call.highFt) }
++  }
++  it('9 Dec Sandbridge, ankle to knee: under 1.5 ft the header says it in words, not "1–2 ft"', () => {
++    expect(said(1.2)).toEqual({ header: ANKLE_KNEE_WORDS, body: 'ankle to knee' })
++    expect(said(1.49).header).toBe('Ankle to knee')
++  })
++  it('the old pair: 1.2 ft said "1–2 ft" over "ankle to knee" (the band and its ends)', () => {
++    const [lo, hi] = surfBand(1.2)
++    expect(`${lo}–${hi} ft`).toBe('1–2 ft')
++    expect(rangeSizeWords(lo, hi)).toBe('ankle to knee')
++  })
++  it('"1–2 ft" is never over "ankle to knee"; from 1.5 ft it is "knee to thigh" (10 Dec Surfline: 1–2 ft knee to thigh)', () => {
++    for (let c = 0; c <= 6; c += 0.05) {
++      const s = said(c)
++      if (s.header === '1–2 ft') expect(s.body, String(c)).toBe('knee to thigh')
++      if (s.body === 'ankle to knee') expect(s.header, String(c)).toBe('Ankle to knee')
++    }
++    expect(said(1.7)).toEqual({ header: '1–2 ft', body: 'knee to thigh' })
++    expect(said(2.5)).toEqual({ header: '2–3 ft', body: rangeSizeWords(2, 3) })
++  })
++  it('9 Dec North End, the kept morning: header 1–2 ft (1.62), the home line "knee to thigh", never "ankle to knee"', () => {
++    const NORTH_END = SURF_SPOTS.find((s) => s.id === 'vb-north-end')!
++    const m = loadSurfMorning('tests/data/surf-mornings/2026-12-09-0907-vb-north-end')
++    const at = new Date('2026-12-09T13:32:00Z')
++    const sea = m.seaAt(NORTH_END, { at })
++    const read = surfNowFrom(sea, spotStats([], at.getTime()), at, 'America/New_York')
++    expect(surfSizeWords(read.now!.centerFt, read.week[0].call!.words)).toBe('1–2 ft')
++    const line = surfLine(sea, read.now, at)!
++    expect(line.startsWith('knee to thigh · ')).toBe(true)
++  })
++})
++
++describe('no pick unless a day is a colour step or a foot better', () => {
++  const d = (quality: string | null, centerFt: number | null) => ({ quality, centerFt })
++  it('9 Dec: today 1–2 Poor-Fair, Tuesday the same, a Poor day between: no pick (it said "Tuesday is the pick")', () => {
++    expect(bestWeekDay([d('Poor-Fair', 1.5), d('Poor', 0.8), d('Poor-Fair', 1.6)])).toBeNull()
++  })
++  it('a step better, or a foot bigger at the same step, is a pick', () => {
++    expect(bestWeekDay([d('Poor-Fair', 1.5), d('Poor', 0.8), d('Fair', 2.2)])).toBe(2)
++    expect(bestWeekDay([d('Fair', 2.1), d('Poor', 0.8), d('Fair', 3.1)])).toBe(2)
++    expect(bestWeekDay([d('Fair', 2.1), d('Poor', 0.8), d('Fair', 2.9)])).toBeNull()
++  })
++  it('today the best: only when it beats the next best day the same way', () => {
++    expect(bestWeekDay([d('Fair', 2.5), d('Poor-Fair', 2), d('Poor', 1)])).toBe(0)
++    expect(bestWeekDay([d('Fair', 2.5), d('Fair', 2.2), d('Poor', 1)])).toBeNull()
++  })
++  it('the summary sentence reads the same rule', () => {
++    const day = (date: string, quality: string, centerFt: number): SurfDay => ({ date, hour: { centerFt } as RangeHour, call: { words: '1–2 ft', quality, confidence: 'firm', lowFt: 1, highFt: 2 }, readings: [] }) as unknown as SurfDay
++    const now = new Date('2026-12-09T15:10:00Z')
++    expect(summaryWords(null, null, [day('2026-12-09', 'Poor-Fair', 1.5), day('2026-12-10', 'Poor', 0.8), day('2026-12-11', 'Poor-Fair', 1.6)], now, 'America/New_York').pick).toBeNull()
++  })
++})
++
++describe('the 24 h bars are the legend\'s colours', () => {
++  it('solid: the tap-in bar class\'s 0.45 fill-opacity is overridden on the Surf page\'s hours', () => {
++    expect(readFileSync('src/styles/tapin-surf.css', 'utf8')).toMatch(/\.sbars__bar \{\n {2}fill: var\(--d-surf\);\n {2}fill-opacity: 0\.45;/)
++    expect(readFileSync('src/styles/surf-glass.css', 'utf8')).toMatch(/\.sglass__hbar\.sbars__bar \{\n {2}fill-opacity: 1;\n\}/)
++    expect(readFileSync('src/components/SurfGlass.tsx', 'utf8')).toMatch(/className="sglass__hbar sbars__bar"[^>]*data-sq=\{h\.step/)
++  })
++})

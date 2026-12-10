@@ -81,6 +81,8 @@ export const WEATHER_TWO_PAGES = false
 export const WEATHER_GLASS = true
 /** SIMPLE-8, 4.3: the Weather page's Averages tile ("+4° above the usual high") is off: the app fetches no climate normals (decided 9 Dec, skip for v1). */
 export const WEATHER_AVERAGES_TILE = false
+/** SIMPLE-8b, 1.11 (9 Dec 5:58 PM): the Weather page said "near Norfolk" twice, the header's "near Norfolk · now" and the hero's own name over the temperature. OFF: the header alone says where; the hero's name (and its tap to change the spot) is kept behind this. */
+export const WEATHER_HERO_SPOT = false
 
 /**
  * Batch SIMPLE-8, item 3 ("Weather page"; phone check 8 Dec 7:59 AM): an hour

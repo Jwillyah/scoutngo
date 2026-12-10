@@ -1,0 +1,74 @@
+SIMPLE-8b 1.2: the planner map in the Weather map's look, engine untouched: the dark satellite, the dot-and-ring mark centred on the spot, the time bar on the sheet with the past shaded, a line at now and no hour label cut at the ends, and the chip row's wind at now from the same function as the home's
+
+The cause. The planner map still had the old app's look. Seen at 390 x 844
+from the 3836e06 build (contact sheet before/after): a white shield standing
+on its tip where the Weather map has a dot in a ring; full-brightness
+satellite where the Weather map's ground is dimmed and greyed (MapView's
+UNDER_RAIN_PAINT); the time bar framed as a card inside the sheet; the hour
+labels sliding off the strip's ends and cut there ("AM" on the left, "1 P"
+on the right: the labels sat in the sliding drawing and nothing checked them
+against the edge); and the WIND chip read the App's forecast wind for the
+hour on the bar even at now, while the home's Wind tile reads windAt (the
+briefing's hour, leaned to the station). The SKY chip already used the
+home's word at now (skyWordNowFor).
+
+The fix. A reskin only (1.2, PROTECT THE ENGINE).
+- Basemap: MapView takes groundDark; PlanMode passes it off the Weather map,
+  so the satellite gets the same paint the Weather map puts under the rain
+  (brightness-max 0.5, saturation -0.6). The paint loop runs before the radar
+  layer check so it applies with or without a radar layer.
+- Marker: .pin--venue is the Weather map's ring (44 px, 4 px white border,
+  14 px radius, 3 px dot), anchored at its centre on the spot (it was anchored
+  at the shield's tip). It stays draggable. On setup it takes the accent colour.
+- Time bar: no card frame inside the sheet (as .ltl); the time first at the
+  Weather bar's 17 px with the day and its light under it; the part of the
+  strip before now is shaded and a thin line marks now (useNow); a label is
+  shown only while all of it fits inside the strip (src/core/timeBarLabels.ts
+  labelFits), re-checked every frame of a drag. The Now pill, the
+  golden/blue bands, the sun curve, the drag and coast are unchanged.
+- Chip row: at now the WIND chip is windAt(briefing, now, station), the
+  home's function, and the briefing is fetched on every map, not only in
+  wind mode (the same request through the forecast cache as the home's).
+  Other hours on the bar still read the forecast for that hour. The sun line,
+  the shadow line, the 3D button and its behaviour are untouched.
+
+The engine. tests/plannerGolden.test.ts pins the engine's numbers from the
+untouched 3836e06 tree: Brew River (sun 180.6 / 55.6 at 13:00, south bank
+front-lit, north backlit, and the 11:00-15:00 window), sun and shadow
+bearings and a 1.8 m subject's shadow at Brew River, the Virginia Beach pier
+and Seattle at 8 AM, 1 PM and 6 PM EDT on 12 Sept, sunrise and sunset, the
+golden and blue band edges by the minute, an 85 mm field of view, and the
+drone wind limits (catalogue, limitRole, limitLine, the height grid). Run
+with GOLDEN_DUMP on a copy of 3836e06 and on this tree: byte-identical
+(5 lines), 103 tests passing in both. `git diff --stat 3836e06` over the 51
+frozen engine paths (sun, sunPath, sunBand, lighting, shadowMap, the shadow
+painters, geo, alignment, fov, timeBar, goldenNext, flight, flyModel, lib/fly,
+three, Clay3D, the 3D guards, terrain, horizon, the drone files, kit, kit
+catalogue, windNow, skyNowHere, skyWordNow) is empty.
+
+The tests. tests/plannerGolden.test.ts (the engine);
+src/components/plannerReskin.test.tsx: across a day sampled every 7 minutes,
+no hour label the bar renders is cut by the strip's ends (fails on 3836e06,
+which has no labelFits and draws every label), labelFits, the shaded past and the now line, the
+Now pill still "Now", the ring centred on the spot, the dark ground passed
+off the Weather map, and the chip's wind at now from windAt.
+
+PARKED (14:13, no gate time). Ran at 14:00 on this patch: golden identical,
+whole suite 736 files / 6587 tests passing, oxlint clean, units, colours,
+clock and measurements clean, build clean, 17 of 18 dry-run audits clean
+(planner, projection, fly, viewfinder, line up, special light, 3d network,
+terrain decode, map layers, clean map, map labels, label collision,
+reachability, safari tab, standalone, style, overflow). Two open items:
+- buildings FAILS twice: "the old box still keeps 82% of the detail, so the
+  check cannot tell a slab from a photo". The dark satellite lowers the
+  imagery's contrast, so the audit's control (the old flat box) no longer
+  wipes out enough detail. Jwilly to pick: a lighter ground for the planner
+  than the rain's (brightness/saturation), or the dark ground off at
+  building zoom, or the audit's control reworked. Not changed here.
+- tsc failed on the new component test's `node:fs` import (no node types in
+  the app tsconfig). Fixed after the run by reading files the way
+  src/components/layerMarker.test.tsx does; that fix has NOT been run.
+The gestures and surface audits were in the list but no result line came
+back for them in the run's output: treat them as not run.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

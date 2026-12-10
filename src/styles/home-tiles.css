@@ -733,10 +733,10 @@
  * top line and the indicator slides down by --pull-y (src/core/pullGesture.ts).
  * The indicator sits in the gap, never over a tile.
  */
-.homep[data-pull] > :not(.homep__pullind, .homep__progress, .lsky, .homep__pull) {
+.homep[data-pull] > :not(.homep__pullind, .homep__progress, .lsky, .skyglass, .homep__pull) {
   transform: translateY(var(--pull-y, 0px));
 }
-.homep[data-pull='settle'] > :not(.homep__pullind, .homep__progress, .lsky, .homep__pull) {
+.homep[data-pull='settle'] > :not(.homep__pullind, .homep__progress, .lsky, .skyglass, .homep__pull) {
   transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .homep__pullind {
@@ -926,6 +926,21 @@
   background: rgb(20 24 60 / 0.82);
   color: rgb(255 255 255 / 0.85);
   font-size: var(--text-xs);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* SIMPLE-8b, 1.10: the scale's top as a faint line across the drawing, the label sitting on it: the label is the axis's, not a word floating over flat bars. "tomorrow" after it when the bars are the next day's. */
+.hpic__scaleline {
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.hpic__note {
+  flex: none;
+  color: rgb(255 255 255 / 0.85);
+  font-size: var(--text-xs);
+  font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
   pointer-events: none;
@@ -1309,6 +1324,9 @@
   }
   .hpic__top--window .hpic__scale,
   .hpic__top--window .hpic__limitt {
+    line-height: 1;
+  }
+  .hpic__top--window .hpic__note {
     line-height: 1;
   }
   .hpic__draw {

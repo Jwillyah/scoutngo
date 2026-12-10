@@ -83,7 +83,7 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }: 
 /* ------------------------------------------------------------- bars */
 
 /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
-export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null }) {
+export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null }) {
   /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), on the row above the bars (SIMPLE-8, 1.1). */
   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
   const w = W / Math.max(1, values.length)
@@ -111,12 +111,24 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
    */
   const limitWords = limit === null || limitText === null ? null : limitText
   const windowShare = window === null ? 0 : clamp01(window.from)
+  /*
+   * SIMPLE-8b, 1.10 (9 Dec: "2 ft" floated far above flat bars, and the bars
+   * began "Thu 7a" with no word that today's light was over). The label is
+   * the axis's: on the Surf chart a faint line across the drawing at the
+   * scale's top, the label sitting on it (the Drone chart's top has its limit
+   * line). `note` ("tomorrow") follows the label on the same row.
+   */
   const topRow =
-    scale === null && window === null && limitWords === null ? undefined : (
+    scale === null && window === null && limitWords === null && note === null ? undefined : (
       <>
         {scale === null ? null : (
           <span className="hpic__scale num" data-scale>
             {scale.label}
+          </span>
+        )}
+        {note === null ? null : (
+          <span className="hpic__note" data-bars-note>
+            {note}
           </span>
         )}
         {window === null ? null : (
@@ -136,6 +148,7 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
   return (
     <Frame kind={tone} ticks={ticks} top={topRow} topClass="hpic__top--window">
       <svg className={`hpic__svg hpic--bars hpic--${tone}`} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
+        {scale === null || tone !== 'surf' ? null : <line x1="0" x2={W} y1="0.5" y2="0.5" className="hpic__scaleline" data-axis-line />}
         {window === null ? null : <rect x={clamp01(window.from) * W} y="0" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W)} height="40" rx="4" className="hpic__window" data-window />}
         {limit === null ? null : <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} className="hpic__limit" />}
         {values.map((x, i) =>

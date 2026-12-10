@@ -1,0 +1,558 @@
+diff --git a/scripts/audit-pages.mjs b/scripts/audit-pages.mjs
+index 478d86b..d12e3e3 100644
+--- a/scripts/audit-pages.mjs
++++ b/scripts/audit-pages.mjs
+@@ -920,8 +920,8 @@ try {
+       await whatTap('pick-weather', 'Just weather')
+       if ((await ev(`document.querySelector('.setpage [data-feature="pick-weather"]')?.getAttribute('aria-checked')`)) !== 'true') await whatTap('pick-weather', 'Just weather')
+       await whatTap('pick-drone', 'Drone')
++      /* SIMPLE-8b 1.3: Shoot brings the Tide tile itself now; no Show on home › Tide tap (it would turn it off). */
+       await whatTap('pick-shoot', 'Shoot')
+-      await whatTap('home-tide', 'Show on home › Tide')
+       await shotOf('sheet-settings-what-i-do')
+       await noUpsell('Settings')
+       if (await settingsBack()) {
+@@ -943,7 +943,7 @@ try {
+         await wait(1200)
+         const h = await homeNow()
+         console.log(`  Shoot moved up › Back: ${JSON.stringify(h)}`)
+-        if (h.tiles !== 'weather sky drone wind tide') fail(`${label}: Shoot moved up: the tiles are "${h.tiles}", not Weather · Sky · Drone · Wind · Tide`)
++        if (h.tiles !== 'weather sky tide drone wind') fail(`${label}: Shoot moved up: the tiles are "${h.tiles}", not Weather · Sky · Tide · Drone · Wind`)
+         picksWalked += 1
+       }
+     }
+@@ -951,7 +951,7 @@ try {
+     {
+       const h = await homeNow()
+       console.log(`  after a reload: ${JSON.stringify(h)}`)
+-      if (h.tiles !== 'weather sky drone wind tide') fail(`${label}: the picks did not survive a reload ("${h.tiles}")`)
++      if (h.tiles !== 'weather sky tide drone wind') fail(`${label}: the picks did not survive a reload ("${h.tiles}")`)
+       if (await ev(`!!document.querySelector('.actpick--sheet')`)) fail(`${label}: "What do you do outside?" came back by itself after it was answered`)
+       picksWalked += 1
+     }
+diff --git a/src/App.tsx b/src/App.tsx
+index 287f6ec..9f18837 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -71,6 +71,7 @@ import {
+   type GenerationState,
+ } from './lib/generation.ts'
+ import {
++  homePlans,
+   mergeSpots,
+   newSpotId,
+   reviveSpots,
+@@ -3270,6 +3271,16 @@ function App() {
+             else setSpots(mergeSpots(spots, [{ ...spotNamed(venueShort), venue: { ...venue, name: null, latitude: centre.lat.toFixed(6), longitude: centre.lon.toFixed(6) }, positions: [], marks: [] }]))
+             yoursChanged('spot')
+           }}
++          /* SIMPLE-8b 1.3: Shoot mode's "Plan a shoot" is Menu › Plan a shoot's own door; Your plans are the planner's saves, a tap opens one on the map (as a shared plan's Open). */
++          onPlanShoot={() => onMenuTarget('setup')}
++          plans={homePlans(spots)}
++          onOpenPlan={(id) => {
++            const spot = spots.find((sp) => sp.id === id)
++            if (spot === undefined) return
++            loadSpot(spot)
++            setBriefOpen(false)
++            setMode('plan')
++          }}
+         />
+       ) : null}
+       {briefOpen && centre !== null && !spotPickOpen && HOME_OLD ? (
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index 6da9e03..6f4fd28 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -83,6 +83,7 @@ import type { TideExtreme } from '../core/tide.ts'
+ import { savedTideNear, useTide } from '../lib/useTide.ts'
+ import { useWaterLevel } from '../lib/waterLevel.ts'
+ import { stationLabel } from '../core/tideWater.ts'
++import { goldenWords } from '../lib/goldenChip.ts'
+ 
+ /*
+  * THE HOME (Batch SIMPLE-2, Section 2; boards Home_P_Surf, Home_P_Shoot,
+@@ -136,8 +137,19 @@ interface TileHomeProps {
+   onPersona: () => void
+   /** `at`: the hour the Weather page opens on (a tap on an hour of the strip); absent, now. */
+   onOpen: (target: TileTarget, at?: number) => void
++  /**
++   * SIMPLE-8b 1.3, Shoot mode: "Plan a shoot" under the tiles opens the
++   * existing planner (Menu › Plan a shoot's own door); absent, no button.
++   */
++  onPlanShoot?: () => void
++  /** SIMPLE-8b 1.3: "Your plans", the planner's saved plans on this phone, newest first; a tap opens the plan on the map. */
++  plans?: readonly { id: string; name: string; meta: string }[]
++  onOpenPlan?: (id: string) => void
+ }
+ 
++/** SIMPLE-8b 1.3: how many of Your plans the home lists; the rest are in ☰ › Saved. */
++export const HOME_PLANS_MAX = 3
++
+ const HOUR = 3_600_000
+ /** S2.6: the longest a saved part is shown in place of a failed one; its day ends it sooner. */
+ const SAVED_TODAY_MS = 24 * HOUR
+@@ -240,7 +252,7 @@ const skyLive = (p: SkyPart | null, now: number) => p === null || Math.max(p.eve
+ /** A tide table with a turn still to come. */
+ const tideLive = (p: TidePart, now: number) => p.turns.some((x) => x.at > now)
+ 
+-export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, starred = false, onStar, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
++export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, starred = false, onStar, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen, onPlanShoot, plans = [], onOpenPlan }: TileHomeProps) {
+   const brief = useBriefing(venue, timeZone, now, true)
+   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), Sky Tonight's and the color page's too; the Go alert reads it. */
+   const calls = useSkyCalls(brief, venue, now, timeZone)
+@@ -552,6 +564,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+   const wide = wideTiles(order)
+   /* H1.1: nothing on but Weather: the home IS the Weather page, one scroll; ☰ still reaches every page. */
+   const weatherHome = show !== null && justWeather(show)
++  /* SIMPLE-8b 1.3: Shoot mode, Shoot among the picks (or the old one answer, Shoot): the planner's door, Your plans and the golden time on the Sky tile. */
++  const shootMode = show !== null ? show.picks.includes('shoot') : persona === 'shoot'
++  /*
++   * The grid has three rows (home fit): Your plans take the rows the tiles leave empty, never a tile's
++   * room. Two or more empty: up to HOME_PLANS_MAX; one: the newest; none: the button alone.
++   */
++  const rowsLeft = 3 - (wide.length + Math.ceil((order.length - wide.length) / 2))
++  const plansShown = rowsLeft >= 2 ? HOME_PLANS_MAX : rowsLeft === 1 ? 1 : 0
+   const pillWords = persona !== null ? PERSONA_PILL[persona] : show === null ? 'Pick yours' : 'Everything'
+   /*
+    * Addendum A4: offline, the saved forecast fades with age (src/core/offlineForecast.ts): dimmed
+@@ -682,6 +702,27 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
+             <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? /* H12: "map ›", as Wind and Weather say it, so the step's dots fit beside "Sky" ("clouds map ›" was cut to "clouds ma"); the button is still named "Open the Weather map on Clouds". */ { words: 'map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
+           ))}
++          {/* SIMPLE-8b 1.3: Shoot mode's one way into the planner, under the tiles, and the plans it saved on this phone. No new page: the planner and the plan on its map. */}
++          {!shootMode || onPlanShoot === undefined ? null : (
++            <div className="hplan" data-home-plan>
++              <button type="button" className="hplan__go" data-plan-shoot onClick={onPlanShoot}>
++                Plan a shoot
++                <Chev />
++              </button>
++              {plans.length === 0 || plansShown === 0 || onOpenPlan === undefined ? null : (
++                <section className="hplan__list" aria-label="Your plans" data-your-plans>
++                  <p className="hplan__title">Your plans</p>
++                  {plans.slice(0, plansShown).map((pl) => (
++                    <button key={pl.id} type="button" className="hplan__row" data-plan-id={pl.id} onClick={() => onOpenPlan(pl.id)}>
++                      <span className="hplan__name">{pl.name}</span>
++                      <span className="hplan__meta num">{pl.meta}</span>
++                      <Chev />
++                    </button>
++                  ))}
++                </section>
++              )}
++            </div>
++          )}
+         </div>
+       </main>
+       </>
+@@ -823,6 +864,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
+         /* Batch SIMPLE-7, S2.9: Color tonight's own reads (src/core/colorTonightLines.ts), from the page's kept answer; never asked from here. */
+         chip: pink === null || ev === null || Math.abs(pink.event - ev.getTime()) > 30 * 60_000 ? null : pink.text,
++        /* SIMPLE-8b 1.3: in Shoot mode one more line, the planner's light cell at now ("Golden 4:05p", src/lib/goldenChip.ts goldenWords). */
++        golden: shootMode ? goldenWords(venue, now, timeZone) : null,
+         add: better === null ? undefined : { words: `${better.text} ›`, onOpen: () => onOpen('bestsky'), door: 'bestsky' },
+       }
+     }
+@@ -980,6 +1023,8 @@ interface TileBody {
+   add?: { words: string; onOpen: () => void; door?: string }
+   /** Batch SIMPLE-7, S2.9: the Sky tile's own chip under the line ("Pink over the ocean to the E · 4:35–5:05", src/core/colorTonightLines.ts), never in the line. */
+   chip?: string | null
++  /** SIMPLE-8b 1.3: the Sky tile's golden time in Shoot mode ("Golden 4:05p"), a line of its own. */
++  golden?: string | null
+ }
+ 
+ function Chev() {
+@@ -1006,9 +1051,9 @@ function Skel({ wide = false }: { wide?: boolean }) {
+  * it (the tap that opens the page) and, when there is one, the age or Retry
+  * above that: a button cannot hold another button.
+  */
+-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, chip = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
++function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+   /* H12: the sky's dots are read out as "3 of 5". */
+-  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text), chip].filter((x) => x !== null && x !== '').join(', ')
++  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
+   return (
+     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
+       <button type="button" className="htile__open" aria-label={named} />
+@@ -1038,6 +1083,11 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
+               {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
+             </span>
+           )}
++          {golden === null ? null : (
++            <span className="htile__line htile__golden" data-golden-line="">
++              {golden}
++            </span>
++          )}
+           {chip === null ? null : (
+             <span className="htile__chip" data-pink-ocean="">
+               {chip}
+diff --git a/src/components/homePicks.test.tsx b/src/components/homePicks.test.tsx
+index bb4bd26..290f552 100644
+--- a/src/components/homePicks.test.tsx
++++ b/src/components/homePicks.test.tsx
+@@ -45,22 +45,23 @@ describe('pick all that apply: the store and the home (H4, H1.3)', () => {
+   })
+ 
+   it('every combination of 1–3 picks, through the store: Weather then the picked tiles, in the order picked', () => {
++    /* SIMPLE-8b 1.3: Shoot brings Sky and Tide. */
+     const want: Record<string, string[]> = {
+       surf: ['surf', 'tide', 'wind'],
+-      shoot: ['sky'],
++      shoot: ['sky', 'tide'],
+       drone: ['drone', 'wind'],
+       'surf shoot': ['surf', 'tide', 'wind', 'sky'],
+       'surf drone': ['surf', 'tide', 'wind', 'drone'],
+-      'shoot surf': ['sky', 'surf', 'tide', 'wind'],
+-      'shoot drone': ['sky', 'drone', 'wind'],
++      'shoot surf': ['sky', 'tide', 'surf', 'wind'],
++      'shoot drone': ['sky', 'tide', 'drone', 'wind'],
+       'drone surf': ['drone', 'wind', 'surf', 'tide'],
+-      'drone shoot': ['drone', 'wind', 'sky'],
++      'drone shoot': ['drone', 'wind', 'sky', 'tide'],
+       'surf shoot drone': ['surf', 'tide', 'wind', 'sky', 'drone'],
+       'surf drone shoot': ['surf', 'tide', 'wind', 'drone', 'sky'],
+-      'shoot surf drone': ['sky', 'surf', 'tide', 'wind', 'drone'],
+-      'shoot drone surf': ['sky', 'drone', 'wind', 'surf', 'tide'],
++      'shoot surf drone': ['sky', 'tide', 'surf', 'wind', 'drone'],
++      'shoot drone surf': ['sky', 'tide', 'drone', 'wind', 'surf'],
+       'drone surf shoot': ['drone', 'wind', 'surf', 'tide', 'sky'],
+-      'drone shoot surf': ['drone', 'wind', 'sky', 'surf', 'tide'],
++      'drone shoot surf': ['drone', 'wind', 'sky', 'tide', 'surf'],
+     }
+     for (const [key, order] of Object.entries(want)) {
+       const picks = key.split(' ') as Pick[]
+diff --git a/src/components/homeShoot.test.tsx b/src/components/homeShoot.test.tsx
+new file mode 100644
+index 0000000..db1e7e8
+--- /dev/null
++++ b/src/components/homeShoot.test.tsx
+@@ -0,0 +1,113 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { getPosition } from 'suncalc'
++import { describe, expect, it } from 'vitest'
++import { HOME_PLANS_MAX, TileHome } from './TileHome.tsx'
++import TILEHOME_SRC from './TileHome.tsx?raw'
++import { showEverything, showForPicks, type HomeShow } from '../core/homePicks.ts'
++import { goldenNext } from '../core/goldenNext.ts'
++import { lightCell } from '../core/statStrip.ts'
++import { goldenWords } from '../lib/goldenChip.ts'
++import { homePlans, type Spot } from '../lib/spots.ts'
++import { EMPTY_VENUE } from '../lib/venue.ts'
++import type { CameraPosition } from '../lib/plan.ts'
++
++/*
++ * SIMPLE-8b 1.3: Shoot mode on the home, no new pages. "Plan a shoot" under the
++ * tiles (the planner's existing door), Your plans under it, the Tide tile, the
++ * golden time on the Sky tile, and no mode pill.
++ */
++const NOW = new Date('2026-11-19T19:30:00Z')
++const UNITS = { wind: 'kt', distance: 'ft', clock: 12, temperature: 'F' } as const
++const VB = { lat: 36.92, lon: -76.1 }
++const PLANS = [
++  { id: 'p1', name: 'Rudee Inlet jetty', meta: '25 Oct 2026 · 3 positions' },
++  { id: 'p2', name: 'Atlantic Park', meta: '2 positions' },
++  { id: 'p3', name: 'Lake Smith', meta: '1 position' },
++  { id: 'p4', name: 'First Landing', meta: '4 positions' },
++]
++const home = (show: HomeShow | null, extra: Partial<Parameters<typeof TileHome>[0]> = {}) =>
++  renderToStaticMarkup(
++    <TileHome venue={VB} placeName="Chic's Beach" timeZone="America/New_York" units={UNITS} drone={null} now={NOW} persona={null} show={show} onClose={() => {}} onOpenMap={() => {}} onMenu={() => {}} onSwitchSpot={() => {}} onPersona={() => {}} onOpen={() => {}} onPlanShoot={() => {}} plans={PLANS} onOpenPlan={() => {}} {...extra} />,
++  )
++const tiles = (h: string) => [...h.matchAll(/data-tile="([a-z]+)"/g)].map((m) => m[1])
++
++describe('Shoot mode on the home', () => {
++  it('Shoot: Weather, Sky and Tide, then one "Plan a shoot" under the tiles', () => {
++    const h = home(showForPicks(['shoot']))
++    expect(tiles(h)).toEqual(['weather', 'sky', 'tide'])
++    expect(h.match(/data-plan-shoot/g)).toHaveLength(1)
++    expect(h).toContain('Plan a shoot')
++    /* Under the tiles: after the last tile in the grid. */
++    expect(h.indexOf('data-plan-shoot')).toBeGreaterThan(h.lastIndexOf('data-tile="tide"'))
++    /* No mode pill (SHOOT FIRST), SIMPLE-8 3.1's rule. */
++    expect(h).not.toContain('data-persona-pill')
++    expect(h).not.toMatch(/Shoot first/i)
++  })
++
++  it('Shoot with Drone too keeps the door; no Shoot pick, no door and no plans', () => {
++    expect(home(showForPicks(['drone', 'shoot']))).toContain('data-plan-shoot')
++    for (const s of [showForPicks(['drone']), showForPicks(['surf']), showEverything()]) {
++      const h = home(s)
++      expect(h).not.toContain('data-plan-shoot')
++      expect(h).not.toContain('data-your-plans')
++    }
++  })
++
++  it('Your plans under the button, newest first as given, at most HOME_PLANS_MAX, each one tap', () => {
++    const h = home(showForPicks(['shoot']))
++    const ids = [...h.matchAll(/data-plan-id="([a-z0-9]+)"/g)].map((m) => m[1])
++    expect(ids).toEqual(['p1', 'p2', 'p3'].slice(0, HOME_PLANS_MAX))
++    expect(h.indexOf('data-your-plans')).toBeGreaterThan(h.indexOf('data-plan-shoot'))
++    expect(h).toContain('Your plans')
++    expect(h).toContain('25 Oct 2026 · 3 positions')
++  })
++
++  it('Your plans take only the rows the tiles leave: one row left, the newest; none left, the button alone', () => {
++    /* Sky, Tide, Drone, Wind: two rows, one left. */
++    const one = home(showForPicks(['shoot', 'drone']))
++    expect([...one.matchAll(/data-plan-id="([a-z0-9]+)"/g)].map((m) => m[1])).toEqual(['p1'])
++    /* Sky, Tide, Drone, Wind, Surf: three rows, none left. */
++    const none = home({ picks: ['shoot', 'drone', 'surf'], tiles: ['sky', 'tide', 'drone', 'wind', 'surf'] })
++    expect(none).toContain('data-plan-shoot')
++    expect(none).not.toContain('data-your-plans')
++  })
++
++  it('no saved plans: the button alone, no empty list and nothing padded in', () => {
++    const h = home(showForPicks(['shoot']), { plans: [] })
++    expect(h).toContain('data-plan-shoot')
++    expect(h).not.toContain('data-your-plans')
++  })
++
++  it('the taps: the button opens the planner, a plan its own id (handlers passed straight through; static markup cannot click)', () => {
++    expect(TILEHOME_SRC).toContain('data-plan-shoot onClick={onPlanShoot}')
++    expect(TILEHOME_SRC).toContain('onClick={() => onOpenPlan(pl.id)}')
++  })
++})
++
++describe("the Sky tile's golden time in Shoot mode: the planner's own cell", () => {
++  it('goldenWords is lightCell(goldenNext(...)) at now, as the planner strip reads it at its bar', () => {
++    for (const at of ['2026-11-19T15:00:00Z', '2026-11-19T19:30:00Z', '2026-11-19T21:20:00Z', '2026-11-20T02:00:00Z']) {
++      const t = new Date(at)
++      const alt = (d: Date) => getPosition(d, VB.lat, VB.lon).altitude
++      expect(goldenWords(VB, t, 'America/New_York')).toBe(lightCell(goldenNext(alt, t), t, alt(t), 'America/New_York'))
++    }
++    /* 2:30 PM EST on 19 Nov: the evening's golden light to come, said as the chip says it. */
++    expect(goldenWords(VB, NOW, 'America/New_York')).toMatch(/^Golden \d{1,2}:\d{2}p$/)
++  })
++
++  it('the Sky tile carries it only in Shoot mode, as a line of its own', () => {
++    expect(TILEHOME_SRC).toContain('golden: shootMode ? goldenWords(venue, now, timeZone) : null')
++    expect(TILEHOME_SRC).toContain('data-golden-line')
++  })
++})
++
++describe('Your plans: the planner saves, not the places', () => {
++  const pos = { id: 'a' } as CameraPosition
++  const spot = (id: string, savedAt: string, positions: CameraPosition[], date = '2026-10-25'): Spot => ({ id, name: id, savedAt, venue: { ...EMPTY_VENUE, date }, kit: { bodyIds: [], lensIds: [], droneIds: [], styleNotes: '' }, positions })
++  it('only spots with positions, newest first, with the day and the count', () => {
++    const list = homePlans([spot('star', '2026-12-09T00:00:00Z', []), spot('old', '2026-11-01T00:00:00Z', [pos]), spot('new', '2026-12-01T00:00:00Z', [pos, pos], '')])
++    expect(list.map((p) => p.id)).toEqual(['new', 'old'])
++    expect(list[0].meta).toBe('2 positions')
++    expect(list[1].meta).toBe('25 Oct 2026 · 1 position')
++  })
++})
+diff --git a/src/core/homePicks.test.ts b/src/core/homePicks.test.ts
+index 144980a..13e4d53 100644
+--- a/src/core/homePicks.test.ts
++++ b/src/core/homePicks.test.ts
+@@ -8,7 +8,8 @@ import { arrangeTiles, everythingTiles, homeToast, justWeather, movePickUp, show
+  */
+ const BRINGS: Record<'surf' | 'shoot' | 'drone', HomeTile[]> = {
+   surf: ['surf', 'tide', 'wind'],
+-  shoot: ['sky'],
++  /* SIMPLE-8b 1.3: the Tide tile shows in Shoot mode too. */
++  shoot: ['sky', 'tide'],
+   drone: ['drone', 'wind'],
+ }
+ const PICKS = ['surf', 'shoot', 'drone'] as const
+@@ -26,9 +27,9 @@ function orderedPicks(): Pick[][] {
+ }
+ 
+ describe('what you do → the home (SIMPLE-6 H4)', () => {
+-  it('H4.3 as written: Drone + Weather → Drone + Wind; Shoot → Sky; Just weather → nothing but Weather', () => {
++  it('H4.3 as written: Drone + Weather → Drone + Wind; Shoot → Sky + Tide (SIMPLE-8b 1.3); Just weather → nothing but Weather', () => {
+     expect(showForPicks(['drone']).tiles).toEqual(['drone', 'wind'])
+-    expect(showForPicks(['shoot']).tiles).toEqual(['sky'])
++    expect(showForPicks(['shoot']).tiles).toEqual(['sky', 'tide'])
+     expect(showForPicks([]).tiles).toEqual([])
+     expect(justWeather(showForPicks([]))).toBe(true)
+     expect(justWeather(showForPicks(['shoot']))).toBe(false)
+@@ -89,12 +90,13 @@ describe('Settings › What I do and Show on home (H4.6, H1.3): one list', () =>
+   })
+ 
+   it('moving a pick up reorders the home; the tiles turned on by hand keep their place after', () => {
++    /* SIMPLE-8b 1.3: Shoot brings Tide now, so the tile turned on by hand is Surf. */
+     let s = showForPicks(['shoot', 'drone'])
+-    s = toggleTile(s, 'tide', true)
+-    expect(s.tiles).toEqual(['sky', 'drone', 'wind', 'tide'])
++    s = toggleTile(s, 'surf', true)
++    expect(s.tiles).toEqual(['sky', 'tide', 'drone', 'wind', 'surf'])
+     s = movePickUp(s, 'drone')
+     expect(s.picks).toEqual(['drone', 'shoot'])
+-    expect(s.tiles).toEqual(['drone', 'wind', 'sky', 'tide'])
++    expect(s.tiles).toEqual(['drone', 'wind', 'sky', 'tide', 'surf'])
+     /* The first can't go higher. */
+     expect(movePickUp(s, 'drone')).toBe(s)
+   })
+diff --git a/src/core/homePicks.ts b/src/core/homePicks.ts
+index 3da52bd..fe7f16f 100644
+--- a/src/core/homePicks.ts
++++ b/src/core/homePicks.ts
+@@ -8,7 +8,7 @@
+  * - Weather is always on and always first (the wide tile, or, with nothing
+  *   else on, the whole home: H1.1 "Just weather").
+  * - Each pick brings its tiles (H4.3: Drone + Weather → Weather + Drone +
+- *   Wind; Shoot → Weather + Sky). "Show on home" (H1.3) is the same list:
++ *   Wind; Shoot → Weather + Sky + Tide, SIMPLE-8b 1.3). "Show on home" (H1.3) is the same list:
+  *   one on/off per tile on top of what the picks brought.
+  * - "Show me everything": every tile, in the one home order.
+  */
+@@ -22,7 +22,8 @@ export type HomeTile = Extract<TileKind, 'sky' | 'drone' | 'wind' | 'tide' | 'su
+ /** What each pick brings to the home, its own tile first. */
+ export const PICK_TILES: Record<Pick, readonly HomeTile[]> = {
+   surf: ['surf', 'tide', 'wind'],
+-  shoot: ['sky'],
++  /* SIMPLE-8b 1.3: the Tide tile shows in Shoot mode too (reflections, the beach at low water). */
++  shoot: ['sky', 'tide'],
+   drone: ['drone', 'wind'],
+   fish: ['fish', 'tide', 'wind'],
+ }
+diff --git a/src/lib/goldenChip.ts b/src/lib/goldenChip.ts
+index 086c869..7df697a 100644
+--- a/src/lib/goldenChip.ts
++++ b/src/lib/goldenChip.ts
+@@ -7,8 +7,10 @@
+  * Soon is amber, the sun's colour, and never `urgent`: urgent paints the
+  * hazard red, and running out of light is not a hazard (src/core/colorRole.ts).
+  */
++import { getPosition } from 'suncalc'
+ import { durationWords } from '../core/duration.ts'
+-import type { GoldenNext } from '../core/goldenNext.ts'
++import { goldenNext, type GoldenNext } from '../core/goldenNext.ts'
++import { lightCell } from '../core/statStrip.ts'
+ import type { Chip } from '../components/ChipRow.tsx'
+ 
+ /** Within this many minutes of starting, or while it lasts, the chip is lit amber. */
+@@ -36,3 +38,16 @@ export function goldenChip(next: GoldenNext | null): Chip {
+     soon: next !== null && (next.kind === 'now' || (next.kind === 'next' && next.minutesUntil <= GOLDEN_SOON_MINUTES)),
+   }
+ }
++
++/*
++ * THE PLANNER'S LIGHT CELL, FOR ANOTHER SCREEN (SIMPLE-8b 1.3): "Golden 4:05p",
++ * "Golden now · 38 m" or "Sunrise 6:37a", from `at` at this place. The
++ * planner's strip reads lightCell(goldenNext(...)) at the time on its bar
++ * (src/components/PlanMode.tsx); the home's Sky tile in Shoot mode reads the
++ * same two at now, so the two never say different times. Null when neither
++ * comes in goldenNext's reach.
++ */
++export function goldenWords(place: { lat: number; lon: number }, at: Date, timeZone: string): string | null {
++  const altitude = (t: Date) => getPosition(t, place.lat, place.lon).altitude
++  return lightCell(goldenNext(altitude, at), at, altitude(at), timeZone)
++}
+diff --git a/src/lib/spots.ts b/src/lib/spots.ts
+index 85bcb20..68cddba 100644
+--- a/src/lib/spots.ts
++++ b/src/lib/spots.ts
+@@ -11,6 +11,7 @@ import type { SiteMark } from '../core/siteMark.ts'
+ import type { KitSelection } from './kitSelection.ts'
+ import type { CameraPosition } from './plan.ts'
+ import type { VenueDraft } from './venue.ts'
++import { dayWords } from './savedWords.ts'
+ 
+ export const SPOTS_STORAGE_KEY = 'scoutngo.spots.v1'
+ /*
+@@ -130,3 +131,20 @@ export function mergeSpots(existing: Spot[], incoming: Spot[]): Spot[] {
+   }
+   return kept
+ }
++
++/**
++ * SIMPLE-8b 1.3: "Your plans" on the home in Shoot mode. The planner's saves:
++ * a spot with positions placed (a ☆ on the home, or a marker kept from
++ * Airspace, is a place, not a plan, and has none). Newest first, with the
++ * shoot's day and how many positions.
++ */
++export function homePlans(spots: readonly Spot[]): { id: string; name: string; meta: string }[] {
++  return spots
++    .filter((s) => s.positions.length > 0)
++    .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
++    .map((s) => {
++      const day = /^\d{4}-\d{2}-\d{2}$/.test(s.venue.date) ? dayWords(s.venue.date) : null
++      const n = s.positions.length
++      return { id: s.id, name: s.name, meta: `${day === null ? '' : `${day} · `}${n} ${n === 1 ? 'position' : 'positions'}` }
++    })
++}
+diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+index e9184b4..637749b 100644
+--- a/src/styles/home-tiles.css
++++ b/src/styles/home-tiles.css
+@@ -1602,3 +1602,80 @@
+   white-space: nowrap;
+   opacity: 0.75;
+ }
++
++/*
++ * SIMPLE-8b 1.3: Shoot mode's door into the planner, under the tiles, and Your
++ * plans under it. A row of the grid as wide as the grid, sized to its words
++ * (never stretched to fill a row: empty space below is fine, ux-rules).
++ */
++.hplan {
++  grid-column: 1 / -1;
++  align-self: start;
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++  min-width: 0;
++}
++.hplan__go,
++.hplan__row {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  width: 100%;
++  min-height: 44px;
++  padding: 8px 14px;
++  border: 1px solid var(--d-edge);
++  border-radius: 22px;
++  background-color: var(--d-card);
++  color: var(--white);
++  font: inherit;
++  text-align: left;
++  cursor: pointer;
++}
++.hplan__go {
++  justify-content: space-between;
++  font-size: var(--text-md);
++  font-weight: 700;
++}
++.hplan__list {
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++  min-width: 0;
++}
++.hplan__title {
++  margin: 2px 4px 0;
++  font-size: var(--text-xs);
++  font-weight: 700;
++  opacity: 0.85;
++}
++.hplan__name {
++  flex: 1;
++  min-width: 0;
++  overflow: hidden;
++  font-size: var(--text-sm);
++  font-weight: 600;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++.hplan__meta {
++  flex: none;
++  font-size: var(--text-xs);
++  opacity: 0.85;
++}
++/* The golden time in Shoot mode: the Sky tile's line, one more of it. */
++.htile__golden {
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++/*
++ * On a short screen (Safari's bars up, 390 x 664) the extra line took the Sky tile's picture (home fit, 10 Dec:
++ * "the sky tile says Some color and draws no picture, tile 115 px, content 93 px"); as .hwtile__src, the line
++ * goes there and the tile's aria-label still says it.
++ */
++@media (max-height: 700px) {
++  .htile__golden {
++    display: none;
++  }
++}

@@ -130,6 +130,12 @@ Logged here, not coded.
 
 - **HIT · Tue 8 Dec sunset, Virginia Beach (S1.4).** Called "Flat ●○○○○". The sky was clear with a faint
   yellow horizon glow (photos 5:44 PM). Step 1 said, about 1 seen.
+- **MISS (exact), inside the range · Wed 9 Dec sunset, near Norfolk (SIMPLE-8b, 1.10).** Called "A little
+  ●●○○○ · could go 1–3" at 4:33 PM, with "thin high cloud" and the why "Clouds at all 3 levels · not
+  expected to light". The sky went solid overcast, no colour (photo ~5:10 PM): Flat, 1. One step over the
+  word, inside the range. The page's own why said Flat: the word came from one model in five, the why from
+  the models' mean sky. Now one rule (src/core/skyStep.ts: a mean sky read and lighting nothing is Flat),
+  held in tests/skyPage1209.test.ts; that evening it would have read "Flat ●○○○○ · could go 1–2".
 - **HIT · Wed 9 Dec sunrise (S4.4).** Called "Some color ●●●○○ (2–4)". The Croatan / Sandbridge cams showed
   orange and peach with a glowing low deck, about 3–4.
 - **HIT · Wed 9 Dec fog (S4.6).** "Fog possible now" on the home at 8:03 AM, the fog window shaded on the

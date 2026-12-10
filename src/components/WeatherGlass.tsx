@@ -9,10 +9,13 @@ import { restOfDayChance } from '../core/homeWeather.ts'
 import { rainChanceAt } from '../lib/rainChanceHere.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
-import { feelsNow, todayRow } from '../core/tempNow.ts'
+import { todayRow } from '../core/tempNow.ts'
+import { feelsLike } from '../core/feelsLike.ts'
+import { uvTileLine } from '../core/uvNws.ts'
+import { useUvNws, uvTodayHere } from '../lib/uvHere.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
-import { pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
+import { pressureTrend, pressureWords, rainTileLine } from '../core/weatherTiles.ts'
 import { dayAgreement, dayIcon, forecastsWord } from '../core/weatherWords.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
@@ -32,6 +35,7 @@ import { SkyIconFilled } from './SkyIconFilled.tsx'
 import { LineIcon, type LineIconId } from './LineIcons.tsx'
 import { MoonGlyph } from './MoonGlyph.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
+import { WEATHER_HERO_SPOT } from '../config/flags.ts'
 import { DaysPage, ModelsPage } from './WeatherPages.tsx'
 import '../styles/weather-glass.css'
 
@@ -88,6 +92,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
+  /* SIMPLE-8b, 1.8: the NWS UV forecast for the spot's ZIP (US only; src/lib/uvHere.ts). */
+  const uvNws = useUvNws(venue)
   const [wx, setWx] = useState<Hourly | null>(null)
   const [extra, setExtra] = useState<Hourly | null>(null)
   const [view, setView] = useState<'main' | 'days' | 'models' | 'details'>('main')
@@ -120,6 +126,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const degDiff = (c: number) => `${Math.round(units.temperature === 'F' ? (c * 9) / 5 : c)}°`
   const clock = (d: Date) => formatClock(d, timeZone)
   const hourWord = (d: Date) => formatClock(d, timeZone).replace(/:00 /, ' ')
+  /* "noon" for 12 PM, as Apple and the NWS say it. */
+  const uvHour = (d: Date) => (hourWord(d) === '12 PM' ? 'noon' : hourWord(d))
   const speedNum = (mps: number | null) => (mps === null ? null : Math.round(windIn(mps, units.wind) ?? 0))
   const speed = (mps: number) => `${speedNum(mps)} ${windUnitLabel(units.wind)}`
   const at = (s: Hourly | null, name: string, t: Date) => (s === null ? null : hourlyAt(s, name, t))
@@ -136,11 +144,13 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   /* SIMPLE-8 item 3: now's ONE sky word, from the observation chain (src/core/weatherSkyNow.ts: a report under 45 min, else the satellite's frame, else the forecast, said as such). The header, the strip's Now and the sky behind are all this. */
   const cond = skyNowHere(venue, wx, obs, now)
   const wind = windAt(wx, now, obs)
-  /* SIMPLE-8, 4.1: beside a station's temperature, the forecast's feels-like moved by the station's miss (src/core/tempNow.ts feelsNow). */
-  const feels = feelsNow(at(extra, 'apparent_temperature', now), at(wx, 'temperature_2m', now), tn.now)
   const hum = at(extra, 'relative_humidity_2m', now)
   const dew = at(extra, 'dew_point_2m', now)
-  const uv = at(extra, 'uv_index', now)
+  /* SIMPLE-8b, 1.7: feels like by the NWS's rules from the temperature, wind and humidity this page shows (src/core/feelsLike.ts), not Open-Meteo's apparent temperature. */
+  const feels = feelsLike(temp, wind?.mps ?? null, hum)?.c ?? null
+  /* SIMPLE-8b, 1.7 + 1.8: the NWS's UV for the ZIP, else Open-Meteo's cloud-adjusted estimate; now, the day's peak and its hour. */
+  const uvDay = uvTodayHere(uvNws, extra, venue, now, timeZone)
+  const uv = uvDay?.now ?? null
   const code = at(wx, 'weather_code', now)
   const rainState = fr.rain?.state ?? null
   const rainingNow = rainState === 'raining'
@@ -261,7 +271,6 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const hpa = at(extra, 'pressure_msl', now)
   const pTrend = pressureTrend(hpa, at(extra, 'pressure_msl', new Date(now.getTime() - 3 * 3_600_000)))
   const needle = gaugeAngle(hpa)
-  const uvLater = extra === null ? [] : extra.times.filter((t) => t > now.getTime() && localDate(new Date(t), timeZone) === today).map((t) => ({ at: new Date(t), uv: hourlyAt(extra, 'uv_index', new Date(t)) }))
   const visM = at(wx, 'visibility', now)
   const visMi = obs?.visMi ?? (visM === null ? null : visM / 1609.344)
   const visBig = visMi === null ? '—' : imperial ? `${visMi >= 10 ? Math.round(visMi) : Math.round(visMi * 10) / 10} mi` : `${Math.round(visMi * 1.609344)} km`
@@ -343,8 +352,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       k: 'uv',
       icon: 'sun',
       label: 'UV',
-      big: uv === null ? '—' : String(Math.round(uv)),
-      line: uv === null ? NOT_SAID : (uvLine(Math.round(uv), uvLater.map((h) => ({ at: h.at, uv: h.uv === null ? null : Math.round(h.uv) })), hourWord) ?? uvBand(uv).word),
+      big: uv === null ? '—' : String(uv),
+      line: uvDay === null ? NOT_SAID : uvTileLine(uvDay, uvHour),
       art: uv === null ? null : (
         <span className="wglass__uvbar" aria-hidden="true">
           <i style={{ left: `${Math.min(100, (uv / 11) * 100).toFixed(1)}%` }} />
@@ -408,7 +417,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const body = (
     <>
       <section className="wglass__hero" data-weather-head>
-        {layout === 'page' ? (
+        {layout === 'page' && WEATHER_HERO_SPOT ? (
           <button type="button" className="wglass__spot" onClick={onSpot} disabled={onSpot === undefined} data-spot-name>
             {placeName}
           </button>

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { WEATHER_AVERAGES_TILE, WEATHER_GLASS, WEATHER_HOUR_HEADLINE } from '../config/flags.ts'
+import { WEATHER_AVERAGES_TILE, WEATHER_GLASS, WEATHER_HERO_SPOT, WEATHER_HOUR_HEADLINE } from '../config/flags.ts'
 import { weatherDoor } from '../lib/weatherDoor.ts'
 import { GLASS_TILE_OPENS, GLASS_TILES } from '../core/weatherGlass.ts'
 
@@ -51,7 +51,10 @@ describe('the Weather page is Sky Glass (W1)', () => {
       expect(i, n).toBeGreaterThanOrEqual(0)
       return i
     }
-    const order = [at('data-spot-name'), at('wglass__temp'), at('data-condition'), at('data-summary'), at('wpage__hours--48'), at('wpage__note'), at('rstrip'), at('wglass__tiles'), at('No ads. No account. Your spots stay on your phone.')]
+    /* SIMPLE-8b, 1.11: the header names the spot ("Virginia Beach · now"); the hero no longer says it again. */
+    expect(h).not.toContain('data-spot-name')
+    expect(h.replace(/<[^>]+>/g, ' ').match(/Virginia Beach/g)?.length).toBe(1)
+    const order = [at('wglass__temp'), at('data-condition'), at('data-summary'), at('wpage__hours--48'), at('wpage__note'), at('rstrip'), at('wglass__tiles'), at('No ads. No account. Your spots stay on your phone.')]
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(h.match(/class="hstrip__step wglass__hour"/g)?.length).toBe(48)
     expect([...h.matchAll(/wtile wglass__tile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual(SHOWN_EMPTY)
@@ -130,6 +133,7 @@ describe('the Weather page is Sky Glass (W1)', () => {
   })
   it('no Averages tile: the app fetches no climate normals (9 Dec, skipped for v1)', () => {
     expect(WEATHER_AVERAGES_TILE).toBe(false)
+    expect(WEATHER_HERO_SPOT).toBe(false)
     expect(page()).not.toContain('wtile--averages')
   })
   it('nothing known: no Rain tile, and never "last 6 h: the forecast did not say"', () => {

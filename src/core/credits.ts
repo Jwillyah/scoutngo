@@ -253,6 +253,18 @@ export const CREDITS: readonly Credit[] = [
     link: 'https://www.mapbox.com/legal/tos',
   },
   {
+    name: 'EPA Envirofacts UV forecast (National Weather Service)',
+    hosts: ['this app (/api/uv)'],
+    use: 'The Weather page\u2019s UV at a US spot: the NWS\u2019s hourly and daily UV forecast for the spot\u2019s ZIP code (SIMPLE-8b, 1.8)',
+    license: 'US Government work (public domain)',
+    attribution: 'National Weather Service / EPA',
+    key: 'No',
+    rate: 'Not stated',
+    status: 'check',
+    note: 'Confirm the EPA states no limit or terms for these lookups from a server; answers are kept an hour per ZIP.',
+    link: 'https://www.epa.gov/enviro/uv-index-overview',
+  },
+  {
     name: 'US Census Geocoder',
     hosts: ['this app (/api/census)'],
     use: 'Search, for a typed street address the map data has no house for (SIMPLE-5, S4)',

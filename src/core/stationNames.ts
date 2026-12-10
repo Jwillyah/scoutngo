@@ -34,6 +34,9 @@ export function airportName(id: string): string {
 /** A station report's station, by name: "Oceana airport". */
 export const skyStation = (sky: { station: string }): string => airportName(sky.station)
 
+/** SIMPLE-8b, 1.7: the same station as the temperature's source line says it, "Oceana station" ("KNTU station" with no name known). */
+export const skyStationWord = (sky: { station: string }): string => `${airportName(sky.station).replace(/ airport$/, '')} station`
+
 /**
  * A user-visible line that leads with a station id: a 4-letter ICAO id
  * ("KNTU sees …", "PHNL: clear") or a bare 5-digit NDBC buoy ("44099 · 2.3

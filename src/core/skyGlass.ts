@@ -280,3 +280,75 @@ export function skyMotionState(i: SkyMotionIn): SkyMotion {
   if (i.hidden || !i.onScreen || i.covered) return 'paused'
   return 'on'
 }
+
+/* ------------------------------------------------------------ the cloud */
+
+/*
+ * ONE SOFT CLOUD, AS PIXELS (SIMPLE-8b, 1.10; 9 Dec 4:33 PM: "the moving sky
+ * shows hard horizontal bands and blocky edges", home and Weather page).
+ *
+ * The cause, from the old sprite's own arithmetic (src/components/SkyGlass.tsx
+ * before this): a canvas `2s × s`, a radial gradient of radius s centred at
+ * (s, s/2), drawn under setTransform(1, 0, 0, 0.5, 0, s/4), and filled over
+ * (0, 0, 2s, 2s). The transform's offset put the fill's top at y = s/4, so the
+ * ellipse (top at y = 0) was cut along that row at 55% of its alpha: every
+ * cloud carried a hard straight top edge as wide as the sprite, the bands,
+ * and its upper corners squared off, the blocks.
+ *
+ * Now the sprite is computed here, every pixel, and drawn as it is: an
+ * ellipse filling the frame, alpha * (1 - d²)² with d the elliptical
+ * distance from the centre, so it falls to 0 at the rim with no slope left
+ * (nothing to see as an edge) and no two neighbouring pixels differ by more
+ * than the falloff's steepest step (tests/skyGlassCloud.test.ts). The core is
+ * `alpha` at full, as lightestPixel reads it.
+ */
+export function cloudFalloff(d: number): number {
+  if (d >= 1) return 0
+  const k = 1 - d * d
+  return k * k
+}
+
+/** The cloud sprite, `2 * size` wide and `size` tall, RGBA (not premultiplied), for putImageData. */
+export function cloudSpritePixels(colour: string, alpha: number, size: number): { width: number; height: number; data: Uint8ClampedArray } {
+  const width = Math.max(2, Math.round(size * 2))
+  const height = Math.max(1, Math.round(size))
+  const [r, g, b] = hexRgb(colour)
+  const data = new Uint8ClampedArray(width * height * 4)
+  const rx = width / 2
+  const ry = height / 2
+  for (let y = 0; y < height; y += 1) {
+    const dy = (y + 0.5 - ry) / ry
+    for (let x = 0; x < width; x += 1) {
+      const dx = (x + 0.5 - rx) / rx
+      const i = (y * width + x) * 4
+      data[i] = r
+      data[i + 1] = g
+      data[i + 2] = b
+      data[i + 3] = Math.round(255 * alpha * cloudFalloff(Math.sqrt(dx * dx + dy * dy)))
+    }
+  }
+  return { width, height, data }
+}
+
+/*
+ * THE FOOT (SIMPLE-8b, 1.10; 9 Dec: "a different-coloured band under the app
+ * at the bottom, behind the home indicator, on every home mode"). The page
+ * under the canvas (html, body) was painted the home's own ground
+ * (src/styles/look-d.css, html:has(.home--night) …: --d-night-low and the
+ * like), not the drawn sky's foot, which is the gradient's last stop under
+ * the fog veil and the scrim. Wherever the canvas does not reach (the home
+ * indicator's band in the installed app) that other colour showed. The
+ * renderer paints the page this colour, the canvas's own bottom row.
+ */
+export function skyFoot(scene: Pick<SkyGlassScene, 'stops' | 'glow' | 'fog' | 'scrim'>, w: number, h: number): string {
+  let base: Rgb = hexRgb(scene.stops[2])
+  /* The glow as the renderer draws it (a radial gradient, alpha to 0 at its radius), read at the foot's middle. */
+  if (scene.glow !== null) {
+    const r = Math.max(w, h) * (scene.glow.body === 'sun' ? 0.55 : 0.3)
+    const d = Math.hypot((0.5 - scene.glow.x) * w, (1 - scene.glow.y) * h)
+    const a = scene.glow.alpha * Math.max(0, 1 - d / r)
+    if (a > 0) base = over(base, hexRgb(scene.glow.colour), a)
+  }
+  const fogged = scene.fog === null ? base : over(base, hexRgb(scene.fog.colour), scene.fog.alpha)
+  return toHex(over(fogged, [0, 0, 0], scene.scrim))
+}

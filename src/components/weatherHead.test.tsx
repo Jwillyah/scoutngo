@@ -37,7 +37,7 @@ describe('the header and the Cloud tile: one word, from the station', () => {
     expect(condOf(h)).toBe('Clear')
     const tile = /wtile--cloud"><span class="wtile__label">Cloud<\/span><span class="wtile__big num">([^<]*)<\/span><span class="wtile__line">([^<]*)</.exec(h)
     expect(tile?.[1]).toBe('Clear')
-    expect(tile?.[2]).toBe('nothing below 12,000 ft, at KORF')
+    expect(tile?.[2]).toBe('nothing below 12,000 ft · KORF station')
     expect(h).not.toMatch(/Back to now/i)
   })
 })

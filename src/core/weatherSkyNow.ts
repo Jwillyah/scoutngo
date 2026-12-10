@@ -38,7 +38,7 @@ import type { MetarSky } from './metar.ts'
 import { nowSky, type NowFrom } from './skyFace.ts'
 import { skyCondition, type Layers } from './skyWord.ts'
 import { cloudHeightWord } from './weatherTiles.ts'
-import { skyStation } from './stationNames.ts'
+import { skyStation, skyStationWord } from './stationNames.ts'
 
 export interface WeatherSkyNowIn {
   /** The station's latest airport report (any age; this rule judges it), its time and visibility. */
@@ -100,10 +100,11 @@ export function cloudTileNow(n: WeatherSkyNow | null): { big: string; line: stri
   if (n === null) return { big: '—', line: 'not said' }
   if (n.report !== null) {
     const sky = n.report
-    if (sky.groups.length === 0) return { big: n.word, line: `nothing below 12,000 ft, at ${skyStation(sky)}` }
+    /* SIMPLE-8b, 1.7: "high cloud · Oceana station", as the temperature's source says the station ("high, at KNTU" on 9 Dec; "high, at Oceana airport" after 3.4). */
+    if (sky.groups.length === 0) return { big: n.word, line: `nothing below 12,000 ft · ${skyStationWord(sky)}` }
     const rank = ['FEW', 'SCT', 'BKN', 'OVC', 'VV']
     const most = sky.groups.reduce((a, b) => (rank.indexOf(b.amount) > rank.indexOf(a.amount) ? b : a))
-    return { big: n.word, line: `${cloudHeightWord(most.baseFt)}, at ${skyStation(sky)}` }
+    return { big: n.word, line: `${cloudHeightWord(most.baseFt)} cloud · ${skyStationWord(sky)}` }
   }
   return { big: n.word, line: n.source }
 }

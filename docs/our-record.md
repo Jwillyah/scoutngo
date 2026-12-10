@@ -93,6 +93,7 @@ One section per feature:
 | Sunrise/sunset colour | the call's step (●○○○○ to ●●●●●) | the logged ratings (docs/batches/run-queue-3.md truth log; later a rating button) | same step / one step |
 | Fog | "fog possible" windows | station visibility ≤ 2 mi in the window | fog came in the window / within 1 h of it |
 | Drone wind at 400 ft | the by-height wind | nearest sounding or aircraft data where available | 5 kt / 10 kt; section says "no data" for spots without any |
+| UV (planned, SIMPLE-8b 1.8) | the UV tile's day peak: Open-Meteo's cloud-adjusted uv_index (the estimate the tile falls back to), kept beside the NWS number the tile showed | the EPA/NWS daily UV forecast for the spot's ZIP (getEnvirofactsUVDAILY, its UV_INDEX). No measured UV station near Virginia Beach, so the NWS forecast is the reference, not a measurement | same index / within 1 |
 
 Each section shows: hit rate exact, hit rate within one step, sample size,
 the last 30 days as a strip of day marks, and a short list of the latest

@@ -1,6 +1,6 @@
 import '../styles/sky-glass.css'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { hexRgb, skyMotionState, type SkyGlassScene } from '../core/skyGlass.ts'
+import { cloudSpritePixels, hexRgb, skyFoot, skyMotionState, type SkyGlassScene } from '../core/skyGlass.ts'
 import { readStillSky } from '../lib/liveSkySetting.ts'
 import { scatter, starOpacity, STAR_BAND } from '../core/liveSky.ts'
 
@@ -59,26 +59,50 @@ function drawStill(ctx: CanvasRenderingContext2D, w: number, h: number, s: SkyGl
   }
 }
 
-/** One soft cloud as a sprite, drawn once. */
+/** One soft cloud as a sprite, drawn once: its pixels are src/core/skyGlass.ts cloudSpritePixels (SIMPLE-8b, 1.10: the old gradient sprite was cut flat along its top). */
 function cloudSprite(colour: string, alpha: number, size: number): HTMLCanvasElement {
+  const px = cloudSpritePixels(colour, alpha, size)
   const c = document.createElement('canvas')
-  c.width = size * 2
-  c.height = size
-  const x = c.getContext('2d')
-  if (x === null) return c
-  const rg = x.createRadialGradient(size, size / 2, 0, size, size / 2, size)
-  rg.addColorStop(0, rgba(colour, alpha))
-  rg.addColorStop(0.5, rgba(colour, alpha * 0.55))
-  rg.addColorStop(1, rgba(colour, 0))
-  x.setTransform(1, 0, 0, 0.5, 0, size / 4)
-  x.fillStyle = rg
-  x.fillRect(0, 0, size * 2, size * 2)
+  c.width = px.width
+  c.height = px.height
+  c.getContext('2d')?.putImageData(new ImageData(px.data as unknown as Uint8ClampedArray<ArrayBuffer>, px.width, px.height), 0, 0)
   return c
 }
 
+/*
+ * SIMPLE-8b, 1.10: the page under the canvas is painted the sky's foot
+ * (src/core/skyGlass.ts skyFoot, as --sky-foot; src/styles/look-d.css), so the home indicator's band, where the
+ * canvas does not reach in the installed app, is the same colour as the sky
+ * above it. The last sky drawn wins (a page's over the home's); when it goes,
+ * the one under it paints again; with none, the stylesheets' grounds.
+ */
+const feet: { id: object; colour: string }[] = []
+function paintFoot() {
+  const top = feet[feet.length - 1]
+  if (top === undefined) document.documentElement.style.removeProperty('--sky-foot')
+  else document.documentElement.style.setProperty('--sky-foot', top.colour)
+}
+
 export function SkyGlass({ scene }: { scene: SkyGlassScene }) {
-  const ref = useRef<HTMLCanvasElement | null>(null)
+  const footId = useRef<object>({})
   const key = JSON.stringify(scene)
+  useLayoutEffect(() => {
+    const id = footId.current
+    const foot = skyFoot(scene, window.innerWidth, window.innerHeight)
+    const at = feet.findIndex((f) => f.id === id)
+    if (at >= 0) feet[at].colour = foot
+    else feet.push({ id, colour: foot })
+    paintFoot()
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const id = footId.current
+    return () => {
+      const at = feet.findIndex((f) => f.id === id)
+      if (at >= 0) feet.splice(at, 1)
+      paintFoot()
+    }
+  }, [])
+  const ref = useRef<HTMLCanvasElement | null>(null)
 
   /* The still sky, before the first paint. */
   useLayoutEffect(() => {
@@ -108,6 +132,9 @@ export function SkyGlass({ scene }: { scene: SkyGlassScene }) {
     if (sctx === null) return
     drawStill(sctx, w, h, scene)
     const size = Math.round(Math.max(w, h) * 0.22)
+    /* Each cloud is drawn scaled (0.7 to 1.5): smoothed, never stepped. */
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
     const sprite = scene.clouds.count > 0 ? cloudSprite(scene.clouds.colour, scene.clouds.alpha, size) : null
     const clouds = scatter(scene.clouds.count, 7).map((c) => ({ x: c.x * (w + size * 2) - size * 2, y: (0.04 + c.y * 0.6) * h, k: 0.7 + c.r * 0.8 }))
     const drops = scene.precip === null ? [] : scatter(scene.precip.count, 11).map((d) => ({ x: d.x * w, y: d.y * h, v: 0.6 + d.r * 0.6 }))

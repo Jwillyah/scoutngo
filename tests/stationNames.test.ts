@@ -52,7 +52,7 @@ describe('the lines that said the id (10 Dec), by name', () => {
     const sky = parseMetarSky('KNTU 091953Z 29008KT 10SM SCT035 BKN120 18/06 A3012')!
     const n = weatherSkyNow({ code: 3, layers: { low: 30, mid: 70, high: 0 }, day: true, station: { sky, at: new Date('2026-12-09T19:53:00Z'), visMi: 10 }, sat: null, now })
     expect(n?.source).toBe('Oceana airport · 17 min')
-    expect(cloudTileNow(n).line).toBe('mid, at Oceana airport')
+    expect(cloudTileNow(n).line).toBe('mid cloud · Oceana station')
   })
   it('the storm card\'s peak gust: "Peak gust 41 kt · Oceana airport 3:36 PM"', () => {
     const T = new Date('2026-11-23T20:45:00Z')

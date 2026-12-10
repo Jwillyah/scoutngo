@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { surfScale, SURF_TILE_MIN_HOURS, surfTileSpan, surfTileTicks } from '../src/core/surfTileSpan.ts'
+import { spanDayNote, surfScale, SURF_TILE_MIN_HOURS, surfTileSpan, surfTileTicks } from '../src/core/surfTileSpan.ts'
+import { localDate } from '../src/core/moonTimes.ts'
 import { daylightAt } from '../src/lib/surfTapIn.ts'
 import { formatShortHour } from '../src/core/timezone.ts'
 
@@ -98,5 +99,26 @@ describe('SIMPLE-8, 1.1: an hour before dark is not a chart', () => {
   it('a short run with no next run in the series is still drawn (never nothing for something)', () => {
     const short = half.filter((h) => h.at.getTime() < Date.parse('2026-12-08T22:00:00Z'))
     expect(surfTileSpan(short, now, daylightAt(JETTY))).toHaveLength(1)
+  })
+})
+
+describe('SIMPLE-8b, 1.10: "tomorrow" over the bars when today\'s light is over', () => {
+  const dateOf = (t: Date) => localDate(t, TZ)
+  it('9 Dec 6 PM: the span is Thursday\'s daylight, the bars say tomorrow', () => {
+    const now = new Date('2026-12-09T18:00:00-05:00')
+    const span = surfTileSpan(series('2026-12-09T23:00:00Z', 30), now, daylightAt(VB))
+    expect(dateOf(span[0].at)).toBe('2026-12-10')
+    expect(spanDayNote(span, now, dateOf)).toBe('tomorrow')
+  })
+  it('in today\'s light, no word; nothing drawn, no word', () => {
+    const now = new Date('2026-12-09T10:00:00-05:00')
+    const span = surfTileSpan(series('2026-12-09T15:00:00Z', 30), now, daylightAt(VB))
+    expect(dateOf(span[0].at)).toBe('2026-12-09')
+    expect(spanDayNote(span, now, dateOf)).toBeNull()
+    expect(spanDayNote([], now, dateOf)).toBeNull()
+  })
+  it('a span two days on is not "tomorrow" (its first tick names the day)', () => {
+    const now = new Date('2026-12-09T18:00:00-05:00')
+    expect(spanDayNote([{ at: new Date('2026-12-11T08:00:00-05:00') }], now, dateOf)).toBeNull()
   })
 })

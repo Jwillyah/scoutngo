@@ -17,6 +17,12 @@
  *            model lights a layer toward the sun (`agree` >= 1), or at least
  *            one sees the opposite sky's pink (`glowAgree` >= 1), or the
  *            models' mean sky lights a layer (`meanLit`). Else 1.
+ *            SIMPLE-8b, 1.10 (9 Dec 4:33 PM): the mean sky is the picture and
+ *            its why ("Clouds at all 3 levels · not expected to light",
+ *            src/core/skyScene.ts). When it was read and lights nothing
+ *            (`meanLit` false), the step is 1 whatever one model sees: the
+ *            word never says more light than its why. One model's light
+ *            stays in the range ("could go 1–2").
  *   Maybe -> 3.
  *   Go    -> 5 when every named model lights it (agree === of, of >= 3) AND
  *            the gap toward the sun was seen open (`gapAt`, A1). Else 4.
@@ -46,6 +52,7 @@ export function skyStep(read: StepEvidence | null | undefined): SkyStep | null {
   if (read == null || read.call === null) return null
   if (read.call === 'Maybe') return 3
   if (read.call === 'Go') return read.of >= 3 && read.agree === read.of && read.gapAt != null ? 5 : 4
+  if (read.meanLit === false) return 1
   return read.agree >= 1 || (read.glowAgree ?? 0) >= 1 || read.meanLit === true ? 2 : 1
 }
 

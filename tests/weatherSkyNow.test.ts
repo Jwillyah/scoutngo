@@ -42,12 +42,12 @@ describe('one sky word now, from the observation chain (weatherSkyNow)', () => {
     expect(n?.word).toBe('Clear')
     expect(n?.source).toBe('KORF · 8 min')
     expect(skyNowLine(n)).toBe('Clear')
-    expect(cloudTileNow(n)).toEqual({ big: 'Clear', line: 'nothing below 12,000 ft, at KORF' })
+    expect(cloudTileNow(n)).toEqual({ big: 'Clear', line: 'nothing below 12,000 ft · KORF station' })
   })
   it('a station with a deck: its word, its height on the tile', () => {
     const n = weatherSkyNow(base({ station: { sky: sky(KNGU_0759), at: AT_0759, visMi: 10 } }))
     expect(n?.word).toBe('Few clouds')
-    expect(cloudTileNow(n)).toEqual({ big: 'Few clouds', line: 'low, at KNGU' })
+    expect(cloudTileNow(n)).toEqual({ big: 'Few clouds', line: 'low cloud · KNGU station' })
   })
   it('a report over 45 min old does not say now: the satellite frame under 45 min does', () => {
     const old = { sky: sky(KORF_0751), at: new Date(AT_0759.getTime() - NOW_STATION_MS - 60_000), visMi: 10 }

@@ -243,6 +243,27 @@ export function nwsAlertFixture(now, { event = 'Small Craft Advisory', onsetH = 
 }
 
 const json = (value, fixture) => ({ status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(value)), fixture })
+
+/*
+ * SIMPLE-8b, 1.8: the EPA's UV forecast for a ZIP (through /api/uv), shaped as
+ * the service answered for 23451 on 10 Dec 2026 (one live request, the
+ * project's identity): the hours 7 AM to 6 PM in the ZIP's own clock, and the
+ * day's index with its alert flag. Dated the day the gate runs (the browser's
+ * clock is real), New York's calendar, so the page has today's hours to read.
+ */
+const EPA_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export function epaUvFixture(u, now = new Date()) {
+  const zip = /\/ZIP\/(\d{5})\//.exec(u.pathname)?.[1] ?? '00000'
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-')
+  const date = `${EPA_MONTHS[Number(m) - 1]}/${d}/${y}`
+  if (/UVDAILY/.test(u.pathname)) return [{ ZIP_CODE: zip, CITY: 'Fixture City', STATE: 'VA', UV_INDEX: '2', UV_ALERT: '0', DATE: date }]
+  const values = [0, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 0]
+  return values.map((v, i) => {
+    const h = 7 + i
+    const word = `${String(h % 12 === 0 ? 12 : h % 12).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+    return { ORDER: i + 2, ZIP: zip, CITY: 'Fixture City', STATE: 'VA', DATE_TIME: `${date} ${word}`, UV_VALUE: v }
+  })
+}
 const text = (value, type, fixture) => ({ status: 200, type, body: Buffer.from(value), fixture })
 
 /** The fixed answer for a request to another host. Pure: no network, ever. */
@@ -282,7 +303,8 @@ export async function answer(href) {
   }
   if (/^overpass/.test(host) || host === 'overpass-api.de') return json({ version: 0.6, elements: [] }, 'empty Overpass')
   if (host === 'nominatim.openstreetmap.org') {
-    if (u.pathname.startsWith('/reverse')) return json({ display_name: 'Fixture Place, Virginia Beach, Virginia', name: 'Fixture Place', address: { city: 'Virginia Beach', state: 'Virginia', country_code: 'us' } }, 'Nominatim fixture')
+    /* SIMPLE-8b, 1.8: with a postcode, as Nominatim's reverse answers carry, so the Weather page's UV asks /api/uv for the ZIP. */
+    if (u.pathname.startsWith('/reverse')) return json({ display_name: 'Fixture Place, Virginia Beach, Virginia', name: 'Fixture Place', address: { city: 'Virginia Beach', state: 'Virginia', postcode: '23451', country_code: 'us' } }, 'Nominatim fixture')
     return json([], 'Nominatim fixture')
   }
   /*
@@ -303,6 +325,7 @@ export async function answer(href) {
   if (host === 'www.ndbc.noaa.gov' && u.pathname.endsWith('.spec')) return text(NDBC_SPEC, 'text/plain', 'NDBC spectral summary')
   if (host === 'www.ndbc.noaa.gov') return text(NDBC_TEXT, 'text/plain', 'NDBC buoy text')
   if (host === 'aviationweather.gov') return text(METAR, 'text/plain', 'METAR text')
+  if (host === 'data.epa.gov' && /^\/efservice\/getEnvirofactsUV(HOURLY|DAILY)\/ZIP\/\d{5}\/JSON$/.test(u.pathname)) return json(epaUvFixture(u), 'EPA UV forecast')
   if (host === 'waterservices.usgs.gov') return json(usgsIv(u), 'USGS water temperature')
   /* Soundings: none launched in the fixture's world; radar: no echoes (a clear tile). */
   if (host === 'mesonet.agron.iastate.edu' && u.pathname.startsWith('/json/raob')) return json({ profiles: [] }, 'no sounding')

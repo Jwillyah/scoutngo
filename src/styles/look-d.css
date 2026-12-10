@@ -721,6 +721,11 @@ html:has(.home--fog),
 html:has(.home--fog) body {
   background: var(--d-fog-low);
 }
+/* SIMPLE-8b, 1.10: under a drawn sky, the page is the sky's own foot (src/core/skyGlass.ts skyFoot, set as --sky-foot by src/components/SkyGlass.tsx), so the home indicator's band matches the sky above it; never over the map. */
+html:has(.skyglass.skyglass):not(:has(.mode-plan)),
+html:has(.skyglass.skyglass):not(:has(.mode-plan)) body {
+  background: var(--sky-foot, var(--d-night-low));
+}
 /* The map: under its sheet, the night ground the sheet sits on. */
 html:has(.mode-plan),
 html:has(.mode-plan) body {

@@ -34,6 +34,10 @@ describe('the step, computed from the call and its evidence, never a model\'s wo
     expect(skyStep(r('Skip', 0, 5, { glowAgree: 1 }))).toBe(2)
     expect(skyStep(r('Skip', 0, 5, { meanLit: true }))).toBe(2)
   })
+  it('SIMPLE-8b, 1.10: a mean sky read and lighting nothing is Flat, whatever one model sees (its why says "not expected to light")', () => {
+    expect(skyStep(r('Skip', 1, 5, { glowAgree: 1, meanLit: false }))).toBe(1)
+    expect(confidenceLine(r('Skip', 1, 5, { meanLit: false }))).toBe('could go 1–2')
+  })
   it('no call, no step: a dash, never a guess', () => {
     expect(skyStep(r(null, 3, 5))).toBeNull()
     expect(skyStep(null)).toBeNull()
