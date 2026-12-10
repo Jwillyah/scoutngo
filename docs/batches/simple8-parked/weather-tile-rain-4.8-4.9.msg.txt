@@ -1,0 +1,67 @@
+SIMPLE-8 4.8 + 4.9: the home strip shows rain in an hour the nowcast says rains, no stray dashed line, the rain card holds through a flip-flop and says "Rain no longer expected", and the Weather tile is the big number, H/L under it, one condition
+
+Phone checks, Wed 9 Dec 8:15 and 8:19 AM, Virginia Beach.
+
+4.8
+- The strip disagreed with the card: "Rain in 39 min · Light · from
+  8:55 AM" while the strip's 9a showed a plain cloud and no chance. The
+  strip read the hourly forecast only. Now weatherStrip takes the
+  nowcast's quarter hours (src/core/homeWeather.ts nowcastWetHour): an hour
+  with a wet quarter shows the rain icon and the forecast's own chance,
+  whatever it is (never a number made up for it); without the nowcast the
+  strip is the forecast's, as before.
+- The stray dashed line under the tile was the rain row's dry quarters,
+  each drawn as a 1.5 px stub. Only wet quarters are drawn now
+  (rainBarsDrawn); a dry quarter is empty space.
+- One sky word: the tile's line is the shared selector's (skyNowHere,
+  skyNowLine), as the Weather page's.
+
+4.9
+- The banner vanished 4 min after "Rain in 39 min": one nowcast update lost
+  the echo. src/core/rainHold.ts: once shown, the rain call holds until
+  the nowcast's next two updates (a changed state, or the same 5 min on)
+  agree it is dry; then "Rain no longer expected · It was due 8:55 AM" for
+  10 min (homeTiles.ts rainGoneMoment); then nothing. An "unknown" or
+  showers-nearby call neither clears it nor replaces it.
+- Both calls kept for the rain record: src/lib/rainRecord.ts keeps each
+  nowcast call (time, state, start, strength) in localStorage for 36 h, per
+  spot to 2 decimals. Nothing leaves the phone. useRainHold writes in an
+  effect and reads the record on each draw (no setState in an effect).
+- The tile says less: the big temperature; under it, smaller and dimmer,
+  "H 53° · L 45°" (no line at all when neither is known, never "H — · L —");
+  line 2 one condition only; the hour temperatures a weight lighter (500,
+  was 700). "Clouds moving fast" is not on the tile.
+- The H/L line is paid for in the tile's own padding (8 px top and bottom,
+  was 10; 6 px on screens under 700 px tall) and sits tight under the
+  number (line-height 1), risen 4 px into the number's empty descender
+  space (digits and a degree sign), and the big number is 2.25rem (was
+  2.5rem). The first dry run without that failed home fit:
+  at 390 x 664 standalone the Surf tile lost its time words (picture 18 px),
+  and at the largest text the Drone tile's height label sat 2 px in its bars.
+  PARKED, NOT CLEAN: the 390 x 664 failure is fixed; the largest-text one
+  (iPhone tab, largest text, Surf, both clocks: "the Drone tile: the height
+  label is not above the drawing at its left (0 px in, 2 px into the bars)")
+  still fails, and stays at 2 px across three Weather tile heights, so it is
+  not a straight function of the tile's height. Look at the Drone picture's
+  layout at 125% text before this lands.
+
+Carried from the parked patch (docs/batches/simple8-parked/, base 238e4a7's
+tree) onto main at 3d04e00 (1.1, 1.5/1.6, 4.13, 4.7, 3.2, 1.4/4.4, Labs): one conflict in TileHome.tsx's imports
+(1.1's tide tile imports kept, RAIN_SHOW_PCT no longer used there). The
+nowcastWetHour doc comment moved back onto its function. The parked file
+and its README section are removed (the README keeps only its header: no
+parked piece is left). audit-home-fit measures .hwtile__hl
+with the tile's other words. audit-briefing updated because the batch changed
+what is right: the line is the sky word alone, and "H 53° · L 45°" is read
+under the temperature (was "<word> · H53° L45°" on the line).
+
+Tests: tests/rainHold.test.ts (the 8:15/8:19 flip-flop held; a redraw is not
+an update; unknown/nearby do not clear; two dry updates: "Rain no longer
+expected", gone after 10 min; a new call shown at once; the record keeps
+changes not redraws, keyed to 2 decimals; the strip's 9a rain with 15%;
+no nowcast, the forecast's strip; dry quarters draw nothing),
+src/components/homeLastSaved.test.tsx and src/components/tempNowOne.test.tsx
+(the condition alone on its line, "H 45° · L 34°" under the number, no
+"H —" when nothing is known).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

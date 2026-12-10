@@ -79,6 +79,8 @@ export const WEATHER_TWO_PAGES = false
  * opens (that hour).
  */
 export const WEATHER_GLASS = true
+/** SIMPLE-8, 4.3: the Weather page's Averages tile ("+4° above the usual high") is off: the app fetches no climate normals (decided 9 Dec, skip for v1). */
+export const WEATHER_AVERAGES_TILE = false
 
 /**
  * Batch SIMPLE-8, item 3 ("Weather page"; phone check 8 Dec 7:59 AM): an hour

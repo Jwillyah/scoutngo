@@ -16947,6 +16947,13 @@ a.about__row * {
 .rstrip__radar {
   opacity: 0.85;
 }
+/* SIMPLE-8, 3.1: the painted radar cell (src/components/RadarStrip.tsx PaintedRadar) sits as the picture did. */
+canvas.rstrip__radar {
+  position: absolute;
+  inset: 0;
+  width: 256px;
+  height: 256px;
+}
 .rstrip__you {
   position: absolute;
   left: 50%;

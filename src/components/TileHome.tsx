@@ -607,7 +607,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
       <RefreshLine online={online} timeZone={timeZone} now={now} />
       {toast === null ? null : (
-        <p className="homep__toast" role="status" data-home-toast>
+        /* SIMPLE-8, 3.1: it floats over the foot, never over the spot ⌄, never pushing the home down (src/lib/homeToast.ts). */
+        <p className="homep__toast homep__toast--float" role="status" data-home-toast>
           {toast}
         </p>
       )}

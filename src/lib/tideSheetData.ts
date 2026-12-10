@@ -213,7 +213,8 @@ export async function fetchBriefQuarters(at: LatLon): Promise<{ at: Date; mm: nu
  * (the pressure's trend reads three hours back; seven days bill as one call). Asked only while the Weather
  * page is open, through the same forecast cache as the briefing's.
  */
-export const WEATHER_EXTRA_NAMES = ['apparent_temperature', 'uv_index', 'relative_humidity_2m', 'dew_point_2m', 'pressure_msl'] as const
+/* SIMPLE-8, 3.1 + 4.3: and the precipitation, for the glass page's Rain tile (the last 6 h, yesterday's hours in it) and its Precipitation tile (today, tomorrow). Still one request, the same weight. */
+export const WEATHER_EXTRA_NAMES = ['apparent_temperature', 'uv_index', 'relative_humidity_2m', 'dew_point_2m', 'pressure_msl', 'precipitation'] as const
 export async function fetchWeatherExtras(at: LatLon): Promise<Hourly | null> {
   const params = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lon.toFixed(2), hourly: WEATHER_EXTRA_NAMES.join(','), past_days: '1', forecast_days: '7', timezone: 'GMT' })
   const got = await weatherJson(`${WIND_URL}?${params}`, { maxAgeMs: SLOW_MAX_AGE_MS, timeoutMs: TIMEOUT_MS })

@@ -1,0 +1,95 @@
+SIMPLE-8 4.12: one Wind page for everyone, Map | Charts; Charts says Calm or the speed, what's next, a 24 h line with gusts and arrows, the hours, the beach or the water, the height grid with numbers, the station and the forecasts; Surf › Wind is the same page with the beach first
+
+Before this there were three wind pages for one wind, as Jwilly found on
+9 Dec at 8:34 AM:
+1. Wind › Map | Charts (src/components/WindCharts.tsx): the tap-in hero,
+   the bar chart with gust caps, the grid as coloured cells with no
+   numbers, Station and Models rows naming HRRR and ECMWF, and "More
+   details ›".
+2. That "More details ›" opened the Wind page v2 (src/components/
+   WindPageV2.tsx): the compass, the 12-hour strip, the tiles, and a
+   Data | Map toggle.
+3. The same v2 page was also the planner's page "wind", the one reached
+   from the Surf · Tide · Wind · Buoys pages (Surf › Wind).
+The home's Wind tile already went through one door in every home mode
+(App.tsx tileOpenNow, case 'wind' → openWeatherMap('wind'): the Wind Map
+tab; TileHome and the Weather-first home both call onOpen('wind'), and
+neither checks the persona). So the surf-only page was reached from inside
+the surf pages, not from the tile itself. tests/oneWindPage.test.ts now
+holds that door shut.
+
+The page now (mockups docs/mockups/wind_A.png, wind_A2.png):
+- Charts (src/components/WindChartsBody.tsx, the words and geometry in
+  src/core/windPage.ts):
+  1. the big word: "Calm" under 5 kt (the surf call's and the home tile's
+     calm), else "8 kt";
+  2. what's next: "Building to 8 kt from the NW by noon" (the old trend
+     rule; calm said as calm), and under it, small, "Gusts 2 now · Cape
+     Henry station, 8 min ago";
+  3. the next 24 h: the wind as a thin line, the gusts as a band with a
+     dashed top, a kt scale, the nights shaded, a dot for now, and an arrow
+     every 3 h pointing where the wind goes (a dot in a calm hour). This
+     replaces the bars with gust caps;
+  4. the hours: now and every 2 h (the home tile's hours), speed,
+     "NW → SE", gusts; a calm row says Calm with no direction;
+  5. At the beach on an ocean beach: the land and sea picture with the
+     arrow (the Surf page's own, WindArt), "Offshore by 10a" and "Calm now.
+     Turns WNW (blowing out to sea) around 10a, back to calm after 4p." On
+     a bay, a lake or a river it is On the water: "Glassy until 9a,
+     reflections" / "Ripples from 9a" (glassy under 3 kt, ripples 3–7,
+     choppy over 7). Nowhere near water, or water not known: no card;
+  6. By height · next 12 h: the number in each cell, amber over 10 kt, or
+     over the drone's rating when one is in the bag;
+  7. one card for the station (its reading, age, height) and "5 forecasts
+     agree", both with line icons. Models are named only under How we got
+     this.
+- Every number on the page is the one wind (src/lib/windNow.ts windHours /
+  windAt, leaned to the same station; 400 ft is droneWindAt, the home Drone
+  tile's). The five models' median stands in only while the forecast has
+  said nothing.
+- Surf › Wind: the tabs' Wind is now the page "wind" (detailSwitch), which
+  draws the same body in the tabs' shell with the beach card first. There
+  is no Data | Map toggle, and the map icon at the top right opens the Wind
+  Map tab.
+- Hidden, code kept: Charts' "More details ›" (src/config/flags.ts
+  WIND_CHARTS_MORE = false), and the old Charts and the v2 page
+  (WIND_ONE_PAGE = true; with it off both come back as they were).
+- Which water: src/lib/waterNear.ts. An ocean beach or a sound comes from
+  coastFacing (side 'enclosed' is a bay). A lake or a river is the same
+  OpenFreeMap vector tiles' `water` layer, classes lake/river/pond/dock,
+  within 1 km. No new host and no new request: these are the tiles the
+  beach facing already reads, and the spot never leaves the phone.
+
+Tests:
+- tests/windPage.test.ts: the arithmetic. The big word, the next line, the
+  arrow directions (TO = FROM + 180, none when calm), the scale, the nights,
+  the hour rows, the beach words, the water's face at 2.9/3/7/7.1 kt, and
+  the grid's amber at 10 kt and at a drone's rating.
+- src/components/windPage.test.tsx: the page top to bottom, in the
+  mockups' order. It also checks that there are no model names, no "More
+  details", and no Data | Map toggle, and that Surf › Wind puts the beach
+  first.
+- src/components/windOneNumber.test.tsx: extended. For every hour the home
+  tile shows, Charts' line, Charts' hour rows and Surf › Wind's rows give
+  the same knots. It runs on the 9 Dec forecasts, once with a station
+  report and once without.
+- tests/oneWindPage.test.ts: the flags, the Surf › Wind route, and the one
+  home door.
+Audits updated where the batch changed what is right: audit-wind (Charts is
+the one page; no More details section), audit-safari-tab (no More details),
+audit-one-number (Surf › Wind is the one page in the tabs' shell; the Surf
+tab goes back).
+
+PARKED 9 Dec, 23:00: no gate slot was left. What has run:
+- the whole unit suite at 21:00: 723 files, 6465 tests passed;
+- tsc at 21:48, after the hook moved to src/lib/useWindPage.ts: clean;
+- the five wind test files at 21:48: 56 passed;
+- oxlint at 21:48: printed nothing. The first dry run (21:01) failed lint
+  on only-export-components, which the hook move fixes.
+What has not run: no browser audit and no contact sheet. Before landing,
+run the whole suite again, then the dry run with: wind, one number, map
+layers, pages, taps, tap in, home fit, briefing, reachability, standalone,
+safari tab, style, overflow, swipe back, a11y, clean map, planner, weather
+map, gesture.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

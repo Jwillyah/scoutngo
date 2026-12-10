@@ -1,0 +1,42 @@
+SIMPLE-8 4.2: Our record's nightly workflow, writing public/record/ only; the page under About, off
+
+Jwilly's decisions of 9 Dec on docs/our-record.md's open questions: the
+record gets a workflow of its own, the model-skill workflow is left as it
+is, and the page lives under Menu › About, off until the first file.
+
+The builder. scripts/record/build-record.ts (record/midatl.json) writes
+public/record/v1/midatl/latest.json in scoutngo.our-record/1. Build order 1
+only: temperature, wind and sky now (Open-Meteo's run of the day before at
+Virginia Beach Pier and Sandbridge, 5 AM to 8 PM, against the nearer of
+KNTU and KORF within 30 min; exact within 2 °C, 5 kt, the same sky step;
+one step double), and the tide (NOAA's predicted turns at the Chesapeake
+Bay Bridge Tunnel gauge against its observed ones, verified highs and lows
+or the turns in the preliminary levels; exact 15 min and 0.5 ft). A day is
+a hit when 75% of its samples were exact. The arithmetic is
+src/core/ourRecordBuild.ts; the file is checked against the page's own
+schema before it is written, and any source that does not answer writes
+nothing. Requests say ScoutNGo (+https://github.com/Jwillyah/scoutngo);
+nothing about a user is read or sent. A section may carry a `basis` line
+(what was scored against what), shown under its rate.
+
+The workflow. .github/workflows/our-record.yml, nightly at 08:00 UTC after
+model-skill: contents: write and nothing else, git add public/record only,
+refuses to commit if anything outside public/record/ is staged, commits
+with the path limited to public/record. CLAUDE.md's Pushing section names
+the two workflows.
+
+The page. A row "Our record" under Menu › About (AboutSheet), shown only
+while OUR_RECORD_PAGE is on; it stays off until the first nightly file is
+published. The file is asked for only when the row is tapped.
+
+Tests: tests/ourRecordBuild.test.ts (fixtures shaped as IEM's CSV,
+Open-Meteo's previous runs and NOAA's predictions: every sample counted,
+the warm afternoon missed and said with its numbers, a mostly missed day
+a miss and an unscored day null, the tide's exact / one step / miss, the
+file passes the schema and reads "94% exact · ... · 144 hours" and "1 of
+30 tides scored", the builder's identity and its one write under
+record/v1); tests/workflowPermissions.test.ts (only model-skill and
+our-record ask for write; our-record stages public/record only, has the
+refusal, never force-pushes).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

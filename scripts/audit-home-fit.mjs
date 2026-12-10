@@ -424,7 +424,8 @@ try {
     console.log(`  ${name}: ${JSON.stringify(w)}`)
     if (w.tiles !== 0) fail(`${name}: ${w.tiles} tiles on a Just weather home`)
     if (w.hours !== 48) fail(`${name}: the strip holds ${w.hours} hours, not 48`)
-    if (w.wtiles !== (w.glass ? 8 : 6)) fail(`${name}: ${w.wtiles} weather tiles, not ${w.glass ? 8 : 6}`)
+    /* SIMPLE-8, 4.3: the glass page has ten tiles with Precipitation and Pressure (the fixtures answer every one). */
+    if (w.wtiles !== (w.glass ? 10 : 6)) fail(`${name}: ${w.wtiles} weather tiles, not ${w.glass ? 10 : 6}`)
     /* One vertical scroll (H1.1): the body scrolls when the page is longer than the screen; on a tall one everything fits, the radar and the foot above the dock. */
     if (!w.bodyScrolls && !w.fits) fail(`${name}: the weather body neither scrolls nor fits: its foot is cut off`)
     if (!w.week) fail(`${name}: no 7 days on the Just weather home (the fixtures answer the models)`)

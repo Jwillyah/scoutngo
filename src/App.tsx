@@ -121,6 +121,7 @@ import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick 
 import { spotKey } from './core/spotSkill.ts'
 import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
 import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
+import { HOME_TOAST_MS, homeToastOnce } from './lib/homeToast.ts'
 import { doneTileHint, markTileHintDue, tileHintDue } from './lib/tileHint.ts'
 import { savedHere } from './core/savedHere.ts'
 import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
@@ -1607,7 +1608,8 @@ function App() {
   const [tileHint, setTileHint] = useState(() => tileHintDue())
   useEffect(() => {
     if (pickToast === null) return
-    const t = setTimeout(() => setPickToast(null), 4000)
+    /* SIMPLE-8, 3.1: gone in 3 s (src/lib/homeToast.ts). */
+    const t = setTimeout(() => setPickToast(null), HOME_TOAST_MS)
     return () => clearTimeout(t)
   }, [pickToast])
   /* Batch M, Section 2: "What do you do outside?", once, after the first spot is picked. */
@@ -3531,14 +3533,14 @@ function App() {
               const next = showForPicks(picks)
               setHomeShow(next)
               if (homeShow === null && markTileHintDue()) setTileHint(true)
-              setPickToast(homeToast(next, HOME_FISH_TILE))
+              setPickToast(homeToastOnce(homeToast(next, HOME_FISH_TILE)))
               setAskWhat(false)
             }}
             onEverything={() => {
               const next = showEverything(HOME_FISH_TILE)
               setHomeShow(next)
               if (homeShow === null && markTileHintDue()) setTileHint(true)
-              setPickToast(homeToast(next, HOME_FISH_TILE))
+              setPickToast(homeToastOnce(homeToast(next, HOME_FISH_TILE)))
               setAskWhat(false)
             }}
           />

@@ -177,7 +177,8 @@ function glassWeatherProblems(label, d, homeTemp) {
   if (d.sky !== null && d.sky.frameMs !== null && Number(d.sky.frameMs) > 2) fail(`${label}: the sky takes ${d.sky.frameMs} ms a frame (budget 2 ms)`)
   if (d.temp !== homeTemp) fail(`${label}: the Weather page says ${JSON.stringify(d.temp)}, the home ${JSON.stringify(homeTemp)}`)
   if (d.hours !== 48) fail(`${label}: ${d.hours} hours in the strip, not 48`)
-  const want = ['wind', 'feels', 'sunset', 'rain', 'uv', 'humidity', 'visibility', 'moon']
+  /* SIMPLE-8, 4.3: Precipitation and Pressure join (the fixtures answer both; Rain and Precipitation are drawn only when known). */
+  const want = ['wind', 'feels', 'sunset', 'rain', 'precip', 'uv', 'humidity', 'pressure', 'visibility', 'moon']
   if (d.tiles.map((t) => t[0]).join('|') !== want.join('|')) fail(`${label}: the tiles are ${JSON.stringify(d.tiles.map((t) => t[0]))}, not ${want.join(' · ')}`)
   for (const [name, big, line, to] of d.tiles) {
     if (name !== 'moon' && (big === null || big === '—')) fail(`${label}: the ${name} tile reads ${JSON.stringify([big, line])} (the fixtures answer it)`)
@@ -964,7 +965,8 @@ try {
         if (!h.weather || h.tiles !== '') fail(`${label}: Just weather: the home is not only the weather scroll (${JSON.stringify(h)})`)
         if (!h.menu) fail(`${label}: Just weather: no ☰ on the home`)
         /* SIMPLE-7 W1: the Sky Glass page's eight tiles (src/core/weatherGlass.ts GLASS_TILES); the old six behind WEATHER_GLASS. */
-        if (scroll === null || scroll.hours !== 48 || (scroll.wtiles !== 'wind feels sunset rain uv humidity visibility moon' && scroll.wtiles !== 'wind rain uv humidity pressure cloud')) fail(`${label}: Just weather: the scroll is ${JSON.stringify(scroll)}`)
+        /* SIMPLE-8, 3.1 + 4.3: the glass tiles with Pressure; Rain and Precipitation only once their hours are known. */
+        if (scroll === null || scroll.hours !== 48 || (!/^wind feels sunset (rain )?(precip )?uv humidity pressure visibility moon$/.test(scroll.wtiles) && scroll.wtiles !== 'wind rain uv humidity pressure cloud')) fail(`${label}: Just weather: the scroll is ${JSON.stringify(scroll)}`)
         await shotOf('sheet-home-just-weather')
         await noUpsell('the Just weather home')
         picksWalked += 1

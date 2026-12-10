@@ -199,7 +199,8 @@ try {
       looked += 1
       if (one.glass) {
         /* SIMPLE-7 W1: the Sky Glass page (src/components/WeatherGlass.tsx): no chart; its 8 tiles; the temperature kept from before the refusal, or a dash and the words why. */
-        if (one.more !== 0 || !one.head || one.tiles !== 8) fail(`${label}: the Weather tile did not open the Sky Glass page (${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
+        /* SIMPLE-8, 3.1 + 4.3: Pressure always; Rain and Precipitation only when their hours are known (under a 429, from the kept answer or not): 8 to 10. */
+        if (one.more !== 0 || !one.head || one.tiles < 8 || one.tiles > 10) fail(`${label}: the Weather tile did not open the Sky Glass page (${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
         if (!/\d/.test(one.temp ?? '') && !/did not say|not said/.test(one.text)) fail(`${label}: under a 429 the Weather page lost its temperature and does not say why (${JSON.stringify(one.temp)})`)
       } else {
         if (one.charts !== 1 || one.more !== 0 || !one.head || one.tiles !== 6) fail(`${label}: the Weather tile did not open the ONE page (${one.charts} charts, ${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)

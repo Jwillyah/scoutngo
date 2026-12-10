@@ -10,11 +10,11 @@ import { tempNowHere } from '../lib/tempNowHere.ts'
 import { feelsNow, todayRow } from '../core/tempNow.ts'
 import { localDate } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
-import { rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
+import { pressureTrend, pressureWords, rainTileLine, uvBand, uvLine } from '../core/weatherTiles.ts'
 import { dayAgreement, dayIcon, forecastsWord } from '../core/weatherWords.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
-import { blowsToward, conditionWords, feelsWhy, fullMoonWords, pastRainMm, PAST_RAIN_HOURS, summarySentences, sunArc, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
+import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
@@ -26,8 +26,8 @@ import { windAt } from '../lib/windNow.ts'
 import { compass } from '../lib/tideWords.ts'
 import { PageShell } from './PageShell.tsx'
 import { RadarStrip } from './RadarStrip.tsx'
-import { SkyGlyph } from './SkyGlyph.tsx'
-import { SkyIconSvg } from './SkyIconSvg.tsx'
+import { SkyIconFilled } from './SkyIconFilled.tsx'
+import { LineIcon, type LineIconId } from './LineIcons.tsx'
 import { MoonGlyph } from './MoonGlyph.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { DaysPage, ModelsPage } from './WeatherPages.tsx'
@@ -143,8 +143,20 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const rainState = fr.rain?.state ?? null
   const rainingNow = rainState === 'raining'
   const precipSeries = useMemo(() => (wx === null ? [] : wx.times.map((t, i) => ({ at: t, mm: wx.values.precipitation?.[i] ?? null }))), [wx])
+  /*
+   * SIMPLE-8, 3.1: the brief's hours start at midnight GMT, so in the evening
+   * the last 6 h reached back before them and the Rain tile said "— · the
+   * forecast did not say" for a dry day. The page's own question has
+   * yesterday in it (past_days=1): its hours first, the brief's where it has
+   * none.
+   */
+  const rainSeries = useMemo(() => {
+    const own = extra === null ? [] : extra.times.map((t, i) => ({ at: t, mm: extra.values.precipitation?.[i] ?? null })).filter((x) => x.mm !== null)
+    const have = new Set(own.map((x) => x.at))
+    return [...own, ...precipSeries.filter((x) => !have.has(x.at))].sort((a, b) => a.at - b.at)
+  }, [extra, precipSeries])
   const past3 = pastRainMm(precipSeries, now, PAST_RAIN_HOURS)
-  const past6 = pastRainMm(precipSeries, now, 6)
+  const past6 = pastRainMm(rainSeries, now, 6)
   const fogNow = fr.fog?.now ?? null
   const fogSaid = fogWords(fogNow)
   const fogSeen = fogSaid !== null && fogSaid !== 'Fog possible'
@@ -218,7 +230,6 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
     return { at: t, mps: w === null ? null : w.mps }
   })
   const trend = windTrend(wind?.mps ?? null, windLater, speed, hourWord)
-  const windLine = wind === null ? NOT_SAID : [wind.fromDeg === null ? 'calm' : `From ${compass(wind.fromDeg)}`, wind.gustMps === null ? null : `gusts ${speedNum(wind.gustMps)}`, trend].filter((x) => x !== null).join(' · ')
 
   const sunTimes = getTimes(now, venue.lat, venue.lon)
   const nextSun = [0, 1]
@@ -236,7 +247,15 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const arc = sunArc(now, sunTimes.sunrise as Date, sunTimes.sunset as Date)
 
   const next6 = state === null ? [] : state.hours.filter((h) => h.at.getTime() > now.getTime() - 3_600_000 && h.at.getTime() <= now.getTime() + 6 * 3_600_000).map((h) => ({ at: h.at, chance: h.rain.chance }))
-  const rainBig = past6 === null ? '—' : imperial ? `${(past6 / 25.4).toFixed(2).replace(/^0/, '')}"` : `${past6.toFixed(1)} mm`
+  /* SIMPLE-8, 3.1: a known zero is "Dry"; nothing known, no tile (src/core/weatherGlass.ts rainTileBig). */
+  const rainBig = rainTileBig(past6, imperial)
+  /* SIMPLE-8, 4.3: Precipitation, today's and tomorrow's totals from the hours; Pressure, the gauge and its trend. */
+  const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+  const precipToday = precipWords(dayPrecipMm(rainSeries, today, timeZone), imperial)
+  const precipTomorrow = precipWords(dayPrecipMm(rainSeries, tomorrow, timeZone), imperial)
+  const hpa = at(extra, 'pressure_msl', now)
+  const pTrend = pressureTrend(hpa, at(extra, 'pressure_msl', new Date(now.getTime() - 3 * 3_600_000)))
+  const needle = gaugeAngle(hpa)
   const uvLater = extra === null ? [] : extra.times.filter((t) => t > now.getTime() && localDate(new Date(t), timeZone) === today).map((t) => ({ at: new Date(t), uv: hourlyAt(extra, 'uv_index', new Date(t)) }))
   const visM = at(wx, 'visibility', now)
   const visMi = obs?.visMi ?? (visM === null ? null : visM / 1609.344)
@@ -258,34 +277,45 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
     else if (to === 'radar') onRadar(nowcast?.radar?.scanAt ?? null)
     else onTile?.(to)
   }
-  type Tile = { k: GlassTile; label: string; big: ReactNode; line: ReactNode; art?: ReactNode }
+  /* SIMPLE-8, 4.3: each tile's header carries an icon from the one line-icon set (src/components/LineIcons.tsx), as the Surf tiles. */
+  type Tile = { k: GlassTile; icon: LineIconId; label: string; big: ReactNode; line: ReactNode; art?: ReactNode; wide?: boolean }
+  /*
+   * SIMPLE-8, 4.3 (Apple's Wind tile): across both columns, the wind, gusts
+   * and direction as rows, the full compass ring with its ticks beside them.
+   * 3.1: the ring's middle is the speed's alone; the arrow's head and tail
+   * stop at the hub (8 Dec: the "5" sat on the tail line).
+   */
+  const compassArt = <WindCompass toward={toward} speed={wind === null ? '—' : String(speedNum(wind.mps))} unit={windUnitLabel(units.wind)} />
+  const unit = windUnitLabel(units.wind)
+  const windRows = (
+    <span className="wglass__rows">
+      <span className="wglass__row">
+        <span>Wind</span>
+        <b className="num">{wind === null ? '—' : `${speedNum(wind.mps)} ${unit}`}</b>
+      </span>
+      <span className="wglass__row">
+        <span>Gusts</span>
+        <b className="num">{wind === null || wind.gustMps === null ? '—' : `${speedNum(wind.gustMps)} ${unit}`}</b>
+      </span>
+      <span className="wglass__row">
+        <span>Direction</span>
+        <b className="num">{wind === null ? '—' : wind.fromDeg === null ? 'Calm' : `${Math.round(wind.fromDeg)}° ${compass(wind.fromDeg)}`}</b>
+      </span>
+    </span>
+  )
+  const arrow = trendArrow(pTrend)
+  const gaugeArt = <PressureGauge needle={needle} arrow={arrow} trend={pTrend} value={hpa === null || imperial ? pressureWords(hpa, imperial) : String(Math.round(hpa))} unit={hpa === null ? '' : imperial ? 'inHg' : 'hectopascals'} />
   const tiles: Tile[] = [
-    {
-      k: 'wind',
-      label: 'Wind',
-      big: null,
-      art: (
-        <span className="wglass__compass" data-toward={toward ?? ''}>
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="40" className="wglass__ring" />
-            <text x="50" y="21" className="wglass__n">N</text>
-            {toward === null ? null : (
-              <g transform={`rotate(${toward} 50 50)`}>
-                <line x1="50" y1="84" x2="50" y2="16" className="wglass__arrow" />
-                <path d="M50 10 L44 22 L56 22 Z" className="wglass__head" />
-              </g>
-            )}
-            <circle cx="50" cy="50" r="17" className="wglass__hub" />
-          </svg>
-          <span className="wglass__speed num">{wind === null ? '—' : speedNum(wind.mps)}</span>
-          <span className="wglass__unit">{windUnitLabel(units.wind)}</span>
-        </span>
-      ),
-      line: windLine
-    },
-    { k: 'feels', label: 'Feels like', big: deg(feels), line: feelsWhy(temp, feels, wind?.mps ?? null, hum, degDiff) ?? NOT_SAID },
+    { k: 'wind', icon: 'wind', label: 'Wind', big: null, wide: true, art: (
+      <span className="wglass__windbody">
+        {windRows}
+        {compassArt}
+      </span>
+    ), line: trend },
+    { k: 'feels', icon: 'thermo', label: 'Feels like', big: deg(feels), line: feelsWhy(temp, feels, wind?.mps ?? null, hum, degDiff) ?? NOT_SAID },
     {
       k: 'sunset',
+      icon: 'sunset',
       label: nextSun?.word ?? 'Sun',
       big: nextSun === undefined ? '—' : clock(nextSun.at),
       art: (
@@ -300,9 +330,13 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
         </>
       )
     },
-    { k: 'rain', label: 'Rain', big: rainBig, line: past6 === null ? `last 6 h: ${NOT_SAID}` : <>last 6 h<br />Next: {state === null ? NOT_SAID : rainTileLine(next6, now, hourWord)}</> },
+    /* SIMPLE-8, 3.1: not drawn with nothing known; a known zero is "Dry · last 6 h". */
+    ...(rainBig === null ? [] : [{ k: 'rain' as const, icon: 'drop' as const, label: 'Rain', big: rainBig, line: <>last 6 h<br />Next: {state === null ? NOT_SAID : rainTileLine(next6, now, hourWord)}</> }]),
+    /* SIMPLE-8, 4.3: '<0.05" today · 0.2" expected tomorrow'; not drawn with today not known. */
+    ...(precipToday === null ? [] : [{ k: 'precip' as const, icon: 'drop' as const, label: 'Precipitation', big: precipToday, line: <>today{precipTomorrow === null ? '' : <><br />{precipTomorrow} expected tomorrow</>}</> }]),
     {
       k: 'uv',
+      icon: 'sun',
       label: 'UV',
       big: uv === null ? '—' : String(Math.round(uv)),
       line: uv === null ? NOT_SAID : (uvLine(Math.round(uv), uvLater.map((h) => ({ at: h.at, uv: h.uv === null ? null : Math.round(h.uv) })), hourWord) ?? uvBand(uv).word),
@@ -312,10 +346,12 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
         </span>
       )
     },
-    { k: 'humidity', label: 'Humidity', big: hum === null ? '—' : `${Math.round(hum)}%`, line: dew === null ? `Dew point: ${NOT_SAID}` : `Dew point ${deg(dew)}.` },
-    { k: 'visibility', label: 'Visibility', big: visBig, line: visibilityWords(visMi) ?? NOT_SAID },
+    { k: 'humidity', icon: 'drops', label: 'Humidity', big: hum === null ? '—' : `${Math.round(hum)}%`, line: dew === null ? `Dew point: ${NOT_SAID}` : `Dew point ${deg(dew)}.` },
+    { k: 'pressure', icon: 'gauge', label: 'Pressure', big: null, art: gaugeArt, line: pTrend === null ? (hpa === null ? NOT_SAID : null) : `${pTrend[0].toUpperCase()}${pTrend.slice(1)} over 3 h` },
+    { k: 'visibility', icon: 'eye', label: 'Visibility', big: visBig, line: visibilityWords(visMi) ?? NOT_SAID },
     {
       k: 'moon',
+      icon: 'moon',
       label: 'Moon',
       big: null,
       art: <MoonGlyph phase={moonIll.phase} size={44} strong />,
@@ -335,6 +371,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       <p>The sky word: {cond === null ? 'nothing said it.' : cond.from === 'station' ? `${cond.source}: the nearest airport's report, under 45 minutes old.` : cond.from === 'satellite' ? "the satellite's latest frame over the spot (no airport report under 45 minutes old)." : 'the forecast, and it says so (no airport report or satellite frame under 45 minutes old).'}</p>
       <p>The summary is built from those numbers: the rain chance by the hour, the strongest gust in the next 12 hours, tomorrow's high against today's.</p>
       <p>Rain in the last hours: the forecast's own hourly amounts, added up. "Rain ended" only after a tenth of an inch or more in the last 3 hours.</p>
+      <p>Precipitation: the forecast's hourly amounts for today and tomorrow, each added up over the whole day. Pressure: Open-Meteo's sea-level pressure, its arrow now against three hours ago.</p>
       <p>The 7 days: {state === null ? 'the forecast models, once they answer.' : `${state.models.length} forecast models, each corrected for how it has done here and blended by it.`}</p>
       <p>The sky behind the page is drawn from the sun's height and side, the cloud cover, rain falling now, and fog only when a nearby station saw it.</p>
       <p>Sun and moon times: worked out on this phone.</p>
@@ -408,7 +445,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
               return (
                 <li key={`sun${c.at}`} className="wglass__hour wglass__hour--sun" data-sun={c.word}>
                   <span className="wglass__at">{clock(new Date(c.at)).replace(/ [AP]M$/, '')}</span>
-                  <SkyIconSvg icon="sun" className="wglass__icon" />
+                  <SkyIconFilled icon="sun" className="wglass__icon" />
                   <span className="wglass__t">{c.word}</span>
                 </li>
               )
@@ -424,7 +461,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
               <li key={c.at} className={`hstrip__step wglass__hour${on ? ' wglass__hour--picked' : ''}`} data-weather-at={on ? String(c.at) : undefined}>
                 <button type="button" className="wglass__hourbtn" aria-pressed={on} aria-label={isNow ? 'Now' : `${hourWord(new Date(c.at))}: its values here`} onClick={() => setPicked(isNow || on ? null : c.at)}>
                   <span className="wglass__at">{label}</span>
-                  {cc === null ? <span className="wglass__icon">—</span> : <SkyIconSvg icon={cc.icon} className="wglass__icon" />}
+                  {cc === null ? <span className="wglass__icon">—</span> : <SkyIconFilled icon={cc.icon} className="wglass__icon" />}
                   <span className="wglass__pct num">{chance === null || chance < 0.1 ? '' : `${Math.round(chance * 100)}%`}</span>
                   <span className="wglass__t num">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
                 </button>
@@ -451,12 +488,13 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
               <span key={d.date} className="wglass__day">
                 <span className="wglass__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
                 <span className="wglass__dicon">
-                  <SkyGlyph icon={dayIcon(d)} size={20} />
+                  <SkyIconFilled icon={dayIcon(d)} className="wglass__dayicon" />
                   <span className="wglass__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
                 </span>
                 <span className="wglass__lo num">{deg(row.lo)}</span>
                 <span className="wglass__bar" aria-hidden="true">
-                  {bar === null ? null : <i className="wglass__fill" style={{ left: `${bar.left}%`, right: `${bar.right}%` }} />}
+                  {/* SIMPLE-8, 3.1 + 4.3: the colour runs cool → warm across the WEEK's scale, each day showing its own stretch of it (Apple's). */}
+                  {bar === null ? null : <i className="wglass__fill wglass__fill--week" style={{ clipPath: `inset(0 ${bar.right}% 0 ${bar.left}% round 3px)` }} data-left={bar.left} data-right={bar.right} />}
                   {bar === null || bar.dot === null ? null : <b className="wglass__now" style={{ left: `${bar.dot}%` }} />}
                 </span>
                 <span className="wglass__hi num">{deg(row.hi)}</span>
@@ -472,9 +510,12 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
       <ul className="wglass__tiles wtiles">
         {tiles.map((t) => (
-          <li key={t.k} className={`wtile wglass__tile wtile--${t.k}`}>
+          <li key={t.k} className={`wtile wglass__tile wtile--${t.k}${t.wide === true ? ' wglass__tile--wide' : ''}`}>
             <button type="button" className="wglass__tilebtn" onClick={() => go(t.k)} data-tile-open={GLASS_TILE_OPENS[t.k]}>
-              <span className="wtile__label wglass__label">{t.label}</span>
+              <span className="wtile__label wglass__label">
+                <LineIcon id={t.icon} className="wglass__licon" />
+                {t.label}
+              </span>
               {t.big === null ? null : <span className="wtile__big wglass__big num">{t.big}</span>}
               {t.art ?? null}
               {t.line === null ? null : <span className="wtile__line wglass__line">{t.line}</span>}
@@ -528,5 +569,78 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
         body
       )}
     </PageShell>
+  )
+}
+
+/** The ring's radius and the hub's, in the 100-unit box: the arrow stops at the hub, so the speed in the middle sits on nothing. */
+export const COMPASS_RING = 44
+export const COMPASS_HUB = 22
+
+/*
+ * SIMPLE-8, 4.3 (Apple's Wind tile): the full ring with a tick every 5°, the
+ * long ones every 30°, N E S W inside it, the arrow pointing where the wind
+ * blows to with a ring at its tail. 3.1: the middle is the speed's alone (8
+ * Dec: the "5" sat on the tail line): the arrow's two halves stop at the hub.
+ */
+export function WindCompass({ toward, speed, unit }: { toward: number | null; speed: string; unit: string }) {
+  const tail = toward === null ? null : onRing(50, 50, COMPASS_RING - 4, toward + 180)
+  return (
+    <span className="wglass__compass" data-toward={toward ?? ''}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        {compassTicks(5).map((t) => {
+          const a = onRing(50, 50, 47, t.deg)
+          const b = onRing(50, 50, t.long ? 42 : 44, t.deg)
+          return <line key={t.deg} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={t.long ? 'wglass__tick wglass__tick--long' : 'wglass__tick'} />
+        })}
+        {(['N', 'E', 'S', 'W'] as const).map((w, i) => {
+          const p = onRing(50, 50, 35, i * 90)
+          return (
+            <text key={w} x={p.x} y={p.y} className="wglass__n" dominantBaseline="central">
+              {w}
+            </text>
+          )
+        })}
+        {toward === null || tail === null ? null : (
+          <>
+            <g transform={`rotate(${toward} 50 50)`} data-arrow>
+              <line x1="50" y1={50 - COMPASS_HUB} x2="50" y2={50 - COMPASS_RING + 10} className="wglass__arrow" />
+              <path d={`M50 ${50 - COMPASS_RING + 2} L44.5 ${50 - COMPASS_RING + 12} L55.5 ${50 - COMPASS_RING + 12} Z`} className="wglass__head" />
+              <line x1="50" y1={50 + COMPASS_HUB} x2="50" y2={50 + COMPASS_RING - 7} className="wglass__arrow" />
+            </g>
+            <circle cx={tail.x} cy={tail.y} r="3" className="wglass__tail" />
+          </>
+        )}
+      </svg>
+      <span className="wglass__mid">
+        <span className="wglass__speed num">{speed}</span>
+        <span className="wglass__unit">{unit}</span>
+      </span>
+    </span>
+  )
+}
+
+/* SIMPLE-8, 4.3: Pressure as a gauge (src/core/weatherGlass.ts gaugeAngle), the needle on its dial, the trend's arrow over the value. */
+export function PressureGauge({ needle, arrow, trend, value, unit }: { needle: number | null; arrow: string | null; trend: string | null; value: string; unit: string }) {
+  return (
+    <span className="wglass__gauge" data-trend={trend ?? ''}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        {Array.from({ length: 25 }, (_, i) => {
+          const d = -GAUGE_SWEEP_DEG / 2 + i * (GAUGE_SWEEP_DEG / 24)
+          const a = onRing(50, 54, 40, d)
+          const b = onRing(50, 54, i % 6 === 0 ? 33 : 35, d)
+          return <line key={d} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="wglass__tick" />
+        })}
+        {needle === null ? null : (
+          <g transform={`rotate(${needle} 50 54)`} data-needle={needle}>
+            <line x1="50" y1="25" x2="50" y2="15" className="wglass__needle" />
+          </g>
+        )}
+      </svg>
+      <span className="wglass__mid wglass__mid--gauge">
+        <span className="wglass__arrowword">{arrow ?? ''}</span>
+        <span className="wglass__speed num">{value}</span>
+        <span className="wglass__unit">{unit}</span>
+      </span>
+    </span>
   )
 }

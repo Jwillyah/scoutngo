@@ -16,7 +16,11 @@
  *   rain tile    the last 6 h, summed from the hours
  *   visibility   in words
  *   moon         full in N days
+ *   precipitation  today's and tomorrow's totals, summed from the hours (SIMPLE-8, 4.3)
+ *   pressure     the gauge's needle and the trend's arrow (SIMPLE-8, 4.3)
+ *   compass      the ring's ticks (SIMPLE-8, 4.3)
  */
+import { localDate } from './modelSkill.ts'
 import { RAIN_LIKELY, RAIN_SOME } from './weatherWords.ts'
 
 /** 0.1 in: rain this much in the last PAST_RAIN_HOURS is said ("Rain ended"), never a bare sky word. */
@@ -160,8 +164,75 @@ export function sunArc(now: Date, rise: Date | null, set: Date | null): number |
   return f < 0 || f > 1 ? null : Math.round(f * 1000) / 1000
 }
 
-/** The tiles, in the mockup's order (two columns). */
-export const GLASS_TILES = ['wind', 'feels', 'sunset', 'rain', 'uv', 'humidity', 'visibility', 'moon'] as const
+/*
+ * SIMPLE-8, 3.1: the Rain tile with a known zero says so ("Dry", "last 6 h"),
+ * never "— · the forecast did not say"; with no data it is not drawn.
+ */
+export function rainTileBig(pastMm: number | null, imperial: boolean): string | null {
+  if (pastMm === null) return null
+  if (pastMm === 0) return 'Dry'
+  return imperial ? `${(pastMm / 25.4).toFixed(2).replace(/^0/, '')}"` : `${pastMm.toFixed(1)} mm`
+}
+
+/**
+ * SIMPLE-8, 4.3: a local day's precipitation, mm, summed from the hourly
+ * series (each value is the hour before its time, as Open-Meteo gives it).
+ * Null unless all 24 of the day's hours are in the series (a DST day: its
+ * own count). `date` is the venue's YYYY-MM-DD.
+ */
+export function dayPrecipMm(series: readonly { at: number; mm: number | null }[], date: string, timeZone: string): number | null {
+  /* The hours that END in the day: the hour 00:00-01:00 is the value at 01:00, the last the value at 24:00. */
+  const inDay = series.filter((x) => localDate(new Date(x.at - 1), timeZone) === date)
+  if (inDay.length < 23) return null
+  let sum = 0
+  for (const x of inDay) {
+    if (x.mm === null) return null
+    sum += x.mm
+  }
+  return Math.round(sum * 100) / 100
+}
+
+/** An amount said as Apple says it: '0"', '<0.05"', '0.2"', '1.25"'; '0 mm', '<0.5 mm', '4.2 mm'. */
+export function precipWords(mm: number | null, imperial: boolean): string | null {
+  if (mm === null) return null
+  if (mm <= 0) return imperial ? '0"' : '0 mm'
+  if (imperial) {
+    const inch = mm / 25.4
+    return inch < 0.05 ? '<0.05"' : `${String(Math.round(inch * 100) / 100)}"`
+  }
+  return mm < 0.5 ? '<0.5 mm' : `${String(Math.round(mm * 10) / 10)} mm`
+}
+
+/** The gauge's span, hPa: a deep low to a strong high. */
+export const GAUGE_LO_HPA = 960
+export const GAUGE_HI_HPA = 1050
+/** The gauge's sweep, degrees, centred on straight up. */
+export const GAUGE_SWEEP_DEG = 240
+/** The needle's angle from straight up, degrees (negative: left), clamped to the gauge; null when not known. */
+export function gaugeAngle(hpa: number | null): number | null {
+  if (hpa === null) return null
+  const f = (Math.max(GAUGE_LO_HPA, Math.min(GAUGE_HI_HPA, hpa)) - GAUGE_LO_HPA) / (GAUGE_HI_HPA - GAUGE_LO_HPA)
+  return Math.round((f - 0.5) * GAUGE_SWEEP_DEG * 10) / 10
+}
+/** The trend's arrow: ↑ rising, ↓ falling, → steady. */
+export function trendArrow(trend: 'rising' | 'falling' | 'steady' | null): string | null {
+  return trend === null ? null : trend === 'rising' ? '↑' : trend === 'falling' ? '↓' : '→'
+}
+
+/** A point on a circle round (cx, cy), degrees clockwise from north. */
+export function onRing(cx: number, cy: number, r: number, deg: number): { x: number; y: number } {
+  const a = (deg * Math.PI) / 180
+  return { x: Math.round((cx + r * Math.sin(a)) * 100) / 100, y: Math.round((cy - r * Math.cos(a)) * 100) / 100 }
+}
+/** The compass ring's ticks: every `step` degrees, the long ones on the quarters; none under the N, E, S, W letters. */
+export function compassTicks(step = 5): { deg: number; long: boolean }[] {
+  const out: { deg: number; long: boolean }[] = []
+  for (let d = 0; d < 360; d += step) if (d % 90 !== 0) out.push({ deg: d, long: d % 30 === 0 })
+  return out
+}
+
+/** The tiles, in the mockup's order (two columns; Wind across both, as Apple's). SIMPLE-8, 4.3: Precipitation and Pressure. */
+export const GLASS_TILES = ['wind', 'feels', 'sunset', 'rain', 'precip', 'uv', 'humidity', 'pressure', 'visibility', 'moon'] as const
 export type GlassTile = (typeof GLASS_TILES)[number]
 /**
  * Where each tile opens: its own existing page, never the planner. 'details'
@@ -174,8 +245,10 @@ export const GLASS_TILE_OPENS: Record<GlassTile, 'wind' | 'sky' | 'sky-night' | 
   feels: 'details',
   sunset: 'sky',
   rain: 'radar',
+  precip: 'details',
   uv: 'details',
   humidity: 'details',
+  pressure: 'details',
   visibility: 'details',
   moon: 'sky-night',
 }

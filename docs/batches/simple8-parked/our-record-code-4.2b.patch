@@ -1,0 +1,542 @@
+diff --git a/docs/our-record.md b/docs/our-record.md
+index 77e043b..51c1a8c 100644
+--- a/docs/our-record.md
++++ b/docs/our-record.md
+@@ -105,6 +105,24 @@ the nightly skill workflow (the only workflow with write access, for
+ second folder, which is Jwilly's decision), and the truth log in
+ docs/batches/run-queue-3.md.
+ 
++### As built, the public page (SIMPLE-8, 4.2 follow-up)
++
++- The file: `scoutngo.our-record/1` (`src/core/ourRecord.ts`), one per region
++  at `public/record/v1/<region>/latest.json`, served at `/record/v1/...`.
++- The builder: `scripts/record/build-record.ts record/midatl.json public`,
++  arithmetic in `src/core/ourRecordBuild.ts` (tested on fixtures,
++  `tests/ourRecordBuild.test.ts`). Build order 1 only: temperature, wind and
++  sky now (the forecast made a day before, against KNTU and KORF, 5 AM to
++  8 PM at the curated spots in `record/midatl.json`) and the tide (NOAA's
++  prediction at the Chesapeake Bay Bridge Tunnel gauge against its own
++  observed turns). Never partial: a source that does not answer writes
++  nothing.
++- The page: a row "Our record" under Menu › About, hidden while
++  `OUR_RECORD_PAGE` is off; on once the first nightly file is published.
++- Where the job runs (question 1, decided 9 Dec): a workflow of its own,
++  `.github/workflows/our-record.yml`, whose only write is `public/record/`;
++  the model-skill workflow is left as it is.
++
+ ## Open questions for Jwilly
+ 
+ 1. Where the job runs: extend the model-skill workflow (needs its write scope
+diff --git a/record/midatl.json b/record/midatl.json
+new file mode 100644
+index 0000000..462aa86
+--- /dev/null
++++ b/record/midatl.json
+@@ -0,0 +1,11 @@
++{
++  "region": "midatl",
++  "timeZone": "America/New_York",
++  "days": 30,
++  "stations": ["KNTU", "KORF"],
++  "spots": [
++    { "name": "Virginia Beach Pier", "cam": "va-virginia-beach-pier" },
++    { "name": "Sandbridge", "cam": "va-sandbridge" }
++  ],
++  "tideGauge": { "id": "8638863", "name": "Chesapeake Bay Bridge Tunnel" }
++}
+diff --git a/scripts/record/build-record.ts b/scripts/record/build-record.ts
+new file mode 100644
+index 0000000..3e2d2f8
+--- /dev/null
++++ b/scripts/record/build-record.ts
+@@ -0,0 +1,131 @@
++/*
++ * "OUR RECORD", MADE EACH NIGHT (SIMPLE-8, 4.2 follow-up; docs/our-record.md B).
++ * Run by .github/workflows/our-record.yml; by hand the same way:
++ *
++ *   node scripts/record/build-record.ts record/midatl.json out/
++ *
++ * Writes out/record/v1/<region>/latest.json in the scoutngo.our-record/1
++ * schema (src/core/ourRecord.ts), the sections that need no new data first
++ * (the design's build order 1): temperature, wind and sky now at the curated
++ * spots against the airports, and the tide at one gauge against itself. The
++ * arithmetic is src/core/ourRecordBuild.ts, tested on fixtures.
++ *
++ * PUBLIC DATA ONLY: Iowa State's ASOS archive, Open-Meteo's previous runs at
++ * the curated spots' public coordinates, NOAA CO-OPS. Nothing about any user
++ * is read or sent; every request says `ScoutNGo (+https://github.com/Jwillyah/scoutngo)`.
++ *
++ * NEVER PARTIAL: a source that does not answer stops the run with a non-zero
++ * exit and nothing written; the site keeps yesterday's file.
++ */
++import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++
++/* blendData keeps things on the phone; here, in memory (as scripts/measure-accuracy.mjs). */
++const mem = new Map<string, string>()
++;(globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) }
++
++const { asosUrl, parseAsos } = await import('../../src/core/asos.ts')
++const { extremesFromLevels } = await import('../../src/core/accuracy.ts')
++const { venueToday } = await import('../../src/core/eventDay.ts')
++const { zonedTimeToUtc } = await import('../../src/core/timezone.ts')
++const { buildOurRecord, nowSamples, sectionOf, tideSamples, NOW_NEED, TIDE_NEED } = await import('../../src/core/ourRecordBuild.ts')
++const { skillStations, PREVIOUS_RUNS_URL } = await import('../../src/lib/blendData.ts')
++const { hourlyAt, parseHourly } = await import('../../src/lib/tideSheetData.ts')
++const { APPLICATION, PREDICTIONS_URL, parseExtremes, parseNoaaTime } = await import('../../src/lib/noaa.ts')
++const { COAST_CAMS } = await import('../../src/data/coastCams.ts')
++
++const [configPath = 'record/midatl.json', outDir = 'out'] = process.argv.slice(2)
++interface Config {
++  region: string
++  timeZone: string
++  days: number
++  stations: string[]
++  spots: { name: string; cam: string }[]
++  tideGauge: { id: string; name: string }
++}
++const cfg = JSON.parse(readFileSync(configPath, 'utf8')) as Config
++const UA = 'ScoutNGo (+https://github.com/Jwillyah/scoutngo)'
++
++const die = (why: string): never => {
++  console.error(`\nFAILED: ${why}\nNothing written.`)
++  process.exit(1)
++}
++async function text(url: string): Promise<string> {
++  for (let i = 0; i < 3; i += 1) {
++    try {
++      const r = await fetch(url, { signal: AbortSignal.timeout(120_000), headers: { 'user-agent': UA } })
++      if (r.ok) return await r.text()
++    } catch {
++      /* again */
++    }
++    await new Promise((r) => setTimeout(r, 5_000 * (i + 1)))
++  }
++  return die(`no answer from ${new URL(url).host}`)
++}
++const json = async (url: string): Promise<unknown> => JSON.parse(await text(url))
++
++const isoDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
++const now = new Date()
++const end = isoDay(venueToday(now, cfg.timeZone), -1)
++const dates = Array.from({ length: cfg.days }, (_, i) => isoDay(end, i - cfg.days + 1))
++const from = zonedTimeToUtc(dates[0], '00:00', cfg.timeZone) ?? die('no start')
++const to = zonedTimeToUtc(isoDay(end, 1), '00:00', cfg.timeZone) ?? die('no end')
++
++/* --------------------------------------------------------------- now */
++
++const obs = parseAsos(await text(asosUrl(cfg.stations, new Date(from.getTime() - 3_600_000), new Date(to.getTime() + 3_600_000))), cfg.stations)
++for (const id of cfg.stations) if (!obs.some((o) => o.station === id)) die(`${id} has no reports in the window`)
++const NAMES = ['temperature_2m_previous_day1', 'wind_speed_10m_previous_day1', 'cloud_cover_previous_day1']
++const now0: ReturnType<typeof nowSamples> = []
++const used = new Set<string>()
++for (const spot of cfg.spots) {
++  const cam = COAST_CAMS.find((c) => c.id === spot.cam) ?? die(`coast cam ${spot.cam} is not in src/data/coastCams.ts`)
++  const st = (await skillStations(cam.at, 2)).find((s) => cfg.stations.includes(s.id)) ?? die(`${spot.name}: no configured station within reach`)
++  used.add(st.id)
++  const p = new URLSearchParams({ latitude: cam.at.lat.toFixed(2), longitude: cam.at.lon.toFixed(2), hourly: NAMES.join(','), wind_speed_unit: 'ms', start_date: dates[0], end_date: isoDay(end, 1), timezone: 'GMT' })
++  const fc = parseHourly(await json(`${PREVIOUS_RUNS_URL}?${p}`), NAMES) ?? die(`${spot.name}: no hourly forecast`)
++  now0.push(...nowSamples(dates, cfg.timeZone, (at) => ({ tempC: hourlyAt(fc, NAMES[0], at), windMps: hourlyAt(fc, NAMES[1], at), cloudPct: hourlyAt(fc, NAMES[2], at) }), obs.filter((o) => o.station === st.id)))
++}
++
++/* -------------------------------------------------------------- tide */
++
++const ymd = (iso: string) => iso.replaceAll('-', '')
++const noaa = (q: Record<string, string>) => `${PREDICTIONS_URL}?${new URLSearchParams({ application: APPLICATION, datum: 'MLLW', time_zone: 'gmt', units: 'english', format: 'json', station: cfg.tideGauge.id, begin_date: ymd(isoDay(dates[0], -1)), end_date: ymd(isoDay(end, 1)), ...q })}`
++const inWindow = (d: Date) => d >= from && d < to
++const predicted = parseExtremes(await json(noaa({ product: 'predictions', interval: 'hilo' }))).filter((e) => inWindow(e.at))
++if (predicted.length === 0) die(`gauge ${cfg.tideGauge.id}: no predicted turns`)
++/* Observed turns: NOAA's verified highs and lows where published, else the turns in the preliminary 6-minute levels (as measure-accuracy). */
++type Row = { t?: string; v?: string; ty?: string }
++const hl = ((await json(noaa({ product: 'high_low' }))) as { data?: Row[] }).data ?? []
++let observed = hl.flatMap((r) => {
++  const at = parseNoaaTime(r.t ?? '')
++  const feet = Number(r.v)
++  return at === null || !Number.isFinite(feet) ? [] : [{ at, feet, kind: /H/.test(r.ty ?? '') ? ('high' as const) : ('low' as const) }]
++})
++if (observed.filter((e) => inWindow(e.at)).length < predicted.length * 0.9) {
++  const wl = ((await json(noaa({ product: 'water_level' }))) as { data?: Row[] }).data ?? []
++  const levels = wl.flatMap((r) => {
++    const at = parseNoaaTime(r.t ?? '')
++    const feet = r.v === '' ? NaN : Number(r.v)
++    return at === null || !Number.isFinite(feet) ? [] : [{ at, feet }]
++  })
++  if (levels.length === 0) die(`gauge ${cfg.tideGauge.id}: no observed levels`)
++  observed = extremesFromLevels(levels)
++}
++
++/* -------------------------------------------------------------- file */
++
++const file = buildOurRecord({
++  region: cfg.region,
++  generated: now,
++  dates,
++  spots: cfg.spots.map((s) => s.name),
++  sections: [
++    sectionOf('now', now0, dates, NOW_NEED, 'hours', `The forecast made a day before, against ${[...used].join(' and ')}, 5 AM to 8 PM`),
++    sectionOf('tide', tideSamples(predicted, observed, cfg.timeZone, cfg.tideGauge.name), dates, TIDE_NEED, 'tides', `NOAA's prediction at ${cfg.tideGauge.name} against its own gauge`),
++  ],
++}) ?? die('the file did not pass its own schema')
++const dir = join(outDir, 'record', 'v1', cfg.region)
++mkdirSync(dir, { recursive: true })
++writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(file, null, 1)}\n`)
++console.log(`wrote ${join(dir, 'latest.json')}: ${file.sections.map((s) => `${s.id} ${s.exact.hits}/${s.exact.of}`).join(', ')}`)
+diff --git a/src/components/AboutSheet.tsx b/src/components/AboutSheet.tsx
+index f68239e..ca696fe 100644
+--- a/src/components/AboutSheet.tsx
++++ b/src/components/AboutSheet.tsx
+@@ -3,6 +3,12 @@ import { REPO_SLUG, versionLine } from '../lib/build.ts'
+ import { openCredits } from '../lib/creditsRoute.ts'
+ import { openPrivacy } from '../lib/privacyRoute.ts'
+ import { ABOUT_DIFFERENT, ABOUT_HEAD, ABOUT_STORY } from '../core/aboutWords.ts'
++import { useState } from 'react'
++import { OUR_RECORD_PAGE } from '../config/flags.ts'
++import type { OurRecordFile } from '../core/ourRecord.ts'
++import { fetchOurRecord } from '../lib/ourRecordData.ts'
++import { REGIONS } from '../lib/sharedSkillData.ts'
++import { OurRecordPage } from './OurRecordPage.tsx'
+ 
+ /*
+  * ABOUT, THE STORY (Batch DRONE, Section 5; board docs/mockups/About_Story.png):
+@@ -28,8 +34,12 @@ const Chev = () => (
+ )
+ 
+ export function AboutSheet({ onHow }: AboutSheetProps) {
++  /* SIMPLE-8, 4.2 (Jwilly, 9 Dec): "Our record" lives here, a row while OUR_RECORD_PAGE is on, hidden while off. The file is asked for only when the row is tapped. */
++  const [record, setRecord] = useState<{ file: OurRecordFile | null } | null>(null)
++  const openRecord = () => void fetchOurRecord(REGIONS[0].region).then((file) => setRecord({ file }))
+   return (
+     <div className="astory">
++      {record === null ? null : <OurRecordPage file={record.file} onClose={() => setRecord(null)} />}
+       <h2 className="astory__head">{ABOUT_HEAD}</h2>
+       <p className="astory__story">{ABOUT_STORY}</p>
+       <section className="astory__card" aria-label="How it's different">
+@@ -45,6 +55,12 @@ export function AboutSheet({ onHow }: AboutSheetProps) {
+           <span className="astory__rowname">How we got this · our hit rate</span>
+           <Chev />
+         </button>
++        {OUR_RECORD_PAGE ? (
++          <button type="button" className="astory__row" onClick={openRecord} data-our-record>
++            <span className="astory__rowname">Our record</span>
++            <Chev />
++          </button>
++        ) : null}
+         <button type="button" className="astory__row" onClick={openCredits}>
+           <span className="astory__rowname">Data &amp; credits</span>
+           <Chev />
+diff --git a/src/components/OurRecordPage.tsx b/src/components/OurRecordPage.tsx
+index 5f8f2df..8457384 100644
+--- a/src/components/OurRecordPage.tsx
++++ b/src/components/OurRecordPage.tsx
+@@ -31,6 +31,7 @@ export function OurRecordPage({ file, onClose }: { file: OurRecordFile | null; o
+               <p className="set2__title">{s.title}</p>
+               <div className="set2__card rec__card">
+                 <p className="rec__line">{s.line}</p>
++                {s.basis === null ? null : <p className="rec__miss">{s.basis}</p>}
+                 {s.days.length === 0 ? null : (
+                   <p className="rec__strip" aria-label={`Last ${s.days.length} days`}>
+                     {s.days.map((d, i) => (
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index 41a520a..5bd5b9e 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -409,8 +409,9 @@ export const DRONE_FLY_LABS_ONLY = false
+ 
+ /*
+  * SIMPLE-8, 4.2: the public "Our record" page (src/components/OurRecordPage.tsx,
+- * src/lib/ourRecordData.ts). Off: nothing opens it and nothing asks for its
+- * file until the job that writes the file is placed and the page has a place
+- * in the app (docs/our-record.md, open questions 1 and 3, Jwilly's).
++ * src/lib/ourRecordData.ts). Its place (Jwilly, 9 Dec): a row "Our record"
++ * under Menu › About (src/components/AboutSheet.tsx), hidden while this is
++ * off. Off until the first nightly run (scripts/record/build-record.ts) has
++ * published a file; nothing asks for the file while it is off.
+  */
+ export const OUR_RECORD_PAGE = false
+diff --git a/src/core/ourRecord.ts b/src/core/ourRecord.ts
+index e192a06..dd6f217 100644
+--- a/src/core/ourRecord.ts
++++ b/src/core/ourRecord.ts
+@@ -43,6 +43,8 @@ export interface RecordSection {
+   days: DayMark[]
+   /** The latest misses, newest first: "8 Dec · Fair called · Surfline Poor · buoy 1.6 ft". */
+   misses: string[]
++  /** What was scored against what, in a line: "the day-ahead forecast against KNTU and KORF". */
++  basis?: string
+ }
+ 
+ export interface OurRecordFile {
+@@ -73,7 +75,8 @@ export function validateOurRecord(raw: unknown): OurRecordFile | null {
+     if (!RECORD_SECTIONS.includes(x.id as RecordSectionId) || !isCount(x.exact) || !isCount(x.oneStep) || !Number.isInteger(x.need) || typeof x.unit !== 'string') return null
+     if (!Array.isArray(x.days) || !x.days.every((d) => d === null || d === 'hit' || d === 'near' || d === 'miss')) return null
+     if (!Array.isArray(x.misses) || !x.misses.every((m) => typeof m === 'string')) return null
+-    sections.push({ id: x.id as RecordSectionId, exact: x.exact, oneStep: x.oneStep, need: x.need as number, unit: x.unit, days: x.days.slice(-30), misses: x.misses.slice(0, 5) })
++    if (x.basis !== undefined && typeof x.basis !== 'string') return null
++    sections.push({ id: x.id as RecordSectionId, exact: x.exact, oneStep: x.oneStep, need: x.need as number, unit: x.unit, days: x.days.slice(-30), misses: x.misses.slice(0, 5), ...(x.basis === undefined ? {} : { basis: x.basis }) })
+   }
+   return { schema: OUR_RECORD_SCHEMA, region: f.region, generated: f.generated, window: f.window, spots: f.spots, sections }
+ }
+@@ -86,6 +89,7 @@ export interface SectionView {
+   rated: boolean
+   days: DayMark[]
+   misses: string[]
++  basis: string | null
+ }
+ 
+ const pct = (c: { hits: number; of: number }) => `${Math.round((100 * c.hits) / c.of)}%`
+@@ -94,8 +98,8 @@ const pct = (c: { hits: number; of: number }) => `${Math.round((100 * c.hits) /
+ export function recordView(file: OurRecordFile | null): SectionView[] {
+   return RECORD_SECTIONS.map((id) => {
+     const s = file?.sections.find((x) => x.id === id)
+-    if (s === undefined || s.exact.of === 0) return { id, title: SECTION_TITLE[id], line: 'Not scored yet', rated: false, days: [], misses: [] }
+-    if (s.exact.of < s.need) return { id, title: SECTION_TITLE[id], line: `${s.exact.of} of ${s.need} ${s.unit} scored`, rated: false, days: s.days, misses: s.misses }
+-    return { id, title: SECTION_TITLE[id], line: `${pct(s.exact)} exact · ${pct(s.oneStep)} within one step · ${s.exact.of} ${s.unit}`, rated: true, days: s.days, misses: s.misses }
++    if (s === undefined || s.exact.of === 0) return { id, title: SECTION_TITLE[id], line: 'Not scored yet', rated: false, days: [], misses: [], basis: null }
++    if (s.exact.of < s.need) return { id, title: SECTION_TITLE[id], line: `${s.exact.of} of ${s.need} ${s.unit} scored`, rated: false, days: s.days, misses: s.misses, basis: s.basis ?? null }
++    return { id, title: SECTION_TITLE[id], line: `${pct(s.exact)} exact · ${pct(s.oneStep)} within one step · ${s.exact.of} ${s.unit}`, rated: true, days: s.days, misses: s.misses, basis: s.basis ?? null }
+   })
+ }
+diff --git a/src/core/ourRecordBuild.ts b/src/core/ourRecordBuild.ts
+new file mode 100644
+index 0000000..6767c79
+--- /dev/null
++++ b/src/core/ourRecordBuild.ts
+@@ -0,0 +1,124 @@
++/*
++ * "OUR RECORD", MADE (SIMPLE-8, 4.2 follow-up; docs/our-record.md B, build
++ * order 1: the sections that need no new data). The arithmetic the nightly
++ * builder (scripts/record/build-record.ts) runs on what it fetched, here so
++ * the tests can run it on fixtures with nothing live:
++ *
++ *   now    the day-ahead forecast (Open-Meteo's previous runs, the run a day
++ *          before) for each hour 5 AM to 8 PM at each curated spot, against
++ *          the nearest airport's report within 30 min of the hour. Each
++ *          variable is a sample: temperature exact within HIT.tempC °C
++ *          (2 °C, the measure-accuracy tolerance), wind within 5 kt, sky the
++ *          same step (src/core/scoreboard.ts skyStepFromCover; scored only
++ *          when the station reports a layer); one step is double that.
++ *   tide   NOAA's predicted highs and lows at a water-level gauge against
++ *          the same gauge's observed ones (src/core/accuracy.ts
++ *          matchExtremes): exact within 15 min and 0.5 ft, one step double.
++ *
++ * A day's mark: "hit" when at least DAY_SHARE of its samples were exact,
++ * "near" when that many were within one step, else "miss"; no sample, null.
++ */
++import { HIT, matchExtremes, nearestInTime } from './accuracy.ts'
++import type { StationObs } from './modelSkill.ts'
++import { OUR_RECORD_SCHEMA, validateOurRecord, type DayMark, type OurRecordFile, type RecordSection } from './ourRecord.ts'
++import { skyStepFromCover } from './scoreboard.ts'
++import type { TideExtreme } from './tide.ts'
++import { formatClock, zonedTimeToUtc } from './timezone.ts'
++import { localDate } from './modelSkill.ts'
++
++export const DAY_SHARE = 0.75
++const KT = 0.514444
++/** The briefing's hours, as measure-accuracy scores them. */
++export const NOW_HOURS = Array.from({ length: 16 }, (_, i) => 5 + i)
++/** Samples before a rate is shown. */
++export const NOW_NEED = 7 * 16
++export const TIDE_NEED = 30
++
++/** One forecast, by UTC instant: temperature °C, wind m/s, cloud %. */
++export type ForecastAt = (at: Date) => { tempC: number | null; windMps: number | null; cloudPct: number | null }
++
++interface Sample {
++  date: string
++  exact: boolean
++  oneStep: boolean
++  /** The newest misses are said in words. */
++  at: Date
++  miss: string | null
++}
++
++const dateWords = (d: string) => {
++  const [, m, day] = d.split('-').map(Number)
++  return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`
++}
++const f = (c: number) => Math.round((c * 9) / 5 + 32)
++
++/** The "now" samples at one spot: each hour of each day, each variable the forecast and the station both said. */
++export function nowSamples(dates: readonly string[], timeZone: string, forecast: ForecastAt, obs: readonly StationObs[]): Sample[] {
++  const out: Sample[] = []
++  for (const date of dates) {
++    for (const h of NOW_HOURS) {
++      const at = zonedTimeToUtc(date, `${String(h).padStart(2, '0')}:00`, timeZone)
++      if (at === null) continue
++      const o = nearestInTime(obs, at, 30)
++      if (o === null) continue
++      const fc = forecast(at)
++      const when = `${dateWords(date)} ${formatClock(at, timeZone)}`
++      if (fc.tempC !== null && o.tempC !== null) {
++        const e = Math.abs(fc.tempC - o.tempC)
++        out.push({ date, at, exact: e <= HIT.tempC, oneStep: e <= 2 * HIT.tempC, miss: e > 2 * HIT.tempC ? `${when} · ${f(fc.tempC)}°F called · ${o.station} ${f(o.tempC)}°F` : null })
++      }
++      if (fc.windMps !== null && o.windMps !== null) {
++        const e = Math.abs(fc.windMps - o.windMps) / KT
++        out.push({ date, at, exact: e <= HIT.windKt, oneStep: e <= 2 * HIT.windKt, miss: e > 2 * HIT.windKt ? `${when} · ${Math.round(fc.windMps / KT)} kt called · ${o.station} ${Math.round(o.windMps / KT)} kt` : null })
++      }
++      const fs = skyStepFromCover(fc.cloudPct)
++      const os = skyStepFromCover(o.cloudPct)
++      if (fs !== null && os !== null) {
++        const e = Math.abs(fs - os)
++        out.push({ date, at, exact: e === 0, oneStep: e <= 1, miss: e > 1 ? `${when} · sky step ${fs} called · ${o.station} step ${os}` : null })
++      }
++    }
++  }
++  return out
++}
++
++/** The tide samples at one gauge: each predicted turn against the observed one. */
++export function tideSamples(predicted: readonly TideExtreme[], observed: readonly TideExtreme[], timeZone: string, station: string): Sample[] {
++  return matchExtremes(predicted, observed).pairs.map((p) => {
++    const m = Math.abs(p.minutes)
++    const ft = Math.abs(p.feet)
++    const date = localDate(p.predicted.at, timeZone)
++    const exact = m <= HIT.tideMin && ft <= HIT.tideFt
++    const oneStep = m <= 2 * HIT.tideMin && ft <= 2 * HIT.tideFt
++    return { date, at: p.predicted.at, exact, oneStep, miss: oneStep ? null : `${dateWords(date)} · ${p.kind} called ${formatClock(p.predicted.at, timeZone)}, ${p.predicted.feet.toFixed(1)} ft · ${station} ${formatClock(p.observed.at, timeZone)}, ${p.observed.feet.toFixed(1)} ft` }
++  })
++}
++
++/** One section from its samples over the window's dates. */
++export function sectionOf(id: RecordSection['id'], samples: readonly Sample[], dates: readonly string[], need: number, unit: string, basis: string): RecordSection {
++  const days: DayMark[] = dates.map((d) => {
++    const xs = samples.filter((s) => s.date === d)
++    if (xs.length === 0) return null
++    const share = (k: 'exact' | 'oneStep') => xs.filter((s) => s[k]).length / xs.length
++    return share('exact') >= DAY_SHARE ? 'hit' : share('oneStep') >= DAY_SHARE ? 'near' : 'miss'
++  })
++  const misses = samples
++    .filter((s) => s.miss !== null)
++    .sort((a, b) => b.at.getTime() - a.at.getTime())
++    .slice(0, 5)
++    .map((s) => s.miss as string)
++  return { id, exact: { hits: samples.filter((s) => s.exact).length, of: samples.length }, oneStep: { hits: samples.filter((s) => s.oneStep).length, of: samples.length }, need, unit, days, misses, basis }
++}
++
++/** The file, checked against its own schema before anyone writes it; null means do not publish. */
++export function buildOurRecord(input: { region: string; generated: Date; dates: readonly string[]; spots: readonly string[]; sections: readonly RecordSection[] }): OurRecordFile | null {
++  const file = {
++    schema: OUR_RECORD_SCHEMA,
++    region: input.region,
++    generated: input.generated.toISOString(),
++    window: { from: input.dates[0], to: input.dates[input.dates.length - 1], days: input.dates.length },
++    spots: [...input.spots],
++    sections: [...input.sections],
++  }
++  return validateOurRecord(JSON.parse(JSON.stringify(file)))
++}
+diff --git a/tests/ourRecordBuild.test.ts b/tests/ourRecordBuild.test.ts
+new file mode 100644
+index 0000000..cf704c6
+--- /dev/null
++++ b/tests/ourRecordBuild.test.ts
+@@ -0,0 +1,108 @@
++/*
++ * SIMPLE-8, 4.2 follow-up: the nightly "Our record" builder's arithmetic
++ * (src/core/ourRecordBuild.ts) on fixtures shaped as its sources answer
++ * (IEM's ASOS CSV, Open-Meteo's previous runs, NOAA CO-OPS), with nothing
++ * live; its output must pass the page's own schema (src/core/ourRecord.ts).
++ */
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { parseAsos } from '../src/core/asos.ts'
++import { buildOurRecord, DAY_SHARE, nowSamples, NOW_HOURS, NOW_NEED, sectionOf, tideSamples, TIDE_NEED } from '../src/core/ourRecordBuild.ts'
++import { recordView, validateOurRecord } from '../src/core/ourRecord.ts'
++import { zonedTimeToUtc } from '../src/core/timezone.ts'
++import { hourlyAt, parseHourly } from '../src/lib/tideSheetData.ts'
++import { parseExtremes } from '../src/lib/noaa.ts'
++
++const TZ = 'America/New_York'
++const DATES = ['2026-12-06', '2026-12-07', '2026-12-08']
++const H = 3_600_000
++const pad = (n: number) => String(n).padStart(2, '0')
++const iemTime = (d: Date) => `${d.toISOString().slice(0, 10)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
++
++/* Each hour's report at :56 before it: 41 °F, 10 kt, SCT; on 8 Dec the afternoon runs 20 °F warmer than the forecast. */
++function asosCsv(): string {
++  const rows = ['station,valid,tmpf,dwpf,sknt,drct,gust,skyc1,skyc2,skyc3,skyc4,p01i,wxcodes']
++  for (const date of DATES)
++    for (const h of NOW_HOURS) {
++      const at = new Date((zonedTimeToUtc(date, `${pad(h)}:00`, TZ) as Date).getTime() - 4 * 60_000)
++      const warm = date === '2026-12-08' && h >= 12
++      rows.push(`NTU,${iemTime(at)},${warm ? 61 : 41},30,10,200,M,SCT,M,M,M,0.00,M`)
++    }
++  return rows.join('\n')
++}
++
++/* The day-before run, every hour of the window: 5 °C (41 °F), 5.3 m/s (10.3 kt), 40 % cloud. */
++function previousRuns(): unknown {
++  const t0 = Date.parse('2026-12-06T00:00:00Z')
++  const time = Array.from({ length: 4 * 24 }, (_, i) => new Date(t0 + i * H).toISOString().slice(0, 16))
++  return { hourly: { time, temperature_2m_previous_day1: time.map(() => 5), wind_speed_10m_previous_day1: time.map(() => 5.3), cloud_cover_previous_day1: time.map(() => 40) } }
++}
++
++const NAMES = ['temperature_2m_previous_day1', 'wind_speed_10m_previous_day1', 'cloud_cover_previous_day1']
++
++describe('Our record, built from fixtures', () => {
++  const obs = parseAsos(asosCsv(), ['KNTU'])
++  const fc = parseHourly(previousRuns(), NAMES)
++  if (fc === null) throw new Error('fixture forecast did not parse')
++  const forecast = (at: Date) => ({ tempC: hourlyAt(fc, NAMES[0], at), windMps: hourlyAt(fc, NAMES[1], at), cloudPct: hourlyAt(fc, NAMES[2], at) })
++
++  it('now: every variable of every hour is a sample; the warm afternoon is missed, said with its numbers', () => {
++    const s = nowSamples(DATES, TZ, forecast, obs)
++    expect(s.length).toBe(DATES.length * NOW_HOURS.length * 3)
++    const sec = sectionOf('now', s, DATES, NOW_NEED, 'hours', 'fixture')
++    /* 9 warm hours of 48 temperature samples missed by 20 °F (11 °C): neither exact nor within one step. */
++    expect(sec.exact.of - sec.exact.hits).toBe(9)
++    expect(sec.oneStep.of - sec.oneStep.hits).toBe(9)
++    expect(sec.days).toEqual(['hit', 'hit', 'hit'])
++    expect(sec.misses[0]).toMatch(/^8 Dec 8:00 PM · 41°F called · KNTU 61°F$/)
++    expect(sec.misses.length).toBe(5)
++  })
++
++  it('a day mostly missed is a miss; a day with nothing scored is null, never a hit', () => {
++    const bad = nowSamples(['2026-12-08'], TZ, (at) => ({ ...forecast(at), windMps: 20 }), obs)
++    const sec = sectionOf('now', bad, ['2026-12-07', '2026-12-08', '2026-12-09'], NOW_NEED, 'hours', 'fixture')
++    expect(DAY_SHARE).toBe(0.75)
++    expect(sec.days).toEqual([null, 'miss', null])
++  })
++
++  it('tide: the gauge\'s prediction against its own turns; 15 min and 0.5 ft exact, double within one step', () => {
++    const predicted = parseExtremes({ predictions: [
++      { t: '2026-12-07 11:00', v: '3.1', type: 'H' },
++      { t: '2026-12-07 17:10', v: '0.2', type: 'L' },
++      { t: '2026-12-07 23:20', v: '2.9', type: 'H' },
++    ] })
++    const observed = [
++      { at: new Date('2026-12-07T11:10:00Z'), feet: 3.3, kind: 'high' as const },
++      { at: new Date('2026-12-07T17:35:00Z'), feet: 0.4, kind: 'low' as const },
++      { at: new Date('2026-12-08T00:20:00Z'), feet: 4.2, kind: 'high' as const },
++    ]
++    const s = tideSamples(predicted, observed, TZ, 'Chesapeake Bay Bridge Tunnel')
++    expect(s.map((x) => [x.exact, x.oneStep])).toEqual([
++      [true, true],
++      [false, true],
++      [false, false],
++    ])
++    expect(s[2].miss).toBe('7 Dec · high called 6:20 PM, 2.9 ft · Chesapeake Bay Bridge Tunnel 7:20 PM, 4.2 ft')
++  })
++
++  it('the file passes the page\'s schema and reads honestly: the tide under its 30 says the count', () => {
++    const now = sectionOf('now', nowSamples(DATES, TZ, forecast, obs), DATES, NOW_NEED, 'hours', 'The forecast made a day before, against KNTU')
++    const tide = sectionOf('tide', tideSamples(parseExtremes({ predictions: [{ t: '2026-12-07 11:00', v: '3.1', type: 'H' }] }), [{ at: new Date('2026-12-07T11:05:00Z'), feet: 3.0, kind: 'high' }], TZ, 'CBBT'), DATES, TIDE_NEED, 'tides', 'fixture')
++    const file = buildOurRecord({ region: 'midatl', generated: new Date('2026-12-09T08:00:00Z'), dates: DATES, spots: ['Virginia Beach Pier'], sections: [now, tide] })
++    expect(file).not.toBeNull()
++    expect(validateOurRecord(JSON.parse(JSON.stringify(file)))).toEqual(file)
++    const v = recordView(file)
++    expect(v.find((s) => s.id === 'now')?.line).toBe('94% exact · 94% within one step · 144 hours')
++    expect(v.find((s) => s.id === 'tide')?.line).toBe('1 of 30 tides scored')
++    expect(v.find((s) => s.id === 'fog')?.line).toBe('Not scored yet')
++  })
++
++  it('the builder asks public sources as the project, about curated spots only, and writes only under record/v1', () => {
++    const src = readFileSync('scripts/record/build-record.ts', 'utf8')
++    expect(src).toContain("'ScoutNGo (+https://github.com/Jwillyah/scoutngo)'")
++    expect(src).toContain("join(outDir, 'record', 'v1', cfg.region)")
++    expect([...src.matchAll(/writeFileSync\(/g)].length).toBe(1)
++    const cfg = JSON.parse(readFileSync('record/midatl.json', 'utf8')) as { spots: { cam: string }[] }
++    expect(cfg.spots.length).toBeGreaterThan(0)
++  })
++})

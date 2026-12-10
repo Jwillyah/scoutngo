@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blowsToward, conditionWords, feelsWhy, fullMoonWords, pastRainMm, PAST_RAIN_SAY_MM, summarySentences, sunArc, visibilityWords, weekBar, windTrend, type GlassHour } from '../src/core/weatherGlass.ts'
+import { blowsToward, compassTicks, dayPrecipMm, gaugeAngle, GAUGE_HI_HPA, GAUGE_LO_HPA, onRing, precipWords, rainTileBig, trendArrow, conditionWords, feelsWhy, fullMoonWords, pastRainMm, PAST_RAIN_SAY_MM, summarySentences, sunArc, visibilityWords, weekBar, windTrend, type GlassHour } from '../src/core/weatherGlass.ts'
 
 /*
  * THE SKY GLASS PAGE'S WORDS (Batch SIMPLE-7, Section 1, W1): built in code
@@ -84,5 +84,77 @@ describe('the shapes', () => {
     expect(sunArc(H(0), H(-2), H(2))).toBe(0.5)
     expect(sunArc(H(5), H(-2), H(2))).toBeNull()
     expect(sunArc(H(0), null, H(2))).toBeNull()
+  })
+})
+
+/*
+ * SIMPLE-8, 3.1 + 4.3: the Rain tile's known zero, the Precipitation tile's
+ * totals, the pressure gauge and the compass ring, all arithmetic here.
+ */
+describe('the Rain tile (3.1): "Dry" for a known zero, no tile for nothing known', () => {
+  it('a known zero is "Dry", never a dash and "the forecast did not say"', () => {
+    expect(rainTileBig(0, true)).toBe('Dry')
+    expect(rainTileBig(0, false)).toBe('Dry')
+  })
+  it('nothing known: null (the tile is not drawn)', () => {
+    expect(rainTileBig(null, true)).toBeNull()
+  })
+  it('rain: inches or mm, as before', () => {
+    expect(rainTileBig(21.6, true)).toBe('.85"')
+    expect(rainTileBig(4.25, false)).toBe('4.3 mm')
+  })
+})
+
+describe('the Precipitation tile (4.3): a local day summed from the hours', () => {
+  const ZONE = 'America/New_York'
+  /* 9 Dec 2026, EST (UTC-5): the day's hours end at 06Z on the 9th through 05Z on the 10th. */
+  const start = Date.parse('2026-12-09T00:00:00Z')
+  const series = (mm: (h: number) => number | null) => Array.from({ length: 72 }, (_, i) => ({ at: start + i * 3_600_000, mm: mm(i) }))
+  it('sums the 24 hours that end in the venue\'s day', () => {
+    /* 0.1 mm in each hour ending 06Z..05Z next day (indexes 6..29): 2.4 mm. */
+    expect(dayPrecipMm(series((i) => (i >= 6 && i <= 29 ? 0.1 : 5)), '2026-12-09', ZONE)).toBeCloseTo(2.4, 5)
+  })
+  it('a day not all in the series: null, never a partial total', () => {
+    expect(dayPrecipMm(series(() => 0).slice(10), '2026-12-09', ZONE)).toBeNull()
+    expect(dayPrecipMm(series((i) => (i === 12 ? null : 0)), '2026-12-09', ZONE)).toBeNull()
+  })
+  it('said as Apple says it', () => {
+    expect(precipWords(0, true)).toBe('0"')
+    expect(precipWords(0.8, true)).toBe('<0.05"')
+    expect(precipWords(5.08, true)).toBe('0.2"')
+    expect(precipWords(31.75, true)).toBe('1.25"')
+    expect(precipWords(0, false)).toBe('0 mm')
+    expect(precipWords(0.3, false)).toBe('<0.5 mm')
+    expect(precipWords(4.24, false)).toBe('4.2 mm')
+    expect(precipWords(null, true)).toBeNull()
+  })
+})
+
+describe('the pressure gauge (4.3)', () => {
+  it('the needle: straight up mid-scale, clamped at the ends, null when not known', () => {
+    expect(gaugeAngle((GAUGE_LO_HPA + GAUGE_HI_HPA) / 2)).toBe(0)
+    expect(gaugeAngle(GAUGE_LO_HPA - 30)).toBe(-120)
+    expect(gaugeAngle(GAUGE_HI_HPA + 30)).toBe(120)
+    expect(gaugeAngle(null)).toBeNull()
+  })
+  it('the trend\'s arrow', () => {
+    expect(trendArrow('rising')).toBe('↑')
+    expect(trendArrow('falling')).toBe('↓')
+    expect(trendArrow('steady')).toBe('→')
+    expect(trendArrow(null)).toBeNull()
+  })
+})
+
+describe('the compass ring (4.3)', () => {
+  it('a tick every 5°, long every 30°, none on the quarters (the letters\')', () => {
+    const t = compassTicks(5)
+    expect(t.length).toBe(72 - 4)
+    expect(t.some((x) => x.deg % 90 === 0)).toBe(false)
+    expect(t.filter((x) => x.long).map((x) => x.deg)).toEqual([30, 60, 120, 150, 210, 240, 300, 330])
+  })
+  it('points on the ring, clockwise from north', () => {
+    expect(onRing(50, 50, 40, 0)).toEqual({ x: 50, y: 10 })
+    expect(onRing(50, 50, 40, 90)).toEqual({ x: 90, y: 50 })
+    expect(onRing(50, 50, 40, 180)).toEqual({ x: 50, y: 90 })
   })
 })

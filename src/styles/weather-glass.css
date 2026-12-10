@@ -247,9 +247,10 @@
 }
 .wglass__compass {
   position: relative;
+  flex: none;
   align-self: center;
-  width: 84px;
-  height: 84px;
+  width: 116px;
+  height: 116px;
 }
 .wglass__compass svg {
   width: 100%;
@@ -262,8 +263,9 @@
 }
 .wglass__n {
   fill: rgb(255 255 255 / 0.8);
-  /* As drawn: the 100-unit viewBox at 84 px, so 15 is 12.6 px on the glass (audit-style: nothing under 12 px). */
-  font-size: 15px;
+  /* As drawn: the 100-unit viewBox at 116 px, so 11 is 12.8 px on the glass (audit-style: nothing under 12 px). */
+  font-size: 11px;
+  font-weight: var(--weight-medium);
   text-anchor: middle;
 }
 .wglass__arrow {
@@ -273,26 +275,21 @@
 .wglass__head {
   fill: var(--white);
 }
-.wglass__hub {
-  fill: var(--d-card-solid);
+.wglass__tail {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 2;
 }
 .wglass__speed {
-  position: absolute;
-  top: 31px;
-  left: 0;
-  right: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
   text-align: center;
   line-height: 1;
 }
 .wglass__unit {
-  position: absolute;
-  top: 50px;
-  left: 0;
-  right: 0;
   font-size: 0.75rem;
   text-align: center;
+  line-height: 1.1;
 }
 .wglass__arc {
   width: 100%;
@@ -369,4 +366,155 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-normal);
   opacity: 0.85;
+}
+
+/* ---------------------------------------------------------------- SIMPLE-8, 3.1 + 4.3 */
+/* 3.1: the 48 hours sit in the summary's card itself, not in a card of their own (.hstrip's ground and edge). */
+.wglass .wglass__hours {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+/* 3.1 + 4.3: Apple's filled icons, each part its own colour (src/components/SkyIconFilled.tsx); never the browser's black. */
+.skyfill {
+  flex: none;
+  overflow: visible;
+}
+.skyfill__sun {
+  fill: var(--sun);
+}
+.skyfill__ray {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.skyfill__fog {
+  stroke: var(--white);
+}
+.skyfill__cloud,
+.skyfill__moon,
+.skyfill__snow {
+  fill: var(--white);
+}
+.skyfill__snow {
+  stroke: var(--white);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.skyfill__rain {
+  fill: none;
+  stroke: var(--d-tide);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.skyfill__bolt {
+  fill: var(--sun);
+}
+.wglass__dayicon {
+  width: 24px;
+  height: 24px;
+}
+/* 3.1 + 4.3: the 7 days across the whole card: day · icon over rain % · low · the week's range bar · high. */
+.wglass .wglass__week {
+  align-items: stretch;
+}
+.wglass .wglass__day {
+  width: 100%;
+  grid-template-columns: 3.3em 2.6em 2.4em minmax(0, 1fr) 2.4em;
+  gap: 10px;
+}
+/* 4.3: a tile's header, its line icon and its label (src/components/LineIcons.tsx). */
+.wglass__tile .wglass__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wglass__licon {
+  width: 15px;
+  height: 15px;
+}
+/* 4.3: Wind across both columns, Apple's: the rows, and the ring beside them. */
+.wglass .wglass__tile--wide {
+  grid-column: 1 / -1;
+}
+.wglass__windbody {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+.wglass__rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.wglass__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--d-edge);
+  font-size: var(--text-md);
+}
+.wglass__row:last-child {
+  border-bottom: 0;
+}
+.wglass__row b {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.wglass__mid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.wglass__tick {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 1;
+}
+.wglass__tick--long {
+  stroke: rgb(255 255 255 / 0.8);
+  stroke-width: 1.4;
+}
+/* 4.3: Pressure as a gauge, its needle and the trend's arrow. */
+.wglass__gauge {
+  position: relative;
+  align-self: center;
+  width: 108px;
+  height: 100px;
+}
+.wglass__gauge svg {
+  width: 100%;
+  height: 100%;
+}
+.wglass__mid--gauge {
+  padding-top: 10px;
+}
+.wglass__mid--gauge .wglass__speed {
+  font-size: var(--text-md);
+}
+.wglass__arrowword {
+  min-height: 1em;
+  font-size: var(--text-md);
+  line-height: 1;
+}
+.wglass__needle {
+  stroke: var(--white);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+/* The day's stretch of the week's one gradient (clip-path set per day): cool on the left, warm on the right. */
+.wglass__fill--week {
+  left: 0;
+  right: 0;
+  border-radius: 3px;
 }

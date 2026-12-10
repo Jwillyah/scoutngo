@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { WEATHER_GLASS, WEATHER_HOUR_HEADLINE } from '../config/flags.ts'
+import { WEATHER_AVERAGES_TILE, WEATHER_GLASS, WEATHER_HOUR_HEADLINE } from '../config/flags.ts'
 import { weatherDoor } from '../lib/weatherDoor.ts'
 import { GLASS_TILE_OPENS, GLASS_TILES } from '../core/weatherGlass.ts'
 
@@ -21,6 +21,9 @@ vi.mock('../lib/useLiveSky.ts', () => ({ useLiveSky: () => null }))
 vi.mock('./RadarStrip.tsx', () => ({ RadarStrip: () => <div className="rstrip" /> }))
 vi.mock('./MarineLine.tsx', () => ({ MarineLine: () => null }))
 const { WeatherPage } = await import('./WeatherPage.tsx')
+const { WindCompass, PressureGauge, COMPASS_HUB } = await import('./WeatherGlass.tsx')
+/* SIMPLE-8, 3.1: nothing known, the Rain and Precipitation tiles are not drawn (never "— · the forecast did not say" for them). */
+const SHOWN_EMPTY = GLASS_TILES.filter((k) => k !== 'rain' && k !== 'precip')
 
 /* tests/noUpsell.test.ts's own rule. */
 const UPSELL = /\b(?:upgrade|unlock|premium)|\bads?\b/i
@@ -51,7 +54,7 @@ describe('the Weather page is Sky Glass (W1)', () => {
     const order = [at('data-spot-name'), at('wglass__temp'), at('data-condition'), at('data-summary'), at('wpage__hours--48'), at('wpage__note'), at('rstrip'), at('wglass__tiles'), at('No ads. No account. Your spots stay on your phone.')]
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(h.match(/class="hstrip__step wglass__hour"/g)?.length).toBe(48)
-    expect([...h.matchAll(/wtile wglass__tile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual([...GLASS_TILES])
+    expect([...h.matchAll(/wtile wglass__tile wtile--([a-z]+)/g)].map((m) => m[1])).toEqual(SHOWN_EMPTY)
     expect(h).toContain('How we got this')
   })
   it('nothing known yet: dashes and "the forecast did not say", never a zero', () => {
@@ -71,7 +74,7 @@ describe('the Weather page is Sky Glass (W1)', () => {
     expect(Object.keys(GLASS_TILE_OPENS)).toEqual([...GLASS_TILES])
     for (const to of Object.values(GLASS_TILE_OPENS)) expect(['wind', 'sky', 'sky-night', 'radar', 'details']).toContain(to)
     const h = page()
-    expect([...h.matchAll(/data-tile-open="([a-z-]+)"/g)].map((m) => m[1])).toEqual(GLASS_TILES.map((k) => GLASS_TILE_OPENS[k]))
+    expect([...h.matchAll(/data-tile-open="([a-z-]+)"/g)].map((m) => m[1])).toEqual(SHOWN_EMPTY.map((k) => GLASS_TILE_OPENS[k]))
     expect(h).not.toMatch(/planner|Plan a shoot/i)
   })
   it('the fog door still opens the one page behind the flag (its fog window)', () => {
@@ -114,5 +117,63 @@ describe('the Weather page is Sky Glass (W1)', () => {
     expect(h).toContain('data-weather-home')
     expect(h).not.toContain('ppage')
     expect(h).not.toContain('data-spot-name')
+  })
+  /* SIMPLE-8, 3.1 (8 Dec 10:12 PM) and 4.3: the hour icons were black on navy; the Rain tile said a dash for nothing known. */
+  it('every sky icon on the page is the filled, coloured kind (never the browser\'s black)', () => {
+    for (const layout of ['page', 'home'] as const) {
+      const h = page({ layout })
+      const icons = [...h.matchAll(/<svg class="([^"]*wglass__(?:icon|dayicon)[^"]*)"/g)].map((m) => m[1])
+      expect(icons.length, layout).toBeGreaterThan(0)
+      for (const c of icons) expect(c, layout).toMatch(/^skyfill /)
+      expect(h, layout).not.toMatch(/<svg class="wglass__icon"/)
+    }
+  })
+  it('no Averages tile: the app fetches no climate normals (9 Dec, skipped for v1)', () => {
+    expect(WEATHER_AVERAGES_TILE).toBe(false)
+    expect(page()).not.toContain('wtile--averages')
+  })
+  it('nothing known: no Rain tile, and never "last 6 h: the forecast did not say"', () => {
+    const h = page()
+    expect(h).not.toContain('wtile--rain')
+    expect(h).not.toContain('last 6 h: the forecast did not say')
+  })
+  it('every tile header has its line icon (src/components/LineIcons.tsx)', () => {
+    const h = page()
+    const heads = [...h.matchAll(/<span class="wtile__label wglass__label">(.*?)<\/span>/g)].map((m) => m[1])
+    expect(heads.length).toBe(SHOWN_EMPTY.length)
+    for (const x of heads) expect(x).toMatch(/data-line-icon="[a-z]+"/)
+  })
+  it('Wind across both columns, its wind, gusts and direction rows; Pressure a gauge', () => {
+    const h = page()
+    expect(h).toMatch(/wtile--wind wglass__tile--wide/)
+    for (const w of ['Wind', 'Gusts', 'Direction']) expect(h).toContain(`<span>${w}</span>`)
+    expect(h).toContain('wglass__gauge')
+  })
+})
+
+describe('the compass ring and the gauge (SIMPLE-8, 3.1 + 4.3)', () => {
+  it('the ring has its ticks and N E S W; the arrow never enters the hub, where the speed is', () => {
+    for (const toward of [0, 45, 200, 315]) {
+      const h = renderToStaticMarkup(<WindCompass toward={toward} speed="5" unit="mph" />)
+      expect(h.match(/class="wglass__tick/g)?.length).toBe(68)
+      for (const w of ['N', 'E', 'S', 'W']) expect(h).toContain(`>${w}</text>`)
+      const arrow = /<g transform="rotate\([^"]+\)" data-arrow="[^"]*">(.*?)<\/g>/.exec(h)?.[1] ?? ''
+      const ys = [...arrow.matchAll(/y[12]="([\d.]+)"/g)].map((m) => Number(m[1]))
+      expect(ys.length).toBe(4)
+      for (const y of ys) expect(Math.abs(y - 50), String(y)).toBeGreaterThanOrEqual(COMPASS_HUB)
+      expect(h).toContain('<span class="wglass__speed num">5</span>')
+    }
+  })
+  it('no wind known: the ring, no arrow, a dash', () => {
+    const h = renderToStaticMarkup(<WindCompass toward={null} speed="—" unit="mph" />)
+    expect(h).not.toContain('data-arrow')
+    expect(h).toContain('>—<')
+  })
+  it('the gauge: the needle at its angle, the trend\'s arrow over the value', () => {
+    const h = renderToStaticMarkup(<PressureGauge needle={12} arrow="↑" trend="rising" value="30.12" unit="inHg" />)
+    expect(h).toContain('rotate(12 50 54)')
+    expect(h).toContain('>↑<')
+    expect(h).toContain('>30.12<')
+    expect(renderToStaticMarkup(<PressureGauge needle={null} arrow={null} trend={null} value="—" unit="" />)).not.toContain('data-needle')
   })
 })

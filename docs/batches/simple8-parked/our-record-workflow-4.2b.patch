@@ -1,0 +1,124 @@
+diff --git a/.github/workflows/our-record.yml b/.github/workflows/our-record.yml
+new file mode 100644
+index 0000000..1e5c516
+--- /dev/null
++++ b/.github/workflows/our-record.yml
+@@ -0,0 +1,52 @@
++# "OUR RECORD", NIGHTLY (SIMPLE-8, 4.2; docs/our-record.md B; decided 9 Dec).
++#
++# Scores our forecasts at the curated spots against public observations
++# (scripts/record/build-record.ts, record/midatl.json) and commits the file
++# to public/record/v1/, where the app's own host serves it.
++#
++# PUBLIC DATA ONLY: Iowa State's ASOS archive, Open-Meteo previous runs at the
++# curated spots' public coordinates, NOAA CO-OPS. Nothing about any user is
++# read, and nothing is sent anywhere but those public services, as
++# `ScoutNGo (+https://github.com/Jwillyah/scoutngo)`.
++#
++# It commits ONLY public/record/, and refuses to commit if anything else is
++# staged. A failed source stops the run with nothing written (the script is
++# never partial), and yesterday's file stays. Runs after model-skill (07:30).
++name: our-record
++
++on:
++  schedule:
++    - cron: '0 8 * * *'
++  workflow_dispatch:
++
++permissions:
++  contents: write
++
++concurrency:
++  group: our-record
++  cancel-in-progress: false
++
++jobs:
++  build:
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 24
++          cache: npm
++      - run: npm ci
++      - name: Build the record into public/
++        run: node scripts/record/build-record.ts record/midatl.json public
++      - name: Commit public/record only
++        run: |
++          git config user.name "github-actions[bot]"
++          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
++          git add public/record
++          outside=$(git diff --cached --name-only | grep -v '^public/record/' || true)
++          if [ -n "$outside" ]; then echo "refusing: staged outside public/record/:"; echo "$outside"; exit 1; fi
++          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
++          git commit -m "Our record $(date -u +%F)" -- public/record
++          git pull --rebase
++          git push
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 8d9f51c..6f1fda2 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -84,9 +84,11 @@ formatting problem.
+ ## Pushing
+ 
+ Pushing stays a thing the user asks for. Never add an auto-push. One exception,
+-decided 9 Nov: the nightly model-skill workflow
+-(`.github/workflows/model-skill.yml`) may commit and push `public/skill/` and
+-nothing else. It is the only workflow with `contents: write`; the repo's
+-default workflow permission stays read-only. Nothing else auto-pushes. Every report
++two workflows: the nightly model-skill workflow
++(`.github/workflows/model-skill.yml`, decided 9 Nov) may commit and push
++`public/skill/` and nothing else, and the nightly our-record workflow
++(`.github/workflows/our-record.yml`, decided 9 Dec) may commit and push
++`public/record/` and nothing else. They are the only workflows with
++`contents: write`; the repo's default workflow permission stays read-only. Nothing else auto-pushes. Every report
+ ends with the push state, and if anything is unpushed that goes in the first
+ line.
+diff --git a/tests/workflowPermissions.test.ts b/tests/workflowPermissions.test.ts
+index 54c389a..c48a7e8 100644
+--- a/tests/workflowPermissions.test.ts
++++ b/tests/workflowPermissions.test.ts
+@@ -2,10 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
+ import { describe, expect, it } from 'vitest'
+ 
+ /*
+- * CLAUDE.md, Pushing (decided 9 Nov): the nightly model-skill workflow is the
+- * one thing that pushes on its own, and only public/skill/. The repo's default
+- * workflow token stays read-only, so write has to be asked for in the YAML;
+- * this pins that no other workflow asks, and that this one stages nothing else.
++ * CLAUDE.md, Pushing (decided 9 Nov; 9 Dec): two nightly workflows push on
++ * their own, model-skill only public/skill/ and our-record only public/record/.
++ * The repo's default workflow token stays read-only, so write has to be asked
++ * for in the YAML; this pins that no other workflow asks, and that each stages
++ * nothing else.
+  */
+ const DIR = '.github/workflows'
+ const files = readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f))
+@@ -13,7 +14,7 @@ const files = readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f))
+ describe('workflow write permissions', () => {
+   it('only model-skill.yml asks for contents: write', () => {
+     const writers = files.filter((f) => /contents:\s*write/.test(readFileSync(`${DIR}/${f}`, 'utf8')))
+-    expect(writers).toEqual(['model-skill.yml'])
++    expect(writers).toEqual(['model-skill.yml', 'our-record.yml'])
+   })
+ 
+   it('model-skill stages public/skill and nothing else, and never force-pushes', () => {
+@@ -23,4 +24,16 @@ describe('workflow write permissions', () => {
+     expect(y).not.toMatch(/git commit -a|git add -A|git add \.|--force|-f\b.*push/)
+     expect(y).not.toMatch(/permissions:[\s\S]*?(actions|pull-requests|issues|packages|deployments):\s*write/)
+   })
++
++  /* SIMPLE-8, 4.2: "Our record" (docs/our-record.md B), its own workflow, writing public/record/ only. */
++  it('our-record stages public/record and nothing else, refuses anything else staged, and never force-pushes', () => {
++    const y = readFileSync(`${DIR}/our-record.yml`, 'utf8')
++    const adds = [...y.matchAll(/git add ([^\n]+)/g)].map((m) => m[1].trim())
++    expect(adds).toEqual(['public/record'])
++    expect(y).toContain("grep -v '^public/record/'")
++    expect(y).toMatch(/git commit [^\n]*-- public\/record\n/)
++    expect(y).not.toMatch(/git commit -a|git add -A|git add \.|--force|-f\b.*push/)
++    expect(y).not.toMatch(/permissions:[\s\S]*?(actions|pull-requests|issues|packages|deployments):\s*write/)
++    expect(y).toContain('node scripts/record/build-record.ts record/midatl.json public')
++  })
+ })

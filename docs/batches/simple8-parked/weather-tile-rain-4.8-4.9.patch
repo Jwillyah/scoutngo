@@ -1,5 +1,567 @@
+diff --git a/docs/batches/simple8-parked/README.md b/docs/batches/simple8-parked/README.md
+index 50e2198..5b241b3 100644
+--- a/docs/batches/simple8-parked/README.md
++++ b/docs/batches/simple8-parked/README.md
+@@ -1,8 +1,3 @@
+ # SIMPLE-8 · parked pieces (9 Dec run)
+ 
+ Each is complete as written and unit-tested in its agent's tree; none is on main.
+-
+-## weather-tile-rain-4.8-4.9.patch · home Weather tile and rain banner (4.8, 4.9)
+-Base: the tree of 977a6c4 + 4.1 (= main at 238e4a7 for these files). Not dry-run; the last edit (useRainHold) is not re-checked by tsc/lint.
+-Nowcast-wet hours show the rain icon on the home strip; the dashed stubs removed (dry quarters not drawn); banner hysteresis (src/core/rainHold.ts: holds until 2 dry updates, then "Rain no longer expected" for 10 min); rain calls kept 36 h on the phone (src/lib/rainRecord.ts); tile: big temp, "H 53° · L 45°" under it, one condition.
+-Risk: home fit at 390×664 (the H/L line adds height).
+diff --git a/docs/batches/simple8-parked/weather-tile-rain-4.8-4.9.patch b/docs/batches/simple8-parked/weather-tile-rain-4.8-4.9.patch
+deleted file mode 100644
+index 140a643..0000000
+--- a/docs/batches/simple8-parked/weather-tile-rain-4.8-4.9.patch
++++ /dev/null
+@@ -1,510 +0,0 @@
+-diff --git a/scripts/audit-home-fit.mjs b/scripts/audit-home-fit.mjs
+-index bbf2611..4e44a13 100644
+---- a/scripts/audit-home-fit.mjs
+-+++ b/scripts/audit-home-fit.mjs
+-@@ -143,7 +143,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
+-     overflowY: getComputedStyle(strip).overflowY,
+-     touch: getComputedStyle(strip).touchAction,
+-   }
+--  for (const w of home.querySelectorAll('.htile__value, .htile__line, .homep__statuswords, .htile__label, .htile__tag, .hwtile__line, .hwtile__rainline, .hwtile__temp, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
+-+  for (const w of home.querySelectorAll('.htile__value, .htile__line, .homep__statuswords, .htile__label, .htile__tag, .hwtile__line, .hwtile__rainline, .hwtile__temp, .hwtile__hl, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
+-     const st = getComputedStyle(w)
+-     if (st.display === 'none' || st.visibility === 'hidden') continue
+-     const r = w.getBoundingClientRect()
+-diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+-index ea08bd5..d32a1f9 100644
+---- a/src/components/TileHome.tsx
+-+++ b/src/components/TileHome.tsx
+-@@ -6,8 +6,8 @@ import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/hom
+- import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
+- import { rainLine, type RainHour } from '../core/homeRainLine.ts'
+- import { firstFun, tideAt } from '../core/homeCards.ts'
+--import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+--import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+-+import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+-+import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+- import { moonPass } from '../core/moonPass.ts'
+- import { localDate } from '../core/moonTimes.ts'
+- import { surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
+-@@ -20,6 +20,8 @@ import { skyCondition } from '../core/skyWord.ts'
+- import { skyNowLine } from '../core/weatherSkyNow.ts'
+- import { skyNowHere } from '../lib/skyNowHere.ts'
+- import { tempNowHere } from '../lib/tempNowHere.ts'
+-+import { useRainHold } from '../lib/rainRecord.ts'
+-+import { FADE_MS as RAIN_FADE_MS } from '../core/rainHold.ts'
+- import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
+- import { compassPoint } from '../core/field.ts'
+- import { distanceMeters } from '../core/geo.ts'
+-@@ -278,6 +280,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+-   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
+-   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
+-   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
+-+  /* SIMPLE-8, 4.9: the rain card holds until the nowcast's next two updates agree it is dry, then says so (src/core/rainHold.ts); every call is kept on the phone (src/lib/rainRecord.ts). */
+-+  const rainHold = useRainHold(venue, fr.rain === null ? null : { state: fr.rain.state, startsAt: fr.rain.startsAt, intensity: fr.rain.intensity }, now)
+-   useRainMoonAlerts(fr.rain, moonHomeMoment(now, venue.lat, venue.lon, timeZone), now, timeZone)
+- 
+-   const wx = brief.wx
+-@@ -420,6 +424,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+-             timeZone,
+-             lat: venue.lat,
+-             lon: venue.lon,
+-+            nowcast: rain === null ? null : rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })),
+-             hour: (t, first) => {
+-               /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
+-               const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
+-@@ -507,7 +512,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+-     const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
+-     const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
+-     const r = wShown?.rain ?? null
+--    const rainM = r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)
+-+    const held = rainHold.call
+-+    const rainM =
+-+      rainGoneMoment(rainHold.gone, now, timeZone, RAIN_FADE_MS) ??
+-+      (held !== null ? rainMoment({ state: held.state, startsAt: held.startsAt === null ? null : new Date(held.startsAt), intensity: held.intensity }, now, timeZone) : r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone))
+-     const f = wShown?.fog ?? null
+-     /* Addendum 6, G5: the fog and a warning are the alert strip's lines, not cards (src/config/flags.ts HOME_FOG_MOMENT, HOME_WARNING_MOMENT). */
+-     const fogM = !HOME_FOG_MOMENT || f == null ? null : fogMoment({ line: f.line, now: { say: f.say ?? null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
+-@@ -515,7 +523,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+-     const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
+-     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
+-     return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
+--  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine]) // eslint-disable-line react-hooks/exhaustive-deps
+-+  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold]) // eslint-disable-line react-hooks/exhaustive-deps
+- 
+-   /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
+-   const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
+-@@ -1074,13 +1082,13 @@ function Gauge({ c }: { c: number }) {
+- 
+- /** The rain's next two hours, 15 minutes a bar (src/core/rainNow.ts rainBars); a dry quarter a stub, an unsaid one nothing. */
+- function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }[] }) {
+--  const top = Math.max(0.5, ...bars.map((b) => b.mm ?? 0))
+-   const w = 64 / Math.max(1, bars.length)
+-   return (
+-     <svg className="hwtile__rainbars" viewBox="0 0 64 16" preserveAspectRatio="none" aria-hidden="true" data-rain-bars={bars.length}>
+--      {bars.map((b, i) =>
+--        b.mm === null ? null : <rect key={b.from} x={i * w + 0.75} y={16 - Math.max(1.5, (b.mm / top) * 16)} width={Math.max(1, w - 1.5)} height={Math.max(1.5, (b.mm / top) * 16)} rx="1" className={b.mm > 0 ? 'hwtile__rainbar hwtile__rainbar--wet' : 'hwtile__rainbar'} />,
+--      )}
+-+      {/* SIMPLE-8, 4.8: wet quarters only; a row of dry stubs read as a stray dashed line (src/core/homeWeather.ts rainBarsDrawn). */}
+-+      {rainBarsDrawn(bars).map((b) => (
+-+        <rect key={b.from} x={b.slot * w + 0.75} y={16 - Math.max(1.5, b.share * 16)} width={Math.max(1, w - 1.5)} height={Math.max(1.5, b.share * 16)} rx="1" className="hwtile__rainbar hwtile__rainbar--wet" />
+-+      ))}
+-     </svg>
+-   )
+- }
+-@@ -1136,6 +1144,12 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+-         <span className="hwtile__temp num" data-shared="temp" data-value={t === null ? '' : deg(t)}>
+-           {shown === null ? <Skel /> : t === null ? '—' : deg(t)}
+-         </span>
+-+        {/* SIMPLE-8, 4.9: the high and low under the number, smaller and dimmer, so they never read as another hour. */}
+-+        {shown === null ? null : (
+-+          <span className="hwtile__hl num" data-hl>
+-+            {`H ${deg(w?.hiC ?? null)} · L ${deg(w?.loC ?? null)}`}
+-+          </span>
+-+        )}
+-         {/* SIMPLE-8, 4.1: where the number came from, quietly: the station and its report's time, or "forecast". */}
+-         {shown === null || t === null || w?.tempSrc == null ? null : (
+-           <span className="hwtile__src" data-temp-src={w.tempSrc}>
+-@@ -1185,7 +1199,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+-               >
+-                 <span className="hwtile__at">{top}</span>
+-                 {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className="hwtile__icon" />}
+--                {rainy ? <span className="hwtile__rain num">{s.rainPct === null || s.rainPct < RAIN_SHOW_PCT ? '' : `${s.rainPct}%`}</span> : null}
+-+                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ s.rainPct === null ? '' : `${s.rainPct}%`}</span> : null}
+-                 <span className="hwtile__t num">{s.kind === 'sun' ? (s.sun === 'sunrise' ? 'rise' : 'set') : deg(s.tC)}</span>
+-               </button>
+-             )
+-@@ -1201,7 +1215,8 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+-         ) : shown === null ? (
+-           <Skel wide />
+-         ) : (
+--          `${words} · H${deg(w?.hiC ?? null)} L${deg(w?.loC ?? null)}`
+-+          /* SIMPLE-8, 4.9: line 2 is ONE short condition; the high and low sit under the number. */
+-+          words
+-         )}
+-       </span>
+-       {/* B5: the rain line opens the Weather map on Radar at now; its "map ›" says so. No line, no link (nothing to say). */}
+-diff --git a/src/components/homeLastSaved.test.tsx b/src/components/homeLastSaved.test.tsx
+-index 59f7069..884f74f 100644
+---- a/src/components/homeLastSaved.test.tsx
+-+++ b/src/components/homeLastSaved.test.tsx
+-@@ -49,7 +49,9 @@ describe('S2.6 drawn', () => {
+-     expect(t).not.toContain('hskel')
+-     expect(words(t)).not.toContain("The hours didn't load")
+-     expect(words(t)).not.toContain('H— L—')
+--    expect(words(t)).toContain('Partly cloudy · H57° L43°')
+-+    /* SIMPLE-8, 4.9: the condition alone on its line; the high and low under the number. */
+-+    expect(words(t)).toContain('Partly cloudy')
+-+    expect(words(t)).toContain('H 57° · L 43°')
+-     expect(t.match(/data-slot="hour"/g)?.length ?? 0).toBeGreaterThan(5)
+-   })
+- })
+-diff --git a/src/components/tempNowOne.test.tsx b/src/components/tempNowOne.test.tsx
+-index c39a018..d38b1d1 100644
+---- a/src/components/tempNowOne.test.tsx
+-+++ b/src/components/tempNowOne.test.tsx
+-@@ -81,7 +81,7 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
+-     const t = tile()
+-     expect(tempOf(t)).toBe('34°')
+-     expect(/aria-label="Now, (\d+°)/.exec(t)?.[1]).toBe('34°')
+--    expect(/class="hwtile__line">[^<]* · H([^ <]+) L([^ <]+)</.exec(t)?.slice(1)).toEqual(['45°', '34°'])
+-+    expect(/data-hl="[^"]*">([^<]*)</.exec(t)?.[1]).toBe('H 45° · L 34°')
+-     expect(deg(tempNowHere(WX, input.obs as never, NOW, ZONE).now.tempC)).toBe(tempOf(t))
+-   })
+-   /*
+-@@ -97,7 +97,7 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
+-     expect(tempOf(t)).toBe('45°')
+-     expect(tempOf(t)).toBe(deg(sel.now.tempC))
+-     /* The sky word is the forecast's too here: its line says "forecast" once for both, and no second "forecast" under the number. */
+--    expect(/class="hwtile__line">([^<]*)</.exec(t)?.[1]).toMatch(/ · forecast · H/)
+-+    expect(/class="hwtile__line">([^<]*)</.exec(t)?.[1]).toMatch(/ · forecast$/)
+-     expect(srcOf(t)).toBeNull()
+-   })
+-   it('no report: the forecast on the tile; nothing at all: a dash on both', () => {
+-diff --git a/src/core/homeTiles.ts b/src/core/homeTiles.ts
+-index 2e02dca..0cf75c2 100644
+---- a/src/core/homeTiles.ts
+-+++ b/src/core/homeTiles.ts
+-@@ -323,6 +323,23 @@ export function rainMoment(r: { state: string; startsAt: Date | null; intensity:
+-   }
+- }
+- 
+-+/**
+-+ * SIMPLE-8, 4.9: a rain call the nowcast's next two updates cleared
+-+ * (src/core/rainHold.ts) is not dropped without a word: "Rain no longer
+-+ * expected", until FADE_MS after it cleared.
+-+ */
+-+export function rainGoneMoment(g: { call: { startsAt: number | null }; at: number } | null, now: Date, timeZone: string, fadeMs: number): Moment | null {
+-+  if (g === null || now.getTime() - g.at >= fadeMs) return null
+-+  return {
+-+    kind: 'rain',
+-+    at: new Date(g.at),
+-+    eyebrow: 'Rain no longer expected',
+-+    line: g.call.startsAt === null ? 'The radar and the forecast cleared it' : `It was due ${clock(new Date(g.call.startsAt), timeZone)}`,
+-+    target: 'weather',
+-+    until: new Date(g.at + fadeMs),
+-+  }
+-+}
+-+
+- /**
+-  * FOG (Batch SIMPLE-3, Section 1.2): fog now, or a window starting within
+-  * 3 h (src/core/fogRisk.ts fogLine), said in the fog's own phrase. Addendum
+-diff --git a/src/core/homeWeather.ts b/src/core/homeWeather.ts
+-index b11a466..8db08b2 100644
+---- a/src/core/homeWeather.ts
+-+++ b/src/core/homeWeather.ts
+-@@ -52,6 +52,29 @@ export interface StripIn {
+-   /** The hour's sky, temperature and chance of rain (%), read at `t` (the hour's half past, or now for the first). */
+-   hour: (t: Date, first: boolean) => { icon: SkyIcon | null; tC: number | null; rainPct: number | null }
+-   hours?: number
+-+  /** SIMPLE-8, 4.8: the nowcast's quarter hours (src/core/rainNow.ts bars: start ms, mm), so an hour it says rains shows rain. */
+-+  nowcast?: readonly { from: number; mm: number | null }[] | null
+-+}
+-+
+-+/**
+-+ * SIMPLE-8, 4.8: does the nowcast put rain in the hour starting at
+-+ * `hourStart`. 9 Dec at 8:15 AM the card said "Rain in 39 min · from 8:55 AM"
+-+ * while the strip's 9a showed a plain cloud and no chance: the strip read the
+-+ * hourly forecast only.
+-+ */
+-+/**
+-+ * SIMPLE-8, 4.8: the rain row's bars to draw: only the wet quarter hours,
+-+ * each its slot (0..n-1) and height as a share of the wettest. A dry quarter
+-+ * drew a 1.5 px stub, and a row of them read as a stray dashed line under the
+-+ * tile; now a dry quarter is empty space.
+-+ */
+-+export function rainBarsDrawn(bars: readonly { from: number; mm: number | null }[]): { slot: number; from: number; share: number }[] {
+-+  const top = Math.max(0.5, ...bars.map((b) => b.mm ?? 0))
+-+  return bars.flatMap((b, slot) => (b.mm === null || !(b.mm > 0) ? [] : [{ slot, from: b.from, share: b.mm / top }]))
+-+}
+-+
+-+export function nowcastWetHour(bars: readonly { from: number; mm: number | null }[] | null | undefined, hourStart: number): boolean {
+-+  return (bars ?? []).some((b) => b.mm !== null && b.mm > 0 && b.from >= hourStart && b.from < hourStart + HOUR)
+- }
+- 
+- const weekday = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
+-@@ -66,13 +89,16 @@ export function weatherStrip(i: StripIn): StripSlot[] {
+-     const first = k === 0
+-     const v = i.hour(first ? i.now : new Date(at + HOUR / 2), first)
+-     const wall = wallClock(new Date(at), i.timeZone)
+-+    /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). */
+-+    const wet = nowcastWetHour(i.nowcast, at)
+-+    const pctOk = v.rainPct !== null && Number.isFinite(v.rainPct)
+-     return {
+-       kind: 'hour',
+-       at,
+-       dayBreak: !first && wall !== null && wall.hour === 0,
+--      icon: v.icon,
+-+      icon: wet ? 'rain' : v.icon,
+-       tC: v.tC,
+--      rainPct: v.rainPct !== null && Number.isFinite(v.rainPct) && v.rainPct >= RAIN_SHOW_PCT ? Math.round(v.rainPct) : null,
+-+      rainPct: pctOk && (wet || (v.rainPct as number) >= RAIN_SHOW_PCT) ? Math.round(v.rainPct as number) : null,
+-       sun: null,
+-     }
+-   })
+-diff --git a/src/core/rainHold.ts b/src/core/rainHold.ts
+-new file mode 100644
+-index 0000000..c5d20d3
+---- /dev/null
+-+++ b/src/core/rainHold.ts
+-@@ -0,0 +1,64 @@
+-+/*
+-+ * THE RAIN CARD HOLDS (SIMPLE-8, 4.9). 9 Dec at 8:15 AM the home said "Rain
+-+ * in 39 min · Light · from 8:55 AM"; at 8:19 it had gone. The nowcast
+-+ * (src/core/rainNow.ts) is read afresh on each update of its inputs (the
+-+ * radar's scan, the minutely forecast, the stations), and one update that
+-+ * lost the echo took the card with it.
+-+ *
+-+ * Now the card says what the last rain call said until the nowcast's next
+-+ * TWO updates agree it is dry; then, for FADE_MS, "Rain no longer expected";
+-+ * then nothing. An "update" is a call whose state differs from the last
+-+ * counted one, or one UPDATE_MS or more after it (the inputs refresh on that
+-+ * order: src/lib/freshness.ts, the radar's scan). A call that could not say
+-+ * ('unknown') or saw showers nearby neither clears the card nor holds a new
+-+ * one. Arithmetic only: src/lib/rainRecord.ts keeps the calls on the phone.
+-+ */
+-+
+-+/** One nowcast call as the phone kept it. */
+-+export interface RainCall {
+-+  at: number
+-+  state: string
+-+  startsAt: number | null
+-+  intensity: string | null
+-+}
+-+
+-+/** Two calls closer than this, with the same state, are one update. */
+-+export const UPDATE_MS = 5 * 60_000
+-+/** How long "Rain no longer expected" stays. */
+-+export const FADE_MS = 10 * 60_000
+-+/** Dry updates in a row that clear a rain call. */
+-+export const DRY_TO_CLEAR = 2
+-+
+-+const wet = (c: RainCall) => c.state === 'starting'
+-+
+-+/** The calls that count as updates, oldest first. */
+-+export function rainUpdates(log: readonly RainCall[]): RainCall[] {
+-+  const out: RainCall[] = []
+-+  for (const c of [...log].sort((a, b) => a.at - b.at)) {
+-+    const last = out[out.length - 1]
+-+    if (last === undefined || c.state !== last.state || c.at - last.at >= UPDATE_MS || (wet(c) && c.startsAt !== last.startsAt)) out.push(c)
+-+  }
+-+  return out
+-+}
+-+
+-+export interface HeldRain {
+-+  /** The call the card says: the latest, or a rain call still held. */
+-+  call: RainCall | null
+-+  /** "Rain no longer expected": the call that was cleared and when it was. */
+-+  gone: { call: RainCall; at: number } | null
+-+}
+-+
+-+/** What the rain card says at `now`, from the phone's calls. */
+-+export function heldRain(log: readonly RainCall[], now: number): HeldRain {
+-+  const ups = rainUpdates(log.filter((c) => c.at <= now))
+-+  const last = ups[ups.length - 1]
+-+  if (last === undefined) return { call: null, gone: null }
+-+  let i = -1
+-+  for (let k = ups.length - 1; k >= 0; k -= 1) if (wet(ups[k])) { i = k; break }
+-+  if (i === -1) return { call: last, gone: null }
+-+  if (i === ups.length - 1) return { call: last, gone: null }
+-+  const dry = ups.slice(i + 1).filter((c) => c.state === 'dry')
+-+  if (dry.length < DRY_TO_CLEAR) return { call: ups[i], gone: null }
+-+  const clearedAt = dry[DRY_TO_CLEAR - 1].at
+-+  return now - clearedAt < FADE_MS ? { call: last, gone: { call: ups[i], at: clearedAt } } : { call: last, gone: null }
+-+}
+-diff --git a/src/lib/rainRecord.ts b/src/lib/rainRecord.ts
+-new file mode 100644
+-index 0000000..3b082ad
+---- /dev/null
+-+++ b/src/lib/rainRecord.ts
+-@@ -0,0 +1,68 @@
+-+/*
+-+ * THE RAIN RECORD, ON THIS PHONE (SIMPLE-8, 4.9). Every nowcast call the
+-+ * home saw at a spot (its time, state, start and strength), kept in
+-+ * localStorage for KEEP_MS, so the rain card can hold through a flip-flop
+-+ * (src/core/rainHold.ts) and so a call can later be set against what fell.
+-+ * Nothing leaves the phone; the spot is a key to 2 decimals, as the station
+-+ * choice's (src/lib/useStationObs.ts).
+-+ */
+-+import { useEffect } from 'react'
+-+import type { LatLon } from '../core/geo.ts'
+-+import { heldRain, UPDATE_MS, type HeldRain, type RainCall } from '../core/rainHold.ts'
+-+
+-+export const RAIN_RECORD_KEY = 'scoutngo.rainRecord.v1'
+-+/** A day and a half: today's calls and last night's. */
+-+export const KEEP_MS = 36 * 3_600_000
+-+const MAX_PER_SPOT = 400
+-+
+-+const spotKey = (spot: LatLon): string => `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}`
+-+
+-+function readAll(): Record<string, RainCall[]> {
+-+  try {
+-+    const all = JSON.parse(localStorage.getItem(RAIN_RECORD_KEY) ?? '{}') as unknown
+-+    return all !== null && typeof all === 'object' ? (all as Record<string, RainCall[]>) : {}
+-+  } catch {
+-+    return {}
+-+  }
+-+}
+-+
+-+/** The spot's kept calls, oldest first. */
+-+export function rainRecord(spot: LatLon): RainCall[] {
+-+  const got = readAll()[spotKey(spot)]
+-+  return Array.isArray(got) ? got.filter((c) => c !== null && typeof c === 'object' && typeof c.at === 'number' && typeof c.state === 'string') : []
+-+}
+-+
+-+/**
+-+ * Keep one call: a new state or start, or the same UPDATE_MS after the last
+-+ * kept (so a redraw every minute is not a new update). The list returned.
+-+ */
+-+export function keepRainCall(spot: LatLon, call: RainCall): RainCall[] {
+-+  const all = readAll()
+-+  const key = spotKey(spot)
+-+  const mine = (Array.isArray(all[key]) ? all[key] : []).filter((c) => call.at - c.at < KEEP_MS)
+-+  const last = mine[mine.length - 1]
+-+  const same = last !== undefined && last.state === call.state && last.startsAt === call.startsAt && call.at - last.at < UPDATE_MS
+-+  if (same || (last !== undefined && call.at < last.at)) return mine
+-+  const next = [...mine, call].slice(-MAX_PER_SPOT)
+-+  try {
+-+    all[key] = next
+-+    localStorage.setItem(RAIN_RECORD_KEY, JSON.stringify(all))
+-+  } catch {
+-+    /* Private browsing or a full quota: held in this session only. */
+-+  }
+-+  return next
+-+}
+-+
+-+/** The rain card's call at a spot now: the live call kept, then held by src/core/rainHold.ts. */
+-+export function useRainHold(spot: LatLon, rain: { state: string; startsAt: Date | null; intensity: string | null } | null, now: Date): HeldRain {
+-+  const state = rain?.state ?? null
+-+  const startsAt = rain?.startsAt?.getTime() ?? null
+-+  const minute = Math.floor(now.getTime() / 60_000)
+-+  /* The effect only keeps the call on the phone; each draw reads the record (lint: no setState in an effect). */
+-+  useEffect(() => {
+-+    if (state !== null) keepRainCall(spot, { at: minute * 60_000, state, startsAt, intensity: rain?.intensity ?? null })
+-+  }, [spot.lat, spot.lon, state, startsAt, minute]) // eslint-disable-line react-hooks/exhaustive-deps
+-+  /* This draw's call counts before the effect has kept it (the first draw, a static one). */
+-+  const live: RainCall[] = state === null ? [] : [{ at: minute * 60_000, state, startsAt, intensity: rain?.intensity ?? null }]
+-+  return heldRain([...rainRecord(spot).filter((c) => c.at < minute * 60_000), ...live], now.getTime())
+-+}
+-diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+-index e532f45..bd66905 100644
+---- a/src/styles/home-tiles.css
+-+++ b/src/styles/home-tiles.css
+-@@ -542,7 +542,8 @@
+- }
+- .hwtile__t {
+-   font-size: var(--text-sm);
+--  font-weight: 700;
+-+  /* SIMPLE-8, 4.9: a weight lighter than the big number, so the hours never compete with it. */
+-+  font-weight: 500;
+-   white-space: nowrap;
+- }
+- /* Batch SIMPLE-5, B5: the one rain line, its own row (bars, when rain is due within 2 h, then the words). Absent, no row. */
+-@@ -1546,3 +1547,13 @@
+-     display: none;
+-   }
+- }
+-+
+-+/* SIMPLE-8, 4.9: the day's high and low under the big number, smaller and dimmer: "H 53° · L 45°". */
+-+.hwtile__hl {
+-+  margin-top: 2px;
+-+  font-size: var(--text-xs);
+-+  font-weight: var(--weight-normal);
+-+  line-height: 1.2;
+-+  white-space: nowrap;
+-+  opacity: 0.75;
+-+}
+-diff --git a/tests/rainHold.test.ts b/tests/rainHold.test.ts
+-new file mode 100644
+-index 0000000..dbf3d72
+---- /dev/null
+-+++ b/tests/rainHold.test.ts
+-@@ -0,0 +1,89 @@
+-+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+-+import { DRY_TO_CLEAR, FADE_MS, heldRain, rainUpdates, type RainCall } from '../src/core/rainHold.ts'
+-+import { rainGoneMoment, rainMoment } from '../src/core/homeTiles.ts'
+-+import { nowcastWetHour, rainBarsDrawn, weatherStrip } from '../src/core/homeWeather.ts'
+-+import { keepRainCall, rainRecord, RAIN_RECORD_KEY } from '../src/lib/rainRecord.ts'
+-+
+-+/*
+-+ * SIMPLE-8, 4.8 and 4.9, 9 Dec 8:15–8:19 AM in Virginia Beach: the card said
+-+ * "Rain in 39 min · Light · from 8:55 AM" while the strip's 9a showed a plain
+-+ * cloud; at 8:19 the card had gone (one nowcast update lost the echo); and a
+-+ * row of dry quarter-hour stubs drew a stray dashed line under the tile.
+-+ */
+-+const ZONE = 'America/New_York'
+-+const T = (hhmm: string) => Date.parse(`2026-12-09T${String(Number(hhmm.slice(0, 2)) + 5).padStart(2, '0')}:${hhmm.slice(3)}:00Z`)
+-+const call = (hhmm: string, state: string, starts: string | null = null): RainCall => ({ at: T(hhmm), state, startsAt: starts === null ? null : T(starts), intensity: state === 'starting' ? 'light' : null })
+-+const card = (log: RainCall[], hhmm: string) => {
+-+  const h = heldRain(log, T(hhmm))
+-+  const now = new Date(T(hhmm))
+-+  return rainGoneMoment(h.gone, now, ZONE, FADE_MS) ?? (h.call === null ? null : rainMoment({ state: h.call.state, startsAt: h.call.startsAt === null ? null : new Date(h.call.startsAt), intensity: h.call.intensity }, now, ZONE))
+-+}
+-+
+-+describe('the rain card holds through a flip-flop (4.9)', () => {
+-+  const log = [call('08:15', 'starting', '08:55'), call('08:19', 'dry')]
+-+  it('8:19, one update says dry: the card still says rain from 8:55', () => {
+-+    expect(card(log, '08:19')?.eyebrow).toMatch(/^Rain in \d+ min$/)
+-+    expect(card(log, '08:19')?.line).toBe('Light · from 8:55 AM')
+-+  })
+-+  it('a redraw a minute later is not a second update', () => {
+-+    expect(rainUpdates([...log, call('08:20', 'dry')]).length).toBe(2)
+-+    expect(card([...log, call('08:20', 'dry')], '08:20')?.line).toBe('Light · from 8:55 AM')
+-+  })
+-+  it('an unknown or showers-nearby call neither clears it', () => {
+-+    expect(card([...log, call('08:25', 'unknown'), call('08:31', 'nearby')], '08:31')?.line).toBe('Light · from 8:55 AM')
+-+  })
+-+  it(`the next ${DRY_TO_CLEAR} updates dry: "Rain no longer expected", then nothing`, () => {
+-+    const two = [...log, call('08:25', 'dry')]
+-+    expect(card(two, '08:25')).toMatchObject({ eyebrow: 'Rain no longer expected', line: 'It was due 8:55 AM' })
+-+    expect(card(two, '08:34')?.eyebrow).toBe('Rain no longer expected')
+-+    expect(card(two, '08:36')).toBeNull()
+-+  })
+-+  it('a new rain call after that is shown at once', () => {
+-+    expect(card([...log, call('08:25', 'dry'), call('08:40', 'starting', '09:20')], '08:40')?.line).toBe('Light · from 9:20 AM')
+-+  })
+-+})
+-+
+-+describe('the rain record stays on the phone (4.9: both calls kept)', () => {
+-+  const store = new Map<string, string>()
+-+  beforeEach(() => {
+-+    store.clear()
+-+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
+-+  })
+-+  afterEach(() => vi.unstubAllGlobals())
+-+  it('keeps each change and each update, not each redraw', () => {
+-+    const spot = { lat: 36.8436, lon: -75.9713 }
+-+    keepRainCall(spot, call('08:15', 'starting', '08:55'))
+-+    keepRainCall(spot, call('08:16', 'starting', '08:55'))
+-+    keepRainCall(spot, call('08:19', 'dry'))
+-+    expect(rainRecord(spot).map((c) => c.state)).toEqual(['starting', 'dry'])
+-+    expect(Object.keys(JSON.parse(store.get(RAIN_RECORD_KEY) ?? '{}'))).toEqual(['36.84,-75.97'])
+-+  })
+-+})
+-+
+-+describe('the strip agrees with the card (4.8)', () => {
+-+  const Q = 15 * 60_000
+-+  /* 8:15 AM: the nowcast's quarters, rain from 8:55 (the 8:45–9:00 quarter on is wet). */
+-+  const bars = Array.from({ length: 8 }, (_, k) => ({ from: T('08:15') + k * Q, mm: T('08:15') + k * Q >= T('08:45') ? 0.2 : 0 }))
+-+  it('9a is a wet hour, 8a too (its last quarter), 10a by its first quarter; 11a is past the nowcast', () => {
+-+    expect(nowcastWetHour(bars, T('09:00'))).toBe(true)
+-+    expect(nowcastWetHour(bars, T('08:00'))).toBe(true)
+-+    expect(nowcastWetHour(bars, T('10:00'))).toBe(true)
+-+    expect(nowcastWetHour(bars, T('11:00'))).toBe(false)
+-+  })
+-+  it("the strip's 9a shows rain and the forecast's own chance, even under 20%", () => {
+-+    const slots = weatherStrip({ now: new Date(T('08:15')), timeZone: ZONE, lat: 36.84, lon: -75.97, hours: 4, nowcast: bars, hour: () => ({ icon: 'cloud', tC: 8, rainPct: 15 }) })
+-+    const nine = slots.find((s) => s.kind === 'hour' && s.at === T('09:00'))
+-+    expect(nine).toMatchObject({ icon: 'rain', rainPct: 15 })
+-+    const eleven = slots.find((s) => s.kind === 'hour' && s.at === T('11:00'))
+-+    expect(eleven).toMatchObject({ icon: 'cloud', rainPct: null })
+-+  })
+-+  it('without the nowcast the strip is the forecast\'s, as before', () => {
+-+    const slots = weatherStrip({ now: new Date(T('08:15')), timeZone: ZONE, lat: 36.84, lon: -75.97, hours: 2, hour: () => ({ icon: 'cloud', tC: 8, rainPct: 15 }) })
+-+    expect(slots.filter((s) => s.kind === 'hour').map((s) => [s.icon, s.rainPct])).toEqual([['cloud', null], ['cloud', null]])
+-+  })
+-+  it('a dry quarter draws nothing (the stray dashed line)', () => {
+-+    const drawn = rainBarsDrawn(bars)
+-+    expect(drawn.map((b) => b.slot)).toEqual([2, 3, 4, 5, 6, 7])
+-+    expect(rainBarsDrawn(bars.map((b) => ({ ...b, mm: 0 })))).toEqual([])
+-+  })
+-+})
+diff --git a/scripts/audit-briefing.mjs b/scripts/audit-briefing.mjs
+index 624c9d0..c38808d 100644
+--- a/scripts/audit-briefing.mjs
++++ b/scripts/audit-briefing.mjs
+@@ -11,7 +11,7 @@
+  *   fits      390 x 844 (WebKit, tab and home screen), 412 x 915 (Chromium,
+  *             tab and installed), 390 x 664 (a short Safari tab): nothing
+  *             scrolled, nothing below the screen or off its side
+- *   weather   a temperature, the sky in a word with H and L, the strip's 48 hours
++ *   weather   a temperature with H and L under it, the sky in a word, the strip's 48 hours
+  *   tiles     five (Batch SIMPLE-5: Sky · Drone · Wind · Tide · Surf, Surf the
+  *             wide one, no Fish, no Water, the same for every persona), each a label, a
+  *             value (or a dash), one line and ›; their pictures live: the
+@@ -70,7 +70,7 @@ const READ = `JSON.stringify((() => {
+   const tiles = [...home.querySelectorAll('.htile')].map((t) => ({ kind: t.dataset.tile, label: t.querySelector('.htile__label')?.textContent ?? '', value: t.querySelector('.htile__value')?.textContent ?? '', line: t.querySelector('.htile__line')?.textContent ?? null, chev: !!t.querySelector('.htile__chev, .htile__maphint'), w: Math.round(t.getBoundingClientRect().width), arrows: [...t.querySelectorAll('[data-arrow-deg]')].map((g) => Number(g.dataset.arrowDeg)), curve: t.querySelector('[data-tide-curve]')?.dataset.tideCurve ?? null, sky: t.querySelector('[data-sky-art]')?.dataset.skyArt ?? null, tag: t.querySelector('.htile__tag')?.textContent ?? null }))
+   const w = home.querySelector('.hwtile')
+   const tileBox = home.querySelector('.htiles')?.getBoundingClientRect()
+-  return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
++  return { out, side, scrolls, text: home.innerText, gridW: tileBox ? Math.round(tileBox.width) : 0, weatherTiles: home.querySelectorAll('.hwtile').length, fishTiles: home.querySelectorAll('[data-tile="fish"], [data-tile="water"]').length, tiles, temp: w?.querySelector('.hwtile__temp')?.textContent ?? '', cond: w?.querySelector('.hwtile__line')?.textContent ?? '', hl: w?.querySelector('[data-hl]')?.textContent ?? '', hours: w?.querySelectorAll('.hwtile__h[data-slot="hour"]').length ?? 0, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), moment: home.querySelector('.hmoment')?.innerText ?? null }
+ })())`
+ 
+ const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
+@@ -129,7 +129,9 @@ try {
+     for (const o of h.side) fail(`${label}: ${o} runs off the side`)
+     if (/\bsafe\b|clear to fly|all clear/i.test(h.text)) fail(`${label}: says safe or clear: ${JSON.stringify(h.text.slice(0, 120))}`)
+     if (!/^-?\d+°$/.test(h.temp)) fail(`${label}: the big temperature reads ${JSON.stringify(h.temp)}`)
+-    if (!/^\S.* · H-?\d+° L-?\d+°$/.test(h.cond.trim()) || /^— /.test(h.cond)) fail(`${label}: no sky word with high and low under the temperature (${JSON.stringify(h.cond)})`)
++    /* SIMPLE-8, 4.9: the line is the sky in one word; the high and low sit under the temperature, "H 53° · L 45°". */
++    if (!/^\S/.test(h.cond.trim()) || /^— /.test(h.cond) || / · H-?\d+°/.test(h.cond)) fail(`${label}: no sky word alone on the line under the temperature (${JSON.stringify(h.cond)})`)
++    if (!/^H -?\d+° · L -?\d+°$/.test(h.hl.trim())) fail(`${label}: no "H 53° · L 45°" under the temperature (${JSON.stringify(h.hl)})`)
+     if (h.hours !== 48) fail(`${label}: ${h.hours} hours on the Weather tile's strip, not 48 (Batch SIMPLE-3, Section 2.5)`)
+     /* The five tiles (src/core/homeTiles.ts HOME_ORDER; Fish is off behind src/config/flags.ts HOME_FISH_TILE): Weather wide above, Sky + Drone, Wind + Tide, Surf wide. */
+     if (h.tiles.map((t) => t.kind).join(' ') !== 'sky drone wind tide surf') fail(`${label}: the tiles are ${JSON.stringify(h.tiles.map((t) => t.kind))}, not sky drone wind tide surf`)
 diff --git a/scripts/audit-home-fit.mjs b/scripts/audit-home-fit.mjs
-index bbf2611..4e44a13 100644
+index 4e02e8b..0dfbb91 100644
 --- a/scripts/audit-home-fit.mjs
 +++ b/scripts/audit-home-fit.mjs
 @@ -143,7 +143,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
@@ -12,13 +574,13 @@ index bbf2611..4e44a13 100644
      if (st.display === 'none' || st.visibility === 'hidden') continue
      const r = w.getBoundingClientRect()
 diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
-index ea08bd5..d32a1f9 100644
+index 6893c67..cf0a9c5 100644
 --- a/src/components/TileHome.tsx
 +++ b/src/components/TileHome.tsx
 @@ -6,8 +6,8 @@ import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/hom
- import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
+ import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
  import { rainLine, type RainHour } from '../core/homeRainLine.ts'
- import { firstFun, tideAt } from '../core/homeCards.ts'
+ import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
 -import { cleanLine, cleanMoment, fogMoment, pickMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
 -import { bandHeadSeen, bandNow, cloudBand, rainStripShown, RAIN_SHOW_PCT, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 +import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
@@ -35,7 +597,7 @@ index ea08bd5..d32a1f9 100644
  import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
  import { compassPoint } from '../core/field.ts'
  import { distanceMeters } from '../core/geo.ts'
-@@ -278,6 +280,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+@@ -280,6 +282,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
    /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
    const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
    /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
@@ -44,7 +606,7 @@ index ea08bd5..d32a1f9 100644
    useRainMoonAlerts(fr.rain, moonHomeMoment(now, venue.lat, venue.lon, timeZone), now, timeZone)
  
    const wx = brief.wx
-@@ -420,6 +424,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+@@ -438,6 +442,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
              timeZone,
              lat: venue.lat,
              lon: venue.lon,
@@ -52,7 +614,7 @@ index ea08bd5..d32a1f9 100644
              hour: (t, first) => {
                /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
                const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
-@@ -507,7 +512,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+@@ -526,7 +531,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
      const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
      const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
      const r = wShown?.rain ?? null
@@ -64,7 +626,7 @@ index ea08bd5..d32a1f9 100644
      const f = wShown?.fog ?? null
      /* Addendum 6, G5: the fog and a warning are the alert strip's lines, not cards (src/config/flags.ts HOME_FOG_MOMENT, HOME_WARNING_MOMENT). */
      const fogM = !HOME_FOG_MOMENT || f == null ? null : fogMoment({ line: f.line, now: { say: f.say ?? null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
-@@ -515,7 +523,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+@@ -534,7 +542,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
      const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
      /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
      return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
@@ -73,7 +635,7 @@ index ea08bd5..d32a1f9 100644
  
    /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
    const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
-@@ -1074,13 +1082,13 @@ function Gauge({ c }: { c: number }) {
+@@ -1107,13 +1115,13 @@ function Gauge({ c }: { c: number }) {
  
  /** The rain's next two hours, 15 minutes a bar (src/core/rainNow.ts rainBars); a dry quarter a stub, an unsaid one nothing. */
  function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }[] }) {
@@ -91,12 +653,12 @@ index ea08bd5..d32a1f9 100644
      </svg>
    )
  }
-@@ -1136,6 +1144,12 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+@@ -1169,6 +1177,12 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
          <span className="hwtile__temp num" data-shared="temp" data-value={t === null ? '' : deg(t)}>
            {shown === null ? <Skel /> : t === null ? '—' : deg(t)}
          </span>
-+        {/* SIMPLE-8, 4.9: the high and low under the number, smaller and dimmer, so they never read as another hour. */}
-+        {shown === null ? null : (
++        {/* SIMPLE-8, 4.9: the high and low under the number, smaller and dimmer, so they never read as another hour; neither known, no line (never "H — · L —"). */}
++        {shown === null || (w?.hiC == null && w?.loC == null) ? null : (
 +          <span className="hwtile__hl num" data-hl>
 +            {`H ${deg(w?.hiC ?? null)} · L ${deg(w?.loC ?? null)}`}
 +          </span>
@@ -104,7 +666,7 @@ index ea08bd5..d32a1f9 100644
          {/* SIMPLE-8, 4.1: where the number came from, quietly: the station and its report's time, or "forecast". */}
          {shown === null || t === null || w?.tempSrc == null ? null : (
            <span className="hwtile__src" data-temp-src={w.tempSrc}>
-@@ -1185,7 +1199,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+@@ -1218,7 +1232,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
                >
                  <span className="hwtile__at">{top}</span>
                  {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className="hwtile__icon" />}
@@ -113,7 +675,7 @@ index ea08bd5..d32a1f9 100644
                  <span className="hwtile__t num">{s.kind === 'sun' ? (s.sun === 'sunrise' ? 'rise' : 'set') : deg(s.tC)}</span>
                </button>
              )
-@@ -1201,7 +1215,8 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+@@ -1234,7 +1248,8 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
          ) : shown === null ? (
            <Skel wide />
          ) : (
@@ -139,7 +701,7 @@ index 59f7069..884f74f 100644
    })
  })
 diff --git a/src/components/tempNowOne.test.tsx b/src/components/tempNowOne.test.tsx
-index c39a018..d38b1d1 100644
+index c39a018..81b0bda 100644
 --- a/src/components/tempNowOne.test.tsx
 +++ b/src/components/tempNowOne.test.tsx
 @@ -81,7 +81,7 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
@@ -151,7 +713,7 @@ index c39a018..d38b1d1 100644
      expect(deg(tempNowHere(WX, input.obs as never, NOW, ZONE).now.tempC)).toBe(tempOf(t))
    })
    /*
-@@ -97,7 +97,7 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
+@@ -97,13 +97,15 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
      expect(tempOf(t)).toBe('45°')
      expect(tempOf(t)).toBe(deg(sel.now.tempC))
      /* The sky word is the forecast's too here: its line says "forecast" once for both, and no second "forecast" under the number. */
@@ -160,6 +722,14 @@ index c39a018..d38b1d1 100644
      expect(srcOf(t)).toBeNull()
    })
    it('no report: the forecast on the tile; nothing at all: a dash on both', () => {
+     Object.assign(input, { obs: null, wx: WX })
+     expect(tempOf(tile())).toBe('45°')
+     Object.assign(input, { obs: null, wx: null })
++    /* SIMPLE-8, 4.9: no high and no low, no "H — · L —" line under the number. */
++    expect(tile()).not.toMatch(/H —|L —/)
+     expect(tempOf(page())).toBe('')
+     expect(srcOf(page())).toBeNull()
+   })
 diff --git a/src/core/homeTiles.ts b/src/core/homeTiles.ts
 index 2e02dca..0cf75c2 100644
 --- a/src/core/homeTiles.ts
@@ -189,7 +759,7 @@ index 2e02dca..0cf75c2 100644
   * FOG (Batch SIMPLE-3, Section 1.2): fog now, or a window starting within
   * 3 h (src/core/fogRisk.ts fogLine), said in the fog's own phrase. Addendum
 diff --git a/src/core/homeWeather.ts b/src/core/homeWeather.ts
-index b11a466..8db08b2 100644
+index b11a466..24d04ff 100644
 --- a/src/core/homeWeather.ts
 +++ b/src/core/homeWeather.ts
 @@ -52,6 +52,29 @@ export interface StripIn {
@@ -201,12 +771,6 @@ index b11a466..8db08b2 100644
 +}
 +
 +/**
-+ * SIMPLE-8, 4.8: does the nowcast put rain in the hour starting at
-+ * `hourStart`. 9 Dec at 8:15 AM the card said "Rain in 39 min · from 8:55 AM"
-+ * while the strip's 9a showed a plain cloud and no chance: the strip read the
-+ * hourly forecast only.
-+ */
-+/**
 + * SIMPLE-8, 4.8: the rain row's bars to draw: only the wet quarter hours,
 + * each its slot (0..n-1) and height as a share of the wettest. A dry quarter
 + * drew a 1.5 px stub, and a row of them read as a stray dashed line under the
@@ -217,6 +781,12 @@ index b11a466..8db08b2 100644
 +  return bars.flatMap((b, slot) => (b.mm === null || !(b.mm > 0) ? [] : [{ slot, from: b.from, share: b.mm / top }]))
 +}
 +
++/**
++ * SIMPLE-8, 4.8: does the nowcast put rain in the hour starting at
++ * `hourStart`. 9 Dec at 8:15 AM the card said "Rain in 39 min · from 8:55 AM"
++ * while the strip's 9a showed a plain cloud and no chance: the strip read the
++ * hourly forecast only.
++ */
 +export function nowcastWetHour(bars: readonly { from: number; mm: number | null }[] | null | undefined, hourStart: number): boolean {
 +  return (bars ?? []).some((b) => b.mm !== null && b.mm > 0 && b.from >= hourStart && b.from < hourStart + HOUR)
  }
@@ -386,10 +956,30 @@ index 0000000..3b082ad
 +  return heldRain([...rainRecord(spot).filter((c) => c.at < minute * 60_000), ...live], now.getTime())
 +}
 diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
-index e532f45..bd66905 100644
+index 8ce451f..3314b57 100644
 --- a/src/styles/home-tiles.css
 +++ b/src/styles/home-tiles.css
-@@ -542,7 +542,8 @@
+@@ -417,7 +417,8 @@
+   align-items: center;
+   column-gap: 8px;
+   row-gap: 4px;
+-  padding: 10px 12px 10px 14px;
++  /* SIMPLE-8, 4.9: 8 px top and bottom (was 10): the H/L line under the number is paid for here, so the tiles under it keep their height. */
++  padding: 8px 12px 8px 14px;
+   border: 1px solid var(--d-edge);
+   border-radius: 24px;
+   background: var(--d-card);
+@@ -442,7 +443,8 @@
+   cursor: pointer;
+ }
+ .hwtile__temp {
+-  font-size: 2.5rem;
++  /* SIMPLE-8, 4.9: 2.25rem (was 2.5) with the H/L line under it, so the tile is no taller than before at the largest text (home fit: the Drone tile's picture under it). */
++  font-size: 2.25rem;
+   font-weight: 800;
+   line-height: 1;
+ }
+@@ -542,7 +544,8 @@
  }
  .hwtile__t {
    font-size: var(--text-sm);
@@ -399,17 +989,29 @@ index e532f45..bd66905 100644
    white-space: nowrap;
  }
  /* Batch SIMPLE-5, B5: the one rain line, its own row (bars, when rain is due within 2 h, then the words). Absent, no row. */
-@@ -1546,3 +1547,13 @@
+@@ -1057,6 +1060,10 @@
+   .hwtile__temp {
+     font-size: 2rem;
+   }
++  /* SIMPLE-8, 4.9: on a short screen a little more of the H/L line's height back. */
++  .hwtile {
++    padding-block: 6px;
++  }
+   .hmoment {
+     min-height: 48px;
+     padding-block: 8px;
+@@ -1564,3 +1571,14 @@
      display: none;
    }
  }
 +
 +/* SIMPLE-8, 4.9: the day's high and low under the big number, smaller and dimmer: "H 53° · L 45°". */
 +.hwtile__hl {
-+  margin-top: 2px;
++  /* Tight under the number: the line must not make the tile taller than the hours beside it need (home fit at 390 x 664 and at the largest text). The number is digits and a degree sign, no descenders, so the bottom of its line box is empty: the line rises into it. */
++  margin-top: -4px;
 +  font-size: var(--text-xs);
 +  font-weight: var(--weight-normal);
-+  line-height: 1.2;
++  line-height: 1;
 +  white-space: nowrap;
 +  opacity: 0.75;
 +}
