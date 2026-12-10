@@ -82,3 +82,38 @@ describe('SIMPLE-8, 3.2: one tide look, a thin line over a faint fade', () => {
     expect(h).toContain(`class="hpic__tidearea" fill="url(#${id})"`)
   })
 })
+
+/*
+ * SIMPLE-8b, 1.12 (10 Dec 8:47 AM): the Tide page's "clean surf 8a–12p" sat on
+ * the high's "7:57a · 3.7 ft" and on the scale's "4". On the page the band's
+ * words are inside the band, at its foot, on two lines, below every high's
+ * words; the Fish chart keeps them above its band.
+ */
+describe('SIMPLE-8b, 1.12: the Tide page band words sit inside the band, below the turns', () => {
+  const HIGH = LOW - STEP
+  const band = { from: new Date(HIGH + 3 * 60_000), to: new Date(HIGH + 4 * 3_600_000), label: 'clean surf 8a–12p' }
+  const marks = [{ at: new Date(HIGH), kind: 'high' as const, label: '7:57a · 3.7 ft' }, { at: new Date(LOW), kind: 'low' as const, label: '2:09p · 0.8 ft' }]
+  const page = renderToStaticMarkup(<TideCurve variant="page" {...base} from={new Date(HIGH - 2 * 3_600_000)} marks={marks} band={band} scale />)
+  const words = [...page.matchAll(/<text class="tcurve__bandt tcurve__bandt--in" x="([^"]+)" y="([^"]+)"[^>]*>([^<]+)</g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), text: m[3] }))
+  const bandRect = /<rect class="tcurve__band" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/.exec(page)!.slice(1).map(Number)
+  const highWords = /data-tide-mark="high"><circle cx="([^"]+)" cy="([^"]+)"[^>]*><\/circle><text x="([^"]+)" y="([^"]+)"/.exec(page)!.slice(1).map(Number)
+  it('two lines, the kind then the times', () => {
+    expect(words.map((w) => w.text)).toEqual(['clean surf', '8a–12p'])
+  })
+  it('inside the band: below its top, above its foot, centred on it', () => {
+    const [x, y, w, h] = bandRect
+    for (const t of words) {
+      expect(t.y).toBeGreaterThan(y + 12)
+      expect(t.y).toBeLessThanOrEqual(y + h)
+      expect(t.x).toBeGreaterThanOrEqual(x)
+      expect(t.x).toBeLessThanOrEqual(x + w)
+    }
+  })
+  it('below the high\'s words, with a line between', () => {
+    for (const t of words) expect(t.y - highWords[3]).toBeGreaterThan(14)
+  })
+  it('the Fish chart keeps its words above the band, one line', () => {
+    const chart = renderToStaticMarkup(<TideCurve variant="chart" {...base} band={{ from: new Date(LOW - 30 * 60_000), to: new Date(LOW + 90 * 60_000), label: 'major 5:10–7:10' }} />)
+    expect(chart).toMatch(/<text class="tcurve__bandt" x="[^"]+" y="28"[^>]*>major 5:10–7:10</)
+  })
+})

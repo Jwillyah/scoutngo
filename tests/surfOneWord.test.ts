@@ -58,7 +58,7 @@ describe('S2.5: the best window sits inside the clean stretches lit', () => {
   const H = 3_600_000
   /* 7 Dec, local: clean with surf 8–9 AM, not 9–10, clean again 10 AM–12 PM; now 9:20 AM EST. */
   const base = Date.parse('2026-12-07T13:30:00Z')
-  const series = Array.from({ length: 6 }, (_, k) => ({ at: new Date(base + k * H), centerFt: 2, clean: k !== 1 }) as RangeHour)
+  const series = Array.from({ length: 6 }, (_, k) => ({ at: new Date(base + k * H), centerFt: 2, quality: 'Fair', clean: k !== 1 }) as RangeHour)
   const now = new Date('2026-12-07T14:20:00Z')
   const daylight = () => true
 

@@ -38,7 +38,7 @@ export const GOOD_WINDOWS_MAX = 3
 export const SUN_LOW_DEG = 25
 
 /** The line icon each row carries (src/components/LineIcons.tsx ids; core names them, the component draws them). */
-export type TideIconId = 'wave' | 'aperture' | 'sunset' | 'low' | 'high' | 'horizon'
+export type TideIconId = 'wave' | 'aperture' | 'reflect' | 'sunset' | 'low' | 'high' | 'horizon'
 
 const nextDate = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) + DAY).toISOString().slice(0, 10)
 
@@ -169,7 +169,7 @@ export function goodWindows(i: GoodWindowsInput): GoodWindow[] {
     /* This build's suncalc answers in degrees, the azimuth already a compass bearing (src/core/sunPath.ts says why). */
     const where = compassPoint8(p.azimuth)
     const high = p.altitude >= SUN_LOW_DEG ? 'high' : 'low'
-    out.push({ kind: 'reflections', icon: 'aperture', title: 'Low-tide reflections', from: new Date(low.at.getTime() - REFLECT_MIN * MIN), to: new Date(low.at.getTime() + REFLECT_MIN * MIN), line: `Wet sand, sun ${high} in the ${where}` })
+    out.push({ kind: 'reflections', icon: 'reflect', title: 'Low-tide reflections', from: new Date(low.at.getTime() - REFLECT_MIN * MIN), to: new Date(low.at.getTime() + REFLECT_MIN * MIN), line: `Wet sand, sun ${high} in the ${where}` })
   }
   const rise = sunriseOn(i.date, i.lat, i.lon, i.timeZone)
   const set = sunsetOn(i.date, i.lat, i.lon, i.timeZone)
@@ -225,7 +225,7 @@ export function dayMoment(i: { date: string; extremes: readonly TideExtreme[]; m
   const lit = lows.find((e) => inDaylight(e.at, i.lat, i.lon))
   if (lit !== undefined) {
     const light = lightWords(lit.at, i.lat, i.lon)
-    return { icon: 'aperture', kind: 'daylight-low', at: lit.at, before: 'Low', after: light === 'in golden hour' ? ' · golden hour' : ` ${light}` }
+    return { icon: 'reflect', kind: 'daylight-low', at: lit.at, before: 'Low', after: light === 'in golden hour' ? ' · golden hour' : ` ${light}` }
   }
   const high = turns.find((e) => e.kind === 'high' && inDaylight(e.at, i.lat, i.lon))
   if (high !== undefined) return { icon: 'wave', kind: 'high-push', at: high.at, before: 'High', after: ' · surf push' }

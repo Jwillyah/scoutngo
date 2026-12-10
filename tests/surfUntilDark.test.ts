@@ -16,7 +16,7 @@ const VB = { lat: 36.85, lon: -75.977 }
 const daylight = daylightAt(VB)
 /* Hours stamped at the half hour, as the one series is: 12:30 PM EST onward on 5 Dec. */
 const hour = (k: number, o: Partial<RangeHour> = {}): RangeHour =>
-  ({ at: new Date(Date.UTC(2026, 11, 5, 17, 30) + k * H), centerFt: 2, clean: true, chop: false, shape: 'Clean', windKt: 6, side: 'offshore', periodS: 8, fromDeg: 292, ...o }) as RangeHour
+  ({ at: new Date(Date.UTC(2026, 11, 5, 17, 30) + k * H), centerFt: 2, quality: 'Fair', clean: true, chop: false, shape: 'Clean', windKt: 6, side: 'offshore', periodS: 8, fromDeg: 292, ...o }) as RangeHour
 /* 12:30 and 1:30 bumpy; clean from 2:30 PM through 9:30 PM. */
 const evening = Array.from({ length: 10 }, (_, k) => hour(k, k < 2 ? { clean: false } : {}))
 const at249 = new Date('2026-12-05T19:49:00Z')

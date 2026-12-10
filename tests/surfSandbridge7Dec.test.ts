@@ -138,7 +138,7 @@ describe('S2.2: "wind waves" of 6 s or more are short-period swell', () => {
   })
 
   it('the period said is the 8 s sea at 44099, not the 0.3 ft swell\'s 11 s', () => {
-    expect(seaNow(sea(true), NOW).period?.words).toBe('8 s at 44099')
+    expect(seaNow(sea(true), NOW).period?.words).toBe('8 s · Buoy 44099')
   })
 
   it("the Buoys tab's split line says short-period swell", () => {

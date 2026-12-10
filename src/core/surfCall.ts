@@ -111,7 +111,7 @@ export function chopAt(windKt: number | null, fromDeg: number | null, facing: nu
  * Jwilly: "def a go all day"). The number beside the pill is the size; the
  * pill is how good the water is for riding it: Poor, Poor-Fair, Fair, Good.
  *
- *   by size   under 1 ft Poor, 1 to 2 Poor-Fair, 2 to 4 Fair, 4 and up Good
+ *   by size   under 2 ft Poor (SIMPLE-8b, POOR_FAIR_MIN_FT; it was 1 to 2 Poor-Fair), 2 to 4 Fair, 4 and up Good
  *             (the face's centre, the same one the number comes from)
  *   the wind  on the water: Bumpy drops a step, Messy two, no wind forecast one
  *             (the same drops as the size tag, src/core/surf.ts surfTag)
@@ -167,6 +167,19 @@ export const SHORT_DRIVE_CAP_S = 7
 const CAP_STEP = QUALITY_SCALE.indexOf('Poor-Fair')
 export const shortDrive = (drivingS: number | null | undefined): boolean => drivingS != null && Number.isFinite(drivingS) && drivingS > 0 && Math.round(drivingS) <= SHORT_DRIVE_CAP_S
 
+/*
+ * UNDER 2 FT IS POOR AT BEST (SIMPLE-8b, 1.12; 10 Dec 8:47-9:02 AM, Virginia
+ * Beach, a flat day: Surfline 1–2 ft knee to thigh, Very poor, the cams near
+ * flat and glassy; ours "Poor–fair", two steps kind). By size alone 1 to 2 ft
+ * of clean face was Poor-Fair; the 9 Dec morning (1.62 ft at 13 s, Surfline
+ * Flat; tests/surfVb9Dec.test.ts) said the same. Now a face under
+ * POOR_FAIR_MIN_FT is Poor at best, whatever the period: both mornings had a
+ * long period (13 s, 10 s) and both were poor, so a long period does not lift
+ * a small sea. Poor-Fair and up need the 2 ft.
+ */
+export const POOR_FAIR_MIN_FT = 2
+const POOR_STEP = QUALITY_SCALE.indexOf('Poor')
+
 export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null, wind: QualityWind | null = null, drivingS: number | null = null): SurfQuality {
   const kt = wind?.kt ?? null
   const capped = shortDrive(drivingS)
@@ -179,7 +192,8 @@ export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | 
   const hardOffshore = kt !== null && kt >= HARD_OFFSHORE_KT && wind?.side === 'offshore'
   const drop = (shape === 'Clean' ? 0 : shape === 'Messy' ? 2 : 1) + (periodS !== null && periodS > 0 && periodS < QUALITY_SHORT_PERIOD_S ? 1 : 0) + (hardOffshore ? 1 : 0)
   const step = Math.max(0, bySize - drop)
-  return QUALITY_SCALE[capped ? Math.min(step, CAP_STEP) : step]
+  const small = Number.isFinite(centerFt) && centerFt < POOR_FAIR_MIN_FT
+  return QUALITY_SCALE[Math.min(step, capped ? CAP_STEP : step, small ? POOR_STEP : step)]
 }
 
 /** Under this wind the water is glassy and the side of the beach it blows from means nothing: 5 kt (src/core/coastFacing.ts GLASSY_MPS). */

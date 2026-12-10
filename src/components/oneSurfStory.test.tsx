@@ -46,7 +46,8 @@ const series: RangeHour[] = Array.from({ length: 25 }, (_, k) => {
     tag: 'Fun',
     windKt: clean ? 3 : 12,
     chop: false,
-    quality: null,
+    /* SIMPLE-8b, 1.12: the window is the Fair-or-better clean hours (2–3 ft, clean offshore: Fair). */
+    quality: clean ? 'Fair' : 'Poor',
     windSeaDominant: false,
     _local: local,
   } as unknown as RangeHour

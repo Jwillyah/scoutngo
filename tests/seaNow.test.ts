@@ -18,7 +18,7 @@ describe('the sea now, one source', () => {
     const s = seaNow(sea(buoy(new Date(NOW.getTime() - 30 * 60_000))), NOW)
     expect(s.from).toBe('buoy')
     expect(s.parts[0]).toMatchObject({ name: 'Swell', periodS: 12 })
-    expect(s.period?.words).toBe('12 s at Cape Henry')
+    expect(s.period?.words).toBe('12 s · Cape Henry buoy')
     expect(s.parts.map((p) => p.periodS)).not.toContain(9)
   })
   it('an old buoy: the forecast’s parts, and the period the forecast swell’s, never a mix', () => {
@@ -30,6 +30,6 @@ describe('the sea now, one source', () => {
   it('the line under the headline says the same period as the parts', () => {
     const fresh = sea(buoy(new Date(NOW.getTime() - 30 * 60_000)))
     const line = surfLine(fresh, { range: { lowFt: 2, highFt: 3 }, periodS: 9 } as never, NOW)
-    expect(line).toContain('12 s at Cape Henry')
+    expect(line).toContain('12 s · Cape Henry buoy')
   })
 })

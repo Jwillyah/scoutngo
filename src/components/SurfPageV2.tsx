@@ -5,7 +5,7 @@ import { venueToday } from '../core/eventDay.ts'
 import { PROVISIONAL_BELOW, regionEvidence, regionOf } from '../core/beachFactor.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { LEAN_CAP_FT, SURF_FADE_MS } from '../core/surfNowcast.ts'
-import { CHOP_WIND_KT, surfBand } from '../core/surfCall.ts'
+import { CHOP_WIND_KT } from '../core/surfCall.ts'
 /* The pill's colour by quality (Fair the board's teal, Good its amber, the rest plain): one mapping with the Week bars, src/core/surfWeekRows.ts. */
 import { surfQualityTone } from '../core/surfWeekRows.ts'
 import { PART_GONE_DEG, PERIOD_LONG_S, PERIOD_SHORT_S, periodShare } from '../core/surfTransform.ts'
@@ -28,10 +28,11 @@ import type { BuoyReading } from '../lib/buoy.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { readSkillBook } from '../lib/spotSkillStore.ts'
 import { seaNow, surfNowFrom, surfObs, useSurfNow, type SurfRead } from '../lib/useSurfNow.ts'
+import { buoyAgainst } from '../lib/surfGlass.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import { spotKey } from '../core/spotSkill.ts'
-import { buoyDots, buoyLean, dotsOutside, LEAN_BUOY_MAX_AGE_MS, FIRST_HOUR, LAST_HOUR, dayHours, rangeHourAt, type BuoyDot, type RangeHour } from '../lib/surfPageData.ts'
+import { buoyDots, buoyLean, dotsOutside, LEAN_BUOY_MAX_AGE_MS, FIRST_HOUR, LAST_HOUR, dayHours, type BuoyDot, type RangeHour } from '../lib/surfPageData.ts'
 import { compass, metresToFeet } from '../lib/tideWords.ts'
 import { getSunPosition } from '../core/sun.ts'
 import type { Units } from '../lib/units.ts'
@@ -257,7 +258,7 @@ export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept
         <TodayChart hours={hours} kept={kept} buoy={sea.buoy} facing={facing} factor={factor} now={now} today={today} timeZone={timeZone} />
       </DCard>
 
-      <BuoyCard buoy={sea.buoy} facing={facing} factor={factor} marine={marine} stats={stats} clock={clock} wind={wind} />
+      <BuoyCard buoy={sea.buoy} facing={facing} factor={factor} read={read} now={now} clock={clock} />
 
       {cam === null ? null : (
         <DCard>
@@ -379,7 +380,7 @@ function TodayChart({ hours, kept, buoy, facing, factor, now, today, timeZone }:
 
 /* ------------------------------------------------------------ the buoy */
 
-function BuoyCard({ buoy, facing, factor, marine, wind, stats, clock }: { buoy: BuoyReading | null; facing: number | null; factor?: number; marine: SurfSea['marine']; wind: SurfSea['wind']; stats: SpotStats; clock: (t: Date) => string }) {
+function BuoyCard({ buoy, facing, factor, read, now, clock }: { buoy: BuoyReading | null; facing: number | null; factor?: number; read: SurfRead; now: Date; clock: (t: Date) => string }) {
   if (buoy === null)
     return (
       <DCard label="Nearest buoy">
@@ -393,9 +394,9 @@ function BuoyCard({ buoy, facing, factor, marine, wind, stats, clock }: { buoy: 
       </DCard>
     )
   const face = buoyFaceFt(buoy, facing, factor)
-  const there = marine === null ? null : rangeHourAt(marine, wind, buoy.at, facing, stats, factor)
-  /* SIMPLE-8, 1.2: the buoy against that hour's range, as the Sky Glass page says it (src/core/buoyHeadline.ts forecastRangeWord). */
-  const vsRange = there === null || face === null ? null : forecastRangeWord(face, ...surfBand(there.centerFt))
+  /* SIMPLE-8, 1.2: the buoy against a range, as the Sky Glass page says it (src/core/buoyHeadline.ts forecastRangeWord); SIMPLE-8b, 1.12: the range the head prints while the reading is fresh (src/lib/surfGlass.ts buoyAgainst). */
+  const there = buoyAgainst(read.week, read.series, buoy.at, now)
+  const vsRange = there === null || face === null ? null : forecastRangeWord(face, there.lowFt, there.highFt)
   const name = buoy.buoy.name
     .replace(/\s*\(\d+\)\s*$/, '')
     .replace(/,\s*[A-Z]{2}$/, '')

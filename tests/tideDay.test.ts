@@ -52,7 +52,7 @@ describe('Good windows today (4.10)', () => {
   it('8:19 AM: the surf window, the reflections around the 2:22 PM low, and sunset with the tide then, in time order', () => {
     const w = windows()
     expect(w.map((x) => x.kind)).toEqual(['surf', 'reflections', 'sunset'])
-    expect(w.map((x) => x.icon)).toEqual(['wave', 'aperture', 'sunset'])
+    expect(w.map((x) => x.icon)).toEqual(['wave', 'reflect', 'sunset'])
     expect(formatShortSpan(w[0].from, w[0].to, NY)).toBe('7a–12p')
     expect(w[0].line).toBe('Clean, tide falling')
     expect(formatShortSpan(w[1].from, w[1].to, NY)).toBe('1:37–3:07p')
@@ -110,7 +110,7 @@ describe('a day on the 7-day page', () => {
   })
   it('a daylight low in full light (3:36 PM on the board is still full light by the app’s bands: golden is the sun under 6°)', () => {
     const full = dayMoment({ date: '2026-12-10', extremes: T, mirrorLow: null, lat: VB.lat, lon: VB.lon, timeZone: NY })
-    expect(full).toMatchObject({ kind: 'daylight-low', icon: 'aperture', before: 'Low', after: ' in full light' })
+    expect(full).toMatchObject({ kind: 'daylight-low', icon: 'reflect', before: 'Low', after: ' in full light' })
     expect(formatShortClock((full as { at: Date }).at, NY)).toBe('2:59p')
   })
   it('no low in daylight, a high in it: "High 10:59a · surf push"', () => {

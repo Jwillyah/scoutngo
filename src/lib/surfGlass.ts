@@ -17,8 +17,9 @@ import { swellOf } from '../core/surfReads.ts'
 import { isCalmGlassy } from '../core/surfCall.ts'
 import { bestWeekDay, surfQualityStep, type QualityStep } from '../core/surfWeekRows.ts'
 import { formatShortHour } from '../core/timezone.ts'
-import type { RangeHour } from './surfPageData.ts'
+import { LEAN_BUOY_MAX_AGE_MS, type RangeHour } from './surfPageData.ts'
 import { BARS_BEFORE_H, BARS_HOURS, stretchWords, type BestStretch } from './surfTapIn.ts'
+import { compass } from './tideWords.ts'
 import { callOf, sideWord, type SurfDay } from './useSurfNow.ts'
 
 const HOUR = 3_600_000
@@ -61,14 +62,21 @@ export function weekPick(week: readonly SurfDay[]): { index: number; day: SurfDa
  *   "Best 10a–12p, clean and offshore. Tuesday is the pick: 3–4 ft, Fair."
  * With no window: "No clean stretch with surf in the next 2 days." With no
  * pick, the pick sentence is left out.
+ *
+ * SIMPLE-8b, 1.12 (10 Dec: "Tuesday is the pick: 3–4 ft, Fair" over "possible
+ * bigger swell Tue · models disagree · low confidence"): a pick the forecast
+ * is not sure of, a day past the firm ones (the call's confidence 'guess') or
+ * the day the swell watch flags (`watchDate`), is said as a maybe:
+ * "Maybe Tuesday: 3–4 ft, Fair."
  */
-export function summaryWords(best: BestStretch | null, bestHour: RangeHour | null, week: readonly SurfDay[], now: Date, timeZone: string): { lead: string; pick: string | null } {
+export function summaryWords(best: BestStretch | null, bestHour: RangeHour | null, week: readonly SurfDay[], now: Date, timeZone: string, watchDate: string | null = null): { lead: string; pick: string | null } {
   const side = bestHour === null ? null : sideWord(bestHour)
   const lead = best === null ? 'No clean stretch with surf in the next 2 days.' : `Best ${stretchWords(best, now, timeZone)}, clean${side === null ? '' : ` and ${side}`}.`
   const p = weekPick(week)
   if (p === null || p.day.call === null) return { lead, pick: null }
   const name = p.index === 0 ? 'Today' : p.index === 1 ? 'Tomorrow' : weekday(p.day.date)
-  return { lead, pick: `${name} is the pick: ${p.day.call.words}, ${p.day.call.quality}.` }
+  const unsure = p.day.call.confidence === 'guess' || (watchDate !== null && p.day.date === watchDate)
+  return { lead, pick: unsure ? `Maybe ${name}: ${p.day.call.words}, ${p.day.call.quality}.` : `${name} is the pick: ${p.day.call.words}, ${p.day.call.quality}.` }
 }
 
 const ONSHORE = new Set(['onshore', 'cross-onshore'])
@@ -146,15 +154,48 @@ export function tabAtScroll<T extends string>(tops: readonly { tab: T; top: numb
  * small line. From 5 kt the side is the read's (the beach's facing against
  * the wind), and when there is none the small line says which is missing.
  */
+/*
+ * CALM CLAIMS NO SIDE (SIMPLE-8b, 1.12; 10 Dec 8:47 AM: "Calm · offshore").
+ * Under CALM_GLASSY_KT the side of the beach a wind blows from means nothing
+ * (src/core/surfCall.ts isCalmGlassy), so the tile no longer prints it after
+ * "Calm": it says where the light air comes from instead, "Calm · light W",
+ * or "Calm" alone when the calm has no direction. `side` is the side the tile
+ * prints after the lead; null: none.
+ */
 export interface WindTileWords {
-  /** "Calm" under CALM_GLASSY_KT; null: the speed leads. */
+  /** "Calm · light W" (or "Calm") under CALM_GLASSY_KT; null: the speed leads. */
   lead: string | null
+  /** The side after the lead ("offshore"); null under CALM_GLASSY_KT or when not known. */
+  side: string | null
   small: string
 }
-export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null): WindTileWords {
-  if (windKt === null || !Number.isFinite(windKt)) return { lead: null, small: 'the forecast did not say' }
-  if (isCalmGlassy(windKt)) return { lead: 'Calm', small: [speed, turn].filter((x) => x !== null).join(' · ') || 'under 5 kt' }
-  if (turn !== null) return { lead: null, small: turn }
-  if (side === null) return { lead: null, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
-  return { lead: null, small: ONSHORE.has(side) ? 'onshore now' : 'no onshore turn in 24 h' }
+export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null): WindTileWords {
+  if (windKt === null || !Number.isFinite(windKt)) return { lead: null, side, small: 'the forecast did not say' }
+  if (isCalmGlassy(windKt)) return { lead: fromDeg === null || !Number.isFinite(fromDeg) ? 'Calm' : `Calm · light ${compass(fromDeg)}`, side: null, small: [speed, turn].filter((x) => x !== null).join(' · ') || 'under 5 kt' }
+  if (turn !== null) return { lead: null, side, small: turn }
+  if (side === null) return { lead: null, side, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
+  return { lead: null, side, small: ONSHORE.has(side) ? 'onshore now' : 'no onshore turn in 24 h' }
+}
+
+/*
+ * THE BUOY AGAINST THE RANGE THE HEADER PRINTS (SIMPLE-8b, 1.12; 10 Dec 8:47
+ * AM: "≈ 1.5 ft at this beach · bigger than forecast" under a header of 1–2
+ * ft). SIMPLE-8, 1.2 set the buoy's beach number against the forecast's range
+ * "for the same hour": the series hour within half an hour of the reading.
+ * But the live buoy leans the forecast only from a quarter hour before its
+ * reading on (src/core/surfNowcast.ts surfLeanWeight), and buoys post 20 to
+ * 50 minutes late: a reading at 8:50 found the 8:30 hour, which is not
+ * leaned, the raw model's 0–1, while the header printed the leaned 1–2 of the
+ * hour now. One page, two ranges. Now, while the reading is fresh enough to
+ * lean the surf (LEAN_BUOY_MAX_AGE_MS), it is set against the range the
+ * header prints (today's call); an older reading against its own hour's call,
+ * as before. Null when neither is known.
+ */
+export function buoyAgainst(week: readonly SurfDay[], series: readonly RangeHour[], buoyAt: Date, now: Date): { lowFt: number; highFt: number } | null {
+  const head = week[0]?.call ?? null
+  const age = now.getTime() - buoyAt.getTime()
+  if (head !== null && Number.isFinite(age) && age <= LEAN_BUOY_MAX_AGE_MS && age >= -HOUR) return { lowFt: head.lowFt, highFt: head.highFt }
+  const there = series.find((h) => Math.abs(h.at.getTime() - buoyAt.getTime()) <= HOUR / 2) ?? null
+  const c = callOf(there, 0)
+  return c === null ? null : { lowFt: c.lowFt, highFt: c.highFt }
 }

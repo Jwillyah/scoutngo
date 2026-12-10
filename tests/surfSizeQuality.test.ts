@@ -29,8 +29,8 @@ describe('23 Nov: 2-3 ft, clean, 10 s, light offshore', () => {
 })
 
 describe('the scale', () => {
-  it('runs Poor, Poor-Fair, Fair, Good with size on clean water', () => {
-    expect([0.4, 1.5, 2.5, 5].map((ft) => surfQuality(ft, false, 'Clean'))).toEqual(['Poor', 'Poor-Fair', 'Fair', 'Good'])
+  it('runs Poor, Fair, Good with size on clean water (SIMPLE-8b, 1.12: under 2 ft Poor at best)', () => {
+    expect([0.4, 1.5, 2.5, 5].map((ft) => surfQuality(ft, false, 'Clean'))).toEqual(['Poor', 'Poor', 'Fair', 'Good'])
   })
   it('the wind on the water drops it, never below Poor', () => {
     expect(surfQuality(5, false, 'Bumpy')).toBe('Fair')

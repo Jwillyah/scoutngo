@@ -353,3 +353,15 @@
 .sglass__tap .sglass__tlabel {
   padding-right: 16px;
 }
+/* SIMPLE-8b, 1.12: the Swell tile's lead part, its arrow beside its period; the Buoy tile's place on one line. */
+.sglass__plead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sglass__tname {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

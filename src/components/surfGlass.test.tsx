@@ -259,7 +259,9 @@ describe('SIMPLE-8, 1.2: the wind tile', () => {
     const still: Hourly = { times, values: { wind_speed_10m: flat(1.3), wind_direction_10m: flat(340) } }
     const h = page({ sea: { ...sea, wind: still } })
     const card = h.slice(h.indexOf('data-sg-card="wind"'), h.indexOf('</section>', h.indexOf('data-sg-card="wind"')))
-    expect(card).toContain('data-wind-lead="Calm"')
+    /* SIMPLE-8b, 1.12: and calm claims no side, where the light air comes from instead. */
+    expect(card).toContain('data-wind-lead="Calm · light NNW"')
+    expect(text(card)).not.toMatch(/offshore|onshore|cross/)
     expect(text(card)).toMatch(/Calm/)
     expect(text(card)).toMatch(/3 kt/)
     expect(card).not.toMatch(/side not known/)
@@ -309,7 +311,9 @@ describe('SIMPLE-8, 3.2: Surf page polish', () => {
     /* The quality word stays inside today's outline and clear of the next day's: squeezed to the column less 4 (the outline is 1.5 in). */
     const col = (330 - 22) / 7
     for (const m of h.matchAll(/class="sglass__wq"[^>]*textLength="([^"]+)"/g)) expect(Number(m[1])).toBeLessThanOrEqual(col - 8)
-    expect(h).toMatch(/class="sglass__wq"[^>]*textLength=/)
+    /* SIMPLE-8b, 1.12: the fixture's 1–2 ft days now read "Poor", which fits; a wider word ("Poor–fair") is squeezed. */
+    for (const m of h.matchAll(/<text class="sglass__wq"([^>]*)>([^<]*)</g)) if (weekLabelFit(m[2], col - 4, 10) !== null) expect(m[1]).toMatch(/textLength=/)
+    expect(weekLabelFit('Poor–fair', col - 4, 10)).not.toBeNull()
     expect(h.match(/data-today="true"/g)?.length).toBe(1)
     expect(h).toMatch(/<rect class="sglass__wtoday"[^>]*data-today="true"/)
   })

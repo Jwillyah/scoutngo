@@ -5,6 +5,7 @@ import { nowcastAt, obsFresh, type StationObs } from '../core/nowcast.ts'
 import { CALM_GLASSY_WORDS, isCalmGlassy, SHAPE_WORD, type SurfCall } from '../core/surfCall.ts'
 import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { cleanRuns, runsAhead } from '../core/surfRange.ts'
+import { surfQualityStep } from '../core/surfWeekRows.ts'
 import { formatShortHour } from '../core/timezone.ts'
 import { hourlyAt } from './tideSheetData.ts'
 import { compass } from './tideWords.ts'
@@ -84,9 +85,21 @@ export function bestStretch(series: readonly RangeHour[], now: Date): BestStretc
  * window is the first of them not yet over. The home's moment, the Surf
  * page's lit stretches and its Best row all say these, in these words.
  */
+/*
+ * NO CLEAN WINDOW ON A FLAT DAY (SIMPLE-8b, 1.12; 10 Dec 8:47 AM, a flat day,
+ * Surfline Very poor: the home's yellow "Clean now · until 12 PM · 1–2 ft",
+ * the Tide page's "clean surf 8a–12p" band and its "Surf" good window all
+ * said go). The window is now only the hours the call rates WINDOW_MIN_STEP
+ * (Fair) or better (src/core/surfWeekRows.ts surfQualityStep of the hour's
+ * own quality): one rule, so the home's card, the Surf page's Best, the Tide
+ * band and its Surf window still say one window. Under 2 ft the call is Poor
+ * at best (src/core/surfCall.ts POOR_FAIR_MIN_FT), so a flat day has none.
+ */
+export const WINDOW_MIN_STEP = 4
+
 export function surfRuns(series: readonly RangeHour[], daylight: (t: Date) => boolean): { from: Date; to: Date; peakFt: number; dark: boolean }[] {
   const hours = [...series].sort((a, b) => a.at.getTime() - b.at.getTime())
-  const surfable = (h: RangeHour) => h.clean && h.centerFt >= BEST_MIN_FT
+  const surfable = (h: RangeHour) => h.clean && h.centerFt >= BEST_MIN_FT && (surfQualityStep(h.quality) ?? 0) >= WINDOW_MIN_STEP
   const ok = (h: RangeHour) => surfable(h) && daylight(h.at)
   return cleanRuns(hours.map((h) => ({ at: h.at.getTime() - HOUR / 2, clean: ok(h) }))).map((r) => {
     /* Batch SIMPLE-5 (5 Dec, 2:49 PM): "clean 3p–5p" with light offshore wind all evening; 5p was sunset, not the end of clean. */

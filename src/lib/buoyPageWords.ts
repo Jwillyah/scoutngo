@@ -6,6 +6,7 @@ import { buoyAge, type BuoyBoard } from '../core/buoyBoard.ts'
 import type { LatLon } from '../core/geo.ts'
 import { swellTravel, type SwellTravel } from '../core/swellTravel.ts'
 import { formatClock } from '../core/timezone.ts'
+import { buoyCalled } from '../core/stationNames.ts'
 import type { BuoyReading } from './buoy.ts'
 import { compass, metresToFeet } from './tideWords.ts'
 import { formatTemperature, type Units } from './units.ts'
@@ -62,8 +63,7 @@ export function shortBuoyName(b: OkBuoy): string {
  * buoy has no name, "Buoy 44099 · 2.3 ft".
  */
 export function buoyPillText(b: OkBuoy, units: Units): string {
-  const n = shortBuoyName(b)
-  const name = n.startsWith('Buoy ') ? n : `${n} buoy`
+  const name = buoyCalled(shortBuoyName(b), b.buoy.id)
   return [name, waveHeight(b.waveM, units), b.periodS === null ? null : `${Math.round(b.periodS)} s`].filter((x) => x !== null).join(' · ')
 }
 

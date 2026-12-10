@@ -15,14 +15,14 @@ import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
-import { blowsTo, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
+import { blowsTo, buoyAgainst, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
 import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
 import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { compass, metresToFeet } from '../lib/tideWords.ts'
 import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
 import { useBuoyPage } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
-import { callOf, seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
+import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
 import type { TideInfo } from '../lib/useTide.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -342,7 +342,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   /* ------------------------------------------------ the summary */
   const daylight = daylightAt(spot)
   const best = surfWindow(read.series, now, daylight)
-  const sum = summaryWords(best, best === null ? null : windowHour(read.series, best, now), read.week, now, timeZone)
+  const sum = summaryWords(best, best === null ? null : windowHour(read.series, best, now), read.week, now, timeZone, read.watch?.date ?? null)
   const { from: hFrom, to: hTo } = glassHours(read.series, now)
   const marks =
     tide.status === 'ok'
@@ -354,13 +354,13 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   const wt = windTurn(read.series, now, timeZone)
   /* SIMPLE-8, 1.2: under 5 kt "Calm", never "the side not known" (src/lib/surfGlass.ts windTileWords). */
   const windSpeed = head === null || head.windKt === null ? null : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`
-  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing)
+  /* SIMPLE-8b, 1.12: and calm claims no side, "Calm · light W" (windTileWords' `side` is null under 5 kt). */
+  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom)
   const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
   const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
-  const there = buoy === null ? null : (read.series.find((h) => Math.abs(h.at.getTime() - buoy.at.getTime()) <= HOUR / 2) ?? null)
-  /* SIMPLE-8, 1.2: against the range the forecast gives for that hour (src/core/buoyHeadline.ts forecastRangeWord), never its centre. */
-  const thereCall = there === null ? null : callOf(there, 0)
-  const vsForecast = face === null || thereCall === null ? null : forecastRangeWord(face, thereCall.lowFt, thereCall.highFt)
+  /* SIMPLE-8, 1.2: against a range (src/core/buoyHeadline.ts forecastRangeWord), never a centre; SIMPLE-8b, 1.12: the range the header prints while the reading is fresh (src/lib/surfGlass.ts buoyAgainst). */
+  const against = buoy === null ? null : buoyAgainst(read.week, read.series, buoy.at, now)
+  const vsForecast = face === null || against === null ? null : forecastRangeWord(face, against.lowFt, against.highFt)
   const buoyName = buoy === null ? null : buoy.buoy.name.replace(/\s*\(\d+\)\s*$/, '').replace(/,\s*[A-Z]{2}$/, '').trim()
   const rows = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
 
@@ -478,7 +478,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
           <WindArt facing={sea.facing} fromDeg={windFrom} calm={windWords.lead !== null} />
           <p className="sglass__tline" data-wind-lead={windWords.lead ?? ''}>
             <b>{windWords.lead ?? windSpeed ?? '—'}</b>
-            {wt.side === null ? null : <b>{` · ${wt.side}`}</b>}
+            {windWords.side === null ? null : <b>{` · ${windWords.side}`}</b>}
           </p>
           <p className="sglass__small" data-wind-small>
             {windWords.small}
@@ -492,20 +492,35 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
             <LineIcon id="wave" />
             Swell
           </p>
-          {parts.length === 0 ? (
+          {/*
+           * SIMPLE-8b, 1.12 (10 Dec: the Swell tile's bottom half empty beside the Wind tile's drawing): the part
+           * that drives the call leads as the tile's big number, the Buoy and Water tiles' shape, its period and
+           * direction under it; the other parts follow as rows ("top line drives the call" said it before).
+           */}
+          {parts.length === 0 || lead === null ? (
             <p className="sglass__small">the forecast did not say</p>
           ) : (
-            <ul className="sglass__parts" data-swell-parts>
-              {parts.map((p) => (
-                <li key={p.name} className="sglass__part">
-                  {p.fromDeg === null ? <span className="sglass__parrow" /> : <PartArrow fromDeg={p.fromDeg} />}
-                  <b className="num">{p.ft.toFixed(1)} ft</b>
-                  <span>{[p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="sglass__big num" data-swell-lead>
+                {lead.ft.toFixed(1)} ft
+              </p>
+              <p className="sglass__small sglass__plead">
+                {lead.fromDeg === null ? null : <PartArrow fromDeg={lead.fromDeg} />}
+                <span>{[lead.periodS === null ? null : `${Math.round(lead.periodS)} s`, lead.fromDeg === null ? null : compass(lead.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
+              </p>
+              {parts.length < 2 ? null : (
+                <ul className="sglass__parts" data-swell-parts>
+                  {parts.slice(1).map((p) => (
+                    <li key={p.name} className="sglass__part">
+                      {p.fromDeg === null ? <span className="sglass__parrow" /> : <PartArrow fromDeg={p.fromDeg} />}
+                      <b className="num">{p.ft.toFixed(1)} ft</b>
+                      <span>{[p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
-          {parts.length === 0 ? null : <p className="sglass__small">top line drives the call</p>}
         </section>
         )}
 
@@ -527,9 +542,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
           <span className="sglass__chev" aria-hidden="true">
             ›
           </span>
-          <p className="wglass__label sglass__label sglass__tlabel">
+          {/* SIMPLE-8b, 1.12 (10 Dec: "BUOY · CAPE HENRY" on two lines): the buoy's place is the title, the icon says buoy; no place, "Buoy". */}
+          <p className="wglass__label sglass__label sglass__tlabel" data-buoy-title>
             <LineIcon id="buoy" />
-            Buoy{buoyName === null ? '' : ` · ${buoyName}`}
+            <span className="sglass__tname">{buoyName === null || buoyName === '' ? 'Buoy' : buoyName}</span>
           </p>
           {buoy === null ? (
             <p className="sglass__small">{sea.buoy === null ? 'Asking the nearest buoy…' : sea.buoy.status === 'ok' ? '' : sea.buoy.reason}</p>

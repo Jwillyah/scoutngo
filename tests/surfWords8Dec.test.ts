@@ -120,7 +120,8 @@ describe('1.2: a short sea is never Fair (cap at Poor-Fair at 7 s or less)', () 
     expect(surfQuality(4.5, false, 'Clean', 8, { kt: 3, side: 'offshore' }, 7)).toBe('Poor-Fair')
     expect(surfQuality(3, true, 'Bumpy', 6, { kt: 11, side: 'onshore' }, 6)).toBe('Poor-Fair')
     expect(surfQuality(3, true, 'Bumpy', 6, { kt: 11, side: 'onshore' }, 10)).toBe('Fair · textured')
-    expect(surfQuality(1.5, false, 'Clean', 6, null, 6)).toBe('Poor-Fair')
+    /* SIMPLE-8b, 1.12: under 2 ft, Poor at best, before any cap. */
+    expect(surfQuality(1.5, false, 'Clean', 6, null, 6)).toBe('Poor')
     expect(surfQuality(0.5, false, 'Clean', 6, null, 6)).toBe('Poor')
     expect(surfQuality(1.5, true, 'Bumpy', 5, { kt: 12, side: 'onshore' }, 5)).toBe('Poor · choppy')
   })
@@ -160,16 +161,16 @@ describe('1.2: the Surf page\'s wind tile under 5 kt says Calm, never "the side 
   })
 
   it('3 to 5 kt: Calm, the side after it when the read has one', () => {
-    expect(windTileWords(4, '4 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: 'Calm', small: '4 kt NNW' })
-    expect(windTileWords(4.9, '5 kt NNW', 'offshore', 'onshore by 6 PM', 80)).toEqual({ lead: 'Calm', small: '5 kt NNW · onshore by 6 PM' })
+    expect(windTileWords(4, '4 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: 'Calm', side: null, small: '4 kt NNW' })
+    expect(windTileWords(4.9, '5 kt NNW', 'offshore', 'onshore by 6 PM', 80)).toEqual({ lead: 'Calm', side: null, small: '5 kt NNW · onshore by 6 PM' })
   })
 
   it('from 5 kt the side is the beach\'s, and with none the line says which is missing', () => {
-    expect(windTileWords(7, '7 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: null, small: 'no onshore turn in 24 h' })
-    expect(windTileWords(7, '7 kt ENE', 'onshore', null, 80)).toEqual({ lead: null, small: 'onshore now' })
+    expect(windTileWords(7, '7 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: null, side: 'cross-shore', small: 'no onshore turn in 24 h' })
+    expect(windTileWords(7, '7 kt ENE', 'onshore', null, 80)).toEqual({ lead: null, side: 'onshore', small: 'onshore now' })
     expect(windTileWords(7, '7 kt', null, null, null).small).toBe('the beach’s facing not known')
     expect(windTileWords(7, '7 kt', null, null, 80).small).toBe('the forecast gave no direction')
-    expect(windTileWords(null, null, null, null, 80)).toEqual({ lead: null, small: 'the forecast did not say' })
+    expect(windTileWords(null, null, null, null, 80)).toEqual({ lead: null, side: null, small: 'the forecast did not say' })
     for (const kt of [0, 2, 3, 4.9, 5, 9, 20]) for (const side of [null, 'offshore']) for (const facing of [null, 80]) expect(windTileWords(kt, `${kt} kt`, side, null, facing).small).not.toMatch(/side not known/)
   })
 })

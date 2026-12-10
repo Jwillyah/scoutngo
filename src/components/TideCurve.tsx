@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react'
-import { tideCurveModel, timeAtFraction } from '../core/tideCurve.ts'
+import { bandWordLines, tideCurveModel, timeAtFraction } from '../core/tideCurve.ts'
 import type { TideSample } from '../core/tide.ts'
 import { formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { TideFade } from './TideFade.tsx'
@@ -24,6 +24,10 @@ const SIZE: Record<TideCurveVariant, { h: number; padTop: number; padBottom: num
 }
 const W = 330
 const CHAR_PX = 6.6
+/* SIMPLE-8b, 1.12: the band's words inside it on the Tide page: the last line's baseline this far above the plot's foot (the sunrise and sunset words sit at 10), the lines this far apart, and kept right of the scale's numbers. */
+const BAND_WORDS_FOOT = 24
+const BAND_LINE_PX = 13
+const BAND_WORDS_LEFT = 24
 
 export interface TideCurveProps {
   variant: TideCurveVariant
@@ -78,12 +82,26 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
       const ty = m.kind === 'low' ? m.y + 20 : m.y - 11
       return Math.abs(cx - nowX) < ((words.length + 3) * CHAR_PX) / 2 + 2 && Math.abs(ty - (size.padTop - 2)) < 14
     })
+  /*
+   * SIMPLE-8b, 1.12 (10 Dec 8:47 AM: "clean surf 8a–12p" sat on "7:57a ·
+   * 3.7 ft" and the scale's "4"). On the Tide page the band's words go INSIDE
+   * the band, at its foot: the kind on one line, the times under it, above
+   * the sunrise and sunset words, so they are below every high's words and
+   * clear of the scale's numbers at the left (BAND_WORDS_LEFT). Elsewhere
+   * (the Fish chart) they stay above the band.
+   */
+  const inside = variant === 'page' && model.band !== null && band?.label !== undefined
+  const bandLines = band?.label === undefined ? [] : inside ? bandWordLines(band.label) : [band.label]
+  const bandChars = Math.max(0, ...bandLines.map((l) => l.length))
+  const bandX = model.band === null ? 0 : Math.max(inside && scale ? BAND_WORDS_LEFT + (bandChars * CHAR_PX) / 2 : 0, clampX((model.band.x0 + model.band.x1) / 2, bandChars))
+  const bandY = (k: number) => (inside ? model.plotBottom - BAND_WORDS_FOOT - (bandLines.length - 1 - k) * BAND_LINE_PX : size.padTop - 12)
   /* SIMPLE-8, 4.10: nor where the band's words ("clean surf 7–10a") sit over it; the dashed line still marks now. */
   const bandWordHit =
+    !inside &&
     model.now !== null &&
     model.band !== null &&
     band?.label !== undefined &&
-    Math.abs(clampX((model.band.x0 + model.band.x1) / 2, band.label.length) - nowX) < ((band.label.length + 3) * CHAR_PX) / 2 + 2
+    Math.abs(bandX - nowX) < ((band.label.length + 3) * CHAR_PX) / 2 + 2
   return (
     <svg
       className={`tcurve tcurve--${variant} dtide__curve`}
@@ -111,11 +129,11 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
       {model.band === null ? null : (
         <>
           <rect className="tcurve__band" x={model.band.x0} y={size.padTop - 6} width={model.band.x1 - model.band.x0} height={model.plotBottom - size.padTop + 6} rx={6} data-tide-band />
-          {band?.label === undefined ? null : (
-            <text className="tcurve__bandt" x={clampX((model.band.x0 + model.band.x1) / 2, band.label.length)} y={size.padTop - 12} textAnchor="middle">
-              {band.label}
+          {bandLines.map((line, k) => (
+            <text key={k} className={`tcurve__bandt${inside ? ' tcurve__bandt--in' : ''}`} x={bandX} y={bandY(k)} textAnchor="middle" data-band-words={k}>
+              {line}
             </text>
-          )}
+          ))}
         </>
       )}
       {/* SIMPLE-8, 4.10: the foot scale, a faint rule at each whole foot with its number at the left. */}

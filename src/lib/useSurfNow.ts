@@ -29,6 +29,7 @@ import { modelTops, swellWatch, type SwellWatch, type WatchReading } from '../co
 import { keepWatch, takeDailyModelsAsk } from './swellWatchStore.ts'
 import { useFirstLoadSettled } from './firstLoad.ts'
 import { shortBuoyName } from './buoyPageWords.ts'
+import { buoyCalled } from '../core/stationNames.ts'
 import { onSkillBook, readSkillBook, skillBookVersion } from './spotSkillStore.ts'
 import { awayFrom, beachName, sameBeach, useSurfBeach, type Beach } from './surfBeach.ts'
 import { seaSettled, surfSeaFresh, useSurfSea, type SurfSea } from './useSurfSea.ts'
@@ -113,7 +114,7 @@ export function seaNow(sea: SurfSea, now: Date, meanS: number | null = null): Se
   const periodOf = (parts: SwellPart[]) => swellOf(parts, sea.facing)?.periodS ?? null
   if (own.length > 0 && b !== null && b.status === 'ok') {
     const s = periodOf(own) ?? b.periodS
-    return { parts: own, period: s === null || !(s > 0) ? null : { s: Math.round(s), words: `${Math.round(s)} s at ${shortBuoyName(b)}`, from: 'buoy' }, from: 'buoy' } /* SIMPLE-8, 3.4: "12 s at Cape Henry", never "at 44099". */
+    return { parts: own, period: s === null || !(s > 0) ? null : { s: Math.round(s), words: `${Math.round(s)} s · ${buoyCalled(shortBuoyName(b), b.buoy.id)}`, from: 'buoy' }, from: 'buoy' } /* SIMPLE-8b, 1.11: "10 s · Cape Henry buoy", never "at 44099" (src/core/stationNames.ts buoyCalled). */
   }
   const half = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 1_800_000)
   const marine = sea.marine
@@ -123,7 +124,7 @@ export function seaNow(sea: SurfSea, now: Date, meanS: number | null = null): Se
   return { parts, period, from: marine === null ? null : 'forecast' }
 }
 
-/** "knee to chest · 13 s at 44099": the size from the band's own ends and the swell's period (seaNow), the home's and the Surf page's. */
+/** "knee to chest · 13 s · Cape Henry buoy": the size from the band's own ends and the swell's period (seaNow), the home's and the Surf page's. */
 export function surfLine(sea: SurfSea, h: RangeHour | null, now: Date): string | null {
   if (h === null) return null
   const p = seaNow(sea, now, h.periodS).period

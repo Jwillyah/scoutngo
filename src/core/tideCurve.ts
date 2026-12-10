@@ -152,3 +152,9 @@ export function nightSpans(from: Date, to: Date, lat: number, lon: number, stepM
   }
   return out
 }
+
+/** SIMPLE-8b, 1.12: "clean surf 8a–12p" → ["clean surf", "8a–12p"]: the words, then the times (the last word), on two lines inside the Tide page's band. */
+export function bandWordLines(label: string): string[] {
+  const i = label.lastIndexOf(' ')
+  return i <= 0 ? [label] : [label.slice(0, i), label.slice(i + 1)]
+}

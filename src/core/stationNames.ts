@@ -41,3 +41,16 @@ export const skyStation = (sky: { station: string }): string => airportName(sky.
  * a line. What tests/words.test.ts holds every string to.
  */
 export const LEADS_WITH_STATION_ID = /^(?:[KP][A-Z][A-Z0-9]{2}|\d{5})(?:'s)?(?: · | |: )(?=\S)(?!(?:ft|m|kt|mi|km|s)\b)/
+
+/*
+ * A BUOY IS SAID BY ITS PLACE TOO (SIMPLE-8b, 1.11; 9 Dec 5:58 PM, the home
+ * Surf tile "10 s at 44099"). "Cape Henry buoy", the Buoys map's pill's words
+ * (src/lib/buoyPageWords.ts buoyPillText); the number only where the buoy has
+ * no name: "Buoy 44099". `shortName` is the NDBC name as the pages shorten it
+ * ("Cape Henry"; shortBuoyName), `id` the station's number.
+ */
+export function buoyCalled(shortName: string, id: string): string {
+  const n = shortName.trim()
+  if (n === '' || /^\d{5}$/.test(n) || n === id) return `Buoy ${id}`
+  return n.startsWith('Buoy ') ? n : `${n} buoy`
+}

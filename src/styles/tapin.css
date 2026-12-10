@@ -379,3 +379,7 @@
 .wpage .tipage__value {
   font-size: 44px;
 }
+/* SIMPLE-8b, 1.12: on the Tide page the band's words sit inside the band, at its foot, a size down. */
+.tcurve__bandt--in {
+  font-size: var(--text-sm);
+}

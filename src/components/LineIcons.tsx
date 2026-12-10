@@ -11,7 +11,9 @@
  *   wave      a breaking wave over a line (Swell tile; 4.10 surf)
  *   buoy      a buoy on the water (Buoy tile)
  *   water     a thermometer in a drop's place: the bulb and the tube (Water tile)
- *   aperture  a lens's six blades (4.10 reflections, light)
+ *   aperture  a lens's six blades (4.10 reflections, light; kept, no longer used)
+ *   reflect   a ridge over the waterline and its faded reflection below
+ *             (SIMPLE-8b, 1.12: low-tide reflections, in the aperture's place)
  *   sunset    the sun half over the horizon (4.10 sunrise / sunset)
  *   low, high an arrow down to / up from a line (4.10 the tide's turns)
  *   horizon   the horizon and a still reflection (4.10 calm, mirror)
@@ -35,7 +37,7 @@ const BOX = 24
 /* The stroke in the box's units that renders LINE_ICON_STROKE_PX at LINE_ICON_PX. */
 const STROKE = Math.round(((LINE_ICON_STROKE_PX * BOX) / LINE_ICON_PX) * 100) / 100
 
-export type LineIconId = 'wind' | 'wave' | 'buoy' | 'water' | 'aperture' | 'sunset' | 'low' | 'high' | 'horizon' | 'thermo' | 'drop' | 'drops' | 'sun' | 'eye' | 'moon' | 'gauge' | 'averages'
+export type LineIconId = 'wind' | 'wave' | 'buoy' | 'water' | 'aperture' | 'reflect' | 'sunset' | 'low' | 'high' | 'horizon' | 'thermo' | 'drop' | 'drops' | 'sun' | 'eye' | 'moon' | 'gauge' | 'averages'
 
 const GLYPHS: Record<LineIconId, ReactNode> = {
   wind: (
@@ -69,6 +71,13 @@ const GLYPHS: Record<LineIconId, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 3l3.5 6M21 12h-7M16.5 19.8L13 13.8M7.5 19.8L11 13.8M3 12h7M7.5 4.2L11 10.2" />
+    </>
+  ),
+  reflect: (
+    <>
+      <path d="M4 11l5-6 3.5 3.5L15 6l5 5" />
+      <path d="M2 12h20" />
+      <path d="M4 13l5 6 3.5-3.5L15 18l5-5" opacity="0.45" />
     </>
   ),
   sunset: (
