@@ -17,11 +17,11 @@
  *             right edge (flipped to its left)
  *   Charts    the tap-in page: "from the N" words ("kt N"), the 24 h bars with
  *             their arrows pointing south (TO = FROM + 180), the by-height
- *             grid, the Station row (KNTU) and the Models row, no "safe",
+ *             grid, the Station row (Oceana airport, KNTU) and the Models row, no "safe",
  *             nothing past 390 px, and no planner
  *   More      "More details ›" is the Wind page v2, unchanged: the dial and
  *             the 12 hours point south, 400 ft over the Air 3S's rating, the
- *             station tile KNTU from the NNE; Back is Charts again
+ *             station tile Oceana airport from the NNE; Back is Charts again
  *   Map       Charts › Map is the map's wind again; Back is the home, the
  *             layers off
  */
@@ -324,7 +324,8 @@ try {
         if (!p) return null
         const rows = [...p.querySelectorAll('.tipage__row')].map((r) => r.textContent)
         const arrows = [...p.querySelectorAll('[data-wind-arrow]')].map((a) => a.getAttribute('transform'))
-        if (arrows.length === 0 || !rows.some((r) => /KNTU/.test(r))) return null
+        /* SIMPLE-8, 3.4: the station is said by its place, "Oceana airport" (KNTU), never its id alone. */
+        if (arrows.length === 0 || !rows.some((r) => /Oceana airport/.test(r))) return null
         return {
           big: p.querySelector('.tipage__value')?.textContent ?? '',
           eyebrow: p.querySelector('.tipage__eyebrow')?.textContent ?? '',
@@ -352,7 +353,8 @@ try {
       if (w.caps === 0) fail(`${label}: no gust caps on the 24 h bars`)
       if (w.arrows.length < 3 || !w.arrows.every((t) => /rotate\((17[5-9]|18[0-5])\)/.test(t ?? ''))) fail(`${label}: the bars' arrows do not all point south for a north wind: ${JSON.stringify(w.arrows)}`)
       if (w.grid !== 12 || w.cells < 40) fail(`${label}: the by-height grid has ${w.grid} hours and ${w.cells} cells`)
-      if (!w.rows.some((r) => /^Station.*KNTU.*NNE.*\d+ (min|h)/.test(r))) fail(`${label}: no Station row with KNTU from the NNE and its age: ${JSON.stringify(w.rows)}`)
+      if (!w.rows.some((r) => /^Station.*Oceana airport.*NNE.*\d+ (min|h)/.test(r))) fail(`${label}: no Station row with Oceana airport (KNTU) from the NNE and its age: ${JSON.stringify(w.rows)}`)
+      if (w.rows.some((r) => /\bKNTU\b/.test(r))) fail(`${label}: a Station row says the id KNTU (SIMPLE-8, 3.4): ${JSON.stringify(w.rows)}`)
       if (!w.rows.some((r) => /^Models.*(HRRR|ECMWF).*agree/.test(r))) fail(`${label}: no Models row: ${JSON.stringify(w.rows)}`)
       if (/\bsafe\b/i.test(w.text)) fail(`${label}: Charts says safe`)
       if (w.wide) fail(`${label}: something on Charts runs past 390 px`)
@@ -391,7 +393,7 @@ try {
       else if (o.dial === null || Math.abs(Number(o.dial) - 180) > 5) fail(`${label}: More details: the dial's arrow does not point south (to ${o.dial})`)
       if (o.arrows.length < 6 || !o.arrows.every((t) => /rotate\((17[5-9]|18[0-5])(\.\d+)?\)/.test(t ?? ''))) fail(`${label}: More details: the 12 hours' arrows do not all point south: ${JSON.stringify(o.arrows.slice(0, 3))}`)
       if (!o.tiles.some((t) => /At 400 ft.*over rated/.test(t))) fail(`${label}: More details: the 400 ft tile does not say it is over the Air 3S's rating: ${JSON.stringify(o.tiles)}`)
-      if (!o.tiles.some((t) => /Nearest station.*NNE.*KNTU · \d+ (min|h)/.test(t))) fail(`${label}: More details: the station tile is not KNTU from the NNE with its age: ${JSON.stringify(o.tiles)}`)
+      if (!o.tiles.some((t) => /Nearest station.*NNE.*Oceana airport · \d+ (min|h)/.test(t))) fail(`${label}: More details: the station tile is not Oceana airport (KNTU) from the NNE with its age: ${JSON.stringify(o.tiles)}`)
       if (/\bsafe\b/i.test(o.text)) fail(`${label}: More details says safe`)
     }
     await page.screenshot({ path: join(OUT, `wind-more-${label}.png`) })

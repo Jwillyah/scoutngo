@@ -46,7 +46,8 @@ const NEVER = /\b(safe|clear|all clear|no hazard)/i
 
 describe('the Buoys page v2', () => {
   it('headline: Near <spot>, the buoy the forecast uses (Batch TRUTH: 44099, the nearest, not 44100\'s bigger 0.9 m), its period and direction', () => {
-    expect(render()).toMatch(/^ ?Near Sandbridge Cape Henry 2\.3 ft 44099, the forecast(&#x27;|')s buoy · 8 s from the ESE /)
+    /* SIMPLE-8, 3.4: the name says which buoy; never "44099" in the header. */
+    expect(render()).toMatch(/^ ?Near Sandbridge Cape Henry 2\.3 ft The forecast(&#x27;|')s buoy · 8 s from the ESE /)
   })
 
   it('the list: each buoy and its time; a travel time only for Cape Henry (Duck’s waves head west, past the pier)', () => {
@@ -56,7 +57,7 @@ describe('the Buoys page v2', () => {
     expect(text).toContain('44056')
     expect(text.match(/to reach you/g)?.length).toBe(1)
     expect(text).toContain('~1 h 3 min to reach you')
-    expect(text).toContain('Travel time from swell period and distance · NDBC')
+    expect(text).toContain('Travel time from swell period and distance · National Data Buoy Center')
   })
 
   it('the map: a few Esri imagery tiles, a pin and a dotted path per buoy, "id · height · period" pills', () => {
@@ -73,10 +74,10 @@ describe('the Buoys page v2', () => {
 
   it('against the forecast: as forecast, smaller, bigger, and what it says when it cannot compare', () => {
     /* Batch Polish, Section 3: under half a foot apart, the numbers and no verdict. */
-    expect(render()).toContain('44099 2.3 ft, forecast 2.3 ft')
+    expect(render()).toContain('Cape Henry 2.3 ft, forecast 2.3 ft')
     expect(render()).not.toMatch(/about as forecast|in line with/)
     /* Batch NOW, Section 2.3: the Surf page's words, "smaller than forecast" / "bigger than forecast". */
-    expect(render({ marine: marine(1.2) })).toContain('Smaller than forecast · 44099 2.3 ft, forecast 3.9 ft')
+    expect(render({ marine: marine(1.2) })).toContain('Smaller than forecast · Cape Henry 2.3 ft, forecast 3.9 ft')
     expect(render({ marine: marine(0.3) })).toContain('Bigger than forecast')
     expect(render({ marine: 'inland' })).toContain('No sea forecast here to compare')
     expect(render({ marine: null, marineFailed: true })).toContain('The sea forecast didn’t load')
@@ -130,7 +131,7 @@ describe('the Buoys page v2', () => {
   it('S2.4: chop blowing out to sea keeps the one header, the buoy and the beach', () => {
     const r0 = { ...readings[0], fromDeg: 270 }
     const text = render({ facing: 90, board: { kind: 'data', readings: [r0, ...readings.slice(1)] } })
-    expect(text).toMatch(/Cape Henry 2\.3 ft · ≈ \d+\.\d ft at this beach Wind chop blowing out to sea · 44099/)
+    expect(text).toMatch(/Cape Henry 2\.3 ft · ≈ \d+\.\d ft at this beach Wind chop blowing out to sea · The forecast/)
   })
 
   it('no buoy: a dash and the reason, no number', () => {

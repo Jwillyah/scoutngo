@@ -69,6 +69,18 @@ const fail = (why) => {
   console.log('      PROBLEM: ' + why)
   problems += 1
 }
+/*
+ * SIMPLE-8, 3.4: no shorthand in what a page shows: "g6" (gusts 6), a METAR's
+ * cloud code ("BKN120"), "avg", "Tmrw". Read on every page this walk already
+ * reads for "safe or clear" (tests/words.test.ts holds the source to it).
+ */
+const SHORTHAND = /\b[gG]\d+\b|\b(?:FEW|SCT|BKN|OVC)\d{3}\b|\bavg\b|\bTmrw\b/
+let shorthandRead = 0
+const noShorthand = (where, text) => {
+  shorthandRead += 1
+  const m = (text ?? '').match(SHORTHAND)
+  if (m !== null) fail(`${where} says ${JSON.stringify(text.slice(Math.max(0, m.index - 30), m.index + 30))}: shorthand (SIMPLE-8, 3.4)`)
+}
 
 /** The page on top: whether its body scrolls, what runs off the screen or its sides, its text. */
 const FIT = (sel) => `JSON.stringify((() => {
@@ -187,6 +199,7 @@ function glassWeatherProblems(label, d, homeTemp) {
   if (!d.text.includes('No ads. No account. Your spots stay on your phone.')) fail(`${label}: no "No ads. No account." promise`)
   if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
   if (/\bsafe\b|all clear|clear to/i.test(d.text)) fail(`${label}: the Weather page says safe or clear`)
+  noShorthand(`${label}: the Weather page`, d.text)
 }
 
 function oneWeatherProblems(label, d, homeTemp) {
@@ -214,6 +227,7 @@ function oneWeatherProblems(label, d, homeTemp) {
   if (/models? (split|agree)|leads here/i.test(d.foot.join(' '))) fail(`${label}: the foot still speaks of models: ${JSON.stringify(d.foot)}`)
   if (d.safety !== 'Forecasts can be wrong · look first') fail(`${label}: the Weather safety line reads ${JSON.stringify(d.safety)}`)
   if (/\bsafe\b|all clear|clear to/i.test(d.text)) fail(`${label}: the Weather page says safe or clear`)
+  noShorthand(`${label}: the Weather page`, d.text)
 }
 
 const LOOKS = [
@@ -399,6 +413,7 @@ try {
       if (!/^Golden \d+:\d\d [AP]M–\d+:\d\d [AP]M/.test(d.rows[0] ?? '') || !/^Color \d+:\d\d [AP]M–/.test(d.rows[1] ?? '') || !/^Blue hour \d+:\d\d [AP]M–/.test(d.rows[2] ?? '') || !/^(Moon \d+% · (up|down)|Fog (Likely|Possible))/.test(d.rows[3] ?? '')) fail(`${label}: Sunset's rows read ${JSON.stringify(d.rows)}`)
       if (!d.buttons.some((b) => /Viewfinder/.test(b))) fail(`${label}: no "Viewfinder ›"`)
       if (/\bsafe\b|all clear|clear to/i.test(k.text)) fail(`${label}: the Sky page says safe or clear`)
+      noShorthand(`${label}: the Sky page`, k.text)
       await page.screenshot({ path: join(OUT, `sky-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
       await page.locator('.tipage.spage .ppage__back').click()
       await wait(800)
@@ -434,6 +449,7 @@ try {
       if (!/faa\.gov/.test(pf.laanc ?? '')) fail(`${label}: Request in an FAA app goes to ${JSON.stringify(pf.laanc)}`)
       if (pf.safety !== 'Not official FAA · check LAANC') fail(`${label}: the Drone foot reads ${JSON.stringify(pf.safety)}`)
       if (/\bsafe\b|all clear|clear to fly|\blegal\b/i.test(pf.text)) fail(`${label}: Preflight says safe, clear or legal`)
+      noShorthand(`${label}: Preflight`, pf.text)
       await page.screenshot({ path: join(OUT, `drone-${label.replace(/\s/g, '-').toLowerCase()}.png`) })
       /* The Airspace row opens the Airspace tab; back on Preflight, the Wind row opens the Wind tab. */
       const tabOn = () => ev(`document.querySelector('.drpage .tipage__tabs [aria-selected="true"]')?.textContent ?? null`)
@@ -460,6 +476,7 @@ try {
       /* One chip, orange only for limit or gust trouble. */
       if (dr.chip !== null && (dr.chip === 'trouble') !== /^(Over|At) your|^Gusts \d+% of your/.test(dr.chipText ?? '')) fail(`${label}: the chip is ${dr.chip} for ${JSON.stringify(dr.chipText)}`)
       if (/\bsafe\b|all clear|clear to fly/i.test(dr.text)) fail(`${label}: the Wind tab says safe or clear`)
+      noShorthand(`${label}: the Drone Wind tab`, dr.text)
       await page.locator('.drpage .ppage__back').click()
       await wait(800)
     }
@@ -1065,6 +1082,8 @@ if (looked === 0) {
   console.log('=== PAGES AUDIT ABORTED: nothing was looked at ===')
   process.exit(2)
 }
+console.log(`  shorthand: ${shorthandRead} page texts read for g6, BKN120, avg, Tmrw`)
+if (shorthandRead === 0) fail('no page text was read for shorthand (SIMPLE-8, 3.4)')
 console.log(`  screenshots: ${OUT}`)
 console.log(`\n=== PAGES PROBLEMS: ${problems} ===`)
 process.exit(problems === 0 ? 0 : 1)

@@ -77,7 +77,7 @@ export function stationGap(sky: MetarSky, deckFt: number | null): { state: Stati
   if (under.length > 0) return { state: 'open', word: AMOUNT_WORD[under[under.length - 1].amount] }
   if (sky.groups.length > 0) return { state: 'open', word: 'clear under the deck' }
   if (!sky.clear) return { state: 'unknown', word: 'no cloud reported' }
-  return deckFt !== null && deckFt < CEILOMETER_FT ? { state: 'open', word: 'clear' } : { state: 'unknown', word: 'clear below 12k' }
+  return deckFt !== null && deckFt < CEILOMETER_FT ? { state: 'open', word: 'clear' } : { state: 'unknown', word: 'clear below 12,000 ft' }
 }
 
 /** The deck's height for the line: the one over you, else the lowest broken or overcast any station reports. */

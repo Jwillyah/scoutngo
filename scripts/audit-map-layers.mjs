@@ -102,8 +102,10 @@ const SHEET = `JSON.stringify((() => {
  * the bar is the one timeline bar ([data-wind-timebar] on .ltl), and "off"
  * is in the bar's layer menu.
  */
-/* "9 kt NNW · g13" (board Map_Timeline_Wind). */
+/* "9 kt NNW · gusts 13" (board Map_Timeline_Wind; SIMPLE-8, 3.4: never "g13"). */
 const READ = /\d+ (kt|mph|km\/h|m\/s) [NESW]{1,3}\b/
+/* SIMPLE-8, 3.4: no shorthand on the card: "g6", a METAR cloud code, a bare airport id as the station's name. */
+const SHORTHAND = /\b[gG]\d+\b|\b(?:FEW|SCT|BKN|OVC)\d{3}\b|\bavg\b/
 const WIND = `JSON.stringify((() => {
   const c = document.querySelector('canvas.windv3__field')
   if (!c) return { present: false }
@@ -258,6 +260,8 @@ try {
       if (w.painted < 36) fail(`${label}: the wind colour covers ${w.painted} of 36 spots across the screen, not all of it`)
       if (w.particles === 0) fail(`${label}: no particles`)
       if (!READ.test(w.readout ?? '')) fail(`${label}: the marker's readout says "${w.readout}"`)
+      else if (SHORTHAND.test(w.readout ?? '')) fail(`${label}: the marker's readout says "${w.readout}", shorthand (SIMPLE-8, 3.4)`)
+      else console.log(`  readout words: ${JSON.stringify(w.readout)} (no shorthand)`)
       /* Batch DRONE, Section 3: the readout beside the marker, three lines at most (the wind, the swell, the station). */
       /* Batch FIX 2.3: narrowed beside a marker in mid-screen its lines may wrap once more at a space; 120 px is four lines and the padding. */
       if (w.readH === 0 || w.readH > 120) fail(`${label}: the marker's readout is ${w.readH} px tall, not one to four lines`)

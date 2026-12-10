@@ -39,8 +39,23 @@ describe('where the readout sits', () => {
 /* The boards' readout (docs/mockups/Map_Timeline_Wind.png, Map_Timeline_Tide.png). */
 describe('the marker readout', () => {
   it('wind: speed, where from, gusts', () => {
-    expect(windLine(9.2, 337.5, 13, 'kt')).toBe('9 kt NNW · g13')
+    expect(windLine(9.2, 337.5, 13, 'kt')).toBe('9 kt NNW · gusts 13')
     expect(windLine(9, null, null, 'mph')).toBe('9 mph')
+  })
+  /* SIMPLE-8, 3.4 (8 Dec: "5 kt SSW · g6", "2 kt · g2"). */
+  it('no shorthand: "gusts 13", never "g13"; gusts within 3 kt not said; under 3 kt "Calm"', () => {
+    expect(windLine(5.2, 202.5, 6.4, 'kt')).toBe('5 kt SSW')
+    expect(windLine(5, 202.5, 8, 'kt')).toBe('5 kt SSW')
+    expect(windLine(5, 202.5, 8.2, 'kt')).toBe('5 kt SSW · gusts 8')
+    expect(windLine(2.2, 200, 2.4, 'kt')).toBe('Calm')
+    expect(windLine(2.9, null, 12, 'kt')).toBe('Calm')
+    expect(windLine(3, 0, null, 'kt')).toBe('3 kt N')
+    /* The rules are in knots whatever the unit: 1 kt = 1.15078 mph. */
+    const mph = 1.15078
+    expect(windLine(2.9 * mph, 0, 4 * mph, 'mph', mph)).toBe('Calm')
+    expect(windLine(5 * mph, 0, 7.9 * mph, 'mph', mph)).toBe('6 mph N')
+    expect(windLine(5 * mph, 0, 8.5 * mph, 'mph', mph)).toBe('6 mph N · gusts 10')
+    for (const [v, g] of [[2, 2], [5, 6], [9, 13], [20, 31]]) expect(windLine(v, 90, g, 'kt')).not.toMatch(/\bg\d+\b/)
   })
   it('a dash, never a zero, when the forecast did not say', () => {
     expect(windLine(null, 10, 3, 'kt')).toBe('— kt')
@@ -54,7 +69,7 @@ describe('the marker readout', () => {
   it('the nearest station with its age', () => {
     expect(stationLine('KNTU', 13, 0, 'kt', '1 h ago')).toBe('KNTU 13 kt N · 1 h ago')
     expect(stationLine('KNTU', 0.4, null, 'kt', null)).toBe('KNTU calm')
-    expect(stationLine('KNTU', 5, null, 'kt', null)).toBe('KNTU 5 kt var')
+    expect(stationLine('KNTU', 5, null, 'kt', null)).toBe('KNTU 5 kt variable')
   })
   it('tide: level, which way, the next turn', () => {
     expect(tideLines(2.44, 'falling', { kind: 'low', feet: 0.5, at: '2:24 PM' })).toEqual(['2.4 ft · falling', 'low 0.5 ft at 2:24 PM'])

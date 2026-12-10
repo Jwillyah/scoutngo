@@ -20,7 +20,7 @@ import { useBuoyPage, type BuoyPageData } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
-import { boardReadings, boardWords } from '../lib/buoyPageWords.ts'
+import { boardReadings, boardWords, shortBuoyName } from '../lib/buoyPageWords.ts'
 import { CamBig, CamList, CamRows } from './SurfCams.tsx'
 import { SURF_CAM_PREVIEW } from '../config/flags.ts'
 import { camRows } from '../core/camRows.ts'
@@ -217,9 +217,10 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
       /* SIMPLE-5 F2: the heading reads the body's own board, so the two can never say different things. */
       const b = boardReadings(buoyPage.board)[0] ?? null
       return {
-        eyebrow: 'BUOYS · NDBC',
+        /* SIMPLE-8, 3.4: no "NDBC" and no bare buoy number in the heading: the buoy by its name. */
+        eyebrow: 'BUOYS',
         value: b === null ? '—' : `${metresToFeet(b.waveM).toFixed(1)} ft`,
-        sub: b === null ? (boardWords(buoyPage.board) ?? '') : `${b.buoy.id}${b.periodS === null ? '' : ` · ${Math.round(b.periodS)} s`} · ${formatShortClock(b.at, timeZone)}`,
+        sub: b === null ? (boardWords(buoyPage.board) ?? '') : `${shortBuoyName(b)}${b.periodS === null ? '' : ` · ${Math.round(b.periodS)} s`} · ${formatShortClock(b.at, timeZone)}`,
       }
     }
     return noForecast ? { eyebrow: 'NOW', value: '—', sub: why } : { eyebrow: hero.eyebrow, value: hero.value, sub: hero.sub, ...(hero.shared === null ? {} : { shared: { key: 'surf', value: hero.shared } }) }

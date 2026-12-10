@@ -10,13 +10,14 @@ const html = renderToStaticMarkup(
     at={{ lat: 36.8, lon: -76 }}
     layer="wind"
     atSpot
-    lines={[...windLines(5, 22.5, 6, 'kt', 'cross').map((text, i) => (i === 0 ? text : { text, tone: 'third' as const })), stationParts('Cape Henry', 14, 20, 'kt', '14 min ago')]}
+    lines={[...windLines(5, 22.5, 9, 'kt', 'cross').map((text, i) => (i === 0 ? text : { text, tone: 'third' as const })), stationParts('Cape Henry', 14, 20, 'kt', '14 min ago')]}
   />,
 )
 describe('the readout card markup', () => {
   it('three lines of words: the value, the side, the station', () => {
     expect(html.match(/class="lmark__line /g)?.length).toBe(3)
-    expect(html).toContain('>5 kt NNE · g6</p>')
+    /* SIMPLE-8, 3.4: the value wraps between its parts, never cut ("8 kt NNE · gus…" at 390 px). */
+    expect(html).toContain('<span class="lmark__seg">5 kt NNE ·</span> <span class="lmark__seg">gusts 9</span></p>')
     expect(html).toContain('>cross-shore</p>')
   })
   it('the station name and its reading with the age are separate spans, read as one line', () => {

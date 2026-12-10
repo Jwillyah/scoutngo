@@ -194,7 +194,7 @@ describe('the fixture, said', () => {
     const got = await load(true)
     const by = (id: string) => got.readings.find((r): r is NearReading => r !== null && r.station.id === id)!
     expect(`${by('8638999').station.label} ${by('8638999').kt} kt ${compassPoint(by('8638999').fromDeg!)}`).toBe('Cape Henry 16 kt NE')
-    expect(`${by('KNTU').station.label} ${by('KNTU').kt} kt ${compassPoint(by('KNTU').fromDeg!)}`).toBe('KNTU 3 kt NNE')
+    expect(`${by('KNTU').station.label} ${by('KNTU').kt} kt ${compassPoint(by('KNTU').fromDeg!)}`).toBe('Oceana airport 3 kt NNE')
   })
 })
 

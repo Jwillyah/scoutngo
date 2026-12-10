@@ -338,6 +338,8 @@ export function SettingsPage(props: Props) {
         <Row label="Temp" end={<Segmented label="Temp" value={units.temperature} options={TEMP} onChange={(temperature) => onUnits({ ...units, temperature })} />} />
         <Row label="Time" end={<Segmented label="Time" value={units.clock === 24 ? '24' : '12'} options={CLOCK} onChange={(c) => onUnits({ ...units, clock: c === '24' ? 24 : 12 })} />} />
         {units.wind === 'ms' ? <p className="set2__note">Wind is in m/s (More ›).</p> : null}
+        {/* SIMPLE-8, 3.4: "kt" stays across the app, said once here in full. */}
+        {units.wind === 'kt' ? <p className="set2__note" data-kt-note>kt = knots, about 1.15 mph each.</p> : null}
       </Group>
 
       <Group title="My gear">

@@ -28,6 +28,7 @@ import { addDays, buoyLean, dayReadings, modelDayReadings, FIRST_HOUR, LAST_HOUR
 import { modelTops, swellWatch, type SwellWatch, type WatchReading } from '../core/swellWatch.ts'
 import { keepWatch, takeDailyModelsAsk } from './swellWatchStore.ts'
 import { useFirstLoadSettled } from './firstLoad.ts'
+import { shortBuoyName } from './buoyPageWords.ts'
 import { onSkillBook, readSkillBook, skillBookVersion } from './spotSkillStore.ts'
 import { awayFrom, beachName, sameBeach, useSurfBeach, type Beach } from './surfBeach.ts'
 import { seaSettled, surfSeaFresh, useSurfSea, type SurfSea } from './useSurfSea.ts'
@@ -112,7 +113,7 @@ export function seaNow(sea: SurfSea, now: Date, meanS: number | null = null): Se
   const periodOf = (parts: SwellPart[]) => swellOf(parts, sea.facing)?.periodS ?? null
   if (own.length > 0 && b !== null && b.status === 'ok') {
     const s = periodOf(own) ?? b.periodS
-    return { parts: own, period: s === null || !(s > 0) ? null : { s: Math.round(s), words: `${Math.round(s)} s at ${b.buoy.id}`, from: 'buoy' }, from: 'buoy' }
+    return { parts: own, period: s === null || !(s > 0) ? null : { s: Math.round(s), words: `${Math.round(s)} s at ${shortBuoyName(b)}`, from: 'buoy' }, from: 'buoy' } /* SIMPLE-8, 3.4: "12 s at Cape Henry", never "at 44099". */
   }
   const half = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 + 1_800_000)
   const marine = sea.marine

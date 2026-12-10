@@ -60,9 +60,14 @@ export function latestKp(payload: unknown): KpReading | null {
   return null
 }
 
-/** NOAA's own words for the K index: quiet under 4, active at 4, a storm from 5 (G1 to G5). */
+/*
+ * NOAA's own words for the K index: quiet under 4, active at 4, a storm from 5,
+ * said by NOAA's word for its G scale (G1 minor to G5 extreme). SIMPLE-8, 3.4:
+ * never the scale's code, "storm G2" read as shorthand nobody knows.
+ */
+const G_WORDS = ['minor', 'moderate', 'strong', 'severe', 'extreme'] as const
 export function kpWord(kp: number): string {
-  if (kp >= 5) return `storm G${Math.min(5, Math.floor(kp) - 4)}`
+  if (kp >= 5) return `${G_WORDS[Math.min(5, Math.floor(kp) - 4) - 1]} storm`
   if (kp >= 4) return 'active'
   return 'quiet'
 }

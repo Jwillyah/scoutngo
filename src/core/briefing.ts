@@ -267,7 +267,7 @@ function rawCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat:
     /* Section 3: lit from underneath through the gap, so earlier than the colour clock's glow. */
     const u = truth.baseFt === null ? null : underLitWindow(kind, event, truth.baseFt * 0.3048, gap.slotEdgeKm, (t) => getPosition(t, venueOf(obs).lat, venueOf(obs).lon).altitude)
     const timing = u === null ? timing0 : { ...timing0, colorFrom: u.from, colorTo: u.to, peak: u.peak, setUp: new Date(u.from.getTime() - SET_UP_BEFORE_MS) }
-    return { ...base, ...timing, by: truth.station, confirmed: true, call: 'Go', why: `Stations see a ${truth.short} over you and the gap toward the sun open.` }
+    return { ...base, ...timing, by: truth.station, confirmed: true, call: 'Go', why: `Stations see a ${truth.words} over you and the gap toward the sun open.` } /* SIMPLE-8, 3.4: the words, "mid deck (12,000 ft or higher)", never the chip's "≥12k". */
   }
   /* Batch CORE, Section 1.2: an observed deck over you and the way to the sun open beat the models inside T-90. */
   const seen = gap?.state === 'shut' ? null : observedDeck(obs, sat, event, now, kind)

@@ -50,6 +50,8 @@ const NAME: Record<Layer, string> = { low: 'low deck', mid: 'mid deck', high: 'h
 
 const thousands = (ft: number) => `${(Math.round(ft / 100) * 100).toLocaleString('en-US')} ft`
 const k = (ft: number) => `${Math.round(ft / 1000)}k`
+/** A pilot report's cover in words (SIMPLE-8, 3.4: never the code, "BKN"). */
+const PIREP_WORD: Record<string, string> = { SKC: 'clear', CLR: 'clear', FEW: 'few', SCT: 'scattered', BKN: 'broken', OVC: 'overcast' }
 
 /* ------------------------------------------------------------- the station */
 
@@ -227,7 +229,8 @@ function layerAt(layers: readonly MoistLayer[], ft: number): MoistLayer | null {
 export function deckTruth(t: TruthIn): DeckTruth | null {
   const notes: string[] = []
   const st = t.station ?? null
-  if (st !== null) notes.push(st.atLeast ? `${st.station} ${st.amount}${String(st.baseFt / 100).padStart(3, '0')}: a deck at ${k(st.baseFt)} or higher (the ceilometer sees to 12,000 ft)` : `${st.station}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)}`)
+  /* SIMPLE-8, 3.4: the station's report in words, never its code ("KNTU BKN120: a deck at 12k"). */
+  if (st !== null) notes.push(st.atLeast ? `${st.station}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)} or higher (the ceilometer sees to 12,000 ft)` : `${st.station}: ${st.amount === 'OVC' ? 'overcast' : 'broken'} at ${thousands(st.baseFt)}`)
   const minFt = st === null ? 0 : st.baseFt
   let base: { ft: number; source: HeightSource } | null = null
   let top: number | null = null
@@ -235,7 +238,7 @@ export function deckTruth(t: TruthIn): DeckTruth | null {
   if (t.pirep != null && t.pirep.base !== null) {
     base = { ft: t.pirep.base, source: 'pirep' }
     top = t.pirep.top
-    notes.push(`pilot (${t.pirep.from}): ${t.pirep.amount} base ${thousands(t.pirep.base)}${t.pirep.top === null ? '' : `, top ${thousands(t.pirep.top)}`}`)
+    notes.push(`pilot (${t.pirep.from}): ${PIREP_WORD[t.pirep.amount] ?? 'cloud'} base ${thousands(t.pirep.base)}${t.pirep.top === null ? '' : `, top ${thousands(t.pirep.top)}`}`)
   }
   if (st !== null && !st.atLeast && base === null) base = { ft: st.baseFt, source: 'station' }
   if (t.sounding != null && t.sounding.layers.length > 0) {
@@ -272,7 +275,8 @@ export function deckTruth(t: TruthIn): DeckTruth | null {
   }
   const layer = layerOfFt(base.ft)
   const atLeast = st !== null && st.atLeast && (base.source === 'station' || base.source === 'model-rh' || base.source === 'sounding')
-  const phrase = st !== null && st.atLeast && base.source !== 'pirep' ? `${k(st.baseFt)} or higher` : base.source === 'station' || base.source === 'pirep' ? thousands(base.ft) : `about ${thousands(base.ft)}`
+  /* SIMPLE-8, 3.4: "12,000 ft or higher", never "12k" in a sentence; the chip's `short` keeps the k. */
+  const phrase = st !== null && st.atLeast && base.source !== 'pirep' ? `${thousands(st.baseFt)} or higher` : base.source === 'station' || base.source === 'pirep' ? thousands(base.ft) : `about ${thousands(base.ft)}`
   return { layer, baseFt: base.ft, atLeast, topFt: top, source: base.source, measured: st !== null, station: st?.station ?? null, words: `${NAME[layer]} (${phrase})`, short: `${NAME[layer]} ${st !== null && st.atLeast && base.source !== 'pirep' ? `≥${k(st.baseFt)}` : k(base.ft)}`, notes }
 }
 

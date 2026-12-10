@@ -139,7 +139,8 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
         </p>
         <p className="dhead__line" data-buoy-out={out ? '' : undefined}>
           {out ? 'Wind chop blowing out to sea · ' : ''}
-          {how === '' ? `${top.b.buoy.id}, the forecast's buoy` : `${top.b.buoy.id}, the forecast's buoy · ${how}`}
+          {/* SIMPLE-8, 3.4: the name above already says which buoy; its number only in the rows and How we got this, never "44099" here. */}
+          {how === '' ? "The forecast's buoy" : `The forecast's buoy · ${how}`}
         </p>
         <ForecastLine venue={venue} nearest={rows[0].b} marine={marine} marineFailed={marineFailed} facing={facing} timeZone={timeZone} units={units} />
       </div>
@@ -179,7 +180,7 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
             </li>
           ))}
         </ul>
-        <p className="dbuoy__foot">Travel time from swell period and distance · NDBC</p>
+        <p className="dbuoy__foot">Travel time from swell period and distance · National Data Buoy Center</p>
       </DCard>
     </>
   )
@@ -210,7 +211,7 @@ function ForecastLine({ venue, nearest, marine, marineFailed, facing, timeZone, 
       v === null
         ? `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
         : /* Batch Polish, Section 3: under half a foot apart, the numbers and no verdict. */
-          `${v === 'smaller' ? 'Smaller than forecast · ' : v === 'bigger' ? 'Bigger than forecast · ' : ''}${nearest.buoy.id} ${waveHeight(nearest.waveM, units)}, forecast ${waveHeight(f, units)}`
+          `${v === 'smaller' ? 'Smaller than forecast · ' : v === 'bigger' ? 'Bigger than forecast · ' : ''}${shortBuoyName(nearest)} ${waveHeight(nearest.waveM, units)}, forecast ${waveHeight(f, units)}`
   }
   return <p className="dhead__line dbuoy__vs">{line}</p>
 }

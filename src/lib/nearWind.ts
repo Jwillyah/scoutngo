@@ -13,6 +13,7 @@
  * station ids leave the phone; no key anywhere.
  */
 import { distanceMeters, type LatLon } from '../core/geo.ts'
+import { stationName } from '../core/markerReadout.ts'
 import { stationOrder } from '../core/stationWind.ts'
 import { metarVisMiles } from '../core/skyWord.ts'
 import { parseMetarSky, parseMetarWind, type MetarSky } from '../core/metar.ts'
@@ -32,7 +33,7 @@ export interface NearStation {
   kind: 'airport' | 'coastal'
   /** "KNTU", or the CO-OPS number "8638901". */
   id: string
-  /** What the page calls it: "KNTU", "CBBT" (the NDBC id when there is one: "CHBV2"). */
+  /** What the page calls it: "Oceana airport" (SIMPLE-8, 3.4), "CBBT" (the NDBC id when there is one: "CHBV2"). */
   label: string
   name: string
   km: number
@@ -70,7 +71,8 @@ export function nearStations(at: LatLon, asos: readonly Asos[], coops: readonly 
   for (const [id, name, lat, lon] of asos) {
     if (!box(lat, lon)) continue
     const d = distanceMeters(at, { lat, lon }) / 1000
-    if (d <= km) out.push({ kind: 'airport', id, label: id, name, km: d })
+    /* SIMPLE-8, 3.4: an airport is said by its place, "Oceana airport", never "KNTU" alone; the id stays on `id` for How we got this. */
+    if (d <= km) out.push({ kind: 'airport', id, label: stationName('airport', id, name), name, km: d })
   }
   for (const [id, , name, lat, lon] of coops) {
     if (!box(lat, lon)) continue

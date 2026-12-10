@@ -16,7 +16,7 @@ import { agoWords } from '../lib/nearWind.ts'
 import { isFresh } from '../core/stationPick.ts'
 import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 import { usePointSeries, type PointSeries, type WindLevel, type WindModelChip } from '../lib/useWindViewport.ts'
-import { isOffNow, seaLine, stationParts, windLines, type ReadoutLine } from '../core/markerReadout.ts'
+import { isOffNow, seaLine, stationName, stationParts, windLines, type ReadoutLine } from '../core/markerReadout.ts'
 import { shortStationName } from '../core/weatherMapRoute.ts'
 import { venueToday } from '../core/eventDay.ts'
 import { LayerMarker } from './LayerMarker.tsx'
@@ -314,7 +314,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
   useEffect(() => () => onStrip?.(null), [onStrip])
   const w = reads === null ? null : markerWindAt(reads, when ?? new Date())
   const here = w === null ? null : { speedMps: w.mps, fromDeg: w.fromDeg, gust: w.gustMps }
-  const [station, setStation] = useState<{ id: string; w: StationWind | null } | null>(null)
+  const [station, setStation] = useState<{ id: string; name: string; w: StationWind | null } | null>(null)
   const ck = centre === null ? null : `${centre.lat.toFixed(2)},${centre.lon.toFixed(2)}`
   useEffect(() => {
     if (centre === null) return
@@ -324,7 +324,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
         if (!live) return
         if (s === null) return setStation(null)
         const w = await stationWind(s.id).catch(() => null)
-        if (live) setStation({ id: s.id, w })
+        if (live) setStation({ id: s.id, name: s.name, w })
       })
     }, 500)
     return () => {
@@ -409,19 +409,20 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
    * fresh by the same rule (src/core/stationPick.ts isFresh).
    */
   const nowAt = new Date()
-  const away = station?.w == null ? null : { id: station.id, at: new Date(station.w.at), kt: station.w.kt, fromDeg: station.w.fromDeg }
+  /* SIMPLE-8, 3.4: the station by its name, "Oceana airport", never its id alone (src/core/markerReadout.ts stationName). */
+  const away = station?.w == null ? null : { id: station.id, name: stationName('airport', station.id, station.name), at: new Date(station.w.at), kt: station.w.kt, fromDeg: station.w.fromDeg }
   const read = nearSpot
     ? picked === null
       ? null
-      : { id: picked.label, at: picked.at, kt: picked.rawMps / 0.514444, fromDeg: picked.fromDeg }
+      : { id: picked.label, name: picked.kind === 'airport' ? picked.label : shortStationName(picked.label), at: picked.at, kt: picked.rawMps / 0.514444, fromDeg: picked.fromDeg }
     : away !== null && Number.isFinite(away.at.getTime()) && isFresh({ station: { id: away.id, kind: 'airport', km: 0 }, at: away.at, kt: away.kt, gustKt: null, fromDeg: away.fromDeg }, nowAt)
       ? away
       : null
   /* Batch SIMPLE-4, Section 2.5: what a station measured now is not said beside an hour off now (src/core/markerReadout.ts isOffNow). */
   const offNow = isOffNow(when, nowAt)
-  const stationText = read === null || offNow ? null : stationParts(shortStationName(read.id), say(read.kt / 1.9438444924406), read.fromDeg, u, agoWords(read.at, nowAt))
+  const stationText = read === null || offNow ? null : stationParts(read.name, say(read.kt / 1.9438444924406), read.fromDeg, u, agoWords(read.at, nowAt))
   /*
-   * "9 kt NNW · g13" / "offshore" / "swell 0.7 ft 12 s ENE" / "KNTU" + "13 kt N · 1 h ago"
+   * "9 kt NNW · gusts 13" / "offshore" / "swell 0.7 ft 12 s ENE" / "Oceana airport" + "13 kt N · 1 h ago"
    * (board Map_Timeline_Wind; Batch 3D, Section 4.3: the side to the beach on its own line,
    * the station's name apart from its reading and age).
    */
@@ -429,7 +430,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
     here === null
       ? [status === 'loading' ? 'Reading the wind…' : status === 'failed' ? 'Wind didn’t load' : 'No wind here']
       : [
-          ...windLines(say(here.speedMps), here.fromDeg, say(here.gust), u, side).map((text, i): ReadoutLine => (i === 0 ? text : { text, tone: 'third' })),
+          ...windLines(say(here.speedMps), here.fromDeg, say(here.gust), u, side, say(0.514444) ?? 1).map((text, i): ReadoutLine => (i === 0 ? text : { text, tone: 'third' })),
           ((t) => (t === null ? null : { text: t, tone: 'second' as const }))(seaLine({ atSpot: surfSpot !== null, hourCall: surfHere?.call ?? null, dayCall: surfDay, swell })),
           stationText,
           waterText === null ? null : { text: waterText, tone: 'third' as const },

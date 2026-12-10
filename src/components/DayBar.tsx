@@ -257,7 +257,8 @@ export function DayBar({ layer, span, at, timeZone, onAt, onHold, onTouch, wind,
                   : `max ${Math.round(windIn(t.maxMps, unit) ?? t.maxMps * KT_PER_MPS)} ${windUnitLabel(unit)}`
               : means[k] === null || means[k] === undefined
                 ? '—'
-                : `avg ${Math.round(means[k] as number)}%`
+                : /* SIMPLE-8, 3.4: the day's mean cloud, said "40% cloud", never "avg 40%". */
+                  `${Math.round(means[k] as number)}% cloud`
           return (
             <button key={d.from} type="button" role="tab" aria-selected={on} className={`dbar__tab${on ? ' dbar__tab--on' : ''}`} data-day-tab={k} onClick={() => pickDay(k)}>
               <span className="dbar__tabday">{weekday(d.at)}</span>

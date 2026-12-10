@@ -390,7 +390,7 @@ export function TideHow({ tide, units }: { tide: TideInfo; data: TideSheetData; 
             Station: NOAA {ok.station.id}, {ok.station.name}{waterOf(ok.station) === null ? '' : ` (${waterOf(ok.station)?.name}, ${waterOf(ok.station)?.water})`}, {formatRange(ok.distanceKm * 1000, units.distance)} away.
             {ok.distant ? ` Further than ${STATION_LOCAL_KM} km: times and heights here can differ.` : ''}
           </p>
-          <p>Heights above MLLW: the average of each day’s lower low water.</p>
+          <p>Heights above mean lower low water (MLLW): the average of each day’s lower low water.</p>
           <p>{ok.predictions.curveSource === 'published' ? 'The curve is NOAA’s six-minute prediction.' : 'NOAA publishes only highs and lows here; the curve between them is worked out on this phone.'}</p>
           <p>Predictions, not observations: the astronomical tide. Wind and pressure move the real water off it.</p>
           {ok.predictions.provenance.kind === 'live' ? null : <p>Saved on this phone; no signal for a fresh table.</p>}

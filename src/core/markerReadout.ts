@@ -4,9 +4,9 @@
  * default, moved by holding anywhere; the card beside it reads the layer at
  * the marker for the hour under the thumb:
  *
- *   wind    "9 kt NNW · g13"
+ *   wind    "9 kt NNW · gusts 13"
  *           "swell 0.7 ft 12 s ENE"           at sea only
- *           "KNTU 13 kt N · 1 h ago"          the nearest station, with its age
+ *           "Oceana airport 13 kt N · 1 h ago"  the nearest station, with its age
  *   tide    "2.4 ft · falling"
  *           "low 0.5 ft at 2:24 PM"
  *   clouds  "62% cloud"
@@ -16,14 +16,32 @@
  * src/core/timezone.ts. Nothing here says safe or clear.
  */
 import { compassPoint } from './field.ts'
+import { CALM_KT } from './markerWind.ts'
+import { shortStationName } from './weatherMapRoute.ts'
 
 const round = (v: number) => String(Math.round(v))
 
-/** "9 kt NNW · g13", or "— kt" when the forecast did not say. */
-export function windLine(speed: number | null, fromDeg: number | null, gust: number | null, unit: string): string {
+/*
+ * NO SHORTHAND (SIMPLE-8, 3.4; 8 Dec the card said "5 kt SSW · g6" and
+ * "2 kt · g2", and nobody reads "g6" as gusts to 6). The gusts are said in
+ * words, "gusts 13"; gusts within GUST_SAY_SPREAD_KT of the wind are not
+ * said at all ("5 kt SSW"), they add nothing; under CALM_KT the wind is
+ * "Calm", the word the home and the Wind page say (src/lib/windNow.ts
+ * windWords), with no direction and no gusts. Both rules in knots whatever
+ * the user's unit: `unitPerKt` is one knot in that unit (1 for kt).
+ */
+export const GUST_SAY_SPREAD_KT = 3
+/** Under CALM_KT (raw speed, in the user's unit with `unitPerKt` its knot). */
+export const calmIn = (speed: number, unitPerKt = 1): boolean => speed / unitPerKt < CALM_KT
+/** The gusts are worth a word: more than GUST_SAY_SPREAD_KT over the wind. */
+export const gustSaid = (speed: number, gust: number | null, unitPerKt = 1): gust is number => gust !== null && Number.isFinite(gust) && (gust - speed) / unitPerKt > GUST_SAY_SPREAD_KT
+
+/** "9 kt NNW · gusts 13", "5 kt SSW", "Calm", or "— kt" when the forecast did not say. */
+export function windLine(speed: number | null, fromDeg: number | null, gust: number | null, unit: string, unitPerKt = 1): string {
   if (speed === null || !Number.isFinite(speed)) return `— ${unit}`
+  if (calmIn(speed, unitPerKt)) return 'Calm'
   const dir = fromDeg === null ? '' : ` ${compassPoint(fromDeg)}`
-  return `${round(speed)} ${unit}${dir}${gust === null || !Number.isFinite(gust) ? '' : ` · g${round(gust)}`}`
+  return `${round(speed)} ${unit}${dir}${gustSaid(speed, gust, unitPerKt) ? ` · gusts ${round(gust)}` : ''}`
 }
 
 /** "swell 0.7 ft 12 s ENE" (the way it comes from); null on land, where the sea forecast says nothing. */
@@ -91,13 +109,13 @@ export interface SplitLine {
   rest: string
 }
 
-/** "KNTU" | "13 kt N · 1 h ago"; "calm" below a knot; "var" when it gave no direction. */
+/** "Oceana airport" | "13 kt N · 1 h ago"; "calm" below a knot; "variable" when it gave no direction (SIMPLE-8, 3.4: never "var"). */
 export function stationParts(id: string, speed: number | null, fromDeg: number | null, unit: string, age: string | null): SplitLine {
-  const read = speed === null ? '—' : speed < 1 ? 'calm' : `${round(speed)} ${unit}${fromDeg === null ? ' var' : ` ${compassPoint(fromDeg)}`}`
+  const read = speed === null ? '—' : speed < 1 ? 'calm' : `${round(speed)} ${unit}${fromDeg === null ? ' variable' : ` ${compassPoint(fromDeg)}`}`
   return { name: id, rest: `${read}${age === null ? '' : ` · ${age}`}` }
 }
 
-/** "KNTU 13 kt N · 1 h ago". */
+/** "Oceana airport 13 kt N · 1 h ago". */
 export function stationLine(id: string, speed: number | null, fromDeg: number | null, unit: string, age: string | null): string {
   const p = stationParts(id, speed, fromDeg, unit, age)
   return `${p.name} ${p.rest}`
@@ -112,13 +130,27 @@ export interface ToneLine {
 export type ReadoutLine = string | SplitLine | ToneLine
 
 /**
- * The wind's lines: "5 kt NNE · g6" and, within 3 km of the spot where the
+ * The wind's lines: "5 kt NNE · gusts 9" and, within 3 km of the spot where the
  * beach's facing is known, "cross-shore" on a line of its own, so neither
- * wraps mid-phrase ("cross-/shore here").
+ * wraps mid-phrase ("cross-/shore here"). Calm has no side: a wind under
+ * CALM_KT blows no way worth naming (the home's rule, src/core/homeDay.ts).
  */
-export function windLines(speed: number | null, fromDeg: number | null, gust: number | null, unit: string, side: 'offshore' | 'onshore' | 'cross' | null): string[] {
-  const head = windLine(speed, fromDeg, gust, unit)
-  return side === null ? [head] : [head, side === 'cross' ? 'cross-shore' : side]
+export function windLines(speed: number | null, fromDeg: number | null, gust: number | null, unit: string, side: 'offshore' | 'onshore' | 'cross' | null, unitPerKt = 1): string[] {
+  const head = windLine(speed, fromDeg, gust, unit, unitPerKt)
+  return side === null || head === 'Calm' ? [head] : [head, side === 'cross' ? 'cross-shore' : side]
+}
+
+/*
+ * THE STATION'S NAME, FIRST (SIMPLE-8, 3.4: station ids only in secondary
+ * text, a name first). An airport is said by its place, "Oceana airport",
+ * never "KNTU" (src/lib/nearWind.ts gives every screen this as the station's
+ * label); a coastal station by its name, "Cape Henry". The id stays only
+ * when no name is known.
+ */
+export function stationName(kind: 'airport' | 'coastal' | string, id: string, name: string | null | undefined): string {
+  const n = shortStationName(name ?? '')
+  if (n === '' || n === id) return id
+  return kind === 'airport' ? `${n} airport` : n
 }
 
 /** "2.4 ft · falling" and "low 0.5 ft at 2:24 PM". `nextAt` is already a written clock. */

@@ -100,11 +100,11 @@ describe('the battery, trimmed for the cold', () => {
 })
 
 describe('the GPS row (Batch FIX, Section 6.7)', () => {
-  const word = (kp: number) => (kp >= 5 ? 'storm G1' : 'quiet')
+  const word = (kp: number) => (kp >= 5 ? 'minor storm' : 'quiet')
   const clock = (d: Date) => `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`
   it('says NOAA’s word, the value and when NOAA gave it', () => {
     expect(kpRow({ kp: 2.33, at: kpTime('2026-10-30 09:00:00.000'), kept: false }, word, clock)).toEqual({ big: 'Quiet', small: 'Kp 2 · 9:00' })
-    expect(kpRow({ kp: 5.33, at: kpTime('2026-10-30 09:00:00.000'), kept: false }, word, clock)?.big).toBe('Storm G1')
+    expect(kpRow({ kp: 5.33, at: kpTime('2026-10-30 09:00:00.000'), kept: false }, word, clock)?.big).toBe('Minor storm')
   })
   it('the last value with its age when NOAA does not answer now', () => {
     expect(kpRow({ kp: 2.33, at: kpTime('2026-10-30 09:00:00.000'), kept: true }, word, clock)).toEqual({ big: 'Quiet', small: 'Kp 2 · kept from 9:00' })

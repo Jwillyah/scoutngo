@@ -36,7 +36,9 @@ describe('the GPS tile', () => {
     expect(latestKp({})).toBeNull()
     expect(kpWord(2)).toBe('quiet')
     expect(kpWord(4)).toBe('active')
-    expect(kpWord(6.3)).toBe('storm G2')
+    expect(kpWord(6.3)).toBe('moderate storm')
+    expect(kpWord(5)).toBe('minor storm')
+    expect(kpWord(9)).toBe('extreme storm')
   })
 })
 

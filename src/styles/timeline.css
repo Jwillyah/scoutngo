@@ -106,8 +106,15 @@
   overflow-wrap: normal;
   text-overflow: clip;
 }
+/* SIMPLE-8, 3.4: the wind's value, "8 kt NNE · gusts 12", wraps between its parts the same way, never cut. */
+.lmark__card[data-marker-readout='wind'] .lmark__line--value {
+  white-space: normal;
+  overflow-wrap: normal;
+  text-overflow: clip;
+}
 /* Each part kept whole on its line when it fits (src/components/LayerMarker.tsx); wider than the card, it wraps at its own spaces. */
-.lmark__card[data-marker-readout='clouds'] .lmark__seg {
+.lmark__card[data-marker-readout='clouds'] .lmark__seg,
+.lmark__card[data-marker-readout='wind'] .lmark__seg {
   display: inline-block;
   max-width: 100%;
 }

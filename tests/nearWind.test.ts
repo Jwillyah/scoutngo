@@ -15,7 +15,9 @@ const NOW = new Date('2026-11-12T12:24:00Z')
 describe('the nearest three, airports and NOAA\'s coastal stations alike', () => {
   it('at the pier: KNTU, Cape Henry (CO-OPS 8638999, NDBC CHYV2), KORF', () => {
     const near = nearStations(PIER, ASOS_STATIONS, COOPS_MET)
-    expect(near.map((s) => s.label)).toEqual(['KNTU', 'Cape Henry', 'KORF'])
+    expect([near[0].id, near[2].id]).toEqual(['KNTU', 'KORF'])
+    /* SIMPLE-8, 3.4: an airport is said by its place, never its id alone. */
+    expect(near.map((s) => s.label)).toEqual(['Oceana airport', 'Cape Henry', 'Norfolk airport'])
     expect(near[1]).toMatchObject({ kind: 'coastal', id: '8638999' })
   })
   it('the Bay Bridge Tunnel is CO-OPS 8638901, NDBC CHBV2 (8638863 is its water level, no wind)', () => {
@@ -43,7 +45,8 @@ describe('the freshest of them, never older than 75 minutes', () => {
       return new Response('{}', { status: 404 })
     }
     const got = await nearWind(PIER, NOW, fake as typeof fetch)
-    expect(got.best?.station.label).toBe('KNTU')
+    expect(got.best?.station.label).toBe('Oceana airport')
+    expect(got.best?.station.id).toBe('KNTU')
     expect(got.best?.at.toISOString()).toBe('2026-11-12T11:56:00.000Z')
     expect(got.best?.kt).toBe(4)
   })

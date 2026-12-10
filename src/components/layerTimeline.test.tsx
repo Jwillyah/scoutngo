@@ -117,7 +117,8 @@ describe('the timeline bar, clouds', () => {
     expect(html.match(/class="ltl__pct"/g)?.length).toBe(16)
     expect(html).toContain('data-day-bar="clouds"')
     expect(html).toMatch(/data-bar-value[^>]*>(40% cloud cover|cloud cover: the forecast did not say)</)
-    expect(html).toContain('avg 40%')
+    expect(html).toContain('>40% cloud<')
+    expect(html).not.toMatch(/\bavg\b/)
     /* Away from now: "now" is a button back to it, 44 px (timeline.css). */
     expect(html).toContain('aria-label="Back to now"')
   })
@@ -134,17 +135,17 @@ describe('the timeline bar, clouds', () => {
     const html = renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['Thin high cloud · sky shows through', 'low 0% · mid 0% · high 100%']} layer="clouds" atSpot />)
     expect(html).toContain('<span class="lmark__seg">Thin high cloud ·</span> <span class="lmark__seg">sky shows through</span>')
     expect(html).not.toContain('…')
-    /* Wind keeps its one line, unsplit. */
-    expect(renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['5 kt SSW · g6']} layer="wind" atSpot />)).not.toContain('lmark__seg')
+    /* SIMPLE-8 3.4: wind wraps the same way ("8 kt NNE ·" over "gusts 12"), once gusts are spelled out. */
+    expect(renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['5 kt SSW · gusts 9']} layer="wind" atSpot />)).toContain('<span class="lmark__seg">5 kt SSW ·</span> <span class="lmark__seg">gusts 9</span>')
   })
 })
 
 describe('the one marker', () => {
   it('a ring at the point and its readout beside it', () => {
-    const html = renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['9 kt NNW · g13', 'swell 0.7 ft 12 s ENE', 'KNTU 13 kt N · 1 h ago']} layer="wind" atSpot />)
+    const html = renderToStaticMarkup(<LayerMarker map={null} at={SPOT} lines={['9 kt NNW · gusts 13', 'swell 0.7 ft 12 s ENE', 'KNTU 13 kt N · 1 h ago']} layer="wind" atSpot />)
     expect(html).toContain('data-layer-marker="wind"')
     expect(html).toContain('data-marker-readout="wind"')
-    expect(html).toContain('<p class="lmark__line lmark__line--value">9 kt NNW · g13</p>')
+    expect(html).toContain('<p class="lmark__line lmark__line--value"><span class="lmark__seg">9 kt NNW ·</span> <span class="lmark__seg">gusts 13</span></p>')
     expect(html).toContain('lmark__line--second">swell 0.7 ft 12 s ENE')
     expect(html).toContain('lmark__line--third">KNTU 13 kt N · 1 h ago')
   })

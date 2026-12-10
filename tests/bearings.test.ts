@@ -85,7 +85,7 @@ describe('moon: the rise bearing against USNO\'s (fixture: tests/data/usno-moon-
 
 describe('wind and drone: where it blows from, as the forecast or the station gives it', () => {
   it('the map readout, the home tile, the drone\'s grid (all windLine/windWords on the hour\'s fromDeg)', () => {
-    expect(windLine(9, 337.5, 13, 'kt')).toBe('9 kt NNW · g13')
+    expect(windLine(9, 337.5, 13, 'kt')).toBe('9 kt NNW · gusts 13')
     expect(windLine(9, 247, null, 'kt')).toBe('9 kt WSW')
     expect(windWords({ mps: 5, fromDeg: 292.5 } as never, 'kt')).toBe('10 kt WNW')
     expect(windWords({ mps: 5, fromDeg: null } as never, 'kt')).toBe('10 kt')

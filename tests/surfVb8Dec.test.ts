@@ -175,7 +175,7 @@ describe('SIMPLE-7b: the swell line is the part that drives the call', () => {
     const parts = seaNow(sea, NOW).parts
     const lead = swellOf(parts, NORTH_END.facing)!
     expect([lead.name, lead.ft.toFixed(1), Math.round(lead.periodS!), lead.fromDeg]).toEqual([WIND_WAVES, '5.2', 6, 45])
-    expect(seaNow(sea, NOW).period?.words).toBe('6 s at 44099')
+    expect(seaNow(sea, NOW).period?.words).toBe('6 s at Cape Henry')
     expect(swellRows(parts, NORTH_END.facing)[0]).toBe(lead)
     /* The Surf page's row is named for what it is (src/components/SurfTapIn.tsx). */
     expect(drivingPartLabel(lead)).toBe('Wind sea')

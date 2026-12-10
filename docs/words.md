@@ -23,3 +23,9 @@ fails on any banned variant in a string the app shows.
 | Plan a shoot | Plan, Shoot setup (as a button) | The + on the map and the menu row. |
 | Preflight | Pre-flight, Checklist | |
 | Viewfinder | AR, Camera view | |
+| 5 kt SSW · gusts 9 | g9, G9 | SIMPLE-8, 3.4. Gusts within 3 kt of the wind are not said ("5 kt SSW"); under 3 kt the wind is "Calm", no direction, no gusts (`windLine`). |
+| kt | (unexplained) | Settings › Units says it once: "kt = knots". |
+| scattered · broken · overcast at 2,500 ft | SCT025, BKN120, "12k" in a sentence | A station's cloud report in words; a chip may keep "≥12k". |
+| Oceana airport · Cape Henry | KNTU, 44099 as the name | A station's name first; its id only in secondary text (the rows, How we got this). |
+| minor · moderate · strong · severe · extreme storm | storm G1…G5 | NOAA's words for its geomagnetic storm scale (`kpWord`). |
+| 40% cloud | avg 40% | |

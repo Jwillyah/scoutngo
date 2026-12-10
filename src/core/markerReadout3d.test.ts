@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AVOID_PAD, readoutBeside, stationLine, stationParts, windLines, type ReadoutIn, type Rect } from './markerReadout.ts'
+import { AVOID_PAD, readoutBeside, stationLine, stationName, stationParts, windLines, type ReadoutIn, type Rect } from './markerReadout.ts'
 
 /*
  * Batch 3D, Section 4.2: at 390 x 664 (the phone with the browser's bars) the
@@ -53,9 +53,11 @@ describe('the readout keeps off the layer chip', () => {
 /* Batch 3D, Section 4.3: the lines split where a phone would wrap them badly ("cross-/shore here", "14 / min ago"). */
 describe('the wind and station lines split cleanly', () => {
   it('line 1 is the value, line 2 the side to the beach on its own', () => {
-    expect(windLines(5.2, 22.5, 6.3, 'kt', 'cross')).toEqual(['5 kt NNE · g6', 'cross-shore'])
-    expect(windLines(5.2, 22.5, 6.3, 'kt', 'offshore')).toEqual(['5 kt NNE · g6', 'offshore'])
-    expect(windLines(5.2, 22.5, 6.3, 'kt', null)).toEqual(['5 kt NNE · g6'])
+    expect(windLines(5.2, 22.5, 9.3, 'kt', 'cross')).toEqual(['5 kt NNE · gusts 9', 'cross-shore'])
+    expect(windLines(5.2, 22.5, 6.3, 'kt', 'offshore')).toEqual(['5 kt NNE', 'offshore'])
+    expect(windLines(5.2, 22.5, 9.3, 'kt', null)).toEqual(['5 kt NNE · gusts 9'])
+    /* SIMPLE-8, 3.4: calm has no side ("2 kt · g2" / "offshore" was the 8 Dec card). */
+    expect(windLines(2, 22.5, 2.4, 'kt', 'offshore')).toEqual(['Calm'])
     expect(windLines(null, null, null, 'kt', null)).toEqual(['— kt'])
   })
   it('no "here" glued to the side, no side word inside line 1', () => {
@@ -65,8 +67,13 @@ describe('the wind and station lines split cleanly', () => {
   it('the station line is a name and a reading with its age, the age inside the part that is never cut', () => {
     expect(stationParts('Cape Henry', 14.2, 20, 'kt', '14 min ago')).toEqual({ name: 'Cape Henry', rest: '14 kt NNE · 14 min ago' })
     expect(stationParts('KNTU', 0.4, null, 'kt', '1 h ago')).toEqual({ name: 'KNTU', rest: 'calm · 1 h ago' })
-    expect(stationParts('KNTU', 5, null, 'kt', null)).toEqual({ name: 'KNTU', rest: '5 kt var' })
+    expect(stationParts('KNTU', 5, null, 'kt', null)).toEqual({ name: 'KNTU', rest: '5 kt variable' })
     const p = stationParts('Cape Henry', 14, 20, 'kt', '14 min ago')
+    /* SIMPLE-8, 3.4: an airport by its place, never its id alone. */
+    expect(stationName('airport', 'KNTU', 'Oceana')).toBe('Oceana airport')
+    expect(stationName('airport', 'KNTU', '')).toBe('KNTU')
+    expect(stationName('coastal', 'CHYV2', 'Cape Henry, VA')).toBe('Cape Henry')
+    expect(stationName('airport', 'KORF', 'Norfolk International Airport')).toBe('Norfolk Intl airport')
     expect(stationLine('Cape Henry', 14, 20, 'kt', '14 min ago')).toBe(`${p.name} ${p.rest}`)
   })
 })

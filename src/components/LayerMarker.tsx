@@ -131,7 +131,8 @@ export function LayerMarker({ map, at, lines, children, layer, atSpot }: Props) 
            * wrap between their parts, never inside one where it fits and
            * never cut: "Thin high cloud ·" over "sky shows through".
            */
-          if (layer === 'clouds' && text.includes(' · ')) {
+          /* SIMPLE-8, 3.4: wind's value too, now "gusts 12" in words: "8 kt NNE ·" over "gusts 12", never "8 kt NNE · gus…". */
+          if ((layer === 'clouds' || (layer === 'wind' && tone === 'value')) && text.includes(' · ')) {
             const parts = text.split(' · ')
             return (
               <p key={i} className={`lmark__line lmark__line--${tone}`}>
