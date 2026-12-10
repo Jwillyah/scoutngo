@@ -82,10 +82,14 @@ describe('H3: the home’s spot ⌄ leads with Nearby', () => {
     expect(PICKER_LOCATE_LIST).toBe(false)
   })
 
-  it('Nearby (rows with distance), then Your spots, then the search and the location once', () => {
+  /* SIMPLE-8b, 1.12: the search box at the top, in the pinned block with the title and the ×, above Nearby (it was under Your spots, mid-page). */
+  it('the search at the top with the title and ×, then Nearby (rows with distance), then Your spots, then the location once', () => {
     const saved = [{ id: 'a', name: 'My Dock', at: { lat: 36.9, lon: -76.1 } }]
     const html = renderToStaticMarkup(<SpotPicker title="Find a spot" saved={saved} around={NORFOLK} onPick={() => {}} onClose={() => {}} />)
-    const at = ['>Nearby<', 'aria-label="Your spots"', 'spick__search', 'spick__locate'].map((w) => html.indexOf(w))
+    const top = html.slice(html.indexOf('class="spick__top"'), html.indexOf('data-nearby'))
+    expect(top).toContain('spick__x')
+    expect(top).toContain('spick__search')
+    const at = ['spick__search', '>Nearby<', 'aria-label="Your spots"', 'spick__locate'].map((w) => html.indexOf(w))
     expect(at.every((i) => i >= 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     const near = html.slice(html.indexOf('data-nearby'), html.indexOf('</ul>', html.indexOf('data-nearby')))

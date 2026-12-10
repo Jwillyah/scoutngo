@@ -2,7 +2,8 @@ import '../styles/search.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NEAREST_PICKS, nearSpots, roundToKm, savedByDistance } from '../core/knownSpots.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
-import { askKey, geoAsk, GROUP_TITLE, inChip, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
+import { askKey, geoAsk, inChip, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
+import { kindWord, oneList, ROWS_FIRST } from '../core/resultOrder.ts'
 import type { Candidate } from '../core/spotFind.ts'
 import { mapsLinkWords, parseMapsLink } from '../core/mapsLink.ts'
 import { parsePasted, pastedWords } from '../core/pastedPlace.ts'
@@ -49,8 +50,8 @@ export const MIN_CHARS = 2
 export const DEBOUNCE_MS = 250
 /* A recent pick, searched on the phone with your own spots. */
 const recentCandidate = (r: Recent, i: number): Candidate => ({ id: `recent-${i}`, name: r.name, aliases: [], where: r.where, at: r.at, note: 'recent', source: 'saved' })
-/* SIMPLE-8, 4.14: each row says what it is in plain words, then the town, then how it faces; a note that only repeats the kind is left out. */
-const rowSub = (r: Result) => [r.type, r.where, r.note === 'pier' || r.note === 'recent' || r.note === 'your spot' ? null : r.note].filter((x) => x !== null && x !== undefined && x !== '').join(' · ')
+/* SIMPLE-8, 4.14: each row says the town, then how it faces; a note that only repeats the kind is left out. SIMPLE-8b, 1.11: what it is is the row's small kind word (kindWord), not a section. */
+const rowSub = (r: Result) => [r.where, r.note === 'pier' || r.note === 'recent' || r.note === 'your spot' ? null : r.note].filter((x) => x !== null && x !== undefined && x !== '').join(' · ')
 
 interface SpotPickerProps {
   title: string
@@ -102,6 +103,8 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   const [centre, setCentre] = useState<{ at: LatLon; label: string; name?: string } | null>(around === null ? null : { at: around, label: 'here' })
   const [locating, setLocating] = useState<string | null>(null)
   const [chip, setChip] = useState<'all' | Group>('all')
+  /* SIMPLE-8b, 1.11: eight rows, then "More" for the rest; a new search starts at eight again. */
+  const [moreFor, setMoreFor] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /* When nothing is found: a pasted maps link, read on the phone (src/core/mapsLink.ts); nothing is sent or opened. */
   const [link, setLink] = useState('')
@@ -201,9 +204,12 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   const live = (at: LatLon) => spotLiveLine(at, held, Date.now())
   const answer = searching && online !== null && online.text === key ? online.result : null
   const got = answer !== null && answer !== 'searching' && answer.status === 'ok' ? answer : null
-  const results: Result[] = searching ? rankResults(asked === null ? q : rowQuery(q, asked.place), own, got?.rows ?? [], from, got?.addresses ?? [], COAST) : []
+  const rq = asked === null ? q : rowQuery(q, asked.place)
+  /* SIMPLE-8b, 1.11: ONE list, the match and the miles from here worked out on the phone (src/core/resultOrder.ts): Zeke's 8 mi away before Zekes Island, NC. */
+  const results: Result[] = searching ? oneList(rq.words, rankResults(rq, own, got?.rows ?? [], from, got?.addresses ?? [], COAST), from) : []
   const shown = results.filter((r) => !PICKER_TABS || inChip(r, chip))
-  const groups = (['address', 'spot', 'beach', 'town', 'place', 'business'] as const).map((g) => ({ g, list: shown.filter((r) => r.group === g).slice(0, g === 'spot' ? 6 : 4) })).filter((x) => x.list.length > 0)
+  const more = moreFor === query.trim()
+  const list = more ? shown : shown.slice(0, ROWS_FIRST)
   const firstRun = PICKER_FIRST_MIDSCREEN && !searching && centre === null && saved.length === 0 && query === ''
   const stillLooking = searching && (answer === null || answer === 'searching')
   const lookedAndNone = searching && !stillLooking && results.length === 0 && (answer === null || answer === 'searching' || answer.status === 'ok')
@@ -286,6 +292,8 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   return (
     /* Batch DRONE, Section 6.6: the first run (nothing searched, saved or near): the block sits in the middle, not over an empty two-thirds. No "nearest" spots: with no location there is no nearest. */
     <div className={`spick${firstRun ? ' spick--first' : ''}${switcher ? ' spick--switch' : ''}`} role="dialog" aria-label={title}>
+      {/* SIMPLE-8b, 1.11/1.12: the title row and the search box are one block pinned at the top, under the status bar; only what is below them scrolls. */}
+      <div className="spick__top">
       <div className="spick__head">
         {/* SIMPLE-6, H2.1: the first run's way back to the landing page, the pages' own round ‹ (src/lib/systemBack.ts finds it, so the system Back presses it). */}
         {onBack === undefined ? null : (
@@ -302,11 +310,12 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
           </button>
         )}
       </div>
-      {switcher && !searching ? nearBlock : null}
-      {switcher && !searching ? yoursBlock : null}
       <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder={PICKER_PLACEHOLDER} enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
           if (e.key === 'Enter' && key !== '') setEnterFor(key)
         }} aria-label={PICKER_PLACEHOLDER} />
+      </div>
+      {switcher && !searching ? nearBlock : null}
+      {switcher && !searching ? yoursBlock : null}
       {/* SIMPLE-8b 1.12: the button itself says "Finding you…" (the keyboard can cover a line under it); what went wrong is the line under it. */}
       <button type="button" className="spick__locate" onClick={askLocation} data-locating={locating === LOCATE_FINDING ? '' : undefined}>
         {locating === LOCATE_FINDING ? LOCATE_FINDING : 'Use my location once'}
@@ -399,27 +408,34 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
           ))}
         </div>
       )}
-      {groups.map(({ g, list }) => (
-        <section key={g} className="spick__group" aria-label={GROUP_TITLE[g]}>
-          <p className="spick__label">{GROUP_TITLE[g]}</p>
+      {list.length === 0 ? null : (
+        <section className="spick__group" aria-label="Results" data-results="">
           <ul className="spick__list">
             {list.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} data-group={r.group}>
                 <button type="button" className="spick__row" onClick={() => pickPlace({ name: r.name, where: r.where, at: r.at, type: r.type ?? null })}>
                   <span className={`spick__tile spick__tile--${r.group}`} aria-hidden="true">
                     <TileGlyph group={r.group} />
                   </span>
                   <span className="spick__text">
                     <span className="spick__name">{r.name}</span>
-                    <span className="spick__sub">{rowSub(r)}</span>
+                    <span className="spick__sub">
+                      <span className="spick__kind">{kindWord(r)}</span>
+                      {rowSub(r) === '' ? null : ` ${rowSub(r)}`}
+                    </span>
                   </span>
                   <span className="spick__far">{miles(r.km)}</span>
                 </button>
               </li>
             ))}
           </ul>
+          {more || shown.length <= ROWS_FIRST ? null : (
+            <button type="button" className="spick__more" onClick={() => setMoreFor(query.trim())}>
+              More
+            </button>
+          )}
         </section>
-      ))}
+      )}
       {stillLooking && results.length === 0 ? <p className="spick__note">Searching…</p> : null}
       {nothingFound ? (
         <div className="spick__none">

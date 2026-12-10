@@ -23,7 +23,8 @@ describe('SpotPicker, SIMPLE-8 4.14', () => {
   it('a typo finds our spot on the phone, the row saying what it is', () => {
     const html = render('sandbrige')
     expect(html).toMatch(/spick__name">Sandbridge/)
-    expect(html).toMatch(/spick__sub">Surf spot · VA · faces E/)
+    /* SIMPLE-8b, 1.11: what it is, in the row's small kind word, then the town and the way it faces. */
+    expect(html).toMatch(/spick__sub"><span class="spick__kind">Surf spot<\/span> Virginia Beach, VA · faces E/)
   })
 
   it('searches from two letters', () => {

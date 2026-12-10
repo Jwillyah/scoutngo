@@ -34,11 +34,12 @@ describe('the first run’s spot picker', () => {
     const html = renderToStaticMarkup(<SpotPicker title="Spot" saved={[]} around={{ lat: 36.85, lon: -75.98 }} onPick={() => {}} />)
     const near = html.slice(html.indexOf('aria-label="Nearby"'), html.indexOf('</ul>', html.indexOf('aria-label="Nearby"')))
     const names = [...near.matchAll(/class="spick__name">([^<]+)</g)].map((m) => m[1])
-    /* Six spots and the "Right here"-style row is not shown for the venue itself ('here'). */
-    expect(names).toHaveLength(6)
+    /* Up to six spots (five at the oceanfront since SIMPLE-8b, 1.12 folded the two "Virginia Beach" cams into Croatan and North End), and the "Right here"-style row is not shown for the venue itself ('here'). */
+    expect(names.length).toBeGreaterThanOrEqual(5)
+    expect(names.length).toBeLessThanOrEqual(6)
     expect(names).toContain('Virginia Beach Pier')
     expect(names).toContain('Croatan')
-    expect([...near.matchAll(/class="spick__sub">[^<]*· (\d+(\.\d)? mi|here)/g)]).toHaveLength(6)
+    expect([...near.matchAll(/class="spick__sub">[^<]*· (\d+(\.\d)? mi|here)/g)]).toHaveLength(names.length)
     expect(html).toContain('Your spots')
   })
 

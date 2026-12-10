@@ -121,6 +121,10 @@ export interface Result {
   type?: string | null
   /** From the current spot, km; null with none. */
   km: number | null
+  /** SIMPLE-8b, 1.11: one of our spots, how its words matched (src/core/spotFind.ts findLocal's score: 0 the name, 1 its start, 2 a typo, 3 the words); absent on a geocoder's row. */
+  match?: number
+  /** SIMPLE-8b, 1.11: a geocoder's row, rankResults' own tier (H11: -1 a place known the world over typed exactly, then 0 a city … 5 a hamlet or a business typed exactly, 10 the rest). */
+  rank?: number
 }
 
 const faces = (deg: number) => `faces ${compassPoint(deg)}`
@@ -153,7 +157,7 @@ export function localPool(saved: readonly { id: string; name: string; at: LatLon
 export function ownSpots(q: Query, from: LatLon | null, spots: readonly SurfSpot[] = SURF_SPOTS, extra: readonly Candidate[] = []): Result[] {
   if (q.words.length === 0) return []
   const pool = [...extra, ...spots.map(surfCandidate)].filter((c) => q.region === null || inBox(c.at, q.region.box))
-  return pickerOrder(findLocal(q.geocoderText, pool, from)).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, type: ownType(f.candidate), km: f.km }))
+  return pickerOrder(findLocal(q.geocoderText, pool, from)).map((f) => ({ id: f.candidate.id, name: f.candidate.name, where: f.candidate.where, at: f.candidate.at, group: 'spot' as const, note: f.candidate.note, type: ownType(f.candidate), km: f.km, match: f.score }))
 }
 
 /** SIMPLE-8, 4.14: what one of our own spots is, in a word, for the row: a pier, a surf spot, yours, or a recent pick; null when the list does not say. */
@@ -314,9 +318,10 @@ export function rankResults(q: Query, own: readonly Result[], rows: readonly Geo
     /* The address's own building, said again by the other gazetteer: once. */
     if (fromAddresses.some((o) => distanceMeters(o.at, r.at) < 50)) continue
     if (generic.some((o) => o.name === r.name && distanceMeters(o.at, r.at) < 300)) continue
-    const row: Result = { id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at) }
     /* SIMPLE-8, 4.14: a place known the world over, with the name typed exactly, before every other row of that name. */
-    tier.set(row, exactName(q.words, r.name) ? (r.prominent === true && !minorRow(r) ? -1 : placeRank(r)) : 10)
+    const rank = exactName(q.words, r.name) ? (r.prominent === true && !minorRow(r) ? -1 : placeRank(r)) : 10
+    const row: Result = { id: r.id, name: r.name, where: r.where, at: r.at, group, note: null, type: typeLabel(r.osmKey, r.osmValue), km: km(r.at), rank }
+    tier.set(row, rank)
     ;(genericOneWord(r.name) ? generic : fromRows).push(row)
   }
   const order: Group[] = ['spot', 'beach', 'town', 'place', 'business']

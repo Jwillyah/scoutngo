@@ -102,9 +102,15 @@
  * Batch SIMPLE-5, Section 5.1 (SIMPLE-4 S1.4, "the X can't be tapped, stuck until app kill"): the
  * picker is one scroller and its title row with the × scrolled away with a long list (65 px off the
  * top in the pages audit, scripts/audit-pages.mjs). The row stays at the top; the list goes
- * under it.
+ * under it. SIMPLE-8b, 1.11/1.12 (9 Dec 5:58 PM, 10 Dec 8:47 AM): the search box scrolled away
+ * with the results and they ran up under the clock; the box was mid-page, under Nearby. The title
+ * row and the box are now one block (.spick__top) at the top, pinned; only the rest scrolls.
  */
-.spick__head {
+.spick__top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   position: sticky;
   /* Sticky offsets count from inside the picker's own top padding: minus that padding is the glass's top edge, so nothing scrolls above the row. */
   top: calc(-1 * (var(--safe-top, 0px) + 16px));
@@ -167,6 +173,25 @@
   border: 0;
   background: transparent;
   color: var(--glass-ink-2);
+  font: inherit;
+  font-weight: 700;
+}
+
+/* SIMPLE-8b, 1.11: one list; what a row is (Restaurant, Town, Surf spot) is a small word on it, not a section. */
+.spick__kind {
+  font-size: var(--text-label);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--glass-ink-2);
+}
+/* Eight rows, then More: a quiet text button the width of the list, 44 px tall. */
+.spick__more {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--white);
   font: inherit;
   font-weight: 700;
 }

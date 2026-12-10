@@ -16077,7 +16077,7 @@ a.about__row * {
   margin-top: auto;
 }
 /* Batch DRONE, Section 6.6: on the first run the head, search and Try sit mid-screen; the privacy line stays at the foot. */
-.spick--first > .spick__head {
+.spick--first > .spick__top {
   margin-top: auto;
 }
 .spick__list {

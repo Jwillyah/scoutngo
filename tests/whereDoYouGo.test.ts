@@ -44,9 +44,9 @@ describe('"beach" in Where do you go?', () => {
     expect(got.slice(0, 3).every((r) => (r.km ?? Infinity) < 25)).toBe(true)
     expect(got.some((r) => r.name === 'Atlantic Beach' && got.indexOf(r) < 3)).toBe(false)
     expect(got.find((r) => r.name === 'Beach')).toBeUndefined()
-    /* The towns nearest the location first (Virginia Beach and Long Beach are our own cams' names, so they fold into our spots). */
+    /* The towns nearest the location first. Long Beach is one of our own cams' names, so it folds into our spots; Virginia Beach was too until SIMPLE-8b, 1.12 gave the Croatan and North End cams their own names: now the city is a town of its own. */
     const towns = got.filter((r) => r.group === 'town').map((r) => r.name)
-    expect(towns).toEqual(['Pine Beach', 'Beach Lake', 'Beach City'])
+    expect(towns).toEqual(['Virginia Beach', 'Pine Beach', 'Beach Lake', 'Beach City'])
   })
 
   it('without a location: our hand-made spots first (not Atlantic Beach, NC by the alphabet), towns nearest the US coast, "Beach, ND" hidden', () => {
@@ -88,11 +88,14 @@ describe('"beach" in Where do you go?', () => {
 })
 
 describe('the six nearest of our spots', () => {
-  it('near Virginia Beach: six, nearest first, the oceanfront spots and Sandbridge among them', () => {
+  /* SIMPLE-8b, 1.12: five since the Croatan and North End cams are our Croatan and North End (they were a sixth row, "Virginia Beach"). */
+  it('near Virginia Beach: up to six, nearest first, the oceanfront spots and Sandbridge among them, no name twice', () => {
     const near = nearSpots(VB, PICKER_SPOTS.map((s) => ({ id: s.id, name: s.name, at: s.at, facing: s.facing, state: s.state })), NEAREST_PICKS)
     console.log('nearest 6 @VB:', near.map((n) => `${n.spot.name} ${n.km.toFixed(1)} km`))
     expect(NEAREST_PICKS).toBe(6)
-    expect(near).toHaveLength(6)
+    expect(near.length).toBeGreaterThanOrEqual(5)
+    expect(near.length).toBeLessThanOrEqual(6)
+    expect(new Set(near.map((n) => n.spot.name)).size).toBe(near.length)
     for (let i = 1; i < near.length; i += 1) expect(near[i].km).toBeGreaterThanOrEqual(near[i - 1].km)
     const names = near.map((n) => n.spot.name)
     for (const n of ['Virginia Beach Pier', 'Croatan', '1st Street Jetty', 'North End']) expect(names).toContain(n)

@@ -15,7 +15,8 @@ import { askText, parsePlaceQuery, type PlaceQuery } from '../core/placeQuery.ts
 import { biasBox } from '../core/geocode.ts'
 import type { LatLon } from '../core/geo.ts'
 import { distanceMeters } from '../core/geo.ts'
-import { spotKind, type KnownSpot } from '../core/knownSpots.ts'
+import type { KnownSpot } from '../core/knownSpots.ts'
+import { camSpots } from '../core/curatedNames.ts'
 import { COAST_CAMS } from '../data/coastCams.ts'
 import { SURF_SPOTS, type SurfSpot } from '../data/surfSpots.ts'
 
@@ -29,8 +30,8 @@ export const PICKER_KNOWN: KnownSpot[] = COAST_CAMS.filter((c, i) => COAST_CAMS.
 /* Batch Map, Section 2: our own spots to search, the surf spots with their aliases first, then the cams' beaches and piers. */
 export const PICKER_SPOTS: SurfSpot[] = [
   ...SURF_SPOTS,
-  /* A cam within 500 m of one of our spots is that spot (Batch Beach, Section 1: "Rodanthe, S-Turns" and "S-Turns" were two rows). */
-  ...PICKER_KNOWN.filter((k) => !SURF_SPOTS.some((s) => distanceMeters(s.at, k.at) <= 500)).map((k) => ({ id: k.id, name: k.name.split(',')[0].trim(), aliases: [k.name], town: k.name.split(',')[1]?.trim() ?? '', state: k.state ?? '', at: k.at, facing: k.facing ?? 90, kind: spotKind(k.name) === 'pier' ? ('pier' as const) : ('surf' as const) })),
+  /* A cam within 500 m of one of our spots is that spot (Batch Beach, Section 1: "Rodanthe, S-Turns" and "S-Turns" were two rows); SIMPLE-8b, 1.12: so is one that names it, and no two spots share a name (src/core/curatedNames.ts). */
+  ...camSpots(PICKER_KNOWN, SURF_SPOTS),
 ]
 
 export const ROWS_ASKED = 20

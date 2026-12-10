@@ -304,11 +304,17 @@ try {
       /* G4: "beach" typed with no location: our spots lead, a town named only "Beach" is hidden, no tabs. Photon's answer is the gate's fixture (scripts/gate/fixtures.mjs), Beach ND first as on 6 Dec. */
       await page.locator('.spick__search').fill('beach').catch(() => {})
       await wait(2500)
-      const typed = JSON.parse(await ev(`JSON.stringify({ groups: [...document.querySelectorAll('.spick__group')].map((g) => g.getAttribute('aria-label')), names: [...document.querySelectorAll('.spick__group .spick__name')].map((e) => e.textContent), tabs: document.querySelectorAll('.spick [aria-label="Show"]').length })`))
+      /* SIMPLE-8b, 1.11: one list (no sections), eight rows and then More: the first row is ours, and More shows the geocoder's towns under them. */
+      const first8 = await ev(`document.querySelectorAll('.spick__group li[data-group]').length`)
+      await page.locator('.spick__more').click({ timeout: 4000 }).catch(() => {})
+      await wait(400)
+      const typed = JSON.parse(await ev(`JSON.stringify({ first8: ${first8}, sections: document.querySelectorAll('.spick__group').length, kinds: [...document.querySelectorAll('.spick__group li[data-group]')].map((e) => e.dataset.group), names: [...document.querySelectorAll('.spick__group .spick__name')].map((e) => e.textContent), tabs: document.querySelectorAll('.spick [aria-label="Show"]').length })`))
       console.log(`  "beach", no location: ${JSON.stringify(typed)}`)
-      if (typed.groups.length === 0) fail('"beach" found nothing to check on the first run')
+      if (typed.kinds.length === 0) fail('"beach" found nothing to check on the first run')
       else {
-        if (typed.groups[0] !== 'Spots') fail(`"beach": the first group is ${typed.groups[0]}, not our Spots`)
+        if (typed.kinds[0] !== 'spot') fail(`"beach": the first row is a ${typed.kinds[0]}, not one of our spots`)
+        if (typed.sections !== 1) fail(`"beach": the answers are in ${typed.sections} sections, not one list`)
+        if (typed.first8 > 8) fail(`"beach": ${typed.first8} rows before More, not 8`)
         if (typed.names.includes('Beach')) fail('"beach": a town named only "Beach" is shown while our spots matched')
         if (!typed.names.includes('Pine Beach')) fail('"beach": the geocoder\'s towns were not shown at all, so the hiding was not checked against a real answer')
         if (typed.tabs !== 0) fail('"beach": the filter tabs are back')
@@ -436,8 +442,10 @@ try {
       if (drop.none) fail('the home\'s spot ⌄ opened no picker')
       else {
         if (drop.label !== 'Nearby' || drop.nearby === null) fail(`the spot ⌄ does not lead with Nearby (${JSON.stringify(drop)})`)
-        else if (!(drop.nearby < drop.yours && drop.yours < drop.search)) fail(`the spot ⌄ is not Nearby, Your spots, then the search (${JSON.stringify(drop)})`)
-        if (drop.subs.length !== 6) fail(`near Virginia Beach the spot ⌄ offers ${drop.subs.length} of our spots, not the six nearest`)
+        /* SIMPLE-8b, 1.12: the search box at the top (pinned with the title and ×), then Nearby, then Your spots. */
+        else if (!(drop.search < drop.nearby && drop.nearby < drop.yours)) fail(`the spot ⌄ is not the search, then Nearby, then Your spots (${JSON.stringify(drop)})`)
+        /* Five at the oceanfront since SIMPLE-8b, 1.12: the sixth was a second "Virginia Beach" (the Croatan and North End cams, now our Croatan and North End). */
+        if (drop.subs.length < 5 || drop.subs.length > 6) fail(`near Virginia Beach the spot ⌄ offers ${drop.subs.length} of our spots, not the five or six nearest`)
         if (!drop.subs.every((t) => /· (\d+(\.\d)? mi|here)\b/.test(t))) fail(`a Nearby spot has no distance: ${JSON.stringify(drop.subs)}`)
         if (drop.focused) fail('the spot ⌄ focused its search: the keyboard would cover Nearby')
       }

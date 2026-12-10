@@ -16,6 +16,7 @@
 import { distanceMeters, type LatLon } from '../src/core/geo.ts'
 import { geoAsk, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Result } from '../src/core/spotSearch.ts'
 import { parsePasted } from '../src/core/pastedPlace.ts'
+import { oneList } from '../src/core/resultOrder.ts'
 import { geocodeAsk, PICKER_SPOTS } from '../src/lib/spotSearchData.ts'
 
 export interface ListCase {
@@ -71,10 +72,12 @@ export async function runList(raw: string, from: LatLon = FROM): Promise<ListRun
   const a = geoAsk(raw, own.length > 0)
   const coast = PICKER_SPOTS.map((s) => s.at)
   const localMs = Math.round(performance.now() - t0)
-  if (a === null) return { results: rankResults(q, own, [], from, [], coast), firstFrom: own.length > 0 ? 'phone' : 'none', status: 'not asked', localMs }
+  /* SIMPLE-8b, 1.11: the picker's one list (src/core/resultOrder.ts). */
+  if (a === null) return { results: oneList(q.words, rankResults(q, own, [], from, [], coast), from), firstFrom: own.length > 0 ? 'phone' : 'none', status: 'not asked', localMs }
   const answer = await geocodeAsk(a)
   const ok = answer.status === 'ok' ? answer : null
-  const results = rankResults(rowQuery(q, a.place), own, ok?.rows ?? [], from, ok?.addresses ?? [], coast)
+  const rq = rowQuery(q, a.place)
+  const results = oneList(rq.words, rankResults(rq, own, ok?.rows ?? [], from, ok?.addresses ?? [], coast), from)
   return { results, firstFrom: own.length > 0 ? 'phone' : results.length > 0 ? 'network' : 'none', status: answer.status, localMs }
 }
 

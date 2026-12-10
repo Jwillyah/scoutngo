@@ -515,7 +515,7 @@ try {
          */
         await page.locator('.spick__search').fill('beach').catch(() => {})
         await wait(1200)
-        const SCROLLED = `(() => { const p = document.querySelector('.spick'); if (p) p.scrollTop = p.scrollHeight; const b = document.querySelector('.spick__x'); if (!p || !b) return JSON.stringify({ none: true }); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return JSON.stringify({ can: p.scrollHeight - p.clientHeight, scrolled: p.scrollTop, top: Math.round(r.top), onTop: !!h && (h === b || b.contains(h)) }) })()`
+        const SCROLLED = `(() => { const p = document.querySelector('.spick'); if (p) p.scrollTop = p.scrollHeight; const b = document.querySelector('.spick__x'); if (!p || !b) return JSON.stringify({ none: true }); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const f = document.querySelector('.spick__search'); const fr = f ? f.getBoundingClientRect() : null; const fh = fr ? document.elementFromPoint(fr.left + fr.width / 2, fr.top + fr.height / 2) : null; return JSON.stringify({ can: p.scrollHeight - p.clientHeight, scrolled: p.scrollTop, top: Math.round(r.top), onTop: !!h && (h === b || b.contains(h)), boxTop: fr ? Math.round(fr.top) : null, boxOnTop: !!fh && fh === f }) })()`
         let x = JSON.parse(await ev(SCROLLED))
         /*
          * SIMPLE-6, H3: typing puts the answers right under the box and Nearby steps aside, so on
@@ -533,6 +533,8 @@ try {
         if (x.none) fail(`${label}: the spot search has no ×`)
         else if (x.can <= 0) fail(`${label}: the spot search's list did not scroll, so its × was not checked against a scroll`)
         else if (!x.onTop) fail(`${label}: with the list scrolled, the spot search's × is not on the glass to tap (its top at ${x.top} px)`)
+        /* SIMPLE-8b, 1.11: the search box stays with the ×, pinned under the status bar; only the results scroll under it. */
+        if (!x.none && x.can > 0 && (!x.boxOnTop || x.boxTop === null || x.boxTop < 0)) fail(`${label}: with the list scrolled, the spot search's box is not on the glass (its top at ${x.boxTop} px)`)
         const box = await page.locator('.spick__x').boundingBox()
         if (box !== null) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
         if (tall !== null && x.shortWindow !== undefined) await page.setViewportSize(tall)
