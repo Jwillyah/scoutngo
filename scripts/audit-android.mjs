@@ -262,17 +262,18 @@ try {
   const opened = await fp.locator('.land__go').tap({ timeout: 10_000 }).then(() => true, () => false)
   if (!opened) fail('first run: a fresh install showed no landing with its Open button')
   else {
-    await fp.locator('.spick__back').waitFor({ timeout: 10_000 }).catch(() => {})
+    /* SIMPLE-8b 1.12: the first run opens on "What do you do outside?", its ‹ the pages' own. */
+    await fp.locator('.actpick__back').waitFor({ timeout: 10_000 }).catch(() => {})
     /* The guard goes on a moment after the tap (LOOK_AFTER_MS). */
     await fp.waitForTimeout(3000)
-    const where = await fp.evaluate(`document.querySelector('.spick__title')?.textContent ?? null`)
+    const where = await fp.evaluate(`document.querySelector('.actpick--persona .actpick__title')?.textContent ?? null`)
     await fp.goBack({ waitUntil: 'commit' }).catch(() => null)
     await fp.waitForTimeout(1500)
     const at = await fp.evaluate(`location.origin + location.pathname`).catch(() => 'gone')
-    const now = at.startsWith(APP_ORIGIN) ? JSON.parse(await fp.evaluate(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick'), blank: document.body.innerText.trim().length === 0 })`)) : null
+    const now = at.startsWith(APP_ORIGIN) ? JSON.parse(await fp.evaluate(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick, .actpick--sheet'), blank: document.body.innerText.trim().length === 0 })`)) : null
     console.log(`  first run: ${where}, then the system Back: ${at} ${JSON.stringify(now)}`)
-    if (where !== 'Where do you go outside?') fail(`first run: Open showed ${JSON.stringify(where)}, not "Where do you go outside?"`)
-    else if (now === null) fail(`first run: the system Back from "Where do you go outside?" left the app for ${at}`)
+    if (where !== 'What do you do outside?') fail(`first run: Open showed ${JSON.stringify(where)}, not "What do you do outside?"`)
+    else if (now === null) fail(`first run: the system Back from "What do you do outside?" left the app for ${at}`)
     else if (!now.landing || now.picker || now.blank) fail(`first run: the system Back did not go back to the landing page: ${JSON.stringify(now)}`)
     else pass('first run: landing › Open › the system Back is the landing page')
   }

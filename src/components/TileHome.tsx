@@ -36,7 +36,7 @@ import { RefreshLine } from './RefreshLine.tsx'
 import { PullIndicator } from './PullIndicator.tsx'
 import { usePullRefresh } from '../lib/usePullRefresh.ts'
 import { isInstalled } from '../lib/displayMode.ts'
-import { TILE_HINT_WORDS } from '../lib/tileHint.ts'
+import { TILE_HINT_WORDS, tileHintTap, tipClock } from '../lib/tileHint.ts'
 import { AlertStrip } from './AlertStrip.tsx'
 import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
 import { fogSay, type FogSay } from '../core/fogRisk.ts'
@@ -510,6 +510,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     if (anyShown) markHomeNumber()
     if (allShown) markHomeTiles()
   }, [anyShown, allShown])
+  /* SIMPLE-8b 1.12: the tip goes by itself 6 s after it is shown (src/lib/tileHint.ts TILE_HINT_MS), for good (onHintDone keeps it gone). */
+  const hintDone = useRef(onHintDone)
+  hintDone.current = onHintDone
+  const tipUp = hint && toast === null
+  useEffect(() => {
+    if (!tipUp) return
+    return tipClock(() => hintDone.current?.())
+  }, [tipUp])
   /* Pull to refresh (Section 1.1): a pull down on the home asks every store again. Batch SIMPLE-6, H5: the page slides down and one spinner sits in the gap above it (src/core/pullGesture.ts), in the installed app only (src/lib/displayMode.ts); the old pill and its words are behind HOME_PULL_WORDS. */
   const engine = useEngineView()
   const [installed] = useState(() => HOME_PULL_IN_TAB || isInstalled())
@@ -579,8 +587,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {...pullHandlers}
       onClickCapture={(e) => {
         void nudgeFresh()
-        /* E6: the first tap on a tile ends the hint for good. */
-        if (hint && e.target instanceof Element && e.target.closest('[data-tile]') !== null) onHintDone?.()
+        /* E6: the first tap on a tile ends the hint for good (SIMPLE-8b 1.12: the Weather-first home's tiles too, src/lib/tileHint.ts tileHintTap). */
+        if (hint && tileHintTap(e.target)) onHintDone?.()
       }}
     >
       <PullIndicator pull={pulled.state} timeZone={timeZone} />
@@ -621,9 +629,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         </p>
       )}
       {!hint || toast !== null ? null : (
-        <p className="homep__toast homep__hint" role="status" data-home-hint>
-          {TILE_HINT_WORDS}
-        </p>
+        /* SIMPLE-8b 1.12: a tip over the top of the home with its ×, never a pill in the flow pushing the tiles down; gone after the first tile tap, the × or TILE_HINT_MS. */
+        /* A tap on the tip itself puts it away too: for its few seconds it covers the head. */
+        <div className="homep__tip" role="status" data-home-hint onClick={() => onHintDone?.()}>
+          <p className="homep__tipwords">{TILE_HINT_WORDS}</p>
+          <button type="button" className="homep__tipx" aria-label="Close the tip" onClick={() => onHintDone?.()}>
+            ×
+          </button>
+        </div>
       )}
       {weatherHome ? (
         <main className="homep__body homep__body--weather" data-home-weather>

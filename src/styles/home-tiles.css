@@ -1485,6 +1485,41 @@
   margin-inline: auto;
   pointer-events: none;
 }
+/* SIMPLE-8b 1.12: "Tap any tile for the full picture" is a tip over the top of the home, with its ×: it covers the head for its few seconds and moves nothing (it was a pill in the flow, pushing the tiles down). */
+.homep__tip {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) + 6px);
+  left: 16px;
+  right: 16px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 14px;
+  border-radius: 14px;
+  background: var(--d-card-solid);
+  border: 1px solid var(--d-edge);
+  color: var(--white);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
+}
+.homep__tipwords {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: 10px;
+  font-size: var(--text-sm);
+}
+.homep__tipx {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--white);
+  font-size: var(--text-xl);
+  line-height: 1;
+  cursor: pointer;
+}
 /* Batch SIMPLE-5, addendum 4, E6: the first open's hint, and ONE gentle pulse of the Weather tile; none with reduced motion. */
 .homep[data-hint] .hwtile {
   animation: tile-hint-pulse 1.6s ease-in-out 0.6s 1;

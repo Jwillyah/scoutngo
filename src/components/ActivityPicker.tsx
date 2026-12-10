@@ -93,14 +93,22 @@ export function ActivityPicker({ variant, value, onDone, onLater }: ActivityPick
  * everything" (every tile). No "Not now". Asked once per phone; Settings ›
  * What I do has the same toggles.
  */
-export function PicksPicker({ value, onDone, onEverything }: { value: readonly Pick[] | null; onDone: (picks: Pick[]) => void; onEverything: () => void }) {
+export function PicksPicker({ value, onDone, onEverything, onBack }: { value: readonly Pick[] | null; onDone: (picks: Pick[]) => void; onEverything: () => void; onBack?: () => void }) {
   /* 'weather' in the list is "Just weather" on. */
   const [on, setOn] = useState<PickerRow[]>(() => (value === null ? [] : value.length === 0 ? ['weather'] : [...value]))
   const rows: PickerRow[] = [...personasShown().filter((p): p is Pick => p !== 'weather'), 'weather']
   const toggle = (r: PickerRow) => setOn(pickerTap(on, r))
   const picks = on.filter((x): x is Pick => x !== 'weather')
   return (
-    <div className="actpick actpick--sheet actpick--persona actpick--multi" role="dialog" aria-label="What do you do outside?">
+    <div className={`actpick actpick--sheet actpick--persona actpick--multi${onBack === undefined ? '' : ' actpick--back'}`} role="dialog" aria-label="What do you do outside?">
+      {/* SIMPLE-8b 1.12: the first run's first page has the pages' round ‹ back to the landing (src/lib/systemBack.ts finds .dpage__back, so the system Back and the edge swipe press it). */}
+      {onBack === undefined ? null : (
+        <button type="button" className="dpage__back actpick__back" aria-label="Back" onClick={onBack}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+      )}
       <div className="actpick__panel">
         <p className="actpick__brand">ScoutNGo</p>
         <h2 className="actpick__title">What do you do outside?</h2>

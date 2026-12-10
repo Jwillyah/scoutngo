@@ -137,7 +137,7 @@ import { useNow } from './lib/useNow.ts'
 import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
 import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
 import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
-import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS } from './config/flags.ts'
+import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS, WHAT_BEFORE_WHERE } from './config/flags.ts'
 import { placeOf, shownGroups, usePlaceGroups } from './lib/placeGroups.ts'
 import {
   blockedReason,
@@ -1707,10 +1707,31 @@ function App() {
   /* "Drop a pin on the map" from the search's empty state: the first run's search steps aside for the map, where a long press drops the pin (SIMPLE-5, S4). */
   const [pinDropWanted, setPinDropWanted] = useState(false)
   const firstRunSearch = landingSeen && centre === null && bareLaunch && !pinDropWanted
+  /*
+   * SIMPLE-8b 1.12: "What do you do outside?" FIRST, then "Where do you go
+   * outside?", then the home (src/config/flags.ts WHAT_BEFORE_WHERE). Due on a
+   * phone that never answered it; the where page's ‹ brings it back
+   * (whatAgain) once it was answered in this first run (whatThisRun).
+   */
+  const [whatAgain, setWhatAgain] = useState(false)
+  const whatThisRun = useRef(false)
+  /* Its one line ("Home: Weather · Drone · change in Settings") waits for the home: the where page comes between. */
+  const whatToast = useRef<string | null>(null)
+  const firstRunWhat = WHAT_BEFORE_WHERE && firstRunSearch && !askWhat && (pickerDue() || whatAgain)
+  /* The picker answered: in the first run, on to the where page (its line held for the home); over the home, the line now. */
+  const answered = (line: string | null) => {
+    if (firstRunWhat) {
+      /* Answered again after its ‹ with the same picks: the line was marked shown, keep the one held. */
+      whatToast.current = line ?? whatToast.current
+      whatThisRun.current = true
+      setWhatAgain(false)
+    } else setPickToast(line)
+    setAskWhat(false)
+  }
   useEffect(() => {
     if (centre !== null && pinDropWanted) setPinDropWanted(false) // oxlint-disable-line react/set-state-in-effect -- the flag ends when the place exists
   }, [centre, pinDropWanted])
-  const spotPickerUp = firstRunSearch || spotPickOpen
+  const spotPickerUp = (firstRunSearch && !firstRunWhat) || spotPickOpen
   useEffect(() => {
     if (!spotPickerUp) return
     let tries = 0
@@ -2382,6 +2403,9 @@ function App() {
     setGeneration({ status: 'idle' })
     setSpotPickOpen(false)
     setBriefOpen(true)
+    /* SIMPLE-8b 1.12: the picker's one line, held from the first run's picker, on the home it was about. */
+    if (whatToast.current !== null) setPickToast(whatToast.current)
+    whatToast.current = null
     /* Batch SIMPLE-6, H4.6: asked once per phone: once answered (Done or "Show me everything"), never again on its own. */
     if (pickerDue()) setAskWhat(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3211,7 +3235,7 @@ function App() {
       ) : null}
 
       {/* FIRST RUN, NO SETUP (Batch I, Section 1): no spot yet, so "Where do you go?" (Batch M), over everything. */}
-      {firstRunSearch || spotPickOpen ? (
+      {(firstRunSearch && !firstRunWhat) || spotPickOpen ? (
         <Suspense fallback={null}>
         <SpotPicker
           title={centre === null ? 'Where do you go outside?' : 'Find a spot'}
@@ -3223,7 +3247,7 @@ function App() {
           onPick={chooseSpot}
           onClose={centre === null ? undefined : () => setSpotPickOpen(false)}
           /* SIMPLE-6, H2.1: the first run's ‹ goes back to the landing page (the system Back presses it, src/lib/systemBack.ts). */
-          onBack={firstRunSearch && !spotPickOpen ? () => setLandingSeen(false) : undefined}
+          onBack={firstRunSearch && !spotPickOpen ? () => (WHAT_BEFORE_WHERE && whatThisRun.current ? setWhatAgain(true) : setLandingSeen(false)) : undefined}
           onDropPin={() => {
             setPinDropWanted(true)
             setSpotPick(null)
@@ -3524,24 +3548,24 @@ function App() {
         />
         </Suspense>
       ) : null}
-      {askWhat && !ACTIVITY_MULTI && !PICKER_ONE_TAP ? (
+      {(askWhat || firstRunWhat) && !ACTIVITY_MULTI && !PICKER_ONE_TAP ? (
         /* Batch SIMPLE-6, H4: pick all that apply; Done, or "Show me everything". Then one line on the home says what it shows. */
+        /* SIMPLE-8b 1.12: also the first run's first page (firstRunWhat), with a ‹ back to the landing; answered, the where page is next. */
         <Suspense fallback={null}>
           <PicksPicker
             value={homeShow === null ? null : homeShow.picks.length === 0 && homeShow.tiles.length > 0 ? null : homeShow.picks}
+            onBack={firstRunWhat ? () => setLandingSeen(false) : undefined}
             onDone={(picks) => {
               const next = showForPicks(picks)
               setHomeShow(next)
               if (homeShow === null && markTileHintDue()) setTileHint(true)
-              setPickToast(homeToastOnce(homeToast(next, HOME_FISH_TILE)))
-              setAskWhat(false)
+              answered(homeToastOnce(homeToast(next, HOME_FISH_TILE)))
             }}
             onEverything={() => {
               const next = showEverything(HOME_FISH_TILE)
               setHomeShow(next)
               if (homeShow === null && markTileHintDue()) setTileHint(true)
-              setPickToast(homeToastOnce(homeToast(next, HOME_FISH_TILE)))
-              setAskWhat(false)
+              answered(homeToastOnce(homeToast(next, HOME_FISH_TILE)))
             }}
           />
         </Suspense>

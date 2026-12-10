@@ -37,16 +37,19 @@ const TARGET = 3
 const NOW = new Date('2026-11-02T20:30:00Z')
 const HOUSE = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-76.5836, 36.7282] }, properties: { countrycode: 'US', housenumber: '425', street: 'East Pinner Street', city: 'Suffolk', state: 'Virginia', name: '', osm_type: 'W', osm_id: 1, osm_key: 'building', osm_value: 'yes' } }] }
 
-/* The first run every task starts with: the landing's one button, the search (typed), the spot. */
-const FIRST_RUN = (query, row) => [
-  { tap: '.land__go', what: 'Open ScoutNGo' },
-  { type: query },
-  { tap: `.spick__row:has(.spick__name:text-is("${row}"))`, what: row },
-]
 /* Batch SIMPLE-6, H4: pick all that apply, then Done: one tap more than SIMPLE-2's one-tap picker (each task's budget carries it). */
 const persona = (p, word) => [
   { tap: `.actpick--persona [data-persona="${p}"]`, what: `What do you do outside? › ${word}` },
   { tap: '.actpick--persona .actpick__done', what: 'Done' },
+]
+/* SIMPLE-8b 1.12: a task that picks nothing passes the picker with its quiet "Show me everything": one tap (the find-a-spot budgets carry it). */
+const EVERYTHING = [{ tap: '.actpick--persona .actpick__all', what: 'What do you do outside? › Show me everything' }]
+/* The first run every task starts with: the landing's one button, "What do you do outside?" (SIMPLE-8b 1.12: before the where page), the search (typed), the spot. */
+const FIRST_RUN = (query, row, what = EVERYTHING) => [
+  { tap: '.land__go', what: 'Open ScoutNGo' },
+  ...what,
+  { type: query },
+  { tap: `.spick__row:has(.spick__name:text-is("${row}"))`, what: row },
 ]
 /* Read only with nothing over the home: a value under the picker is not on screen. */
 const value = (tile) => `(() => { if (document.querySelector('.actpick--sheet, .spick, .menu')) return null; const v = document.querySelector('.home [data-tile="${tile}"] .htile__value')?.textContent?.trim() ?? ''; return v !== '' && v !== '—' && v !== '…' ? v : null })()`
@@ -55,7 +58,7 @@ const value = (tile) => `(() => { if (document.querySelector('.actpick--sheet, .
 const TASKS = [
   {
     name: 'surf now',
-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), ...persona('surf', 'Surf'), { tap: '.home [data-tile="surf"]', what: 'the Surf tile' }],
+    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier', persona('surf', 'Surf')), { tap: '.home [data-tile="surf"]', what: 'the Surf tile' }],
     answer: value('surf'),
     /* SIMPLE-8 S2.3: the Surf page as Sky Glass answers in .sglass__size (data-shared="surf"). */
     page: `document.querySelector('.dpage--surf .tipage__value, .dpage--surf .dhead__big, .dpage--surf .sglass__size')?.textContent ?? null`,
@@ -63,7 +66,7 @@ const TASKS = [
   },
   {
     name: "tonight's color",
-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), ...persona('shoot', 'Shoot'), { tap: '.home [data-tile="sky"]', what: 'the Sky tile' }],
+    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier', persona('shoot', 'Shoot')), { tap: '.home [data-tile="sky"]', what: 'the Sky tile' }],
     answer: `(() => { const v = ${value('sky')}; return v === null ? null : v + ' · ' + (document.querySelector('.home [data-tile="sky"] .htile__line')?.textContent ?? '') })()`,
     page: `document.querySelector('.spage [data-shared="skycall"], .spage .tipage__value')?.textContent ?? null`,
     budget: [4, 5],
@@ -71,21 +74,21 @@ const TASKS = [
   {
     name: 'can I fly here',
     /* The wind at 400 ft is on the home; the airspace is Preflight's first row, one tap on. */
-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), ...persona('drone', 'Drone'), { tap: '.home [data-tile="drone"]', what: 'the Drone tile' }],
+    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier', persona('drone', 'Drone')), { tap: '.home [data-tile="drone"]', what: 'the Drone tile' }],
     answer: `(() => { const r = [...document.querySelectorAll('.drpage .tipage__row')].find((x) => x.querySelector('.tipage__label')?.textContent === 'Airspace'); const v = r?.querySelector('.tipage__val')?.textContent?.trim() ?? ''; return v !== '' && !/reading/i.test(v) ? 'Airspace ' + v : null })()`,
     page: `document.querySelector('.drpage .tipage__value')?.textContent ?? null`,
     budget: [5, 5],
   },
   {
     name: 'the tide',
-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), /* Fish is off (HOME_FISH_TILE, addendum 6 G3); Just weather has no Tide tile now (SIMPLE-6 H1.1): the tide from Surf, which brings it. */ ...persona('surf', 'Surf'), { tap: '.home [data-tile="tide"]', what: 'the Tide tile' }],
+    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier', /* Fish is off (HOME_FISH_TILE, addendum 6 G3); Just weather has no Tide tile now (SIMPLE-6 H1.1): the tide from Surf, which brings it. */ persona('surf', 'Surf')), { tap: '.home [data-tile="tide"]', what: 'the Tide tile' }],
     answer: value('tide'),
     page: `document.querySelector('.tipage--tide .tipage__value')?.textContent ?? null`,
     budget: [4, 5],
   },
   {
     name: 'plan a shoot',
-    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier'), ...persona('shoot', 'Shoot'), { tap: '.home .homep__dock button[aria-label="Menu"]', what: '☰' }, { tap: 'nav[aria-label="Stage"] .mrow:has-text("Plan a shoot")', what: 'Plan a shoot' }],
+    steps: [...FIRST_RUN('Virginia Beach', 'Virginia Beach Pier', persona('shoot', 'Shoot')), { tap: '.home .homep__dock button[aria-label="Menu"]', what: '☰' }, { tap: 'nav[aria-label="Stage"] .mrow:has-text("Plan a shoot")', what: 'Plan a shoot' }],
     /* Not the first run's own setup under the spot search: the planner, with nothing over it. */
     /* Batch SIMPLE-3, Section 4: Plan a shoot is the Day sheet (hour rows), with the planner one tap on at "Add positions ›". */
     answer: `document.querySelector('.dsheet [data-hour]') && !document.querySelector('.spick, .actpick--sheet, .home, .menu') ? 'the Day sheet, first light to last light' : null`,
@@ -97,15 +100,17 @@ const TASKS = [
     steps: [...FIRST_RUN('Rudee', 'Rudee Inlet')],
     answer: `(() => { const n = document.querySelector('.home .homep__spotname')?.textContent ?? ''; return /Rudee/.test(n) ? 'home for ' + n : null })()`,
     page: `(() => { const n = document.querySelector('.home .homep__spotname')?.textContent ?? ''; return /Rudee/.test(n) ? n : null })()`,
-    budget: [2, 2],
+    /* SIMPLE-8b 1.12: one more, the picker's "Show me everything" before the where page. */
+    budget: [3, 3],
   },
   {
     name: 'find a spot by address',
     address: true,
-    steps: [{ tap: '.land__go', what: 'Open ScoutNGo' }, { type: '425 E Pinner St, Suffolk' }, { tap: '.spick__row:has(.spick__name:has-text("Pinner"))', what: 'the address' }],
+    steps: [{ tap: '.land__go', what: 'Open ScoutNGo' }, ...EVERYTHING, { type: '425 E Pinner St, Suffolk' }, { tap: '.spick__row:has(.spick__name:has-text("Pinner"))', what: 'the address' }],
     answer: `(() => { const n = document.querySelector('.home .homep__spotname')?.textContent ?? ''; return /Pinner/.test(n) ? 'home for ' + n : null })()`,
     page: `(() => { const n = document.querySelector('.home .homep__spotname')?.textContent ?? ''; return /Pinner/.test(n) ? n : null })()`,
-    budget: [2, 2],
+    /* SIMPLE-8b 1.12: one more, the picker's "Show me everything" before the where page. */
+    budget: [3, 3],
   },
 ]
 

@@ -139,6 +139,17 @@ export const ACTIVITY_MULTI = false
 export const PICKER_ONE_TAP = false
 
 /**
+ * SIMPLE-8b 1.12 (10 Dec fresh-install test): the first run's order is
+ * "What do you do outside?" → "Where do you go outside?" → the home. ON: the
+ * landing's Open brings the picker first on a phone that never answered it
+ * (src/lib/persona.ts pickerDue); Done or "Show me everything" goes on to the
+ * where page, whose ‹ comes back to the picker. OFF: Batch M's order, where
+ * first and the picker over the home after the first spot (still the way a
+ * phone that skips the where page, a pin dropped on the map, is asked).
+ */
+export const WHAT_BEFORE_WHERE = true
+
+/**
  * Batch SIMPLE-2, Section 4: the old Sun · Moon · Night page (Batch DRONE,
  * Section 4; src/components/SunMoonNightPage.tsx) as a page of its own. OFF:
  * it folds into the Sky page's Tonight and Night tabs (mockups Sky_Tonight,

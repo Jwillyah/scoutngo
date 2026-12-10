@@ -9,7 +9,8 @@ import { parsePasted, pastedWords } from '../core/pastedPlace.ts'
 import { addRecent, clearRecents, readRecents, type Recent } from '../lib/recentSearches.ts'
 import type { SpotIn } from '../core/bestSky.ts'
 import { keptOsmSpots } from '../lib/bestSkyOsm.ts'
-import { locateOnce, locateWords } from '../lib/locateOnce.ts'
+import { LOCATE_FINDING, locateInTap, locateTapWords, type TapLocateResult } from '../lib/locateOnce.ts'
+import { isInstalled } from '../lib/displayMode.ts'
 import { geocodeAsk, PICKER_SPOTS as OWN, type GeoAnswer } from '../lib/spotSearchData.ts'
 import { Chip } from './ui.tsx'
 import { distanceWords } from '../core/cloudLayerName.ts'
@@ -151,11 +152,25 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
     onPick(r.at, r.name)
   }
 
-  const askLocation = async () => {
-    setLocating('Asking the phone once…')
-    const r = await locateOnce()
+  /*
+   * SIMPLE-8b 1.12: "Finding you…" at once, the phone asked inside the tap
+   * itself (no await before it), and after 10 s of silence or a refusal the
+   * one line that fixes it (src/lib/locateOnce.ts locateInTap). Never a silent
+   * nothing. The position stays on the phone: rounded, named from the
+   * bundled places, handed to onPick, nothing sent.
+   */
+  const stopLocate = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopLocate.current?.(), [])
+  const askLocation = () => {
+    setLocating(LOCATE_FINDING)
+    /* The keyboard down, so the line under the button is seen. */
+    searchBox.current?.blur()
+    stopLocate.current?.()
+    stopLocate.current = locateInTap((r) => void located(r))
+  }
+  const located = async (r: TapLocateResult) => {
     if (r.status !== 'ok') {
-      setLocating(locateWords(r))
+      setLocating(locateTapWords(r, isInstalled()))
       return
     }
     /* Batch SIMPLE-4, 3.5: a fix the phone itself says is miles out is not a spot (src/core/locatedSpot.ts). */
@@ -292,10 +307,15 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
       <input ref={searchBox} className="spick__search" type="search" inputMode="search" placeholder={PICKER_PLACEHOLDER} enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
           if (e.key === 'Enter' && key !== '') setEnterFor(key)
         }} aria-label={PICKER_PLACEHOLDER} />
-      <button type="button" className="spick__locate" onClick={() => void askLocation()}>
-        Use my location once
+      {/* SIMPLE-8b 1.12: the button itself says "Finding you…" (the keyboard can cover a line under it); what went wrong is the line under it. */}
+      <button type="button" className="spick__locate" onClick={askLocation} data-locating={locating === LOCATE_FINDING ? '' : undefined}>
+        {locating === LOCATE_FINDING ? LOCATE_FINDING : 'Use my location once'}
       </button>
-      {locating === null ? null : <p className="spick__note">{locating}</p>}
+      {locating === null || locating === LOCATE_FINDING ? null : (
+        <p className="spick__note" role="status" data-locate-line>
+          {locating}
+        </p>
+      )}
       {/* SIMPLE-8, 4.14: a pasted position first, read on the phone; a short link is not opened. */}
       {pastedAt === null ? null : (
         <section className="spick__group" aria-label="Pasted position" data-pasted="">

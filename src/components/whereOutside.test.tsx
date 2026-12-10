@@ -61,12 +61,12 @@ describe('H2: the first run’s "Where do you go outside?"', () => {
     expect(sw).toContain('spick__x')
   })
 
-  it('in the app: landing not seen, the landing and no picker; seen with no place, the picker titled "Where do you go outside?" with its ‹', async () => {
+  it('in the app: landing not seen, the landing and no picker; seen with no place (and "What do you do outside?" answered, SIMPLE-8b 1.12), the picker titled "Where do you go outside?" with its ‹', async () => {
     vi.stubGlobal('localStorage', storage({}))
     const cover = await renderAll(<App />)
     expect(cover).toContain('land__go')
     expect(cover).not.toContain('class="spick')
-    vi.stubGlobal('localStorage', storage({ 'scoutngo.landing.v1': 'true' }))
+    vi.stubGlobal('localStorage', storage({ 'scoutngo.landing.v1': 'true', 'scoutngo.homeShow.v1': JSON.stringify({ picks: ['surf'], tiles: ['sky', 'wind', 'tide', 'surf'] }) }))
     const where = await renderAll(<App />)
     expect(where).toContain('>Where do you go outside?<')
     expect(where).toContain('dpage__back spick__back')

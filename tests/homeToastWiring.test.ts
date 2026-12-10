@@ -6,7 +6,10 @@ describe('the home toast is wired and floats', () => {
   it('App uses it, and the toast floats (out of the flow, above the dock, under nothing at the top)', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
     expect(app).toContain('setTimeout(() => setPickToast(null), HOME_TOAST_MS)')
-    expect(app.match(/setPickToast\(homeToastOnce\(homeToast\(/g)?.length).toBe(2)
+    /* SIMPLE-8b 1.12: through answered(), which holds the line for the home when the first run's picker comes before the where page. */
+    expect(app.match(/answered\(homeToastOnce\(homeToast\(/g)?.length).toBe(2)
+    expect(app).toContain('} else setPickToast(line)')
+    expect(app).toContain('if (whatToast.current !== null) setPickToast(whatToast.current)')
     const home = readFileSync(new URL('../src/components/TileHome.tsx', import.meta.url), 'utf8')
     expect(home).toContain('className="homep__toast homep__toast--float" role="status" data-home-toast')
     const css = readFileSync(new URL('../src/styles/home-tiles.css', import.meta.url), 'utf8')

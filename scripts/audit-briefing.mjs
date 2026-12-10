@@ -20,13 +20,15 @@
  *             only for a call of Some color or better (H12; the old Likely or Possible)
  *   dock      Map and Menu, nothing else; Menu opens the menu
  *   words     never "safe", never "clear to", never a red ground
- *   first run a bare launch: "Where do you go outside?" with its box focused;
- *             its ‹ goes back to the landing and Open brings it back (SIMPLE-6
- *             H2); "Use my location once" opens the home at once, no list
- *             step, and the home's spot ⌄ leads with Nearby (H3); then "What do you
- *             do outside?": the four without Fish (off behind HOME_FISH_TILE,
- *             addendum 6, G3); ONE tap on Drone picks it, keeps it on the
- *             phone and keeps the five tiles, "Drone first"
+ *   first run SIMPLE-8b 1.12, in this order: "What do you do outside?" (the
+ *             four without Fish, HOME_FISH_TILE, addendum 6 G3; a tap on Drone
+ *             is a toggle, Done keeps it), then "Where do you go outside?" with
+ *             its box focused, then the home; each ‹ goes one step back (where ›
+ *             the picker › the landing, SIMPLE-6 H2), in a tab and in the
+ *             installed app; "Use my location once" opens the home at once, no
+ *             list step, and the home's spot ⌄ leads with Nearby (H3); no picker
+ *             over the home; "Tap any tile for the full picture" a tip over the
+ *             top with its ×, moving no tile, gone in 6 s and never again
  *             The fresh profile (its own context, through the landing): the five
  *             tiles' pictures drawn within 10 s of the pick (Addendum 6, G6).
  */
@@ -206,6 +208,35 @@ try {
       await wait(2500)
       await page.locator('.land__go').click({ timeout: 5000 }).catch(() => fail('a fresh install showed no landing with its Open button'))
       await wait(1500)
+      /*
+       * SIMPLE-8b 1.12: "What do you do outside?" FIRST (10 Dec: "gone on a fresh install"), the where
+       * page not yet up. Batch SIMPLE-6, H4: pick all that apply. Toggles with a check, Done off until
+       * one is on, a quiet "Show me everything", no "Not now"; the four without Fish (addendum 6, G3).
+       */
+      const firstPage = JSON.parse(await ev(`JSON.stringify({ question: document.querySelector('.actpick--persona .actpick__title')?.textContent ?? null, choices: [...document.querySelectorAll('.actpick--persona [data-persona]')].map((b) => b.dataset.persona).join(' '), where: !!document.querySelector('.spick'), back: (() => { const b = document.querySelector('.actpick__back'); if (!b) return null; const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { left: Math.round(r.left), w: Math.round(r.width), onTop: !!h && (h === b || b.contains(h)) } })() })`))
+      console.log(`  first run, Open: ${JSON.stringify(firstPage)}`)
+      await page.screenshot({ path: join(OUT, 'first-run-1-what.png') })
+      if (firstPage.question !== 'What do you do outside?') fail(`a fresh install's Open did not ask "What do you do outside?" first (${JSON.stringify(firstPage.question)})`)
+      if (firstPage.where) fail('a fresh install showed "Where do you go outside?" before "What do you do outside?"')
+      if (firstPage.choices !== 'surf shoot drone weather') fail(`the choices are "${firstPage.choices}", not Surf · Shoot · Drone · Just weather`)
+      if (firstPage.back === null || !firstPage.back.onTop || firstPage.back.w < 44 || firstPage.back.left > 40) fail(`the first run's picker has no 44 px ‹ on top at the top left: ${JSON.stringify(firstPage.back)}`)
+      const before = JSON.parse(await ev(`JSON.stringify({ done: document.querySelector('.actpick--persona .actpick__done')?.disabled ?? null, all: document.querySelector('.actpick--persona .actpick__all')?.textContent ?? null, later: [...document.querySelectorAll('.actpick--persona button')].some((b) => /not now/i.test(b.textContent)) })`))
+      console.log(`  before a pick: ${JSON.stringify(before)}`)
+      if (before.done !== true) fail(`Done is not off before anything is picked (${JSON.stringify(before.done)})`)
+      if (before.all !== 'Show me everything') fail(`no "Show me everything" (${JSON.stringify(before.all)})`)
+      if (before.later) fail('the picker still has "Not now"')
+      await page.locator('.actpick--persona [data-persona="drone"]').click().catch(() => fail('no Drone choice'))
+      await wait(300)
+      const lit = JSON.parse(await ev(`JSON.stringify({ open: !!document.querySelector('.actpick--sheet'), pressed: document.querySelector('.actpick--persona [data-persona="drone"]')?.getAttribute('aria-pressed') ?? null, tick: document.querySelector('.actpick--persona [data-persona="drone"] .actpick__tick--on')?.textContent ?? null })`))
+      console.log(`  one tap on Drone: ${JSON.stringify(lit)}`)
+      if (lit.open !== true) fail('one tap on Drone closed the picker: it is a toggle now, Done goes on')
+      if (lit.pressed !== 'true' || lit.tick !== '✓') fail('Drone did not show its check')
+      await page.locator('.actpick--persona .actpick__done').click().catch(() => fail('no Done'))
+      await wait(1200)
+      const kept = await ev(`localStorage.getItem('scoutngo.homeShow.v1')`)
+      console.log(`  Done: kept ${kept}`)
+      if (kept !== JSON.stringify({ picks: ['drone'], tiles: ['drone', 'wind'] })) fail(`the picks were kept as ${JSON.stringify(kept)}`)
+      if (await ev(`!!document.querySelector('.actpick--sheet')`)) fail('the picker stayed open after Done')
       const asked = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
       const focused = await ev(`document.activeElement?.classList.contains('spick__search') ?? false`)
       console.log(`  first run: ${asked}, the search box ${focused ? 'focused' : 'NOT focused'}`)
@@ -226,16 +257,29 @@ try {
       if (backAt === null) fail('the first run has no ‹ back to the landing page')
       else {
         if (!backAt.onTop || backAt.w < 44 || backAt.left > 40) fail(`the first run's ‹ is not a 44 px control on top at the top left: ${JSON.stringify(backAt)}`)
+        /* SIMPLE-8b 1.12: one step back each: the where page's ‹ is the picker (Drone still on), the picker's ‹ the landing. */
         await page.locator('.spick__back').click({ timeout: 4000 }).catch(() => fail('the first run\'s ‹ could not be tapped'))
         await wait(1200)
-        const landed = JSON.parse(await ev(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick'), blank: document.body.innerText.trim().length === 0 })`))
-        console.log(`  H2 ‹ pressed: ${JSON.stringify(landed)}`)
-        if (!landed.landing || landed.picker || landed.blank) fail(`the first run's ‹ did not go back to the landing page: ${JSON.stringify(landed)}`)
+        const backed = JSON.parse(await ev(`JSON.stringify({ what: !!document.querySelector('.actpick--persona'), where: !!document.querySelector('.spick'), drone: document.querySelector('.actpick--persona [data-persona="drone"]')?.getAttribute('aria-pressed') ?? null })`))
+        console.log(`  H2 ‹ on the where page: ${JSON.stringify(backed)}`)
+        if (!backed.what || backed.where || backed.drone !== 'true') fail(`the where page's ‹ did not go back to "What do you do outside?" with Drone on: ${JSON.stringify(backed)}`)
+        await page.locator('.actpick__back').click({ timeout: 4000 }).catch(() => fail('the first run picker\'s ‹ could not be tapped'))
+        await wait(1200)
+        const landed = JSON.parse(await ev(`JSON.stringify({ landing: !!document.querySelector('.land__go'), picker: !!document.querySelector('.spick, .actpick--sheet'), blank: document.body.innerText.trim().length === 0 })`))
+        console.log(`  H2 ‹ on the picker: ${JSON.stringify(landed)}`)
+        if (!landed.landing || landed.picker || landed.blank) fail(`the first run picker's ‹ did not go back to the landing page: ${JSON.stringify(landed)}`)
         await page.locator('.land__go').click({ timeout: 5000 }).catch(() => fail('back on the landing, its Open button could not be tapped'))
         await wait(1500)
+        const reopened = await ev(`document.querySelector('.actpick--persona .actpick__title')?.textContent ?? null`)
+        console.log(`  H2 Open again: ${reopened}`)
+        if (reopened !== 'What do you do outside?') fail(`landing › Open › ‹ › ‹ › Open did not bring "What do you do outside?" back first (${JSON.stringify(reopened)})`)
+        /* "Show me everything" this time: the five tiles the pictures below are counted on. */
+        await page.locator('.actpick__all').click({ timeout: 4000 }).catch(() => fail('no "Show me everything"'))
+        await wait(1500)
         const again = await ev(`document.querySelector('.spick__title')?.textContent ?? null`)
-        console.log(`  H2 Open again: ${again}`)
-        if (again !== 'Where do you go outside?') fail(`landing › Open › ‹ › Open did not bring "Where do you go outside?" back (${JSON.stringify(again)})`)
+        console.log(`  then: ${again}`)
+        if (again !== 'Where do you go outside?') fail(`the picker answered did not bring "Where do you go outside?" (${JSON.stringify(again)})`)
+        await page.screenshot({ path: join(OUT, 'first-run-2-where.png') })
       }
       /*
        * SIMPLE-5 addendum 6, G4: with no location the page is the title, the search, "Use my
@@ -279,7 +323,7 @@ try {
       const picked = Date.now()
       let straight = null
       while (Date.now() - picked < 6000) {
-        straight = JSON.parse(await ev(`JSON.stringify({ home: !!document.querySelector('.home .homep__spotname'), list: document.querySelectorAll('.spick .spick__row').length, picker: !!document.querySelector('.spick') })`))
+        straight = JSON.parse(await ev(`JSON.stringify({ home: !!document.querySelector('.home .homep__spotname'), list: document.querySelectorAll('.spick .spick__row').length, picker: !!document.querySelector('.spick'), toast: document.querySelector('.home [data-home-toast]')?.textContent ?? null })`))
         if (straight.home || straight.list > 0) break
         await wait(150)
       }
@@ -334,41 +378,45 @@ try {
       const opened = await ev(`document.querySelector('.home .homep__spotname')?.textContent ?? null`)
       console.log(`  then the home: ${opened}`)
       if (opened === null) fail('picking a spot did not open the home')
-      const question = await ev(`document.querySelector('.actpick--persona .actpick__title')?.textContent ?? null`)
-      const choices = await ev(`[...document.querySelectorAll('.actpick--persona [data-persona]')].map((b) => b.dataset.persona).join(' ')`)
-      console.log(`  then: ${question} (${choices})`)
-      if (question !== 'What do you do outside?') fail(`no "What do you do outside?" after the first spot (${JSON.stringify(question)})`)
-      /* Batch SIMPLE-5, addendum 6, G3: Fish is off (src/config/flags.ts HOME_FISH_TILE), here too. */
-      if (choices !== 'surf shoot drone weather') fail(`the choices are "${choices}", not Surf · Shoot · Drone · Just weather`)
+      /* SIMPLE-8b 1.12: asked before the where page, so never again over the home. */
+      if (await ev(`!!document.querySelector('.actpick--sheet')`)) fail('"What do you do outside?" came up over the home after it was answered first')
+      /* H4.5: its one line, held for the home it was about. */
+      if (straight?.toast !== 'Home: everything · change in Settings') fail(`the one line after the picker reads ${JSON.stringify(straight?.toast ?? null)} on the home`)
+      const after = JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home .htile')].map((t) => t.dataset.tile).join(' '), pill: document.querySelector('.home .homep__pill')?.textContent ?? null })`))
+      console.log(`  the home: ${JSON.stringify(after)}`)
+      if (after.pill !== null) fail(`the header has the pill ${JSON.stringify(after.pill)}`)
       /*
-       * Batch SIMPLE-6, H4: pick all that apply. Toggles with a check, Done off until
-       * one is on, a quiet "Show me everything", no "Not now". Drone, then Done: the
-       * home is Weather + Drone + Wind, the pill "Drone first", one line says so, and
-       * the question never comes back by itself (a reload).
+       * SIMPLE-8b 1.12: "Tap any tile for the full picture" after the line: a tip over the top of the
+       * home with its × (10 Dec: a pill in the flow pushing the tiles down); no tile moves for it;
+       * gone by itself 6 s after it came; never again (kept on the phone).
        */
-      const before = JSON.parse(await ev(`JSON.stringify({ done: document.querySelector('.actpick--persona .actpick__done')?.disabled ?? null, all: document.querySelector('.actpick--persona .actpick__all')?.textContent ?? null, later: [...document.querySelectorAll('.actpick--persona button')].some((b) => /not now/i.test(b.textContent)) })`))
-      console.log(`  before a pick: ${JSON.stringify(before)}`)
-      if (before.done !== true) fail(`Done is not off before anything is picked (${JSON.stringify(before.done)})`)
-      if (before.all !== 'Show me everything') fail(`no "Show me everything" (${JSON.stringify(before.all)})`)
-      if (before.later) fail('the picker still has "Not now"')
-      await page.locator('.actpick--persona [data-persona="drone"]').click().catch(() => fail('no Drone choice'))
-      await wait(300)
-      const lit = await ev(`JSON.stringify({ open: !!document.querySelector('.actpick--sheet'), pressed: document.querySelector('.actpick--persona [data-persona="drone"]')?.getAttribute('aria-pressed') ?? null, tick: document.querySelector('.actpick--persona [data-persona="drone"] .actpick__tick--on')?.textContent ?? null })`)
-      console.log(`  one tap on Drone: ${lit}`)
-      if (JSON.parse(lit).open !== true) fail('one tap on Drone closed the picker: it is a toggle now, Done goes on')
-      if (JSON.parse(lit).pressed !== 'true' || JSON.parse(lit).tick !== '✓') fail('Drone did not show its check')
-      await page.locator('.actpick--persona .actpick__done').click().catch(() => fail('no Done'))
-      await wait(1500)
-      const kept = await ev(`localStorage.getItem('scoutngo.homeShow.v1')`)
-      const after = JSON.parse(await ev(`JSON.stringify({ tiles: [...document.querySelectorAll('.home .htile')].map((t) => t.dataset.tile).join(' '), pill: document.querySelector('.home .homep__pill')?.textContent ?? null, open: !!document.querySelector('.actpick--sheet'), toast: document.querySelector('.home [data-home-toast]')?.textContent ?? null })`))
-      console.log(`  Done: kept ${kept}, ${JSON.stringify(after)}`)
-      if (kept !== JSON.stringify({ picks: ['drone'], tiles: ['drone', 'wind'] })) fail(`the picks were kept as ${JSON.stringify(kept)}`)
-      if (after.open) fail('the picker stayed open after Done')
-      if (after.tiles !== 'drone wind') fail(`Drone + Weather: the tiles are "${after.tiles}", not Drone · Wind (H4.3)`)
-      /* SIMPLE-8, 3.1 + 4.13: no "Drone first" pill once something is picked (src/config/flags.ts HOME_PERSONA_PILL). */
-      if (after.pill !== null) fail(`Drone: the header still has the pill ${JSON.stringify(after.pill)}`)
-      if (after.toast !== 'Home: Weather · Drone · change in Settings') fail(`the one line after the picker reads ${JSON.stringify(after.toast)}`)
-      await page.screenshot({ path: join(OUT, `home-drone-first-run.png`) })
+      const TIP = `JSON.stringify((() => { const t = document.querySelector('.home [data-home-hint]'); const tile = document.querySelector('.home .htile, .home .hwtile'); return { tip: t === null ? null : { pos: getComputedStyle(t).position, top: Math.round(t.getBoundingClientRect().top), x: !!t.querySelector('.homep__tipx'), xw: Math.round(t.querySelector('.homep__tipx')?.getBoundingClientRect().width ?? 0) }, tileTop: tile === null ? null : Math.round(tile.getBoundingClientRect().top), kept: localStorage.getItem('scoutngo.tileHint.v1') } })())`
+      let tipOn = null
+      while (Date.now() - picked < 9000) {
+        tipOn = JSON.parse(await ev(TIP))
+        if (tipOn.tip !== null) break
+        await wait(150)
+      }
+      console.log(`  the tip, ${Date.now() - picked} ms after the pick: ${JSON.stringify(tipOn)}`)
+      await page.screenshot({ path: join(OUT, 'first-run-3-home-tip.png') })
+      if (tipOn === null || tipOn.tip === null) fail('no "Tap any tile for the full picture" on the first home')
+      else {
+        if (tipOn.tip.pos !== 'absolute' && tipOn.tip.pos !== 'fixed') fail(`the tip is in the flow (${tipOn.tip.pos}): it pushes the tiles down`)
+        if (!tipOn.tip.x || tipOn.tip.xw < 44) fail(`the tip has no 44 px × (${JSON.stringify(tipOn.tip)})`)
+        /* The line's 3 s, then the tip's 6 s (src/lib/tileHint.ts TILE_HINT_MS, held to the ms by tileHint.test.tsx), with slack for this machine. */
+        let tipOff = tipOn
+        while (Date.now() - picked < 12_000) {
+          tipOff = JSON.parse(await ev(TIP))
+          if (tipOff.tip === null) break
+          await wait(200)
+        }
+        const lasted = Date.now() - picked
+        console.log(`  the tip gone ${lasted} ms after the pick: ${JSON.stringify(tipOff)}`)
+        if (tipOff.tip !== null) fail(`the tip was still up ${lasted} ms after the pick (the line's 3 s, then 6 s)`)
+        if (tipOff.tileTop !== tipOn.tileTop) fail(`a tile moved when the tip went (${tipOn.tileTop} → ${tipOff.tileTop} px): it pushed the home down`)
+        if (tipOff.kept !== 'done') fail(`the tip's end was not kept on the phone (${JSON.stringify(tipOff.kept)})`)
+      }
+      await page.screenshot({ path: join(OUT, `home-first-run.png`) })
       /*
        * SIMPLE-6, H3.3 + H3.5: the home's spot ⌄ leads with Nearby, the six nearest of our
        * spots each with its distance, then Your spots, then the search. Looked at before the
@@ -400,6 +448,61 @@ try {
       console.log(`  after a reload, the picker is ${again ? 'BACK' : 'not shown'}`)
       if (again) fail('the picker came back by itself after it was answered')
       await ctx.close()
+
+      /*
+       * SIMPLE-8b 1.12, THE INSTALLED APP: a wiped install from the home-screen icon
+       * (navigator.standalone, the iPhone 13's 47/34 insets) opens the same way, the picker
+       * first; and "Use my location once" on a phone that never answers (the installed app
+       * with no prompt shown, 10 Dec) says "Finding you…" at the tap and the switch to change
+       * after 10 s: never a silent nothing.
+       */
+      const inst = await browsers[engine].newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } })
+      await inst.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true })
+        Object.defineProperty(Navigator.prototype, 'geolocation', { get: () => ({ getCurrentPosition: () => { window.__asked = (window.__asked ?? 0) + 1 }, watchPosition: () => 0, clearWatch: () => {} }), configurable: true })
+        const add = () => {
+          const st = document.createElement('style')
+          st.textContent = ':root{--safe-top:47px!important;--safe-bottom:34px!important}'
+          document.head.appendChild(st)
+        }
+        if (document.head) add()
+        else document.addEventListener('DOMContentLoaded', add)
+      })
+      const ip = await inst.newPage()
+      await ip.clock.install({ time: new Date('2026-11-02T14:17:00Z') })
+      await ip.clock.resume()
+      await ip.goto(`${APP_ORIGIN}/`)
+      await ip.waitForTimeout(2500)
+      await ip.locator('.land__go').click({ timeout: 5000 }).catch(() => fail('installed: a fresh install showed no landing with its Open button'))
+      await ip.waitForTimeout(1500)
+      const instFirst = await ip.evaluate(`JSON.stringify({ what: document.querySelector('.actpick--persona .actpick__title')?.textContent ?? null, where: !!document.querySelector('.spick') })`)
+      console.log(`  installed, first run, Open: ${instFirst}`)
+      await ip.screenshot({ path: join(OUT, 'first-run-installed-1-what.png') })
+      if (JSON.parse(instFirst).what !== 'What do you do outside?' || JSON.parse(instFirst).where) fail(`installed: a fresh install's Open is not "What do you do outside?" first (${instFirst})`)
+      await ip.locator('.actpick__all').click({ timeout: 4000 }).catch(() => fail('installed: no "Show me everything"'))
+      await ip.waitForTimeout(1500)
+      const instWhere = await ip.evaluate(`document.querySelector('.spick__title')?.textContent ?? null`)
+      console.log(`  installed, then: ${instWhere}`)
+      if (instWhere !== 'Where do you go outside?') fail(`installed: the picker answered did not bring "Where do you go outside?" (${JSON.stringify(instWhere)})`)
+      await ip.getByRole('button', { name: 'Use my location once' }).click({ timeout: 4000 }).catch(() => fail('installed: no "Use my location once"'))
+      const tapped = Date.now()
+      await ip.waitForTimeout(300)
+      const finding = await ip.evaluate(`JSON.stringify({ button: document.querySelector('.spick__locate')?.textContent ?? null, asked: window.__asked ?? 0, line: document.querySelector('[data-locate-line]')?.textContent ?? null })`)
+      console.log(`  installed, location once, at the tap: ${finding}`)
+      await ip.screenshot({ path: join(OUT, 'first-run-installed-2-finding.png') })
+      if (JSON.parse(finding).button !== 'Finding you…') fail(`installed: the tap did not say "Finding you…" (${finding})`)
+      if (JSON.parse(finding).asked !== 1) fail(`installed: the tap asked the phone ${JSON.parse(finding).asked} times, not once`)
+      let silent = null
+      while (Date.now() - tapped < 13_000) {
+        silent = await ip.evaluate(`document.querySelector('[data-locate-line]')?.textContent ?? null`)
+        if (silent !== null) break
+        await ip.waitForTimeout(250)
+      }
+      console.log(`  installed, location once, ${Date.now() - tapped} ms with no answer: ${JSON.stringify(silent)}`)
+      await ip.screenshot({ path: join(OUT, 'first-run-installed-3-no-answer.png') })
+      if (silent !== 'No answer from the phone: Settings › Privacy & Security › Location Services › Safari Websites › While Using, then Retry') fail(`installed: no answer from the phone, and after 10 s the page says ${JSON.stringify(silent)}`)
+      else if (Date.now() - tapped < 9500) fail('installed: the no-answer line came before 10 s')
+      await inst.close()
     }
     await ctx.close()
     watchdog.note(label)

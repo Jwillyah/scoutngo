@@ -18622,6 +18622,16 @@ canvas.rstrip__radar {
   background: transparent;
   color: #fff;
 }
+/* SIMPLE-8b 1.12: the first run's picker has the pages' ‹ at their place (16 px in, 6 px under the status bar); the page starts under it. */
+.actpick__back {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) + 6px);
+  left: 16px;
+  z-index: 1;
+}
+.actpick--back .actpick__panel {
+  padding-top: calc(var(--safe-top, 0px) + 56px);
+}
 .actpick__brand {
   margin: 0;
   font-size: var(--text-sm);

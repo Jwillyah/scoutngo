@@ -148,6 +148,60 @@ export function locateOnce(timeoutMs = LOCATE_TIMEOUT_MS, now: () => number = ()
   })
 }
 
+/*
+ * "USE MY LOCATION ONCE" IN THE INSTALLED APP (SIMPLE-8b 1.12, 10 Dec
+ * fresh-install test: "no prompt and no message"). locateOnce's timeout is
+ * the browser's, and by the Geolocation spec it only starts once permission
+ * is had: when the installed iPhone app shows no prompt, neither callback
+ * ever comes and nothing on the page moves. So the tap keeps its own clock:
+ * the words say "Finding you…" at once, and after LOCATE_TAP_MS of silence,
+ * or on a refusal, the one line that fixes it on the phone. An answer that
+ * comes after the clock (a prompt answered slowly) is still taken.
+ */
+export const LOCATE_TAP_MS = 10_000
+export const LOCATE_FINDING = 'Finding you…'
+/** Where the phone's own switch is, word for word (the iPhone's Settings). */
+export const LOCATE_FIX = 'Settings › Privacy & Security › Location Services › Safari Websites › While Using'
+
+export type TapLocateResult = LocateResult | { status: 'silent' }
+
+/**
+ * Asks NOW, inside the tap that calls it: navigator.geolocation is called
+ * before this returns, with no await in between (iOS shows the installed
+ * app's prompt only for a request made inside the user's gesture). `onAnswer`
+ * gets { status: 'silent' } after `guardMs` with no answer, and then the real
+ * answer whenever it comes (after the silence, a fix or a refusal only).
+ * The returned function stops listening.
+ */
+export function locateInTap(onAnswer: (r: TapLocateResult) => void, guardMs = LOCATE_TAP_MS): () => void {
+  let live = true
+  let silent = false
+  const guard = setTimeout(() => {
+    silent = true
+    if (live) onAnswer({ status: 'silent' })
+  }, guardMs)
+  void locateOnce().then((r) => {
+    clearTimeout(guard)
+    /* After the silence line, only an answer that changes it: a fix, or a refusal (the browser's own timeout would only blur the switch to change). */
+    if (live && (!silent || r.status === 'ok' || r.status === 'denied')) onAnswer(r)
+  })
+  return () => {
+    live = false
+    clearTimeout(guard)
+  }
+}
+
+/** The one line for a tap's failure: the switch to change for silence or a refusal; locateWords for the rest. */
+export function locateTapWords(r: Exclude<TapLocateResult, { status: 'ok' }>, installed: boolean): string {
+  if (r.status === 'silent') return `No answer from the phone: ${LOCATE_FIX}, then Retry`
+  if (r.status === 'denied') {
+    /* A Safari tab whose prompt was answered No: that site's own setting, as before. */
+    if (r.prompted && !installed) return locateWords(r)
+    return `Location is off for ${installed ? 'this app' : 'Safari websites'}: ${LOCATE_FIX}`
+  }
+  return locateWords(r)
+}
+
 /**
  * How tight to frame what comes back.
  *
