@@ -40,6 +40,10 @@ export interface TideCurveProps {
   ticksInside?: boolean
   /** The window to shade (Fish: the best window), with its words above it. */
   band?: { from: Date; to: Date; label?: string } | null
+  /** SIMPLE-8, 4.10: the foot scale down the left (the Tide page). */
+  scale?: boolean
+  /** SIMPLE-8, 4.10: sunrise and sunset ticked on the axis (src/core/tideDay.ts sunEventsIn). */
+  suns?: readonly { kind: 'sunrise' | 'sunset'; at: Date }[]
   /** A finger on the curve (the Tide page): the time under it, and the callbacks. */
   scrubAt?: Date | null
   onScrub?: (at: Date) => void
@@ -47,12 +51,12 @@ export interface TideCurveProps {
   label?: string
 }
 
-export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, nights, ticksInside = false, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
+export function TideCurve({ variant, curve, from, to, timeZone, now = null, marks = [], band = null, nights, ticksInside = false, scale = false, suns, scrubAt = null, onScrub, onRelease, label }: TideCurveProps) {
   const size = SIZE[variant]
   const fade = `tfade${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const model = useMemo(
-    () => tideCurveModel({ curve, from, to, now, marks, band, nights, ticksInside, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
-    [curve, from, to, now, marks, band, nights, ticksInside, timeZone, size.h, size.padTop, size.padBottom, size.axis],
+    () => tideCurveModel({ curve, from, to, now, marks, band, nights, ticksInside, suns, timeZone, width: W, height: size.h, padTop: size.padTop, padBottom: size.padBottom, axisRoom: size.axis }),
+    [curve, from, to, now, marks, band, nights, ticksInside, suns, timeZone, size.h, size.padTop, size.padBottom, size.axis],
   )
   if (model === null) return <p className="tcurve__none">The tide curve does not reach this window.</p>
   const scrubX = scrubAt === null ? null : ((scrubAt.getTime() - model.from) / Math.max(1, model.to - model.from)) * W
@@ -74,6 +78,12 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
       const ty = m.kind === 'low' ? m.y + 20 : m.y - 11
       return Math.abs(cx - nowX) < ((words.length + 3) * CHAR_PX) / 2 + 2 && Math.abs(ty - (size.padTop - 2)) < 14
     })
+  /* SIMPLE-8, 4.10: nor where the band's words ("clean surf 7–10a") sit over it; the dashed line still marks now. */
+  const bandWordHit =
+    model.now !== null &&
+    model.band !== null &&
+    band?.label !== undefined &&
+    Math.abs(clampX((model.band.x0 + model.band.x1) / 2, band.label.length) - nowX) < ((band.label.length + 3) * CHAR_PX) / 2 + 2
   return (
     <svg
       className={`tcurve tcurve--${variant} dtide__curve`}
@@ -108,6 +118,17 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
           )}
         </>
       )}
+      {/* SIMPLE-8, 4.10: the foot scale, a faint rule at each whole foot with its number at the left. */}
+      {scale
+        ? model.feet.map((f, k) => (
+            <g key={f.feet} className="tcurve__scale" data-tide-scale={f.feet}>
+              <line x1={0} x2={W} y1={f.y} y2={f.y} />
+              <text x={1} y={f.y - 3}>
+                {k === 0 ? `${f.feet} ft` : f.feet}
+              </text>
+            </g>
+          ))
+        : null}
       {/* SIMPLE-8, 3.2: a thin line over a faint fade (src/components/TideFade.tsx), never a bold fill. */}
       {variant === 'strip' ? null : <TideFade id={fade} />}
       {variant === 'strip' ? null : <path className="tcurve__area" d={model.area} fill={`url(#${fade})`} />}
@@ -115,7 +136,7 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
       {variant === 'page' && model.now !== null ? (
         <g data-now>
           <line className="tcurve__nowline" x1={model.now.x} x2={model.now.x} y1={size.padTop - 10} y2={model.plotBottom} />
-          {nowWordHit ? null : (
+          {nowWordHit || bandWordHit ? null : (
             <text className="tcurve__nowt" x={nowLeft ? model.now.x - 8 : Math.min(W - 24, model.now.x + 8)} y={size.padTop - 2} textAnchor={nowLeft ? 'end' : 'start'}>
               now
             </text>
@@ -136,6 +157,20 @@ export function TideCurve({ variant, curve, from, to, timeZone, now = null, mark
               </g>
             )
           })}
+      {/* SIMPLE-8, 4.10: sunrise and sunset ticked on the axis, the word above where no turn's words are near. */}
+      {model.suns.map((sn) => {
+        const crowded = model.marks.some((m) => Math.abs(m.x - sn.x) < 44 && m.kind === 'low')
+        return (
+          <g key={sn.at.getTime()} className={`tcurve__sun tcurve__sun--${sn.kind}`} data-tide-sun={sn.kind}>
+            <line x1={sn.x} x2={sn.x} y1={model.plotBottom - 7} y2={model.plotBottom} />
+            {crowded ? null : (
+              <text x={clampX(sn.x, sn.kind.length)} y={model.plotBottom - 10} textAnchor="middle">
+                {sn.kind}
+              </text>
+            )}
+          </g>
+        )
+      })}
       {scrubX === null ? null : <line className="dtide__scrub" x1={scrubX} x2={scrubX} y1={0} y2={model.plotBottom} data-scrub />}
       {variant === 'strip'
         ? null

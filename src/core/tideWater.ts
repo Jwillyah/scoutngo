@@ -31,6 +31,8 @@ import { nearestStations, openCoastFirst, STATION_LOCAL_KM, type NearestStation,
  *   2. when that water's reference `reads`, and is local, it goes first;
  *   3. then the stations on the same water, nearest first, then the rest
  *      (the fallbacks when a station publishes nothing).
+ *   4. a station at a water's mouth goes after the next local station on its
+ *      water, unless the spot is at the mouth (MOUTH_STATIONS, below).
  * A station NOAA gave no reference for, on a water not in the table, keeps
  * the order it had: no water, no reordering, no word.
  */
@@ -87,11 +89,43 @@ export function sameWaterOrder(spotDistanceKm: (s: TideStation) => number, candi
   return [...out, ...rest.filter((c) => familyOf(c.station) === family), ...rest.filter((c) => familyOf(c.station) !== family)]
 }
 
+/*
+ * A STATION AT A WATER'S MOUTH (SIMPLE-8, 4.11). On 9 Dec Surfline's North
+ * End said high 7:31a 4.1 ft, low 1:58p 0.4 ft; ours said 7:51a and 2:22p:
+ * Cape Henry (8638999), the nearest station to North End at 3.9 km, sits on
+ * the cape at the Chesapeake's mouth, where the tide comes about 20 min after
+ * the ocean front. NOAA's own predictions that day (hilo, MLLW):
+ *
+ *   8638999 Cape Henry       H 7:51a 3.55   L 2:22p 0.18   3.9 km from North End
+ *   8639168 Virginia Beach   H 7:35a 3.95   L 2:02p 0.21   6.3 km
+ *   8639208 Rudee Inlet ent. H 7:22a 3.73   L 1:48p 0.17
+ *
+ * Virginia Beach is 4 min from Surfline's North End; Cape Henry 20. Both are
+ * on the ocean's water (Duck's family), so the same-water rule kept the
+ * nearest. A station at a mouth reads only for a spot within MOUTH_READS_KM of
+ * it; further off, the next station on the same water that is local goes
+ * first. A fact about the station, written once, never a case for one spot.
+ */
+export const MOUTH_STATIONS: Readonly<Record<string, string>> = {
+  '8638999': 'Chesapeake Bay mouth',
+}
+export const MOUTH_READS_KM = 2
+
+/** The order with a mouth station put after the first local same-water station that is not one, when the spot is not at the mouth itself. */
+export function mouthLast(order: readonly NearestStation[]): NearestStation[] {
+  const first = order[0]
+  if (first === undefined || MOUTH_STATIONS[first.station.id] === undefined || first.distanceKm <= MOUTH_READS_KM) return [...order]
+  const family = familyOf(first.station)
+  const k = order.findIndex((c) => c !== first && familyOf(c.station) === family && MOUTH_STATIONS[c.station.id] === undefined && c.distanceKm <= STATION_LOCAL_KM)
+  if (k < 0) return [...order]
+  return [order[k], ...order.filter((_, j) => j !== k)]
+}
+
 /** How many of the nearest are looked at before the order is made (the reference is looked up in the whole list). */
 export const ORDER_POOL = 6
 
 /** The one station order for a spot, for every screen that reads a tide: nearest, open coast first, then the same water (above). */
 export function tideStationOrder(from: LatLon, stations: readonly TideStation[], count: number): NearestStation[] {
   const near = openCoastFirst(nearestStations(from, [...stations], Math.max(count, ORDER_POOL)))
-  return sameWaterOrder((s) => distanceMeters(from, s.at) / 1000, near, stations).slice(0, count)
+  return mouthLast(sameWaterOrder((s) => distanceMeters(from, s.at) / 1000, near, stations)).slice(0, count)
 }

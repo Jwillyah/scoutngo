@@ -8,6 +8,7 @@ import { directionAt, levelAt, type TideDirection, type TideExtreme } from '../c
 import { stationLabel, waterOf } from '../core/tideWater.ts'
 import { dayRangeFeet, moonLitPercent, nextTurns, springOrNeap, tideHeight, typicalRangeFeet, untilWords } from '../core/tideWindow.ts'
 import { nightSpans } from '../core/tideCurve.ts'
+import { lightWords } from '../core/tideDay.ts'
 import type { WaterState } from './waterTemp.ts'
 import { formatTemperature } from './units.ts'
 import { formatClock, formatShortClock } from '../core/timezone.ts'
@@ -70,6 +71,8 @@ export interface TidePageModel {
   shared: { key: string; value: string } | null
   /** "Low 0.0 ft at 2:31 AM · in 5 h 47 min": the next turn and how long until it. */
   sub: string
+  /** SIMPLE-8, 4.10: the Now line's second half: "Low 0.2 ft at 2:22 PM, in full light" (the next turn and the light it comes in). */
+  line: string
   /** The same line for a finger on the curve at `at`: "1.6 ft at 7:10 PM". */
   subAt: (at: Date) => string
   next: TideExtreme | null
@@ -142,6 +145,7 @@ export function tidePageModel(i: { now: Date; tide: Extract<TideInfo, { status: 
     value: feetNow === null ? DIRECTION_WORD[direction] : `${DIRECTION_WORD[direction]} · ${tideHeight(feetNow, units.distance)}`,
     shared: next === null ? null : { key: 'tide', value: `${next.kind} ${formatClock(next.at, timeZone)}`.toLowerCase() },
     sub: next === null ? 'next turn not in NOAA’s table yet' : `${word(next)} ${tideHeight(next.feet, units.distance)} at ${formatClock(next.at, timeZone)}${until === null ? '' : ` · in ${until}`}`,
+    line: next === null ? 'next turn not in NOAA’s table yet' : `${word(next)} ${tideHeight(next.feet, units.distance)} at ${formatClock(next.at, timeZone)}, ${lightWords(next.at, venue.lat, venue.lon)}`,
     subAt: (at: Date) => `${tideHeight(levelNow(at), units.distance)} at ${formatClock(at, timeZone)}`,
     next,
     following,

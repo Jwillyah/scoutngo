@@ -236,7 +236,8 @@ try {
       const fingers = /(auto|scroll)/.test(getComputedStyle(tap).overflowY)
       const long = tap.scrollHeight > tap.clientHeight + 1
       tap.scrollTop = tap.scrollHeight
-      const last = page.querySelector('.tipage__more') ?? [...tap.querySelectorAll('.tipage__row')].pop() ?? null
+      /* SIMPLE-8, 4.10: the Tide page C has no rows; its last part is the source line under Next 7 days. */
+      const last = page.querySelector('.tipage__more') ?? [...tap.querySelectorAll('.tipage__row')].pop() ?? tap.querySelector('[data-tide-source]') ?? null
       const foot = page.querySelector('.dpage__foot')
       let lastOn = false
       let lastBottom = null

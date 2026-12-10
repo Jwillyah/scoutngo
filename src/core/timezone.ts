@@ -379,6 +379,20 @@ export function formatSpan(from: string, to: string, hours: ClockHours = clockHo
   return `${from}–${to}`
 }
 
+/**
+ * SIMPLE-8, 4.10: two instants as a short span, the Tide page's windows:
+ * "1:37–3:07p", "7a–12p" (a whole hour without its ":00"), "11:15a–12:45p"
+ * across noon, "13:37–15:07" on a 24 hour clock.
+ */
+export function formatShortSpan(from: Date, to: Date, timeZone: string, hours: ClockHours = clockHours): string {
+  const a = formatShortClock(from, timeZone, hours)
+  const b = formatShortClock(to, timeZone, hours)
+  if (hours === 24) return `${a}–${b}`
+  const trim = (x: string) => x.replace(/:00(?=[ap]$)/, '')
+  const [ta, tb] = [trim(a), trim(b)]
+  return ta.slice(-1) === tb.slice(-1) && /[ap]$/.test(ta) ? `${ta.slice(0, -1)}–${tb}` : `${ta}–${tb}`
+}
+
 /** A day and a time, for when something was saved: "Oct 25, 6:14 PM". */
 export function formatDayTime(at: Date, timeZone: string, hours: ClockHours = clockHours): string {
   if (!printable(timeZone)) return '--'

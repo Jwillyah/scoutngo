@@ -528,6 +528,13 @@
   --d-tide: #9ec9ff;
   /* SIMPLE-8, 3.2 (and 4.10): the line icons' stroke (src/components/LineIcons.tsx), the mockups' #8fd6ff. */
   --line-icon: #8fd6ff;
+  /* SIMPLE-8, 4.10: the line icon's 30 px chip, a faint tint of its own blue, and its edge. */
+  --line-icon-chip: rgb(143 214 255 / 0.1); /* #8fd6ff */
+  --line-icon-edge: rgb(143 214 255 / 0.22); /* #8fd6ff */
+  /* SIMPLE-8, 4.10: a low in daylight, the gold dot on the 7-day page's curves (the sun's own gold). */
+  --tide-day-low: #ffd54a;
+  /* SIMPLE-8, 4.10: sunrise and sunset ticked on the tide's axis (the sunrise bearing's warm orange). */
+  --tide-sun-tick: #ffa04a;
   --d-drone: #f4b259;
   --d-day-bar: #8ec1f0;
   /* Batch SIMPLE-7, W1: the sky engine's middle stops (src/core/skyGlass.ts SKY_PALETTE; look-d.css's golden, cloud and rain grounds' own). */

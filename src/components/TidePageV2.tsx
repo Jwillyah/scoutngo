@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { TideExtreme, TideSample } from '../core/tide.ts'
+import { addDays, dayMoment, dayTurns, dayWindow, goodWindows, lightWords, sunEventsIn, turnsAhead } from '../core/tideDay.ts'
+import { nightSpans } from '../core/tideCurve.ts'
+import { GoodWindowsCard, DayCard, TurnsList } from './TideDayParts.tsx'
+import { PageShell } from './PageShell.tsx'
+import { useTideWeek, WEEK_DAYS } from '../lib/useTideWeek.ts'
+import { useSurfNow } from '../lib/useSurfNow.ts'
+import { daylightAt, surfRuns } from '../lib/surfTapIn.ts'
 import type { LatLon } from '../core/geo.ts'
 import { GLASSY_MPS } from '../core/coastFacing.ts'
 import { LOW_NEAR_SUNRISE_MIN, type Morning } from '../core/glassMornings.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { SPRING_WITHIN, tideWeek } from '../core/moonTides.ts'
 import { directionAt, levelAt, STATION_LOCAL_KM } from '../core/tide.ts'
-import { formatClock, formatShortHour } from '../core/timezone.ts'
+import { formatClock, formatShortClock, formatShortHour, formatShortSpan } from '../core/timezone.ts'
 import { WaterTile } from './WaterLine.tsx'
 import { dayRangeFeet, moonLitPercent, NOW_DOT_R, nextTurns, SCRUB_RETURN_MS, springOrNeap, SPRING_OVER, typicalRangeFeet, tideDayWindow, tideHeight, timeAtShare, untilWords } from '../core/tideWindow.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { fullDay, mirrorMornings, mirrorWords, tidePageModel } from '../lib/tidePage.ts'
-import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST } from '../config/flags.ts'
+import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST, TIDE_PAGE_ROWS } from '../config/flags.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { TapInPage } from './TapInPage.tsx'
 import { TideCurve } from './TideCurve.tsx'
@@ -19,7 +27,7 @@ import { useTideSheet, type TideSheetData } from '../lib/useTideSheet.ts'
 import { formatRange, formatWind, type Units } from '../lib/units.ts'
 import { DCard, DetailShell } from './DetailShell.tsx'
 import { saneTide } from '../core/sanity.ts'
-import { waterOf } from '../core/tideWater.ts'
+import { stationLabel, waterOf } from '../core/tideWater.ts'
 
 /*
  * TIDE, v2 (Batch N, Section 2; board docs/mockups/Detail2T.png). The new
@@ -74,14 +82,38 @@ export function TidePageV2(props: TidePageV2Props) {
   return <TideTapIn now={now} tide={tide} data={data} venue={venue} placeName={placeName} timeZone={timeZone} units={units} ground={ground} onBack={onBack} onMore={() => setMore(true)} onMap={onMap} />
 }
 
-/** The Tide page as the tap-in skeleton (board Page_Tide): which way the water is going, the next turn, the curve with now, four rows, More details. */
+/** The Tide page as the tap-in skeleton (board Page_Tide; SIMPLE-8, 4.10 its C layout): the Now line, the curve, Good windows, the next turns, Next 7 days, the source. */
 function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground, onBack, onMore, onMap }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units; ground: string; onBack: () => void; onMore: () => void; onMap: () => void }) {
   const [scrub, setScrub] = useState<Date | null>(null)
+  /* SIMPLE-8, 4.10: the Next 7 days page and a day tapped on it are views of this page; each one's ‹ (and the edge swipe, which presses it) goes back one. */
+  const [view, setView] = useState<{ kind: 'today' } | { kind: 'week' } | { kind: 'day'; date: string }>({ kind: 'today' })
   const back = useRef<number | null>(null)
   useEffect(() => () => (back.current === null ? undefined : window.clearTimeout(back.current)), [])
   /* Addendum 3, D3: the water's temperature is a row only when a station measured it (src/lib/tidePage.ts). */
   const water = useWaterTemp(venue)
   const model = useMemo(() => (tide.status === 'ok' ? tidePageModel({ now, tide, data, venue, timeZone, units, water }) : null), [now, tide, data, venue, timeZone, units, water])
+  /* SIMPLE-8, 4.10: the surf engine's one clean window (the home's and the Surf page's: src/lib/surfTapIn.ts surfRuns over the one series). */
+  const surf = useSurfNow(venue, now, timeZone, units.distance === 'ft', placeName)
+  const surfLat = surf.spot?.lat ?? venue.lat
+  const surfLon = surf.spot?.lon ?? venue.lon
+  const surfWindows = useMemo(() => surfRuns(surf.series, daylightAt({ lat: surfLat, lon: surfLon })), [surf.series, surfLat, surfLon])
+  /* The week: the windows the one NOAA request kept (src/lib/useTideWeek.ts); asked when the page opens, so Next 7 days opens full. */
+  const week = useTideWeek(tide.status === 'ok' ? tide.station.id : null, tide.status === 'ok' ? now : null)
+  const today = localDate(now, timeZone)
+  const ok = tide.status === 'ok' ? tide : null
+  /* One list of turns (the day's table, the kept week, NOAA's month) and the longest curve: every view reads these. */
+  const extremes = useMemo(() => (ok === null ? [] : [...ok.predictions.extremes, ...(week?.extremes ?? []), ...(data.month.value ?? [])]), [ok, week, data.month.value])
+  const curve = useMemo(() => (ok === null ? [] : week !== null && week.curve.length > 0 ? week.curve : ok.predictions.curve), [ok, week])
+  /* The sun's rises and sets from yesterday to the day after tomorrow, once a day: the chart ticks the ones in its window. */
+  const suns = useMemo(() => {
+    const a = dayWindow(addDays(today, -1), timeZone)
+    const b = dayWindow(addDays(today, 2), timeZone)
+    return a === null || b === null ? [] : sunEventsIn(a.from, b.to, venue.lat, venue.lon, timeZone)
+  }, [today, timeZone, venue.lat, venue.lon])
+  const height = useMemo(() => (feet: number | null) => tideHeight(feet, units.distance), [units.distance])
+  /* Good windows today: worked out once a minute, not on every move of a finger along the curve. */
+  const windows = useMemo(() => (ok === null ? [] : goodWindows({ date: today, now, extremes, levelAt: (t) => levelAt(curve, t), surf: surfWindows, lat: venue.lat, lon: venue.lon, timeZone, height })), [ok, today, now, extremes, curve, surfWindows, venue.lat, venue.lon, timeZone, height])
+  const mirrors = useMemo(() => mirrorMornings({ today, data, venue, timeZone }).filter((m) => (m.mark === 'glass' || m.mark === 'surf-glass') && m.low !== null), [today, data, venue, timeZone])
   const howNode = <TideHow tide={tide} data={data} units={units} />
   if (tide.status !== 'ok' || model === null) {
     return (
@@ -112,6 +144,34 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
     if (back.current !== null) window.clearTimeout(back.current)
     back.current = window.setTimeout(() => setScrub(null), SCRUB_RETURN_MS)
   }
+  const station = stationLabel(tide.station)
+  const source = <TideSource station={station} saved={tide.predictions.provenance.kind === 'saved' || week?.saved === true} />
+
+  if (view.kind === 'week') {
+    return (
+      <TideWeekPage
+        today={today}
+        now={now}
+        extremes={extremes}
+        curve={curve}
+        mirrors={mirrors}
+        venue={venue}
+        timeZone={timeZone}
+        station={station}
+        ground={ground}
+        loading={week === null}
+        how={howNode}
+        onBack={() => setView({ kind: 'today' })}
+        onDay={(date) => setView(date === today ? { kind: 'today' } : { kind: 'day', date })}
+        onMap={onMap}
+      />
+    )
+  }
+  if (view.kind === 'day') {
+    return <TideDayPage date={view.date} now={now} extremes={extremes} curve={curve} mirrors={mirrors} surfWindows={surfWindows} venue={venue} placeName={placeName} timeZone={timeZone} height={height} ground={ground} how={howNode} source={source} onBack={() => setView({ kind: 'week' })} onMap={onMap} />
+  }
+
+  const surfBand = windows.find((w) => w.kind === 'surf')
   return (
     <TapInPage
       {...(TIDE_MORE_DETAILS ? {} : { onMap })}
@@ -125,34 +185,181 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
       hero={{
         eyebrow: model.eyebrow,
         value: model.value,
-        sub: scrub === null ? model.sub : model.subAt(scrub),
+        sub: scrub === null ? model.line : model.subAt(scrub),
         subData: { 'data-tide-headline': '' },
         ...(model.shared === null || scrub !== null ? {} : { shared: model.shared }),
       }}
       chart={
-        <TideCurve
-          variant="page"
-          curve={tide.predictions.curve}
-          from={model.window.from}
-          to={model.window.to}
-          timeZone={timeZone}
-          now={now}
-          marks={model.marks}
-          nights={model.nights}
-          ticksInside
-          scrubAt={scrub}
-          onScrub={(t) => {
-            if (back.current !== null) window.clearTimeout(back.current)
-            setScrub(t)
-          }}
-          onRelease={letGo}
-          label="The water level from six hours ago to eighteen ahead, night shaded, with now and each high and low marked. Drag along it to read any time."
-        />
+        <>
+          <TideCurve
+            variant="page"
+            curve={tide.predictions.curve}
+            from={model.window.from}
+            to={model.window.to}
+            timeZone={timeZone}
+            now={now}
+            marks={model.marks}
+            nights={model.nights}
+            ticksInside
+            scale
+            suns={suns}
+            band={surfBand === undefined ? null : { from: surfBand.from, to: surfBand.to, label: `clean surf ${formatShortSpan(surfBand.from, surfBand.to, timeZone)}` }}
+            scrubAt={scrub}
+            onScrub={(t) => {
+              if (back.current !== null) window.clearTimeout(back.current)
+              setScrub(t)
+            }}
+            onRelease={letGo}
+            label="The water level from six hours ago to eighteen ahead, in feet, night shaded, sunrise and sunset ticked, with now, each high and low, and the clean surf window marked. Drag along it to read any time."
+          />
+          <TideLegend surf={surfBand !== undefined} />
+        </>
       }
-      rows={model.rows}
+      /* SIMPLE-8, 4.10: the old rows (Range, Station and the rest) are off; the station is the source line (src/config/flags.ts TIDE_PAGE_ROWS). */
+      rows={TIDE_PAGE_ROWS ? model.rows : []}
       maxRows={6}
       /* Addendum 3, D3: one Tide page; the old body behind "More details ›" was a second one (src/config/flags.ts TIDE_MORE_DETAILS). */
       {...(TIDE_MORE_DETAILS ? { onMore } : {})}
+      after={
+        <>
+          <GoodWindowsCard windows={windows} timeZone={timeZone} title="Good windows today" />
+          <TurnsList turns={turnsAhead(extremes, now, 3)} timeZone={timeZone} height={(f) => height(f)} />
+          <button type="button" className="tday__weekbtn" onClick={() => setView({ kind: 'week' })} data-tide-week-open>
+            <span>Next 7 days</span>
+            <span aria-hidden="true">›</span>
+          </button>
+          {source}
+        </>
+      }
+    />
+  )
+}
+
+/** Under the chart: what the line, the band and the shading are. */
+function TideLegend({ surf }: { surf: boolean }) {
+  return (
+    <p className="tday__legend">
+      <span className="tday__legtide">— tide</span>
+      {surf ? <span className="tday__legsurf">clean surf</span> : null}
+      <span>shaded = night</span>
+    </p>
+  )
+}
+
+/** The source line (4.10, 4.11): the station by name, and that it is a prediction. */
+function TideSource({ station, saved }: { station: string; saved: boolean }) {
+  return (
+    <p className="tday__source" data-tide-source>
+      NOAA {station} · predicted, not measured{saved ? ' · saved on this phone' : ''}
+    </p>
+  )
+}
+
+/** "Thu", "Dec 10": a venue day's two words on its card (the day is a date, so UTC noon names it). */
+const weekdayOf = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+const monthDayOf = (date: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+
+/** NEXT 7 DAYS (SIMPLE-8, 4.10; board tide_7day.png): a card a day, today first with its now line; a tap opens the day. */
+function TideWeekPage(p: { today: string; now: Date; extremes: TideExtreme[]; curve: TideSample[]; mirrors: Morning[]; venue: LatLon; timeZone: string; station: string; ground: string; loading: boolean; how: React.ReactNode; onBack: () => void; onDay: (date: string) => void; onMap: () => void }) {
+  const { today, now, extremes, curve, mirrors, venue, timeZone } = p
+  const days = useMemo(
+    () =>
+      Array.from({ length: WEEK_DAYS }, (_, k) => addDays(today, k)).flatMap((date) => {
+        const w = dayWindow(date, timeZone)
+        if (w === null) return []
+        const mirror = mirrors.find((m) => m.date === date)?.low ?? null
+        return [{ date, w, moment: dayMoment({ date, extremes, mirrorLow: mirror, lat: venue.lat, lon: venue.lon, timeZone }) }]
+      }),
+    [today, timeZone, mirrors, extremes, venue.lat, venue.lon],
+  )
+  const later = mirrors.find((m) => m.date > addDays(today, WEEK_DAYS - 1))
+  return (
+    <PageShell kind="tipage tipage--tideweek" title="Tide · next 7 days" sub={`${p.station} · daylight lows marked`} ground={p.ground} onBack={p.onBack} how={p.how} footNote={WATER_SAFETY_LINE} onMap={p.onMap}>
+      <div className="tipage__swipe tday__week" data-tide-week>
+        <p className="tday__key">
+          <span className="tday__keydot" aria-hidden="true" /> low in daylight <span className="tday__keygap">shaded = night</span>
+        </p>
+        {p.loading && curve.length === 0 ? <p className="tday__none">Reading NOAA’s week…</p> : null}
+        {days.map((d) => (
+          <DayCard
+            key={d.date}
+            date={d.date}
+            dayWord={d.date === today ? 'Today' : weekdayOf(d.date)}
+            dateWord={d.date === today ? `${weekdayOf(d.date)} ${monthDayOf(d.date).split(' ')[1]}` : monthDayOf(d.date)}
+            extremes={extremes}
+            curve={curve}
+            from={d.w.from}
+            to={d.w.to}
+            now={d.date === today ? now : null}
+            moment={d.moment}
+            lat={venue.lat}
+            lon={venue.lon}
+            timeZone={timeZone}
+            onOpen={() => p.onDay(d.date)}
+          />
+        ))}
+        <p className="tday__foot">Tap a day for its full tide and light chart.</p>
+        {/* SIMPLE-8, 4.10: the mirror morning is a day's pick here; one past the week is said once, in its one format. */}
+        {later === undefined ? null : <p className="tday__foot">Next mirror morning after this week: {mirrorWords(later, timeZone).words}</p>}
+      </div>
+    </PageShell>
+  )
+}
+
+/** A DAY FROM THE WEEK (SIMPLE-8, 4.10): the same Tide page for that date: its curve midnight to midnight, its windows, its turns. */
+function TideDayPage(p: { date: string; now: Date; extremes: TideExtreme[]; curve: TideSample[]; mirrors: Morning[]; surfWindows: readonly { from: Date; to: Date; dark?: boolean }[]; venue: LatLon; placeName: string; timeZone: string; height: (feet: number | null) => string; ground: string; how: React.ReactNode; source: React.ReactNode; onBack: () => void; onMap: () => void }) {
+  const { date, now, extremes, curve, venue, timeZone, height } = p
+  const w = dayWindow(date, timeZone)
+  const turns = dayTurns(extremes, date, timeZone)
+  const mirror = p.mirrors.find((m) => m.date === date)?.low ?? null
+  const moment = dayMoment({ date, extremes, mirrorLow: mirror, lat: venue.lat, lon: venue.lon, timeZone })
+  const windows = goodWindows({ date, now, extremes, levelAt: (t) => levelAt(curve, t), surf: p.surfWindows, lat: venue.lat, lon: venue.lon, timeZone, height })
+  const surfBand = windows.find((x) => x.kind === 'surf')
+  const pick = moment === null ? null : turns.find((e) => e.at.getTime() === moment.at.getTime()) ?? null
+  return (
+    <TapInPage
+      {...(TIDE_MORE_DETAILS ? {} : { onMap: p.onMap })}
+      title="Tide"
+      spot={p.placeName}
+      when={fullDay(date)}
+      ground={p.ground}
+      kind="tipage--tideday"
+      onBack={p.onBack}
+      how={p.how}
+      safety={WATER_SAFETY_LINE}
+      hero={{
+        eyebrow: moment === null ? fullDay(date) : `${fullDay(date)} · ${moment.before.toLowerCase()}`,
+        value: moment === null ? '—' : formatClock(moment.at, timeZone),
+        sub: moment === null ? 'No turn in daylight this day.' : `${pick === null ? '' : `${height(pick.feet)}, `}${lightWords(moment.at, venue.lat, venue.lon)}`,
+      }}
+      chart={
+        w === null ? undefined : (
+          <>
+            <TideCurve
+              variant="page"
+              curve={curve}
+              from={w.from}
+              to={w.to}
+              timeZone={timeZone}
+              marks={turns.map((e) => ({ at: e.at, kind: e.kind, label: `${formatShortClock(e.at, timeZone)} · ${height(e.feet)}` }))}
+              nights={nightSpans(w.from, w.to, venue.lat, venue.lon)}
+              ticksInside
+              scale
+              suns={sunEventsIn(w.from, w.to, venue.lat, venue.lon, timeZone)}
+              band={surfBand === undefined ? null : { from: surfBand.from, to: surfBand.to, label: `clean surf ${formatShortSpan(surfBand.from, surfBand.to, timeZone)}` }}
+              label={`The water level on ${fullDay(date)}, midnight to midnight, in feet, night shaded, sunrise and sunset ticked, each high and low marked.`}
+            />
+            <TideLegend surf={surfBand !== undefined} />
+          </>
+        )
+      }
+      after={
+        <>
+          <GoodWindowsCard windows={windows} timeZone={timeZone} title="Good windows" />
+          <TurnsList turns={turns} timeZone={timeZone} height={(f) => height(f)} />
+          {p.source}
+        </>
+      }
     />
   )
 }

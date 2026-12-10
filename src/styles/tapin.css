@@ -181,6 +181,30 @@
   stroke: var(--white);
   stroke-width: 2;
 }
+/* SIMPLE-8, 4.10: on the Tide page the now line is dashed and thin, under the turns' words. */
+.tcurve--page .tcurve__nowline {
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
+  stroke-opacity: 0.85;
+}
+/* SIMPLE-8, 4.10: the foot scale, faint rules with their numbers; sunrise and sunset ticked on the axis. */
+.tcurve__scale line {
+  stroke: var(--d-edge);
+  stroke-width: 1;
+}
+.tcurve__scale text {
+  fill: var(--glass-ink-2);
+  font-size: var(--text-sm);
+  fill-opacity: 0.85;
+}
+.tcurve__sun line {
+  stroke: var(--tide-sun-tick);
+  stroke-width: 2.5;
+}
+.tcurve__sun text {
+  fill: var(--tide-sun-tick);
+  font-size: var(--text-sm);
+}
 .tcurve__nowt {
   fill: var(--white);
   font-size: var(--text-md);

@@ -9,9 +9,14 @@
  *   - the page is there (SIMPLE-5 addendum 3, D3, the one Tide page): the
  *     headline "Falling · 1.5 ft", the line "Low 0.0 ft at 2:31 AM · in 5 h
  *     47 min", the curve with a now line, night shaded, every high and low
- *     marked with its time and height, four ticks; rows Next low · Next high
- *     · Range · Mirror morning · Station (and Water when measured), and NO
- *     "More details" (the old body was the second Tide page)
+ *     marked with its time and height, four ticks, the foot scale; SIMPLE-8,
+ *     4.10 (page C): the line is "Low 0.2 ft at 2:22 PM, in full light"; no
+ *     Range or Station rows (src/config/flags.ts TIDE_PAGE_ROWS), the next
+ *     three highs and lows each with a line icon in its chip, "Next 7 days",
+ *     the source line naming the station, no emoji; and NO "More details"
+ *   - Next 7 days opens seven day cards, each with its mini curve, today's
+ *     with the now line; a tapped day is the same page for that date (its
+ *     curve and turns); its ‹ comes back to the week, the week's to today
  *   - nothing is covered: the header, the first row and the foot are each
  *     on top at their own centre; the foot is inside the window; in
  *     standalone nothing sits under the status bar or the home bar
@@ -89,6 +94,13 @@ const LOOK = `(() => {
     labels: rows.map((r) => r.querySelector('.tipage__label')?.textContent ?? r.querySelector('.tipage__morelabel')?.textContent),
     vals: rows.map((r) => (r.querySelector('.tipage__val')?.textContent ?? '').replace(/\\s+/g, ' ').trim()),
     more: !!root.querySelector('.tipage__more'),
+    scale: root.querySelectorAll('.tcurve--page [data-tide-scale]').length,
+    turns: [...root.querySelectorAll('[data-tide-turn]')].map((r) => [...r.children].map((c) => (c.textContent ?? '').trim()).filter((x) => x !== '').join(' ')),
+    turnChips: root.querySelectorAll('[data-tide-turn] .tday__chip [data-line-icon]').length,
+    windows: [...root.querySelectorAll('[data-tide-window]')].map((r) => r.getAttribute('data-tide-window')),
+    weekBtn: !!root.querySelector('[data-tide-week-open]'),
+    source: root.querySelector('[data-tide-source]')?.textContent ?? null,
+    emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(root.textContent ?? ''),
     how: foot?.querySelector('.dpage__link')?.textContent ?? null,
     safety: foot?.querySelector('.dpage__safety')?.textContent ?? null,
     top: { back: onTop(root.querySelector('.ppage__back')), title: onTop(root.querySelector('.ppage__title')), foot: onTop(foot?.querySelector('.dpage__link')) },
@@ -160,16 +172,22 @@ try {
     if (!/ · now$/.test(l.sub ?? '')) fail(`${look.key}: the line under the title reads ${JSON.stringify(l.sub)}, not "<spot> · now"`)
     /* D3: "Falling · 1.5 ft", then "Low 0.0 ft at 2:31 AM · in 5 h 47 min". */
     if (!/^(Rising|Falling|Turning)( · -?\d+\.\d+ (ft|m))?$/.test(l.value ?? '')) fail(`${look.key}: the big value reads ${JSON.stringify(l.value)}, not "Falling · 1.5 ft"`)
-    if (!/^(High|Low) -?\d+\.\d+ (ft|m) at \d{1,2}:\d{2} [AP]M( · in .+)?$/.test(l.line ?? '')) fail(`${look.key}: the line under it reads ${JSON.stringify(l.line)}, not "Low 0.0 ft at 2:31 AM · in 5 h 47 min"`)
+    /* SIMPLE-8, 4.10: "Low 0.2 ft at 2:22 PM, in full light". */
+    if (!/^(High|Low) -?\d+\.\d+ (ft|m) at \d{1,2}:\d{2} [AP]M, in (full light|golden hour|twilight|the dark)$/.test(l.line ?? '')) fail(`${look.key}: the line under it reads ${JSON.stringify(l.line)}, not "Low 0.2 ft at 2:22 PM, in full light"`)
     if (l.nights === 0) fail(`${look.key}: no night shaded on a 24-hour curve`)
     if (l.ticks !== 4) fail(`${look.key}: the curve has ${l.ticks} time ticks, not 4`)
     if (l.marks.length === 0 || !l.marks.every((m) => / · -?\d+\.\d+ (ft|m)$/.test(m))) fail(`${look.key}: the highs and lows are not each marked with a time and a height: ${JSON.stringify(l.marks)}`)
     if (!l.curve) fail(`${look.key}: no tide curve`)
     if (!l.nowLine) fail(`${look.key}: the curve has no now line`)
-    if (JSON.stringify(l.labels.slice(0, 5)) !== JSON.stringify(['Next low', 'Next high', 'Range', 'Mirror morning', 'Station']) || l.rows > 6 || (l.rows === 6 && l.labels[5] !== 'Water')) fail(`${look.key}: the rows read ${JSON.stringify(l.labels)}, not Next low · Next high · Range · Mirror morning · Station (· Water)`)
-    /* SIMPLE-7b, item 4: the mirror morning in one format, "Sat Dec 12 · low 6:23 AM" (or a dash and why). */
-    const mirrorVal = l.vals[l.labels.indexOf('Mirror morning')] ?? ''
-    if (!/^([A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} · low \d{1,2}:\d{2} [AP]M|— .+)$/.test(mirrorVal)) fail(`${look.key}: the mirror morning reads ${JSON.stringify(mirrorVal)}, not "Sat Dec 12 · low 6:23 AM"`)
+    /* SIMPLE-8, 4.10 (page C): no Range or Station rows; the station is the source line; the next three turns, each with its line icon; Next 7 days. */
+    if (l.labels.some((x) => x === 'Range' || x === 'Station')) fail(`${look.key}: the Range and Station rows are back: ${JSON.stringify(l.labels)} (TIDE_PAGE_ROWS is off)`)
+    if (l.turns.length !== 3 || !l.turns.every((t) => /^(High|Low) \d{1,2}:\d{2} [AP]M -?\d+\.\d+ (ft|m)$/.test(t))) fail(`${look.key}: the high/low list reads ${JSON.stringify(l.turns)}, not the next three "Low 2:22 PM 0.2 ft"`)
+    if (l.turnChips !== l.turns.length) fail(`${look.key}: ${l.turnChips} line icons for ${l.turns.length} turns`)
+    if (!l.weekBtn) fail(`${look.key}: no "Next 7 days" button`)
+    if (!/^NOAA .+ · predicted, not measured/.test(l.source ?? '')) fail(`${look.key}: the source line reads ${JSON.stringify(l.source)}, not "NOAA <station> · predicted, not measured"`)
+    if (l.scale < 2) fail(`${look.key}: the curve has no foot scale (${l.scale} lines)`)
+    if (l.windows.length > 3) fail(`${look.key}: ${l.windows.length} good windows, more than three`)
+    if (l.emoji) fail(`${look.key}: an emoji on the Tide page (4.10: line icons only)`)
     if (l.more) fail(`${look.key}: the Tide page has a "More details" (D3: one Tide page; src/config/flags.ts TIDE_MORE_DETAILS)`)
     if (l.how !== 'How we got this ›') fail(`${look.key}: the foot's left reads ${JSON.stringify(l.how)}`)
     if (l.safety !== 'Forecasts can be wrong · look first') fail(`${look.key}: the foot's right reads ${JSON.stringify(l.safety)}`)
@@ -181,9 +199,50 @@ try {
     if (b.back !== null && b.back.top < look.top) fail(`${look.key}: the back button starts at ${b.back.top}, under the status bar (${look.top})`)
     if (b.body !== null && b.foot !== null && b.body.bottom > b.foot.top + 1) fail(`${look.key}: the body (to ${b.body.bottom}) runs under the foot (from ${b.foot.top})`)
     /* The last row of a page that scrolls is reachable: bring it up and it must be on top. */
-    const last = await ev(`(() => { const rs = document.querySelectorAll('.tipage--tide .tipage__row'); const m = rs[rs.length - 1]; if (!m) return null; m.scrollIntoView({ block: 'nearest' }); const r = m.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: t !== null && (m.contains(t) || t.contains(m)), bottom: Math.round(r.bottom), foot: Math.round(document.querySelector('.tipage--tide .dpage__foot')?.getBoundingClientRect().top ?? 1e9) } })()`)
-    if (last === null || !last.on) fail(`${look.key}: the last row cannot be brought onto the glass`)
-    else if (last.bottom > last.foot + 1) fail(`${look.key}: the last row ends at ${last.bottom}, under the foot (${last.foot})`)
+    const last = await ev(`(() => { const m = document.querySelector('.tipage--tide [data-tide-source]'); if (!m) return null; m.scrollIntoView({ block: 'nearest' }); const r = m.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { on: t !== null && (m.contains(t) || t.contains(m)), bottom: Math.round(r.bottom), foot: Math.round(document.querySelector('.tipage--tide .dpage__foot')?.getBoundingClientRect().top ?? 1e9) } })()`)
+    if (last === null || !last.on) fail(`${look.key}: the source line, the page's last, cannot be brought onto the glass`)
+    else if (last.bottom > last.foot + 1) fail(`${look.key}: the source line ends at ${last.bottom}, under the foot (${last.foot})`)
+    await page.screenshot({ path: join(OUT, `tide-${look.key}-end.png`) })
+    /* SIMPLE-8, 4.10: Next 7 days, a day from it, and back. */
+    await ev(`(() => { const b = document.querySelector('.tipage--tide [data-tide-week-open]'); b?.scrollIntoView({ block: 'center' }); b?.click() })()`)
+    let wk = null
+    for (let i = 0; i < 20; i += 1) {
+      await wait(300)
+      wk = await ev(`(() => { const r = document.querySelector('.tipage--tideweek'); if (!r) return null; const cards = [...r.querySelectorAll('[data-tide-day]')]; return { title: r.querySelector('.ppage__title')?.textContent ?? null, sub: r.querySelector('.ppage__sub')?.textContent ?? null, cards: cards.length, minis: r.querySelectorAll('.tday__mini').length, nowOnFirst: !!cards[0]?.querySelector('[data-now]'), nowElsewhere: cards.slice(1).some((c) => !!c.querySelector('[data-now]')), moments: r.querySelectorAll('[data-tide-moment]').length, gold: r.querySelectorAll('[data-daylight-low]').length, emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(r.textContent ?? ''), small: cards.filter((c) => c.getBoundingClientRect().height < 44).length, docScrolls: document.documentElement.scrollWidth > innerWidth + 1 } })()`)
+      if (wk !== null && wk.cards === 7 && wk.minis === 7) break
+    }
+    if (wk === null) fail(`${look.key}: "Next 7 days" opened no week page`)
+    else {
+      console.log(`  week: ${JSON.stringify(wk)}`)
+      await page.screenshot({ path: join(OUT, `tide-week-${look.key}.png`) })
+      if (wk.title !== 'Tide · next 7 days') fail(`${look.key}: the week's title reads ${JSON.stringify(wk.title)}`)
+      if (wk.cards !== 7 || wk.minis !== 7) fail(`${look.key}: the week has ${wk.cards} cards and ${wk.minis} curves, not 7`)
+      if (!wk.nowOnFirst || wk.nowElsewhere) fail(`${look.key}: the now line is not on today's card alone`)
+      if (wk.moments === 0) fail(`${look.key}: no day has its best tide moment`)
+      if (wk.gold === 0) fail(`${look.key}: no low in daylight marked in a week`)
+      if (wk.emoji) fail(`${look.key}: an emoji on the week page`)
+      if (wk.docScrolls) fail(`${look.key}: the week page scrolls sideways`)
+      await ev(`(() => { const c = document.querySelectorAll('.tipage--tideweek [data-tide-day]')[2]; c?.scrollIntoView({ block: 'center' }); c?.click() })()`)
+      let day = null
+      for (let i = 0; i < 20; i += 1) {
+        await wait(300)
+        day = await ev(`(() => { const r = document.querySelector('.tipage--tideday'); if (!r) return null; return { sub: r.querySelector('.ppage__sub')?.textContent ?? null, curve: !!r.querySelector('.tcurve--page .tcurve__line'), turns: r.querySelectorAll('[data-tide-turn]').length, nights: r.querySelectorAll('[data-tide-night]').length, source: r.querySelector('[data-tide-source]')?.textContent ?? null } })()`)
+        if (day !== null && day.curve) break
+      }
+      if (day === null) fail(`${look.key}: a tapped day opened no page`)
+      else {
+        console.log(`  day: ${JSON.stringify(day)}`)
+        await page.screenshot({ path: join(OUT, `tide-day-${look.key}.png`) })
+        if (!day.curve || day.turns < 2 || day.nights === 0) fail(`${look.key}: the tapped day has no curve, turns or night: ${JSON.stringify(day)}`)
+        if (!/ · [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$/.test(day.sub ?? '')) fail(`${look.key}: the day's line reads ${JSON.stringify(day.sub)}, not "<spot> · Sat Oct 31"`)
+        await ev(`document.querySelector('.tipage--tideday .ppage__back')?.click()`)
+        await wait(400)
+        if (!(await ev(`!!document.querySelector('.tipage--tideweek') && !document.querySelector('.tipage--tideday')`))) fail(`${look.key}: ‹ on a day did not come back to the week`)
+      }
+      await ev(`document.querySelector('.tipage--tideweek .ppage__back')?.click()`)
+      await wait(400)
+      if (!(await ev(`!!document.querySelector('.tipage--tide .tipage__value') && !document.querySelector('.tipage--tideweek')`))) fail(`${look.key}: ‹ on the week did not come back to today's Tide page`)
+    }
     if (look.key === '390x844') {
       /* A sideways drag along the curve is the time, not a page change, and the page stays. */
       const box = await page.locator('.tipage--tide .tcurve--page').boundingBox()

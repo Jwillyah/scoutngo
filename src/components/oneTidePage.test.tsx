@@ -50,7 +50,8 @@ describe('D3 · one Tide page', () => {
   /* E3 (addendum 4): every page has its map icon. With "More details" gone the one Tide page carries it (SIMPLE-7 gate, the weather map audit). */
   it('the one page passes the map button to every tap-in render, and TapInPage hands it to the shell', () => {
     const renders = TIDE_SRC.split('<TapInPage').slice(1)
-    expect(renders.length).toBe(2)
+    /* SIMPLE-8, 4.10: and a day from Next 7 days is a third. */
+    expect(renders.length).toBe(3)
     for (const r of renders) expect(r.slice(0, 200)).toMatch(/onMap/)
     expect(TAPIN_SRC).toMatch(/<PageShell[^>]*onMap=\{onMap\}/)
     expect(SHELL_SRC).toMatch(/onMap === undefined \? null : <MapButton onMap=\{onMap\} \/>/)

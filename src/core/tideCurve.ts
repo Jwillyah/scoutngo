@@ -36,6 +36,8 @@ export interface TideCurveInput {
   nights?: readonly { from: Date; to: Date }[]
   /** Only the ticks strictly inside the window (the Tide page's 24 hours: four, never a fifth on an edge). */
   ticksInside?: boolean
+  /** SIMPLE-8, 4.10: sunrise and sunset to tick on the axis (src/core/tideDay.ts sunEventsIn). */
+  suns?: readonly { kind: 'sunrise' | 'sunset'; at: Date }[]
   timeZone: string
   width: number
   height: number
@@ -63,6 +65,10 @@ export interface TideCurveModel {
   band: { x0: number; x1: number } | null
   nights: { x0: number; x1: number }[]
   ticks: { x: number; at: Date }[]
+  /** SIMPLE-8, 4.10: the foot scale, each whole foot from the window's lowest to its highest, with its height on the plot. */
+  feet: { y: number; feet: number }[]
+  /** SIMPLE-8, 4.10: each sunrise and sunset inside the window, at its x. */
+  suns: { x: number; kind: 'sunrise' | 'sunset'; at: Date }[]
   lowFeet: number
   highFeet: number
   /** The plot's bottom edge, px: where the area closes and the axis starts. */
@@ -111,7 +117,10 @@ export function tideCurveModel(i: TideCurveInput): TideCurveModel | null {
   const nights = (i.nights ?? [])
     .map((n) => ({ x0: Math.max(0, xOf(n.from.getTime())), x1: Math.min(i.width, xOf(n.to.getTime())) }))
     .filter((n) => n.x1 > n.x0)
-  return { from, to, path, area, now, marks, band: band !== null && band.x1 > band.x0 ? band : null, nights, ticks, lowFeet, highFeet, plotBottom }
+  const scale: TideCurveModel['feet'] = []
+  for (let f = lowFeet; f <= highFeet; f += 1) scale.push({ y: yOf(f), feet: f })
+  const suns = (i.suns ?? []).filter((s) => s.at.getTime() >= from && s.at.getTime() <= to).map((s) => ({ x: xOf(s.at.getTime()), kind: s.kind, at: s.at }))
+  return { from, to, path, area, now, marks, band: band !== null && band.x1 > band.x0 ? band : null, nights, ticks, feet: scale, suns, lowFeet, highFeet, plotBottom }
 }
 
 /** Every 6th clock hour at the venue inside a window: the time axis of the curve and of the wind bar. */

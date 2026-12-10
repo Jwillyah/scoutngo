@@ -398,6 +398,16 @@ export const WIND_DIAL_INLAND = false
 export const TIDE_MORE_DETAILS = false
 
 /**
+ * SIMPLE-8, 4.10 (Tide page C, 9 Dec): the Tide page's old rows (Next low,
+ * Next high, Range with the moon, Mirror morning, Station, Water) under the
+ * curve. OFF: the page is the Now line, the curve, Good windows, the next
+ * three highs and lows, Next 7 days and the source line with the station;
+ * the mirror morning is a day's line on the 7-day page. On, the rows come
+ * back under the curve, unchanged (src/lib/tidePage.ts still builds them).
+ */
+export const TIDE_PAGE_ROWS = false
+
+/**
  * SIMPLE-5 addendum 3, D2 ("Test flight on the Drone page"): Fly's door on
  * Drone › Preflight only while Settings › Labs is on, worded "Plan the
  * flight". OFF: "Test flight" is on Preflight on every phone, and the tap
