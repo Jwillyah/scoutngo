@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { WIND_DIAL_INLAND, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../src/config/flags.ts'
+import { WIND_CHARTS_MORE, WIND_DIAL_INLAND, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../src/config/flags.ts'
 import { dialShown } from '../src/core/windDial.ts'
 import { detailSwitch } from '../src/lib/detailTabs.ts'
 
@@ -37,7 +37,7 @@ describe('E2 · one Wind page', () => {
 
   it('the planner routes the tabs through detailSwitch and opens Charts over the map', () => {
     const src = readFileSync('src/components/PlanMode.tsx', 'utf8')
-    expect(src).toMatch(/const to = detailSwitch\(id, page, WIND_TAB_DATA_PAGE \|\| WIND_PAGE_OLD_FIRST\)[\s\S]{0,200}setMapFrom\(to\.back\)\s*openWind\('charts'\)/)
+    expect(src).toMatch(/const to = detailSwitch\(id, page, WIND_TAB_DATA_PAGE \|\| WIND_PAGE_OLD_FIRST( \|\| WIND_ONE_PAGE)?\)[\s\S]{0,200}setMapFrom\(to\.back\)\s*openWind\('charts'\)/)
     expect(src).not.toContain("onSwitch: (id: DetailId) => setPage(id === 'tide' ? 'tides' : id)")
   })
 
@@ -51,5 +51,41 @@ describe('E2 · one Wind page', () => {
     /* Both places the circle is drawn ask dialShown first. */
     expect(src.match(/<Dial /g)?.length).toBe(2)
     expect(src.match(/dialShown\(face, WIND_DIAL_INLAND\)/g)?.length).toBe(2)
+  })
+})
+
+/*
+ * SIMPLE-8, 4.12 (9 Dec, 8:34 AM): three wind pages were still there (Wind
+ * Map | Charts, Surf › Wind with Data | Map and the compass, the old page
+ * behind Charts' "More details ›"). Now ONE: Map | Charts, and Surf › Wind is
+ * Charts' body in the Surf · Tide · Wind · Buoys shell, the beach first.
+ */
+describe('4.12 · one Wind page for everyone', () => {
+  const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
+  const app = readFileSync('src/App.tsx', 'utf8')
+  const tiles = readFileSync('src/components/TileHome.tsx', 'utf8')
+  const v2 = readFileSync('src/components/WindPageV2.tsx', 'utf8')
+  it('the one page is on, its "More details ›" off (the code kept behind the flag)', () => {
+    expect(WIND_ONE_PAGE).toBe(true)
+    expect(WIND_CHARTS_MORE).toBe(false)
+    expect(readFileSync('src/components/WindCharts.tsx', 'utf8')).toMatch(/onMore=\{WIND_CHARTS_MORE \? onMore : undefined\}/)
+  })
+  it('Surf › Wind: the tabs\' Wind is the page "wind", which draws the one body with the beach first, no Data | Map, the map icon the Wind map', () => {
+    expect(detailSwitch('wind', 'surf', WIND_TAB_DATA_PAGE || WIND_PAGE_OLD_FIRST || WIND_ONE_PAGE)).toEqual({ kind: 'page', page: 'wind' })
+    expect(plan).toContain('detailSwitch(id, page, WIND_TAB_DATA_PAGE || WIND_PAGE_OLD_FIRST || WIND_ONE_PAGE)')
+    expect(v2).toMatch(/WIND_ONE_PAGE \? <WindPageOne/)
+    const one = v2.slice(v2.indexOf('function WindPageOne'), v2.indexOf('function WindPageV2Old'))
+    expect(one).toContain('<WindPageBody')
+    expect(one).toContain('beachFirst')
+    expect(one).toContain('onMap={onWindMap ?? onMap}')
+    expect(one).not.toContain('dwind__mode')
+  })
+  it('the home Wind tile opens the one Wind page in every home mode: one door, no persona in it', () => {
+    /* Everything / Surf first: the tile grid; Weather first: the Weather page's tiles; both call the same onOpen('wind'). */
+    expect(tiles).toMatch(/<Tile key=\{k\} kind=\{k\}[^\n]*onOpen=\{\(\) => onOpen\(k\)\}/)
+    expect(tiles).toMatch(/onTile=\{\(t\) => onOpen\(t\)\}/)
+    const door = app.slice(app.indexOf('const tileOpenNow'), app.indexOf('const openWeatherMap'))
+    expect(door).toMatch(/case 'wind':\s*\/\*[^*]*\*\/\s*openWeatherMap\('wind'\)\s*return/)
+    expect(door).not.toMatch(/persona/)
   })
 })

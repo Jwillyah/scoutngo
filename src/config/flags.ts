@@ -159,6 +159,24 @@ export const SKY_SUN_MOON_NIGHT_PAGE = false
 export const WIND_PAGE_OLD_FIRST = false
 
 /**
+ * SIMPLE-8, 4.12 (decided 9 Dec, 8:34 AM; mockups docs/mockups/wind_A.png,
+ * wind_A2.png): ONE Wind page with two tabs, Map | Charts. Charts is the one
+ * page's body (src/components/WindChartsBody.tsx), and Surf › Wind (the Wind
+ * page v2's place among Surf · Tide · Wind · Buoys) draws the same body with
+ * the beach card first and no Data | Map toggle; its map icon is the Wind
+ * map. OFF: Charts is the tap-in hero, bars and rows again, and Surf › Wind
+ * the v2 page with its compass and its Data | Map toggle.
+ */
+export const WIND_ONE_PAGE = true
+
+/**
+ * SIMPLE-8, 4.12: Wind › Charts' "More details ›" row (it opened the Wind
+ * page v2, a third wind page). OFF: no row; the code is kept. On, the row
+ * comes back and opens the v2 page as before.
+ */
+export const WIND_CHARTS_MORE = false
+
+/**
  * Batch SIMPLE-3, Section 5b (board Wind_Bar_8): the map's wind and clouds
  * bar as day tabs over one day of 24 hourly bars (src/components/LayerTimeline.tsx,
  * src/core/dayBar.ts). OFF: the day bar. On, the Batch SIMPLE-2 bar comes back:

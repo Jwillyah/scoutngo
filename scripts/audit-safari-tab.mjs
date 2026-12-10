@@ -198,18 +198,14 @@ try {
     await wait(800)
   }
   await setSheet(ev, wait, 'peek')
-  /* Batch SIMPLE-2, Section 5: the Wind chip opens the map's wind; its Charts is the page, and More details the old Wind page. */
+  /* Batch SIMPLE-2, Section 5: the Wind chip opens the map's wind; its Charts is the page (SIMPLE-8, 4.12: the one Wind page). */
   await page.locator('.chip2[data-chip="wind"]').first().tap()
   await wait(1500)
   await page.locator('[data-wind-tab="charts"]').first().tap().catch(() => fail('the Wind chip opened no Map | Charts'))
   await wait(1500)
   await check('Wind charts', '.wcharts', 'tab-wind-charts')
-  await page.locator('.wcharts .tipage__more').first().tap().catch(() => fail('Wind › Charts has no More details'))
-  await wait(1500)
-  await check('Wind page', '.windp, .dpage--wind', 'tab-wind-page')
-  /* Back from the old page is Charts; Back from Charts is the home. */
-  await page.keyboard.press('Escape')
-  await wait(500)
+  /* SIMPLE-8, 4.12: ONE Wind page; Charts has no "More details ›" (the old Wind page, a third wind page). Back from Charts is the home. */
+  if (await ev(`!!document.querySelector('.wcharts .tipage__more')`)) fail('Wind › Charts has a "More details ›" again (4.12: one Wind page)')
   await page.keyboard.press('Escape')
   await goToStage(ev, wait, 'plan')
   await wait(800)

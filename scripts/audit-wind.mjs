@@ -15,13 +15,13 @@
  *             marker's readout beside the marker, on the glass, below the top
  *             bar and above the sheet, also with the spot 30 px from the
  *             right edge (flipped to its left)
- *   Charts    the tap-in page: "from the N" words ("kt N"), the 24 h bars with
- *             their arrows pointing south (TO = FROM + 180), the by-height
- *             grid, the Station row (Oceana airport, KNTU) and the Models row, no "safe",
- *             nothing past 390 px, and no planner
- *   More      "More details ›" is the Wind page v2, unchanged: the dial and
- *             the 12 hours point south, 400 ft over the Air 3S's rating, the
- *             station tile Oceana airport from the NNE; Back is Charts again
+ *   Charts    the ONE Wind page (SIMPLE-8, 4.12): the big now word, the
+ *             next line, the 24 h line with its gust band and arrows pointing
+ *             south (TO = FROM + 180), the hours "N → S", the grid by height
+ *             with numbers, amber over the Air 3S's rating, the station
+ *             by its place (Oceana airport, never the id KNTU, 3.4) and the
+ *             five forecasts, no model names, no "More details ›", no
+ *             "safe", nothing past 390 px, and no planner
  *   Map       Charts › Map is the map's wind again; Back is the home, the
  *             layers off
  */
@@ -314,7 +314,14 @@ try {
     await page.screenshot({ path: join(OUT, `wind-map-edge-${label}.png`) })
     await ev(`(() => { const mp = window.__probe?.map; if (!mp) return; const w = mp.getContainer().getBoundingClientRect().width; mp.panBy([w / 2 - 30, 0], { animate: false }) })()`)
 
-    /* CHARTS. */
+    /*
+     * CHARTS (SIMPLE-8, 4.12; mockups docs/mockups/wind_A.png, wind_A2.png):
+     * the ONE Wind page. The big now word, the next line, the 24 h line with
+     * its gust band and arrows every 3 h pointing south (TO = FROM + 180), the
+     * hours "N → S", the grid by height with numbers (amber over the Air 3S's
+     * rating), the station (Oceana airport from the NNE, its age) and the five
+     * forecasts in one card, no model names, no "More details ›".
+     */
     await page.locator('[data-wind-tab="charts"]').first().tap().catch(() => fail(`${label}: no Charts at the top of the map's wind`))
     let w = null
     for (let i = 0; i < 20; i += 1) {
@@ -322,21 +329,25 @@ try {
       w = await ev(`(() => {
         const p = document.querySelector('.wcharts')
         if (!p) return null
-        const rows = [...p.querySelectorAll('.tipage__row')].map((r) => r.textContent)
+        const sources = p.querySelector('[data-wind-sources]')?.textContent ?? ''
         const arrows = [...p.querySelectorAll('[data-wind-arrow]')].map((a) => a.getAttribute('transform'))
         /* SIMPLE-8, 3.4: the station is said by its place, "Oceana airport" (KNTU), never its id alone. */
-        if (arrows.length === 0 || !rows.some((r) => /Oceana airport/.test(r))) return null
+        if (arrows.length === 0 || !/Oceana airport/.test(sources)) return null
         return {
-          big: p.querySelector('.tipage__value')?.textContent ?? '',
-          eyebrow: p.querySelector('.tipage__eyebrow')?.textContent ?? '',
-          sub: p.querySelector('.tipage__sub')?.textContent ?? '',
+          big: p.querySelector('.wone__now')?.textContent ?? '',
+          next: p.querySelector('.wone__next')?.textContent ?? '',
+          small: p.querySelector('.wone__small')?.textContent ?? '',
           tabs: [...p.querySelectorAll('.tipage__tabs [role="tab"]')].map((t) => (t.getAttribute('aria-selected') === 'true' ? '*' : '') + t.textContent.trim()),
-          bars: Number(p.querySelector('[data-wind-bar]')?.getAttribute('data-wind-bar') ?? 0),
-          caps: p.querySelectorAll('.wbar7__cap').length,
+          line: Number(p.querySelector('[data-wind-line]')?.getAttribute('data-wind-line') ?? 0),
+          gust: !!p.querySelector('[data-gust-line]'),
           arrows,
+          rows: [...p.querySelectorAll('.wone__row')].map((r) => r.textContent),
           grid: Number(p.querySelector('[data-wind-grid]')?.getAttribute('data-wind-grid') ?? 0),
-          cells: p.querySelectorAll('.wcharts__cell:not(.wcharts__cell--none)').length,
-          rows,
+          cells: p.querySelectorAll('.wone__cell:not(.wone__cell--none)').length,
+          over: p.querySelectorAll('.wone__cell--over').length,
+          gridSub: p.querySelector('.wone__height .wone__cardsub')?.textContent ?? '',
+          sources,
+          more: !!p.querySelector('.tipage__more'),
           text: p.textContent,
           wide: document.documentElement.scrollWidth > innerWidth + 1 || [...p.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > innerWidth + 1),
           planner: [...document.querySelectorAll('.mode-setup, .shootc')].some((e) => e.getBoundingClientRect().height > 0),
@@ -344,63 +355,39 @@ try {
       })()`)
       if (w !== null) break
     }
-    console.log(`  charts: ${JSON.stringify(w === null ? null : { ...w, text: undefined, arrows: w.arrows.slice(0, 2) })}`)
-    if (w === null) fail(`${label}: Charts did not open with the bars and the station`)
+    console.log(`  charts: ${JSON.stringify(w === null ? null : { ...w, text: undefined, arrows: w.arrows.slice(0, 2), rows: w.rows.slice(0, 2) })}`)
+    if (w === null) fail(`${label}: Charts did not open with the line and the station`)
     else {
       if (w.tabs.join('|') !== 'Map|*Charts') fail(`${label}: Charts has no Map | Charts with Charts on: ${JSON.stringify(w.tabs)}`)
-      if (!/ N$/.test(w.big)) fail(`${label}: a north wind's headline reads "${w.big}"`)
-      if (w.bars < 20) fail(`${label}: the 24 h chart drew ${w.bars} bars`)
-      if (w.caps === 0) fail(`${label}: no gust caps on the 24 h bars`)
-      if (w.arrows.length < 3 || !w.arrows.every((t) => /rotate\((17[5-9]|18[0-5])\)/.test(t ?? ''))) fail(`${label}: the bars' arrows do not all point south for a north wind: ${JSON.stringify(w.arrows)}`)
+      if (!/^\d+ (kt|mph|km\/h|m\/s)$/.test(w.big)) fail(`${label}: a 10-15 m/s wind's big word reads "${w.big}"`)
+      if (w.next === '') fail(`${label}: no line saying what is next under the big word`)
+      if (!/^(Gusts \d+ now · )?Oceana airport, \d+ (min|h)/.test(w.small)) fail(`${label}: the small line is not "Gusts … now · Oceana airport, … ago": "${w.small}"`)
+      if (w.line < 20) fail(`${label}: the 24 h line has ${w.line} hours`)
+      if (!w.gust) fail(`${label}: no gust band's dashed top on the 24 h line`)
+      /*
+       * The line's first arrow is the hour that holds now (the mockup's arrow over "now"; the old bars
+       * drew one only on every sixth clock hour, so never this one). That hour is the one wind leaned to
+       * KNTU's 02007KT (from 020°, src/lib/windNow.ts windAt), so it points between S and the station's
+       * SSW (180–200; the 10 Dec dry run drew 192). From three hours on the lean has faded and
+       * every arrow points south for the forecast's north wind.
+       */
+      const deg = (t) => Number(/rotate\(([\d.]+)\)/.exec(t ?? '')?.[1] ?? NaN)
+      if (w.arrows.length < 3 || !(deg(w.arrows[0]) >= 175 && deg(w.arrows[0]) <= 200) || !w.arrows.slice(1).every((t) => deg(t) >= 175 && deg(t) <= 185)) fail(`${label}: the line's arrows do not point south for a north wind (the first, now's hour, between S and the station's SSW): ${JSON.stringify(w.arrows)}`)
+      if (w.rows.length < 5 || !w.rows.slice(1).some((r) => /N{1,2}[EW]? → S{1,2}[EW]?/.test(r))) fail(`${label}: the hour rows do not say "N → S": ${JSON.stringify(w.rows)}`)
       if (w.grid !== 12 || w.cells < 40) fail(`${label}: the by-height grid has ${w.grid} hours and ${w.cells} cells`)
-      if (!w.rows.some((r) => /^Station.*Oceana airport.*NNE.*\d+ (min|h)/.test(r))) fail(`${label}: no Station row with Oceana airport (KNTU) from the NNE and its age: ${JSON.stringify(w.rows)}`)
-      if (w.rows.some((r) => /\bKNTU\b/.test(r))) fail(`${label}: a Station row says the id KNTU (SIMPLE-8, 3.4): ${JSON.stringify(w.rows)}`)
-      if (!w.rows.some((r) => /^Models.*(HRRR|ECMWF).*agree/.test(r))) fail(`${label}: no Models row: ${JSON.stringify(w.rows)}`)
+      if (!/Air 3S/.test(w.gridSub) || w.over === 0) fail(`${label}: the grid's amber is not over the Air 3S's rating (${w.over} amber, "${w.gridSub}")`)
+      if (!/Oceana airport.*NNE.*\d+ (min|h)/.test(w.sources) || !/forecasts agree|Five forecasts/.test(w.sources)) fail(`${label}: no station (Oceana airport from the NNE, its age) and forecasts card: ${JSON.stringify(w.sources)}`)
+      if (/\bKNTU\b/.test(w.small + w.sources)) fail(`${label}: Charts names the station by its id KNTU (SIMPLE-8, 3.4: by its place): ${JSON.stringify([w.small, w.sources])}`)
+      if (/HRRR|ECMWF|\bGFS\b/.test(w.text)) fail(`${label}: a model is named on the page (only under How we got this)`)
+      if (w.more) fail(`${label}: Charts has a "More details ›" again (4.12: one Wind page)`)
       if (/\bsafe\b/i.test(w.text)) fail(`${label}: Charts says safe`)
       if (w.wide) fail(`${label}: something on Charts runs past 390 px`)
       if (w.planner) fail(`${label}: the planner is on screen with Charts`)
     }
     await page.screenshot({ path: join(OUT, `wind-charts-${label}.png`) })
-
-    /* MORE DETAILS: the Wind page v2, unchanged. */
-    await page.locator('.wcharts .tipage__more').first().tap().catch(() => fail(`${label}: no More details on Charts`))
-    let o = null
-    for (let i = 0; i < 20; i += 1) {
-      await wait(500)
-      o = await ev(`(() => {
-        const p = document.querySelector('.dpage--wind')
-        const head = p?.querySelector('[data-wind-headline]')
-        if (!p || !head) return null
-        return {
-          verdict: head.textContent,
-          dial: p.querySelector('.dwind__arrow')?.getAttribute('data-to') ?? null,
-          circle: !!p.querySelector('.dwind__dial'),
-          beach: !!p.querySelector('.dwind__dial [data-beach]'),
-          arrows: [...p.querySelectorAll('.dwind__ha path')].map((a) => a.getAttribute('transform')),
-          tiles: [...p.querySelectorAll('.dwind__tile')].map((t) => t.textContent),
-          text: p.textContent,
-        }
-      })()`)
-      if (o !== null && o.tiles.length > 0) break
-    }
-    console.log(`  more details: ${o?.verdict} | ${JSON.stringify(o?.tiles)}`)
-    if (o === null) fail(`${label}: More details did not open the Wind page with a reading`)
-    else {
-      if (!/from the N\b/.test(o.verdict)) fail(`${label}: More details: a north wind reads "${o.verdict}"`)
-      /* SIMPLE-5 addendum 4, E2: the compass circle only at a real beach, with the beach drawn on it; with the map tiles refused here no beach is known, so no circle. */
-      if (o.circle && !o.beach) fail(`${label}: More details: the compass circle is drawn with no beach on it (E2)`)
-      if (!o.circle) console.log('  no beach known (the map tiles are refused in this audit): no compass circle, as E2 says')
-      else if (o.dial === null || Math.abs(Number(o.dial) - 180) > 5) fail(`${label}: More details: the dial's arrow does not point south (to ${o.dial})`)
-      if (o.arrows.length < 6 || !o.arrows.every((t) => /rotate\((17[5-9]|18[0-5])(\.\d+)?\)/.test(t ?? ''))) fail(`${label}: More details: the 12 hours' arrows do not all point south: ${JSON.stringify(o.arrows.slice(0, 3))}`)
-      if (!o.tiles.some((t) => /At 400 ft.*over rated/.test(t))) fail(`${label}: More details: the 400 ft tile does not say it is over the Air 3S's rating: ${JSON.stringify(o.tiles)}`)
-      if (!o.tiles.some((t) => /Nearest station.*NNE.*Oceana airport · \d+ (min|h)/.test(t))) fail(`${label}: More details: the station tile is not Oceana airport (KNTU) from the NNE with its age: ${JSON.stringify(o.tiles)}`)
-      if (/\bsafe\b/i.test(o.text)) fail(`${label}: More details says safe`)
-    }
-    await page.screenshot({ path: join(OUT, `wind-more-${label}.png`) })
-    await page.keyboard.press('Escape')
-    await wait(800)
-    const backToCharts = await ev(`({ charts: !!document.querySelector('.wcharts'), old: !!document.querySelector('.dpage--wind') })`)
-    if (!backToCharts.charts || backToCharts.old) fail(`${label}: Back from More details did not land on Charts: ${JSON.stringify(backToCharts)}`)
+    await ev(`document.querySelector('.wcharts .ppage__body, .wcharts .tipage__swipe')?.scrollTo?.(0, 99999)`).catch(() => {})
+    await wait(300)
+    await page.screenshot({ path: join(OUT, `wind-charts-low-${label}.png`) })
 
     /* CHARTS › MAP: the map's wind again, never the planner. */
     await page.locator('.wcharts [role="tab"]', { hasText: 'Map' }).first().tap().catch(() => fail(`${label}: no Map tab on Charts`))

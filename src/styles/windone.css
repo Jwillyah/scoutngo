@@ -1,0 +1,252 @@
+/*
+ * THE ONE WIND PAGE (SIMPLE-8, 4.12; mockups docs/mockups/wind_A.png,
+ * wind_A2.png; src/components/WindChartsBody.tsx). Wind › Charts and Surf ›
+ * Wind. Colours are tokens only (src/styles/tokens.css): the wind line and
+ * the line icons --line-icon, the amber cells --caution.
+ */
+.wone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wone__head {
+  padding: 0 4px;
+}
+.wone__now {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.05;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+.wone__next {
+  margin: 8px 0 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  color: var(--white);
+}
+.wone__small {
+  margin: 4px 0 0;
+  font-size: var(--text-md);
+  color: var(--glass-ink-2);
+}
+.wone__card {
+  padding: 14px 16px;
+}
+.wone__k {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.wone__kcaps {
+  color: var(--glass-ink-2);
+  font-size: var(--text-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.wone__key {
+  color: var(--glass-ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.wone__none {
+  margin: 0;
+  color: var(--glass-ink-2);
+  font-size: var(--text-md);
+}
+
+/* The 24 h line. */
+.wone__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.wone__night {
+  fill: var(--d-card-solid);
+  opacity: 0.55;
+}
+.wone__grid {
+  stroke: var(--d-edge);
+  stroke-width: 1;
+}
+.wone__scale,
+.wone__tick {
+  fill: var(--glass-ink-2);
+  font-size: 10px;
+}
+.wone__gustband {
+  fill: var(--line-icon);
+  opacity: 0.18;
+}
+.wone__gusttop {
+  fill: none;
+  stroke: var(--line-icon);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+.wone__wind {
+  fill: none;
+  stroke: var(--line-icon);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wone__arrow path {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wone__calmdot {
+  fill: var(--glass-ink-2);
+}
+.wone__nowline {
+  stroke: var(--glass-ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.wone__nowdot {
+  fill: var(--white);
+}
+
+/* The hours. */
+.wone__rows {
+  padding: 4px 16px;
+}
+.wone__row {
+  display: grid;
+  grid-template-columns: 3.2em 4.6em minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--d-edge);
+}
+.wone__row:last-child {
+  border-bottom: 0;
+}
+.wone__rt {
+  color: var(--glass-ink-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.wone__row[data-at='now'] .wone__rt {
+  color: var(--white);
+}
+.wone__rs {
+  color: var(--white);
+  font-size: var(--text-lg);
+  white-space: nowrap;
+}
+.wone__rd,
+.wone__rg {
+  color: var(--glass-ink-2);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+.wone__rd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The cards with a line icon. */
+.wone__cardhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wone__sources .wone__cardhead + .wone__cardhead {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--d-edge);
+}
+.wone__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--d-edge);
+  border-radius: 10px;
+  color: var(--line-icon);
+}
+.wone__cardtitle {
+  display: block;
+  color: var(--white);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+.wone__cardsub {
+  display: block;
+  color: var(--glass-ink-2);
+  font-size: var(--text-md);
+}
+.wone__beachbody {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+}
+.wone__beachtitle {
+  margin: 0;
+  color: var(--white);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+}
+.wone__beach > .wone__beachtitle {
+  margin-top: 12px;
+}
+.wone__beachline {
+  margin: 4px 0 0;
+  color: var(--glass-ink-2);
+  font-size: var(--text-md);
+}
+
+/* By height: a number a cell. */
+.wone__table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.wone__hrow {
+  display: grid;
+  gap: 3px;
+  align-items: center;
+}
+.wone__rowk {
+  color: var(--glass-ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.wone__cell {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--glass-strong);
+  color: var(--white);
+  font-size: var(--text-sm);
+}
+.wone__cell--over {
+  background: var(--caution);
+  color: var(--sky-ink);
+}
+.wone__cell--none {
+  background: transparent;
+  border: 1px dashed var(--d-edge);
+  color: var(--glass-ink-2);
+}
+.wone__hour {
+  overflow: visible;
+  color: var(--glass-ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}

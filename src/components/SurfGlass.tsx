@@ -222,8 +222,8 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
 /* The week's pick (bestWeekDay), as an index. */
 const summaryPick = (week: SurfRead['week']): number | null => weekPick(week)?.index ?? null
 
-/* The coastline and the wind's arrow. */
-function WindArt({ facing, fromDeg, calm = false }: { facing: number | null; fromDeg: number | null; calm?: boolean }) {
+/* The coastline and the wind's arrow (SIMPLE-8, 4.12: the Wind page's At the beach card draws the same). */
+export function WindArt({ facing, fromDeg, calm = false }: { facing: number | null; fromDeg: number | null; calm?: boolean }) {
   const clip = useId().replace(/:/g, '')
   const to = fromDeg === null ? null : blowsTo(fromDeg)
   const dir = (deg: number, r: number) => ({ x: 50 + Math.sin((deg * Math.PI) / 180) * r, y: 40 - Math.cos((deg * Math.PI) / 180) * r })

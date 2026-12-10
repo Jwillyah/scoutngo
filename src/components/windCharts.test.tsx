@@ -7,7 +7,8 @@ import { DEFAULT_UNITS } from '../lib/units.ts'
 /* The skeleton is PageShell's portal; on the server the portal is its own node. */
 vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
 vi.stubGlobal('document', { body: {} })
-const { WindCharts, WindGridCard } = await import('./WindCharts.tsx')
+/* SIMPLE-8, 4.12: the page before the one Wind page, behind src/config/flags.ts WIND_ONE_PAGE (the new page: src/components/windPage.test.tsx). */
+const { WindChartsOld: WindCharts, WindGridCard } = await import('./WindCharts.tsx')
 
 /* Batch SIMPLE-2, Section 5 (board Wind_Charts): Wind › Charts in the tap-in skeleton. */
 const NY = 'America/New_York'

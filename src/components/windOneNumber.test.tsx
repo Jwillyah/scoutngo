@@ -43,7 +43,7 @@ vi.mock('../lib/stormData.ts', async (orig) => ({ ...(await orig<object>()), use
 vi.mock('../lib/useLiveSky.ts', () => ({ useLiveSky: () => null }))
 const { TileHome } = await import('./TileHome.tsx')
 const { WindCharts } = await import('./WindCharts.tsx')
-const { WindContent } = await import('./WindPageV2.tsx')
+const { WindContent, WindPageV2 } = await import('./WindPageV2.tsx')
 const { windHours } = await import('../lib/windNow.ts')
 const { clearHomeSnapshots } = await import('../lib/homeSnapshot.ts')
 
@@ -69,13 +69,26 @@ function tile(): Map<string, number> {
   return new Map(cells.map((c, k) => [k === 0 ? hourOf(NOW) : c[2], Number(c[1])]))
 }
 
-/** Wind › Charts: each bar's knots by its hour (the bars start at the hour holding now), and the trend line. */
-function charts(): { bars: Map<string, number>; source: string; sub: string } {
+/** Wind › Charts (SIMPLE-8, 4.12: the one page): the 24 h line's knots by hour (from the hour holding now), the hour rows, and the next line. */
+function charts(): { bars: Map<string, number>; rows: Map<string, number>; source: string; sub: string } {
   const h = renderToStaticMarkup(<WindCharts venue={VENUE} placeName="North End" timeZone={NY} units={UNITS} ground="day" onBack={() => {}} onMap={() => {}} onMore={() => {}} strip={null} />)
-  const kts = [...h.matchAll(/class="wbar7__bar[^"]*"[^>]*data-kt="([\d.]+)"/g)].map((m) => Number(m[1]))
+  return { ...readOne(h), sub: h }
+}
+
+/** Surf › Wind (SIMPLE-8, 4.12): the same page's body in the Surf · Tide · Wind · Buoys shell, the beach first. */
+function surfWind(): { bars: Map<string, number>; rows: Map<string, number>; source: string } {
+  const h = renderToStaticMarkup(<WindPageV2 venue={VENUE} placeName="North End" timeZone={NY} units={UNITS} ground="day" onBack={() => {}} onSwitch={() => {}} onMap={() => {}} />)
+  expect(h).toContain('data-wind-page="surf"')
+  return readOne(h)
+}
+
+function readOne(h: string): { bars: Map<string, number>; rows: Map<string, number>; source: string } {
+  const kts = (/data-kts="([^"]*)"/.exec(h)?.[1] ?? '').split(',').map((v) => (v === '' ? NaN : Number(v)))
   expect(kts.length).toBe(24)
   const from = Math.floor(NOW.getTime() / H) * H
-  return { bars: new Map(kts.map((v, k) => [hourOf(new Date(from + k * H)), v])), source: /data-wind-chart="(\w+)"/.exec(h)?.[1] ?? '', sub: h }
+  const rows = [...h.matchAll(/class="wone__row" data-at="([^"]+)" data-kt="(\d*)"/g)].map((m) => [m[1] === 'now' ? hourOf(NOW) : m[1] === 'noon' ? '12p' : m[1], Number(m[2])] as const)
+  expect(rows.length).toBe(6)
+  return { bars: new Map(kts.map((v, k) => [hourOf(new Date(from + k * H)), v])), rows: new Map(rows), source: /data-wind-chart="(\w+)"/.exec(h)?.[1] ?? '' }
 }
 
 /** The Wind page's (and Surf › Wind's) hour strip: "now" and every 2 h, as WindPageV2 feeds it. */
@@ -98,33 +111,39 @@ describe('the forecasts kept on 9 Dec are what this test reads', () => {
 })
 
 for (const [label, obs] of [['the forecast alone', null], ['with a station report 20 min old', STATION]] as const) {
-  describe(`one number for one hour, home tile = Wind › Charts = the Wind page's strip (${label})`, () => {
-    it('every hour the tile shows, Charts\' bar and the strip say the same knots', () => {
+  describe(`one number for one hour, home tile = Wind › Charts = Surf › Wind (${label})`, () => {
+    it('every hour the tile shows, Charts\' line and hour rows and Surf › Wind\'s say the same knots', () => {
       input.obs = obs
       const t = tile()
       const c = charts()
+      const sw = surfWind()
       const s = strip(obs)
       expect(c.source).toBe('forecast')
+      expect(sw.source).toBe('forecast')
       const said: string[] = []
       for (const [hour, kt] of t) {
         const bar = c.bars.get(hour)
         expect(bar, `Charts has ${hour}`).toBeDefined()
-        expect(Math.round(bar as number), `Charts at ${hour}`).toBe(kt)
-        if (s.has(hour)) expect(s.get(hour), `the strip at ${hour}`).toBe(kt)
+        /* "now" is the one wind now (the headline's); the line's first point is that hour's. */
+        if (hour !== hourOf(NOW)) expect(bar, `Charts' line at ${hour}`).toBe(kt)
+        expect(c.rows.get(hour), `Charts' row at ${hour}`).toBe(kt)
+        expect(sw.rows.get(hour), `Surf › Wind's row at ${hour}`).toBe(kt)
+        if (hour !== hourOf(NOW)) expect(sw.bars.get(hour), `Surf › Wind's line at ${hour}`).toBe(kt)
+        if (s.has(hour)) expect(s.get(hour), `the v2 strip at ${hour}`).toBe(kt)
         said.push(`${hour} ${kt}`)
       }
       /* The strip's hours are the tile's: now (8a), 10a, 12p, 2p, 4p (it read 9a as "now", then 11a, 1p, 3p). */
       expect([...s.keys()].slice(0, 5)).toEqual([...t.keys()])
       expect(said.length).toBe(5)
     })
-    it('Charts\' "building to / easing to" names a speed one of its bars (the tile\'s series) has', () => {
+    it('Charts\' "Building to / Easing to" names a speed one of its hours (the tile\'s series) has', () => {
       input.obs = obs
       const c = charts()
-      const m = /(building|easing) to (\d+ kt|calm) by (\d+ [AP]M)/.exec(c.sub)
-      if (m === null) return expect(c.sub).toMatch(/steady the next 12 h|data-wind-trend="steady"/)
-      const at = m[3].replace(/ ([AP])M/, (_, x: string) => x.toLowerCase())
-      if (m[2] === 'calm') expect(c.bars.get(at) as number).toBeLessThan(3)
-      else expect(Math.round(c.bars.get(at) as number)).toBe(Number(m[2].replace(' kt', '')))
+      const m = /(Building|Easing) to (\d+ kt|calm)(?: from the [NESW]+)? by (noon|midnight|\d+[ap])/.exec(c.sub)
+      if (m === null) return expect(c.sub).toMatch(/data-wind-trend="(steady|calm)"/)
+      const at = m[3] === 'noon' ? '12p' : m[3] === 'midnight' ? '12a' : m[3]
+      if (m[2] === 'calm') expect(c.bars.get(at) as number).toBeLessThan(5)
+      else expect(c.bars.get(at)).toBe(Number(m[2].replace(' kt', '')))
     })
   })
 }

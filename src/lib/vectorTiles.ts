@@ -92,12 +92,18 @@ const pointsOf = (ring: { x: number; y: number }[]): TilePoint[] => ring.map((p)
 
 /** The sea in a vector tile: each ocean feature's rings, in tile coordinates. */
 export function oceanFeatures(tile: VectorTile): TilePoint[][][] {
+  return waterFeatures(tile, OCEAN)
+}
+const OCEAN: ReadonlySet<string> = new Set(['ocean'])
+
+/** SIMPLE-8, 4.12: the water polygons of the given OpenMapTiles classes ('ocean', 'lake', 'river', …) in one vector tile, the same tiles, no new ask. */
+export function waterFeatures(tile: VectorTile, classes: ReadonlySet<string>): TilePoint[][][] {
   const layer = tile.layers.water
   if (layer === undefined) return []
   const out: TilePoint[][][] = []
   for (let i = 0; i < layer.length; i += 1) {
     const f = layer.feature(i)
-    if (f.type !== 3 || f.properties.class !== 'ocean') continue
+    if (f.type !== 3 || !classes.has(String(f.properties.class))) continue
     out.push(f.loadGeometry().map(pointsOf))
   }
   return out

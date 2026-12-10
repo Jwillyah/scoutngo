@@ -10,7 +10,9 @@ import { STABILITY_WORD } from '../core/localWind.ts'
 import { formatClock, formatHour, formatShortHour } from '../core/timezone.ts'
 import { overRated, windTo } from '../core/windModels.ts'
 import { AGREE_MPS, beachLine, hourIndexOf, cardinalBoxes, DIAL_C, DIAL_SIZE, dialLabels, dialSectors, dialShown, modelsAgreeing, RING_R, sectorPath, windFlip } from '../core/windDial.ts'
-import { WIND_DIAL_INLAND } from '../config/flags.ts'
+import { WIND_DIAL_INLAND, WIND_ONE_PAGE } from '../config/flags.ts'
+import { WindPageBody } from './WindChartsBody.tsx'
+import { useWindPage } from '../lib/useWindPage.ts'
 import { coastFacing } from '../lib/coast.ts'
 import { retrying } from '../lib/retrying.ts'
 import { useBriefWind } from '../lib/useBriefWind.ts'
@@ -79,7 +81,27 @@ function useMinute(): Date {
  */
 export const HOUR_ARROW = 'M-1.3 7 L-1.3 -1 L-4.8 -1 L0 -7.5 L4.8 -1 L1.3 -1 L1.3 7 Z'
 
-export function WindPageV2({ venue, placeName, timeZone, units, ground, onBack, onSwitch, onMap, drone = null, onWindMap }: WindPageV2Props) {
+/*
+ * SIMPLE-8, 4.12: Surf › Wind is the one Wind page's Charts (src/components/
+ * WindChartsBody.tsx), the beach (or water) card first, in the Surf · Tide ·
+ * Wind · Buoys shell; no Data | Map toggle, and the map icon at the top right
+ * is the Wind map (onWindMap). The v2 page below stays behind
+ * src/config/flags.ts WIND_ONE_PAGE.
+ */
+export function WindPageV2(props: WindPageV2Props) {
+  return WIND_ONE_PAGE ? <WindPageOne {...props} /> : <WindPageV2Old {...props} />
+}
+
+function WindPageOne({ venue, timeZone, units, ground, onBack, onSwitch, onMap, drone = null, onWindMap }: WindPageV2Props) {
+  const d = useWindPage(venue)
+  return (
+    <DetailShell id="wind" ground={ground} onBack={onBack} onSwitch={onSwitch} onMap={onWindMap ?? onMap} how={<WindHow now={d.now} data={d.loaded} facing={d.facing} unit={units.wind} lean={d.stationObs} timeZone={timeZone} />}>
+      <WindPageBody d={d} venue={venue} timeZone={timeZone} units={units} droneMps={drone?.maxWindMps ?? null} droneName={drone?.name ?? null} beachFirst />
+    </DetailShell>
+  )
+}
+
+function WindPageV2Old({ venue, placeName, timeZone, units, ground, onBack, onSwitch, onMap, drone = null, onWindMap }: WindPageV2Props) {
   const now = useMinute()
   const key = `${venue.lat},${venue.lon}`
   const [data, setData] = useState<{ key: string; value: WindData } | null>(null)

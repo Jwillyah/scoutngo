@@ -153,14 +153,18 @@ try {
            */
           if (await tap('.dpage__tab:has-text("Wind")')) {
             await wait(1500)
-            const charts = await ev(`!!document.querySelector('.tipage--wind.wcharts')`)
-            if (!charts) fail(`${spot.name} ${time.key}: Surf's Wind tab did not open the Wind page's Charts (E2)`)
-            take('wind', await read('wind', charts ? '.tipage--wind' : '.dpage--wind'))
-            await tap('.tipage--wind .ppage__back, .dpage--wind .dpage__back')
+            /* SIMPLE-8, 4.12: Surf › Wind is the one Wind page's Charts in the Surf tabs' shell, the beach first (no Data | Map, no compass page). */
+            const one = await ev(`!!document.querySelector('.dpage--wind [data-wind-page="surf"]')`)
+            if (!one) fail(`${spot.name} ${time.key}: Surf's Wind tab did not open the one Wind page's Charts (4.12)`)
+            take('wind', await read('wind', '.dpage--wind'))
+            await tap('.dpage--wind .dpage__tab:has-text("Surf")')
             await wait(1200)
-            if (!(await ev(`!!document.querySelector('.dpage--surf')`))) fail(`${spot.name} ${time.key}: Back from the Wind page's Charts did not return to the Surf page`)
-            await tap('.tipage--surf .tipage__more')
-            await wait(1200)
+            if (!(await ev(`!!document.querySelector('.dpage--surf, .tipage--surf')`))) fail(`${spot.name} ${time.key}: the Surf tab on Surf › Wind did not return to the Surf page`)
+            /* The Surf page opens on its glass again; its "More details ›" is the page with the tabs. */
+            if (await ev(`!document.querySelector('.dpage--surf .dpage__tab')`)) {
+              await tap('.tipage--surf .tipage__more')
+              await wait(1200)
+            }
           }
           if (await tap('.dpage__tab:has-text("Tide")')) take('tide', await read('tide', '.dpage--tide'))
           await tap('.dpage__back, .tipage--tide .ppage__back')

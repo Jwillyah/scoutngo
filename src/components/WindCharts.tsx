@@ -17,6 +17,9 @@ import { fetchMeasuredWind, fetchWindModels, MODEL_NAME, WIND_MODELS } from '../
 import { TapInPage, type TapInRow } from './TapInPage.tsx'
 import { WindBar } from './WindBar.tsx'
 import { WindHow, type FacingState, type WindData } from './WindPageV2.tsx'
+import { WindPageBody } from './WindChartsBody.tsx'
+import { useWindPage } from '../lib/useWindPage.ts'
+import { WIND_CHARTS_MORE, WIND_ONE_PAGE } from '../config/flags.ts'
 import '../styles/windview.css'
 
 /*
@@ -51,6 +54,9 @@ export interface WindChartsProps {
   onMore: () => void
   /** The map's wind layer at the spot (its timeline's strip), or null when the marker is elsewhere or the layer has not drawn. */
   strip: WindStrip | null
+  /** SIMPLE-8, 4.12: the drone in the bag, its rated wind (m/s): the grid's amber is over it. */
+  droneMps?: number | null
+  droneName?: string | null
 }
 
 const KIND_WORD: Record<WindSide, string> = { offshore: 'offshore', 'cross-offshore': 'cross-offshore', 'cross-shore': 'cross-shore', 'cross-onshore': 'cross-onshore', onshore: 'onshore' }
@@ -66,7 +72,45 @@ function useMinute(): Date {
   return now
 }
 
-export function WindCharts({ venue, placeName, timeZone, units, ground, onBack, onMap, onMore, strip }: WindChartsProps) {
+/*
+ * SIMPLE-8, 4.12 (mockups docs/mockups/wind_A.png, wind_A2.png): ONE Wind
+ * page, Map | Charts. Charts is the one wind page's body (src/components/
+ * WindChartsBody.tsx): the big now word, what is next, the 24 h line with its
+ * gust band, the hours, the beach or the water, the grid by height with its
+ * numbers, the station and the five forecasts. No "More details ›" (it opened
+ * a third wind page; src/config/flags.ts WIND_CHARTS_MORE brings it back).
+ * The page before 4.12 is WindChartsOld, behind WIND_ONE_PAGE.
+ */
+export function WindCharts(props: WindChartsProps) {
+  if (!WIND_ONE_PAGE) return <WindChartsOld {...props} />
+  return <WindChartsOne {...props} />
+}
+
+function WindChartsOne({ venue, placeName, timeZone, units, ground, onBack, onMap, onMore, strip, droneMps = null, droneName = null }: WindChartsProps) {
+  const d = useWindPage(venue, strip)
+  return (
+    <TapInPage
+      title="Wind"
+      spot={placeName}
+      ground={ground}
+      kind="tipage--wind wcharts wcharts--one"
+      onBack={onBack}
+      how={<WindHow now={d.now} data={d.loaded} facing={d.facing} unit={units.wind} lean={d.stationObs} timeZone={timeZone} />}
+      safety="Forecasts can be wrong · look first"
+      tabs={WIND_TABS}
+      tab="charts"
+      onTab={(id) => {
+        if (id === 'map') onMap()
+      }}
+      onMore={WIND_CHARTS_MORE ? onMore : undefined}
+    >
+      <WindPageBody d={d} venue={venue} timeZone={timeZone} units={units} droneMps={droneMps} droneName={droneName} />
+    </TapInPage>
+  )
+}
+
+/** Wind › Charts before SIMPLE-8, 4.12: the tap-in hero, the bars with gust caps, the grid in colours, Station and Models rows, More details. */
+export function WindChartsOld({ venue, placeName, timeZone, units, ground, onBack, onMap, onMore, strip }: WindChartsProps) {
   const now = useMinute()
   const key = `${venue.lat},${venue.lon}`
   const [data, setData] = useState<{ key: string; value: WindData } | null>(null)

@@ -105,7 +105,7 @@ import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
 import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
-import { DRONE_FLY_LABS_ONLY, WIND_BAR_FIVE_DAY, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
+import { DRONE_FLY_LABS_ONLY, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
@@ -3279,9 +3279,12 @@ export function PlanMode({
             if (page === 'wind' && windViewOn) return
             onPageBack?.()
           },
-          /* Addendum 4, E2: the tabs' Wind is the one Wind page on Charts (over the map), Back to this page (src/lib/detailTabs.ts detailSwitch). */
+          /*
+           * Addendum 4, E2: the tabs' Wind is the one Wind page on Charts (over the map), Back to this page (src/lib/detailTabs.ts detailSwitch).
+           * SIMPLE-8, 4.12: Surf › Wind is that page's Charts in this shell, the beach first (src/components/WindPageV2.tsx WindPageOne), its map icon the Wind map.
+           */
           onSwitch: (id: DetailId) => {
-            const to = detailSwitch(id, page, WIND_TAB_DATA_PAGE || WIND_PAGE_OLD_FIRST)
+            const to = detailSwitch(id, page, WIND_TAB_DATA_PAGE || WIND_PAGE_OLD_FIRST || WIND_ONE_PAGE)
             if (to.kind === 'page') {
               setPage(to.page)
               return
@@ -3327,6 +3330,9 @@ export function PlanMode({
           onMore={() => setPage('wind')}
           /* The map layer's own hours when its marker is on the spot, so Map and Charts draw the same bars. */
           strip={markerAt === null && weatherLayer === 'wind' ? windStrip : null}
+          /* SIMPLE-8, 4.12: the grid's amber is over the drone's rating when one is in the bag. */
+          droneMps={surfDrone?.ratedMps ?? null}
+          droneName={surfDrone?.name ?? null}
         />
       ) : null}
       {page === 'settings' ? (
