@@ -64,8 +64,16 @@
   margin: 0 0 8px;
   font-size: var(--text-lg);
 }
-.sglass__map .bsky__page {
+.sglass__map .bsky__compact {
+  display: block;
   min-height: 0;
+}
+.sglass__colorstate {
+  margin: 0 0 8px;
+}
+/* SIMPLE-8, 1.4: the card's Possible pill in the page's own violet (the Best Sky page's is its own). */
+.sglass__best .bsky__pill--possible {
+  background: var(--d-glow-violet);
 }
 .sglass__map .bsky__map {
   display: block;
@@ -173,6 +181,10 @@
   min-width: 0;
   margin: 0;
 }
+/* SIMPLE-8, 1.4: with Call today hidden there are three; the last takes the row, no hole beside it. */
+.sglass__tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .sglass__tilein {
   display: block;
   width: 100%;
@@ -198,13 +210,25 @@
   width: 36px;
   height: 36px;
 }
+/* SIMPLE-8, 4.4: one line per cam, its name then the arrow out; a long name ends in "…", it never wraps into columns. */
 .sglass__cam {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   min-height: 44px;
-  padding: 10px 0 0;
   color: var(--white);
   text-decoration: none;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.sglass__cam b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sglass__cam span {
+  flex: none;
 }
 
 /* How was it? */

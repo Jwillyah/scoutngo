@@ -16,7 +16,7 @@ import { fetchGrid } from './bestSkyData.ts'
 import { fetchOsmSpots } from './bestSkyOsm.ts'
 import { dedupeSpots } from '../core/osmSpots.ts'
 import type { Drift } from '../core/satDrift.ts'
-import { keepBestSky, keptGot, placeKey } from './bestSkyKept.ts'
+import { BEST_SKY_KEEP_MS, keepBestSky, keptGot, placeKey, type BestSkyGot } from './bestSkyKept.ts'
 
 export interface BestSkyEvent {
   kind: 'sunrise' | 'sunset'
@@ -50,12 +50,12 @@ export interface BestSky {
 
 const MIN = 60_000
 
-/** The next sunrise or sunset after now (one still colouring, up to 20 min past, counts). */
-export function nextColorEvent(at: LatLon, now: Date): BestSkyEvent | null {
+/** The next sunrise or sunset after now (one still colouring, up to 20 min past, counts); with `only`, the next of that kind. */
+export function nextColorEvent(at: LatLon, now: Date, only?: 'sunrise' | 'sunset'): BestSkyEvent | null {
   const out: BestSkyEvent[] = []
   for (const d of [0, 1]) {
     const t = getTimes(new Date(now.getTime() + d * 86_400_000), at.lat, at.lon)
-    for (const kind of ['sunrise', 'sunset'] as const) {
+    for (const kind of only === undefined ? (['sunrise', 'sunset'] as const) : ([only] as const)) {
       const e = t[kind]
       if (!(e instanceof Date) || Number.isNaN(e.getTime()) || e.getTime() < now.getTime() - 20 * MIN) continue
       const sunset = kind === 'sunset'
@@ -68,9 +68,58 @@ export function nextColorEvent(at: LatLon, now: Date): BestSkyEvent | null {
   return out.sort((a, b) => a.at.getTime() - b.at.getTime())[0] ?? null
 }
 
-export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, saved: readonly { id: string; name: string; at: LatLon }[] = []): BestSky {
+/*
+ * ONE ASKING PER AREA AND EVENT (SIMPLE-8, 1.4; the 9 Dec "best sky" audit: "14 questions for 7 tiles").
+ * The Sky page's Color card and the Best Sky page both read the grid. Each tile's question was already one per
+ * URL an hour (src/lib/weatherStore.ts), but the two asked for different events (the card its tab's, the page
+ * the next colour) and each read the satellite on its own. Now the card's door opens the page on the card's own
+ * event (src/App.tsx bestSkyKind), and the answer itself, in flight or got, is held here per spot (two decimals),
+ * radius and event for BEST_SKY_KEEP_MS: whichever asks second reads the first one's answer and asks nothing.
+ * A failed asking is dropped at once, so the next opening asks again. Memory only, this tab; nothing leaves it.
+ */
+const asking = new Map<string, { at: number; got: Promise<BestSkyGot> }>()
+
+/** Forget every held asking (tests). */
+export function forgetBestSkyAsking(): void {
+  asking.clear()
+}
+
+export function askBestSky(spot: LatLon, radius: RadiusMi, event: BestSkyEvent, now: number = Date.now()): Promise<BestSkyGot> {
+  const key = `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}|${radius}|${event.at.getTime()}`
+  const held = asking.get(key)
+  if (held !== undefined && now - held.at >= 0 && now - held.at < BEST_SKY_KEEP_MS) return held.got
+  const got = Promise.all([fetchGrid(spot, radius, event.at), stationNow(spot, Date.now()).catch(() => null)])
+    .then(([g, st]): BestSkyGot => {
+      /* Batch LIVE, Section 8: the pink only on cloud seen (the satellite, or the station within 75 minutes); the station's word for a model's "clear sky". */
+      const at = st === null ? NaN : Date.parse(st.at)
+      const fresh = st !== null && Number.isFinite(at) && Date.now() - at <= 75 * MIN ? st : null
+      const cover = fresh === null ? null : fresh.sky.groups.reduce((m, gr) => Math.max(m, { FEW: 25, SCT: 50, BKN: 75, OVC: 100, VV: 100 }[gr.amount]), fresh.sky.clear ? 0 : 0)
+      const word = fresh === null ? null : stationWord(fresh.sky)
+      const seen = { stationCover: cover, satAsked: g.satAsked, stationLine: fresh === null || word === null ? null : `${fresh.sky.station} ${word.toLowerCase()}` }
+      return { grid: scoreGrid(g.points, event.azimuth, null, seen), asked: g.asked, satAt: g.satAt, satAsked: g.satAsked, failed: g.points.length === 0, drift: g.drift ?? null, station: fresh === null ? null : { cover, line: seen.stationLine } }
+    })
+    .catch((): BestSkyGot => ({ grid: [], asked: 0, satAt: null, satAsked: false, failed: true, drift: null, station: null }))
+    .then((g) => {
+      if (g.failed && asking.get(key)?.got === got) asking.delete(key)
+      return g
+    })
+  asking.set(key, { at: now, got })
+  return got
+}
+
+/**
+ * `only` (SIMPLE-8, 1.4 and 4.4): the Sky page's Sunrise or Sunset card asks for its own event, which need not be
+ * the next one. Only the next colour's answer is kept (src/lib/bestSkyKept.ts holds one, the home's), so the
+ * other tab's never takes its place.
+ */
+export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, saved: readonly { id: string; name: string; at: LatLon }[] = [], only?: 'sunrise' | 'sunset'): BestSky {
   const tenMin = Math.floor(now.getTime() / (10 * MIN))
-  const event = useMemo(() => (spot === null ? null : nextColorEvent(spot, new Date(tenMin * 10 * MIN))), [spot?.lat, spot?.lon, tenMin]) // eslint-disable-line react-hooks/exhaustive-deps
+  const event = useMemo(() => (spot === null ? null : nextColorEvent(spot, new Date(tenMin * 10 * MIN), only)), [spot?.lat, spot?.lon, tenMin, only]) // eslint-disable-line react-hooks/exhaustive-deps
+  const isNext = useMemo(() => {
+    if (spot === null || event === null) return false
+    const next = nextColorEvent(spot, new Date(tenMin * 10 * MIN))
+    return next !== null && next.at.getTime() === event.at.getTime()
+  }, [spot?.lat, spot?.lon, tenMin, event]) // eslint-disable-line react-hooks/exhaustive-deps
   const key = spot === null || event === null ? null : `${spot.lat.toFixed(2)},${spot.lon.toFixed(2)}|${radius}|${event.at.getTime()}`
   const [got, setGot] = useState<{ key: string; grid: ScoredPoint[]; asked: number; satAt: Date | null; satAsked: boolean; failed: boolean; drift: Drift | null; station: BestSky['station'] } | null>(null)
   /* Batch NOW, Section 0.4: the map's viewpoints, piers, boat ramps and parks on the water, beside the starter list. */
@@ -94,17 +143,8 @@ export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, sav
       return
     }
     let live = true
-    void Promise.all([fetchGrid(spot, radius, event.at), stationNow(spot, Date.now()).catch(() => null)])
-      .then(([g, st]) => {
-        /* Batch LIVE, Section 8: the pink only on cloud seen (the satellite, or the station within 75 minutes); the station's word for a model's "clear sky". */
-        const at = st === null ? NaN : Date.parse(st.at)
-        const fresh = st !== null && Number.isFinite(at) && Date.now() - at <= 75 * MIN ? st : null
-        const cover = fresh === null ? null : fresh.sky.groups.reduce((m, gr) => Math.max(m, { FEW: 25, SCT: 50, BKN: 75, OVC: 100, VV: 100 }[gr.amount]), fresh.sky.clear ? 0 : 0)
-        const word = fresh === null ? null : stationWord(fresh.sky)
-        const seen = { stationCover: cover, satAsked: g.satAsked, stationLine: fresh === null || word === null ? null : `${fresh.sky.station} ${word.toLowerCase()}` }
-        if (live) setGot({ key, grid: scoreGrid(g.points, event.azimuth, null, seen), asked: g.asked, satAt: g.satAt, satAsked: g.satAsked, failed: g.points.length === 0, drift: g.drift ?? null, station: fresh === null ? null : { cover, line: seen.stationLine } })
-      })
-      .catch(() => live && setGot({ key, grid: [], asked: 0, satAt: null, satAsked: false, failed: true, drift: null, station: null }))
+    /* SIMPLE-8, 1.4: one asking per area and event, shared by the Sky page's Color card and this page (askBestSky). */
+    void askBestSky(spot, radius, event).then((g) => live && setGot({ key, ...g }))
     return () => {
       live = false
     }
@@ -122,7 +162,7 @@ export function useBestSky(spot: LatLon | null, radius: RadiusMi, now: Date, sav
     return { status: got.failed ? 'failed' : 'ok', event, grid: got.grid, ranked: rankSpots(got.grid, spots, event.azimuth, spot), here: scoreAt(got.grid, spot), asked: got.asked, satAt: got.satAt, satAsked: got.satAsked, drift: got.drift, station: got.station }
   }, [got, key, spot, event, radius, saved, osm])
   useEffect(() => {
-    if (got === null || got.key !== key || spot === null || event === null || result.status !== 'ok') return
+    if (got === null || got.key !== key || spot === null || event === null || result.status !== 'ok' || !isNext) return
     keepBestSky(placeKey(spot, event.at), radius, got, result.ranked, result.here, Date.now())
   }, [result]) // eslint-disable-line react-hooks/exhaustive-deps
   return result

@@ -12,7 +12,9 @@
  * read from the cam's own name ("Toward Berkley Bridge"). A VDOT lane label
  * is never a facing. A null facing is never offered as looking anywhere.
  */
+import { getPosition } from 'suncalc'
 import { angleApart } from './coastFacing.ts'
+import { normalizeBearing } from './sun.ts'
 import { oneCamPerView } from './camIdentity.ts'
 import { distanceMeters, type LatLon } from './geo.ts'
 import { CAM_MAX_KM } from './skyCams.ts'
@@ -123,6 +125,21 @@ export function skyCams(spot: LatLon, cams: readonly CamEntry[], moment: SkyMome
     }
   }
   return { big, bigWhy, bigOffDeg, others: sky.filter((x) => x !== big), hiddenRoadOnlyCount }
+}
+
+/*
+ * THE CAMS FOR ONE SUNRISE OR SUNSET (SIMPLE-8, 1.4). The Sunrise and Sunset
+ * tabs' Cams tile is about that event's sky, not the sky now: the cams whose
+ * recorded facing is within EVENT_CAM_DEG of the sun's azimuth at the event
+ * (suncalc, here), nearest first. At Virginia Beach the beach cams face the
+ * sea (95-100°): the sunrise's (about 118° in December), never the sunset's
+ * (about 242°). A null facing (a lane label, or nobody can say) never counts.
+ */
+export const EVENT_CAM_DEG = 60
+
+export function eventSkyCams(spot: LatLon, cams: readonly CamEntry[], event: Date, maxKm = CAM_MAX_KM): { sunAzDeg: number; cams: CamAt[] } {
+  const sunAzDeg = normalizeBearing(getPosition(event, spot.lat, spot.lon).azimuth)
+  return { sunAzDeg, cams: within(spot, cams, maxKm, (c) => c.facing !== null && Number.isFinite(c.facing) && angleApart(c.facing, sunAzDeg) <= EVENT_CAM_DEG) }
 }
 
 /** A stored cam id found in a list (the remembered cam); null when it is not there any more. */

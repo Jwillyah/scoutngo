@@ -1645,6 +1645,8 @@ function App() {
   if (!skyOpen && skyTab !== undefined) setSkyTab(undefined)
   /* Batch BEST SKY: "Where's the color?". */
   const [bestSkyOpen, setBestSkyOpen] = useState(false)
+  /* SIMPLE-8, 1.4: the event Color tonight opens on when the Sky page's card opened it; else the next colour. */
+  const [bestSkyKind, setBestSkyKind] = useState<'sunrise' | 'sunset' | undefined>(undefined)
   /* Batch DRONE, Section 4: Sun · Moon · Night, its own page (from the Sky page and the home's Moon card); 'auto' opens on the tab the hour wants. */
   const [smnOpen, setSmnOpen] = useState<'sun' | 'moon' | 'night' | 'auto' | null>(null)
   /* Batch Flow, Section 5: the Drone page, first from the home's Drone card and the menu's. */
@@ -1882,6 +1884,7 @@ function App() {
     }
     /* Batch SIMPLE-2, Section 3: Best sky, the Viewfinder and Field report open over whatever is there too; Back is where you were. */
     if (target === 'bestsky') {
+      setBestSkyKind(undefined)
       setBestSkyOpen(true)
       return
     }
@@ -1945,6 +1948,7 @@ function App() {
         setDroneOpen(true)
         return
       case 'bestsky':
+        setBestSkyKind(undefined)
         setBestSkyOpen(true)
         return
       case 'calendar':
@@ -1996,6 +2000,7 @@ function App() {
         return
       case 'bestsky':
         /* Batch SIMPLE-7, S2.9: the Sky tile's "Better at … ›" is Color tonight, over the home. */
+        setBestSkyKind(undefined)
         setBestSkyOpen(true)
         return
       case 'kit':
@@ -3340,6 +3345,7 @@ function App() {
           now={briefNow}
           {...(skyTab === undefined ? {} : { initialTab: skyTab })}
           miles={settings.units.distance === 'ft'}
+          saved={spots.map((sp) => ({ id: sp.id, name: sp.name, at: { lat: Number(sp.venue.latitude), lon: Number(sp.venue.longitude) } }))}
           onBack={() => {
             setSkyOpen(false)
             setSkyTab(undefined)
@@ -3376,7 +3382,11 @@ function App() {
             setMode('plan')
             setCardRequest((r) => ({ kind: 'sky', skyTab: view, tick: r.tick + 1 }))
           }}
-          onBestSky={() => setBestSkyOpen(true)}
+          onBestSky={(kind) => {
+            /* SIMPLE-8, 1.4: the Color card's door opens on the card's own event, the answer it already read (no second asking). */
+            setBestSkyKind(kind)
+            setBestSkyOpen(true)
+          }}
         />
         </Suspense>
       ) : null}
@@ -3415,10 +3425,15 @@ function App() {
             now={briefNow}
             miles={settings.units.distance === 'ft'}
             saved={spots.map((sp) => ({ id: sp.id, name: sp.name, at: { lat: Number(sp.venue.latitude), lon: Number(sp.venue.longitude) } }))}
-            onBack={() => setBestSkyOpen(false)}
+            {...(bestSkyKind === undefined ? {} : { only: bestSkyKind })}
+            onBack={() => {
+              setBestSkyOpen(false)
+              setBestSkyKind(undefined)
+            }}
             onShowOnMap={(at, when) => {
               /* The map at the spot and the colour's time, the sun's line on: as "Near you" does (goNear). */
               setBestSkyOpen(false)
+              setBestSkyKind(undefined)
               setSkyOpen(false)
               setBriefOpen(false)
               jumpTo.current = when.getTime()

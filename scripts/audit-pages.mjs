@@ -355,7 +355,7 @@ try {
        * tab, every size and the Viewfinder are scripts/audit-sky.mjs's; here, the page the home's Sky card opens.
        */
       const TABS = `[...document.querySelectorAll('.tipage.spage .tipage__tabs [role="tab"]')]`
-      const READ = `JSON.stringify({ seg: ${TABS}.map((b) => ({ t: b.textContent, on: b.getAttribute('aria-selected') === 'true' })), value: document.querySelector('.tipage.spage .tipage__value')?.textContent ?? null, sub: document.querySelector('.tipage.spage .tipage__sub')?.textContent ?? null, rows: [...document.querySelectorAll('.tipage.spage .tipage__row')].map((r) => (r.querySelector('.tipage__label') ?? r.querySelector('.tipage__morelabel'))?.textContent + ' ' + (r.querySelector('.tipage__val')?.textContent ?? '').trim()), picture: !!document.querySelector('.tipage.spage svg[data-sky-picture], .tipage.spage .skypic__none'), why: document.querySelector('.tipage.spage .spage__why')?.textContent ?? null, buttons: [...document.querySelectorAll('.tipage.spage .tipage__btn')].map((b) => b.textContent) })`
+      const READ = `JSON.stringify({ seg: ${TABS}.map((b) => ({ t: b.textContent, on: b.getAttribute('aria-selected') === 'true' })), value: document.querySelector('.tipage.spage .tipage__value')?.textContent ?? null, sub: document.querySelector('.tipage.spage .tipage__sub')?.textContent ?? null, rows: [...document.querySelectorAll('.tipage.spage .tipage__row')].map((r) => (r.querySelector('.tipage__label') ?? r.querySelector('.tipage__morelabel'))?.textContent + ' ' + (r.querySelector('.tipage__val')?.textContent ?? '').trim()), picture: !!document.querySelector('.tipage.spage svg[data-sky-picture], .tipage.spage .skypic__none'), why: document.querySelector('.tipage.spage .spage__why:not(.spage__behind)')?.textContent ?? null, buttons: [...document.querySelectorAll('.tipage.spage .tipage__btn')].map((b) => b.textContent) })`
       /* Batch SIMPLE-5, C2: the page opens on the next event's tab (at 10:30 AM, Sunset); Now is a tap away. */
       const opened = JSON.parse(await ev(READ))
       if (opened.seg.map((x) => x.t).join('|') !== 'Now|Sunrise|Sunset|Night') fail(`${label}: the Sky page's tabs read ${JSON.stringify(opened.seg)}`)
@@ -372,11 +372,18 @@ try {
       await ev(`${TABS}[2]?.click()`)
       await wait(800)
       /* SIMPLE-7, S2.10 (mockup sky_A.png): the call, the Color tonight card, The light, the tiles; the light rows, the why line and the drawing are in More details. */
-      const glass = JSON.parse(await ev(`JSON.stringify({ card: !!document.querySelector('.tipage.spage [data-color-open]'), ticks: [...document.querySelectorAll('.tipage.spage [data-light-tick]')].map((e) => e.getAttribute('data-light-tick')), tiles: [...document.querySelectorAll('.tipage.spage [data-sky-tile]')].map((e) => e.getAttribute('data-sky-tile')) })`))
+      const glass = JSON.parse(await ev(`JSON.stringify({ card: !!document.querySelector('.tipage.spage [data-color-open]'), ticks: [...document.querySelectorAll('.tipage.spage [data-light-tick]')].map((e) => e.getAttribute('data-light-tick')), tiles: [...document.querySelectorAll('.tipage.spage [data-sky-tile]')].map((e) => e.getAttribute('data-sky-tile')), callsKept: Number(document.querySelector('.tipage.spage [data-calls-kept]')?.getAttribute('data-calls-kept') ?? NaN) })`))
       console.log(`  Sunset glass: ${JSON.stringify(glass)}`)
       if (!glass.card) fail(`${label}: no Color tonight card with its "map ›" door on Sunset`)
       if (glass.ticks.join('|') !== 'golden|sunset|blue|dark') fail(`${label}: The light reads ${JSON.stringify(glass.ticks)}`)
-      if (glass.tiles.join('|') !== 'why|call|moon|cams') fail(`${label}: Sunset's tiles are ${JSON.stringify(glass.tiles)}`)
+      /*
+       * SIMPLE-8, 1.4 and 4.4 (the batch changed what is right here): Call today only once this phone kept two calls for
+       * the event (src/components/SkyPage.tsx CALL_TILE_MIN; a fresh phone at 10:30 AM has at most now's), and Why only
+       * when there is something to say why with; whether there is, is the why line's under More details, read below.
+       */
+      if (!Number.isFinite(glass.callsKept)) fail(`${label}: Sunset's tiles do not say how many calls were kept`)
+      const wantGlass = [...(glass.tiles.includes('why') ? ['why'] : []), ...(glass.callsKept >= 2 ? ['call'] : []), 'moon', 'cams']
+      if (glass.tiles.join('|') !== wantGlass.join('|')) fail(`${label}: Sunset's tiles are ${JSON.stringify(glass.tiles)}, not ${JSON.stringify(wantGlass)} (${glass.callsKept} calls kept)`)
       await ev(`document.querySelector('.tipage.spage .tipage__more')?.click()`)
       await wait(600)
       const d0 = JSON.parse(await ev(READ))
@@ -385,7 +392,9 @@ try {
       console.log(`  ${JSON.stringify(d).slice(0, 500)}`)
       if (d.seg[2]?.on !== true) fail(`${label}: Sunset did not open (${JSON.stringify(d.seg)})`)
       if (!/^(Flat|A little|Some color|Good|Fire|No call yet)$/.test(d.value ?? '')) fail(`${label}: the call reads ${JSON.stringify(d.value)}`)
-      if (!d.why || d.why === '…') fail(`${label}: no reason under the call`)
+      /* SIMPLE-8, 4.4: a Why tile and a why line together, or neither (nothing seen toward the sun yet); never a "…" or an empty line. */
+      if (glass.tiles.includes('why') && (!d.why || d.why === '…')) fail(`${label}: a Why tile, and no reason under the call`)
+      if (!glass.tiles.includes('why') && d.why !== null) fail(`${label}: no Why tile, yet a why line under the call (${JSON.stringify(d.why)})`)
       if (!d.picture) fail(`${label}: no drawn sky toward the sun`)
       if (!/^Golden \d+:\d\d [AP]M–\d+:\d\d [AP]M/.test(d.rows[0] ?? '') || !/^Color \d+:\d\d [AP]M–/.test(d.rows[1] ?? '') || !/^Blue hour \d+:\d\d [AP]M–/.test(d.rows[2] ?? '') || !/^(Moon \d+% · (up|down)|Fog (Likely|Possible))/.test(d.rows[3] ?? '')) fail(`${label}: Sunset's rows read ${JSON.stringify(d.rows)}`)
       if (!d.buttons.some((b) => /Viewfinder/.test(b))) fail(`${label}: no "Viewfinder ›"`)

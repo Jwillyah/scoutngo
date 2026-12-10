@@ -21,9 +21,22 @@ const PILL_H = 24
 const PILL_CHAR = 8.2
 const FONT = 14
 
-export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, onRadius }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void }) {
+/**
+ * `compact` (SIMPLE-8, 1.4): the Sky page's Color card. The box drawn a card wide is about 0.7 of its size here,
+ * so its words would be 8-10 px: the card draws the wash, the ring, the sun's line, the pins and you, with no
+ * words on the picture and no sheet; the card says the best spot above it and opens this page for the rest.
+ */
+export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, onRadius, compact = false }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void; compact?: boolean }) {
   const ev = sky.event
   const best = top[0] ?? null
+  if (compact) {
+    return (
+      /* Not a .bsky__page: the Sky page stays under Color tonight, and a fourth "page" there was read as the page's own (the 9 Dec best sky audit: "3 dots for 4 pages", page 2 read off the card). */
+      <div className="bsky__compact" data-color-map>
+        <AreaMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
+      </div>
+    )
+  }
   return (
     <section className="bsky__page bsky__page--map" aria-label="Map">
       <AreaMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={onPick} />
@@ -54,7 +67,7 @@ export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, o
   )
 }
 
-function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void }) {
+function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
   const view = areaView(venue, radius)
   const W = view.width
   const H = view.height
@@ -85,7 +98,7 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue: 
     W,
     H,
     sunLab === null ? [] : [sunLab.box],
-  )
+  ).map((at) => (words ? at : null))
   return (
     <svg className="bsky__map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`The area within ${radiusWords(radius, miles)}: where the color scores, the ranked spots and you`}>
       <defs>
@@ -108,13 +121,15 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue: 
         ))}
       </g>
       <circle cx={you.x} cy={you.y} r={ring} className="bsky__ring" />
-      <text x={you.x + ring * 0.72} y={you.y - ring * 0.72} className="bsky__ringlab">
-        {radiusWords(radius, miles)}
-      </text>
+      {!words ? null : (
+        <text x={you.x + ring * 0.72} y={you.y - ring * 0.72} className="bsky__ringlab">
+          {radiusWords(radius, miles)}
+        </text>
+      )}
       {sun === null || ev === null ? null : (
         <>
           <line x1={you.x} y1={you.y} x2={you.x + sun.dx * reach} y2={you.y + sun.dy * reach} className="bsky__sunline" />
-          {sunLab === null ? null : (
+          {sunLab === null || !words ? null : (
             <text x={sunLab.cx} y={sunLab.cy} className="bsky__sunlab" data-bsky-sunlab>
               {sunLab.text}
             </text>
@@ -126,9 +141,11 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick }: { venue: 
         <g key={r.spot.id} className="bsky__spot" role="button" tabIndex={0} aria-label={`${i + 1}. ${r.spot.name}`} onClick={() => onPick(r.spot.id)} data-pin={`${p.x.toFixed(1)},${p.y.toFixed(1)}`}>
           {Math.hypot(p.x - at.x, p.y - at.y) > 3 ? <line x1={at.x} y1={at.y} x2={p.x} y2={p.y} className="bsky__leader" /> : null}
           <circle cx={p.x} cy={p.y} r="13" className={i === 0 ? 'bsky__spotdot bsky__spotdot--first' : 'bsky__spotdot'} />
-          <text x={p.x} y={p.y + 5} className="bsky__spotnum">
-            {i + 1}
-          </text>
+          {!words ? null : (
+            <text x={p.x} y={p.y + 5} className="bsky__spotnum">
+              {i + 1}
+            </text>
+          )}
         </g>
       ))}
       <rect x={youAt.x - 9} y={youAt.y - 9} width="18" height="18" rx="5" className="bsky__you" />

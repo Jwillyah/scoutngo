@@ -146,6 +146,9 @@ const LOOK = `(() => {
     tiles: [...root.querySelectorAll('[data-sky-tile]')].map((e) => e.getAttribute('data-sky-tile')),
     lightTicks: [...root.querySelectorAll('[data-light-tick]')].map((e) => e.getAttribute('data-light-tick')),
     colorCard: root.querySelector('[data-color-card]')?.getAttribute('data-color-card') ?? null,
+    colorMap: !!root.querySelector('[data-color-card] .bsky__map'),
+    eventCams: [...root.querySelectorAll('[data-sky-tile="cams"] [data-event-cam]')].map((a) => { const b = a.querySelector('b'); const lh = b === null ? 0 : parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.2; return { id: a.getAttribute('data-event-cam'), lines: b === null || lh === 0 ? 0 : Math.round(b.getBoundingClientRect().height / lh), right: Math.round(a.getBoundingClientRect().right) } }),
+    camTile: root.querySelector('[data-sky-tile="cams"]')?.innerText ?? null,
     how: foot?.querySelector('.dpage__link')?.textContent ?? null,
     safety: foot?.querySelector('.dpage__safety')?.textContent ?? null,
     top: { back: onTop(root.querySelector('.ppage__back')), title: onTop(root.querySelector('.ppage__title')), firstRow: rows.length === 0 || rows[0].getBoundingClientRect().bottom > innerHeight - 60 || onTop(rows[0]), foot: onTop(foot?.querySelector('.dpage__link')) },
@@ -154,7 +157,7 @@ const LOOK = `(() => {
     text: root.innerText,
     vh: innerHeight,
     docScrolls: document.documentElement.scrollWidth > innerWidth + 1,
-    bodyWide: [...root.querySelectorAll('.ppage__body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[data-sideways]')).map((e) => e.className).slice(0, 3),
+    bodyWide: [...root.querySelectorAll('.ppage__body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('[data-sideways]') && !(e.ownerSVGElement != null && e.ownerSVGElement.getBoundingClientRect().right <= innerWidth + 1)).map((e) => e.className).slice(0, 3),
   }
 })()`
 
@@ -321,9 +324,50 @@ try {
       if (tab.id === 'sunset' || tab.id === 'sunrise') {
         /* SIMPLE-7, S2.10: the card, The light and the four tiles on the page; then More details opened, and what moved there read. */
         if (t.colorCard === null) fail(`${k}: no Color tonight card`)
+        /* SIMPLE-8, 1.4 and 4.4: the map IS the card, never the sentence it said without one. */
+        if (!t.colorMap) fail(`${k}: the Color card has no map (data-color-card=${JSON.stringify(t.colorCard)})`)
+        if (/read when you open it/.test(t.text)) fail(`${k}: the Color card says "the area's cloud is read when you open it"`)
+        /* SIMPLE-8, 1.4: the cams facing this event's sun within 60°. At Chic's Beach the beach cams face the sea, east: the sunrise's, never the sunset's. */
+        console.log(`  ${tab.id} cams: ${JSON.stringify(t.eventCams)} · ${JSON.stringify(t.camTile)}`)
+        if (tab.id === 'sunrise' && t.eventCams.length === 0) fail(`${k}: no cam facing the sunrise (${JSON.stringify(t.camTile)})`)
+        if (tab.id === 'sunset' && t.eventCams.length > 0) fail(`${k}: cams facing the sea offered for the sunset: ${JSON.stringify(t.eventCams.map((c) => c.id))}`)
+        /* SIMPLE-8, 4.4: one line per cam (its name, the arrow), never wrapped into columns. */
+        for (const c of t.eventCams) if (c.lines !== 1 || c.right > look.w) fail(`${k}: the cam ${c.id} is not one line inside the screen (${JSON.stringify(c)})`)
+        /* The card and the tiles, for the contact sheet (SIMPLE-8, 1.4 and 4.4). */
+        for (const [part, sel] of [['card', '[data-color-card]'], ['tiles', '[data-sky-tile="cams"]']]) {
+          await page.locator(`.tipage.spage ${sel}`).first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {})
+          await wait(300)
+          await page.screenshot({ path: join(OUT, `sky-${tab.id}-${part}-${look.key}.png`) })
+        }
+        /*
+         * SIMPLE-8, 1.4: the card's door opens Color tonight on the card's own event (the answer the card read, one
+         * asking between them, src/lib/useBestSky.ts askBestSky), at 390 x 844 and installed: its line names this tab's event.
+         */
+        if (look.key === '390x844' || look.key === 'standalone') {
+          const door = await page.locator('.tipage.spage [data-color-open]').first().tap({ timeout: 4000 }).then(() => true, () => false)
+          if (!door) fail(`${k}: the Color card's door could not be tapped`)
+          else {
+            await wait(2500)
+            const bs = JSON.parse(await ev(`JSON.stringify({ open: !!document.querySelector('.bsky'), title: document.querySelector('.bsky .ppage__title')?.textContent ?? null, sub: document.querySelector('.bsky .ppage__sub')?.textContent ?? null, pages: document.querySelectorAll('.bsky .bsky__page').length, dots: document.querySelectorAll('.bsky__dots [role=tab]').length })`))
+            console.log(`  ${tab.id} card → Color tonight: ${JSON.stringify(bs)}`)
+            await page.screenshot({ path: join(OUT, `bestsky-from-${tab.id}-${look.key}.png`) })
+            if (!bs.open) fail(`${k}: the Color card's door opened no Color tonight`)
+            else {
+              if (!new RegExp(`^${tab.id} \\d+:\\d\\d [AP]M$`).test(bs.sub ?? '')) fail(`${k}: Color tonight opened from the ${tab.id} card reads ${JSON.stringify([bs.title, bs.sub])}, not the ${tab.id}`)
+              if (bs.pages !== bs.dots) fail(`${k}: Color tonight has ${bs.pages} pages for ${bs.dots} dots`)
+              await page.locator('.bsky .ppage__back').first().tap({ timeout: 4000 }).catch(() => fail(`${k}: no Back on Color tonight`))
+              await wait(800)
+              if (await ev(`!!document.querySelector('.bsky')`)) fail(`${k}: Back left Color tonight open`)
+            }
+          }
+        }
+        await ev(`document.querySelector('.tipage.spage .ppage__body')?.scrollTo({ top: 0 })`)
+        await wait(200)
         const wantTicks = tab.id === 'sunset' ? 'golden|sunset|blue|dark' : 'blue|glow|sunrise|golden ends'
         if (t.lightTicks.join('|') !== wantTicks) fail(`${k}: The light reads ${JSON.stringify(t.lightTicks)}, not ${wantTicks}`)
-        if (t.tiles.join('|') !== 'why|call|moon|cams') fail(`${k}: the tiles are ${JSON.stringify(t.tiles)}`)
+        /* SIMPLE-8, 1.4: Call today only from two kept calls (the seeded two hours and now, on Sunset; none on Sunrise); the why only with something to say why with (4.4). */
+        const wantTiles = [...(t.tiles.includes('why') ? ['why'] : []), ...(tab.id === 'sunset' && t.dots !== null ? ['call'] : []), 'moon', 'cams']
+        if (t.tiles.join('|') !== wantTiles.join('|')) fail(`${k}: the tiles are ${JSON.stringify(t.tiles)}, not ${JSON.stringify(wantTiles)}`)
         if (t.scene !== null) fail(`${k}: the drawing is on the page; it belongs in More details`)
         const actions = t.actions
         await page.locator('.tipage.spage .tipage__more').first().tap({ timeout: 4000 }).catch(() => fail(`${k}: no More details`))
@@ -351,7 +395,8 @@ try {
         if (t.scene === null) fail(`${k}: no sky scene ([data-sky-scene])`)
         else {
           if (t.scene.ground === 0) fail(`${k}: the scene has no water or land along the horizon`)
-          if (!/\.$/.test(t.scene.sentence.trim())) fail(`${k}: the scene's sentence reads ${JSON.stringify(t.scene.sentence)}`)
+          /* SIMPLE-8, 4.4: no why line (and no Why tile) when nothing could say why. */
+          if (!(t.scene.sentence === '' && !t.tiles.includes('why')) && !/\.$/.test(t.scene.sentence.trim())) fail(`${k}: the scene's sentence reads ${JSON.stringify(t.scene.sentence)}`)
         }
         if (/high cirrus|\d km\b/.test(t.text)) fail(`${k}: a layer named by the models' band or in km: ${JSON.stringify(/.{0,30}(high cirrus|\d km\b).{0,30}/.exec(t.text)?.[0])}`)
         if (!/^(Golden|Blue hour)/.test(t.values[0] ?? '') && !/\d:\d\d [AP]M–\d/.test(t.values[0] ?? '')) fail(`${k}: the first light row reads ${JSON.stringify(t.values[0])}`)

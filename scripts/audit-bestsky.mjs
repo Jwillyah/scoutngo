@@ -139,13 +139,22 @@ try {
     if (coldAsked !== 0) fail(`${label}: the home asked the grid ${coldAsked} times before Best Sky was opened`)
     if (!(await tap('.home [data-tile="sky"]'))) fail(`${label}: the home's Sky tile did not open`)
     await wait(2500)
-    /* Batch SIMPLE-2, Section 4: "Best spot near me ›" is on the Sky page's Sunrise and Sunset tabs (Sunrise is second, SIMPLE-3 S3.1). */
-    await tap('.tipage.spage .tipage__tabs [role="tab"] >> nth=1')
-    await wait(800)
+    /*
+     * Batch SIMPLE-2, Section 4: "Best spot near me ›" is on the Sky page's Sunrise and Sunset tabs (Sunset is third, SIMPLE-3 S3.1).
+     * SIMPLE-8, 1.4: the Color card draws its map from its own tab's event, and its door opens Color tonight on that
+     * event; tonight's sunset is the replayed one, so the door is Sunset's (the Sunrise card's would be tomorrow's).
+     */
+    await tap('.tipage.spage .tipage__tabs [role="tab"] >> nth=2')
+    await wait(3000)
+    /* SIMPLE-8, 1.4: the card asks the grid once, for tonight's sunset; Color tonight then reads the same answer and asks nothing. */
+    const cardAsked = asked.length
+    const cardDays = [...new Set(asked.map((u) => /start_date=([\d-]+)/.exec(u)?.[1]))]
+    console.log(`  the Color card: grid questions ${cardAsked}, days ${JSON.stringify(cardDays)}; card map ${await ev(`!!document.querySelector('.tipage.spage [data-color-card] .bsky__map')`)}`)
     /* SIMPLE-7, S2.10: the Color tonight card is the door ("Best spot · map ›"); the separate button is gone. */
     if (!(await tap('.tipage.spage [data-color-open]'))) fail(`${label}: the Sky page's Color tonight card did not open`)
     // </open>
     await wait(5000)
+    if (asked.length !== cardAsked) fail(`${label}: Color tonight asked the grid ${asked.length - cardAsked} more times after the Sky page's card (${cardAsked})`)
     if (!(await ev(`!!document.querySelector('.bsky')`))) {
       fail(`${label}: "Where's the color?" did not open`)
       await ctx.close()

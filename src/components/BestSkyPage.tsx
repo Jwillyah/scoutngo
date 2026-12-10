@@ -27,6 +27,8 @@ interface Props {
   now: Date
   miles: boolean
   saved?: readonly { id: string; name: string; at: LatLon }[]
+  /** SIMPLE-8, 1.4: opened from the Sky page's Color card, that card's event (its answer is the one the card read); else the next colour. */
+  only?: 'sunrise' | 'sunset'
   onBack: () => void
   /** Open the map at a spot and the colour's time, the sun's line on. */
   onShowOnMap: (at: LatLon, when: Date) => void
@@ -34,12 +36,12 @@ interface Props {
 
 const PAGES = ['Map', 'List', 'Spot'] as const
 
-export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = [], onBack, onShowOnMap }: Props) {
+export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = [], only, onBack, onShowOnMap }: Props) {
   const [radius, setRadius] = useState<RadiusMi>(DEFAULT_RADIUS)
   const [page, setPage] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
   const track = useRef<HTMLDivElement>(null)
-  const found = useBestSky(venue, radius, now, saved)
+  const found = useBestSky(venue, radius, now, saved, only)
   const ev = found.event
   /*
    * Batch SIMPLE-3, Section 1.3: the one sky call (src/lib/useSkyCalls.ts) for
@@ -65,8 +67,8 @@ export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = []
     go(2)
   }
   const when = ev === null ? 'next' : ev.kind === 'sunset' ? (sameDay(ev.at, now, timeZone) ? 'tonight' : 'tomorrow evening') : sameDay(ev.at, now, timeZone) ? 'this morning' : 'tomorrow morning'
-  /* Page 1 is named as its board: "Color tonight · sunset 4:56". */
-  const title = page === 0 ? `Color ${ev?.kind === 'sunrise' ? 'this morning' : 'tonight'}` : "Where's the color?"
+  /* Page 1 is named as its board: "Color tonight · sunset 4:56". SIMPLE-8, 1.4: tomorrow's sunrise (the Sunrise card's door) is not "this morning". */
+  const title = page === 0 ? (ev === null ? 'Color tonight' : `Color ${when}`) : "Where's the color?"
   const sub = page === 0 ? (ev === null ? 'next sunrise or sunset' : `${ev.kind} ${formatClock(ev.at, timeZone)}`) : `near you · ${when}`
 
   return (

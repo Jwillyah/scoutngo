@@ -36,27 +36,39 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 describe('Sky › Sunset and Sunrise (mockup sky_A.png)', () => {
   it('the flag is on', () => expect(SKY_GLASS_PAGE).toBe(true))
   for (const tab of ['sunset', 'sunrise'] as const) {
-    it(`${tab}: the call, Color tonight, The light, the four tiles, then More details; the drawn sky behind`, () => {
+    it(`${tab}: the call, Color tonight, The light, the tiles, then More details; the drawn sky behind`, () => {
       const html = page(tab)
       expect(html).toContain('class="skyglass"')
-      order(html, ['tipage__hero', 'data-color-card', 'data-light-bar', 'data-sky-tile="why"', 'data-sky-tile="call"', 'data-sky-tile="moon"', 'data-sky-tile="cams"', 'tipage__more'])
+      order(html, ['tipage__hero', 'data-color-card', 'data-light-bar', 'data-sky-tile="why"', 'data-sky-tile="moon"', 'data-sky-tile="cams"', 'tipage__more'])
       /* The light rows and the drawing are not on the page until More details opens. */
       expect(html).not.toMatch(/data-sky-scene|data-sky-more/)
       expect(html).not.toMatch(/>Golden<|>Blue hour</)
-      /* Nothing kept from Color tonight: the card is its door, with no spot, word or time it was not given. */
-      expect(html).toContain('data-color-card="door"')
+      /*
+       * SIMPLE-8, 1.4 and 4.4: nothing kept from Color tonight, and still the map: the card reads the area itself
+       * (it was the sentence "Where the color shows nearby, on the map: …", data-color-card="door"). Reading, it
+       * names no spot, word or time it was not given.
+       */
+      expect(html).toContain('data-color-card="loading"')
+      expect(html).toContain('bsky__map')
+      /* SIMPLE-8, 1.4: the card's compact map is no page of Color tonight's (the Sky page stays under it: the best sky audit read "4 pages for 3 dots"). */
+      expect(html).toContain('data-color-map')
+      expect(html).not.toContain('bsky__page')
+      expect(html).toContain('Reading the cloud over the area')
+      expect(text(html)).not.toMatch(/Where the color shows nearby|read when you open it/)
+      expect(html).not.toContain('data-color-best')
       expect(html).toContain('data-color-open')
-      expect(html).not.toContain('bsky__map')
       /* The light is the sun's alone: with no call it still has its four times (suncalc), and the moon its tile. */
       expect(html).toContain(`data-light-tick="${tab}"`)
       expect(text(html)).toMatch(/Moon \d+% · (up|down)/)
     })
   }
-  it('no forecast: no peak, no step, no invented number; the call today says nothing was kept', () => {
-    const t = text(page('sunset'))
+  it('no forecast: no peak, no step, no invented number; no Call today tile until two calls are kept (SIMPLE-8, 1.4)', () => {
+    const html = page('sunset')
+    const t = text(html)
     expect(t).not.toMatch(/Peak ~/)
     expect(t).not.toMatch(/\b0 (ft|mi|min|kt)\b|NaN|undefined/)
-    expect(t).toMatch(/— · no earlier call kept on this phone/)
+    expect(html).not.toContain('data-sky-tile="call"')
+    expect(t).not.toMatch(/no earlier call kept on this phone/)
     expect(t).not.toMatch(/\bclear\b|\bsafe\b/i)
   })
 })

@@ -322,7 +322,7 @@ function DayView({ which, brief, day, order, venue, timeZone, units, drone, now,
   }, [which, venue, skyNow?.word]) // eslint-disable-line react-hooks/exhaustive-deps
   /* Batch TRUTH, Section 0.5: a live colour window with a Maybe or better leads the home. */
   /* Batch BEST SKY, Section 4: today only, with Shoot picked: the grid within 15 mi (7 or so questions, each kept an hour). */
-  /* 18 Nov: never asked by the home (7 of an open's 14 questions, 175 of its ~224 billed calls). The Best Sky page asks; its answer is kept 30 minutes and read here (src/lib/bestSkyKept.ts). */
+  /* 18 Nov: never asked by the home (7 of an open's 14 questions, 175 of its ~224 billed calls). The Sky page's Color card and the Best Sky page ask, one asking between them (askBestSky); the answer is kept 30 minutes and read here (src/lib/bestSkyKept.ts). */
   const bestSky = useKeptBestSky(which === 'today' && order.includes('shoot') ? venue : null, now)
   const colorNow = which !== 'today' || day === null ? null : colorNowLine([day.reads.sunrise, day.reads.sunset], now, venue, timeZone, bestSky.event === null ? null : bestSpotWords(bestSky.ranked, bestSky.here, venue, units.distance === 'ft'))
   const bigTemp = tn !== null ? tn.now.tempC : hi

@@ -29,6 +29,8 @@ import type { CallRead } from './briefing.ts'
 import { cloudLayerOfFt } from './cloudLayerName.ts'
 import { afterglowWords, leadLayer, type FireVerdict } from './fireOutlook.ts'
 import { FAST_DECK_FRESH_MS } from './deckMotion.ts'
+import { compassPoint } from './field.ts'
+import { NOWCAST_FROM_MS } from './goesNowcast.ts'
 import type { FogHour } from './fogRisk.ts'
 import type { SatRead } from './goesNowcast.ts'
 import type { CloudGroup, MetarSky } from './metar.ts'
@@ -40,6 +42,8 @@ import { skyCell } from './statStrip.ts'
 import { stationWord } from './skyWord.ts'
 
 const FT_PER_M = 3.28084
+/** The gap's words when no station along the sun's line and no satellite frame could read it (src/core/briefing.ts gapTowardSun). */
+const NO_GAP_EVIDENCE = /no station or satellite can say/
 const AMOUNT_RANK: Record<CloudGroup['amount'], number> = { FEW: 1, SCT: 2, BKN: 3, OVC: 4, VV: 4 }
 
 /** The deck a report speaks for, under 20,000 ft: its lowest broken or overcast (the ceiling), else its most covering, the lower of two alike. */
@@ -66,12 +70,14 @@ export interface EventFaceIn {
   miles: boolean
   loading: boolean
   clock: (d: Date) => string
+  /** The page's clock: with it, a gap nothing can read yet is said as when the satellite looks (SIMPLE-8, 4.4). */
+  now?: Date
 }
 
 export interface EventFace {
   scene: SkySceneOut | null
-  /** The one why line under the headline, from the call's own state. */
-  why: string
+  /** The one why line under the headline, from the call's own state; null when there is nothing to say why with (SIMPLE-8, 4.4). */
+  why: string | null
   whyFrom: 'fog' | 'gap' | 'doubt' | 'scene'
   /**
    * The opposite sky, a line of its own (never in the headline's subline):
@@ -103,10 +109,21 @@ export function eventFace(f: EventFaceIn): EventFace {
   const callWhy = plainReason(read?.why ?? null)
   const scene = skyScene({ kind: f.kind, sunAzDeg: f.sun?.azimuth ?? null, sunAltDeg: f.sun?.altitude ?? null, call, why: callWhy, layers, gap, fog: fogAtEvent, facingDeg: f.facingDeg, miles: f.miles })
   /* ONE why line: the fog's drop, else the gap the call was refused on, else the station's doubt, else the picture's own sentence (the call's). */
-  const gapWhy = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
-  const whyText = fog?.line ?? gapWhy ?? doubt?.line ?? scene?.sentence ?? callWhy ?? (f.loading ? 'Reading the forecast…' : 'The forecast did not say.')
-  const why = /[.…]$/.test(whyText) ? whyText : `${whyText}.`
-  const whyFrom = fog?.line != null ? 'fog' : gapWhy !== null ? 'gap' : doubt !== null ? 'doubt' : 'scene'
+  const gapRaw = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
+  /*
+   * SIMPLE-8, 4.4 (9 Dec sunrise): "Gap to the ESE: no station or satellite can say" read as nonsense. A gap with
+   * no evidence is no why: before the satellite's window (src/core/goesNowcast.ts, from 3 h before the event) it
+   * says when the satellite looks; after it, the station's doubt if there is one, else no why line at all.
+   */
+  const unread = gapRaw !== null && NO_GAP_EVIDENCE.test(gapRaw)
+  const leadMs = f.now === undefined || f.event === null ? null : f.event.getTime() - f.now.getTime()
+  const notYet = unread && leadMs !== null && leadMs > NOWCAST_FROM_MS && f.event !== null && f.sun !== null
+  const gapWhy = !unread ? gapRaw : notYet && f.event !== null && f.sun !== null ? `Can't see the ${compassPoint(f.sun.azimuth)} horizon yet · the satellite looks from ${f.clock(new Date(f.event.getTime() - NOWCAST_FROM_MS))}` : null
+  const whyText = unread
+    ? (fog?.line ?? gapWhy ?? doubt?.line ?? null)
+    : (fog?.line ?? gapWhy ?? doubt?.line ?? scene?.sentence ?? callWhy ?? (f.loading ? 'Reading the forecast…' : 'The forecast did not say.'))
+  const why = whyText === null ? null : /[.…]$/.test(whyText) ? whyText : `${whyText}.`
+  const whyFrom = fog?.line != null ? 'fog' : gapWhy !== null || (unread && doubt === null) ? 'gap' : doubt !== null ? 'doubt' : 'scene'
   const glow = verdict?.afterglow ?? null
   const behind = f.event === null || glow === null || !glow.counts || (call !== 'Go' && call !== 'Maybe') ? null : afterglowWords(verdict, f.clock)
   return { scene, why, whyFrom, behind }

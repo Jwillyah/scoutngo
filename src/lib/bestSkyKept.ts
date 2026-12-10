@@ -2,10 +2,15 @@
  * WHERE'S THE COLOR, KEPT 30 MINUTES (18 Nov, after Batch SIMPLE-1, Section 4b).
  *
  * The grid is 7 of a home open's 14 Open-Meteo questions and 175 of its ~224
- * billed calls (measurements/2026-11-18-bestsky-on-page.md). It is asked only
- * when the Best Sky page is opened (src/components/BestSkyPage.tsx); the
- * answer is kept here 30 minutes, and the home's "better color" lines read
- * it from here and never ask (src/components/Home.tsx useKeptBestSky).
+ * billed calls (measurements/2026-11-18-bestsky-on-page.md). It is never
+ * asked by the home. Since SIMPLE-8 1.4 it is asked when the Sky page's
+ * Sunrise or Sunset tab draws its Color card (7 questions of 25 points, 175
+ * billed calls, for that tab's event, each tile cached an hour) and by the
+ * Best Sky page; the two share one asking per area and event
+ * (src/lib/useBestSky.ts askBestSky), and the card's door opens the page on
+ * the card's event, so the page then asks nothing. The next colour's answer
+ * is kept here 30 minutes, and the home's "better color" lines read it from
+ * here and never ask (src/components/Home.tsx useKeptBestSky).
  *
  * One entry, this phone's localStorage, under "scoutngo." so Privacy › Clear
  * this phone removes it. It holds the spot rounded to two decimals and the
@@ -115,8 +120,8 @@ export function useKeptBestSky(spot: LatLon | null, now: Date): Pick<BestSky, 'e
 
 /**
  * SIMPLE-7, S2.10: the Sky page's Color tonight card draws the map from the
- * kept answer, whole (the grid too), with the radius it was asked at. Never
- * asks: with nothing kept, the card is a door to the page that asks.
+ * kept answer, whole (the grid too), with the radius it was asked at. This
+ * never asks; with nothing kept, the card asks through useBestSky (SIMPLE-8, 1.4).
  */
 export function keptBestSkyFull(spot: LatLon, now: Date, store: Store | null = local(), clock: number = Date.now()): { sky: BestSky; radius: RadiusMi } | null {
   const event = nextColorEvent(spot, now)

@@ -6,7 +6,7 @@ import { useFogRain } from '../lib/useFogRain.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getPosition } from 'suncalc'
-import type { CamEntry } from '../core/camPick.ts'
+import { eventSkyCams, type CamEntry } from '../core/camPick.ts'
 import { compassPoint } from '../core/field.ts'
 import type { LatLon } from '../core/geo.ts'
 import { leadLayer } from '../core/fireOutlook.ts'
@@ -95,23 +95,29 @@ interface SkyPageProps {
   /** "More details ›": the Sky color page in full (the colour clock, your log); 'now' the old Sun · Moon · Night page, with its flag on. */
   onDetail?: (view: 'fire' | 'now') => void
   /** Batch BEST SKY: "Best spot near me ›". */
-  onBestSky?: () => void
+  /** SIMPLE-8, 1.4: with the tab's event, so Color tonight opens on the answer the card read (one asking, src/lib/useBestSky.ts askBestSky). */
+  onBestSky?: (kind?: 'sunrise' | 'sunset') => void
   /** Batch SIMPLE-2: open on this tab rather than the rule's (the home's Moon tile: Night). */
   initialTab?: SkyTabId
   /** Batch SIMPLE-2, Section 0: Night's moment cards' "Plan ›" (App: openPlanner('sky-night')). Without it there is no Plan button. */
   onPlan?: (door: 'sky-night', date: Date) => void
   /** Cam distances in miles (the app's feet-and-miles setting); kilometres otherwise. */
   miles?: boolean
+  /** Your saved spots, ranked with the starter list on the Color card's map (as the Best Sky page does). */
+  saved?: readonly { id: string; name: string; at: LatLon }[]
 }
 
 type Kind = 'sunset' | 'sunrise'
+const NO_SAVED: readonly { id: string; name: string; at: LatLon }[] = []
 
 const AMOUNT_WORD: Record<CloudGroup['amount'], string> = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Sky hidden' }
 const ft = (n: number) => `${(Math.round(n / 100) * 100).toLocaleString('en-US')} ft`
 const KT_PER_MPS = 1 / 0.514444
+/** SIMPLE-8, 1.4: Call today shows from two kept calls for the event (callStrip: at least one earlier hour, and now). */
+export const CALL_TILE_MIN = 2
 const RARE_NOW = { rays: 'Light rays', iridescence: 'Iridescence', halo: 'A halo' } as const
 
-export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder, onDetail, onBestSky, initialTab, onPlan, miles = true }: SkyPageProps) {
+export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder, onDetail, onBestSky, initialTab, onPlan, miles = true, saved = NO_SAVED }: SkyPageProps) {
   const brief = useBriefing(venue, timeZone, now, true)
   /* Batch Polish 2, Section 1: the nearest station's sky is this page's (a station reports now). */
   const station = useStationNow(venue, now, typeof navigator === 'undefined' ? false : navigator.onLine)
@@ -192,17 +198,19 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
 
   /* Sky › Now's cams: src/data/cams.json, its own chunk, loaded the first time Now is shown. */
   const [camList, setCamList] = useState<readonly CamEntry[] | null>(null)
+  /* SIMPLE-8, 1.4: a list that did not load is not "no sky cam within 9 mi": it says it did not load. */
+  const [camsFailed, setCamsFailed] = useState(false)
   useEffect(() => {
-    if ((SKY_GLASS_PAGE ? tab === 'night' : tab !== 'now') || camList !== null) return
+    if ((SKY_GLASS_PAGE ? tab === 'night' : tab !== 'now') || camList !== null || camsFailed) return
     let live = true
     void import('../data/cams.json').then(
       (m) => live && setCamList(m.default as unknown as CamEntry[]),
-      () => live && setCamList([]),
+      () => live && setCamsFailed(true),
     )
     return () => {
       live = false
     }
-  }, [tab, camList])
+  }, [tab, camList, camsFailed])
   const minute = Math.floor(realNow.getTime() / 60_000)
   const cams = useMemo<SkyNowCams | null>(() => (camList === null ? null : skyNowCams(venue, camList, new Date(minute * 60_000))), [camList, venue, minute])
 
@@ -342,7 +350,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       },
       /* Batch SIMPLE-5, C2: the conditions first, then the cams in a row; no cam is the hero. */
       rowsFirst: true,
-      children: <NowCams cams={cams} miles={miles} showRoad={showRoad} onShowRoad={() => setShowRoad((s) => !s)} />,
+      children: <NowCams cams={cams} failed={camsFailed} miles={miles} showRoad={showRoad} onShowRoad={() => setShowRoad((s) => !s)} />,
       rows: shownRows,
       ...(onDetail === undefined ? {} : { onMore: () => onDetail('fire') }),
       safety: 'Cams by their owners · look up too',
@@ -401,7 +409,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
      * ONE STATE (Batch SIMPLE-6, H13; src/core/skyFace.ts): the picture, its sentence, the why line and the
      * opposite sky's line all come from the one call. A layer is lit only under a call that stands.
      */
-    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d) })
+    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d), now: realNow })
     const scene = face.scene
     const pic = SKY_PICTURE_FLAT ? skyPicture({ sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, deck, gap }) : null
     const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude)
@@ -429,7 +437,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const blue: TapInRow = { label: 'Blue hour', value: span('blue') }
     const shared = { key: kind === soonest ? 'skycall' : 'skycall-picked', value: colorWords(read) ?? '' }
     const actions = [
-      ...(onBestSky === undefined ? [] : [{ label: 'Best spot near me', onClick: onBestSky, primary: true }]),
+      ...(onBestSky === undefined ? [] : [{ label: 'Best spot near me', onClick: () => onBestSky(kind), primary: true }]),
       ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', onClick: onViewfinder }]),
     ]
     /* Addendum 6, G8: "fog on the beach" only when seen (src/core/fogRisk.ts fogWords); a forecast at the event is possible. */
@@ -456,9 +464,11 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const callWhy = (glassy: boolean) => (
       <div className="spage__callwhy">
         {glassy ? null : <CallStrip cells={strip} />}
-        <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
-          {whyLine}
-        </p>
+        {whyLine === null ? null : (
+          <p className="spage__why" data-scene-sentence data-why={whyFrom} {...(whyFrom === 'doubt' ? { 'data-doubt': '' } : whyFrom === 'fog' ? { 'data-fog-line': '' } : {})}>
+            {whyLine}
+          </p>
+        )}
         {/* Batch SIMPLE-6, H13.2: the opposite sky, a line of its own, only when its own rule holds and the call stands. */}
         {face.behind === null ? null : (
           <p className="spage__why spage__behind" data-opposite-sky>
@@ -471,7 +481,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
           </p>
         )}
         {glassy || better === null || onBestSky === undefined ? null : (
-          <button type="button" className="spage__better" data-better-at onClick={onBestSky}>
+          <button type="button" className="spage__better" data-better-at onClick={() => onBestSky(kind)}>
             {better.text} ›
           </button>
         )}
@@ -495,10 +505,13 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       const bar = sunEvent === null ? null : lightBar(kind, sunEvent, sunSegs, peak)
       const moonAt = moon ?? (sunEvent === null ? null : tonightMoon(sunEvent, venue.lat, venue.lon, timeZone))
       const trendWord = strip.length < 2 ? null : strip[strip.length - 1].step > strip[0].step ? 'building' : strip[strip.length - 1].step < strip[0].step ? 'fading' : 'steady'
-      const camsHere = cams === null ? null : [...(cams.big === null ? [] : [cams.big]), ...cams.strip]
-      const tiles: SkyTile[] = [
-        { k: 'why', label: 'Why', body: <p className="sglass__tileline sglass__why">{whyLine}</p> },
-        {
+      /* SIMPLE-8, 1.4: this event's cams, the ones facing its sun within 60° (src/core/camPick.ts eventSkyCams), not the sky now's. */
+      const camsHere = camList === null || sunEvent === null ? null : eventSkyCams(venue, camList, sunEvent).cams
+      const tiles: (SkyTile | null)[] = [
+        /* SIMPLE-8, 4.4: with nothing seen toward the sun after first light, no why at all (src/core/skyFace.ts). */
+        whyLine === null ? null : { k: 'why', label: 'Why', body: <p className="sglass__tileline sglass__why">{whyLine}</p> },
+        /* SIMPLE-8, 1.4: Call today only once this phone kept two calls for the event (an earlier hour and now). */
+        strip.length < CALL_TILE_MIN ? null : {
           k: 'call',
           label: 'Call today',
           body:
@@ -536,14 +549,16 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
           label: 'Cams',
           body:
             camsHere === null ? (
-              <p className="sglass__tileline">Finding the cams…</p>
+              <p className="sglass__tileline">{camsFailed ? 'The cam list didn’t load' : 'Finding the cams…'}</p>
             ) : camsHere.length === 0 ? (
-              <p className="sglass__tileline">No sky cam within {distanceWords(CAM_MAX_KM, miles)}</p>
+              <p className="sglass__tileline">No cam facing the {kind} within {distanceWords(CAM_MAX_KM, miles)}</p>
             ) : (
               <>
+                {/* SIMPLE-8, 4.4: one line per cam, its name and the arrow out; where it faces is in its label. */}
                 {camsHere.slice(0, 2).map((x) => (
-                  <a key={x.cam.id} className="sglass__cam" href={x.cam.url} target="_blank" rel="noopener noreferrer">
-                    <b>{x.cam.name}</b> · {x.cam.facing === null ? distanceWords(x.km, miles) : `faces ${compassPoint(x.cam.facing)}`} ↗
+                  <a key={x.cam.id} className="sglass__cam" href={x.cam.url} target="_blank" rel="noopener noreferrer" aria-label={`${x.cam.name}, faces ${compassPoint(x.cam.facing as number)}, opens its owner's page`} data-event-cam={x.cam.id}>
+                    <b>{x.cam.name}</b>
+                    <span aria-hidden="true">↗</span>
                   </a>
                 ))}
                 {camsHere.length <= 2 ? null : (
@@ -566,14 +581,14 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         },
         children: (
           <>
-            <ColorTonightCard venue={venue} now={realNow} kind={kind} event={event} miles={miles} timeZone={timeZone} pink={pink?.text ?? null} onOpen={onBestSky} />
+            <ColorTonightCard venue={venue} now={realNow} kind={kind} event={event ?? sunEvent} miles={miles} timeZone={timeZone} pink={pink?.text ?? null} saved={saved} onOpen={onBestSky === undefined ? undefined : () => onBestSky(kind)} />
             {better === null || onBestSky === undefined ? null : (
-              <button type="button" className="spage__better" data-better-at onClick={onBestSky}>
+              <button type="button" className="spage__better" data-better-at onClick={() => onBestSky(kind)}>
                 {better.text} ›
               </button>
             )}
             <LightBarCard bar={bar} clock={(d) => clock(d)} />
-            <SkyTiles label={`The ${kind}`} tiles={tiles} />
+            <SkyTiles label={`The ${kind}`} tiles={tiles.filter((t): t is SkyTile => t !== null)} callsKept={strip.length} />
             <HowWasIt venue={venue} timeZone={timeZone} placeName={placeName} kind={kind} event={event} now={realNow} forecast={skyStep(read) === null ? null : stepStored(skyStep(read)!)} />
           </>
         ),
@@ -758,9 +773,10 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
 /* --------------------------------------------------------- Now's cams */
 const WHY_WORD = { sun: 'faces the sun', deck: 'faces the deck', nearest: 'nearest' } as const
 
-function NowCams({ cams, miles, showRoad, onShowRoad }: { cams: SkyNowCams | null; miles: boolean; showRoad: boolean; onShowRoad: () => void }) {
+function NowCams({ cams, failed = false, miles, showRoad, onShowRoad }: { cams: SkyNowCams | null; failed?: boolean; miles: boolean; showRoad: boolean; onShowRoad: () => void }) {
   /* Batch SIMPLE-3, Sections 3.3 and 3.7: whole miles (or km), "here" under a kilometre, never "0 ft" (src/core/cloudLayerName.ts). */
   const dist = (km: number) => (km < 1 ? 'here' : distanceWords(km, miles))
+  if (cams === null && failed) return <p className="snow__none">The cam list didn’t load. It is asked again when you next open Sky.</p>
   if (cams === null) return <p className="snow__none">Finding the cams near you…</p>
   const big = cams.big
   return (

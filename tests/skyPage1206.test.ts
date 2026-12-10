@@ -126,7 +126,7 @@ describe('H13.1: the headline and the why are one state', () => {
           for (const call of ['Go', 'Maybe', 'Skip', null] as const) {
             const f = face({ ...r, call }, v)
             looked += 1
-            if (/lit from under/.test(f.why) || f.scene?.layers.some((l) => l.lit)) expect(call === 'Go' || call === 'Maybe', `${t} ${call} ${f.why}`).toBe(true)
+            if (/lit from under/.test(f.why ?? '') || f.scene?.layers.some((l) => l.lit)) expect(call === 'Go' || call === 'Maybe', `${t} ${call} ${f.why}`).toBe(true)
           }
         }
     expect(looked).toBe(48)
