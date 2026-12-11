@@ -166,7 +166,7 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
    * (src/core/surfWeekRows.ts), from the same day read the bars draw; the tab was half empty.
    */
   const weekRows: TapInRow[] = surfWeekRows(
-    read.week.map((d) => ({ date: d.date, windKt: d.hour?.windKt ?? null, side: d.hour === null ? null : sideWord(d.hour), call: d.call })),
+    read.week.map((d) => ({ date: d.date, windKt: d.hour?.windKt ?? null, side: d.hour === null ? null : sideWord(d.hour), call: d.call, when: d.bestWhen ?? null })),
     (kt) => formatWind(kt / KT_PER_MPS, units.wind),
   )
   const why = sea.status === 'loading' ? 'Asking for the sea forecast…' : sea.facingState === 'inland' ? 'No sea here: no surf to forecast.' : "The sea forecast didn't load · retrying"

@@ -33,6 +33,7 @@ import { spotKey } from '../core/spotSkill.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { sizeHasFeet, surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
 import { surfWhy } from '../core/surfWhy.ts'
+import { partKindWord } from '../core/surfReads.ts'
 import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
 import { SURF_EMPTY_TILES } from '../config/flags.ts'
 import { TideCurve } from './TideCurve.tsx'
@@ -151,10 +152,15 @@ function HourBars({ series, now, timeZone, spot }: { series: SurfRead['series'];
 
 /* The week's picture. */
 const WW = 330
-const WH = 136
+/* SIMPLE-8c, 6: ten taller (it was 136), for the day's three parts under its bar. */
+const WH = 146
 const WL = 22
-/* SIMPLE-8, 3.2: three lines under each day (the day, the size, the quality word). */
-const WB = 44
+/* SIMPLE-8, 3.2: three lines under each day (the day, the size, the quality word); SIMPLE-8c, 6: and the parts' strip above them. */
+const WB = 54
+/* SIMPLE-8c, 6: the AM / midday / PM marks under each bar: their height, the gap between, and their inset from the column's sides. */
+const PART_H = 4
+const PART_GAP = 2
+const PART_INSET = 5
 /* SIMPLE-8, 3.2: a thin rounded bar, this share of its column. */
 const WEEK_BAR_SHARE = 0.26
 /* SIMPLE-8, 3.2: the quality word's room is its column less this (today's outline sits 1.5 inside the column). */
@@ -178,7 +184,7 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
     return fit === null ? {} : { textLength: fit, lengthAdjust: 'spacingAndGlyphs' as const }
   }
   return (
-    <svg className="sglass__week" viewBox={`0 0 ${WW} ${WH}`} role="img" aria-label={`Seven days, each day's likely range coloured by quality, on a scale to ${scale.topFt} ft; today outlined`} data-week-top={scale.topFt}>
+    <svg className="sglass__week" viewBox={`0 0 ${WW} ${WH}`} role="img" aria-label={`Seven days, each day's likely range coloured by its best part's quality, on a scale to ${scale.topFt} ft; under each bar three marks, morning, midday and afternoon, each coloured by its own quality; today outlined`} data-week-top={scale.topFt}>
       {scale.ticks.map((t) => (
         <g key={t.ft}>
           <line className="sglass__grid" x1={WL} x2={WW} y1={y(t.ft)} y2={y(t.ft)} />
@@ -197,12 +203,22 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
         const bw = Math.max(6, col * WEEK_BAR_SHARE)
         const step = c === null ? null : surfQualityStep(c.quality)
         const qword = step === null ? '' : stepWord(step)
+        /* SIMPLE-8c, 6: the day's three parts, each its own colour (src/core/surfDayParts.ts); a part not called is a faint mark. */
+        const pw = Math.max(2, (col - 2 * PART_INSET - 2 * PART_GAP) / 3)
+        const px0 = cx - col / 2 + PART_INSET
         return (
           <g key={d.date} className="sglass__wday" data-day={d.date} data-best={i === pick ? 'true' : undefined} opacity={c?.confidence === 'guess' ? 0.75 : 1}>
             {/* Today outlined, never filled: the whole column, bar and words. */}
             {i === 0 ? <rect className="sglass__wtoday" x={cx - col / 2 + 1.5} y={1} width={col - 3} height={WH - 2} rx={8} data-today /> : null}
             {c === null || lo === null || hi === null ? null : <rect className="sglass__wbar" x={cx - bw / 2} y={hi} width={bw} height={Math.max(bw, lo - hi)} rx={bw / 2} data-sq={step ?? undefined} data-quality={c.quality} />}
             {i === pick && c !== null && lo !== null && hi !== null ? <rect className="sglass__wbest" x={cx - bw / 2 - 2.5} y={hi - 2.5} width={bw + 5} height={Math.max(bw, lo - hi) + 5} rx={bw / 2 + 2.5} data-pick /> : null}
+            {c === null || d.parts === undefined ? null : (
+              <g data-parts={d.date} aria-hidden="true">
+                {d.parts.map((pt, k) => (
+                  <rect key={pt.name} className="sglass__wpart" x={px0 + k * (pw + PART_GAP)} y={WH - WB + 3} width={pw} height={PART_H} rx={1.5} data-part={pt.name} data-sq={pt.step ?? undefined} />
+                ))}
+              </g>
+            )}
             <text className="sglass__wname" x={cx} y={WH - 30} textAnchor="middle">
               {name}
             </text>
@@ -452,6 +468,12 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
         <p className="sglass__words" data-summary>
           {noForecast ? why : sum.lead}
           {sum.pick === null || noForecast ? null : <b> {sum.pick}</b>}
+          {/* SIMPLE-8c, 6: the big-swell watch said in the summary, not in small type under the week ("Big swell possible Tue · models disagree"). */}
+          {read.watch === null || noForecast ? null : (
+            <b className="sglass__watch" data-swell-watch={read.watch.date}>
+              {read.watch.words}
+            </b>
+          )}
         </p>
         <p className="wglass__label sglass__label">Next 24 h · height and quality</p>
         <HourBars series={read.series} now={now} timeZone={timeZone} spot={spot} />
@@ -473,11 +495,6 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
       <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
         <p className="wglass__label sglass__label">7 days</p>
         {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} />}
-        {read.watch === null ? null : (
-          <p className="sglass__small" data-swell-watch={read.watch.date}>
-            {read.watch.words}
-          </p>
-        )}
       </section>
 
       <div className="sglass__tiles">
@@ -491,9 +508,12 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
             <b>{windWords.lead ?? windSpeed ?? '—'}</b>
             {windWords.side === null ? null : <b>{` · ${windWords.side}`}</b>}
           </p>
-          <p className="sglass__small" data-wind-small>
-            {windWords.small}
-          </p>
+          {/* SIMPLE-8c, 6: calm says its speed once, in the lead ("Calm · 4 kt N"); the small line only when it has more to say. */}
+          {windWords.small === '' ? null : (
+            <p className="sglass__small" data-wind-small>
+              {windWords.small}
+            </p>
+          )}
         </section>
 
         {/* SIMPLE-8, 1.2: no parts, no Swell tile (src/config/flags.ts SURF_EMPTY_TILES): never an empty card beside the wind. */}
@@ -512,6 +532,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
             <p className="sglass__small">the forecast did not say</p>
           ) : (
             <>
+              {/* SIMPLE-8c, 6: which kind of sea leads, and that it drives the forecast ("groundswell", "wind chop": src/core/surfReads.ts partKindWord). */}
+              <p className="sglass__small" data-swell-kind={partKindWord(lead)}>
+                {parts.length < 2 ? partKindWord(lead) : `${partKindWord(lead)} · drives the forecast`}
+              </p>
               <p className="sglass__big num" data-swell-lead>
                 {lead.ft.toFixed(1)} ft
               </p>
@@ -525,7 +549,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
                     <li key={p.name} className="sglass__part">
                       {p.fromDeg === null ? <span className="sglass__parrow" /> : <PartArrow fromDeg={p.fromDeg} />}
                       <b className="num">{p.ft.toFixed(1)} ft</b>
-                      <span>{[p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
+                      {/* SIMPLE-8c, 6: each row says what it is: "wind chop · 4 s NE". */}
+                      <span data-part-kind={partKindWord(p)}>{[partKindWord(p), [p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || null].filter((x) => x !== null).join(' · ')}</span>
                     </li>
                   ))}
                 </ul>

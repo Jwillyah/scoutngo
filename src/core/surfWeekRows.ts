@@ -21,6 +21,8 @@ export interface WeekDayIn {
   /** "offshore", "cross-shore", …; null when not known. */
   side: string | null
   call: { words: string; quality: string; confidence: 'firm' | 'guess' } | null
+  /** SIMPLE-8c, 6: when the day's best part comes ("by afternoon", src/core/surfDayParts.ts bestWhen); absent or null: not said. */
+  when?: string | null
 }
 
 export interface WeekRow {
@@ -38,7 +40,7 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
     const windWords = d.windKt === null ? 'wind not forecast' : [wind(d.windKt), d.side].filter((x) => x !== null && x !== '').join(' ')
     return {
       label: weekday(d.date),
-      value: `${d.call.words} · ${d.call.quality}`,
+      value: `${d.call.words} · ${d.call.quality}${d.when == null ? '' : ` ${d.when}`}`,
       detail: d.call.confidence === 'guess' ? `${windWords} · rough guess` : windWords,
     }
   })
@@ -69,7 +71,8 @@ export function surfWeekRows(days: readonly WeekDayIn[], wind: (kt: number) => s
  * steps, the same on the home's Surf tile, the Surf page's hours, its week
  * and its legend:
  *
- *   1 Very poor  red      "Poor · choppy" (the chop call, under plain Poor)
+ *   1 Very poor  red      "Poor · choppy" (the chop call, under plain Poor),
+ *                          and "Very poor" (under a foot, SIMPLE-8c)
  *   2 Poor       orange   "Poor"
  *   3 Poor–fair  yellow   "Poor-Fair"
  *   4 Fair       green    "Fair", and "Fair · textured" (the word it prints is Fair)
@@ -88,7 +91,8 @@ export const SURF_QUALITY_STEPS: readonly { step: QualityStep; word: string; tok
   { step: 4, word: 'Fair', token: '--sq-4' },
   { step: 5, word: 'Good', token: '--sq-5' },
 ]
-const STEP_OF: Record<string, QualityStep> = { 'Poor · choppy': 1, Poor: 2, 'Poor-Fair': 3, 'Fair · textured': 4, Fair: 4, Good: 5 }
+/* SIMPLE-8c, 6: "Very poor", a face under a foot (src/core/surfCall.ts VERY_POOR_UNDER_FT), is the first step too. */
+const STEP_OF: Record<string, QualityStep> = { 'Very poor': 1, 'Poor · choppy': 1, Poor: 2, 'Poor-Fair': 3, 'Fair · textured': 4, Fair: 4, Good: 5 }
 /** The step of a quality (surfCall's words); null for none. */
 export const surfQualityStep = (quality: string | null | undefined): QualityStep | null => (quality == null ? null : (STEP_OF[quality] ?? null))
 /** The step's word ("Poor–fair"). */
@@ -107,6 +111,8 @@ export const qualityWord = (quality: string): string => quality.split(' · ')[0]
 const RANK = ['Poor', 'Poor-Fair', 'Fair', 'Good']
 /** The rank of a quality on QUALITY_SCALE, two steps a word, a chop call one under its plain word; -1 for a word not on it. */
 export function qualityRank(quality: string): number {
+  /* SIMPLE-8c, 6: "Very poor" ranks with the chop call, the first step. */
+  if (quality === 'Very poor') return 0
   const i = RANK.indexOf(qualityWord(quality))
   if (i < 0) return -1
   return i * 2 + (quality.includes(' · ') ? 0 : 1)

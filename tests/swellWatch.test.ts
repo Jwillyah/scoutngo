@@ -24,12 +24,12 @@ describe('the watch', () => {
       weekday,
     )
     expect(w?.date).toBe('2026-11-23')
-    expect(w?.words).toBe('Possible bigger swell Mon · models disagree · low confidence')
+    expect(w?.words).toBe('Big swell possible Mon · models disagree')
   })
 
   it('from one model read two ways it says "readings", never "models"', () => {
     const w = swellWatch([{ date: '2026-11-23', callHighFt: 2, readings: [R('A', 2), { model: 'A', read: 'the whole sea as one', faceFt: 4 }] }], weekday)
-    expect(w?.words).toBe('Possible bigger swell Mon · readings disagree · low confidence')
+    expect(w?.words).toBe('Big swell possible Mon · readings disagree')
   })
 
   it('nothing under 4 ft, a call over 3, no call, or past the week: no chip', () => {

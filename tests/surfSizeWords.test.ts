@@ -8,13 +8,14 @@ import { DEFAULT_UNITS } from '../src/lib/units.ts'
 /* SIMPLE-8, 4.13: under a foot of face the size is a word, by the number (src/core/surfSizeWords.ts). */
 describe('the surf size under a foot', () => {
   const words = (c: number) => surfSizeWords(c, surfCall({ centerFt: c, shape: 'Clean', side: null }, 0)?.words)
-  it('under 0.6 ft "Flat", 0.6 to under 1 ft "Ankle high", 1 ft and up the range', () => {
-    expect(SURF_SMALL_FT).toBe(0.6)
+  /* SIMPLE-8c, 8: Flat under 0.5 ft (it was 0.6): knee-high lines are not Flat. */
+  it('under 0.5 ft "Flat", 0.5 to under 1 ft "Ankle high", 1 ft and up the range', () => {
+    expect(SURF_SMALL_FT).toBe(0.5)
     expect(SURF_WORDS_UNDER_FT).toBe(1)
     expect(words(0)).toBe(FLAT_WORDS)
     expect(words(0.2)).toBe('Flat')
-    expect(words(0.59)).toBe('Flat')
-    expect(words(0.6)).toBe(ANKLE_WORDS)
+    expect(words(0.49)).toBe('Flat')
+    expect(words(0.5)).toBe(ANKLE_WORDS)
     expect(words(0.99)).toBe('Ankle high')
     /* SIMPLE-8b, 1.4: 1 to under 1.5 ft is "Ankle to knee", the body word's own size. */
     expect(words(1)).toBe('Ankle to knee')

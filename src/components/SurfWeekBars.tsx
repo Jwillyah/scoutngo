@@ -17,7 +17,7 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
     <div
       className="dsurf__week"
       role="img"
-      aria-label={`Seven days, each day's biggest hour and its likely range, coloured by quality: red Very poor, orange Poor, yellow Poor–fair, green Fair, blue Good; the scale to ${scale.topFt} ft.${best === null ? '' : ' The best day, the best quality then the biggest, is marked Best.'}`}
+      aria-label={`Seven days, each day's biggest hour and its likely range, coloured by its best part's quality, with three marks under each bar for the morning, midday and afternoon: red Very poor, orange Poor, yellow Poor–fair, green Fair, blue Good; the scale to ${scale.topFt} ft.${best === null ? '' : ' The best day, the best quality then the biggest, is marked Best.'}`}
       data-week-top={scale.topFt}
     >
       <div className="dsurf__axiscol" aria-hidden="true">
@@ -52,6 +52,14 @@ export function WeekBars({ week }: { week: SurfDay[] }) {
                 />
               )}
             </div>
+            {/* SIMPLE-8c, 6: the day's three parts, AM / midday / PM, each its own quality colour (src/core/surfDayParts.ts). */}
+            {d.call === null || d.parts === undefined ? null : (
+              <span className="dsurf__parts" aria-hidden="true" data-parts={d.date}>
+                {d.parts.map((pt) => (
+                  <i key={pt.name} className="dsurf__part" data-part={pt.name} data-sq={pt.step ?? undefined} />
+                ))}
+              </span>
+            )}
             <span className="dsurf__drange" data-day={d.date}>{d.call === null ? '—' : d.call.words.replace(/ ft$/, '')}</span>
             <span className={`dsurf__dq${d.call === null ? '' : ` dsurf__dq--${surfQualityTone(d.call.quality)}`}`} data-sq={d.call === null ? undefined : (surfQualityStep(d.call.quality) ?? undefined)}>{d.call === null ? '' : qualityWord(d.call.quality)}</span>
             {isBest ? <span className="dsurf__best">Best</span> : null}

@@ -11,7 +11,7 @@
 import { geoFetch } from './geoProxy.ts'
 import { msUntilNominatim, markNominatim, NOMINATIM_URL, PHOTON_URL } from './search.ts'
 import { exactName, minorRow, missing, sameHouse, type Address, type GeoAsk, type GeoRow } from '../core/spotSearch.ts'
-import { askText, parsePlaceQuery, type PlaceQuery } from '../core/placeQuery.ts'
+import { askText, parsePlaceQuery, withoutState, type PlaceQuery } from '../core/placeQuery.ts'
 import { biasBox } from '../core/geocode.ts'
 import type { LatLon } from '../core/geo.ts'
 import { distanceMeters } from '../core/geo.ts'
@@ -137,8 +137,11 @@ export const isTheName = (nameWords: readonly string[], r: GeoRow): boolean => r
 /** A row that IS the name typed, as a place a person would mean: the whole name, not a street or a locality. */
 export const isStrongName = (pq: Pick<PlaceQuery, 'nameWords' | 'allWords'>, r: GeoRow): boolean => !minorRow(r) && (exactName(pq.nameWords, r.name) || exactName(pq.allWords, r.name))
 
-/** `enter`: the person pressed Enter (search), so Nominatim is asked even when Photon has the name. */
-export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal, enter = false): Promise<GeoAnswer> {
+/** A row that holds every word of the name, in its name or its place line (rankResults' own test, src/core/spotSearch.ts): what the list would show. */
+export const holdsName = (nameWords: readonly string[], r: GeoRow): boolean => r.osmKey !== 'highway' && nameWords.length > 0 && (missing(nameWords, r.name) === 0 || missing(nameWords, `${r.name} ${r.where}`) === 0)
+
+/** `enter`: the person pressed Enter (search), so Nominatim is asked even when Photon has the name. `retried`: this is the one ask again without the state (SIMPLE-8c, 7). */
+export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal, enter = false, retried = false): Promise<GeoAnswer> {
   const stopped = () => signal?.aborted === true
   const variants = pq.variants.length > 0 ? pq.variants : [pq.raw]
   const text0 = askText(pq, variants[0])
@@ -194,6 +197,22 @@ export async function geocodePlace(pq: PlaceQuery, signal?: AbortSignal, enter =
   } else if (anywhere) {
     /* SIMPLE-8, 4.14: the US has the name, but a place abroad known the world over is the name too: it is kept, and ranked first (src/core/spotSearch.ts rankResults). */
     rows.push(...world.filter((r) => r.prominent === true && isStrongName(pq, r)))
+  }
+  /*
+   * SIMPLE-8c, 7: a state typed and nothing found by the name: asked once more without the state
+   * (src/core/placeQuery.ts withoutState), and only when both find nothing does the list say so.
+   */
+  const bare = retried || rows.some((r) => holdsName(pq.nameWords, r)) ? null : withoutState(pq.raw)
+  const pq2 = bare === null ? null : parsePlaceQuery(bare)
+  /* Not the same question twice: a town typed keeps its state ("zekes virginia beach va" is asked as "zekes Virginia Beach VA" either way). */
+  const same = pq2 !== null && askText(pq2, pq2.variants[0] ?? pq2.raw) === text0 && pq2.state !== null
+  if (pq2 !== null && !same) {
+    const again = await geocodePlace(pq2, signal, enter, true)
+    if (again.status === 'aborted') return again
+    if (again.status === 'ok') {
+      answered = true
+      rows.push(...again.rows)
+    }
   }
   return answered ? { status: 'ok', rows, addresses: [] } : { status: 'failed' }
 }

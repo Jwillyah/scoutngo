@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { surfNowFrom } from '../src/lib/useSurfNow.ts'
 import { spotStats } from '../src/core/spotSkill.ts'
+import { surfQualityStep } from '../src/core/surfWeekRows.ts'
 import { capeHenryAt, recordedDay, seaAt, spotPlace, TZ, VB } from './surfReplay.ts'
 
 /*
@@ -43,6 +44,8 @@ describe('17 Nov 7:05 AM, VB and 1st St', () => {
   it('with the station, the N wind sea that dominated the beach makes it "Poor · choppy" at VB', () => {
     const r = surfNowFrom(seaAt(d, VB, now), stats, now, TZ, capeHenryAt(now, VB.facing)?.obs ?? null)
     expect(r.now?.windSeaDominant).toBe(true)
-    expect(r.week[0].call?.quality).toBe('Poor · choppy')
+    /* SIMPLE-8c, 6: under a foot the call is "Very poor" (src/core/surfCall.ts VERY_POOR_UNDER_FT), the same first step as "Poor · choppy". */
+    expect(r.week[0].call?.quality).toBe(r.now!.centerFt < 1 ? 'Very poor' : 'Poor · choppy')
+    expect(surfQualityStep(r.week[0].call?.quality)).toBe(1)
   })
 })

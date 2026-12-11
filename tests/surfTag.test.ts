@@ -46,10 +46,11 @@ describe('the surf tag scale: Flat · Small · Rideable · Fun · Firing', () =>
     }
   })
 
-  it('boundaries: 0.6, 2.5 and 4 ft (Flat under 0.6 since Batch TRUTH: 12 Nov, ankle to knee, was Small)', () => {
-    expect([SURF_SMALL_FT, SURF_FUN_FT, SURF_FIRING_FT]).toEqual([0.6, 2.5, 4])
-    expect(surfTag(0.59, 'Clean')).toBe('Flat')
-    expect(surfTag(0.6, 'Clean')).toBe('Small')
+  /* SIMPLE-8c, 8: Flat under 0.5 ft (it was 0.6 since Batch TRUTH): knee-high lines are not Flat. */
+  it('boundaries: 0.5, 2.5 and 4 ft (Flat under 0.5 since SIMPLE-8c; 12 Nov, ankle to knee, was Small)', () => {
+    expect([SURF_SMALL_FT, SURF_FUN_FT, SURF_FIRING_FT]).toEqual([0.5, 2.5, 4])
+    expect(surfTag(0.49, 'Clean')).toBe('Flat')
+    expect(surfTag(0.5, 'Clean')).toBe('Small')
     expect(surfTag(2.49, 'Clean')).toBe('Small')
     expect(surfTag(2.5, 'Clean')).toBe('Fun')
     expect(surfTag(3.99, 'Clean')).toBe('Fun')

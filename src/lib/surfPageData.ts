@@ -278,13 +278,12 @@ export function modelDayReadings(models: readonly { model: string; marine: Hourl
 export const addDays =(iso: string, n: number): string => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
 /** Seven days from `today`, each its biggest hour (null where the forecast does not reach). */
-export function weekPeaks(marine: Hourly, wind: Hourly | null, today: string, timeZone: string, facing: number | null, stats: SpotStats, factor: number = BEACH_CAP, lean: SurfLean | null = null, shelter: Shelter | null = null, obs: SurfObs | null = null): { date: string; peak: RangeHour | null }[] {
+export function weekPeaks(marine: Hourly, wind: Hourly | null, today: string, timeZone: string, facing: number | null, stats: SpotStats, factor: number = BEACH_CAP, lean: SurfLean | null = null, shelter: Shelter | null = null, obs: SurfObs | null = null): { date: string; peak: RangeHour | null; hours: RangeHour[] }[] {
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i)
-    return {
-      date,
-      peak: peakHour(dayHours(marine, wind, date, timeZone, facing, stats, factor, lean, shelter, obs)),
-    }
+    /* SIMPLE-8c, 6: the day's hours kept beside its peak, for its three parts (src/core/surfDayParts.ts). */
+    const hours = dayHours(marine, wind, date, timeZone, facing, stats, factor, lean, shelter, obs)
+    return { date, peak: peakHour(hours), hours }
   })
 }
 

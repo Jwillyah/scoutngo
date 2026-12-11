@@ -6,10 +6,10 @@
  * whole feet can only say "0–1", which reads as "maybe a foot"; the size is
  * said as what it is instead, by the number:
  *
- *   under SURF_SMALL_FT (0.6 ft)  "Flat"        (src/core/surf.ts surfTag's
+ *   under SURF_SMALL_FT (0.5 ft)  "Flat"        (src/core/surf.ts surfTag's
  *                                                own Flat line, so the word
  *                                                and the tag never disagree)
- *   0.6 to under 1 ft             "Ankle high"
+ *   0.5 to under 1 ft             "Ankle high" (SIMPLE-8c, 8: from 0.5, it was 0.6)
  *   1 to under 1.5 ft             "Ankle to knee" (SIMPLE-8b, 1.4, below)
  *   1.5 ft and up                 the call's range, "1–2 ft" (surfCall)
  *

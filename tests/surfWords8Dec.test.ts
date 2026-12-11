@@ -122,7 +122,8 @@ describe('1.2: a short sea is never Fair (cap at Poor-Fair at 7 s or less)', () 
     expect(surfQuality(3, true, 'Bumpy', 6, { kt: 11, side: 'onshore' }, 10)).toBe('Fair · textured')
     /* SIMPLE-8b, 1.12: under 2 ft, Poor at best, before any cap. */
     expect(surfQuality(1.5, false, 'Clean', 6, null, 6)).toBe('Poor')
-    expect(surfQuality(0.5, false, 'Clean', 6, null, 6)).toBe('Poor')
+    /* SIMPLE-8c, 6: under a foot, Very poor. */
+    expect(surfQuality(0.5, false, 'Clean', 6, null, 6)).toBe('Very poor')
     expect(surfQuality(1.5, true, 'Bumpy', 5, { kt: 12, side: 'onshore' }, 5)).toBe('Poor · choppy')
   })
 
@@ -153,16 +154,17 @@ describe('1.2: the Surf page\'s wind tile under 5 kt says Calm, never "the side 
       expect(sea.facing).toBe(SANDBRIDGE.facing)
       expect(read.now!.windKt!).toBeLessThan(3)
       expect(windTurn(read.series, AT_SANDBRIDGE, TZ).side).toBeNull()
-      /* The tile now: Calm, the speed on the small line. */
+      /* The tile now (SIMPLE-8c, 6): Calm, the speed said once in the lead; "Calm" alone under half a knot. */
       const words = windTileWords(read.now!.windKt, `${Math.round(read.now!.windKt!)} kt`, null, null, sea.facing)
-      expect(words.lead).toBe('Calm')
-      expect(words.small).toBe(`${Math.round(kt)} kt`)
+      expect(words.lead).toBe(read.now!.windKt! < 0.5 ? 'Calm' : `Calm · ${Math.round(kt)} kt`)
+      expect(words.small).toBe(read.now!.windKt! < 0.5 ? 'under 5 kt' : '')
     }
   })
 
   it('3 to 5 kt: Calm, the side after it when the read has one', () => {
-    expect(windTileWords(4, '4 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: 'Calm', side: null, small: '4 kt NNW' })
-    expect(windTileWords(4.9, '5 kt NNW', 'offshore', 'onshore by 6 PM', 80)).toEqual({ lead: 'Calm', side: null, small: '5 kt NNW · onshore by 6 PM' })
+    /* SIMPLE-8c, 6: the speed said once, in the lead. */
+    expect(windTileWords(4, '4 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: 'Calm · 4 kt NNW', side: null, small: '' })
+    expect(windTileWords(4.9, '5 kt NNW', 'offshore', 'onshore by 6 PM', 80)).toEqual({ lead: 'Calm · 5 kt NNW', side: null, small: 'onshore by 6 PM' })
   })
 
   it('from 5 kt the side is the beach\'s, and with none the line says which is missing', () => {

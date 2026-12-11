@@ -19038,6 +19038,18 @@ canvas.rstrip__radar {
 .dsurf__day--later {
   opacity: 0.5;
 }
+/* SIMPLE-8c, 6: the day's three parts under its bar, AM / midday / PM (the colour: src/styles/surf-quality.css). */
+.dsurf__parts {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.dsurf__part {
+  width: 6px;
+  height: 4px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.18);
+}
 .dsurf__barbox {
   display: flex;
   align-items: flex-end;

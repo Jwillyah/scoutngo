@@ -30,12 +30,14 @@ describe('23 Nov: 2-3 ft, clean, 10 s, light offshore', () => {
 
 describe('the scale', () => {
   it('runs Poor, Fair, Good with size on clean water (SIMPLE-8b, 1.12: under 2 ft Poor at best)', () => {
-    expect([0.4, 1.5, 2.5, 5].map((ft) => surfQuality(ft, false, 'Clean'))).toEqual(['Poor', 'Poor', 'Fair', 'Good'])
+    /* SIMPLE-8c, 6: under a foot, Very poor. */
+    expect([0.4, 1.5, 2.5, 5].map((ft) => surfQuality(ft, false, 'Clean'))).toEqual(['Very poor', 'Poor', 'Fair', 'Good'])
   })
   it('the wind on the water drops it, never below Poor', () => {
     expect(surfQuality(5, false, 'Bumpy')).toBe('Fair')
     expect(surfQuality(2.5, false, 'Messy')).toBe('Poor')
-    expect(surfQuality(0.5, false, 'Messy')).toBe('Poor')
+    expect(surfQuality(1.5, false, 'Messy')).toBe('Poor')
+    expect(surfQuality(0.5, false, 'Messy')).toBe('Very poor')
     expect(surfQuality(2.5, false, null)).toBe('Poor-Fair')
   })
   it('a short period drops a step; not known changes nothing', () => {

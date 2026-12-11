@@ -56,9 +56,10 @@ describe('the band rule', () => {
     expect(surfBand(4.2)).toEqual([4, 6])
     expect(surfBand(5.6)).toEqual([5, 7])
   })
-  it('the size word from the same centre: Flat under 0.6 ft, Small to 2.5', () => {
-    expect(surfTag(0.5, 'Clean')).toBe('Flat')
-    expect(surfTag(0.6, 'Clean')).toBe('Small')
+  /* SIMPLE-8c, 8: Flat under 0.5 ft (it was 0.6): knee-high lines are not Flat. */
+  it('the size word from the same centre: Flat under 0.5 ft, Small to 2.5', () => {
+    expect(surfTag(0.45, 'Clean')).toBe('Flat')
+    expect(surfTag(0.5, 'Clean')).toBe('Small')
     expect(surfCall({ centerFt: 1.1, shape: 'Clean', side: 'offshore' }, 0)).toMatchObject({ words: '1–2 ft', size: 'Small', wind: 'clean, offshore', confidence: 'firm' })
     expect(surfCall({ centerFt: 1.1, shape: null, side: null }, 4)?.confidence).toBe('guess')
   })

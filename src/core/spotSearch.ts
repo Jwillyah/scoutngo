@@ -23,6 +23,7 @@ import type { SpotIn } from './bestSky.ts'
 import { findLocal, type Candidate, type Found } from './spotFind.ts'
 import { parsePlaceQuery, typeLabel, type PlaceQuery } from './placeQuery.ts'
 import { fold } from './worldPlace.ts'
+import { nicknameOf } from './placeNicknames.ts'
 
 const ORDINAL: Record<string, string> = { first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th', sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th' }
 const SAME: Record<string, string> = { street: 'st', avenue: 'ave', road: 'rd', drive: 'dr', north: 'n', south: 's', east: 'e', west: 'w', beach: 'beach', saint: 'st', mount: 'mt', point: 'pt', fishing: 'fishing' }
@@ -447,6 +448,18 @@ export function geoAsk(raw: string, localMatched: boolean): GeoAsk | null {
   const place = parsePlaceQuery(raw)
   if (address !== null) return { kind: 'address', address, text, place }
   return text === '' ? null : { kind: 'words', text, place }
+}
+
+/**
+ * SIMPLE-8c, 7: the nickname typed ("LBI", "OBX", src/core/placeNicknames.ts),
+ * as one row of its own, found on the phone before anything is asked: first
+ * in the list (rank -1, src/core/resultOrder.ts oneList), so "Nothing found"
+ * never shows for it. Empty when no nickname matched.
+ */
+export function nicknameResults(raw: string, from: LatLon | null): Result[] {
+  const n = nicknameOf(raw)
+  if (n === null) return []
+  return [{ id: `nick-${n.words[0]}`, name: n.name, where: n.where, at: n.at, group: 'spot', note: null, type: n.type, km: from === null ? null : distanceMeters(from, n.at) / 1000, match: 0, rank: -1 }]
 }
 
 /** One key per question: an answer to another question is not shown (E7). */

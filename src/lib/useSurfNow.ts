@@ -14,7 +14,8 @@ import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { spotKey, spotStats, type SpotStats } from '../core/spotSkill.ts'
 import { surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
 import { BEACH_CAP } from '../core/surf.ts'
-import { surfBand, surfCall, type SurfCall } from '../core/surfCall.ts'
+import { surfBand, surfCall, type SurfCall, type SurfQuality } from '../core/surfCall.ts'
+import { bestPart, bestWhen, dayParts, type DayPart, type PartHourIn } from '../core/surfDayParts.ts'
 import { buoySeaKinds } from '../core/surfTransform.ts'
 import { obsFresh, type StationObs } from '../core/nowcast.ts'
 import { sideWords } from '../core/homeDay.ts'
@@ -86,6 +87,32 @@ export interface SurfDay {
   call: SurfCall | null
   /** The readings the bigger-swell watch sets against the call (src/lib/surfPageData.ts dayReadings). */
   readings?: WatchReading[]
+  /** SIMPLE-8c, 6: the day's three parts, AM / midday / PM, each its own quality step (src/core/surfDayParts.ts); absent: not worked. */
+  parts?: DayPart[]
+  /** SIMPLE-8c, 6: when the day's best part comes, "by afternoon"; null when it is the morning or nothing earlier is worse. */
+  bestWhen?: string | null
+}
+
+/*
+ * THE DAY'S WORD IS ITS BEST PART (SIMPLE-8c, 6; 10 Dec, Long Beach Island:
+ * Tue "6–8 · Very poor" from its biggest hour, blown out in the morning,
+ * while Surfline had it green after). The days after today keep their size
+ * from their biggest hour, and take their quality from their best part
+ * (src/core/surfDayParts.ts bestPart): "Tue 6–8 · Good by afternoon". Today
+ * stays the hour now, the header's. No part called: the hour's own call.
+ */
+export function dayCall(call: SurfCall | null, parts: readonly DayPart[], dayIndex: number): SurfCall | null {
+  if (call === null || dayIndex === 0) return call
+  const b = bestPart(parts)
+  return b === null || b.part.quality === null ? call : { ...call, quality: b.part.quality as SurfQuality }
+}
+
+/** The day's hours as the parts read them: each one's local clock hour and its call's quality. */
+export function partHours(hours: readonly RangeHour[], timeZone: string, dayIndex: number): PartHourIn[] {
+  return hours.flatMap((h) => {
+    const n = wallClock(h.at, timeZone)?.hour ?? null
+    return n === null ? [] : [{ hour: n, quality: callOf(h, dayIndex)?.quality ?? null }]
+  })
 }
 
 /** The wind to the beach as the call says it. */
@@ -183,8 +210,10 @@ export function surfNowFrom(sea: SurfSea, stats: SpotStats, now: Date, timeZone:
   /* Today is called by the hour now, the home card's and the Surf page's head; the other days by their biggest hour. */
   const days = week.map((d, i) => {
     const hour = i === 0 ? hourNow : d.peak
+    /* SIMPLE-8c, 6: the day's three parts, and the day's word its best part's (dayCall). */
+    const parts = dayParts(partHours(d.hours, timeZone, i))
     /* Batch 3D, Section 3.2: and each other wave model's, where the screen asked them. */
-    return { date: d.date, hour, call: callOf(hour, i), readings: [...dayReadings(marine, d.date, timeZone, sea.facing, sea.factor), ...modelDayReadings(sea.models ?? [], d.date, timeZone, sea.facing, sea.factor)] }
+    return { date: d.date, hour, call: dayCall(callOf(hour, i), parts, i), parts, bestWhen: i === 0 ? null : bestWhen(parts), readings: [...dayReadings(marine, d.date, timeZone, sea.facing, sea.factor), ...modelDayReadings(sea.models ?? [], d.date, timeZone, sea.facing, sea.factor)] }
   })
   const watch = swellWatch(days.map((d) => ({ date: d.date, callHighFt: d.call?.highFt ?? null, readings: d.readings })), weekdayOf)
   return { now: hourNow, tomorrow, week: days, series, watch }

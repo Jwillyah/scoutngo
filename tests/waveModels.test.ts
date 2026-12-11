@@ -95,7 +95,7 @@ describe('17 Nov 7:05 AM at VB, the week the phone had, with the models beside i
     expect(ecmwf.map((x) => x.read)).toEqual(['the whole sea as one'])
     expect(ecmwf[0].faceFt).toBeGreaterThanOrEqual(WATCH_FT)
     expect(r.watch?.date).toBe('2026-11-23')
-    expect(r.watch?.words).toBe('Possible bigger swell Mon · models disagree · low confidence')
+    expect(r.watch?.words).toBe('Big swell possible Mon · models disagree')
   })
 
   it("doesn't fire: every model under 4 ft at the beach (0.6 m on Mon)", () => {

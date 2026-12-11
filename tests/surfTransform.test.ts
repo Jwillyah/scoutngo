@@ -146,7 +146,8 @@ describe('the quality words', () => {
     const h = rangeHourAt(D16.marine, wind, t, 100, NONE, 1)!
     expect(h.chop).toBe(true)
     expect(h.clean).toBe(false)
-    expect(h.quality).toBe('Poor · choppy')
+    /* SIMPLE-8c, 6: under a foot the call is "Very poor", the chop words' own first step. */
+    expect(h.quality).toBe(h.centerFt < 1 ? 'Very poor' : 'Poor · choppy')
     /* 8 kt cross-offshore is no longer "clean" (16 Nov), 7 kt still is (12 Nov). */
     expect(surfShape(8 * kt, 330, 100)).toBe('Bumpy')
     expect(surfShape(7 * kt, 210, 100)).toBe('Clean')

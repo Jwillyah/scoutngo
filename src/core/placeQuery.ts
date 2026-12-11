@@ -176,6 +176,23 @@ export function parsePlaceQuery(raw: string): PlaceQuery {
   return { raw: tidy, nameWords, categories, town, townStripped: found !== null, state, bias: town === null ? null : town.at, variants: [...new Set(variants)], country, allWords: words }
 }
 
+/*
+ * ONCE MORE WITHOUT THE STATE (SIMPLE-8c, 7; 10 Dec: "LBI new jersey" said
+ * "Nothing found by that name"). A state typed narrows what a gazetteer
+ * matches, and a name it does not file under that state is lost. When a
+ * search with a state finds nothing, it is asked once more with the state
+ * (and a zip after it) left off the end: "surf city new jersey" is "surf
+ * city". Null when no state was typed at the end, or nothing would be left.
+ */
+export function withoutState(raw: string): string | null {
+  let words = norm(raw.replace(/\s+/g, ' ').trim()).split(' ').filter((w) => w !== '')
+  if (words.length > 1 && /^\d{5}$/.test(words[words.length - 1])) words = words.slice(0, -1)
+  for (const n of [2, 1]) {
+    if (words.length > n && words.slice(-n).join(' ') in STATES) return words.slice(0, -n).join(' ')
+  }
+  return null
+}
+
 /** The words a geocoder is asked for one variant: the name, with the town and state when they were typed. */
 export function askText(pq: PlaceQuery, variant: string): string {
   /* A town that is part of the name is already in the variant: not said twice. */

@@ -24,11 +24,13 @@
 /* SVG bars (the home's Surf tile, the Surf page's 24 hours, its week). */
 .hpic--surf .hpic__bar[data-sq],
 .sglass__hbar[data-sq],
-.sglass__wbar[data-sq] {
+.sglass__wbar[data-sq],
+.sglass__wpart[data-sq] {
   fill: var(--sq);
 }
 /* Boxes and words (the week's bars and quality words, the legend's keys, the dots). */
 .dsurf__bar[data-sq],
+.dsurf__part[data-sq],
 .sglass__key[data-sq]::before,
 .sglass__how[data-sq],
 .sglass__step[data-sq] {

@@ -55,7 +55,7 @@ export interface SurfHourIn {
  * onshore (src/core/surf.ts MESSY_ONSHORE_MPS).
  */
 export const CHOP_WIND_KT = 10
-export type SurfQuality = 'Poor' | 'Poor-Fair' | 'Fair' | 'Good' | 'Poor · choppy' | 'Fair · textured'
+export type SurfQuality = 'Very poor' | 'Poor' | 'Poor-Fair' | 'Fair' | 'Good' | 'Poor · choppy' | 'Fair · textured'
 const CHOP_SIDES: ReadonlySet<WindSide> = new Set<WindSide>(['onshore', 'cross-onshore', 'cross-shore'])
 
 /** Whether a wind chops the water at this beach: CHOP_WIND_KT or more, from cross-shore round to onshore. */
@@ -180,7 +180,19 @@ export const shortDrive = (drivingS: number | null | undefined): boolean => driv
 export const POOR_FAIR_MIN_FT = 2
 const POOR_STEP = QUALITY_SCALE.indexOf('Poor')
 
+/*
+ * UNDER A FOOT IS VERY POOR (SIMPLE-8c, 6 and 8; 10 Dec, Long Beach Island:
+ * ours "0–1 · Poor", Surfline "0–1 · Very poor"; 11 Dec 7:30 AM, Virginia
+ * Beach: ours "Flat" over a "Poor" badge, the word and the badge at odds).
+ * A face under VERY_POOR_UNDER_FT is "Very poor" whatever the wind, the
+ * period or the chop: the first of the five steps (src/core/surfWeekRows.ts
+ * SURF_QUALITY_STEPS), the one "Flat" (under 0.5 ft, src/core/surf.ts
+ * SURF_SMALL_FT) always carries.
+ */
+export const VERY_POOR_UNDER_FT = 1
+
 export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null, wind: QualityWind | null = null, drivingS: number | null = null): SurfQuality {
+  if (Number.isFinite(centerFt) && centerFt < VERY_POOR_UNDER_FT) return 'Very poor'
   const kt = wind?.kt ?? null
   const capped = shortDrive(drivingS)
   if (chop) {

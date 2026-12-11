@@ -8,7 +8,8 @@
  * saved answers and by scripts/measure-search-address.mjs to record them.
  */
 import { distanceMeters, type LatLon } from '../src/core/geo.ts'
-import { geoAsk, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Result } from '../src/core/spotSearch.ts'
+import { geoAsk, localPool, nicknameResults, ownSpots, parseQuery, rankResults, rowQuery, type Result } from '../src/core/spotSearch.ts'
+import { nicknameOf } from '../src/core/placeNicknames.ts'
 import { geocodeAsk, PICKER_SPOTS } from '../src/lib/spotSearchData.ts'
 import { requestKey } from './geocodeKey.ts'
 
@@ -22,8 +23,9 @@ export interface PickerRun {
 /** One search, first run (no saved spots, no cached map spots, no position). */
 export async function runPicker(raw: string): Promise<PickerRun> {
   const q = parseQuery(raw)
-  const own = ownSpots(q, null, PICKER_SPOTS, localPool([], []))
-  const a = geoAsk(raw, own.length > 0)
+  /* SIMPLE-8c, 7: a nickname is a row of its own, and then nothing is asked (src/components/SpotPicker.tsx). */
+  const own = [...nicknameResults(raw, null), ...ownSpots(q, null, PICKER_SPOTS, localPool([], []))]
+  const a = nicknameOf(raw) === null ? geoAsk(raw, own.length > 0) : null
   if (a === null) return { results: rankResults(q, own, [], null), asked: null, status: 'not asked' }
   const answer = await geocodeAsk(a)
   const ok = answer.status === 'ok' ? answer : null

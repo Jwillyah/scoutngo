@@ -41,7 +41,8 @@ describe('quality: under 2 ft the best is Poor', () => {
   })
 
   it('a long period does not lift a small sea: 1.9 ft at 13 s, clean offshore, is still Poor', () => {
-    for (const ft of [0.4, 1, 1.5, 1.62, 1.99]) for (const s of [8, 10, 13, 16]) expect(surfQuality(ft, false, 'Clean', s, { kt: 6, side: 'offshore' }, s)).toBe('Poor')
+    /* SIMPLE-8c, 6: under a foot it is Very poor (tests/surfDayParts.test.ts); from 1 ft to 2, Poor. */
+    for (const ft of [1, 1.5, 1.62, 1.99]) for (const s of [8, 10, 13, 16]) expect(surfQuality(ft, false, 'Clean', s, { kt: 6, side: 'offshore' }, s)).toBe('Poor')
   })
 
   it('from 2 ft the old steps: Fair clean, Poor-Fair bumpy, Good from 4', () => {
@@ -100,14 +101,16 @@ describe('no clean window on a flat day: the home card, the Tide band, its Surf 
 })
 
 describe('the wind tile: calm claims no side', () => {
-  it('under 5 kt: "Calm · light W", no "offshore" after it', () => {
+  /* SIMPLE-8c, 6: the speed said once, in the lead ("Calm · 3 kt W"; it was "Calm · light W" over "3 kt W"). */
+  it('under 5 kt: "Calm · 3 kt W", no "offshore" after it', () => {
     const w = windTileWords(3, '3 kt W', 'offshore', null, 100, 270)
-    expect(w.lead).toBe('Calm · light W')
+    expect(w.lead).toBe('Calm · 3 kt W')
     expect(w.side).toBeNull()
     expect(`${w.lead}${w.side === null ? '' : ` · ${w.side}`}`).not.toMatch(/offshore|onshore|cross/)
   })
   it('a calm with no direction is "Calm"; from 5 kt the side follows the speed as before', () => {
-    expect(windTileWords(2, '2 kt', null, null, 100, null).lead).toBe('Calm')
+    expect(windTileWords(2, '2 kt', null, null, 100, null).lead).toBe('Calm · 2 kt')
+    expect(windTileWords(2, null, null, null, 100, null).lead).toBe('Calm')
     expect(windTileWords(7, '7 kt W', 'offshore', null, 100, 270)).toEqual({ lead: null, side: 'offshore', small: 'no onshore turn in 24 h' })
   })
 })

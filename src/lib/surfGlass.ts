@@ -76,7 +76,9 @@ export function summaryWords(best: BestStretch | null, bestHour: RangeHour | nul
   if (p === null || p.day.call === null) return { lead, pick: null }
   const name = p.index === 0 ? 'Today' : p.index === 1 ? 'Tomorrow' : weekday(p.day.date)
   const unsure = p.day.call.confidence === 'guess' || (watchDate !== null && p.day.date === watchDate)
-  return { lead, pick: unsure ? `Maybe ${name}: ${p.day.call.words}, ${p.day.call.quality}.` : `${name} is the pick: ${p.day.call.words}, ${p.day.call.quality}.` }
+  /* SIMPLE-8c, 6: the day's word is its best part, said with when it comes ("Good by afternoon", src/core/surfDayParts.ts). */
+  const quality = p.day.bestWhen == null ? p.day.call.quality : `${p.day.call.quality} ${p.day.bestWhen}`
+  return { lead, pick: unsure ? `Maybe ${name}: ${p.day.call.words}, ${quality}.` : `${name} is the pick: ${p.day.call.words}, ${quality}.` }
 }
 
 const ONSHORE = new Set(['onshore', 'cross-onshore'])
@@ -162,8 +164,15 @@ export function tabAtScroll<T extends string>(tops: readonly { tab: T; top: numb
  * or "Calm" alone when the calm has no direction. `side` is the side the tile
  * prints after the lead; null: none.
  */
+/*
+ * SAID ONCE (SIMPLE-8c, 6; the tile read "Calm · light N" and "4 kt N" under
+ * it). Under CALM_GLASSY_KT the lead carries the speed itself, "Calm · 4 kt
+ * N", and the small line only the turn, when there is one. With no speed
+ * known the lead keeps "Calm · light N" (or "Calm"), and the small line says
+ * "under 5 kt".
+ */
 export interface WindTileWords {
-  /** "Calm · light W" (or "Calm") under CALM_GLASSY_KT; null: the speed leads. */
+  /** "Calm · 4 kt N" (or "Calm · light W", "Calm" with no speed) under CALM_GLASSY_KT; null: the speed leads. */
   lead: string | null
   /** The side after the lead ("offshore"); null under CALM_GLASSY_KT or when not known. */
   side: string | null
@@ -171,7 +180,11 @@ export interface WindTileWords {
 }
 export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null): WindTileWords {
   if (windKt === null || !Number.isFinite(windKt)) return { lead: null, side, small: 'the forecast did not say' }
-  if (isCalmGlassy(windKt)) return { lead: fromDeg === null || !Number.isFinite(fromDeg) ? 'Calm' : `Calm · light ${compass(fromDeg)}`, side: null, small: [speed, turn].filter((x) => x !== null).join(' · ') || 'under 5 kt' }
+  if (isCalmGlassy(windKt)) {
+    /* Under half a knot the speed would say "0 kt": "Calm" says it. */
+    if (speed !== null && speed !== '' && windKt >= 0.5) return { lead: `Calm · ${speed}`, side: null, small: turn ?? '' }
+    return { lead: fromDeg === null || !Number.isFinite(fromDeg) ? 'Calm' : `Calm · light ${compass(fromDeg)}`, side: null, small: turn ?? 'under 5 kt' }
+  }
   if (turn !== null) return { lead: null, side, small: turn }
   if (side === null) return { lead: null, side, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
   return { lead: null, side, small: ONSHORE.has(side) ? 'onshore now' : 'no onshore turn in 24 h' }

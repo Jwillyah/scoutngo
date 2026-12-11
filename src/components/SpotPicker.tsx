@@ -2,7 +2,8 @@ import '../styles/search.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NEAREST_PICKS, nearSpots, roundToKm, savedByDistance } from '../core/knownSpots.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
-import { askKey, geoAsk, inChip, localPool, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
+import { nicknameOf } from '../core/placeNicknames.ts'
+import { askKey, geoAsk, inChip, localPool, nicknameResults, ownSpots, parseQuery, rankResults, rowQuery, type Group, type Result } from '../core/spotSearch.ts'
 import { kindWord, oneList, ROWS_FIRST } from '../core/resultOrder.ts'
 import type { Candidate } from '../core/spotFind.ts'
 import { mapsLinkWords, parseMapsLink } from '../core/mapsLink.ts'
@@ -121,10 +122,15 @@ export function SpotPicker({ title, saved, around, initialQuery = '', onPick, on
   const q = useMemo(() => parseQuery(query), [query])
   const from = around ?? centre?.at ?? null
   /* Batch 3D, Section 2: our spots first and on the phone: yours, the surf spots, the starter list, the map's cached spots; fuzzy, with aliases. */
-  const own = useMemo(() => (searching ? ownSpots(q, from, OWN, [...localPool(saved, osm), ...recents.map(recentCandidate)]) : []), [searching, q, from, saved, osm, recents])
+  /* SIMPLE-8c, 7: a nickname ("LBI", "OBX") is a row of its own, found on the phone before anything is asked (src/core/placeNicknames.ts). */
+  const own = useMemo(() => (searching ? [...nicknameResults(query, from), ...ownSpots(q, from, OWN, [...localPool(saved, osm), ...recents.map(recentCandidate)])] : []), [searching, query, q, from, saved, osm, recents])
   /* Batch SIMPLE-1, Section 2: an address, when the words are one and nothing here matched them; the words otherwise. */
   const ownFound = own.length > 0
-  const asked = useMemo(() => (searching ? geoAsk(query, ownFound) : null), [searching, query, ownFound])
+  /*
+   * SIMPLE-8c, 7: a nickname is answered on the phone and nothing is asked: the gazetteers do not know "lbi", and
+   * asked "long beach island" they read "beach" as a category and answer Long Island, NY (src/core/placeQuery.ts).
+   */
+  const asked = useMemo(() => (searching && nicknameOf(query) === null ? geoAsk(query, ownFound) : null), [searching, query, ownFound])
   const key = asked === null ? '' : askKey(asked)
   /* SIMPLE-8, 4.14: Enter asks at once, and asks Nominatim too (as you type only Photon is asked, Nominatim only when Photon has not the name). */
   const [enterFor, setEnterFor] = useState<string | null>(null)

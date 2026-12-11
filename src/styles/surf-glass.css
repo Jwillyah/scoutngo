@@ -375,3 +375,20 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* SIMPLE-8c, 6: the big-swell watch, its own line in the summary, under the first sentence. */
+.sglass__watch {
+  display: block;
+  margin-top: 6px;
+}
+/* SIMPLE-8c, 6: a day's part not called: a faint mark (a called one takes its quality colour, src/styles/surf-quality.css). */
+.sglass__wpart {
+  fill: rgb(255 255 255 / 0.18);
+}
+/* SIMPLE-8c, 6: a part's words ("wind chop · 4 s NE") wrap inside the tile, never past it; its height stays on one line. */
+.sglass__part span {
+  min-width: 0;
+}
+.sglass__part b {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

@@ -180,3 +180,24 @@ export const drivingPeriodS = (parts: readonly SwellPart[], facing: number | nul
 
 /** The row's name for the part that drives the call (SIMPLE-7b): a wind sea is never called a swell. */
 export const drivingPartLabel = (p: SwellPart | null): 'Swell' | 'Wind sea' => (p !== null && p.name === WIND_WAVES ? 'Wind sea' : 'Swell')
+
+/*
+ * WHICH PART IS WHICH, SAID ON THE ROW (SIMPLE-8c, 6; the Surf page's Swell
+ * tile read "0.7 ft · 12 s ESE" big over "2.3 ft · 4 s NE" small, and the
+ * small row looked like the bigger sea). Each row now says what kind of sea
+ * it is, by the one period rule (src/core/surfTransform.ts seaKind):
+ *
+ *   under WIND_SEA_MAX_S (6 s), or named wind waves   "wind chop"
+ *   GROUNDSWELL_FROM_S (12 s) and up                  "groundswell"
+ *   between                                           "swell"
+ *
+ * No period: the part's own name decides, wind waves "wind chop", else
+ * "swell". The tile says which one drives the forecast (swellOf).
+ */
+export const GROUNDSWELL_FROM_S = 12
+export type PartKindWord = 'groundswell' | 'swell' | 'wind chop'
+export function partKindWord(p: Pick<SwellPart, 'name' | 'periodS'>): PartKindWord {
+  if (p.periodS === null || !(p.periodS > 0)) return p.name === WIND_WAVES ? 'wind chop' : 'swell'
+  if (p.periodS < WIND_SEA_MAX_S) return 'wind chop'
+  return p.periodS >= GROUNDSWELL_FROM_S ? 'groundswell' : 'swell'
+}

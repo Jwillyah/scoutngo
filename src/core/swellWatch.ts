@@ -83,11 +83,19 @@ export interface WatchDayIn {
   readings: readonly WatchReading[]
 }
 
+/*
+ * SAID FIRST, NOT BURIED (SIMPLE-8c, 6; 10 Dec, Long Beach Island: Surfline
+ * 8–12 ft Tue while our week said 6–8, and the watch line sat in small type
+ * under the chart). The words lead with what matters: "Big swell possible
+ * Tue · models disagree" (it was "Possible bigger swell Tue · models
+ * disagree · low confidence"; "disagree" is the low confidence said once),
+ * and the Surf page puts the line in its summary, under the first sentence.
+ */
 export interface SwellWatch {
   date: string
   topFt: number
   models: number
-  /** "Possible bigger swell Mon · models disagree · low confidence". */
+  /** "Big swell possible Mon · models disagree". */
   words: string
 }
 
@@ -99,7 +107,7 @@ export function swellWatch(days: readonly WatchDayIn[], weekday: (iso: string) =
     if (big.length === 0) continue
     const models = new Set(d.readings.map((r) => r.model)).size
     const topFt = Math.max(...big.map((r) => r.faceFt))
-    return { date: d.date, topFt, models, words: `Possible bigger swell ${weekday(d.date)} · ${models >= 2 ? 'models' : 'readings'} disagree · low confidence` }
+    return { date: d.date, topFt, models, words: `Big swell possible ${weekday(d.date)} · ${models >= 2 ? 'models' : 'readings'} disagree` }
   }
   return null
 }

@@ -259,8 +259,9 @@ describe('SIMPLE-8, 1.2: the wind tile', () => {
     const still: Hourly = { times, values: { wind_speed_10m: flat(1.3), wind_direction_10m: flat(340) } }
     const h = page({ sea: { ...sea, wind: still } })
     const card = h.slice(h.indexOf('data-sg-card="wind"'), h.indexOf('</section>', h.indexOf('data-sg-card="wind"')))
-    /* SIMPLE-8b, 1.12: and calm claims no side, where the light air comes from instead. */
-    expect(card).toContain('data-wind-lead="Calm · light NNW"')
+    /* SIMPLE-8b, 1.12: and calm claims no side. SIMPLE-8c, 6: the speed said once, in the lead ("Calm · 3 kt NNW"), nothing under it. */
+    expect(card).toContain('data-wind-lead="Calm · 3 kt NNW"')
+    expect(card).not.toContain('data-wind-small')
     expect(text(card)).not.toMatch(/offshore|onshore|cross/)
     expect(text(card)).toMatch(/Calm/)
     expect(text(card)).toMatch(/3 kt/)
@@ -333,5 +334,32 @@ describe('SIMPLE-8b, 1.4: the hero says why', () => {
     expect(hero.startsWith(SURF_QUALITY_STEPS[surfQualityStep(c.quality)! - 1].word)).toBe(true)
     if (why !== null) expect(hero).toContain(` · ${why}`)
     if (h0.centerFt >= 1.5) expect(hero.endsWith(` · ${surfBodyWords(h0.centerFt, c.lowFt, c.highFt)}`)).toBe(true)
+  })
+})
+
+describe('SIMPLE-8c, 6: the week in parts, the watch up top, the swell rows named', () => {
+  it('each called day has three marks under its bar, AM / midday / PM, each its own step', () => {
+    const h = page()
+    const read = surfNowFrom(sea, NONE, NOW, TZ)
+    for (const d of read.week.filter((x) => x.call !== null)) {
+      const g = h.slice(h.indexOf(`data-parts="${d.date}"`), h.indexOf('</g>', h.indexOf(`data-parts="${d.date}"`)))
+      expect(g.match(/data-part="(AM|midday|PM)"/g)).toEqual(['data-part="AM"', 'data-part="midday"', 'data-part="PM"'])
+      for (const pt of d.parts ?? []) if (pt.step !== null) expect(g).toContain(`data-part="${pt.name}" data-sq="${pt.step}"`)
+    }
+  })
+  it('the swell rows say what they are; the lead says it drives the forecast', () => {
+    /* No buoy: the forecast's parts, an 8 s swell and its wind waves (no period given: named by the forecast). */
+    const h = page({ sea: { ...sea, buoy: null } })
+    const card = text(h.slice(h.indexOf('data-sg-card="swell"'), h.indexOf('</section>', h.indexOf('data-sg-card="swell"'))))
+    expect(card).toMatch(/swell · drives the forecast/)
+    expect(card).toMatch(/wind chop/)
+  })
+  it('the big-swell watch is in the summary, not under the week', () => {
+    const read = { ...surfNowFrom(sea, NONE, NOW, TZ), watch: { date: '2026-11-05', topFt: 8, models: 2, words: 'Big swell possible Thu · models disagree' } }
+    const h = page({ read })
+    const summary = h.slice(h.indexOf('data-sg-card="summary"'), h.indexOf('</section>', h.indexOf('data-sg-card="summary"')))
+    expect(summary).toContain('Big swell possible Thu · models disagree')
+    const week = h.slice(h.indexOf('data-sg-card="week"'), h.indexOf('</section>', h.indexOf('data-sg-card="week"')))
+    expect(week).not.toContain('data-swell-watch')
   })
 })
