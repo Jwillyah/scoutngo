@@ -1,8 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { savedTimeWords } from '../core/offlineForecast.ts'
 import { formatClock } from '../core/timezone.ts'
-import { lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
+import { CANT_REACH_WORDS, cantReachSays, lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
 import { connectivity } from '../lib/connectivity.ts'
+import { isInstalled } from '../lib/displayMode.ts'
+import { noAnswerRun, onNet } from '../lib/netLog.ts'
+
+const noAnswerNow = () => noAnswerRun()
 
 /*
  * THE ONE LINE ABOUT THE DATA (Batch SIMPLE-5, Section 0.8), at the top of
@@ -20,6 +24,10 @@ import { connectivity } from '../lib/connectivity.ts'
  *               src/lib/useOnline.ts useHomeOnline); when the connection comes back
  *               every source is asked again, with no tap
  *
+ *   can't reach (SIMPLE-8c, P0 b) in the installed app only, phone online and
+ *               the last requests unanswered: "Can't reach the internet from
+ *               the app. Check Settings › Cellular › Safari is on. Retry"
+ *
  * "showing 4:02 PM" is the time the oldest source that failed last answered;
  * with no answer ever, the line says nothing about a time it does not know.
  */
@@ -31,16 +39,24 @@ export function RefreshLine({ online, timeZone, now }: { online: boolean; timeZo
     if (online && !was.current) requestRefresh()
     was.current = online
   }, [online])
-  const says = lineSays(view, online, (d) => formatClock(d, timeZone), (d) => savedTimeWords(d.getTime(), now, timeZone))
+  const noAnswer = useSyncExternalStore(onNet, noAnswerNow, noAnswerNow)
+  const says = cantReachSays(
+    lineSays(view, online, (d) => formatClock(d, timeZone), (d) => savedTimeWords(d.getTime(), now, timeZone)),
+    isInstalled(),
+    typeof navigator === 'undefined' || navigator.onLine !== false,
+    noAnswer,
+  )
+  const cantReach = says.kind === 'failed' && says.words === CANT_REACH_WORDS
   return (
     <>
       <span className="homep__progress" data-refreshing={says.kind === 'refreshing' ? '' : undefined} data-engine={view.state} data-oldest-at={view.oldestAt ?? undefined} aria-hidden="true" />
       {says.kind === 'failed' || says.kind === 'offline' ? (
-        <p className="homep__alert homep__status" role="status" data-refresh-line={says.kind} title={view.reasons.join(' · ')}>
+        <p className="homep__alert homep__status" role="status" data-refresh-line={says.kind} data-cant-reach={cantReach ? '' : undefined} title={view.reasons.join(' · ')}>
           <span className="homep__statuswords">{says.words}</span>
           {says.kind === 'failed' ? (
             <>
-              {' · '}
+              {/* The can't-reach words end in a full stop: Retry follows them, no dot between. */}
+              {cantReach ? ' ' : ' · '}
               <button
                 type="button"
                 className="homep__retry"

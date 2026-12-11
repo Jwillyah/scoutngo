@@ -42,6 +42,31 @@ export function savedTimeWords(savedAt: number, now: Date, timeZone: string): st
   return `${day} ${clock}`
 }
 
+/*
+ * SIMPLE-8c, P0 (c): WHAT THE WEATHER PAGE SAYS ABOUT ITS FORECAST. Pure.
+ * 10 Dec on LTE the page said "…" and "Reading the forecast…" for ever: it
+ * could not tell asking from failed. Now:
+ *   asking, nothing kept      "…" and "Reading the forecast…"
+ *   failed, nothing kept      "—" and "The forecast did not arrive." (never a number it does not have)
+ *   failed, a kept forecast   the kept forecast, and "Forecast as of 7:46 AM" (another day: "Thu 7:46 AM")
+ */
+export type ForecastLoad = { state: 'asking' } | { state: 'failed' } | { state: 'ok'; fetchedAt: number; stale: boolean }
+export interface ForecastSays {
+  /** In place of a value the forecast would give. */
+  missing: string
+  /** In place of the forecast's words. */
+  words: string
+  /** "Forecast as of 7:46 AM" when a kept forecast stands in for one that failed; else null. */
+  asOf: string | null
+}
+export const FORECAST_ASKING = 'Reading the forecast…'
+export const FORECAST_FAILED = 'The forecast did not arrive.'
+export function forecastSays(load: ForecastLoad, now: Date, timeZone: string): ForecastSays {
+  if (load.state === 'asking') return { missing: '…', words: FORECAST_ASKING, asOf: null }
+  if (load.state === 'failed') return { missing: '—', words: FORECAST_FAILED, asOf: null }
+  return { missing: '—', words: 'The forecast did not say.', asOf: load.stale ? `Forecast as of ${savedTimeWords(load.fetchedAt, now, timeZone)}` : null }
+}
+
 /** The one line, offline: "Offline · forecast from 4:02 PM · may have changed"; no time known, "Offline". */
 export function offlineLine(savedAt: number | null, now: Date, timeZone: string): string {
   return savedAt === null ? 'Offline' : `Offline · forecast from ${savedTimeWords(savedAt, now, timeZone)} · may have changed`

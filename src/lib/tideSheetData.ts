@@ -189,6 +189,27 @@ export async function fetchBriefWind(at: LatLon, fresh: AskFresh = {}): Promise<
   return got.ok ? parseHourly(got.payload, BRIEF_WIND_NAMES) : null
 }
 
+/*
+ * SIMPLE-8c, P0 (c): THE BRIEF'S FORECAST WITH ITS AGE, for the Weather page.
+ * fetchBriefWind gives the hours and nothing about them; the page could not
+ * tell "still asking" from "asked and failed" (it said "Reading the
+ * forecast…" for ever, 10 Dec on LTE) nor a kept answer from a fresh one.
+ * `stale`: the store gave the last kept answer because a new one could not be
+ * had; `refreshing`: a kept answer given at once while the new one is out
+ * (ask again with wait: true for how that ended); hourly null: nothing kept.
+ */
+export interface BriefWindKept {
+  hourly: Hourly | null
+  fetchedAt: number | null
+  stale: boolean
+  refreshing: boolean
+}
+export async function fetchBriefWindKept(at: LatLon, fresh: AskFresh = {}): Promise<BriefWindKept> {
+  const got = await weatherJson(briefWindUrl(at), { maxAgeMs: fresh.maxAgeMs ?? SLOW_MAX_AGE_MS, timeoutMs: TIMEOUT_MS, wait: fresh.wait })
+  if (!got.ok) return { hourly: null, fetchedAt: null, stale: false, refreshing: false }
+  return { hourly: parseHourly(got.payload, BRIEF_WIND_NAMES), fetchedAt: got.fetchedAt, stale: got.stale, refreshing: got.refreshing === true }
+}
+
 /** Open-Meteo's minutely_15 block: each time the END of its 15 minutes (the value is the sum of the 15 minutes before it). Null without one. */
 export function parseQuarters(payload: unknown): { at: Date; mm: number | null }[] | null {
   const q = (payload as { minutely_15?: Record<string, unknown> })?.minutely_15

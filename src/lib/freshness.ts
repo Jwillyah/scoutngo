@@ -412,6 +412,24 @@ export function lineSays(view: EngineView, online: boolean, clock: (d: Date) => 
   return { kind: 'none' }
 }
 
+/*
+ * SIMPLE-8c, P0 (b): THE INSTALLED APP WITH NO WAY OUT. 10 Dec on LTE and 5G
+ * every request from the Home Screen app failed while a Firefox tab on the
+ * same phone worked; the cause (11 Dec 8:32) was Settings › Cellular › Safari
+ * switched off, which Home Screen apps obey. The phone says it is online, so
+ * it is not Offline; the line said "Couldn't refresh", which points nowhere.
+ * In the installed app, with the phone online and the last NO_ANSWER_RUN
+ * requests getting no answer at all (src/lib/netLog.ts noAnswerRun), the
+ * failed line says where to look instead. In a browser tab the words stay:
+ * a tab has its own browser's switch, and nothing here can tell which.
+ */
+export const CANT_REACH_WORDS = "Can't reach the internet from the app. Check Settings › Cellular › Safari is on."
+export const NO_ANSWER_RUN = 3
+export function cantReachSays(says: LineSays, installed: boolean, deviceOnline: boolean, noAnswer: number): LineSays {
+  if (says.kind !== 'failed' || !installed || !deviceOnline || noAnswer < NO_ANSWER_RUN) return says
+  return { kind: 'failed', words: CANT_REACH_WORDS }
+}
+
 let viewCache: { v: number; view: EngineView } | null = null
 const viewNow = (): EngineView => {
   if (viewCache === null || viewCache.v !== version) viewCache = { v: version, view: engineView() }

@@ -34,7 +34,8 @@ import { useNearMeSetting } from '../lib/nearMe.ts'
 import { useLiveSkySetting } from '../lib/liveSkySetting.ts'
 import { useForecastDetails } from '../lib/forecastDetailsSetting.ts'
 import { useGoAlertSetting } from '../lib/goAlert.ts'
-import { weatherSent } from '../lib/weatherStore.ts'
+import { COPY_N, netCopyText, netEntries, netLines, netRow, onNet } from '../lib/netLog.ts'
+import { connectivity } from '../lib/connectivity.ts'
 import { API_KEY_SAY, ApiKeyField } from './ApiKeyField.tsx'
 import { ActivityIcon } from './ActivityIcon.tsx'
 import { BuildStamp } from './BuildStamp.tsx'
@@ -660,6 +661,43 @@ function FailedRequests({ zone }: { zone: string }) {
   )
 }
 
+/*
+ * SIMPLE-8c, P0 (a): THE NETWORK LOG, the last COPY_N requests this session
+ * made (src/lib/netLog.ts), newest first: how long ago, the host, the status
+ * or the error, its kind (timeout, abort, offline, network), how long it took,
+ * and whether the service worker answered. Hosts and timings only: no path,
+ * no query, no coordinate. Copy puts the same lines on the clipboard, with the
+ * phone's network as the first line. Nothing is sent.
+ */
+function NetworkLog() {
+  /* Redrawn as the log grows; "12s ago" counts from then. */
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => onNet(() => setNow(Date.now())), [])
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
+  const list = [...netEntries()].reverse().slice(0, COPY_N)
+  const head = () => netLines(Date.now(), navigator.onLine !== false, connectivity.isOnline(), navigator.serviceWorker?.controller != null, null, 0)[0]
+  const copy = () => void copyText(netCopyText(Date.now(), head())).then((ok) => setCopied(ok ? 'yes' : 'no'))
+  return (
+    <div className="set2__errors" aria-label="Network log" data-net-log={list.length}>
+      <p className="set2__note">Network log · this session · last {list.length} of {COPY_N} · hosts and timings only</p>
+      <ul className="set2__log set2__errlog">
+        {list.length === 0 ? <li>No requests yet</li> : null}
+        {list.map((e, i) => (
+          <li key={i} className="set2__errmsg">
+            {netRow(e, now)}
+          </li>
+        ))}
+      </ul>
+      <div className="set2__erracts">
+        <button type="button" className="btn btn--small" onClick={copy}>
+          Copy
+        </button>
+      </div>
+      {copied === null ? null : <p className="set2__note" role="status">{copied === 'yes' ? 'Copied: paste it into a message. Nothing was sent.' : 'This browser would not copy. Press and hold a line to select its text.'}</p>}
+    </div>
+  )
+}
+
 function DebugPage(props: Props & { onBack: () => void }) {
   const [debugTouch, setDebugTouch] = useTouchDebug()
   const attempts = useLocateAttempts()
@@ -688,15 +726,8 @@ function DebugPage(props: Props & { onBack: () => void }) {
           </li>
         ))}
       </ul>
-      <p className="set2__note">Network log</p>
+      <NetworkLog />
       <ul className="set2__log">
-        {weatherSent()
-          .slice(-12)
-          .map((s, i) => (
-            <li key={i}>
-              {formatClock(new Date(s.at), zone)} {s.host} {s.status}
-            </li>
-          ))}
         <li>Hosts this session: {seenHosts().join(', ') || 'none yet'}</li>
       </ul>
     </section>

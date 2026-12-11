@@ -23,7 +23,9 @@ import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
-import { fetchBriefWind, fetchWeatherExtras, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
+import { fetchBriefWindKept, fetchWeatherExtras, hourlyAt, type BriefWindKept, type Hourly } from '../lib/tideSheetData.ts'
+import { forecastSays, type ForecastLoad } from '../core/offlineForecast.ts'
+import { useRefreshGeneration } from '../lib/freshness.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
@@ -105,14 +107,36 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const [picked, setPicked] = useState<number | null>(openAt)
   const hoursRef = useRef<HTMLOListElement | null>(null)
   const fr = useFogRain(venue, now, timeZone, { radar: nowcast?.radar ?? null })
+  /* SIMPLE-8c, P0 (c): asking, failed, or an answer and how old (src/core/offlineForecast.ts forecastSays). */
+  const [load, setLoad] = useState<ForecastLoad>({ state: 'asking' })
+  /* The one Retry and pull to refresh (src/lib/freshness.ts requestRefresh) ask again here too: a failed page is not failed for ever. */
+  const generation = useRefreshGeneration()
+  /* A new spot starts asking again: the last spot's forecast is not this one's (set while drawing, before the asking below). */
+  const spotKey = `${venue.lat},${venue.lon}`
+  const [askedFor, setAskedFor] = useState(spotKey)
+  if (askedFor !== spotKey) {
+    setAskedFor(spotKey)
+    setWx(null)
+    setExtra(null)
+    setLoad({ state: 'asking' })
+  }
   useEffect(() => {
     let live = true
-    void fetchBriefWind(venue).then((w) => live && setWx(w), () => undefined)
-    void fetchWeatherExtras(venue).then((x) => live && setExtra(x), () => undefined)
+    const take = (k: BriefWindKept) => {
+      if (!live) return
+      if (k.hourly !== null && k.fetchedAt !== null) {
+        setWx(k.hourly)
+        setLoad({ state: 'ok', fetchedAt: k.fetchedAt, stale: k.stale && !k.refreshing })
+      } else setLoad((was) => (was.state === 'ok' ? was : { state: 'failed' }))
+      /* A kept answer given at once while a new one is out: how that ended (new, or the kept one with its age). */
+      if (k.refreshing) void fetchBriefWindKept(venue, { wait: true }).then(take, () => undefined)
+    }
+    void fetchBriefWindKept(venue).then(take, () => live && setLoad((was) => (was.state === 'ok' ? was : { state: 'failed' })))
+    void fetchWeatherExtras(venue).then((x) => live && x !== null && setExtra(x), () => undefined)
     return () => {
       live = false
     }
-  }, [venue.lat, venue.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [venue.lat, venue.lon, generation]) // eslint-disable-line react-hooks/exhaustive-deps
   /* An hour opened from the home's strip: the strip scrolls sideways to show it (the page itself does not move). */
   useEffect(() => {
     if (openAt === null || view !== 'main') return
@@ -137,6 +161,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   /* ------------------------------------------------ now */
   const today = localDate(now, timeZone)
   /* SIMPLE-8, 4.1: now's temperature and today's high and low, the home tile's (src/lib/tempNowHere.ts): the nearest airport's report under an hour old, else the forecast, said as such; the high and low with the day's reports in them. */
+  const fsays = forecastSays(load, now, timeZone)
   const tn = tempNowHere(wx, obs, now, timeZone)
   const temp = tn.now.tempC
   /* An hour of the forecast's sky (src/core/skyWord.ts). */
@@ -425,12 +450,18 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
           </button>
         ) : null}
         <p className="wglass__temp num" role="status" data-shared="temp" data-value={temp === null ? '' : deg(temp)}>
-          {temp === null ? (wx === null ? '…' : '—') : deg(temp)}
+          {temp === null ? (wx === null ? fsays.missing : '—') : deg(temp)}
         </p>
         <p className="wglass__cond" data-condition>
           {condLine}
         </p>
         {hl}
+        {/* SIMPLE-8c, P0 (c): the kept forecast standing in for one that failed, said with its time. */}
+        {fsays.asOf === null ? null : (
+          <p className="wglass__src" data-as-of>
+            {fsays.asOf}
+          </p>
+        )}
         {/* SIMPLE-8, 4.1: where the temperature came from, quietly: "Oceana station · 7:35 AM", or "forecast". */}
         {/* "forecast" is said once: the condition line says it already when the sky word is the forecast's too. */}
         {temp === null || tn.source === null || (tn.now.from === 'forecast' && cond?.from === 'forecast') ? null : (
@@ -453,7 +484,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
       <section className="wglass__card wglass__summary" data-summary>
         <p className="wglass__words" data-fog-rain={fr.rainLine ?? undefined}>
-          {sentences.length > 0 ? sentences.join(' ') : wx === null ? 'Reading the forecast…' : `The forecast did not say.`}
+          {sentences.length > 0 ? sentences.join(' ') : wx === null ? fsays.words : `The forecast did not say.`}
         </p>
         <ol ref={hoursRef} className="hstrip wpage__hours wpage__hours--48 wglass__hours" aria-label="The next 48 hours: tap an hour for its values here">
           {strip.map((c) => {
