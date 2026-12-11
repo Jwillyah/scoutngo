@@ -199,6 +199,17 @@ export const WIND_CHARTS_MORE = false
 export const WIND_BAR_FIVE_DAY = false
 
 /**
+ * SIMPLE-8c, 1 (decided 9 Dec; boards docs/mockups/map3r.png, map3w.png,
+ * map3x.png): the Weather map, map first. ON: the chip row Wind · Rain ·
+ * Clouds beside ‹ back, the answer bubble on the dot-and-ring marker, one
+ * bottom card (Play, the big time and its tag, Live · 24 h · 3 days, one
+ * slider, the scale). OFF: the old timeline bar with its day chips and hour
+ * strip, the radar legend in the sheet, Map | Charts and the readout card,
+ * unchanged (1.5: "drop the day chips and the hour bar strip", hidden here).
+ */
+export const WEATHER_MAP_V3 = true
+
+/**
  * Batch SIMPLE-3, Section 4 (board Day_Sheet): ☰ › Plan a shoot opens the Day
  * sheet (src/components/DaySheetPage.tsx), and its "Add positions ›" is the
  * planner, unchanged. OFF: Plan a shoot opens the planner directly, as before.

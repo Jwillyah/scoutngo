@@ -10,6 +10,12 @@ import { barSpan, onBar, rainSpan, type WindHour, type WindStrip } from '../core
 import { cloudLines, tideLines } from '../core/markerReadout.ts'
 import { tideStateAt } from '../core/tide.ts'
 import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
+/* SIMPLE-8c, 1-4: the Weather map, map first. */
+import { HoldTip, WeatherChips, WeatherMapCard } from './WeatherMapV3.tsx'
+import { holdTipSeen, markHoldTipSeen } from '../lib/holdTip.ts'
+import { clampTo, cloudBubble, dayHour, forecastRainBubble, liveRainBubble, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
+import { useRainGrid } from '../lib/useRainGrid.ts'
+import { useFogRain } from '../lib/useFogRain.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { coastFacing } from '../lib/coast.ts'
 import { oceanFacing } from '../lib/waterNear.ts'
@@ -93,7 +99,7 @@ import { stormOnMap } from '../core/lightning.ts'
 import { FeaturesSheet, type WeatherLayer } from './FeaturesSheet.tsx'
 import { FEAT_PATH, featIcon } from './featIcons.tsx'
 import { RadarLegend, WeatherLayerCard } from './WeatherLayerCard.tsx'
-import { OPEN_RADAR_EVENT, OPEN_SKY_EVENT } from '../lib/pageEvents.ts'
+import { OPEN_RADAR_EVENT, OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from '../lib/pageEvents.ts'
 import { useSpecialNow } from '../lib/useSpecialNow.ts'
 import { specialNowLine } from '../core/specialLight.ts'
 import type { VenueCacheState } from '../lib/useVenueCache.ts'
@@ -109,7 +115,7 @@ import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
 import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
-import { DRONE_FLY_LABS_ONLY, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
+import { DRONE_FLY_LABS_ONLY, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
@@ -1623,10 +1629,17 @@ export function PlanMode({
     }
   }, [windMode, venue?.lat, venue?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
   const windWasOn = useRef(false)
+  /* SIMPLE-8c, 5: a chip switch on the Weather map keeps the time on show; the wind coming on does not take it back to now then. */
+  const keepAt = useRef<number | null>(null)
   useEffect(() => {
     if (windMode && !windWasOn.current) {
-      scrubTo(new Date())
-      pinNow.current = true
+      if (keepAt.current !== null) {
+        scrubTo(new Date(keepAt.current))
+        keepAt.current = null
+      } else {
+        scrubTo(new Date())
+        pinNow.current = true
+      }
     }
     windWasOn.current = windMode
   }, [windMode]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1647,6 +1660,10 @@ export function PlanMode({
   }, [showSky, skyLayer, venue, windSpotKey, windFacing?.key, place])
   /* The layer last picked: a radar time that arrives after the shooter picked something else is dropped (Batch N: Off, then the late answer turned radar back on). */
   const pickedWeather = useRef<WeatherLayer>('off')
+  /* SIMPLE-8c, 5: the radar frame a chip switch keeps, while the newest scan's answer is out. */
+  const keepRadar = useRef<number | null>(null)
+  /* SIMPLE-8c, 1.5: Live · 24 h · 3 days; a way in opens on its layer's own (openingRange). */
+  const [mapRange, setMapRange] = useState<MapRange>('24h')
   const pickWeather = (w: WeatherLayer) => {
     pickedWeather.current = w
     setTideOn(w === 'tide')
@@ -1660,7 +1677,9 @@ export function PlanMode({
       /* B3.7: the layer is up at once, on the last scan the clock says there is; the service's own word on its newest scan follows. */
       setRadarAt((cur) => cur ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 600_000))
       void radarValid().then((v) => {
-        if (pickedWeather.current === 'radar') setRadarAt(v ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 600_000))
+        /* SIMPLE-8c, 5: a Rain chip that kept an earlier frame holds it; the service's newest is for the radar opened at now. */
+        if (pickedWeather.current === 'radar' && keepRadar.current === null) setRadarAt(v ?? new Date(Math.floor(Date.now() / 300_000) * 300_000 - 600_000))
+        keepRadar.current = null
       })
     } else {
       setRadarAt(null)
@@ -1702,6 +1721,9 @@ export function PlanMode({
     setSheet('peek')
     setThreeD(false)
     setMarkerAt(null)
+    keepAt.current = null
+    /* An address coming back past the day ahead opens on 3 days, so its time is on the slider. */
+    setMapRange(at !== undefined && at - Date.now() > 24 * 3_600_000 ? '3d' : openingRange(layer))
     pickWeather(layer)
     /* G7: a way in is now, and held there; Back or a reload brings the time the address kept (src/core/weatherMapRoute.ts openingAt). */
     scrubTo(new Date(at ?? Date.now()))
@@ -2303,6 +2325,116 @@ export function PlanMode({
     return () => clearTimeout(t)
   }, [timelineLayer])
   const markerMoved = markerAt !== null
+
+  /*
+   * THE WEATHER MAP, MAP FIRST (Batch SIMPLE-8c, Sections 1-4; boards
+   * docs/mockups/map3r.png, map3w.png, map3x.png). Behind WEATHER_MAP_V3
+   * (src/core/weatherMapV3.ts): the chip row in the top bar, one card at the
+   * bottom, the answer bubble on the marker. The old bar, its day chips and
+   * hour strip, the radar legend in the sheet and the readout card are the
+   * flag off, kept.
+   */
+  const v3On = WEATHER_MAP_V3 && weatherMapOn && windView === 'map' && !threeD
+  const chipLayer: MapLayer = routeLayer ?? 'wind'
+  /* Rain on 24 h or 3 days: the model's rain, blue, from the clouds' own grid; the radar steps aside. */
+  const rainForecastOn = v3On && weatherLayer === 'radar' && mapRange !== 'live'
+  const radarLiveOn = v3On && weatherLayer === 'radar' && mapRange === 'live'
+  const v3Span = useMemo(() => rangeSpan(mapRange, Math.floor(stripNow.getTime() / 60_000) * 60_000, tz), [mapRange, stripNow, tz])
+  const v3At = radarLiveOn ? (radarShown?.getTime() ?? null) : (scrubbedAt?.getTime() ?? null)
+  const v3Stops = useMemo(() => (radarLiveOn && radarFrameList !== null ? radarFrameList.map((f) => f.at.getTime()).filter((t) => t >= v3Span.from - 600_000 && t <= v3Span.to + 600_000) : null), [radarLiveOn, radarFrameList, v3Span])
+  /* The frame on show: its own kind from the list; before the list has come, a scan time already past is a scan. */
+  const v3Frame = !radarLiveOn || radarShown === null ? null : (radarFrameList?.find((f) => f.at.getTime() === radarShown.getTime())?.kind ?? (radarShown.getTime() <= Date.now() ? 'radar' : 'nowcast'))
+  const v3Tag = sourceTag({
+    layer: chipLayer,
+    range: mapRange,
+    radarFrame: v3Frame,
+    /* The wind's number at now leaned to the spot's station (the one wind now): real data. */
+    stationNow: windHeadline !== null && stationObs !== null && v3At !== null && Math.abs(v3At - Date.now()) <= NOW_SLACK_MS,
+    satellite: sky.source.kind === 'satellite' && sky.frameAt !== null,
+  })
+  /*
+   * The grid under Rain on every range: its rain (blue) on 24 h and 3 days; on Live only its cloud, faint
+   * under the radar (3: "clouds drawn faint underneath the rain"), the hour that holds now. The clouds' own request.
+   */
+  const rainGridOn = v3On && weatherLayer === 'radar'
+  const rainCells = useRainGrid(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
+  const underRain = useMemo(() => (!rainGridOn || rainCells === null ? null : rainForecastOn ? rainCells : rainCells.map((c) => ({ ...c, rain: null }))), [rainGridOn, rainForecastOn, rainCells])
+  /* Live rain: the home's own reading (the same radar, stations and nowcast as its rain banner), at the marker. */
+  const liveRain = useFogRain(radarLiveOn ? marker : null, stripNow, tz, { radar: layerNow?.radar ?? null })
+  const inches = units.distance === 'ft'
+  const bubbleLines = useMemo<string[]>(() => {
+    if (!v3On || v3At === null || marker === null) return []
+    if (weatherLayer === 'radar') {
+      if (mapRange === 'live') return [...liveRainBubble(liveRain.rain, v3At, Date.now(), tz, inches)]
+      return rainCells === null ? ['Reading the forecast…'] : [...forecastRainBubble(rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), marker, dayHour(v3At, tz), inches)]
+    }
+    if (weatherLayer === 'clouds') {
+      const at = new Date(v3At)
+      const read = (k: string) => (briefHours === null ? null : hourlyAt(briefHours, k, at))
+      const day = getPosition(at, marker.lat, marker.lon).altitude > 0
+      return [...cloudBubble(read('cloud_cover'), read('cloud_cover_low'), read('cloud_cover_mid'), read('cloud_cover_high'), day)]
+    }
+    return []
+  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, tz, inches, briefHours])
+  /*
+   * The bubble's door: the layer's own page (1.4). Wind's is the one Wind page,
+   * Charts over the map (SIMPLE-8, 4.12; "Charts stays on the Wind page"), its
+   * Map the map again; Rain's the Weather page; Clouds' the Sky page.
+   */
+  const openBubble = useCallback(() => {
+    if (routeLayer === 'wind') setWindView('charts')
+    else window.dispatchEvent(new CustomEvent(routeLayer === 'radar' ? OPEN_WEATHER_EVENT : OPEN_SKY_EVENT))
+  }, [routeLayer])
+  /* The slider and Play: the radar's frames live, the forecast's hours otherwise. */
+  const onV3At = (ms: number) => {
+    if (radarLiveOn) {
+      const at = new Date(ms)
+      setRadarLatest(isNewestScan(radarListNow.current, at))
+      setRadarAt(at)
+      return
+    }
+    scrubTo(new Date(ms))
+  }
+  const onV3Range = (r: MapRange) => {
+    if (r === mapRange) return
+    const next = rangeSpan(r, Date.now(), tz)
+    setMapRange(r)
+    if (weatherLayer === 'radar' && r === 'live') {
+      setRadarLatest(true)
+      return
+    }
+    scrubTo(new Date(clampTo(next, v3At ?? Date.now())))
+  }
+  /* A chip keeps the time on show (5), held to the range. */
+  const pickV3 = (l: MapLayer) => {
+    if (l === chipLayer) return
+    const keep = v3At === null ? null : clampTo(v3Span, v3At)
+    keepAt.current = keep
+    keepRadar.current = l === 'radar' && mapRange === 'live' && keep !== null && Math.abs(keep - Date.now()) > NOW_SLACK_MS ? keep : null
+    pickWeather(l)
+    if (keep === null) return
+    if (l === 'radar' && mapRange === 'live') {
+      if (keepRadar.current !== null) {
+        setRadarLatest(false)
+        setRadarAt(new Date(keep))
+      }
+      return
+    }
+    scrubTo(new Date(keep))
+    if (l !== 'wind') keepAt.current = null
+  }
+  /* 1.6: "Hold anywhere to move the marker", a first-use tip; × or a hold puts it away for good. */
+  const [tipOpen, setTipOpen] = useState(() => !holdTipSeen())
+  const closeTip = () => {
+    setTipOpen(false)
+    markHoldTipSeen()
+  }
+  /* Offline (5): the card says how old the picture is, "as of 2:10 PM". */
+  const v3AsOf = useMemo(() => {
+    if (!v3On || online) return null
+    const saved = weatherLayer === 'radar' && mapRange === 'live' ? (radarShown?.getTime() ?? null) : venue === null ? null : weatherFetchedAt(briefWindUrl(venue))
+    return saved === null ? '—' : formatClock(new Date(saved), tz)
+  }, [v3On, online, weatherLayer, mapRange, radarShown, venue, tz])
   /*
    * ONE BANNER OVER THE MAP (Batch FIX 2.2, src/lib/nearMe.ts mapBanner): the
    * status line's lines that must show (where you are, no signal, the weather
@@ -3130,6 +3262,8 @@ export function PlanMode({
       /* Batch SIMPLE-5, B3.1: the Weather map is the whole map on every layer, not only Wind: the planner's chrome steps aside the same way. */
       data-wind-mode={windMode || weatherMapOn ? "" : undefined}
       data-layer-mode={timelineUp ? timelineLayer ?? undefined : undefined}
+      /* SIMPLE-8c, 1.1: the Weather map, map first: the planner's chrome and the sheet step aside (src/styles/weathermap.css). */
+      data-wmap={v3On ? '' : undefined}
       style={
         {
           ['--sheet-live-height' as string]: `${sheetHeight}px`,
@@ -3164,9 +3298,11 @@ export function PlanMode({
             onFlightAt={pf.addPoint}
             flight={card.kind === 'preflight' ? pf.features : null}
             guide={layerFC === null ? bow : { type: 'FeatureCollection', features: [...(bow?.features ?? []), ...layerFC.features] }}
-            radarAt={radarShown}
+            /* SIMPLE-8c, 3: on a forecast range the radar steps aside for the model's rain (rainCells). */
+            radarAt={rainForecastOn ? null : radarShown}
             rainEstimate={rainEstimate}
-            radarFrames={radarUp ? radarFrameList : null}
+            radarFrames={radarUp && !rainForecastOn ? radarFrameList : null}
+            rainCells={underRain}
             onRadarReady={setRadarReady}
             waterline={waterline !== null && waterline !== 'no-offset' ? { url: waterline.url, coordinates: waterline.coordinates } : null}
             lightmap={lightImage === null ? null : { url: lightImage.url, coordinates: lightImage.coordinates }}
@@ -3201,10 +3337,21 @@ export function PlanMode({
             onPilotMove={onPilotMove}
             onAimAt={onAimAt}
             onPositionMove={onPositionMove}
-            onLongPress={timelineLayer !== null ? setMarkerAt : onMeasurePress}
-            marker={timelineLayer === null ? null : marker}
-            markerLayer={timelineLayer === 'clouds' || timelineLayer === 'tide' ? timelineLayer : null}
-            markerLines={markerLines}
+            onLongPress={
+              v3On
+                ? (p: LatLon) => {
+                    setMarkerAt(p)
+                    if (tipOpen) closeTip()
+                  }
+                : timelineLayer !== null
+                  ? setMarkerAt
+                  : onMeasurePress
+            }
+            marker={v3On || timelineLayer !== null ? marker : null}
+            markerLayer={v3On ? (weatherLayer === 'clouds' ? 'clouds' : weatherLayer === 'radar' ? 'radar' : null) : timelineLayer === 'clouds' || timelineLayer === 'tide' ? timelineLayer : null}
+            markerLines={v3On ? bubbleLines : markerLines}
+            /* SIMPLE-8c, 1.4: the answer bubble on the marker, its tap the layer's page. */
+            bubbleOpen={v3On ? openBubble : null}
             scrubHeld={scrubHeld}
             sunAzimuth={sun === null ? null : sun.azimuth}
             axisAzimuth={nightAxis}
@@ -3273,7 +3420,8 @@ export function PlanMode({
               /* Batch TRUTH, Section 5: the buildings follow the view, and only when it leaves their box (src/core/buildingsBox.ts). */
               if (bounds !== undefined && venue !== null) setBuildingsArea((cur) => buildingsBox(bounds, venue, cur))
             }}
-            bottomInset={sheetHeight}
+            /* SIMPLE-8c, 1.1: no sheet under the Weather map; its one card floats over the map. */
+            bottomInset={v3On ? 0 : sheetHeight}
           />
           </ScreenBoundary>
         </Suspense>
@@ -3650,7 +3798,12 @@ export function PlanMode({
         onMenu={onMenu}
         menuOpen={menuOpen}
         pill={
-          windViewOn && weatherLayer !== 'wind' ? (
+          v3On ? (
+            /* SIMPLE-8c, 1.2: ‹ back and one glass chip row, Wind · Rain · Clouds; one tap switches. */
+            <div className="windtop" data-wind-view={windView ?? undefined}>
+              <WeatherChips layer={chipLayer} onPick={pickV3} onOff={() => onTimelinePick('off')} />
+            </div>
+          ) : windViewOn && weatherLayer !== 'wind' ? (
             /* Batch SIMPLE-5, B3.1: one screen, the Weather map; its name in the pill's place (Charts is the wind's, so it shows on Wind). */
             <div className="windtop" data-wind-view={windView ?? undefined}>
               <p className="windtop__title" data-weather-map-title>Weather map</p>
@@ -3739,12 +3892,40 @@ export function PlanMode({
       )}
 
       {/* Batch DRONE, Section 3: what the layer is read from, under the search, and the marker's hint and way home over the bar. */}
-      {(timelineUp || (weatherMapOn && weatherLayer === 'radar')) && layerSource !== null && sheet !== 'full' ? (
+      {!v3On && (timelineUp || (weatherMapOn && weatherLayer === 'radar')) && layerSource !== null && sheet !== 'full' ? (
         <p className="lmark-source" data-layer-source data-chip-layer={weatherMapOn ? routeLayer ?? undefined : undefined}>
           {layerSource}
         </p>
       ) : null}
-      {timelineUp && sheet === 'peek' && (holdHint || markerMoved) ? (
+      {v3On && venueWindow !== null ? (
+        <>
+          {/* SIMPLE-8c, 1.6: the first-use tip, and the way back to the spot once the marker is moved, over the card. */}
+          {tipOpen && !markerMoved ? <HoldTip onClose={closeTip} /> : null}
+          {markerMoved ? (
+            <button type="button" className="wmap-back lmark-back" data-back-to-spot onClick={() => setMarkerAt(null)}>
+              ◎ back to spot
+            </button>
+          ) : null}
+          {/* SIMPLE-8c, 1.5: ONE card for all three layers. */}
+          <WeatherMapCard
+            layer={chipLayer}
+            range={mapRange}
+            onRange={onV3Range}
+            span={v3Span}
+            at={v3At}
+            /* The radar's newest scan IS now on Live ("Now 4:10p RADAR · LIVE"), however many minutes old it is. */
+            now={radarLiveOn && newestScan !== null && v3At === newestScan ? newestScan : stripNow.getTime()}
+            timeZone={tz}
+            onAt={onV3At}
+            stops={v3Stops}
+            tag={v3Tag}
+            asOf={v3AsOf}
+            windUnit={units.wind}
+            onHold={setScrubHeld}
+          />
+        </>
+      ) : null}
+      {!v3On && timelineUp && sheet === 'peek' && (holdHint || markerMoved) ? (
         <div className="lmark-hint" style={{ bottom: `${sheetHeight + dockHeight + 10}px` }}>
           {holdHint ? <p className="lmark-hint__words">Hold anywhere to move the marker</p> : null}
           {markerMoved ? (
@@ -3813,7 +3994,7 @@ export function PlanMode({
             {/* In 3D the time bar always shows: the light, the shadows and the sky all run on it. Batch I: not over Sky fire, Special or Calendar, which read their own events. */}
             {/* Radar on (8 Nov): its legend and timeline take the time bar's place here, up at every height of the sheet. */}
             {/* Only on the map's own view (the home card, the radar card): a card that reads a moment keeps its time strip (Batch N; the surface audit). */}
-            {radarBarUp ? (
+            {v3On ? null : radarBarUp ? (
               <>
                 {/* Batch SIMPLE-2, Section 5: the bar's own chips over the radar's legend, so Wind · Radar · Clouds is one bar whichever is on. */}
                 <div className="ltl ltl--radar" data-layer-timeline="radar">

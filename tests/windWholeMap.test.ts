@@ -43,9 +43,9 @@ describe('the look', () => {
   it('fewer streaks zoomed out', () => {
     expect(particleCount(390, 844, 2)).toBeLessThan(particleCount(390, 844, 8) / 2)
   })
-  it('the legend line: 0 · 10 · 20 · 30+ knots, in the user\'s unit', () => {
-    expect(legendTicks('kt').map((t) => t.label)).toEqual(['0', '10', '20', '30+'])
-    expect(legendTicks('mph').map((t) => t.label)).toEqual(['0', '12', '23', '35+'])
+  it('the legend line: 0 · 10 · 20 · 35+ knots, in the user\'s unit (SIMPLE-8c, 2: the scale ends at 35 kt)', () => {
+    expect(legendTicks('kt').map((t) => t.label)).toEqual(['0', '10', '20', '35+'])
+    expect(legendTicks('mph').map((t) => t.label)).toEqual(['0', '12', '23', '40+'])
     expect(legendTicks('kt')[3].x).toBe(1)
   })
 })

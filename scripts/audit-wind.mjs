@@ -24,6 +24,15 @@
  *             "safe", nothing past 390 px, and no planner
  *   Map       Charts › Map is the map's wind again; Back is the home, the
  *             layers off
+ *
+ * SIMPLE-8c (11 Dec; board docs/mockups/map3x.png): the map is the screen.
+ * The top is ‹ back and the chip row Wind · Rain · Clouds (no Map | Charts
+ * on the map: "Charts stays on the Wind page"); the readout is the answer
+ * bubble, and a tap on it is Charts; the day bar's day chips and hour strip
+ * are gone (behind WEATHER_MAP_V3) for one card at the bottom: the time,
+ * the tag, Live · 24 h · 3 days, one slider, the kt scale. Its checks here:
+ * the card on the glass at 390 x 844, 390 x 664 and 412 x 915, under 15% of
+ * the full heights, a drag on its slider moving the time.
  */
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -161,8 +170,13 @@ try {
       const tabs = [...document.querySelectorAll('.topbar [data-wind-tab]')].map((t) => ({ text: t.textContent.trim(), on: t.getAttribute('aria-selected') === 'true' }))
       const chips = [...document.querySelectorAll('[data-wind-timebar] .ltl__seg [data-layer-pick]')].map((b) => (b.getAttribute('aria-checked') === 'true' ? '*' : '') + b.textContent.trim())
       const ring = document.querySelector('[data-layer-marker="wind"] .lmark__ring')
-      const sheet = document.querySelector('.sheet')
+      /* SIMPLE-8c: the new screen's floor is its one card (the sheet is not under it). */
+      const v3card = document.querySelector('.wmap-card')
+      const sheet = v3card ?? document.querySelector('.sheet')
       return {
+        v3: v3card !== null,
+        chipsV3: [...document.querySelectorAll('.wmap-chips [data-layer-pick]')].map((b) => (b.getAttribute('aria-checked') === 'true' ? '*' : '') + b.textContent.trim()),
+        timeV3: v3card?.querySelector('[data-map-time]')?.textContent?.trim() ?? null,
         layer: document.querySelector('.mode-plan')?.getAttribute('data-weather-layer') ?? null,
         view: document.querySelector('[data-wind-view]')?.getAttribute('data-wind-view') ?? null,
         tabs,
@@ -198,9 +212,17 @@ try {
     }
     if (m.layer !== 'wind' || m.view !== 'map') fail(`${label}: the Wind chip did not open the map's wind view (layer ${m.layer}, view ${m.view})`)
     else {
-      if (m.tabs.map((t) => t.text).join('|') !== 'Map|Charts' || !m.tabs[0].on || m.tabs[1].on) fail(`${label}: no Map | Charts at the top with Map on: ${JSON.stringify(m.tabs)}`)
-      if (m.chips.join(' · ') !== '*Wind · Radar · Clouds') fail(`${label}: the bar's chips read ${JSON.stringify(m.chips)}, not Wind (on) · Radar · Clouds`)
-      if (!m.atNow) fail(`${label}: the wind view did not open at now`)
+      if (m.v3) {
+        /* SIMPLE-8c, 1.1-1.2: no Map | Charts on the map; ‹ back and Wind · Rain · Clouds, Wind on; the card at now. */
+        if (m.tabs.length !== 0) fail(`${label}: Map | Charts is still on the map: ${JSON.stringify(m.tabs)}`)
+        /* And Off at its end (the plain map's door, the old bar's More › Off). */
+        if (m.chipsV3.join(' · ') !== '*Wind · Rain · Clouds · Off') fail(`${label}: the chip row reads ${JSON.stringify(m.chipsV3)}, not Wind (on) · Rain · Clouds · Off`)
+        if (!/^Now /.test(m.timeV3 ?? '')) fail(`${label}: the wind view did not open at now ("${m.timeV3}")`)
+      } else {
+        if (m.tabs.map((t) => t.text).join('|') !== 'Map|Charts' || !m.tabs[0].on || m.tabs[1].on) fail(`${label}: no Map | Charts at the top with Map on: ${JSON.stringify(m.tabs)}`)
+        if (m.chips.join(' · ') !== '*Wind · Radar · Clouds') fail(`${label}: the bar's chips read ${JSON.stringify(m.chips)}, not Wind (on) · Radar · Clouds`)
+        if (!m.atNow) fail(`${label}: the wind view did not open at now`)
+      }
       if (m.atSpot !== '1') fail(`${label}: the marker is not on the spot (${m.atSpot})`)
       if (m.page) fail(`${label}: a page is over the map's wind`)
       if (m.planner) fail(`${label}: the planner is on the map's wind`)
@@ -240,10 +262,47 @@ try {
         sheetTop: Math.round(document.querySelector('.sheet')?.getBoundingClientRect().top ?? -1),
       }
     })()`
-    const d0 = await ev(DAYBAR)
-    console.log(`  day bar: ${JSON.stringify(d0 === null ? null : { ...d0, plot: undefined, track: undefined, limit: undefined, thumb: undefined })}`)
-    if (d0 === null) fail(`${label}: no day bar on the wind`)
-    else {
+    const d0 = m.v3 ? null : await ev(DAYBAR)
+    if (m.v3) {
+      /*
+       * SIMPLE-8c, 1.5: the day chips and the hour strip are gone (WEATHER_MAP_V3): one card. On the glass at
+       * every size, under 15% of the full heights, and a drag on its slider moves the time.
+       */
+      const CARD = `(() => { const c = document.querySelector('.wmap-card'); if (!c) return null; const q = c.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, h: q.height, vw: innerWidth, vh: innerHeight, time: c.querySelector('[data-map-time]')?.textContent?.trim() ?? null, scale: c.querySelector('[data-scale]')?.dataset.scale ?? null } })()`
+      const c0 = await ev(CARD)
+      console.log(`  the card: ${JSON.stringify(c0)}`)
+      if (c0 === null) fail(`${label}: no card on the map's wind`)
+      else {
+        if (c0.h / c0.vh >= 0.15) fail(`${label}: the card is ${Math.round(c0.h)} px of ${c0.vh} (under 15%)`)
+        if (c0.scale !== 'wind') fail(`${label}: no kt scale on the wind's card (${c0.scale})`)
+        await page.locator('[data-range-pick="24h"]').first().tap().catch(() => fail(`${label}: no 24 h on the card`))
+        await wait(500)
+        await ev(`(() => { const el = document.querySelector('.wmap-slider__range'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '600'); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+        await wait(700)
+        const c1 = await ev(CARD)
+        console.log(`  the slider moved: ${JSON.stringify(c0.time)} -> ${JSON.stringify(c1?.time)}`)
+        if (c1 === null || c1.time === c0.time) fail(`${label}: a move of the card's slider left the time at ${JSON.stringify(c0.time)}`)
+        /* Back to now for what follows. */
+        await page.locator('[data-range-pick="live"]').first().tap().catch(() => undefined)
+        await ev(`(() => { const el = document.querySelector('.wmap-slider__range'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, String(Math.round(1000 * 2 / 3))); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+        await wait(700)
+      }
+      if (label === 'browser') {
+        for (const [vw, vh] of [[390, 664], [412, 915]]) {
+          await page.setViewportSize({ width: vw, height: vh })
+          await wait(900)
+          const c = await ev(CARD)
+          if (c === null || c.l < 0 || c.r > vw || c.b > vh || (vh >= 800 && c.h / vh >= 0.15)) fail(`${label}: the card does not fit ${vw} x ${vh}: ${JSON.stringify(c)}`)
+          await page.screenshot({ path: join(OUT, `wind-card-${vw}x${vh}.png`) })
+        }
+        await page.setViewportSize({ width: 390, height: 844 })
+        await wait(900)
+      }
+    }
+    if (!m.v3) console.log(`  day bar: ${JSON.stringify(d0 === null ? null : { ...d0, plot: undefined, track: undefined, limit: undefined, thumb: undefined })}`)
+    if (d0 === null) {
+      if (!m.v3) fail(`${label}: no day bar on the wind`)
+    } else {
       if (d0.tabs.length < 3 || d0.tabs.filter((t) => t.on).length !== 1) fail(`${label}: the day tabs are ${JSON.stringify(d0.tabs)}`)
       if (!d0.tabs.every((t) => /^[A-Z][a-z]{2}(calm|max \d+ \w+|—)$/.test(t.text))) fail(`${label}: a day tab does not read "Mon calm" or "Mon max 19 kt": ${JSON.stringify(d0.tabs.map((t) => t.text))}`)
       if (d0.tabs.some((t) => t.h < 44)) fail(`${label}: a day tab is under 44 px tall`)
@@ -293,7 +352,7 @@ try {
     }
     await page.screenshot({ path: join(OUT, `wind-daybar-${label}.png`) })
     /* The day bar at the other sizes it must hold (the contact sheets): a short phone and a tall one. */
-    if (label === 'browser') {
+    if (label === 'browser' && !m.v3) {
       for (const [vw, vh] of [[390, 664], [412, 915]]) {
         await page.setViewportSize({ width: vw, height: vh })
         await wait(900)
@@ -322,7 +381,9 @@ try {
      * rating), the station (Oceana airport from the NNE, its age) and the five
      * forecasts in one card, no model names, no "More details ›".
      */
-    await page.locator('[data-wind-tab="charts"]').first().tap().catch(() => fail(`${label}: no Charts at the top of the map's wind`))
+    /* SIMPLE-8c, 1.4: Charts is the bubble's door ("Charts stays on the Wind page"); before, the Charts tab at the top. */
+    if (m.v3) await page.locator('[data-bubble="wind"] .lmark__open').first().tap().catch(() => fail(`${label}: no answer bubble to open Charts from the map's wind`))
+    else await page.locator('[data-wind-tab="charts"]').first().tap().catch(() => fail(`${label}: no Charts at the top of the map's wind`))
     let w = null
     for (let i = 0; i < 20; i += 1) {
       await wait(500)

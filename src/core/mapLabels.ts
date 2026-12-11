@@ -74,7 +74,8 @@ export interface ScreenBox {
 }
 
 /** What counts as a control over the map, for MapLabels and the audits (scripts/audit-weather-map.mjs) alike. */
-export const MAP_CONTROLS = 'button, a, [role="tablist"], [role="status"], [data-layer-source], [data-radar-legend], .lmark__card, .wlay, .windtop'
+/* SIMPLE-8c, 1: and the Weather map's chip row, its one card, its tip and the answer bubble. */
+export const MAP_CONTROLS = 'button, a, [role="tablist"], [role="status"], [data-layer-source], [data-radar-legend], .lmark__card, .wlay, .windtop, .wmap-chips, .wmap-card, .wmap-tip'
 
 /** `avoid`: the controls over the map; no label is drawn under one, or within LABEL_CONTROL_GAP_PX of it. */
 export const LABEL_CONTROL_GAP_PX = 4

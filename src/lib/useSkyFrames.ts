@@ -117,6 +117,7 @@ export function useSkyFrames(
         at: cell.at,
         cover: cell.cover,
         wind: cell.wind,
+        rain: cell.rain,
       }))
       grids.current.set(hourKey, next)
       setCells(next)

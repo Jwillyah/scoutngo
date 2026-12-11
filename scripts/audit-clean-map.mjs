@@ -191,8 +191,9 @@ try {
         const again = JSON.parse(await ev(STATE))
         console.log(`  wind, Back, then Map: ${JSON.stringify(again)}`)
         if (again.layer !== 'wind') fail(`wind, Back, then Map: the Map button did not open the last layer used (wind): ${again.layer}`)
-        /* Off on the bar (under its More), then Back, then Map: the plain map. */
-        if ((await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) {
+        /* Off on the bar (under its More; SIMPLE-8c: on the new Weather map the chip row's last), then Back, then Map: the plain map. */
+        const v3 = await ev(`!!document.querySelector('.wmap-card')`)
+        if (v3 ? await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off") : (await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) {
           await wait(800)
           if (await ev(`!!document.querySelector('.topbar__back')`)) await tap(page.locator('.topbar__back'), "the map's Back")
           for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)

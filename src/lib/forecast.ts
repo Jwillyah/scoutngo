@@ -513,6 +513,13 @@ export interface GridCell {
    * one.
    */
   wind: LevelWind[]
+  /**
+   * SIMPLE-8c, 3: the model's rain in the hour, mm, for the Weather map's
+   * forecast rain (24 h / 3 days), asked in the SAME request as the cloud and
+   * the wind (one more variable on the same 25 points, no new call). Null
+   * where the forecast did not say: never read as dry.
+   */
+  rain: number | null
 }
 
 export type CloudGridResult =
@@ -549,6 +556,8 @@ export async function fetchCloudGrid(
       'cloud_cover_high',
       ...WIND_LEVELS_METERS.map((m) => `wind_speed_${m}m`),
       ...WIND_LEVELS_METERS.map((m) => `wind_direction_${m}m`),
+      /* SIMPLE-8c, 3: the forecast rain layer rides on this request (measurements/2026-12-11-map-calls.md). */
+      'precipitation',
     ].join(','),
     start_date: venueClock(when, timeZone).date,
     end_date: venueClock(when, timeZone).date,
@@ -597,6 +606,7 @@ export async function fetchCloudGrid(
           })(),
           fromDegrees: numberOrNull(hourly?.[`wind_direction_${metres}m`], row),
         })),
+        rain: numberOrNull(hourly?.precipitation, row),
       }
     })
 

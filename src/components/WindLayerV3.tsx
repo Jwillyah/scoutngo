@@ -20,6 +20,8 @@ import { isOffNow, seaLine, stationName, stationParts, windLines, type ReadoutLi
 import { shortStationName } from '../core/weatherMapRoute.ts'
 import { venueToday } from '../core/eventDay.ts'
 import { LayerMarker } from './LayerMarker.tsx'
+import { windBubble } from '../core/weatherMapV3.ts'
+import { windWords } from '../lib/windNow.ts'
 import { waterHead } from '../core/waterTemp.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import '../styles/wind.css'
@@ -84,9 +86,16 @@ interface Props {
   step?: number
   anchor?: { at: Date; wind: WindAt } | null
   onStrip?: (strip: WindStrip | null) => void
+  /**
+   * SIMPLE-8c, 1.4 / 2: the Weather map's answer bubble, "6 kt from the N" /
+   * "gusts 9 · cross-shore", a tap the Wind page. At now at the spot its number
+   * is the one wind now (`headline`: windNowAt, the Wind page's and the home
+   * tile's), never a second reading. Null: the readout card as before.
+   */
+  bubbleOpen?: (() => void) | null
 }
 
-export function WindLayerV3({ map, field, unit, spot, facing, status, when = null, marker, fetchAt = null, onRetry, model = 'blend', level = '10m', tempUnit = 'F', series = [], step = 0.25, anchor = null, onStrip }: Props) {
+export function WindLayerV3({ map, field, unit, spot, facing, status, when = null, marker, fetchAt = null, onRetry, model = 'blend', level = '10m', tempUnit = 'F', series = [], step = 0.25, anchor = null, onStrip, headline = null, bubbleOpen = null }: Props) {
   const colour = useRef<HTMLCanvasElement>(null)
   const trails = useRef<HTMLCanvasElement>(null)
   /* The screen's velocity grid, rebuilt when the map settles: px/s east and down per CELL_PX cell. */
@@ -437,13 +446,22 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
           waterText === null ? null : { text: waterText, tone: 'third' as const },
         ].filter((x): x is ReadoutLine => x !== null)
   const atSpot = spot !== null && centre !== null && distanceMeters(spot, centre) < 30
+  /* SIMPLE-8c, 2: ONE NUMBER. At now within 3 km of the spot the bubble is the one wind now (the Wind page's big number, the home's tile); elsewhere and off now the marker's own reading. */
+  const bubbleWind = nearSpot && !offNow && headline !== null ? { speedMps: headline.mps, fromDeg: headline.fromDeg, gust: headline.gustMps } : here
+  const bubbleSide = bubbleWind === null || bubbleWind.fromDeg === null || facing === null || !nearSpot ? null : beachSideWord(bubbleWind.speedMps, bubbleWind.fromDeg, facing)
+  /* The home tile's and the Wind page's own words for the one wind now (src/lib/windNow.ts windWords), for the one-number audit: only while the bubble IS that number. */
+  const bubbleShared = bubbleOpen !== null && nearSpot && !offNow && headline !== null ? { name: 'wind', value: windWords(headline, unit) ?? '' } : null
+  const bubble: ReadoutLine[] =
+    bubbleWind === null
+      ? [status === 'loading' ? 'Reading the wind…' : status === 'failed' ? 'Wind didn’t load' : 'No wind here']
+      : [...windBubble(say(bubbleWind.speedMps), bubbleWind.fromDeg, say(bubbleWind.gust), u, bubbleSide, say(0.514444) ?? 1)]
 
   return (
     <>
       {/* Batch SIMPLE-4, Section 2.1: the hours read from the blend where the model asked had none (src/core/windFill.ts), for the audits and Settings › Debug. */}
       <canvas ref={colour} className="windv3__field" aria-hidden="true" data-partial={partial ? '1' : '0'} data-from-blend={series.reduce((n, p) => n + (p.filled ?? 0), 0)} />
       <canvas ref={trails} className="windv3__trails" aria-hidden="true" />
-      <LayerMarker map={map} at={centre} lines={lines} layer="wind" atSpot={atSpot}>
+      <LayerMarker map={map} at={centre} lines={bubbleOpen === null ? lines : bubble} layer="wind" atSpot={atSpot} onOpen={bubbleOpen} shared={bubbleShared}>
         {here === null && status === 'failed' ? (
           <button type="button" className="windv3__retry" onClick={onRetry}>
             Retry

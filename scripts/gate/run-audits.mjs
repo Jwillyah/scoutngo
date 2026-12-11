@@ -84,6 +84,8 @@ export const AUDITS = [
   { name: 'weather', script: 'audit-weather.mjs', summary: /WEATHER PROBLEMS/ },
   /* Batch SIMPLE-5, B3: every way into the Weather map opens its layer, regional, on the dark map, labels clear of the controls, one map across layer switches, Back home. */
   { name: 'weather map', script: 'audit-weather-map.mjs', summary: /WEATHER MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
+  /* SIMPLE-8c, 3: a measurement, not a check: named only by hand (dry run), never in the gate's list (.githooks/pre-commit). */
+  { name: 'map calls', script: 'measure-map-calls.mjs', summary: /MAP CALLS PROBLEMS/, pattern: /PROBLEM|ABORTED|requests/, byNameOnly: true },
   { name: 'locate', script: 'audit-locate.mjs', summary: /LOCATE PROBLEMS/ },
   { name: 'safari tab', script: 'audit-safari-tab.mjs', summary: /SAFARI TAB PROBLEMS/ },
   { name: 'landscape', script: 'audit-landscape.mjs', summary: /LANDSCAPE PROBLEMS/ },
@@ -118,7 +120,7 @@ export const AUDITS = [
 ]
 
 const only = process.argv.slice(2)
-const todo = only.length === 0 ? AUDITS : AUDITS.filter((a) => only.includes(a.name) || only.includes(a.script))
+const todo = only.length === 0 ? AUDITS.filter((a) => a.byNameOnly !== true) : AUDITS.filter((a) => only.includes(a.name) || only.includes(a.script))
 if (todo.length === 0) {
   console.log(`${RED}no audit called ${only.join(', ')}${OFF}`)
   process.exit(2)

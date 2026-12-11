@@ -536,6 +536,9 @@
   /* SIMPLE-8, 4.10: sunrise and sunset ticked on the tide's axis (the sunrise bearing's warm orange). */
   --tide-sun-tick: #ffa04a;
   --d-drone: #f4b259;
+  /* SIMPLE-8c, 1.5: the Weather map's tag and slider, green for real data (radar, station, satellite), blue for the model's forecast (boards map3r/map3w). */
+  --map-live: #4cc98a;
+  --map-forecast: #8fd6ff;
   --d-day-bar: #8ec1f0;
   /* Batch SIMPLE-7, W1: the sky engine's middle stops (src/core/skyGlass.ts SKY_PALETTE; look-d.css's golden, cloud and rain grounds' own). */
   --sg-golden-mid: #8e4f7a;

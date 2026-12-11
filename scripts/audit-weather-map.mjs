@@ -51,6 +51,20 @@
  *
  * At 390 × 844 tab and home screen, 390 × 664 (WebKit) and 412 × 915
  * (Chromium). Screenshots of every look are the contact sheet's frames.
+ *
+ * SIMPLE-8c (11 Dec; boards docs/mockups/map3r.png, map3w.png, map3x.png):
+ * the map is the screen. What was the chip under the search and the radar
+ * legend in the sheet is now ONE card at the bottom: the big time and ONE tag
+ * (green RADAR · LIVE / STATION · LIVE / SATELLITE · LIVE for real data, blue
+ * FORECAST for the model's), Live · 24 h · 3 days, one slider, the scale; the
+ * chip row Wind · Rain · Clouds beside ‹ back; the answer bubble on the
+ * marker. Where the batch changed what is right the checks read the new card
+ * (the tag in the chip's place, the scale in the legend's), and, on the Wind
+ * tile's way in, every layer × every range: the card under 15% of the
+ * screen's height and on the glass, its ticks not cut, nothing over the
+ * bubble; the time kept across a layer switch; Play moving within the range
+ * and stopping at its end; Rain RADAR on Live and FORECAST on 24 h and 3
+ * days, never both.
  */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -83,6 +97,8 @@ const ENTRIES = [
   ['map button, radar kept', '.hdock__map', 'radar', 'radar'],
 ]
 const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
+/* SIMPLE-8c: the card's one tag, by layer. */
+const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · LIVE|FORECAST)$/ }
 const CLOCK = '2026-11-02T20:00:00Z'
 
 let problems = 0
@@ -135,8 +151,151 @@ const READ = (controls) => `JSON.stringify((() => {
     rainWord: document.querySelector('.wlay__rainword')?.textContent ?? null,
     nameCut: name === null ? null : name.scrollWidth > name.clientWidth + 1,
     home: document.querySelector('.home.homep') !== null,
+    /* SIMPLE-8c: the new screen's card, its tag and time, the scale, the chips and the bubble. */
+    v3: (() => {
+      const card = document.querySelector('.wmap-card')
+      if (card === null) return null
+      const b = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? { l: q.left, t: q.top, r: q.right, b: q.bottom } : null }
+      const tag = card.querySelector('[data-source-tag]')
+      const slider = card.querySelector('.wmap-slider')?.getBoundingClientRect()
+      return {
+        tag: tag?.dataset.sourceTag ?? null,
+        tagKind: card.dataset.tag ?? null,
+        time: card.querySelector('[data-map-time]')?.textContent?.trim() ?? null,
+        range: card.dataset.range ?? null,
+        at: card.dataset.at ?? null,
+        card: b(card),
+        h: card.getBoundingClientRect().height,
+        vh: innerHeight,
+        vw: innerWidth,
+        chips: b(document.querySelector('.wmap-chips')),
+        bubble: b(document.querySelector('[data-bubble]')),
+        bubbleText: document.querySelector('[data-bubble]')?.textContent?.trim() ?? null,
+        scale: card.querySelector('[data-scale]')?.dataset.scale ?? null,
+        scaleOn: (() => { const q = b(card.querySelector('[data-scale]')); return q !== null && q.l >= 0 && q.r <= innerWidth && q.b <= innerHeight })(),
+        /* A tick's label cut: outside the card or the screen, or wider than its box shows. */
+        cut: [...card.querySelectorAll('.wmap-tick, .wmap-scale__ticks > span, [data-map-time], [data-source-tag], [data-range-pick]')].filter((e) => { const q = e.getBoundingClientRect(); const c = card.getBoundingClientRect(); return q.left < c.left - 0.5 || q.right > c.right + 0.5 || q.right > innerWidth || q.left < 0 || e.scrollWidth > e.clientWidth + 1 }).map((e) => e.textContent.trim()),
+        ticks: [...card.querySelectorAll('.wmap-tick')].map((e) => e.textContent.trim()),
+        radarDrawn: vis('radar') !== 'none',
+        rainField: document.querySelector('.map__canvas[data-rain-field], [data-rain-field]')?.getAttribute('data-rain-field') ?? null,
+        slider: slider === undefined ? null : { l: slider.left, r: slider.right },
+      }
+    })(),
   }
 })())`
+
+/*
+ * SIMPLE-8c, 5: the controls under 15% of the screen's height, the card on the
+ * glass, nothing on it cut, nothing over the bubble (the card, the chips).
+ */
+function v3Fit(name, v) {
+  looked.fits = (looked.fits ?? 0) + 1
+  if (v.card === null) return fail(`${name}: no card on show`)
+  /* The batch's 15% is for the phones' full heights (390 x 844, 412 x 915); in Safari's 664 px tab it must still fit and leave the bubble alone. */
+  if (v.vh >= 800 && v.h / v.vh >= 0.15) fail(`${name}: the card is ${Math.round(v.h)} px, ${((v.h / v.vh) * 100).toFixed(1)}% of the screen's ${v.vh} px (under 15%)`)
+  if (v.card.l < 0 || v.card.r > v.vw || v.card.b > v.vh) fail(`${name}: the card runs off the screen: ${JSON.stringify(v.card)}`)
+  if (v.cut.length > 0) fail(`${name}: on the card, cut or off it: ${JSON.stringify(v.cut)}`)
+  if (v.ticks.length < 4 || v.ticks.length > 5) fail(`${name}: the slider has ${v.ticks.length} labelled ticks (${JSON.stringify(v.ticks)}), not 4-5`)
+  const over = (a, b) => a !== null && b !== null && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+  if (v.bubble === null) fail(`${name}: no answer bubble on the marker`)
+  else {
+    if (over(v.bubble, v.card)) fail(`${name}: the card is over the bubble: ${JSON.stringify({ bubble: v.bubble, card: v.card })}`)
+    if (over(v.bubble, v.chips)) fail(`${name}: the chip row is over the bubble: ${JSON.stringify({ bubble: v.bubble, chips: v.chips })}`)
+  }
+}
+
+const SET_SLIDER = (f) => {
+  const el = document.querySelector('.wmap-slider__range')
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  set.call(el, String(Math.round(f * 1000)))
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+async function v3Walk(page, label, name) {
+  const read = async () => JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+  const wait = (ms) => page.waitForTimeout(ms)
+  for (const L of ['wind', 'radar', 'clouds']) {
+    await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
+    await wait(800)
+    for (const R of ['live', '24h', '3d']) {
+      await page.click(`[data-range-pick="${R}"]`)
+      await wait(1500)
+      const t = await read()
+      looked.grid = (looked.grid ?? 0) + 1
+      const where = `${name}, ${L} · ${R}`
+      if (t.v3 === null) {
+        fail(`${where}: no card`)
+        continue
+      }
+      if (t.layer !== L || t.v3.range !== R) fail(`${where}: the map says ${t.layer} on ${t.v3.range}`)
+      v3Fit(where, t.v3)
+      if (t.v3.tag === null || !TAG[L].test(t.v3.tag)) fail(`${where}: the tag reads "${t.v3.tag}"`)
+      /* Rain: Live on a scan is RADAR, 24 h and 3 days the model's FORECAST; never both (one tag). */
+      if (L === 'radar' && R !== 'live' && t.v3.tag !== 'FORECAST') fail(`${where}: forecast rain tagged "${t.v3.tag}", not FORECAST`)
+      if (L === 'radar' && R === 'live' && t.v3.tag !== 'RADAR · LIVE') fail(`${where}: the radar's newest scan tagged "${t.v3.tag}", not RADAR · LIVE`)
+      if (L === 'radar' && R !== 'live' && t.v3.radarDrawn) fail(`${where}: the radar draws under the forecast rain`)
+      if (L === 'radar' && R !== 'live' && t.v3.rainField === null) fail(`${where}: no forecast rain field drawn (the grid's rain, blue)`)
+      await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-${R}.png`) })
+    }
+  }
+  /* The time kept across a layer switch: 24 h, the slider at the middle, Clouds then Rain then Wind keep it. */
+  await page.click(`.wmap-chips [data-layer-pick="wind"]`)
+  await page.click(`[data-range-pick="24h"]`)
+  await wait(600)
+  await page.evaluate(SET_SLIDER, 0.5)
+  await wait(800)
+  const kept = (await read()).v3?.at ?? null
+  for (const L of ['clouds', 'radar', 'wind']) {
+    await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
+    await wait(1500)
+    const t = await read()
+    looked.kept = (looked.kept ?? 0) + 1
+    const d = kept === null || t.v3?.at == null ? null : Math.abs(Date.parse(t.v3.at) - Date.parse(kept))
+    if (d === null || d > 30 * 60_000) fail(`${name}: switched to ${L} on 24 h the time went from ${kept} to ${t.v3?.at} (kept within the half hour)`)
+  }
+  /* Play within the range and stops at its end: near the end, Play, and it is at the end, stopped. */
+  await page.evaluate(SET_SLIDER, 0.9)
+  await wait(600)
+  const before = (await read()).v3
+  await page.click('.wmap-card [data-play]')
+  let after = before
+  for (let i = 0; i < 20; i += 1) {
+    await wait(500)
+    after = (await read()).v3
+    const playing = await page.evaluate(() => document.querySelector('.wmap-card [data-play]')?.getAttribute('aria-pressed'))
+    if (playing === 'false' && after.at !== before.at) break
+  }
+  looked.plays = (looked.plays ?? 0) + 1
+  const span = (await page.evaluate(() => document.querySelector('.wmap-card')?.dataset.span ?? '')).split(',').map(Number)
+  const playing = await page.evaluate(() => document.querySelector('.wmap-card [data-play]')?.getAttribute('aria-pressed'))
+  console.log(`    ${name}: Play from ${before.at} to ${after.at} (the range ends ${new Date(span[1]).toISOString()}), playing ${playing}`)
+  if (Date.parse(after.at) <= Date.parse(before.at)) fail(`${name}: Play did not move the time (${before.at})`)
+  if (Math.abs(Date.parse(after.at) - span[1]) > 60_000) fail(`${name}: Play stopped at ${after.at}, not the range's end ${new Date(span[1]).toISOString()}`)
+  if (playing !== 'false') fail(`${name}: Play is still on at the end of the range`)
+  /* Offline (5): Rain on Live keeps its last frame and says how old it is, "as of 4:10 PM", never LIVE. */
+  await page.click(`.wmap-chips [data-layer-pick="radar"]`)
+  await page.click(`[data-range-pick="live"]`)
+  await wait(1200)
+  await page.context().setOffline(true)
+  /* The app calls itself offline after its own check has failed for 30 s (src/lib/connectivity.ts OFFLINE_SPAN_MS): the clock is moved on past it. */
+  const readOff = () => page.evaluate(() => {
+    const t = document.querySelector('.wmap-card [data-source-tag]')
+    return { text: t?.textContent?.trim() ?? null, frame: document.querySelector('.wmap-card')?.dataset.radarFrame ?? null }
+  })
+  let off = await readOff()
+  for (let i = 0; i < 12 && !/as of/.test(off.text ?? ''); i += 1) {
+    await page.clock.fastForward(10_000).catch(() => undefined)
+    await wait(1000)
+    off = await readOff()
+  }
+  looked.offline = (looked.offline ?? 0) + 1
+  console.log(`    ${name}: offline, the card says "${off.text}" on ${off.frame}`)
+  if (!/ · as of \d{1,2}:\d{2}\s?[AP]M$/.test(off.text ?? '')) fail(`${name}: offline the card says "${off.text}", not "… · as of 2:10 PM"`)
+  if (/LIVE/.test(off.text ?? '')) fail(`${name}: offline the card still says LIVE: "${off.text}"`)
+  if (off.frame === null) fail(`${name}: offline no radar frame is kept on the map`)
+  await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-offline.png`) })
+  await page.context().setOffline(false)
+  await wait(800)
+}
 
 const km = (a, b) => {
   const R = 6371
@@ -162,13 +321,27 @@ function checkState(name, want, s) {
   if (s.imagery) fail(`${name}: satellite imagery is drawn under the weather layer`)
   if (s.others.length > 0) fail(`${name}: with ${want} selected another weather layer draws: ${s.others.join(', ')}`)
   if (!s.vector) fail(`${name}: the dark vector map is not on`)
-  if (s.chip === null || !CHIP[want].test(s.chip)) fail(`${name}: the chip reads "${s.chip}", not plain words for ${want}`)
-  if (s.chip !== null && /blend|surface|ecmwf|gfs|hrrr/i.test(s.chip)) fail(`${name}: jargon in the chip "${s.chip}"`)
+  if (s.v3 !== null) {
+    /* SIMPLE-8c: the tag is the chip's job now: what the time on show is read from, in one word set, never both. */
+    if (s.chip !== null) fail(`${name}: the old layer chip "${s.chip}" is still over the map`)
+    if (s.v3.tag === null || !TAG[want].test(s.v3.tag)) fail(`${name}: the card's tag reads "${s.v3.tag}", not one of ${TAG[want]}`)
+    if (s.v3.time === null || !/^(Now|Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}:\d{2}[ap]$/.test(s.v3.time)) fail(`${name}: the card's time reads "${s.v3.time}"`)
+    if (/blend|surface|ecmwf|gfs|hrrr/i.test(`${s.v3.tag} ${s.v3.bubbleText}`)) fail(`${name}: jargon on the card or the bubble: "${s.v3.tag}" / "${s.v3.bubbleText}"`)
+    v3Fit(name, s.v3)
+  } else {
+    if (s.chip === null || !CHIP[want].test(s.chip)) fail(`${name}: the chip reads "${s.chip}", not plain words for ${want}`)
+    if (s.chip !== null && /blend|surface|ecmwf|gfs|hrrr/i.test(s.chip)) fail(`${name}: jargon in the chip "${s.chip}"`)
+  }
   for (const l of s.labels) {
     looked.labels += 1
     for (const k of s.controls) if (l.l < k.r && k.l < l.r && l.top < k.b && k.t < l.b) fail(`${name}: the label "${l.t}" sits under ${k.n}`)
   }
-  if (want === 'radar') {
+  if (want === 'radar' && s.v3 !== null) {
+    /* SIMPLE-8c: the scale on the card in the legend's place: the radar's colours on Live, the forecast's blue otherwise. */
+    looked.legends += 1
+    if (s.v3.scale !== (s.v3.range === 'live' ? 'radar' : 'forecast-rain')) fail(`${name}: on ${s.v3.range} the rain scale is ${s.v3.scale}`)
+    if (!s.v3.scaleOn) fail(`${name}: the rain scale runs off the screen`)
+  } else if (want === 'radar') {
     if (s.legend === null) fail(`${name}: no radar legend`)
     else {
       looked.legends += 1
@@ -257,6 +430,11 @@ try {
             if (label === 'tab 390x844' || label === 'standalone 390x844' || label === 'tab 390x664' || label === 'android 412x915') await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-${next}-switched.png`) })
           }
         }
+        /*
+         * SIMPLE-8c, 5: EVERY LAYER × EVERY RANGE on the one card; the time kept
+         * across a layer switch; Play within the range, stopping at its end.
+         */
+        if (entry === 'wind tile' && s.v3 !== null) await v3Walk(page, label, name)
         /* Back leaves the Weather map for the home, and the address forgets the layer. */
         await page.goBack()
         let b = null
@@ -282,6 +460,7 @@ try {
   {
     const MORNING = '2026-12-06T14:18:00Z'
     const WANT = 'Sun 9:18 AM'
+    const WANT_V3 = 'Now 9:18a'
     const name = 'tab 390x844, wind tile at 9:18 AM'
     watchdog.note(name)
     const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/New_York' })
@@ -308,10 +487,11 @@ try {
       await page.click(ENTRIES[0][1])
       for (const wait of [2500, 6000]) {
         await page.waitForTimeout(wait)
-        const t = await page.evaluate(() => ({ time: document.querySelector('.ltl__time')?.textContent?.trim() ?? null, url: location.search }))
-        console.log(`    ${name}, +${wait} ms: the bar reads "${t.time}" · ${t.url}`)
+        /* SIMPLE-8c: on the new card the time is "Now 9:18a". */
+        const t = await page.evaluate(() => ({ time: document.querySelector('.ltl__time')?.textContent?.trim() ?? null, v3: document.querySelector('.wmap-card [data-map-time]')?.textContent?.trim() ?? null, url: location.search }))
+        console.log(`    ${name}, +${wait} ms: the bar reads "${t.v3 ?? t.time}" · ${t.url}`)
         looked.mornings = (looked.mornings ?? 0) + 1
-        if (t.time !== WANT) fail(`${name}: the bar reads "${t.time}", not now (${WANT})`)
+        if (t.v3 !== null ? t.v3 !== WANT_V3 : t.time !== WANT) fail(`${name}: the bar reads "${t.v3 ?? t.time}", not now (${t.v3 !== null ? WANT_V3 : WANT})`)
         if (!/[?&]t=now(&|$)/.test(t.url)) fail(`${name}: the address is "${t.url}", not t=now`)
       }
       const s = JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
@@ -453,7 +633,7 @@ try {
       const m = /\/256\/(\d+)\/(\d+)\/(\d+)\/0\//.exec(r.request().url())
       return m === null ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ status: 200, contentType: 'image/png', body: await estimateOnly(Number(m[1]), Number(m[2]), Number(m[3])) })
     })
-    const page = await ctx.newPage()
+    let page = await ctx.newPage()
     try {
       await page.clock.install({ time: new Date('2026-12-06T21:20:00Z') })
       await page.clock.resume()
@@ -461,24 +641,43 @@ try {
       await page.waitForSelector('.home.homep', { timeout: 20_000 })
       await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
       await page.locator('.hdock__map').filter({ visible: true }).first().click({ timeout: 20_000 })
-      await page.waitForSelector('.sheet__peek [data-radar-frames]', { timeout: 20_000 })
+      await page.waitForSelector('.sheet__peek [data-radar-frames], .wmap-card[data-radar-frames]', { timeout: 20_000 })
+      /* SIMPLE-8c: the frames are on the one card now; its slider is time, snapped to the frames. */
+      const V3 = await page.evaluate(() => document.querySelector('.wmap-card') !== null)
       /* Iowa State's stale time arrives late, as it did: give it the time to. */
       await page.waitForTimeout(3000)
       const idle = () => page.evaluate(() => new Promise((r) => { const m = window.__probe?.map; if (!m) return r(false); if (m.loaded() && m.areTilesLoaded()) return r(true); const t = setTimeout(() => r(false), 10000); m.once('idle', () => { clearTimeout(t); r(true) }) }))
-      const opened = await page.evaluate(() => ({
-        frame: document.querySelector('.sheet__peek [data-radar-frame]')?.getAttribute('data-radar-frame') ?? null,
-        words: document.querySelector('.sheet__peek [data-radar-frame]')?.textContent ?? null,
-        index: Number(document.querySelector('.sheet__peek .rslide__range')?.value ?? -1),
-        tiles: window.__probe?.map?.getSource('radar')?.tiles?.[0] ?? null,
-        chip: document.querySelector('[data-layer-source]')?.textContent?.trim() ?? null,
-        n: Number(document.querySelector('.sheet__peek [data-radar-frames]')?.getAttribute('data-radar-frames') ?? 0),
-        estimateKey: document.querySelector('[data-legend-estimate]') !== null,
-      }))
+      const opened = await page.evaluate((v3) => {
+        const card = document.querySelector('.wmap-card')
+        const stops = (card?.dataset.radarStops ?? '').split(',').filter(Boolean).map(Number)
+        const span = (card?.dataset.span ?? '0,1').split(',').map(Number)
+        return v3
+          ? {
+              frame: card.dataset.radarFrame ?? null,
+              words: `${card.querySelector('[data-map-time]')?.textContent ?? ''} ${card.querySelector('[data-source-tag]')?.dataset.sourceTag ?? ''}`,
+              index: stops.indexOf(Date.parse(card.dataset.radarFrame ?? '')),
+              tiles: window.__probe?.map?.getSource('radar')?.tiles?.[0] ?? null,
+              chip: card.querySelector('[data-map-time]')?.textContent?.trim() ?? null,
+              n: Number(card.dataset.radarFrames ?? 0),
+              estimateKey: false,
+              stops,
+              span,
+            }
+          : {
+              frame: document.querySelector('.sheet__peek [data-radar-frame]')?.getAttribute('data-radar-frame') ?? null,
+              words: document.querySelector('.sheet__peek [data-radar-frame]')?.textContent ?? null,
+              index: Number(document.querySelector('.sheet__peek .rslide__range')?.value ?? -1),
+              tiles: window.__probe?.map?.getSource('radar')?.tiles?.[0] ?? null,
+              chip: document.querySelector('[data-layer-source]')?.textContent?.trim() ?? null,
+              n: Number(document.querySelector('.sheet__peek [data-radar-frames]')?.getAttribute('data-radar-frames') ?? 0),
+              estimateKey: document.querySelector('[data-legend-estimate]') !== null,
+            }
+      }, V3)
       console.log(`    ${name}: opened on ${opened.frame} "${opened.words}" (frame ${opened.index} of ${opened.n}) · tiles …${String(opened.tiles).slice(-42)} · chip "${opened.chip}"`)
       if (opened.frame !== new Date(NEWEST * 1000).toISOString()) fail(`${name}: the radar opened on ${opened.frame}, not the newest scan ${new Date(NEWEST * 1000).toISOString()}`)
-      if (!/radar, latest/.test(opened.words ?? '')) fail(`${name}: the slider reads "${opened.words}", not "radar, latest"`)
+      if (!(V3 ? /^Now 4:10p RADAR · LIVE$/ : /radar, latest/).test(opened.words ?? '')) fail(`${name}: the slider reads "${opened.words}", not ${V3 ? '"Now 4:10p RADAR · LIVE"' : '"radar, latest"'}`)
       if (!String(opened.tiles).includes(`/v2/radar/${NEWEST}/`)) fail(`${name}: the map draws ${opened.tiles}, not the newest scan's tiles (the slider and the map disagree)`)
-      if (!/4:10\s?PM/.test(opened.chip ?? '')) fail(`${name}: the chip reads "${opened.chip}", not the newest scan's time (4:10 PM)`)
+      if (!(V3 ? /4:10p/ : /4:10\s?PM/).test(opened.chip ?? '')) fail(`${name}: the ${V3 ? 'card' : 'chip'} reads "${opened.chip}", not the newest scan's time (4:10 PM)`)
       if (opened.estimateKey) fail(`${name}: the legend shows the satellite estimate's key with the estimate off`)
       await page.screenshot({ path: join(OUT, 'tab-390x844-radar-dry-opened.png') })
       /* The whole 100 mi round the pier on the glass. */
@@ -514,13 +713,17 @@ try {
         }
         return { inside, outside, sat: where.sat, r: Math.round(where.r) }
       }
-      const step = (i) => page.evaluate((k) => { const el = document.querySelector('.sheet__peek .rslide__range'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, String(k)); el.dispatchEvent(new Event('input', { bubbles: true })) }, i)
+      const step = (i) =>
+        V3
+          ? page.evaluate(SET_SLIDER, (opened.stops[i] - opened.span[0]) / (opened.span[1] - opened.span[0]))
+          : page.evaluate((k) => { const el = document.querySelector('.sheet__peek .rslide__range'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, String(k)); el.dispatchEvent(new Event('input', { bubbles: true })) }, i)
       let worst = { inside: 0, frame: null }
       for (let i = 0; i < opened.n; i += 1) {
         await step(i)
         await idle()
         await page.waitForTimeout(300)
-        const f = await page.evaluate(() => document.querySelector('.sheet__peek [data-radar-frame]')?.getAttribute('data-radar-frame') ?? null)
+        const f = await page.evaluate(() => document.querySelector('.sheet__peek [data-radar-frame], .wmap-card[data-radar-frame]')?.getAttribute('data-radar-frame') ?? null)
+        if (V3 && f !== new Date(opened.stops[i]).toISOString()) fail(`${name}: the slider at frame ${i} shows ${f}, not ${new Date(opened.stops[i]).toISOString()}`)
         const d = await added()
         looked.dryFrames = (looked.dryFrames ?? 0) + 1
         if (d.sat !== 'none') fail(`${name}: on ${f} the satellite's infrared picture is drawn under the radar`)
@@ -530,9 +733,32 @@ try {
       console.log(`    ${name}: ${looked.dryFrames ?? 0} frames, most radar pixels within 100 mi of the pier ${worst.inside}${worst.frame ? ` (${worst.frame})` : ''}`)
       if ((looked.dryFrames ?? 0) < opened.n || opened.n === 0) fail(`${name}: could not look: ${looked.dryFrames ?? 0} of ${opened.n} frames looked at`)
       if (worst.inside > 0) fail(`${name}: on a dry afternoon the radar drew ${worst.inside} px within 100 mi of Virginia Beach (frame ${worst.frame})`)
-      /* Could it see rain at all? The estimate on (the radar bar's ⋯), back on the newest scan. */
-      await page.locator('.sheet__peek [data-layer-chips="radar"] .ltl__more').first().click({ timeout: 4000 })
-      await page.locator('[data-rain-estimate]').first().click({ timeout: 4000 })
+      /*
+       * Could it see rain at all? The estimate on, back on the newest scan. SIMPLE-8c: the new card has
+       * no ⋯ (the estimate's switch was the old bar's; kept with it behind the flag), so the phone's own
+       * setting is turned on and the map opened again.
+       */
+      if (V3) {
+        await page.evaluate(() => localStorage.setItem('scoutngo.rainEstimate.v1', 'on'))
+        /* A new tab (this one resumes the planner it left, the session's own), the phone's storage shared: in by the Map button, Radar kept. */
+        await page.close()
+        page = await ctx.newPage()
+        await page.clock.install({ time: new Date('2026-12-06T21:20:00Z') })
+        await page.clock.resume()
+        await page.goto(`${APP_ORIGIN}/`)
+        await page.waitForSelector('.home.homep', { timeout: 20_000 })
+        await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
+        await page.locator('.hdock__map').filter({ visible: true }).first().click({ timeout: 20_000 })
+        await page.waitForSelector('.wmap-card[data-radar-frames]', { timeout: 20_000 }).catch(async (e) => {
+          await page.screenshot({ path: join(OUT, 'tab-390x844-radar-estimate-frames-failed.png') })
+          throw e
+        })
+        await page.waitForTimeout(3000)
+        await page.evaluate((vb) => window.__probe.map.jumpTo({ center: [vb.lon, vb.lat], zoom: 5.6 }), VB)
+      } else {
+        await page.locator('.sheet__peek [data-layer-chips="radar"] .ltl__more').first().click({ timeout: 4000 })
+        await page.locator('[data-rain-estimate]').first().click({ timeout: 4000 })
+      }
       await step(opened.index)
       await idle()
       await page.waitForTimeout(500)
@@ -541,7 +767,7 @@ try {
       console.log(`    ${name}: estimate on: ${on.outside} px past radar's reach, ${on.inside} px within 100 mi (radius ${on.r} px); legend key ${key}`)
       await page.screenshot({ path: join(OUT, 'tab-390x844-radar-estimate-on.png') })
       if (on.outside < 300) fail(`${name}: could not look: with the estimate on, only ${on.outside} px of rain on the glass past radar's reach`)
-      if (!key) fail(`${name}: the estimate is on but the legend has no "satellite est." key`)
+      if (!key && !V3) fail(`${name}: the estimate is on but the legend has no "satellite est." key`)
       looked.dry = 1
     } catch (error) {
       fail(`${name}: could not look: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
@@ -562,5 +788,8 @@ if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries}
 if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
 if (looked.legends === 0) fail('no radar legend was looked at')
 if ((looked.dry ?? 0) < 1) fail('the dry afternoon under radar (H8) was not looked at')
+/* SIMPLE-8c, 5: the new card's walk (each look's Wind tile way in: 9 layer × range, 3 switches, Play, offline). */
+if ((looked.grid ?? 0) < LOOKS.length * 9) fail(`only ${looked.grid ?? 0} of ${LOOKS.length * 9} layer × range looks on the new card`)
+if ((looked.kept ?? 0) < LOOKS.length * 3 || (looked.plays ?? 0) < LOOKS.length || (looked.offline ?? 0) < LOOKS.length) fail(`the new card's time kept / Play / offline looked at ${looked.kept ?? 0} / ${looked.plays ?? 0} / ${looked.offline ?? 0} times`)
 console.log(`\n=== WEATHER MAP PROBLEMS: ${problems} ===`)
 process.exit(problems === 0 ? 0 : 1)

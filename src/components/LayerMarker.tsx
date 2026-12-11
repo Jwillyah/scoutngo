@@ -27,13 +27,21 @@ interface Props {
   layer: string
   /** Whether the marker sits on the spot (the back-to-spot chip hides then). */
   atSpot: boolean
+  /**
+   * SIMPLE-8c, 1.3/1.4: the Weather map's answer bubble. The marker is the
+   * planner's dot and ring (SIMPLE-8b 1.2) with a soft glow, the card a small
+   * glass bubble of one or two lines, and a tap on it opens the layer's page.
+   */
+  onOpen?: (() => void) | null
+  /** SIMPLE-8c, 2: the value every screen shares (data-shared, scripts/audit-one-number.mjs): the bubble's wind at now at the spot. */
+  shared?: { name: string; value: string } | null
 }
 
 /** The card's gap from the marker's centre, and the screen's edge it keeps off. */
 const GAP = 30
 const EDGE = 8
 
-export function LayerMarker({ map, at, lines, children, layer, atSpot }: Props) {
+export function LayerMarker({ map, at, lines, children, layer, atSpot, onOpen = null, shared = null }: Props) {
   const mark = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const lat = at?.lat ?? null
@@ -64,7 +72,7 @@ export function LayerMarker({ map, at, lines, children, layer, atSpot }: Props) 
        * buttons: on the right of the marker at 390 x 664 the card covered the
        * compass.
        */
-      const avoid: Rect[] = [...document.querySelectorAll('[data-layer-source], .rail2__btn, .lmark-hint__words, .lmark-back')]
+      const avoid: Rect[] = [...document.querySelectorAll('[data-layer-source], .rail2__btn, .lmark-hint__words, .lmark-back, .wmap-tip')]
         .map((e) => e.getBoundingClientRect())
         .filter((q) => q.width > 0 && q.height > 0)
         .map((q) => ({ x: q.left - box.left, y: q.top - box.top, w: q.width, h: q.height }))
@@ -76,7 +84,8 @@ export function LayerMarker({ map, at, lines, children, layer, atSpot }: Props) 
        */
       const shown = (sel: string) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.height > 0)
       const top = Math.max(0, ...shown('.topbar').map((q) => q.bottom - box.top))
-      const sheetTop = Math.min(box.height, ...shown('.sheet').map((q) => q.top - box.top))
+      /* SIMPLE-8c, 1.5: the Weather map's one bottom card is the floor too. */
+      const sheetTop = Math.min(box.height, ...shown('.sheet, .wmap-card').map((q) => q.top - box.top))
       const fit = { avoid, px: p.x, py: p.y, w: c.offsetWidth, h: c.offsetHeight, boxW: box.width, boxH: box.height, gap: GAP, edge: EDGE, top, bottom: Math.max(0, box.height - sheetTop) }
       let at = readoutBeside(fit)
       if (at.maxWidth !== null) {
@@ -109,6 +118,26 @@ export function LayerMarker({ map, at, lines, children, layer, atSpot }: Props) 
     placeNow.current()
   })
   if (at === null) return null
+  if (onOpen !== null) {
+    /* SIMPLE-8c, 1.4: the bubble, its first line the answer, the second what qualifies it; the whole bubble is the door to the layer's page. */
+    return (
+      <>
+        <div ref={mark} className="lmark lmark--dot" data-layer-marker={layer} data-at-spot={atSpot ? '1' : '0'} aria-hidden="true">
+          <span className="lmark__ring" />
+        </div>
+        <div ref={card} className="lmark__card lmark__card--bubble" data-marker-readout={layer} data-bubble={layer}>
+          <button type="button" className="lmark__open" onClick={onOpen} aria-label={`${lines.map((l) => (typeof l === 'string' ? l : 'text' in l ? l.text : `${l.name} ${l.rest}`)).join(', ')}. Open the ${layer === 'radar' ? 'Weather' : layer === 'clouds' ? 'Sky' : 'Wind'} page`}>
+            {lines.map((l, i) => (
+              <span key={i} className={`lmark__line ${i === 0 ? 'lmark__line--value' : 'lmark__line--third'}`} data-shared={i === 0 && shared !== null ? shared.name : undefined} data-value={i === 0 && shared !== null ? shared.value : undefined}>
+                {typeof l === 'string' ? l : 'text' in l ? l.text : `${l.name} ${l.rest}`}
+              </span>
+            ))}
+          </button>
+          {children}
+        </div>
+      </>
+    )
+  }
   return (
     <>
       <div ref={mark} className="lmark" data-layer-marker={layer} data-at-spot={atSpot ? '1' : '0'} aria-hidden="true">

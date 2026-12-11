@@ -62,11 +62,12 @@ describe('the field', () => {
 
 describe('the colours, the legend, the particles', () => {
   it('runs blue at calm to red at 30 kt and over, with the board\'s stops', () => {
-    expect(windRgb(0)).toEqual([59, 91, 170])
-    expect(windRgb(30 / 1.9438444924406)).toEqual([217, 83, 79])
-    expect(windRgb(50)).toEqual([217, 83, 79])
-    expect(legendStops('kt')).toEqual(['0', '5', '10', '15', '20', '25', '30+'])
-    expect(legendStops('mph')[6]).toBe('35+')
+    /* SIMPLE-8c, 2: Windy's ramp, purple-blue calm to violet from 35 kt. */
+    expect(windRgb(0)).toEqual([86, 78, 178])
+    expect(windRgb(30 / 1.9438444924406)).toEqual([216, 66, 70])
+    expect(windRgb(50)).toEqual([172, 72, 192])
+    expect(legendStops('kt')).toEqual(['0', '5', '10', '15', '20', '25', '30', '35+'])
+    expect(legendStops('mph')[7]).toBe('40+')
   })
   it('scales particles with the screen and the zoom, capped', () => {
     expect(particleCount(390, 844, 12)).toBeGreaterThan(particleCount(390, 844, 5))

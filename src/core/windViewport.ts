@@ -159,15 +159,20 @@ export function sampleField(f: Field, lat: number, lonIn: number): { u: number; 
 /* ------------------------------------------------------------- the colours */
 
 export const KT_PER_MPS = 1.9438444924406
-/** The board's legend, knots, and the colour at each stop. */
+/*
+ * The legend, knots, and the colour at each stop. SIMPLE-8c, 2 (board
+ * docs/mockups/map3x.png, Windy's ramp): purple-blue calm, blue, teal, green,
+ * yellow, orange, red, and violet from 35 kt. It was 0-30+ ending at red.
+ */
 export const SCALE: readonly { kt: number; rgb: [number, number, number] }[] = [
-  { kt: 0, rgb: [59, 91, 170] },
-  { kt: 5, rgb: [52, 136, 196] },
-  { kt: 10, rgb: [43, 179, 160] },
-  { kt: 15, rgb: [76, 190, 110] },
-  { kt: 20, rgb: [196, 204, 76] },
-  { kt: 25, rgb: [232, 176, 74] },
-  { kt: 30, rgb: [217, 83, 79] },
+  { kt: 0, rgb: [86, 78, 178] },
+  { kt: 5, rgb: [58, 118, 200] },
+  { kt: 10, rgb: [38, 168, 172] },
+  { kt: 15, rgb: [72, 184, 104] },
+  { kt: 20, rgb: [208, 204, 72] },
+  { kt: 25, rgb: [236, 152, 62] },
+  { kt: 30, rgb: [216, 66, 70] },
+  { kt: 35, rgb: [172, 72, 192] },
 ]
 
 /** The colour for a speed, m/s, between the scale's stops. */
@@ -249,5 +254,6 @@ export function fadeEdges(rgba: Uint8ClampedArray, cols: number, rows: number, f
 export function legendTicks(unit: 'kt' | 'mph' | 'kmh' | 'ms'): { x: number; label: string }[] {
   const per = { kt: 1, mph: 1.150779, kmh: 1.852, ms: 0.514444 }[unit]
   const top = SCALE[SCALE.length - 1].kt
-  return [0, 10, 20, 30].map((kt) => ({ x: kt / top, label: `${Math.round(kt * per)}${kt === 30 ? '+' : ''}` }))
+  /* SIMPLE-8c, 2: the scale now ends at 35 kt (violet), so its last tick is 35+. */
+  return [0, 10, 20, top].map((kt) => ({ x: kt / top, label: `${Math.round(kt * per)}${kt === top ? '+' : ''}` }))
 }

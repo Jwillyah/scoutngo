@@ -201,7 +201,9 @@ try {
   /* Batch SIMPLE-2, Section 5: the Wind chip opens the map's wind; its Charts is the page (SIMPLE-8, 4.12: the one Wind page). */
   await page.locator('.chip2[data-chip="wind"]').first().tap()
   await wait(1500)
-  await page.locator('[data-wind-tab="charts"]').first().tap().catch(() => fail('the Wind chip opened no Map | Charts'))
+  /* SIMPLE-8c, 1.4: on the new Weather map Charts is the answer bubble's door (no Map | Charts on the map). */
+  if (await ev(`!!document.querySelector('.wmap-card')`)) await page.locator('[data-bubble="wind"] .lmark__open').first().tap().catch(() => fail('the Wind chip\'s map has no answer bubble to open Charts'))
+  else await page.locator('[data-wind-tab="charts"]').first().tap().catch(() => fail('the Wind chip opened no Map | Charts'))
   await wait(1500)
   await check('Wind charts', '.wcharts', 'tab-wind-charts')
   /* SIMPLE-8, 4.12: ONE Wind page; Charts has no "More details ›" (the old Wind page, a third wind page). Back from Charts is the home. */

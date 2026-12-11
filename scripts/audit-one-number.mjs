@@ -88,6 +88,8 @@ const expectFor = (spot) => ({
   detail: ['skycall'],
   weather: ['temp'],
   map: spot.coast && !spot.noTide ? ['tide'] : [],
+  /* SIMPLE-8c, 2: the Weather map's answer bubble at now (wind bubble = Wind page = home tile). */
+  bubble: ['wind'],
 })
 
 const browser = await webkit.launch()
@@ -175,8 +177,14 @@ try {
           /* Batch SIMPLE-2, Section 5: the Wind tile is the map on the wind layer; its Charts (Map | Charts) carry the wind's numbers. */
           const layer = await ev(`document.querySelector('[data-weather-layer]')?.getAttribute('data-weather-layer') ?? null`)
           if (layer !== 'wind') fail(`${spot.name} ${time.key}: the Wind tile opened the map on ${JSON.stringify(layer)}, not the wind layer`)
-          await page.getByRole('button', { name: /^Charts$/ }).first().click({ timeout: 3000, noWaitAfter: true }).catch(() => {})
-          await page.getByRole('tab', { name: /^Charts$/ }).first().click({ timeout: 1500, noWaitAfter: true }).catch(() => {})
+          if (await ev(`!!document.querySelector('.wmap-card')`)) {
+            /* SIMPLE-8c: the map's answer bubble says the one wind now; its tap is Charts, the one Wind page. */
+            take('bubble', await read('bubble', '[data-bubble="wind"]'))
+            await tap('[data-bubble="wind"] .lmark__open')
+          } else {
+            await page.getByRole('button', { name: /^Charts$/ }).first().click({ timeout: 3000, noWaitAfter: true }).catch(() => {})
+            await page.getByRole('tab', { name: /^Charts$/ }).first().click({ timeout: 1500, noWaitAfter: true }).catch(() => {})
+          }
           await wait(1500)
           take('wind', await read('wind', (await ev(`!!document.querySelector('.dpage--wind')`)) ? '.dpage--wind' : 'body'))
           await tap('.dpage__back')

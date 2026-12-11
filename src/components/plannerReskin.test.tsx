@@ -75,7 +75,11 @@ describe('the planner map, reskinned (SIMPLE-8b 1.2)', () => {
     const ring = /\n\.pin--venue::before \{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(ring).toContain('width: 26px')
     expect(ring).toContain('border: 3px solid var(--white)')
-    expect(ring).toContain('border-radius: 9px')
+    /* SIMPLE-8c, 1.3: round, the Weather map's marker's ring exactly (one marker on every layer and the planner). */
+    expect(ring).toContain('border-radius: 50%')
+    const wm = readFileSync('src/styles/weathermap.css', 'utf8')
+    const dot = /\n\.lmark--dot \.lmark__ring \{([^}]*)\}/.exec(wm)?.[1] ?? ''
+    for (const k of ['width: 26px', 'height: 26px', 'border: 3px solid var(--white)', 'border-radius: 50%']) expect(dot).toContain(k)
   })
 
   it("the planner map's satellite is the Weather map's dark one, under building zoom only", () => {

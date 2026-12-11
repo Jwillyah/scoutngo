@@ -548,6 +548,12 @@ try {
      */
     const plainMap = async () => {
       if (!(await ev(`(() => { const l = document.querySelector('[data-weather-layer]')?.dataset.weatherLayer; return l === 'wind' || l === 'radar' || l === 'clouds' })()`))) return
+      /* SIMPLE-8c: the new Weather map's Off is the last chip of its row (Wind · Rain · Clouds · Off). */
+      if (await ev(`!!document.querySelector('.wmap-card')`)) {
+        await page.locator('.wmap-chips [data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's chip row has no Off`))
+        await wait(1200)
+        return
+      }
       if (await page.locator('.ltl__more').first().click({ timeout: 4000 }).then(() => true, () => false)) {
         await wait(400)
         await page.locator('[data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's bar has no Off`))
@@ -717,6 +723,7 @@ try {
 
     /* Fish: what a person can read on the screen on top, and what a screen reader says there. */
     let fishLooked = 0
+    let noMore = false
     const noFish = async (where) => {
       await wait(600)
       const found = JSON.parse(await ev(`JSON.stringify((() => {
@@ -880,7 +887,12 @@ try {
     if (await tap(page.locator('.home [data-tile="wind"]'), "the home's Wind tile")) {
       await wait(3000)
       await noFish("the Weather map's bar")
-      if (await tap(page.locator('.ltl__more'), "the bar's More")) {
+      if (await ev(`!!document.querySelector('.wmap-card')`)) {
+        /* SIMPLE-8c: no More on the new Weather map (its card and chip row are read above); Off is the chip row's last. One screen fewer to read. */
+        noMore = true
+        await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")
+        await wait(1200)
+      } else if (await tap(page.locator('.ltl__more'), "the bar's More")) {
         await noFish("the Weather map bar's More")
         await page.keyboard.press('Escape')
         await wait(400)
@@ -977,7 +989,8 @@ try {
     console.log(`  What I do: ${picksWalked} of 4 steps walked`)
     if (picksWalked < 4) fail(`${label}: only ${picksWalked} of 4 What I do steps were walked`)
     console.log(`  Fish: ${fishLooked} screens read`)
-    if (fishLooked < 14) fail(`${label}: only ${fishLooked} screens were read for Fish (want 14)`)
+    /* SIMPLE-8c: the new Weather map has no bar's More to read (13 screens then). */
+    if (fishLooked < (noMore ? 13 : 14)) fail(`${label}: only ${fishLooked} screens were read for Fish (want ${noMore ? 13 : 14})`)
     if (couldNot > 0) console.log(`  ${couldNot} taps could not be made`)
     looked += 1
     await ctx.close()

@@ -146,3 +146,63 @@ export function fieldGrid(cells: readonly { at: { lat: number; lon: number }; co
 export const CROSSFADE_H = 3
 /** The forecast's share, 0 at now to 1 at CROSSFADE_H ahead. */
 export const forecastShare = (hoursAhead: number): number => Math.max(0, Math.min(1, hoursAhead / CROSSFADE_H))
+
+/*
+ * THE FORECAST RAIN, A BLUE TINT (SIMPLE-8c, 3; board docs/mockups/map3r.png).
+ * The model's rain at the same 25 points as the cloud (src/lib/forecast.ts
+ * fetchCloudGrid, one request), drawn the way the cloud is drawn (bilinear,
+ * feathered, blurred) but in one blue, never the radar's green-to-red, so a
+ * forecast is not mistaken for radar at a glance. Nothing under
+ * RAIN_FIELD_FROM_MMH; its opacity rises to RAIN_FIELD_MAX_ALPHA at
+ * RAIN_FIELD_FULL_MMH. A cell the model said nothing for is left out, never
+ * drawn as dry or wet.
+ */
+export const RAIN_FIELD_FROM_MMH = 0.1
+export const RAIN_FIELD_FULL_MMH = 4
+export const RAIN_FIELD_MAX_ALPHA = 0.8
+/** The tint: a light sky blue (map3r's forecast rain), distinct from every radar colour. */
+export const RAIN_FIELD_RGB: readonly [number, number, number] = [96, 165, 230]
+export function rainAlpha(mmh: number | null): number {
+  if (mmh === null || !Number.isFinite(mmh) || mmh < RAIN_FIELD_FROM_MMH) return 0
+  return (0.3 + 0.7 * Math.min(1, (mmh - RAIN_FIELD_FROM_MMH) / (RAIN_FIELD_FULL_MMH - RAIN_FIELD_FROM_MMH))) * RAIN_FIELD_MAX_ALPHA
+}
+export function rainFieldPixels(grid: readonly (readonly (number | null)[])[], px = FIELD_PX, opacity = 1): Uint8ClampedArray {
+  const rows = grid.length
+  const cols = grid[0]?.length ?? 0
+  const out = new Uint8ClampedArray(px * px * 4)
+  if (rows === 0 || cols === 0) return out
+  for (let y = 0; y < px; y += 1) {
+    const gy = Math.min(rows - 1, Math.max(0, ((y + 0.5) / px) * rows - 0.5))
+    const r0 = Math.floor(gy)
+    const r1 = Math.min(rows - 1, r0 + 1)
+    const fy = gy - r0
+    for (let x = 0; x < px; x += 1) {
+      const gx = Math.min(cols - 1, Math.max(0, ((x + 0.5) / px) * cols - 0.5))
+      const c0 = Math.floor(gx)
+      const c1 = Math.min(cols - 1, c0 + 1)
+      const fx = gx - c0
+      let sum = 0
+      let wsum = 0
+      for (const [r, c, w] of [
+        [r0, c0, (1 - fx) * (1 - fy)],
+        [r0, c1, fx * (1 - fy)],
+        [r1, c0, (1 - fx) * fy],
+        [r1, c1, fx * fy],
+      ] as const) {
+        const v = grid[r]?.[c] ?? null
+        if (v === null || w === 0) continue
+        sum += v * w
+        wsum += w
+      }
+      const i = (y * px + x) * 4
+      out[i] = RAIN_FIELD_RGB[0]
+      out[i + 1] = RAIN_FIELD_RGB[1]
+      out[i + 2] = RAIN_FIELD_RGB[2]
+      out[i + 3] = Math.round(rainAlpha(wsum === 0 ? null : sum / wsum) * edgeFeather(x, y, px) * opacity * 255)
+    }
+  }
+  return blurAlpha(out, px, BLUR_PASSES)
+}
+
+/** How faint the cloud is drawn under the rain (SIMPLE-8c, 3: grey-but-dry told from clear, the rain still the subject). */
+export const CLOUD_UNDER_RAIN = 0.4

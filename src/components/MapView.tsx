@@ -3,9 +3,11 @@ import { recordError } from '../lib/errorLog.ts'
 import { shadowWorker } from '../lib/shadowPainter.ts'
 import type { ShadowMap } from '../core/shadowMap.ts'
 import { moonGlyphSvg } from '../lib/moonGlyph.ts'
-import { cloudFieldPixels, fieldGrid, FIELD_PX } from '../core/mapCloudField.ts'
+import { CLOUD_UNDER_RAIN, cloudFieldPixels, fieldGrid, FIELD_PX, rainFieldPixels } from '../core/mapCloudField.ts'
 /* Batch NOW, Section 4: the soft cloud field's image source, and a 1 px clear PNG to start it with. */
 const CLOUD_FIELD_SOURCE = 'cloud-field'
+/* SIMPLE-8c, 3: the forecast rain's blue field, over the faint cloud. */
+const RAIN_FIELD_SOURCE = 'rain-field'
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 import { useNumerals } from '../lib/numeralsContext.ts'
 import * as maplibregl from 'maplibre-gl'
@@ -853,8 +855,10 @@ interface MapViewProps {
    * readout (worked out by the plan).
    */
   marker?: LatLon | null
-  markerLayer?: 'clouds' | 'tide' | null
+  markerLayer?: 'clouds' | 'tide' | 'radar' | null
   markerLines?: readonly string[]
+  /** SIMPLE-8c, 1.4: the Weather map's answer bubble on the marker (every layer), its tap the layer's page; null keeps the readout card. */
+  bubbleOpen?: (() => void) | null
   /** The time the layer's frames are held for while the thumb is dragged (its time when the drag began); null when no drag. */
   scrubHeld?: Date | null
   /** Batch MAP2, Section 3: the plain vector map instead of the satellite ("Map" in the Map sheet). */
@@ -919,6 +923,14 @@ interface MapViewProps {
   skyForecast?: readonly ForecastCell[]
   /** How solid to draw them, which falls with how far ahead they are. */
   skyForecastOpacity?: number
+  /**
+   * SIMPLE-8c, 3: the Weather map's Rain on a forecast range (24 h, 3 days):
+   * the grid's cells for the hour on show (the cloud layer's own request,
+   * src/lib/forecast.ts fetchCloudGrid), drawn as the rain in a blue tint over
+   * their cloud drawn faint (CLOUD_UNDER_RAIN), so grey-but-dry reads apart
+   * from clear. Null: nothing drawn.
+   */
+  rainCells?: readonly ForecastCell[] | null
   /**
    * The camera's zoom and the map's width in CSS pixels, whenever either moves.
    *
@@ -1410,6 +1422,7 @@ export function MapView({
   marker = null,
   markerLayer = null,
   markerLines = NO_LINES,
+  bubbleOpen = null,
   scrubHeld = null,
   satRetry = 0,
   skyFadeFrameAt = null,
@@ -1450,6 +1463,7 @@ export function MapView({
   skyFrameAt = null,
   skyForecast = [],
   skyForecastOpacity = 0.5,
+  rainCells = null,
   onViewChange,
   airspace = null,
   onAirspaceDense,
@@ -1983,6 +1997,8 @@ export function MapView({
       /* Batch NOW, Section 4: the forecast cloud as a soft field (src/core/cloudField.ts), an image drawn on the phone. */
       instance.addSource(CLOUD_FIELD_SOURCE, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
       instance.addLayer({ id: CLOUD_FIELD_SOURCE, type: 'raster', source: CLOUD_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } })
+      instance.addSource(RAIN_FIELD_SOURCE, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
+      instance.addLayer({ id: RAIN_FIELD_SOURCE, type: 'raster', source: RAIN_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } })
       instance.addLayer({
         id: 'cloud-forecast-fill',
         type: 'fill',
@@ -3774,6 +3790,37 @@ export function MapView({
   }, [showSky, skyForecast, skyForecastOpacity, skyLayer, windMeters, ratedWindMps, ready, skyFade, skyFadeFrameAt?.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
+   * SIMPLE-8c, 3: THE FORECAST RAIN, in one image: the cells' cloud in white,
+   * faint, and their rain in blue over it (src/core/mapCloudField.ts
+   * rainFieldPixels), never the radar's colours.
+   */
+  useEffect(() => {
+    const instance = map.current
+    if (instance === null || !ready || instance.getLayer(RAIN_FIELD_SOURCE) === undefined) return
+    const cloud = rainCells === null ? null : fieldGrid(rainCells)
+    const rain = rainCells === null ? null : fieldGrid(rainCells.map((c) => ({ at: c.at, cover: c.rain ?? null })))
+    if (cloud === null || rain === null) {
+      instance.setLayoutProperty(RAIN_FIELD_SOURCE, 'visibility', 'none')
+      container.current?.removeAttribute('data-rain-field')
+      return
+    }
+    const layer = (px: Uint8ClampedArray) => {
+      const c = document.createElement('canvas')
+      c.width = FIELD_PX
+      c.height = FIELD_PX
+      c.getContext('2d')?.putImageData(new ImageData(px as unknown as Uint8ClampedArray<ArrayBuffer>, FIELD_PX, FIELD_PX), 0, 0)
+      return c
+    }
+    const canvas = layer(cloudFieldPixels(cloud.grid, FIELD_PX, CLOUD_UNDER_RAIN))
+    canvas.getContext('2d')?.drawImage(layer(rainFieldPixels(rain.grid, FIELD_PX)), 0, 0)
+    const img = instance.getSource(RAIN_FIELD_SOURCE) as maplibregl.ImageSource | undefined
+    img?.updateImage({ url: canvas.toDataURL('image/png'), coordinates: rain.corners })
+    instance.setLayoutProperty(RAIN_FIELD_SOURCE, 'visibility', 'visible')
+    /* For the audits: the forecast rain is drawn, from how many cells the model gave rain for. */
+    container.current?.setAttribute('data-rain-field', String(rainCells?.filter((c) => c.rain !== null && c.rain !== undefined).length ?? 0))
+  }, [rainCells, ready])
+
+  /*
    * THE SUN LINE AND THE RAYS, SIZED TO THE VIEWPORT.
    *
    * Their length is not a constant, so it cannot live in a dependency array:
@@ -4419,6 +4466,9 @@ export function MapView({
       m.setPaintProperty('ofm-landuse', 'fill-color', c.park)
       m.setPaintProperty('ofm-water', 'fill-color', c.water)
       m.setPaintProperty('ofm-coast', 'line-color', c.coast)
+      /* SIMPLE-8c, 2: over the Weather map's colour the coast is a clear thin white line (map3x), not a hint. */
+      m.setPaintProperty('ofm-coast', 'line-opacity', vectorDark ? 0.9 : 0.55)
+      m.setPaintProperty('ofm-coast', 'line-width', vectorDark ? ['interpolate', ['linear'], ['zoom'], 5, 0.9, 12, 1.5] : ['interpolate', ['linear'], ['zoom'], 5, 0.6, 12, 1.2])
       m.setPaintProperty('ofm-roads-casing', 'line-color', c.casing)
       m.setPaintProperty('ofm-roads', 'line-color', c.road)
       m.setPaintProperty('ofm-buildings', 'fill-color', c.building)
@@ -4511,9 +4561,9 @@ export function MapView({
       <div className="map__canvas" ref={container} />
       {/* Batch Map, Section 1: the wind layer v3 over the whole screen (the old grid streaks only at a height above the ground). */}
       {/* Batch MAP2, Section 3: the drone's 400 ft in the same look (120 m level), not the old streaks. */}
-      {windOn ? <WindLayerV3 map={ready ? map.current : null} field={windField} unit={windUnit} spot={windSpot} facing={windFacing} headline={windHeadline} status={windView.status} when={windHour === null ? null : new Date(windHour * 3_600_000)} marker={marker} fetchAt={windDaysAt} onRetry={() => setWindRetry((n) => n + 1)} model={windModel} level={windMeters > 10 ? '120m' : '10m'} tempUnit={windTempUnit} series={windView.series} step={windView.step} anchor={windAnchor} onStrip={onWindStrip} /> : null}
+      {windOn ? <WindLayerV3 map={ready ? map.current : null} field={windField} unit={windUnit} spot={windSpot} facing={windFacing} headline={windHeadline} status={windView.status} when={windHour === null ? null : new Date(windHour * 3_600_000)} marker={marker} fetchAt={windDaysAt} onRetry={() => setWindRetry((n) => n + 1)} model={windModel} level={windMeters > 10 ? '120m' : '10m'} tempUnit={windTempUnit} series={windView.series} step={windView.step} anchor={windAnchor} onStrip={onWindStrip} bubbleOpen={bubbleOpen} /> : null}
       {/* Batch DRONE, Section 3: with clouds or tide on, the one marker and its readout (the wind layer draws its own above). */}
-      {!windOn && markerLayer !== null ? <LayerMarker map={ready ? map.current : null} at={marker} lines={markerLines} layer={markerLayer} atSpot={markerAtSpot} /> : null}
+      {!windOn && markerLayer !== null ? <LayerMarker map={ready ? map.current : null} at={marker} lines={markerLines} layer={markerLayer} atSpot={markerAtSpot} onOpen={bubbleOpen} /> : null}
       {/* Batch Map, Section 3: the map's own labels, in the app's font, never under the marker or the pin. */}
       <MapLabels map={ready ? map.current : null} on={showLabels} keepClear={keepLabelsClear} />
       <div className="raypills" ref={pillLayer} aria-hidden="true" />

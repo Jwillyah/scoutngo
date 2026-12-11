@@ -44,7 +44,9 @@ vi.mock('../lib/useLiveSky.ts', () => ({ useLiveSky: () => null }))
 const { TileHome } = await import('./TileHome.tsx')
 const { WindCharts } = await import('./WindCharts.tsx')
 const { WindContent, WindPageV2 } = await import('./WindPageV2.tsx')
-const { windHours } = await import('../lib/windNow.ts')
+const { windHours, windAt } = await import('../lib/windNow.ts')
+const { windBubble } = await import('../core/weatherMapV3.ts')
+const { windIn } = await import('../lib/units.ts')
 const { clearHomeSnapshots } = await import('../lib/homeSnapshot.ts')
 
 beforeAll(() => {
@@ -175,4 +177,29 @@ describe('before SIMPLE-8 the strip was the five models\' median from the neares
     const t = tile()
     expect(Math.round((hrs[2].mps as number) * KT)).toBe(t.get('10a'))
   })
+})
+
+/*
+ * SIMPLE-8c, 2: THE WEATHER MAP'S BUBBLE IS THE SAME NUMBER. At now, at the
+ * spot, the bubble says the one wind now: PlanMode's windHeadline is
+ * windAt(briefing, now, station) and src/components/WindLayerV3.tsx says it
+ * through windBubble. Bubble = Wind page's big number = home tile, with a
+ * station report and without one.
+ */
+describe('SIMPLE-8c, 2: the Weather map bubble = the Wind page\'s "now" = the home tile', () => {
+  for (const [label, obs] of [['the forecast alone', null], ['with a station report 20 min old', STATION]] as const) {
+    it(label, () => {
+      input.obs = obs
+      const t = tile()
+      const big = Number(/data-wind-now="(\d+)"/.exec(charts().sub)?.[1])
+      const head = windAt(WX, NOW, obs as never, NOW)
+      expect(head).not.toBeNull()
+      const kt = (m: number | null) => windIn(m, 'kt')
+      const b = windBubble(kt(head!.mps), head!.fromDeg, kt(head!.gustMps), 'kt', null)
+      const said = /^(?:Calm · )?(\d+) kt/.exec(b[0])
+      const n = said === null ? (b[0] === 'Calm' ? 0 : NaN) : Number(said[1])
+      expect(n, `the bubble "${b.join(' / ')}"`).toBe(t.get(hourOf(NOW)))
+      expect(n).toBe(big)
+    })
+  }
 })

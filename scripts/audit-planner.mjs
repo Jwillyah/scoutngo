@@ -385,7 +385,9 @@ try {
       await wait(1500)
       await onMap("home › Wind tile (the map's wind layer)")
       /* Batch SIMPLE-2, Section 5: Map | Charts at its top only switches the view: Charts, then Map, and never the planner. */
-      if (await tap(page.locator('[data-wind-tab="charts"]'), 'Wind › Charts')) {
+      /* SIMPLE-8c, 1.4: on the new Weather map Charts is the answer bubble's door (no Map | Charts on the map). */
+      const v3 = await ev(`!!document.querySelector('.wmap-card')`)
+      if (await tap(page.locator(v3 ? '[data-bubble="wind"] .lmark__open' : '[data-wind-tab="charts"]'), 'Wind › Charts')) {
         await wait(1500)
         const c = await state()
         const charts = await ev(`!!document.querySelector('.wcharts')`)
@@ -408,7 +410,10 @@ try {
       await wait(1200)
       if (await tap(page.getByRole('button', { name: /^open the map$/i }), "the home's Map button")) {
         await onMap("wind's Back, then the home's Map")
-        if ((await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) await wait(800)
+        if (await ev(`!!document.querySelector('.wmap-card')`)) {
+          /* SIMPLE-8c: the new Weather map's Off is its chip row's last. */
+          if (await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")) await wait(800)
+        } else if ((await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) await wait(800)
       }
     }
 

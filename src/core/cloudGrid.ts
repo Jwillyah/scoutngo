@@ -142,4 +142,6 @@ export interface ForecastCell {
    * most of this app's history.
    */
   wind: LevelWind[]
+  /** SIMPLE-8c, 3: the model's rain in the hour, mm; null or absent where it did not say. */
+  rain?: number | null
 }
