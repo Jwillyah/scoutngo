@@ -2276,9 +2276,12 @@ function App() {
     void Promise.all([import('./lib/backup.ts'), loadZoneTable().catch(() => undefined)]).then(
       ([backup]) => {
         backupMod.current = backup
-        const { backupDue, backupLine } = backup
+        const { backupDue, backupLine, plansNudge } = backup
         try {
-          if (backupDue(localStorage, Date.now(), kit)) setBackupNag(backupLine(localStorage))
+          /* SIMPLE-8b 1.5, 5: five plans or more and no backup of them in 30 days says so first: "5 plans only on this phone · Back up". */
+          const plans = plansNudge(localStorage, Date.now())
+          if (plans !== null) setBackupNag(plans)
+          else if (backupDue(localStorage, Date.now(), kit)) setBackupNag(backupLine(localStorage))
         } catch {
           /* No storage to read: nothing to nudge about. */
         }
@@ -2941,6 +2944,7 @@ function App() {
                   },
                   onDismiss: () => {
                     backupMod.current?.markReminded(localStorage)
+                    backupMod.current?.markPlansReminded(localStorage)
                     setBackupNag(null)
                   },
                 }
@@ -3038,6 +3042,8 @@ function App() {
           venueCloud={venueCloud}
           onExport={onExportAll}
           onImport={onImportFile}
+          /* SIMPLE-8b 1.5: Settings › Plans, Back up plans and Restore (merges, the newer save winning). */
+          plans={{ spots, onSpots: setSpots }}
           venueCache={venueCache}
           getView={() => mapHandle.current?.viewport()?.bounds ?? null}
           forecast={forecastProvenance}

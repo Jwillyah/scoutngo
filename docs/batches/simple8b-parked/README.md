@@ -4,11 +4,6 @@ Each is written in full; none is on main. Apply with `git apply --3way --index` 
 suite, tsc, lint and the audits named before gating. Each `.msg.txt` is the commit message drafted for it.
 The run lost about two hours to a usage limit (12:10–14:10), so these four never got a gate.
 
-## plan-backup-1.5.patch · 1.5 saved plans kept safe (persist, back up / restore .json, link limit, calendar, nudge)
-Base: 3836e06. Whole suite passed with 1.3 on top (6603); 12 audits 0 problems (planner, call sheet, briefing,
-reachability, safari tab, standalone, style, overflow, taps, privacy, pages, one number). No valid contact sheet of
-the Saved drawer or the nudge (the shot script's flows timed out). "Plans" = saved spots.
-
 ## shoot-home-1.3.patch · 1.3 Shoot home ("Plan a shoot" button, Your plans, "Golden 4:05p" on Sky, Tide tile)
 Base: the tree after plan-backup-1.5. home fit had 3 problems at 390x664 (the golden line pushed the Sky picture out);
 fixed afterwards by hiding the line under 700 px height, NOT re-run. Re-run home fit, briefing, wind, reachability.

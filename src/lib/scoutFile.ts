@@ -177,7 +177,7 @@ export function describeFile(file: ReadFile): string {
   return `${parts.join(' · ')}${skipped}`
 }
 
-export function scoutFilename(kind: 'backup' | 'spots' | 'plan', now: Date = new Date()): string {
+export function scoutFilename(kind: 'backup' | 'spots' | 'plan' | 'plans', now: Date = new Date()): string {
   return `scoutngo-${kind}-${now.toISOString().slice(0, 10)}.json`
 }
 

@@ -1,6 +1,6 @@
 import { useCalendarFeed } from '../lib/calendarFeedSetting.ts'
 import { feedPath } from '../core/calendarFeed.ts'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NUMERALS_NOTE } from '../core/numerals.ts'
 import type { Drone } from '../core/kit.ts'
 import { ACTIVITIES, type Activity } from '../core/homeDay.ts'
@@ -40,6 +40,13 @@ import { ActivityIcon } from './ActivityIcon.tsx'
 import { BuildStamp } from './BuildStamp.tsx'
 import { Page } from './Page.tsx'
 import { KeptExplained, KeptSection } from './KeptSection.tsx'
+import type { PlansKeep } from './PlansSection.tsx'
+/*
+ * SIMPLE-8b 1.5: Settings › Plans is its own download, asked for when Settings draws it. Imported here
+ * directly it pulled src/lib/planKeep.ts (and the offline packs' code it shares a chunk with) into the
+ * planner's own chunk, and the planner's sheet gestures failed the gesture audit (10 Dec gate).
+ */
+const PlansSection = lazy(() => import('./PlansSection.tsx').then((m) => ({ default: m.PlansSection })))
 import { Segmented, Toggle } from './ui.tsx'
 import type { ReadFile } from '../lib/scoutFile.ts'
 import '../styles/settings.css'
@@ -90,6 +97,8 @@ interface Props {
   onExport: () => void
   /** An older "Export everything" file (kit, units, spots), read back by Restore (src/lib/scoutFile.ts). */
   onImport?: (file: ReadFile) => string
+  /** SIMPLE-8b 1.5: Settings › Plans, Back up plans and Restore (src/components/PlansSection.tsx). */
+  plans?: PlansKeep
   onClose: () => void
 }
 
@@ -411,6 +420,14 @@ export function SettingsPage(props: Props) {
         {/* SIMPLE-8 (9 Dec, Jwilly): an iPhone is not given Test flight unless this is on (src/core/threeDGuard.ts flyStart); off by default, shown on an iPhone only. */}
         {onIOS() && <Row label="Test flight on iPhone" sub="Try flying the drone in 3D here · may close the app on a phone with less memory" end={<Toggle on={flyOnIphone} label="Test flight on iPhone" onChange={setFlyOnIphone} />} />}
       </Group>
+
+      {props.plans === undefined ? null : (
+        <Group title="Plans">
+          <Suspense fallback={null}>
+            <PlansSection {...props.plans} />
+          </Suspense>
+        </Group>
+      )}
 
       <Group title="My data · on this phone only">
         <Row label="Back up to a file" value="One file" onClick={props.onExport} />

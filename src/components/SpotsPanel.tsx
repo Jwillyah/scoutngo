@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { OnThisDevice } from './OnThisDevice.tsx'
 import { buildScoutFile, readScoutFile, saveScoutFile, scoutFilename } from '../lib/scoutFile.ts'
-import { shareLink } from '../lib/planShare.ts'
+import { shareLink, shareLinkFits } from '../lib/planShare.ts'
+import { saveText } from '../lib/saveText.ts'
 import {
   type Spot,
 } from '../lib/spots.ts'
@@ -42,6 +43,14 @@ export function SpotsPanel({
   canSave,
   currentPlan,
 }: SpotsPanelProps) {
+  /*
+   * SIMPLE-8b 1.5: the plans' keeping (src/lib/planKeep.ts) is its own download, asked for when the panel
+   * opens: imported directly it joined the planner's chunk (see SettingsPage's PlansSection).
+   */
+  const keep = useRef<typeof import('../lib/planKeep.ts') | null>(null)
+  useEffect(() => {
+    void import('../lib/planKeep.ts').then((m) => (keep.current = m)).catch(() => undefined)
+  }, [])
   const [name, setName] = useState('')
   const [note, setNote] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -64,7 +73,9 @@ export function SpotsPanel({
     }
     onSave(trimmed)
     setName('')
-    setNote(`Saved "${trimmed}" to this device.`)
+    /* SIMPLE-8b 1.5, 1: the first plan asks the browser to keep it, and says once (in a tab) how to keep it for sure. */
+    const hint = keep.current?.afterPlanSaved() ?? null
+    setNote(`Saved "${trimmed}" to this device.${hint === null ? '' : ` ${hint}`}`)
   }
 
   /*
@@ -94,6 +105,11 @@ export function SpotsPanel({
     const plan = currentPlan()
     if (plan === null) return
     const link = await shareLink(window.location.href, plan)
+    /* SIMPLE-8b 1.5, 3: a link too long for a message is not offered; the file carries any plan. */
+    if (!shareLinkFits(link)) {
+      setNote('This plan is too big for a link. Save it to a file instead.')
+      return
+    }
     try {
       if (typeof navigator.share === 'function') {
         await navigator.share({ title: plan.name, url: link })
@@ -105,6 +121,25 @@ export function SpotsPanel({
     } catch {
       setNote('Not shared.')
     }
+  }
+
+  /*
+   * SIMPLE-8b 1.5, 4: THE PLAN IN YOUR OWN CALENDAR. The shoot day's .ics
+   * (src/core/shootIcs.ts, the planner's own), with the plan's link in the
+   * notes: the calendar syncs it, and opening the event opens the plan.
+   */
+  const planToCalendar = async () => {
+    const plan = currentPlan()
+    if (plan === null) return
+    const link = await shareLink(window.location.href, plan).catch(() => null)
+    const m = keep.current ?? (await import('../lib/planKeep.ts'))
+    const ics = m.planIcs(plan, link !== null && shareLinkFits(link) ? link : null)
+    if (ics === null) {
+      setNote('This plan has no date and time yet.')
+      return
+    }
+    saveText(ics.text, 'text/calendar;charset=utf-8', ics.filename)
+    setNote('Calendar file made. Open it to add the shoot, with the plan’s link in its notes.')
   }
 
   const importSpots = (file: File) => {
@@ -195,6 +230,9 @@ export function SpotsPanel({
           </button>
           <button type="button" className="btn btn--small" onClick={() => void sharePlan()} disabled={!canSave}>
             Share plan link
+          </button>
+          <button type="button" className="btn btn--small" onClick={() => void planToCalendar()} disabled={!canSave}>
+            Add to calendar
           </button>
         </div>
         <p className="field__hint">A plan file opens with Import JSON.</p>

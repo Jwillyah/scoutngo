@@ -205,6 +205,7 @@ import { stationLabel } from '../core/tideWater.ts'
 import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
 import { FLAT_M } from '../core/contours.ts'
 import { SettingsPage } from './SettingsPage.tsx'
+import type { PlansKeep } from './PlansSection.tsx'
 import { routedPageAt } from '../lib/settingsNav.ts'
 import { PhaseRule } from './PhaseRule.tsx'
 import { shadowKeyLine, shadowKeyNotes } from '../lib/shadowKey.ts'
@@ -288,6 +289,8 @@ interface PlanModeProps {
   onExport: () => void
   /** Apply a read ScoutNGo file, and say what changed. */
   onImport: (file: ReadFile) => string
+  /** SIMPLE-8b 1.5: Settings › Plans (src/components/PlansSection.tsx), passed through. */
+  plans?: PlansKeep
   /** The venue saving itself for offline. See src/lib/useVenueCache.ts. */
   venueCache: VenueCacheState
   /** The map's current view, for "take this area offline". */
@@ -582,6 +585,7 @@ export function PlanMode({
   getView,
   onExport,
   onImport,
+  plans,
   forecast,
   forecastReason,
   lowTide,
@@ -3357,6 +3361,7 @@ export function PlanMode({
           onKit={onEditKit}
           onExport={onExport}
           onImport={onImport}
+          plans={plans}
           onClose={closeRoutedPage}
         />
       ) : null}

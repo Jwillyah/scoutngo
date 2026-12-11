@@ -15,6 +15,15 @@ import { reviveSpot, type Spot } from './spots.ts'
 
 export const SHARE_PREFIX = '#plan='
 
+/*
+ * SIMPLE-8b 1.5, 3: THE LONGEST LINK OFFERED. A message app or a calendar's
+ * notes can cut a very long address, and a cut link opens nothing. 4000
+ * characters holds a plan with a full day's positions and marks (the size
+ * test in planShare.test.ts); a bigger one travels as a file instead.
+ */
+export const SHARE_LINK_MAX = 4000
+export const shareLinkFits = (link: string): boolean => link.length <= SHARE_LINK_MAX
+
 const toBase64Url = (bytes: Uint8Array) => {
   let binary = ''
   for (const b of bytes) binary += String.fromCharCode(b)

@@ -35,6 +35,18 @@ export const BACKUP_VERSION = 1
 const LAST_BACKUP = 'scoutngo.backup.last.v1'
 const LAST_REMIND = 'scoutngo.backup.reminded.v1'
 export const NUDGE_AFTER_MS = 7 * 86_400_000
+/*
+ * SIMPLE-8b 1.5: the plans' own backup (Settings › Plans › Back up plans, src/lib/planKeep.ts)
+ * and the quiet nudge for them, both kept on this phone only. A full backup carries the plans
+ * too, so either one counts as backed up.
+ */
+export const PLANS_LAST_BACKUP = 'scoutngo.plans.backup.last.v1'
+const PLANS_REMIND = 'scoutngo.plans.reminded.v1'
+const SPOTS_KEY = 'scoutngo.spots.v1'
+/** The plans nudge: this many plans or more … */
+export const PLANS_NUDGE_COUNT = 5
+/** … and no backup of them in this long (nor a Not now). */
+export const PLANS_NUDGE_AFTER_MS = 30 * 86_400_000
 /* The event itself lives in src/lib/yoursChanged.ts (the app's shell fires it without this file); the same names from here. */
 export { YOURS_CHANGED, yoursChanged } from './yoursChanged.ts'
 
@@ -55,6 +67,9 @@ const NOT_BACKED_UP = new Set([
   'scoutngo.nearMe.seen.v1',
   'scoutngo.nearMe.snooze.v1',
   LAST_REMIND,
+  PLANS_REMIND,
+  /* SIMPLE-8b 1.5: the once-only "Add ScoutNGo to your Home Screen" line's mark (src/lib/planKeep.ts). */
+  'scoutngo.plans.homeScreenHint.v1',
 ])
 /** What counts as something to lose, for the nudge. */
 /* Not the kit: the app writes its default kit on first open, and a default is nothing to lose. */
@@ -254,6 +269,58 @@ export function backupDue(store: Pick<Storage, 'getItem'>, now: number, changedK
   if (last !== null && now - last.getTime() < NUDGE_AFTER_MS) return false
   const putOff = Date.parse(store.getItem(LAST_REMIND) ?? '')
   return !(Number.isFinite(putOff) && now - putOff < NUDGE_AFTER_MS)
+}
+
+/** The later of the last full backup and the last plans backup: either one carries the plans. */
+export function lastPlansBackup(store: Pick<Storage, 'getItem'>): Date | null {
+  const full = lastBackup(store)
+  const t = Date.parse(store.getItem(PLANS_LAST_BACKUP) ?? '')
+  const plans = Number.isFinite(t) ? new Date(t) : null
+  if (full === null) return plans
+  if (plans === null) return full
+  return plans.getTime() > full.getTime() ? plans : full
+}
+
+export function markPlansBackedUp(store: Pick<Storage, 'setItem'>, now: Date = new Date()): void {
+  try {
+    store.setItem(PLANS_LAST_BACKUP, now.toISOString())
+  } catch {
+    /* The file was still written. */
+  }
+}
+
+/** How many plans are kept on this phone (the saved spots), 0 when none or unreadable. */
+export function plansKept(store: Pick<Storage, 'getItem'>): number {
+  try {
+    const list = JSON.parse(store.getItem(SPOTS_KEY) ?? '[]') as unknown
+    return Array.isArray(list) ? list.length : 0
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * SIMPLE-8b 1.5, 5: THE QUIET NUDGE. "5 plans only on this phone", when there are
+ * PLANS_NUDGE_COUNT or more and neither a backup of them nor a Not now in
+ * PLANS_NUDGE_AFTER_MS. Null otherwise. Read from this phone's storage only.
+ */
+export function plansNudge(store: Pick<Storage, 'getItem'>, now: number): string | null {
+  const n = plansKept(store)
+  if (n < PLANS_NUDGE_COUNT) return null
+  const last = lastPlansBackup(store)
+  if (last !== null && now - last.getTime() < PLANS_NUDGE_AFTER_MS) return null
+  const putOff = Date.parse(store.getItem(PLANS_REMIND) ?? '')
+  if (Number.isFinite(putOff) && now - putOff < PLANS_NUDGE_AFTER_MS) return null
+  return `${n} plans only on this phone`
+}
+
+/** Not now on the plans nudge: hidden for PLANS_NUDGE_AFTER_MS. */
+export function markPlansReminded(store: Pick<Storage, 'setItem'>, now: Date = new Date()): void {
+  try {
+    store.setItem(PLANS_REMIND, now.toISOString())
+  } catch {
+    /* Asked again next time. */
+  }
 }
 
 /** "Back up? Last backup: never", or the day of the last one. */

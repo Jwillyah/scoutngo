@@ -31,6 +31,12 @@ export interface ShootIcsInput {
   stamp: Date
   /** Stable per plan, so a second download updates rather than duplicates. */
   uid: string
+  /**
+   * SIMPLE-8b 1.5, 4: the plan as a link (src/lib/planShare.ts), put in the
+   * window event's notes so the plan also lives in the person's own synced
+   * calendar. Optional: the planner's own button has no link to give.
+   */
+  link?: string | null
 }
 
 export interface ShootMoments {
@@ -52,8 +58,9 @@ export function shootMoments(input: Pick<ShootIcsInput, 'lat' | 'lon' | 'start' 
   return { half, goldenStarts: usable(t.sunrise) ? t.sunrise : null, twilightEdge: usable(t.dawn) ? t.dawn : null }
 }
 
-const event = (uid: string, stamp: Date, from: Date, to: Date, summary: string, description: string, alarm: string) => [
+const event = (uid: string, stamp: Date, from: Date, to: Date, summary: string, description: string, alarm: string, url: string | null = null) => [
   'BEGIN:VEVENT',
+  ...(url === null ? [] : [`URL:${url}`]),
   `UID:${icsText(uid)}`,
   `DTSTAMP:${icsStamp(stamp)}`,
   `DTSTART:${icsStamp(from)}`,
@@ -84,8 +91,9 @@ export function shootDayIcs(input: ShootIcsInput): string {
       input.start,
       input.end,
       `Shoot: ${input.name}`,
-      'The shoot window from ScoutNGo. Sun times are arithmetic for this place and date; the weather is not.',
+      `The shoot window from ScoutNGo. Sun times are arithmetic for this place and date; the weather is not.${input.link == null ? '' : `\nOpen the plan: ${input.link}`}`,
       `Shoot starts: ${input.name}`,
+      input.link ?? null,
     ),
   ]
   if (moments.goldenStarts !== null) {
