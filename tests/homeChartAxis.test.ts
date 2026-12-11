@@ -34,7 +34,7 @@ describe('a home chart keeps its time words (F6)', () => {
 
   it('the file has its container rules (the parse reads them)', () => {
     expect(blocks.length).toBeGreaterThanOrEqual(4)
-    expect(blocks.some((b) => b.query === '(max-height: 48px)')).toBe(true)
+    expect(blocks.some((b) => b.query === '(max-height: 3rem)')).toBe(true)
   })
 
   it('no container rule hides the time words or a single tick', () => {
@@ -46,7 +46,7 @@ describe('a home chart keeps its time words (F6)', () => {
   })
 
   it('a short picture closes the row up to its 12 px words instead', () => {
-    const short = blocks.find((b) => b.query === '(max-height: 48px)')
+    const short = blocks.find((b) => b.query === '(max-height: 3rem)')
     const row = /\.hpic__ticks \{([^}]*)\}/.exec(short?.body ?? '')?.[1] ?? ''
     expect(row).toMatch(/height:\s*var\(--text-xs\);/)
     expect(row).toMatch(/line-height:\s*1;/)
@@ -62,7 +62,7 @@ describe('a home chart keeps its time words (F6)', () => {
    * into the drawing. A closed-up row is its words' height in the same unit.
    */
   it('a closed-up row grows with the text: its height is its words\' size, never px', () => {
-    const short = blocks.find((b) => b.query === '(max-height: 48px)')
+    const short = blocks.find((b) => b.query === '(max-height: 3rem)')
     const body = short?.body ?? ''
     const ruleOf = (sel: string): string => new RegExp(`(?:^|[}\\s])${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(body)?.[1] ?? ''
     for (const sel of ['.hpic__top--window', '.hpic__ticks']) {

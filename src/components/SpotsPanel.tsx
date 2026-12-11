@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { OnThisDevice } from './OnThisDevice.tsx'
 import { buildScoutFile, readScoutFile, saveScoutFile, scoutFilename } from '../lib/scoutFile.ts'
-import { shareLink, shareLinkFits } from '../lib/planShare.ts'
+import { calendarLink, shareLink, shareLinkFits } from '../lib/planShare.ts'
 import { saveText } from '../lib/saveText.ts'
 import {
   type Spot,
@@ -131,9 +131,9 @@ export function SpotsPanel({
   const planToCalendar = async () => {
     const plan = currentPlan()
     if (plan === null) return
-    const link = await shareLink(window.location.href, plan).catch(() => null)
+    const link = await calendarLink(window.location.href, plan)
     const m = keep.current ?? (await import('../lib/planKeep.ts'))
-    const ics = m.planIcs(plan, link !== null && shareLinkFits(link) ? link : null)
+    const ics = m.planIcs(plan, link)
     if (ics === null) {
       setNote('This plan has no date and time yet.')
       return

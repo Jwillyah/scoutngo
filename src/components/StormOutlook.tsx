@@ -1,5 +1,6 @@
 import { stormLine } from '../core/stormRisk.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
+import { rainChanceShown } from '../core/homeWeather.ts'
 import type { StormRisk } from '../lib/stormRiskData.ts'
 
 /*
@@ -16,7 +17,8 @@ export function StormOutlook({ risk, timeZone }: { risk: StormRisk | null; timeZ
     <section className="wx__storm" aria-label="Storms later">
       {risk.days.map((d, i) => {
         const line = stormLine(d.storm, hour, d.word)
-        const rain = d.rain === null || d.rain.chance === null || d.rain.chance < 0.1 ? null : `Rain ${Math.round(d.rain.chance * 100)}% ${d.word}${d.rain.from === null || d.rain.to === null ? '' : ` · most likely ${hour(d.rain.from)}–${hour(d.rain.to)}`}`
+        const shown = d.rain === null ? null : rainChanceShown(d.rain.chance)
+        const rain = d.rain === null || shown === null ? null : `Rain ${shown}% ${d.word}${d.rain.from === null || d.rain.to === null ? '' : ` · most likely ${hour(d.rain.from)}–${hour(d.rain.to)}`}`
         const outlook = spc.outlook?.[i] ?? null
         if (line === null && rain === null && outlook === null) return null
         return (

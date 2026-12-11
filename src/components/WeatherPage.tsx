@@ -5,6 +5,7 @@ import { groundOf } from '../core/homeDay.ts'
 import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { localDate } from '../core/modelSkill.ts'
+import { rainChanceShown } from '../core/homeWeather.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
 import { pressureTrend, pressureWords, rainTileLine } from '../core/weatherTiles.ts'
 import { dayAgreement, dayIcon, forecastsWord, leading, modelName } from '../core/weatherWords.ts'
@@ -415,7 +416,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
                 <span key={d.date} className="wweek__day">
                   <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
                   <SkyGlyph icon={dayIcon(d)} size={16} />
-                  <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+                  <span className="wweek__rain num">{((p) => (p === null ? '' : `${p}%`))(rainChanceShown(d.rainChance))}</span>
                   <span className="wweek__lo num">{deg(d.lo)}</span>
                   <span className="wweek__bar" aria-hidden="true">
                     {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}
@@ -569,7 +570,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
                 <span key={d.date} className="wweek__day">
                   <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
                   <SkyGlyph icon={dayIcon(d)} size={16} />
-                  <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+                  <span className="wweek__rain num">{((p) => (p === null ? '' : `${p}%`))(rainChanceShown(d.rainChance))}</span>
                   <span className="wweek__lo num">{deg(d.lo)}</span>
                   <span className="wweek__bar" aria-hidden="true">
                     {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}
@@ -687,7 +688,7 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
               <span key={d.date} className="wweek__day">
                 <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
                 <SkyGlyph icon={dayIcon(d)} size={16} />
-                <span className="wweek__rain num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `${Math.round(d.rainChance * 100)}%`}</span>
+                <span className="wweek__rain num">{((p) => (p === null ? '' : `${p}%`))(rainChanceShown(d.rainChance))}</span>
                 <span className="wweek__lo num">{deg(d.lo)}</span>
                 <span className="wweek__bar" aria-hidden="true">
                   {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}

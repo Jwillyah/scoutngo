@@ -131,6 +131,17 @@ export function mergeSpots(existing: Spot[], incoming: Spot[]): Spot[] {
   return kept
 }
 
+/**
+ * A plan, not a place: a saved spot with positions placed (the planner's
+ * saves). A ☆ on the home or a marker kept from Airspace has none. One rule
+ * for Your plans on the home and the "5 plans only on this phone" nudge
+ * (src/lib/backup.ts plansKept, SIMPLE-8c, 0: it counted the ☆ spots too).
+ * Reads untrusted JSON as well as a revived Spot.
+ */
+export function isPlan(s: unknown): boolean {
+  return typeof s === 'object' && s !== null && Array.isArray((s as { positions?: unknown }).positions) && (s as { positions: unknown[] }).positions.length > 0
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /**
  * SIMPLE-8b 1.3: "Your plans" on the home in Shoot mode. The planner's saves:
@@ -140,7 +151,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 export function homePlans(spots: readonly Spot[]): { id: string; name: string; meta: string }[] {
   return spots
-    .filter((s) => s.positions.length > 0)
+    .filter(isPlan)
     .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
     .map((s) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.venue.date)

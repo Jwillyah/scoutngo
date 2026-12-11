@@ -13,7 +13,10 @@ describe('the home tile pictures, their words', () => {
   it('draws what it placed, left edges, no squeezed word', () => {
     const html = renderToStaticMarkup(<Ticks ticks={FISH} />)
     expect(html.match(/class="hpic__tick[ "]/g)?.length).toBe(3)
-    expect(html).not.toMatch(/data-anchor="(mid|end)"/)
+    expect(html).not.toMatch(/data-anchor="mid"/)
+    /* SIMPLE-8c, 0: the word against the row's end is held by its right edge (src/components/homeTickEnds.test.tsx); only that one. */
+    expect(html.match(/data-anchor="end"/g)?.length ?? 0).toBe(1)
+    expect(html).toMatch(/data-anchor="end" style="left:100%">6p</)
   })
   /*
    * SIMPLE-8 (9 Dec, the 1.1 contact sheet: "limit 23" printed over the Drone

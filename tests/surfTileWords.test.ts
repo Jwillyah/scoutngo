@@ -13,8 +13,8 @@ describe('the home tiles\' height label and window words (CSS)', () => {
   it('the window words\' row is one line high, and goes with the other window words in a short tile', () => {
     expect(css).toMatch(/\.hpic__top--window \{[^}]*height: calc\(var\(--text-xs\) \* 1\.3\);/)
     /* SIMPLE-8, 1.1: under 48 px the window's words go and the row stays, for the height label; under 34 px the row goes too. */
-    expect(css).toMatch(/@container \(max-height: 48px\) \{\s*\.hpic__windowt,\s*\.hpic__arrowat \{/)
+    expect(css).toMatch(/@container \(max-height: 3rem\) \{\s*\.hpic__windowt,\s*\.hpic__arrowat \{/)
     /* A drawing shorter than the label: the label goes, never onto the time words. */
-    expect(css).toMatch(/@container \(max-height: 34px\) \{\s*\.hpic__top,\s*\.hpic__scale,/)
+    expect(css).toMatch(/@container \(max-height: 2\.125rem\) \{\s*\.hpic__top,\s*\.hpic__scale,/)
   })
 })

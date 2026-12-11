@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getTimes } from 'suncalc'
 import { cloudWords, hourAt, localDate, MODEL_LABEL, type BlendedHour, type ModelId } from '../core/modelSkill.ts'
 import { formatClock, formatShortHour } from '../core/timezone.ts'
+import { rainChanceShown } from '../core/homeWeather.ts'
 import { cloudAgreement, dayAgreement, dayIcon, habitWord, MODEL_COLOR } from '../core/weatherWords.ts'
 import type { LatLon } from '../core/geo.ts'
 import type { BlendState } from '../lib/blendData.ts'
@@ -47,7 +48,7 @@ export function DaysPage({ state, venue, timeZone, units, risk }: { state: Blend
               <span className="wxl__daytext">
                 <span className="wxl__dayhead">
                   <b>{name}</b>
-                  <span className="num">{d.rainChance === null || d.rainChance < 0.1 ? '' : `rain ${pct(d.rainChance)}${d.rainFrom === null || d.rainTo === null ? '' : ` ${hour(d.rainFrom)}–${hour(d.rainTo)}`} · `}{deg(d.lo)} / {deg(d.hi)}</span>
+                  <span className="num">{rainChanceShown(d.rainChance) === null ? '' : `rain ${pct(d.rainChance)}${d.rainFrom === null || d.rainTo === null ? '' : ` ${hour(d.rainFrom)}–${hour(d.rainTo)}`} · `}{deg(d.lo)} / {deg(d.hi)}</span>
                 </span>
                 <span className="wxl__dayline">{facts} · models {agree.word}</span>
               </span>

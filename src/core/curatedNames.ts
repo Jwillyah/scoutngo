@@ -25,6 +25,13 @@
  * cam's town, part and whole name) is called it: "Oahu, Sunset Beach" is
  * never "Sunset Beach" with the North Carolina town's cam in the list. Failing
  * that, the whole cam name ("Oahu, Sunset Beach"), which names the cam's own place.
+ *
+ * SIMPLE-8c, 0 (decided 11 Dec): a name taken from the words after the comma
+ * that reads as a bare street ("17th St", "C Street", "Sapphire St") or a
+ * condo ("Sea Gull Condos") says nothing about where it is on its own, so it
+ * keeps its town in front: "Del Mar · 17th St", "Port Aransas · Sea Gull
+ * Condos". A part that names a place of its own ("Johnnie Mercer's Pier",
+ * "Pipeline", "Main Street Pier") stays as it was.
  */
 import { distanceMeters } from './geo.ts'
 import { spotKind, type KnownSpot } from './knownSpots.ts'
@@ -33,6 +40,13 @@ import type { SurfSpot } from '../data/surfSpots.ts'
 
 /** Words after a comma that say only which side or part: not a name on their own. */
 const ONLY_A_SIDE = /^(north|south|east|west|northside|southside|central|the t|oceanside|overview|boardwalk)$/i
+
+/** SIMPLE-8c, 0: words after a comma that read as a bare street (ending in St, Street, Ave, Rd, Blvd, Dr, Way…; not Lane: "Steamer Lane" is a break) or a condo: not a place without their town. */
+const BARE_STREET = /\b(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|way|ct|court|pl|place|ter|terrace)\.?$/i
+const CONDO = /\bcondo(s|minium|miniums)?\b/i
+export const readsBare = (part: string): boolean => BARE_STREET.test(part.trim()) || CONDO.test(part)
+/** The name a bare street or condo is called by: its town, a middle dot, the part ("Del Mar · 17th St"). */
+export const withTown = (head: string, part: string): string => `${head} · ${part}`
 
 /* Read at start-up over a few hundred cams: each name's words worked out once (uncached, the pairs cost about a second on a loaded machine). */
 const keys = new Map<string, string>()
@@ -72,15 +86,17 @@ export function camSpots(cams: readonly KnownSpot[], spots: readonly SurfSpot[])
     const { head, part } = split(k.name)
     /* The plain cam ("Kure Beach") keeps the town's name while no spot of ours has it; the others say which part. */
     const name = !taken(head, k) || (part === '' && !spots.some((s) => same(s.name, head))) ? head : part !== '' && !ONLY_A_SIDE.test(part) && !taken(part, k) && !elsewhere(part, k) ? part : k.name
-    return { k, name, head, part }
+    return { k, name, head, part, bare: false }
   })
   /* Whatever still says another's name is called by the whole cam name. */
   for (const n of named) if (named.some((o) => o !== n && same(o.name, n.name)) || spots.some((s) => same(s.name, n.name))) n.name = n.k.name
+  /* SIMPLE-8c, 0: a bare street or condo keeps its town ("Del Mar · 17th St"); the town line stays the town. */
+  for (const n of named) if (n.part !== '' && n.name === n.part && n.head !== '' && readsBare(n.part)) n.bare = true
   /* One name in two states ("Ocean City, Boardwalk" in Maryland and in New Jersey): the state said. */
   for (const n of named) if (named.some((o) => o !== n && same(o.name, n.name)) && n.k.state !== undefined && n.k.state !== '') n.name = `${n.name} (${n.k.state})`
-  return named.map(({ k, name, head, part }) => ({
+  return named.map(({ k, name, head, part, bare }) => ({
     id: k.id,
-    name,
+    name: bare ? withTown(head, part) : name,
     aliases: [k.name],
     /* The town line: the words before the comma when the name is the part; as before (the part) otherwise. */
     town: name === part ? head : part,

@@ -3,7 +3,7 @@ import '../styles/surf-quality.css'
 import '../styles/tapin.css'
 import { TideFade } from './TideFade.tsx'
 import type { MomentKind } from '../core/homeTiles.ts'
-import { placeTicks } from '../core/tileTicks.ts'
+import { placeTicks, tickWidth } from '../core/tileTicks.ts'
 
 /*
  * THE HOME TILES' MINI PICTURES (Batch SIMPLE-3, Section 2.1; mockup
@@ -38,11 +38,15 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 export function Ticks({ ticks }: { ticks: readonly Tick[] }) {
   return (
     <span className="hpic__ticks">
-      {placeTicks(ticks).map(({ tick: t, left }, i) => (
-        <span key={`${i}${t.text}`} className={`hpic__tick${t.tone === undefined ? '' : ` hpic__tick--${t.tone}`}`} data-anchor="start" style={{ left: `${(left * 100).toFixed(1)}%` }}>
-          {t.text}
-        </span>
-      ))}
+      {placeTicks(ticks).map(({ tick: t, left }, i) => {
+        /* SIMPLE-8c, 0 (the Drone tile's "7p" at its right end, largest text): a word placed against the row's end is held by its right edge, so text wider than placeTicks' 12 px estimate grows leftward, not past the picture's edge. */
+        const atEnd = left > 0 && left + tickWidth(t.text) >= 1 - 0.001
+        return (
+          <span key={`${i}${t.text}`} className={`hpic__tick${t.tone === undefined ? '' : ` hpic__tick--${t.tone}`}`} data-anchor={atEnd ? 'end' : 'start'} style={{ left: atEnd ? '100%' : `${(left * 100).toFixed(1)}%` }}>
+            {t.text}
+          </span>
+        )
+      })}
     </span>
   )
 }

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { lastPlansBackup, markBackedUp, markPlansBackedUp, markPlansReminded, PLANS_LAST_BACKUP, plansNudge } from '../src/lib/backup.ts'
-import { readShareHash, shareLink, shareLinkFits, SHARE_LINK_MAX } from '../src/lib/planShare.ts'
+import { calendarLink, readShareHash, shareLink, shareLinkFits, SHARE_LINK_MAX } from '../src/lib/planShare.ts'
 import { afterPlanSaved, backUpPlans, HOME_SCREEN_HINT, HOME_SCREEN_HINT_KEY, mergePlans, planIcs, plansFileText, readPlansFile, restoreWords } from '../src/lib/planKeep.ts'
 import { SPOTS_STORAGE_KEY, type Spot } from '../src/lib/spots.ts'
 import type { CameraPosition } from '../src/lib/plan.ts'
 import { EMPTY_VENUE } from '../src/lib/venue.ts'
+import { shootDayIcs } from '../src/core/shootIcs.ts'
 
 /* SIMPLE-8b 1.5: saved plans kept safe with what the phone and the person own; nothing on a server. */
 function memory(init: Record<string, string> = {}) {
@@ -218,6 +219,26 @@ describe('4: the plan in your own calendar', () => {
     for (const line of ics.text.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
   })
 
+  /*
+   * SIMPLE-8c, 0 (decided 11 Dec): "The planner's own 'Add to calendar, with alarms' carries the plan link
+   * too (same as Saved › This plan)". Before, PlanMode's button called shootDayIcs with no link.
+   */
+  it('the planner\'s own "Add to calendar, with alarms" carries the same link as Saved › This plan', async () => {
+    const link = await calendarLink('https://scoutngo.vercel.app/', heavy)
+    expect(link).toBe(await shareLink('https://scoutngo.vercel.app/', heavy))
+    expect(await calendarLink('https://scoutngo.vercel.app/', null)).toBeNull()
+    const ics = shootDayIcs({ name: 'Atlantic Park', lat: 36.8466, lon: -75.9767, start: new Date('2026-10-25T21:00:00Z'), end: new Date('2026-10-25T22:30:00Z'), stamp: new Date('2026-12-10T12:00:00Z'), uid: 'x', link }).replace(/\r\n /g, '')
+    expect(ics).toContain(`URL:${link}`)
+    const { readFileSync } = await import('node:fs')
+    const planMode = readFileSync('src/components/PlanMode.tsx', 'utf8')
+    const button = planMode.slice(planMode.indexOf('className="btn btn--small plan__ics"'), planMode.indexOf('Add to calendar, with alarms'))
+    expect(button).toContain('calendarLink(window.location.href, planToSave?.() ?? null)')
+    expect(button).toMatch(/shootDayIcs\(\{[\s\S]*?\n\s*link,\n\s*\}\)/)
+    expect(readFileSync('src/App.tsx', 'utf8')).toMatch(/<PlanMode[\s\S]*planToSave=\{currentPlan\}/)
+    /* Both doors make the link one way. */
+    expect(readFileSync('src/components/SpotsPanel.tsx', 'utf8')).toContain('await calendarLink(window.location.href, plan)')
+  })
+
   it('a plan with no date yet has no calendar entry', () => {
     expect(planIcs({ ...heavy, venue: { ...venue, date: '' } }, null)).toBeNull()
   })
@@ -226,12 +247,22 @@ describe('4: the plan in your own calendar', () => {
 describe('5: the quiet nudge', () => {
   const now = Date.parse('2026-12-10T12:00:00Z')
   const day = 86_400_000
-  const spots = (n: number) => ({ [SPOTS_STORAGE_KEY]: JSON.stringify(Array.from({ length: n }, (_, i) => plan(`s${i}`, '2026-12-01T00:00:00Z'))) })
+  /* A plan has positions placed; a ☆ spot (the home's star, venue only) has none. */
+  const placed = (id: string): Spot => ({ ...plan(id, '2026-12-01T00:00:00Z'), positions: heavy.positions.slice(0, 1) })
+  const starredSpot = (id: string): Spot => plan(id, '2026-12-01T00:00:00Z')
+  const spots = (n: number, stars = 0) => ({ [SPOTS_STORAGE_KEY]: JSON.stringify([...Array.from({ length: n }, (_, i) => placed(`s${i}`)), ...Array.from({ length: stars }, (_, i) => starredSpot(`star${i}`))]) })
 
   it('five plans and no backup ever: "5 plans only on this phone"', () => {
     expect(plansNudge(memory(spots(4)), now)).toBeNull()
     expect(plansNudge(memory(spots(5)), now)).toBe('5 plans only on this phone')
     expect(plansNudge(memory(spots(7)), now)).toBe('7 plans only on this phone')
+  })
+
+  /* SIMPLE-8c, 0 (decided 11 Dec): "counts saved PLANS only, not starred spots". Before, 5 ☆ spots and no plan said "5 plans only on this phone". */
+  it('counts the plans only, never the ☆ spots kept in the same list', () => {
+    expect(plansNudge(memory(spots(0, 5)), now)).toBeNull()
+    expect(plansNudge(memory(spots(4, 3)), now)).toBeNull()
+    expect(plansNudge(memory(spots(5, 3)), now)).toBe('5 plans only on this phone')
   })
 
   it('a backup of the plans, or a full backup, in the last 30 days quiets it', () => {

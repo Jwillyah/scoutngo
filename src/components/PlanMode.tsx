@@ -31,6 +31,8 @@ import type { CalCat } from '../core/calendarV2.ts'
 import { loadAirspaceOverlay, type AirspaceOverlay } from '../lib/airspaceOverlay.ts'
 import { measureWords } from '../lib/measureWords.ts'
 import { shootDayIcs } from '../core/shootIcs.ts'
+import { calendarLink } from '../lib/planShare.ts'
+import type { Spot } from '../lib/spots.ts'
 import { saveText } from '../lib/saveText.ts'
 import { isEventDay, venueToday } from '../core/eventDay.ts'
 import { TFR_URL } from '../core/airspaceLookup.ts'
@@ -292,6 +294,8 @@ interface PlanModeProps {
   onImport: (file: ReadFile) => string
   /** SIMPLE-8b 1.5: Settings › Plans (src/components/PlansSection.tsx), passed through. */
   plans?: PlansKeep
+  /** SIMPLE-8c, 0: the plan as Saved › This plan would save it (App's currentPlan), for the link in the planner's own calendar file; absent, the file is made without a link. */
+  planToSave?: () => Spot | null
   /** The venue saving itself for offline. See src/lib/useVenueCache.ts. */
   venueCache: VenueCacheState
   /** The map's current view, for "take this area offline". */
@@ -587,6 +591,7 @@ export function PlanMode({
   onExport,
   onImport,
   plans,
+  planToSave,
   forecast,
   forecastReason,
   lowTide,
@@ -2514,21 +2519,26 @@ export function PlanMode({
             <button
               type="button"
               className="btn btn--small plan__ics"
-              onClick={() =>
-                saveText(
-                  shootDayIcs({
-                    name: venueNameLine,
-                    lat: venue.lat,
-                    lon: venue.lon,
-                    start: venueWindow.start,
-                    end: venueWindow.end,
-                    stamp: new Date(),
-                    uid: `scoutngo-${venue.lat.toFixed(5)}-${venue.lon.toFixed(5)}-${venueWindow.start.toISOString()}`,
-                  }),
-                  'text/calendar;charset=utf-8',
-                  `scoutngo-shoot-${venueWindow.start.toISOString().slice(0, 10)}.ics`,
+              data-plan-ics
+              onClick={() => {
+                /* SIMPLE-8c, 0 (decided 11 Dec): the plan's link in the event, as Saved › This plan's Add to calendar has it (src/lib/planShare.ts calendarLink). */
+                void calendarLink(window.location.href, planToSave?.() ?? null).then((link) =>
+                  saveText(
+                    shootDayIcs({
+                      name: venueNameLine,
+                      lat: venue.lat,
+                      lon: venue.lon,
+                      start: venueWindow.start,
+                      end: venueWindow.end,
+                      stamp: new Date(),
+                      uid: `scoutngo-${venue.lat.toFixed(5)}-${venue.lon.toFixed(5)}-${venueWindow.start.toISOString()}`,
+                      link,
+                    }),
+                    'text/calendar;charset=utf-8',
+                    `scoutngo-shoot-${venueWindow.start.toISOString().slice(0, 10)}.ics`,
+                  ),
                 )
-              }
+              }}
             >
               Add to calendar, with alarms
             </button>

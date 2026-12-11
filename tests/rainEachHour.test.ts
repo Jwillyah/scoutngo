@@ -76,7 +76,7 @@ describe('each hour with rain shows its own rain icon and chance', () => {
     const slots = weatherStrip({ now: NOW, timeZone: TZ, ...SPOT, hours: 2, nowcast: null, hour: (_t, _f, slotAt) => ({ icon: 'cloud', tC: 10, rainPct: 5, mm: slotAt === H0 ? 2 : 0 }) }).filter((s) => s.kind === 'hour')
     expect(slots[0].icon).toBe('cloud')
     expect(slots[0].rainPct).toBeNull()
-    expect(rainHourHere({ ...WX, values: { ...WX.values, precipitation: WX.values.precipitation.map(() => 2) } }, H0, NOW, 'cloud', null, 10).icon).toBe('cloud')
+    expect(rainHourHere({ ...WX, values: { ...WX.values, precipitation: WX.values.precipitation.map(() => 2) } }, H0, NOW, 'cloud', null).icon).toBe('cloud')
   })
 
   it('the Weather page\'s hours say what the home\'s say, hour for hour (one rule, one series)', () => {
@@ -93,7 +93,7 @@ describe('each hour with rain shows its own rain icon and chance', () => {
       },
     }).filter((s) => s.kind === 'hour')
     for (const s of home) {
-      const page = rainHourHere(WX, s.at, NOW, 'cloud', NOWCAST, 20)
+      const page = rainHourHere(WX, s.at, NOW, 'cloud', NOWCAST)
       expect(page.icon, new Date(s.at).toISOString()).toBe(s.icon)
       expect(page.pct, new Date(s.at).toISOString()).toBe(s.rainPct)
     }

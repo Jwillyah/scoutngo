@@ -1298,7 +1298,8 @@
  * row closes up to its 12 px words instead, and the drawing takes the rest.
  * tests/tilePicFit.test.ts holds it; home fit and briefing look.
  */
-@container (max-height: 48px) {
+/* SIMPLE-8c, 0: in rem (48 px at the default text), so the steps grow with the words: at 125% the full rows need 54 px, and a 48 px step let them hang out of the picture. */
+@container (max-height: 3rem) {
   .hpic__windowt,
   .hpic__arrowat {
     display: none;
@@ -1334,14 +1335,26 @@
   }
 }
 /* SIMPLE-7b: under 34 px the drawing is shorter than the height label, which would sit on the time words (home-fit, 390 x 664 home screen): it goes with the other words. */
-@container (max-height: 34px) {
+/*
+ * SIMPLE-8c, 0 (the Drone tile's "7p" cut at its foot, 8b and 11 Dec). Seen
+ * at 390 x 844 home screen at the largest text (root 20 px): a 20.3 px
+ * picture held the 16 px time words under a drawing that would not go under
+ * 6 px, so the words hung 1.7 px past the picture's foot and were cut; at
+ * 390 x 664 in a tab the picture was 9 px and the words 13 px cut. The step
+ * is in rem (34 px at the default text) and the drawing gives way to the
+ * time words (down to nothing): any picture as tall as its time words holds
+ * them whole (F6: they are never hidden). A picture shorter than its words
+ * (the 9 px one) is the tile's height problem, not the row's: left open.
+ * tests/tilePicFit.test.ts holds the sums; scripts/audit-home-fit.mjs looks.
+ */
+@container (max-height: 2.125rem) {
   .hpic__top,
   .hpic__scale,
   .hpic__limitt {
     display: none;
   }
   .hpic__draw {
-    min-height: 6px;
+    min-height: 0;
   }
 }
 /*

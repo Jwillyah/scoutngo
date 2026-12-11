@@ -85,3 +85,44 @@ describe('a short home tile keeps its picture (G6)', () => {
     expect(88 <= oldHideMaxPx).toBe(true)
   })
 })
+
+/*
+ * SIMPLE-8c, 0 (the Drone tile's "7p" cut at its foot). At the largest text
+ * (root 20 px) the picture's steps were fixed px (48, 34) while its rows grew
+ * with the text: at 390 x 844 home screen a 20.3 px picture held 16 px time
+ * words under a drawing held at 6 px, 1.7 px past its foot; at 390 x 664 in
+ * a tab a 9 px picture, 13 px cut. The steps are in rem now and the drawing
+ * gives way to the time words. The sums, at the default text and the largest
+ * (the 9 px picture, shorter than its words, is left open):
+ */
+describe('a bar picture\'s time words are whole, at the default text and the largest', () => {
+  const block = (has: (body: string) => boolean) => {
+    const b = blocks.find((x) => has(x.body))
+    if (b === undefined) throw new Error('no such @container (max-height: …rem) block')
+    return b
+  }
+  const small = block((b) => /\.hpic__top,\s*\.hpic__scale,\s*\.hpic__limitt \{\s*display: none;/.test(b) && rule(b, '.hpic__draw', 'min-height') !== null)
+  const mid = block((b) => rule(b, '.hpic__ticks', 'height') === 'var(--text-xs)')
+  const px = (v: string | null) => Number.parseFloat(v ?? 'NaN')
+
+  /** What the rows a picture h px high stacks need, at root `R` px. */
+  const need = (h: number, R: number) => {
+    const xs = (rem('text-xs') / ROOT_PX) * R
+    if (h <= small.maxRem * R) return xs + 1 + px(rule(small.body, '.hpic__draw', 'min-height'))
+    if (h <= mid.maxRem * R) return xs + 1 + xs + 1 + px(rule(mid.body, '.hpic__draw', 'min-height'))
+    return 1.35 * xs + 2 + 1.3 * xs + 2 + 10
+  }
+
+  it('every picture as tall as its time words holds the rows it shows (root 16 and 20 px)', () => {
+    const cut: string[] = []
+    for (const R of [16, 20]) {
+      const words = (rem('text-xs') / ROOT_PX) * R + 1
+      for (let h = words; h <= 64; h += 0.25) if (need(h, R) > h + 0.01) cut.push(`root ${R}: a ${h} px picture needs ${need(h, R).toFixed(2)} px`)
+    }
+    expect(cut).toEqual([])
+  })
+
+  it('the look seen: 390 x 844 home screen at the largest text, a 20.3 px picture (its words 1.7 px cut before)', () => {
+    expect(need(20.3, 20)).toBeLessThanOrEqual(20.3)
+  })
+})

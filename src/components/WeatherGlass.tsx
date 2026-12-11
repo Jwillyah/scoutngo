@@ -5,7 +5,7 @@ import type { LatLon } from '../core/geo.ts'
 import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
-import { restOfDayChance } from '../core/homeWeather.ts'
+import { rainChanceShown, restOfDayChance } from '../core/homeWeather.ts'
 import { rainChanceAt, rainHourHere } from '../lib/rainChanceHere.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
@@ -470,8 +470,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
             const isNow = c.at <= now.getTime()
             /* The strip's Now is the header's one sky word (its icon), never a second reading; later hours are the forecast's. */
             const cc = isNow && cond?.icon != null ? { icon: cond.icon } : skyAt(t)
-            /* SIMPLE-8b (decided 10 Dec): each hour with rain (the nowcast's, the forecast's sky or amount) shows its own rain icon and chance, the home strip's rule (src/core/homeWeather.ts rainHour); a dry hour its chance from 10%. */
-            const r = rainHourHere(wx, c.at, now, cc?.icon ?? null, nowcastBars, 10)
+            /* SIMPLE-8b (decided 10 Dec): each hour with rain (the nowcast's, the forecast's sky or amount) shows its own rain icon and chance, the home strip's rule (src/core/homeWeather.ts rainHour); a dry hour its chance from RAIN_SHOW_PCT, the home's one threshold (SIMPLE-8c, 0: 11 Dec, it was 10% here). */
+            const r = rainHourHere(wx, c.at, now, cc?.icon ?? null, nowcastBars)
             const on = !isNow && picked === c.at
             const label = isNow ? 'Now' : formatShortHour(new Date(c.at), timeZone)
             return (
@@ -506,7 +506,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
                 <span className="wglass__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
                 <span className="wglass__dicon">
                   <SkyIconFilled icon={dayIcon(d)} className="wglass__dayicon" />
-                  <span className="wglass__rain num">{((c) => (c === null || c < 0.1 ? '' : `${Math.round(c * 100)}%`))(d.date === today ? todayChance : d.rainChance)}</span>
+                  <span className="wglass__rain num">{((p) => (p === null ? '' : `${p}%`))(rainChanceShown(d.date === today ? todayChance : d.rainChance))}</span>
                 </span>
                 <span className="wglass__lo num">{deg(row.lo)}</span>
                 <span className="wglass__bar" aria-hidden="true">

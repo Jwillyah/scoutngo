@@ -3056,6 +3056,7 @@ function App() {
           onImport={onImportFile}
           /* SIMPLE-8b 1.5: Settings › Plans, Back up plans and Restore (merges, the newer save winning). */
           plans={{ spots, onSpots: setSpots }}
+          planToSave={currentPlan}
           venueCache={venueCache}
           getView={() => mapHandle.current?.viewport()?.bounds ?? null}
           forecast={forecastProvenance}

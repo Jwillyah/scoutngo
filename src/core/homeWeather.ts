@@ -32,6 +32,19 @@ export const STRIP_HOURS = 48
 export const RAIN_SHOW_PCT = 20
 const HOUR = 3_600_000
 
+/**
+ * SIMPLE-8c, 0 (decided 11 Dec): ONE threshold for saying a rain chance,
+ * RAIN_SHOW_PCT, everywhere: the home strip, the Weather page's hours, its
+ * 7-day rows and the storm outlook's rain line. Before, the home said a dry
+ * hour's chance from 20%, the Weather page from 10%, so the page showed
+ * hours the home did not. A chance (0..1) under it says nothing; null (the
+ * forecast did not say) says nothing. Returns the whole percent to print.
+ */
+export function rainChanceShown(chance: number | null): number | null {
+  if (chance === null || !Number.isFinite(chance) || chance * 100 < RAIN_SHOW_PCT) return null
+  return Math.round(chance * 100)
+}
+
 export interface StripSlot {
   kind: 'hour' | 'sun'
   /** The hour's start, or the sunrise or sunset itself, ms. */

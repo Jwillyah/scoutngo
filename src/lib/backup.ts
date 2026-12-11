@@ -29,6 +29,7 @@
  */
 
 import { saveBytes } from './saveText.ts'
+import { isPlan } from './spots.ts'
 
 export const BACKUP_FORMAT = 'scoutngo-backup'
 export const BACKUP_VERSION = 1
@@ -291,11 +292,16 @@ export function markPlansBackedUp(store: Pick<Storage, 'setItem'>, now: Date = n
   }
 }
 
-/** How many plans are kept on this phone (the saved spots), 0 when none or unreadable. */
+/**
+ * How many plans are kept on this phone, 0 when none or unreadable. SIMPLE-8c,
+ * 0 (decided 11 Dec): plans only (src/lib/spots.ts isPlan, the saves with
+ * positions placed), not the ☆ spots kept in the same list: before, five ☆
+ * spots and no plan said "5 plans only on this phone".
+ */
 export function plansKept(store: Pick<Storage, 'getItem'>): number {
   try {
     const list = JSON.parse(store.getItem(SPOTS_KEY) ?? '[]') as unknown
-    return Array.isArray(list) ? list.length : 0
+    return Array.isArray(list) ? list.filter(isPlan).length : 0
   } catch {
     return 0
   }

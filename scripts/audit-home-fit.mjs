@@ -57,6 +57,11 @@ const LOOKS = [
   ['iPhone home screen 390x664', 'webkit', { width: 390, height: 664 }, { top: 47, bottom: 34 }, 1],
   ['home screen 412x915', 'chromium', { width: 412, height: 915 }, { top: 47, bottom: 34 }, 1],
   ['iPhone tab, largest text', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }, 1.25],
+  /*
+   * SIMPLE-8c, 0: not yet the home-screen app at the largest text, where the Drone tile's "7p" was cut. Tried
+   * on 11 Dec: the Drone tile was whole, but the Sky and Tide tiles there draw no picture and their time words
+   * run 16 px past it (the tiles' height at 125%, G6), so the look waits for that layout decision.
+   */
 ]
 /* Batch SIMPLE-5, Section 2: five tiles under the Weather one, the same for every persona (Fish is off: src/config/flags.ts HOME_FISH_TILE). The persona is one answer (src/lib/persona.ts), null is "Not now"; the order each must draw: */
 const FIVE = 'sky drone wind tide surf'
@@ -89,6 +94,8 @@ const swiped = new Set()
  * Every tile with a value draws its picture, 12 px or more of it on screen.
  */
 let pictured = 0
+/* SIMPLE-8c, 0: tiles whose time words were read for a cut. */
+let ticksRead = 0
 const checkPics = (name, m) => {
   const missing = (m.pics ?? []).filter((p) => !p.shown && p.value.trim() !== '' && p.value !== '—' && !/Didn't load|None here/.test(p.value))
   for (const p of missing) fail(`${name}: the ${p.k} tile says "${p.value}" and draws no picture (tile ${p.tile} px, content ${p.box} px)`)
@@ -101,6 +108,9 @@ const checkPics = (name, m) => {
    * the first word is "now", or the run's day and hour ("Sun 7a") when it starts tomorrow.
    */
   for (const p of m.pics ?? []) if (p.k === 'surf' && p.shown && ((!(p.ticks ?? []).includes('now') && !/^[A-Z][a-z]{2} /.test((p.ticks ?? [])[0] ?? '')) || (p.ticks ?? []).length < 2)) fail(`${name}: the Surf tile draws its bars without its time words (shown: ${JSON.stringify(p.ticks ?? [])}; picture ${p.h} px)`)
+  /* SIMPLE-8c, 0 (the Drone tile's "7p" cut at its foot, 390 x 844 home screen at the largest text): a time word shown is whole, inside its picture; a picture too short for them drops them (src/styles/home-tiles.css). */
+  for (const p of m.pics ?? []) for (const w of p.cutTicks ?? []) fail(`${name}: the ${p.k} tile's time word "${w}" past its picture's edge: cut`)
+  ticksRead += (m.pics ?? []).length
   if ((m.pics ?? []).length > 0 && missing.length === 0) pictured += 1
   return `pictures: ${(m.pics ?? []).map((p) => `${p.k} ${p.shown ? `${p.h}` : 'NONE'}/${p.box} px${p.k === 'surf' ? ` [${(p.ticks ?? []).join(' ')}]` : ''}`).join(' · ')}`
 }
@@ -118,7 +128,7 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   const page = document.scrollingElement
   if (page && page.scrollHeight > page.clientHeight + 1) scrolls.push('the page ' + page.scrollHeight + '/' + page.clientHeight)
   const parts = [...home.querySelectorAll('.homep__spot, .homep__pill, .hmoment, .hwtile, .htile, .homep__dock button')]
-  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '', ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= (pr ?? tr).bottom + 1 && r.top >= (pr ?? tr).top - 1 }).map((e) => e.textContent.trim()) } }) }
+  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '', ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= (pr ?? tr).bottom + 1 && r.top >= (pr ?? tr).top - 1 }).map((e) => e.textContent.trim()), cutTicks: p === null || getComputedStyle(p).display === 'none' ? [] : [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.bottom > pr.bottom + 0.5 || r.top < pr.top - 0.5 || r.right > pr.right + 0.5 || r.left < pr.left - 0.5) }).map((e) => { const r = e.getBoundingClientRect(); return e.textContent.trim() + ' (' + [['foot', r.bottom - pr.bottom], ['top', pr.top - r.top], ['right', r.right - pr.right], ['left', pr.left - r.left]].filter(([, d]) => d > 0.5).map(([k, d]) => k + ' ' + Math.round(d * 10) / 10 + ' px').join(', ') + ')' }) } }) }
   for (const e of parts) {
     const r = e.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) { out.below.push(cls(e) + ' has no size'); continue }
@@ -572,7 +582,8 @@ if (strips === 0 || taps === 0) {
   process.exit(2)
 }
 if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
+if (looked > 0 && ticksRead === 0) fail('no look read a tile\'s time words for a cut')
 if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit) ===`)
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

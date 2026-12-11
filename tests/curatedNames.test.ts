@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PICKER_KNOWN, PICKER_SPOTS } from '../src/lib/spotSearchData.ts'
 import { SURF_SPOTS } from '../src/data/surfSpots.ts'
 import { NEAREST_PICKS, nearSpots } from '../src/core/knownSpots.ts'
-import { camSpots } from '../src/core/curatedNames.ts'
+import { camSpots, readsBare } from '../src/core/curatedNames.ts'
 import { words } from '../src/core/spotSearch.ts'
 import { distanceMeters } from '../src/core/geo.ts'
 
@@ -74,10 +74,10 @@ describe('a rename only where names collide, and only to the cam\'s own place', 
     expect(moved).toEqual([])
   })
 
-  it('every new name is the cam\'s own words: its part, or its whole name (with the state when two states share it)', () => {
+  it('every new name is the cam\'s own words: its part, its town and part ("Del Mar · 17th St", SIMPLE-8c), or its whole name (with the state when two states share it)', () => {
     for (const s of camSpotsShown) {
       const k = cams.get(s.id)!
-      const own = [head(k.name), part(k.name), k.name, `${k.name} (${k.state})`, `${head(k.name)} (${k.state})`, `${part(k.name)} (${k.state})`].filter((n) => n !== '' && n !== ' ()')
+      const own = [head(k.name), part(k.name), `${head(k.name)} · ${part(k.name)}`, k.name, `${k.name} (${k.state})`, `${head(k.name)} (${k.state})`, `${part(k.name)} (${k.state})`].filter((n) => n !== '' && n !== ' ()')
       expect(own, k.name).toContain(s.name)
     }
   })
@@ -120,5 +120,35 @@ describe('a rename only where names collide, and only to the cam\'s own place', 
     const out = camSpots([cam('a', 'Alpha, Rocky Point', 30), cam('b', 'Alpha, Low Point', 30.1), cam('c', 'Bravo, Rocky Point', 40)], [])
     expect(out.map((s) => s.name)).toEqual(['Alpha, Rocky Point', 'Low Point', 'Bravo'])
     expect(out.map((s) => s.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  /*
+   * SIMPLE-8c, 0 (decided 11 Dec): "Renamed spots that read as a bare street
+   * or condo keep their town: 'Del Mar · 17th St'". Before, "Del Mar, 17th
+   * St" was "17th St" in the picker and on every screen that names the spot,
+   * a street with no town.
+   */
+  it('a part that reads as a bare street or condo keeps its town in front', () => {
+    const name = (id: string) => camSpotsShown.find((x) => x.id === id)?.name
+    expect(name('ca-del-mar-17th-st')).toBe('Del Mar · 17th St')
+    /* No shown name is a bare street or condo without its town. */
+    const bare = camSpotsShown.filter((s) => readsBare(s.name) && !s.name.includes(' · ') && s.name !== s.aliases[0])
+    expect(bare.map((s) => s.name)).toEqual([])
+    /* A part that names a place of its own stays as it was. */
+    expect(name('hi-oahu-pipeline')).toBe('Pipeline')
+    expect(readsBare("Johnnie Mercer's Pier")).toBe(false)
+    expect(readsBare('Main Street Pier')).toBe(false)
+    /* A break named like a street keeps its name: Santa Cruz's Steamer Lane. */
+    expect(readsBare('Steamer Lane')).toBe(false)
+    expect(readsBare('C Street')).toBe(true)
+    expect(readsBare('Sea Gull Condos')).toBe(true)
+  })
+
+  it('the rule on made-up cams: a bare street renamed for a collision keeps its town; ids and the town line unchanged', () => {
+    const cam = (id: string, name: string, lat: number) => ({ id, name, at: { lat, lon: -70 }, facing: 90 })
+    const out = camSpots([cam('a', 'Alpha', 30), cam('b', 'Alpha, 17th St', 30.001), cam('c', 'Alpha, Sea Gull Condos', 30.002), cam('d', 'Alpha, Rocky Point', 30.003)], [])
+    expect(out.map((s) => s.name)).toEqual(['Alpha', 'Alpha · 17th St', 'Alpha · Sea Gull Condos', 'Rocky Point'])
+    expect(out.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(out[1].town).toBe('Alpha')
   })
 })

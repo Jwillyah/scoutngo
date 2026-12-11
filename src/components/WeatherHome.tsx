@@ -4,7 +4,7 @@ import { skyCondition } from '../core/skyWord.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
 import type { StationReport } from '../lib/useStationObs.ts'
-import { restOfDayChance } from '../core/homeWeather.ts'
+import { rainChanceShown, restOfDayChance } from '../core/homeWeather.ts'
 import { rainChanceAt } from '../lib/rainChanceHere.ts'
 import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { localDate } from '../core/modelSkill.ts'
@@ -137,7 +137,7 @@ export function WeatherHome({ venue, timeZone, units, now, wx, obs, drop, onOpen
             <span key={d.date} className="wweek__day">
               <span className="wweek__name">{d.date === today ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
               <SkyGlyph icon={dayIcon(d)} size={16} />
-              <span className="wweek__rain num">{((c) => (c === null || c < 0.1 ? '' : `${Math.round(c * 100)}%`))(d.date === today ? todayChance : d.rainChance)}</span>
+              <span className="wweek__rain num">{((p) => (p === null ? '' : `${p}%`))(rainChanceShown(d.date === today ? todayChance : d.rainChance))}</span>
               <span className="wweek__lo num">{deg(d.lo)}</span>
               <span className="wweek__bar" aria-hidden="true">
                 {d.lo === null || d.hi === null ? null : <i className="wweek__fill" style={{ left: x(d.lo), right: `calc(100% - ${x(d.hi)})` }} />}

@@ -59,6 +59,19 @@ export async function shareLink(appUrl: string, spot: Spot): Promise<string> {
   return `${base.toString()}${SHARE_PREFIX}${toBase64Url(packed)}`
 }
 
+/**
+ * SIMPLE-8c, 0 (decided 11 Dec): the link a calendar file carries, one way for
+ * both doors that make one: Saved › This plan's Add to calendar and the
+ * planner's own "Add to calendar, with alarms" (which carried none before).
+ * Null when there is no plan, the link is over SHARE_LINK_MAX, or it could not
+ * be made: the file is then made without it.
+ */
+export async function calendarLink(appUrl: string, spot: Spot | null): Promise<string | null> {
+  if (spot === null) return null
+  const link = await shareLink(appUrl, spot).catch(() => null)
+  return link !== null && shareLinkFits(link) ? link : null
+}
+
 /** The plan in a link's fragment, revived like any imported spot; null when there is none or it is unreadable. */
 export async function readShareHash(hash: string): Promise<Spot | null> {
   if (!hash.startsWith(SHARE_PREFIX)) return null
