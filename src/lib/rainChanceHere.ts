@@ -10,7 +10,8 @@
  * tile's "Next" and Today's row all read this. Null when the forecast did not
  * say, never a zero.
  */
-import { stripReadAt } from '../core/homeWeather.ts'
+import { nowcastWetHour, rainHour, stripReadAt } from '../core/homeWeather.ts'
+import type { SkyIcon } from '../core/homeDay.ts'
 import { hourlyAt, type Hourly } from './tideSheetData.ts'
 
 const HOUR = 3_600_000
@@ -20,4 +21,25 @@ export function rainChanceAt(wx: Hourly | null, slotAt: number, now: Date): numb
   if (wx === null) return null
   const p = hourlyAt(wx, 'precipitation_probability', stripReadAt(slotAt, now, slotAt <= now.getTime() && now.getTime() < slotAt + HOUR))
   return p === null || !Number.isFinite(p) ? null : p / 100
+}
+
+/** SIMPLE-8b: the forecast's rain (mm) in the hour starting at `slotAt`: Open-Meteo's hourly precipitation at T is the hour before T, so the hour's own is read at its end. Null when not said. */
+export function rainMmIn(wx: Hourly | null, slotAt: number): number | null {
+  if (wx === null) return null
+  const mm = hourlyAt(wx, 'precipitation', new Date(slotAt + HOUR))
+  return mm === null || !Number.isFinite(mm) ? null : mm
+}
+
+/**
+ * SIMPLE-8b (decided 10 Dec): one hour of the Weather page's strip, the home
+ * strip's way (src/core/homeWeather.ts rainHour): an hour with rain (the
+ * nowcast's, the forecast's sky or amount) shows the rain icon and its own
+ * chance from this one series; a dry hour its sky, and its chance from
+ * `showFromPct`.
+ */
+export function rainHourHere(wx: Hourly | null, slotAt: number, now: Date, icon: SkyIcon | null, nowcast: readonly { from: number; mm: number | null }[] | null, showFromPct: number): { icon: SkyIcon | null; pct: number | null; wet: boolean } {
+  const chance = rainChanceAt(wx, slotAt, now)
+  /* The hour holding now is the observed sky's (the one sky word, the radar's nowcast), never the forecast's amount over it. */
+  const isNow = slotAt <= now.getTime() && now.getTime() < slotAt + HOUR
+  return rainHour({ icon, pct: chance === null ? null : chance * 100, mm: isNow ? null : rainMmIn(wx, slotAt), nowcastWet: nowcastWetHour(nowcast, slotAt) }, showFromPct)
 }

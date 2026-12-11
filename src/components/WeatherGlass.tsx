@@ -6,7 +6,7 @@ import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
 import { restOfDayChance } from '../core/homeWeather.ts'
-import { rainChanceAt } from '../lib/rainChanceHere.ts'
+import { rainChanceAt, rainHourHere } from '../lib/rainChanceHere.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
 import { todayRow } from '../core/tempNow.ts'
@@ -201,6 +201,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   const hour0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
   /* SIMPLE-8b, 1.12: the rain chance by the hour is the home strip's series, read the home's way (src/lib/rainChanceHere.ts), not the blend's. */
   const rainAt = (t: number): number | null => rainChanceAt(wx, t, now)
+  /* SIMPLE-8b: the nowcast's quarter hours, so an hour it says rains shows rain here as on the home's strip. */
+  const nowcastBars = fr.rain === null ? null : fr.rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm }))
   const days = state === null ? [] : state.days.filter((d) => d.date >= today)
   const sentences = summarySentences({
     now,
@@ -468,15 +470,16 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
             const isNow = c.at <= now.getTime()
             /* The strip's Now is the header's one sky word (its icon), never a second reading; later hours are the forecast's. */
             const cc = isNow && cond?.icon != null ? { icon: cond.icon } : skyAt(t)
-            const chance = rainAt(c.at)
+            /* SIMPLE-8b (decided 10 Dec): each hour with rain (the nowcast's, the forecast's sky or amount) shows its own rain icon and chance, the home strip's rule (src/core/homeWeather.ts rainHour); a dry hour its chance from 10%. */
+            const r = rainHourHere(wx, c.at, now, cc?.icon ?? null, nowcastBars, 10)
             const on = !isNow && picked === c.at
             const label = isNow ? 'Now' : formatShortHour(new Date(c.at), timeZone)
             return (
               <li key={c.at} className={`hstrip__step wglass__hour${on ? ' wglass__hour--picked' : ''}`} data-weather-at={on ? String(c.at) : undefined}>
                 <button type="button" className="wglass__hourbtn" aria-pressed={on} aria-label={isNow ? 'Now' : `${hourWord(new Date(c.at))}: its values here`} onClick={() => setPicked(isNow || on ? null : c.at)}>
                   <span className="wglass__at">{label}</span>
-                  {cc === null ? <span className="wglass__icon">—</span> : <SkyIconFilled icon={cc.icon} className="wglass__icon" />}
-                  <span className="wglass__pct num">{chance === null || chance < 0.1 ? '' : `${Math.round(chance * 100)}%`}</span>
+                  {r.icon === null ? <span className="wglass__icon">—</span> : <SkyIconFilled icon={r.icon} className="wglass__icon" />}
+                  <span className="wglass__pct num" data-rain-hour={r.wet ? '' : undefined}>{r.pct === null ? '' : `${r.pct}%`}</span>
                   <span className="wglass__t num">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
                 </button>
               </li>
@@ -559,6 +562,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       kind="wpage wpage--one wglass"
       title="Weather"
       sub={`${placeName} · now`}
+      onSub={WEATHER_HERO_SPOT ? undefined : onSpot}
       ground={scene.band === 'golden' ? 'golden' : scene.band === 'day' ? 'day' : 'night'}
       backdrop={<SkyGlass scene={scene} />}
       onBack={onBack}

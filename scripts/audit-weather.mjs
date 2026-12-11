@@ -202,6 +202,11 @@ try {
         /* SIMPLE-8, 3.1 + 4.3: Pressure always; Rain and Precipitation only when their hours are known (under a 429, from the kept answer or not): 8 to 10. */
         if (one.more !== 0 || !one.head || one.tiles < 8 || one.tiles > 10) fail(`${label}: the Weather tile did not open the Sky Glass page (${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
         if (!/\d/.test(one.temp ?? '') && !/did not say|not said/.test(one.text)) fail(`${label}: under a 429 the Weather page lost its temperature and does not say why (${JSON.stringify(one.temp)})`)
+        /* SIMPLE-8b (decided 10 Dec): the header's spot name is the button that changes the spot, a chevron beside it, a finger's 44 px, and nothing over it. */
+        const spot = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.wpage .ppage__top [data-spot-change]'); if (b === null) return null; const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2); return { tag: b.tagName, h: Math.round(r.height), w: Math.round(r.width), chev: b.querySelector('.ppage__chev') !== null, words: b.textContent, own: hit !== null && b.contains(hit) } })())`))
+        console.log(`  the header's spot button: ${JSON.stringify(spot)}`)
+        if (spot === null) fail(`${label}: the Weather page's header has no spot button (its name must stay tappable to change the spot)`)
+        else if (spot.tag !== 'BUTTON' || !spot.chev || spot.h < 44 || !spot.own || !/ · now$/.test(spot.words ?? '')) fail(`${label}: the header's spot button is not a 44 px button with a chevron that a tap reaches (${JSON.stringify(spot)})`)
       } else {
         if (one.charts !== 1 || one.more !== 0 || !one.head || one.tiles !== 6) fail(`${label}: the Weather tile did not open the ONE page (${one.charts} charts, ${one.more} "More details", headline ${one.head}, ${one.tiles} tiles)`)
         if (one.line < 1 && !/did not give the temperatures/.test(one.text)) fail(`${label}: under a 429 the Weather chart has no line and does not say why`)

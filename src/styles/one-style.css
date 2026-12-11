@@ -505,6 +505,49 @@ input[type='radio'] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/*
+ * SIMPLE-8b (decided 10 Dec): the Weather page's spot name is the button that
+ * changes the spot, with a chevron. A finger's 44 px tall without moving the
+ * title row: the extra height reaches up over the title (words, no tap of
+ * their own) and down into the body's 8 px top padding.
+ */
+.ppage__subbtn {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 44px;
+  margin: -18px 0 -8px -8px;
+  padding: 18px 8px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--glass-ink-2);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ppage__subbtn:active {
+  color: var(--white);
+}
+.ppage__subwords {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ppage__chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .ppage__foot {
   gap: 12px;
 }

@@ -53,6 +53,7 @@ import { justWeather, wideTiles, type HomeShow } from '../core/homePicks.ts'
 const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
 import { shareSkyWordNow } from '../lib/skyWordNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
+import { rainChanceAt, rainMmIn } from '../lib/rainChanceHere.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
 import { gapClosingAt, satFor, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
 import { nowSky } from '../core/skyFace.ts'
@@ -446,11 +447,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             lat: venue.lat,
             lon: venue.lon,
             nowcast: rain === null ? null : rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })),
-            hour: (t, first) => {
+            hour: (t, first, slotAt) => {
               /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
               const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
-              /* SIMPLE-8, 4.1: the strip's Now is the big number's temperature. */
-              return { icon: c?.icon ?? null, tC: first ? tn.now.tempC : at('temperature_2m', t), rainPct: at('precipitation_probability', t) }
+              /* SIMPLE-8, 4.1: the strip's Now is the big number's temperature. SIMPLE-8b: the chance from the one rain series (src/lib/rainChanceHere.ts), and the hour's own rain, so each hour with rain shows its rain icon. */
+              const chance = rainChanceAt(wx, slotAt, now)
+              return { icon: c?.icon ?? null, tC: first ? tn.now.tempC : at('temperature_2m', t), rainPct: chance === null ? null : chance * 100, mm: rainMmIn(wx, slotAt) }
             },
           }),
     fog: fog === null || fog.line === null ? null : { line: fog.line, high: fog.now.level === 'high', windows: fog.windows.map((w) => ({ from: w.from.getTime(), to: w.to.getTime(), level: w.level })), say: fogSay(fog.now), strip: fogStripLine(fog, now) },

@@ -115,6 +115,19 @@ describe('the Weather page is Sky Glass (W1)', () => {
     expect(h).not.toContain('data-hour-picked')
     expect(h.match(/class="wglass__hourbtn"/g)?.length).toBe(48)
   })
+  /* SIMPLE-8b (decided 10 Dec): the header's spot name stays the way to change the spot (the hero's button went with its name in 1.11). */
+  it('the header\'s spot name is a button with a chevron that changes the spot; the spot is still said once', () => {
+    const h = renderToStaticMarkup(<WeatherPage venue={{ lat: 36.85, lon: -75.98 }} placeName="Virginia Beach" timeZone="America/New_York" units={UNITS} now={NOW} onBack={() => {}} onRadar={() => {}} onSpot={() => {}} />)
+    const top = /<div class="ppage__top">([\s\S]*?)<div class="dpage__body/.exec(h)?.[1] ?? ''
+    expect(top).toMatch(/<button type="button" class="ppage__sub ppage__subbtn" data-spot-change="true" aria-label="Virginia Beach · now: change the spot">/)
+    expect(top).toContain('<span class="ppage__subwords">Virginia Beach · now</span>')
+    expect(top).toContain('class="ppage__chev"')
+    expect(h.replace(/<[^>]+>/g, ' ').match(/Virginia Beach/g)?.length).toBe(1)
+    expect(h).not.toContain('data-spot-name')
+    /* Without a way to change the spot, the words stay words (never a button that does nothing). */
+    expect(page()).not.toContain('data-spot-change')
+    expect(page()).toContain('<p class="ppage__sub">Virginia Beach · now</p>')
+  })
   it('the home layout: no page shell, no spot name of its own (the home’s header has it)', () => {
     const h = page({ layout: 'home' })
     expect(h).toContain('data-weather-home')

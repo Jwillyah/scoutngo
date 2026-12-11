@@ -66,6 +66,8 @@ const NOT_BACKED_UP = new Set([
   'scoutngo.fieldpack.v1',
   'scoutngo.nearMe.seen.v1',
   'scoutngo.nearMe.snooze.v1',
+  /* SIMPLE-8b: each spot's ZIP for the UV forecast (src/lib/uvHere.ts ZIP_STORAGE_KEY), a cache looked up again when missing. */
+  'scoutngo.uvZip.v1',
   LAST_REMIND,
   PLANS_REMIND,
   /* SIMPLE-8b 1.5: the once-only "Add ScoutNGo to your Home Screen" line's mark (src/lib/planKeep.ts). */

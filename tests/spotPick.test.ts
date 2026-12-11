@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from '../src/lib/spotPick.ts'
+import { followSurface, openSpotPick, openSpotPickClosing, spotPickShown, spotSurface, type SpotPick } from '../src/lib/spotPick.ts'
 
 /*
  * BATCH SIMPLE-3, SECTION 0.4: BACK NEVER LANDS ON "FIND A SPOT". The search
@@ -64,5 +64,30 @@ describe('the spot search never comes back on a Back', () => {
     const picker = readFileSync('src/components/SpotPicker.tsx', 'utf8')
     expect(picker).not.toMatch(/pushState|history\./)
     expect(picker).toMatch(/e\.key === 'Escape'\) onClose\(\)/)
+  })
+})
+
+/*
+ * SIMPLE-8b (decided 10 Dec): the Weather page's spot name changes the spot.
+ * Its tap closes the page and opens the search in one go (App.tsx onSpot).
+ * Opened over the surface as it was (the Weather page up), the search was
+ * taken away by followSurface the moment the page closed: the tap closed the
+ * page and opened nothing (the contact-sheet walk at 390 x 844: "picker open
+ * false, weather page still open false").
+ */
+describe('the Weather page\'s spot name: the search opens over the home it leaves up', () => {
+  const WEATHER: Up = { ...HOME, weatherOpen: true }
+  it('before: opened over the closing page, gone on the next draw', () => {
+    const pick = followSurface(openSpotPick(spotSurface(WEATHER)), spotSurface(HOME))
+    expect(spotPickShown(pick, spotSurface(HOME))).toBe(false)
+  })
+  it('now: shown over the home, and still a modal of it (a page opening over the home takes it away)', () => {
+    let pick: SpotPick | null = followSurface(openSpotPickClosing(WEATHER, 'weatherOpen'), spotSurface(HOME))
+    expect(spotPickShown(pick, spotSurface(HOME))).toBe(true)
+    pick = followSurface(pick, spotSurface({ ...HOME, skyOpen: true }))
+    expect(spotPickShown(pick, spotSurface(HOME))).toBe(false)
+  })
+  it('App opens it that way from the Weather page', () => {
+    expect(readFileSync('src/App.tsx', 'utf8')).toMatch(/setWeatherOpen\(false\)\s*\n\s*\/\*[^*]*\*\/\s*\n\s*setSpotPick\(openSpotPickClosing\(surfaceUp, 'weatherOpen'\)\)/)
   })
 })

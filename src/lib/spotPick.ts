@@ -30,6 +30,15 @@ export function spotSurface(up: Record<string, boolean>): string {
 
 export const openSpotPick = (surface: string): SpotPick => ({ over: surface })
 
+/**
+ * SIMPLE-8b (10 Dec): opened by a page that closes itself in the same tap (the
+ * Weather page's spot name: close the page, search over the home under it).
+ * Opened over the surface as it was, the search was over a screen already
+ * going, and followSurface took it away on the next draw: the tap closed the
+ * page and opened nothing. It is opened over the screen that will be up.
+ */
+export const openSpotPickClosing = (up: Record<string, boolean>, closing: string): SpotPick => openSpotPick(spotSurface({ ...up, [closing]: false }))
+
 /** Shown only over the very screen it was opened on. */
 export function spotPickShown(pick: SpotPick | null, surface: string): boolean {
   return pick !== null && pick.over === surface

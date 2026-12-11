@@ -9,8 +9,13 @@
  * this app's /api/uv (api/uv.ts), which asks the EPA. No coordinate goes to
  * /api/uv, and nothing about the user goes anywhere.
  *
- * Both are kept in this page's memory only: the ZIP for the session, the
- * forecast for an hour. Nothing is stored on the phone.
+ * The forecast is kept in this page's memory for an hour. SIMPLE-8b
+ * (decided 10 Dec): the ZIP is kept on the phone, in localStorage under
+ * ZIP_STORAGE_KEY by the same 2-decimal key, so a spot's ZIP is looked up
+ * once, not once a session. It stays on the phone like the rest of what is
+ * yours: nothing reads it but zipFor, and it is never sent anywhere but as the
+ * ZIP /api/uv is asked for. A US spot whose reverse geocode answered with no
+ * postcode is kept as "none" (asked once too); a failure is not kept.
  */
 import { useEffect, useState } from 'react'
 import { getPosition } from 'suncalc'
@@ -29,13 +34,50 @@ const TIMEOUT_MS = 9000
 const zips = new Map<string, Promise<string | null>>()
 const forecasts = new Map<string, { at: number; got: Promise<EpaUv | null> }>()
 
-/** For the tests: forget every ZIP and forecast. */
+/** For the tests: forget every ZIP and forecast in memory (the phone's kept ZIPs stay; see ZIP_STORAGE_KEY). */
 export function forgetUvHere(): void {
   zips.clear()
   forecasts.clear()
 }
 
 const keyOf = (at: LatLon) => `${at.lat.toFixed(2)},${at.lon.toFixed(2)}`
+
+/* ------------------------------------------------ the ZIPs kept on the phone */
+
+/** SIMPLE-8b (10 Dec): each spot's ZIP, by its 2-decimal key, kept on this phone. */
+export const ZIP_STORAGE_KEY = 'scoutngo.uvZip.v1'
+/** At most this many spots kept; the oldest go first. */
+const ZIP_KEEP = 200
+
+type KeptZips = Record<string, { zip: string | null; at: string }>
+
+function readZips(): KeptZips {
+  try {
+    const v = JSON.parse(localStorage.getItem(ZIP_STORAGE_KEY) ?? '{}') as unknown
+    return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as KeptZips) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The ZIP kept for this key: a ZIP, null for a spot with none, undefined when never looked up. */
+function keptZip(key: string): string | null | undefined {
+  const hit = readZips()[key]
+  if (hit === undefined || hit === null || typeof hit !== 'object') return undefined
+  return hit.zip === null || (typeof hit.zip === 'string' && /^\d{5}$/.test(hit.zip)) ? hit.zip : undefined
+}
+
+function keepZip(key: string, zip: string | null): void {
+  const all = readZips()
+  all[key] = { zip, at: new Date().toISOString() }
+  const keys = Object.keys(all).sort((a, b) => String(all[a]?.at).localeCompare(String(all[b]?.at)))
+  for (const k of keys.slice(0, Math.max(0, keys.length - ZIP_KEEP))) delete all[k]
+  try {
+    localStorage.setItem(ZIP_STORAGE_KEY, JSON.stringify(all))
+  } catch {
+    /* Storage full or off: this session still has it in memory. */
+  }
+}
 
 /** The spot's US ZIP code from the reverse geocode; null outside the US, with no postcode, or on any failure. */
 export function zipFor(at: LatLon): Promise<string | null> {
@@ -44,23 +86,35 @@ export function zipFor(at: LatLon): Promise<string | null> {
   const key = keyOf(at)
   const known = zips.get(key)
   if (known !== undefined) return known
-  const got = (async () => {
+  /* SIMPLE-8b (10 Dec): looked up once a spot, on this phone; a kept ZIP asks nothing. */
+  const kept = keptZip(key)
+  if (kept !== undefined) {
+    const p = Promise.resolve(kept)
+    zips.set(key, p)
+    return p
+  }
+  const got = (async (): Promise<{ zip: string | null; answered: boolean }> => {
     try {
       const wait = msUntilNominatim()
       if (wait > 0) await new Promise((r) => setTimeout(r, wait))
       markNominatim()
       const r = await geoFetch(reverseUrl(at), { signal: AbortSignal.timeout(TIMEOUT_MS) })
-      return r.ok ? usZipFromReverse(await r.json()) : null
+      if (!r.ok) return { zip: null, answered: false }
+      const body = (await r.json()) as { address?: unknown } | null
+      /* Answered: the geocoder named a place (with or without a postcode); an error body is not an answer. */
+      return { zip: usZipFromReverse(body), answered: body !== null && typeof body === 'object' && body.address !== null && typeof body.address === 'object' }
     } catch {
-      return null
+      return { zip: null, answered: false }
     }
   })()
-  zips.set(key, got)
-  /* A failure is not kept: the next open asks again. */
-  void got.then((z) => {
-    if (z === null) zips.delete(key)
+  const zip = got.then((g) => {
+    /* An answer is kept on the phone (a ZIP, or none); a failure is not kept: the next open asks again. */
+    if (g.answered) keepZip(key, g.zip)
+    else zips.delete(key)
+    return g.zip
   })
-  return got
+  zips.set(key, zip)
+  return zip
 }
 
 /** The NWS UV forecast for a ZIP, through /api/uv; null when it did not answer. */

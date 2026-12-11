@@ -117,7 +117,7 @@ import { steady } from './lib/steady.tsx'
 import { LAST_LAYER_KEY, parseLastLayer, type WeatherMapLayer } from './core/weatherMapRoute.ts'
 import { mapDoor } from './core/mapDoor.ts'
 import { useFogRain } from './lib/useFogRain.ts'
-import { followSurface, openSpotPick, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
+import { followSurface, openSpotPick, openSpotPickClosing, spotPickShown, spotSurface, type SpotPick } from './lib/spotPick.ts'
 import { spotKey } from './core/spotSkill.ts'
 import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
 import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
@@ -1680,7 +1680,8 @@ function App() {
   /* The spot switcher over Today (Batch I, Section 1). */
   /* Batch SIMPLE-3, Section 0.4: the spot search belongs to the screen it was opened over and is shown only while that screen is (src/lib/spotPick.ts); it never enters history. */
   const [spotPick, setSpotPick] = useState<SpotPick | null>(null)
-  const surface = spotSurface({ briefOpen, skyOpen, weatherOpen, droneOpen, fishOpen, bestSkyOpen, menuOpen, reportOpen, nowOpen, dayOpen, smn: smnOpen !== null })
+  const surfaceUp = { briefOpen, skyOpen, weatherOpen, droneOpen, fishOpen, bestSkyOpen, menuOpen, reportOpen, nowOpen, dayOpen, smn: smnOpen !== null }
+  const surface = spotSurface(surfaceUp)
   const spotPickOpen = spotPickShown(spotPick, surface)
   const setSpotPickOpen = (open: boolean) => setSpotPick(open ? openSpotPick(surface) : null)
   /* Left any other way than its × or a pick: gone, so no Back finds it again. */
@@ -3522,7 +3523,8 @@ function App() {
           }}
           onSpot={() => {
             setWeatherOpen(false)
-            setSpotPickOpen(true)
+            /* SIMPLE-8b: over the home this tap leaves up, not the Weather page it closes (src/lib/spotPick.ts openSpotPickClosing). */
+            setSpotPick(openSpotPickClosing(surfaceUp, 'weatherOpen'))
           }}
         />
         </Suspense>

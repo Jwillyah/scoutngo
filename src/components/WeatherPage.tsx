@@ -155,7 +155,7 @@ export function WeatherPage(props: WeatherPageProps) {
   )
 }
 
-export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null, focus = null }: WeatherPageProps) {
+export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack, onMap, onRadar, onSpot, at: openAt = null, layout = 'page', alerts: alertSlot = null, onHour, plain = null, focus = null }: WeatherPageProps) {
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
   const obs = useStationObs(venue)
@@ -457,6 +457,8 @@ export function WeatherPageOld({ venue, placeName, timeZone, units, now, onBack,
       kind="wpage wpage--one"
       title="Weather"
       sub={`${placeName} · ${hourAt === null ? 'now' : whenWords(hourAt)}`}
+      /* SIMPLE-8b (decided 10 Dec): the spot name changes the spot here too (the fog door and an hour open this page). */
+      onSub={onSpot}
       ground={ground}
       backdrop={live === null ? null : <LiveSkyDraw sky={live} />}
       onBack={onBack}

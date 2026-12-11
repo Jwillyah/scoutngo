@@ -44,10 +44,11 @@ describe('the 48-hour strip', () => {
     expect(slots[i + 1].at).toBeGreaterThan(set)
     expect(slots.every((s, k) => k === 0 || s.at >= slots[k - 1].at)).toBe(true)
   })
-  it('rain under the icon only at 20% or more', () => {
+  /* SIMPLE-8b (decided 10 Dec): an hour with rain says its chance whatever it is (tests/rainEachHour.test.ts); a dry hour (here, cloud) only at 20% or more. */
+  it('rain under a dry hour\'s icon only at 20% or more', () => {
     const pct = [0, 10, 19.4, 20, 35, 80, null]
     const start = Date.parse('2026-11-24T19:00:00Z')
-    const s = weatherStrip({ now: NOW, timeZone: TZ, ...SPOT, hours: pct.length, hour: (t) => ({ icon: 'rain', tC: 15, rainPct: pct[Math.floor((t.getTime() - start) / 3_600_000)] }) }).filter((x) => x.kind === 'hour')
+    const s = weatherStrip({ now: NOW, timeZone: TZ, ...SPOT, hours: pct.length, hour: (t) => ({ icon: 'cloud', tC: 15, rainPct: pct[Math.floor((t.getTime() - start) / 3_600_000)] }) }).filter((x) => x.kind === 'hour')
     expect(RAIN_SHOW_PCT).toBe(20)
     expect(s.map((x) => x.rainPct)).toEqual([null, null, null, 20, 35, 80, null])
   })

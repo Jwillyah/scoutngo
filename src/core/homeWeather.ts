@@ -50,8 +50,8 @@ export interface StripIn {
   timeZone: string
   lat: number
   lon: number
-  /** The hour's sky, temperature and chance of rain (%), read at `t` (the hour's half past, or now for the first). */
-  hour: (t: Date, first: boolean) => { icon: SkyIcon | null; tC: number | null; rainPct: number | null }
+  /** The hour's sky, temperature and chance of rain (%), read at `t` (the hour's half past, or now for the first); `mm`, the forecast's rain in the hour starting at `slotAt` (SIMPLE-8b). */
+  hour: (t: Date, first: boolean, slotAt: number) => { icon: SkyIcon | null; tC: number | null; rainPct: number | null; mm?: number | null }
   hours?: number
   /** SIMPLE-8, 4.8: the nowcast's quarter hours (src/core/rainNow.ts bars: start ms, mm), so an hour it says rains shows rain. */
   nowcast?: readonly { from: number; mm: number | null }[] | null
@@ -76,6 +76,33 @@ export function rainBarsDrawn(bars: readonly { from: number; mm: number | null }
  */
 export function nowcastWetHour(bars: readonly { from: number; mm: number | null }[] | null | undefined, hourStart: number): boolean {
   return (bars ?? []).some((b) => b.mm !== null && b.mm > 0 && b.from >= hourStart && b.from < hourStart + HOUR)
+}
+
+/*
+ * SIMPLE-8b (decided 10 Dec): EACH hour that has rain shows its own rain icon
+ * and its chance, not only the hour the nowcast reaches. Before, an hour got
+ * the rain icon only when the nowcast (the next two hours of radar) put rain
+ * in it; a later hour the forecast rained in kept its cloud, with a "60%"
+ * under it or nothing. An hour has rain when the nowcast puts rain in it, the
+ * forecast's own sky for it is wet (drizzle, rain, snow, a storm: its icon is
+ * already that one), or the forecast puts RAIN_HOUR_MM or more in it. Its
+ * chance is said whatever it is (the forecast's own number, never one made up);
+ * a dry hour says its chance only from the screen's own floor (the home's
+ * RAIN_SHOW_PCT) and otherwise nothing, never a dash.
+ */
+export const RAIN_HOUR_MM = 0.1
+const WET_ICONS: ReadonlySet<SkyIcon> = new Set<SkyIcon>(['drizzle', 'rain', 'snow', 'storm'])
+
+/** One hour's rain as a strip draws it: its icon (the rain icon when it has rain and its own sky is not already wet), its chance (%) or null, and whether it has rain. */
+export function rainHour(i: { icon: SkyIcon | null; pct: number | null; mm: number | null; nowcastWet: boolean }, showFromPct: number = RAIN_SHOW_PCT): { icon: SkyIcon | null; pct: number | null; wet: boolean } {
+  const skyWet = i.icon !== null && WET_ICONS.has(i.icon)
+  const wet = i.nowcastWet || skyWet || (i.mm !== null && Number.isFinite(i.mm) && i.mm >= RAIN_HOUR_MM)
+  const pctOk = i.pct !== null && Number.isFinite(i.pct)
+  return {
+    icon: wet && !skyWet ? 'rain' : i.icon,
+    pct: pctOk && (wet || (i.pct as number) >= showFromPct) ? Math.round(i.pct as number) : null,
+    wet,
+  }
 }
 
 const weekday = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
@@ -103,18 +130,18 @@ export function weatherStrip(i: StripIn): StripSlot[] {
   const hours: StripSlot[] = Array.from({ length: n }, (_, k) => {
     const at = start + k * HOUR
     const first = k === 0
-    const v = i.hour(stripReadAt(at, i.now, first), first)
+    const v = i.hour(stripReadAt(at, i.now, first), first, at)
     const wall = wallClock(new Date(at), i.timeZone)
-    /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). */
-    const wet = nowcastWetHour(i.nowcast, at)
-    const pctOk = v.rainPct !== null && Number.isFinite(v.rainPct)
+    /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). SIMPLE-8b: so does every later hour the forecast rains in (rainHour). */
+    /* Now is the observed sky's (the one sky word and the radar's nowcast), never the forecast's amount over it. */
+    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at) })
     return {
       kind: 'hour',
       at,
       dayBreak: !first && wall !== null && wall.hour === 0,
-      icon: wet ? 'rain' : v.icon,
+      icon: r.icon,
       tC: v.tC,
-      rainPct: pctOk && (wet || (v.rainPct as number) >= RAIN_SHOW_PCT) ? Math.round(v.rainPct as number) : null,
+      rainPct: r.pct,
       sun: null,
     }
   })

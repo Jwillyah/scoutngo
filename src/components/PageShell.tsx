@@ -22,6 +22,8 @@ interface PageShellProps {
   kind: string
   title: string
   sub: string
+  /** SIMPLE-8b (decided 10 Dec): the subtitle's place is a button with a chevron that changes the spot (the Weather page's). Absent: plain words. */
+  onSub?: () => void
   /** The ground, as the home's (src/core/homeDay.ts groundOf). */
   ground: string
   onBack: () => void
@@ -40,7 +42,7 @@ interface PageShellProps {
   children: ReactNode
 }
 
-export function PageShell({ kind, title, sub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, footNote = null, howLines }: PageShellProps) {
+export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, footNote = null, howLines }: PageShellProps) {
   const [howOpen, setHowOpen] = useState(false)
   const [howAll, setHowAll] = useState(false)
   const [debug, setDebug] = useState(false)
@@ -79,7 +81,17 @@ export function PageShell({ kind, title, sub, ground, onBack, how, foot, inner, 
         </button>
         <div className="ppage__titles">
           <p className="ppage__title">{title}</p>
-          <p className="ppage__sub">{sub}</p>
+          {onSub === undefined ? (
+            <p className="ppage__sub">{sub}</p>
+          ) : (
+            /* SIMPLE-8b (10 Dec): the header's spot name stays the way to change the spot (the hero's tap went with its name, 1.11); 44 px tall, its words the same subtitle. */
+            <button type="button" className="ppage__sub ppage__subbtn" data-spot-change aria-label={`${sub}: change the spot`} onClick={onSub}>
+              <span className="ppage__subwords">{sub}</span>
+              <svg className="ppage__chev" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 10l5 5 5-5" />
+              </svg>
+            </button>
+          )}
         </div>
         {onMap === undefined ? null : <MapButton onMap={onMap} />}
       </div>

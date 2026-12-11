@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answer, epaUvFixture } from '../scripts/gate/fixtures.mjs'
 import { EPA_DAILY, EPA_HOURLY, POST, resetUv } from '../api/uv.ts'
 import { epaDateTime, parseEpaDaily, parseEpaHourly, usZipFromReverse, uvTileLine, uvToday, type EpaUv } from '../src/core/uvNws.ts'
-import { forgetUvHere, UV_ENDPOINT, uvForZip, zipFor } from '../src/lib/uvHere.ts'
+import { forgetUvHere, UV_ENDPOINT, uvForZip, ZIP_STORAGE_KEY, zipFor } from '../src/lib/uvHere.ts'
 import { WEATHER_EXTRA_NAMES } from '../src/lib/tideSheetData.ts'
+import { isYours } from '../src/lib/backup.ts'
 
 /*
  * SIMPLE-8b, 1.7 + 1.8: UV FROM THE NWS. 9 Dec at 12:09 PM in Virginia Beach
@@ -155,17 +156,69 @@ describe('/api/uv', () => {
 describe('the phone\'s side', () => {
   const realFetch = globalThis.fetch
   let sent: { url: string; body: string | null }[] = []
+  let stored: Map<string, string>
+  let geocode: () => Response
   beforeEach(() => {
     forgetUvHere()
     sent = []
+    stored = new Map()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, String(v)), removeItem: (k: string) => void stored.delete(k) })
+    geocode = () => Response.json({ address: { postcode: '23451', country_code: 'us' } })
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       sent.push({ url: String(input), body: typeof init?.body === 'string' ? init.body : null })
-      if (String(input) === '/api/geocode') return Response.json({ address: { postcode: '23451', country_code: 'us' } })
+      if (String(input) === '/api/geocode') return geocode()
       return Response.json({ status: 'ok', zip: '23451', hours: parseEpaHourly(LIVE_HOURLY), day: parseEpaDaily(LIVE_DAILY) })
     }) as typeof fetch
   })
   afterEach(() => {
     globalThis.fetch = realFetch
+    vi.unstubAllGlobals()
+  })
+  /* SIMPLE-8b (decided 10 Dec): the ZIP is looked up once a spot, not once a session: kept on the phone. */
+  const geocodes = () => sent.filter((x) => x.url === '/api/geocode').length
+  it('the ZIP is kept on the phone: a new session (memory forgotten) asks no geocode for the same spot', async () => {
+    expect(await zipFor({ lat: 36.852_11, lon: -75.977_43 })).toBe('23451')
+    await Promise.resolve()
+    expect(geocodes()).toBe(1)
+    expect(JSON.parse(stored.get(ZIP_STORAGE_KEY) ?? '{}')['36.85,-75.98']?.zip).toBe('23451')
+    forgetUvHere()
+    /* The same spot to 2 decimals, a later session: the kept ZIP, nothing asked. */
+    expect(await zipFor({ lat: 36.849, lon: -75.981 })).toBe('23451')
+    expect(geocodes()).toBe(1)
+    /* Another spot is looked up once. */
+    expect(await zipFor({ lat: 35.25, lon: -75.53 })).toBe('23451')
+    expect(geocodes()).toBe(2)
+  })
+  it('kept by the spot\'s 2-decimal key and the ZIP only: no name, no address, nothing else', async () => {
+    geocode = () => Response.json({ display_name: '123 Main St, Virginia Beach', address: { road: 'Main St', house_number: '123', postcode: '23451-1234', country_code: 'us' } })
+    await zipFor({ lat: 36.852_11, lon: -75.977_43 })
+    await Promise.resolve()
+    const kept = stored.get(ZIP_STORAGE_KEY) ?? ''
+    expect(Object.keys(JSON.parse(kept))).toEqual(['36.85,-75.98'])
+    expect(kept).not.toMatch(/Main|123|display|-75\.977|36\.852/)
+    expect(JSON.parse(kept)['36.85,-75.98'].zip).toBe('23451')
+  })
+  it('a failure is not kept: the next session asks again', async () => {
+    geocode = () => new Response('busy', { status: 503 })
+    expect(await zipFor({ lat: 36.852_11, lon: -75.977_43 })).toBeNull()
+    await Promise.resolve()
+    expect(stored.has(ZIP_STORAGE_KEY)).toBe(false)
+    forgetUvHere()
+    geocode = () => Response.json({ address: { postcode: '23451', country_code: 'us' } })
+    expect(await zipFor({ lat: 36.852_11, lon: -75.977_43 })).toBe('23451')
+    expect(geocodes()).toBe(2)
+  })
+  it('the kept ZIPs are a cache, not carried in a backup', () => {
+    expect(ZIP_STORAGE_KEY).toBe('scoutngo.uvZip.v1')
+    expect(isYours(ZIP_STORAGE_KEY)).toBe(false)
+  })
+  it('a US spot the geocoder gave no postcode is kept as none: asked once', async () => {
+    geocode = () => Response.json({ address: { country_code: 'us' } })
+    expect(await zipFor({ lat: 36.9, lon: -76.1 })).toBeNull()
+    await Promise.resolve()
+    forgetUvHere()
+    expect(await zipFor({ lat: 36.9, lon: -76.1 })).toBeNull()
+    expect(geocodes()).toBe(1)
   })
   it('the ZIP from the pin to 2 decimals; then only the ZIP goes to /api/uv', async () => {
     const zip = await zipFor({ lat: 36.852_11, lon: -75.977_43 })
