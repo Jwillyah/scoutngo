@@ -23,6 +23,7 @@ import type { Special } from '../core/specialLight.ts'
 import { dayRangeWords } from '../core/sunMoonNight.ts'
 import { formatClock, formatShortHour, wallClock } from '../core/timezone.ts'
 import { callStrip, skyStep } from '../core/skyStep.ts'
+import { oneSkyCall } from '../core/oneSkyCall.ts'
 import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { stepMarks, stepsKey } from '../lib/skyCallSteps.ts'
 import { CallStrip, StepMeter } from './SkyStep.tsx'
@@ -582,7 +583,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         },
         children: (
           <>
-            <ColorTonightCard venue={venue} now={realNow} kind={kind} event={event ?? sunEvent} miles={miles} timeZone={timeZone} pink={pink?.text ?? null} saved={saved} onOpen={onBestSky === undefined ? undefined : () => onBestSky(kind)} />
+            <ColorTonightCard venue={venue} now={realNow} kind={kind} event={event ?? sunEvent} call={oneSkyCall(read)} miles={miles} timeZone={timeZone} pink={pink?.text ?? null} saved={saved} onOpen={onBestSky === undefined ? undefined : () => onBestSky(kind)} />
             {better === null || onBestSky === undefined ? null : (
               <button type="button" className="spage__better" data-better-at onClick={() => onBestSky(kind)}>
                 {better.text} ›
@@ -792,7 +793,7 @@ function NowCams({ cams, failed = false, miles, showRoad, onShowRoad }: { cams: 
         <ul className="snow__strip">
           {[...(big === null ? [] : [big]), ...cams.strip].map((x, i) => (
             <li key={x.cam.id}>
-              <a className="snow__small" href={x.cam.url} target="_blank" rel="noopener noreferrer" data-embed={String(x.cam.embed)} {...(i === 0 && big !== null ? { 'data-cam': x.cam.id } : {})}>
+              <a className="snow__small" href={x.cam.url} target="_blank" rel="noopener noreferrer" title={x.cam.name} data-embed={String(x.cam.embed)} {...(i === 0 && big !== null ? { 'data-cam': x.cam.id } : {})}>
                 <b>{x.cam.name}</b>
                 <span>
                   {i === 0 && big !== null && cams.bigWhy !== null ? `${WHY_WORD[cams.bigWhy]} · ` : ''}

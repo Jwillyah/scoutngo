@@ -330,13 +330,15 @@ export function rainMoment(r: { state: string; startsAt: Date | null; intensity:
  */
 export function rainGoneMoment(g: { call: { startsAt: number | null }; at: number } | null, now: Date, timeZone: string, fadeMs: number): Moment | null {
   if (g === null || now.getTime() - g.at >= fadeMs) return null
+  if (g.call.startsAt !== null && now.getTime() >= g.call.startsAt) return null
   return {
     kind: 'rain',
     at: new Date(g.at),
     eyebrow: 'Rain no longer expected',
     line: g.call.startsAt === null ? 'The radar and the forecast cleared it' : `It was due ${clock(new Date(g.call.startsAt), timeZone)}`,
     target: 'weather',
-    until: new Date(g.at + fadeMs),
+    /* SIMPLE-8c, 8: never past the time it names. */
+    until: new Date(g.call.startsAt === null ? g.at + fadeMs : Math.min(g.at + fadeMs, g.call.startsAt)),
   }
 }
 

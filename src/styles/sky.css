@@ -430,7 +430,11 @@
 }
 .snow__small b {
   font-weight: var(--weight-medium);
-  overflow-wrap: anywhere;
+  /* SIMPLE-8c, 8: a long cam name is one line, cut with an ellipsis (the whole name is the link's title). */
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .snow__small span {
   color: var(--glass-ink-2);

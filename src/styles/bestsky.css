@@ -73,10 +73,17 @@
 .bsky__sunlab--left {
   text-anchor: start;
 }
-.bsky__you {
-  fill: #4a8cff;
-  stroke: #fff;
-  stroke-width: 3;
+/* SIMPLE-8c, 8: "You" is the planner's dot and ring (src/components/SpotMark.tsx), no longer a blue square. */
+.spotmark__edge {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.35);
+}
+.spotmark__ring {
+  fill: none;
+  stroke: var(--white);
+}
+.spotmark__dot {
+  fill: var(--white);
 }
 .bsky__spot {
   cursor: pointer;

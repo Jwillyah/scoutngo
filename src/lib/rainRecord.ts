@@ -6,9 +6,9 @@
  * Nothing leaves the phone; the spot is a key to 2 decimals, as the station
  * choice's (src/lib/useStationObs.ts).
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import { heldRain, UPDATE_MS, type HeldRain, type RainCall } from '../core/rainHold.ts'
+import { heldRain, keptPutAway, UPDATE_MS, type HeldRain, type RainCall } from '../core/rainHold.ts'
 
 export const RAIN_RECORD_KEY = 'scoutngo.rainRecord.v1'
 /** A day and a half: today's calls and last night's. */
@@ -65,4 +65,46 @@ export function useRainHold(spot: LatLon, rain: { state: string; startsAt: Date 
   /* This draw's call counts before the effect has kept it (the first draw, a static one). */
   const live: RainCall[] = state === null ? [] : [{ at: minute * 60_000, state, startsAt, intensity: rain?.intensity ?? null }]
   return heldRain([...rainRecord(spot).filter((c) => c.at < minute * 60_000), ...live], now.getTime())
+}
+
+/*
+ * THE RAIN CARD PUT AWAY (SIMPLE-8c, 9): swiped away or ×. The call's key
+ * (src/core/rainHold.ts rainCallKey) is kept on the phone, and the card stays
+ * away while the call is the same one; when it changes the key is dropped, so
+ * the same call coming back after a flip shows again. Nothing leaves the phone.
+ */
+export const RAIN_PUT_AWAY_KEY = 'scoutngo.rainPutAway.v1'
+
+function readPutAway(): string | null {
+  try {
+    return localStorage.getItem(RAIN_PUT_AWAY_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function useRainPutAway(key: string): { away: boolean; putAway: () => void } {
+  /* This session's own put-away, so a phone that refuses storage still hides the card until the call changes. */
+  const [mine, setMine] = useState<string | null>(null)
+  const stored = readPutAway()
+  const kept = keptPutAway(stored, key)
+  useEffect(() => {
+    if (stored === null || kept !== null) return
+    try {
+      localStorage.removeItem(RAIN_PUT_AWAY_KEY)
+    } catch {
+      /* Nothing kept to drop. */
+    }
+  }, [stored, kept])
+  return {
+    away: kept !== null || keptPutAway(mine, key) !== null,
+    putAway: () => {
+      try {
+        localStorage.setItem(RAIN_PUT_AWAY_KEY, key)
+      } catch {
+        /* Private browsing or a full quota: away for this session only. */
+      }
+      setMine(key)
+    },
+  }
 }

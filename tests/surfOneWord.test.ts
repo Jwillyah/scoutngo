@@ -88,7 +88,7 @@ describe('S2.5: one side word on a surf beach', () => {
     expect(windSideAt(205, 100, null, 'offshore')).toBe('offshore')
   })
   it('inland, or off the surf beach, the beach rule stands', () => {
-    expect(windSideAt(220, null, { km: 5, facing: FACING, name: 'Sandbridge' }, 'cross-offshore')).toBe('offshore at Sandbridge')
+    expect(windSideAt(220, null, { km: 5, facing: FACING, name: 'Sandbridge' }, 'cross-offshore')).toBe('offshore')
     expect(windSideAt(220, null, null, 'offshore')).toBe(null)
   })
 })

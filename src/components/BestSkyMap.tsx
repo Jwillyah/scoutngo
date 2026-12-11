@@ -9,6 +9,8 @@ import type { BestSky } from '../lib/useBestSky.ts'
 import { BEST_WORD, clockSpan, radiusWords } from '../core/bestSkyWords.ts'
 import { formatClock } from '../core/timezone.ts'
 import { RadiusChips, WordPill } from './bestSkyBits.tsx'
+import { SpotMark } from './SpotMark.tsx'
+import { colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
 
 /*
  * PAGE 1 · THE MAP (Batch BEST SKY, Section 3; board BestSky_Map). The
@@ -26,27 +28,29 @@ const FONT = 14
  * so its words would be 8-10 px: the card draws the wash, the ring, the sun's line, the pins and you, with no
  * words on the picture and no sheet; the card says the best spot above it and opens this page for the rest.
  */
-export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, onRadius, compact = false }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void; compact?: boolean }) {
+export function BestSkyMap({ venue, radius, sky, top, call, miles, timeZone, onPick, onRadius, compact = false }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; /** SIMPLE-8c, 8: the one sky call here (src/core/oneSkyCall.ts); `top` already holds only the spots at its step or above (colorMapTop). */ call: OneSkyCall; miles: boolean; timeZone: string; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void; compact?: boolean }) {
   const ev = sky.event
-  const best = top[0] ?? null
+  const said = colorMapWords(call, top, sky.here === null ? null : BEST_WORD[sky.here.word], radius, miles)
+  const best = said.best
   if (compact) {
     return (
       /* Not a .bsky__page: the Sky page stays under Color tonight, and a fourth "page" there was read as the page's own (the 9 Dec best sky audit: "3 dots for 4 pages", page 2 read off the card). */
       <div className="bsky__compact" data-color-map>
-        <AreaMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
+        <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
       </div>
     )
   }
   return (
     <section className="bsky__page bsky__page--map" aria-label="Map">
-      <AreaMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={onPick} />
+      <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} miles={miles} timeZone={timeZone} onPick={onPick} />
       <div className="bsky__sheet" data-bsky-sheet>
         {sky.status === 'loading' ? (
           <p className="bsky__best">Reading the cloud over the area…</p>
         ) : sky.status === 'failed' ? (
           <p className="bsky__best">The forecast did not answer for the area.</p>
         ) : best === null ? (
-          <p className="bsky__best">Flat to a little anywhere within {radiusWords(radius, miles)}</p>
+          /* SIMPLE-8c, 8: no spot at the call's step or above: the call here, never the grid's own "Flat to a little" against it. */
+          <p className="bsky__best" data-bsky-none>{said.none}</p>
         ) : (
           <>
             <p className="bsky__best">
@@ -67,7 +71,7 @@ export function BestSkyMap({ venue, radius, sky, top, miles, timeZone, onPick, o
   )
 }
 
-function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
+function AreaMap({ venue, radius, sky, top, you: youWords, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; you: string | null; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
   const view = areaView(venue, radius)
   const W = view.width
   const H = view.height
@@ -81,7 +85,7 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick, words = tru
   const spread = spreadPins([...truePins, you])
   const pins = top.map((r, i) => ({ r, p: spread[i], at: truePins[i] }))
   const youAt = spread[spread.length - 1]
-  const youText = `You · ${sky.here === null ? '…' : `${BEST_WORD[sky.here.word].toLowerCase()} here`}`
+  const youText = `You · ${youWords ?? '…'}`
   const labels = [...pins.map(({ r, p }) => ({ text: r.spot.name, p })), { text: youText, p: youAt }]
   const sunLab =
     sun === null || ev === null
@@ -148,7 +152,8 @@ function AreaMap({ venue, radius, sky, top, miles, timeZone, onPick, words = tru
           )}
         </g>
       ))}
-      <rect x={youAt.x - 9} y={youAt.y - 9} width="18" height="18" rx="5" className="bsky__you" />
+      {/* SIMPLE-8c, 8: the planner's dot and ring (src/core/spotMark.ts), not the old blue square. */}
+      <SpotMark x={youAt.x} y={youAt.y} className="bsky__you" />
       {labels.map((l, i) => {
         const at = spots[i]
         if (at === null || at === undefined) return null

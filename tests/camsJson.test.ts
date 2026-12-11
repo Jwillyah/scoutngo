@@ -37,7 +37,7 @@ describe('src/data/cams.json', () => {
       else {
         expect(c.facing, c.id).toBeGreaterThanOrEqual(0)
         expect(c.facing, c.id).toBeLessThan(360)
-        expect(['sea', 'name'], c.id).toContain(c.facingIs)
+        expect(['sea', 'name', 'lens'], c.id).toContain(c.facingIs)
       }
     }
   })

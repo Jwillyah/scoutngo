@@ -23,15 +23,17 @@ describe('E1: the Wind tile names the nearest beach\'s word within 25 mi', () =>
   it('the threshold is 25 mi (Jwilly, 7 Dec)', () => {
     expect(WIND_BEACH_MI).toBe(25)
   })
-  it('Norfolk, inland: Virginia Beach, about 17 mi, and its word, named', () => {
+  it('Norfolk, inland: Virginia Beach, about 17 mi, and its word, not named (SIMPLE-8c)', () => {
     const b = beachFor(NORFOLK)
     expect(b.name).toBe('Virginia Beach')
     expect(b.km / 1.609344).toBeGreaterThan(15)
     expect(b.km / 1.609344).toBeLessThan(25)
     /* VB faces 95°: a wind from the east is onshore there, from the west offshore. */
-    expect(windSideAt(90, null, b)).toBe('onshore at Virginia Beach')
-    expect(windSideAt(270, null, b)).toBe(`${windSideWords(270, b.facing)} at Virginia Beach`)
-    expect(windSideAt(270, null, b)).toMatch(/^offshore at /)
+    /* SIMPLE-8c, 8 (11 Dec, "cross-offshore at Virginia Bea…" cut): the word alone, the spot is in the header. */
+    expect(windSideAt(90, null, b)).toBe('onshore')
+    expect(windSideAt(270, null, b)).toBe(windSideWords(270, b.facing))
+    expect(windSideAt(270, null, b)).toBe('offshore')
+    expect(windSideAt(270, null, b)).not.toMatch(/ at /)
   })
   it('Richmond: the nearest beach is over 25 mi away: no word', () => {
     const b = beachFor(RICHMOND)

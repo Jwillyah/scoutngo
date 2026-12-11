@@ -11,7 +11,7 @@ import { useKeptBestSkyFull } from '../lib/bestSkyKept.ts'
 import { BestSkyMap } from './BestSkyMap.tsx'
 import { DEFAULT_RADIUS, useBestSky, type BestSky } from '../lib/useBestSky.ts'
 import { WordPill } from './bestSkyBits.tsx'
-import { radiusWords } from '../core/bestSkyWords.ts'
+import { colorMapTop, colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
 
 /*
  * THE SKY PAGE'S GLASS PARTS (SIMPLE-7, S2.10; mockups sky_A.png and
@@ -32,7 +32,7 @@ import { radiusWords } from '../core/bestSkyWords.ts'
  * itself (src/lib/useBestSky.ts, the same asking: each tile's question cached an hour, the next colour's answer
  * kept 30 minutes), unless a fresh kept answer is there, whole, at the radius it was asked at.
  */
-export function ColorTonightCard({ venue, now, kind, event, miles, timeZone, pink, saved = [], onOpen }: { venue: LatLon; now: Date; kind: 'sunrise' | 'sunset'; event: Date | null; miles: boolean; timeZone: string; pink: string | null; saved?: readonly { id: string; name: string; at: LatLon }[]; onOpen?: () => void }) {
+export function ColorTonightCard({ venue, now, kind, event, call, miles, timeZone, pink, saved = [], onOpen }: { venue: LatLon; now: Date; kind: 'sunrise' | 'sunset'; event: Date | null; /** SIMPLE-8c, 8: the one sky call for this tab's event (src/core/oneSkyCall.ts), the page's own headline's. */ call: OneSkyCall; miles: boolean; timeZone: string; pink: string | null; saved?: readonly { id: string; name: string; at: LatLon }[]; onOpen?: () => void }) {
   const kept = useKeptBestSkyFull(venue, now)
   /* The kept answer speaks for its own event only: the next colour, this tab's, within half an hour. */
   const ok = kept !== null && kept.sky.event !== null && event !== null && kept.sky.event.kind === kind && Math.abs(kept.sky.event.at.getTime() - event.getTime()) <= 30 * 60_000
@@ -40,7 +40,9 @@ export function ColorTonightCard({ venue, now, kind, event, miles, timeZone, pin
   const asked = useBestSky(ok ? null : venue, DEFAULT_RADIUS, now, saved, kind)
   const sky: BestSky = ok && kept !== null ? kept.sky : asked
   const radius: RadiusMi = ok && kept !== null ? kept.radius : DEFAULT_RADIUS
-  const best = sky.status === 'ok' ? (sky.ranked.find((r) => r.word !== 'Little') ?? null) : null
+  const top = colorMapTop(call, sky.ranked)
+  const said = colorMapWords(call, top, null, radius, miles)
+  const best = sky.status === 'ok' ? said.best : null
   const open = onOpen ?? (() => {})
   return (
     <section className="tipage__card sglass__color" aria-label="Color tonight" data-color-card={ok ? 'kept' : sky.status}>
@@ -55,7 +57,7 @@ export function ColorTonightCard({ venue, now, kind, event, miles, timeZone, pin
       ) : (
         /* The map's own words for its state (src/components/BestSkyMap.tsx), said here: the card's map carries none. */
         <p className="sglass__line sglass__colorstate" data-color-state={sky.status}>
-          {sky.status === 'loading' ? 'Reading the cloud over the area…' : sky.status === 'failed' ? 'The forecast did not answer for the area.' : `Flat to a little anywhere within ${radiusWords(radius, miles)}`}
+          {sky.status === 'loading' ? 'Reading the cloud over the area…' : sky.status === 'failed' ? 'The forecast did not answer for the area.' : said.none}
         </p>
       )}
       {/* Any tap on the map opens Color tonight full screen: the card is its door, the radius and the pins are the page's. */}
@@ -64,7 +66,7 @@ export function ColorTonightCard({ venue, now, kind, event, miles, timeZone, pin
         e.preventDefault()
         open()
       }}>
-        <BestSkyMap venue={venue} radius={radius} sky={sky} top={sky.ranked.filter((r) => r.word !== 'Little').slice(0, 3)} miles={miles} timeZone={timeZone} onPick={open} onRadius={open} compact />
+        <BestSkyMap venue={venue} radius={radius} sky={sky} top={top} call={call} miles={miles} timeZone={timeZone} onPick={open} onRadius={open} compact />
       </div>
       {pink === null ? null : (
         <p className="sglass__line" data-pink-ocean>

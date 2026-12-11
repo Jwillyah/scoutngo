@@ -6,6 +6,7 @@ import { DEFAULT_RADIUS, useBestSky } from '../lib/useBestSky.ts'
 import { useBriefing } from '../lib/useBriefing.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { inlandFirst } from '../core/fogInland.ts'
+import { colorMapTop, oneSkyCall, readForEvent } from '../core/oneSkyCall.ts'
 import { BestSkyList } from './BestSkyList.tsx'
 import { BestSkyMap } from './BestSkyMap.tsx'
 import { BestSkySpot } from './BestSkySpot.tsx'
@@ -60,7 +61,9 @@ export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = []
     t?.scrollTo({ left: i * t.clientWidth, behavior: 'smooth' })
     toTop()
   }
-  const top = sky.ranked.filter((r) => r.word !== 'Little').slice(0, 3)
+  /* SIMPLE-8c, 8: the colour where you are is the one sky call's (the home's Sky tile and the Sky page read the same, src/core/oneSkyCall.ts); the grid names only spots at its step or above. */
+  const call = oneSkyCall(readForEvent(one, ev))
+  const top = colorMapTop(call, sky.ranked)
   const chosen = sky.ranked.find((r) => r.spot.id === picked) ?? top[0] ?? sky.ranked[0] ?? null
   const pick = (id: string) => {
     setPicked(id)
@@ -96,8 +99,8 @@ export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = []
           }
         }}
       >
-        <BestSkyMap venue={venue} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} onPick={pick} onRadius={setRadius} />
-        <BestSkyList venue={venue} placeName={placeName} radius={radius} sky={sky} top={top} miles={miles} timeZone={timeZone} now={now} chosen={chosen} onPick={pick} onRadius={setRadius} onShowOnMap={onShowOnMap} />
+        <BestSkyMap venue={venue} radius={radius} sky={sky} top={top} call={call} miles={miles} timeZone={timeZone} onPick={pick} onRadius={setRadius} />
+        <BestSkyList venue={venue} placeName={placeName} radius={radius} sky={sky} top={top} call={call} miles={miles} timeZone={timeZone} now={now} chosen={chosen} onPick={pick} onRadius={setRadius} onShowOnMap={onShowOnMap} />
         <BestSkySpot venue={venue} sky={sky} chosen={chosen} miles={miles} timeZone={timeZone} now={now} onShowOnMap={onShowOnMap} />
       </div>
     </PageShell>

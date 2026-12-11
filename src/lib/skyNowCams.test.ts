@@ -18,7 +18,8 @@ const cam = (id: string, km: number, tags: CamTag[], facing: number | null, bear
   return { id, name: id, lat: at.lat, lon: at.lon, source: 'other', operator: 'test', url: `https://example.org/${id}`, access: 'free', tags, facing, facingIs: facing === null ? null : 'sea', embed: false }
 }
 const SEA = cam('sea-east', 1, ['sky', 'surf'], 80)
-const WEST = cam('looks-west', 6, ['sky', 'road'], 250, 270)
+/* SIMPLE-8c, 9: a sky cam; a road cam needs its hand flag (tests/skyPageRoadCams.test.ts). */
+const WEST = cam('looks-west', 6, ['sky'], 250, 270)
 const FAR = cam('far', 9, ['sky'], null, 180)
 const MORE = [2, 3, 4, 5].map((km) => cam(`sky-${km}`, km, ['sky'], null, 0))
 const ROAD = [cam('road-a', 3, ['road'], null, 200), cam('road-b', 7, ['road'], null, 10)]
@@ -79,7 +80,7 @@ describe('the Now cams', () => {
   })
   it('what each is, by its tags', () => {
     expect(camKind(SEA)).toBe('surf cam')
-    expect(camKind(WEST)).toBe('traffic cam')
+    expect(camKind({ ...WEST, tags: ['sky', 'road'] })).toBe('traffic cam')
     expect(camKind(FAR)).toBe('cam')
   })
   it('the real list at Chic’s Beach: sky cams in reach, every one a link out today', () => {

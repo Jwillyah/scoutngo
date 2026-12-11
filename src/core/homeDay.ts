@@ -9,7 +9,8 @@
  */
 import { CALM_GLASSY_KT, type SurfCall } from './surfCall.ts'
 import { windTag, type WindTag } from './briefing.ts'
-import { skyStep, stepWord, type StepEvidence } from './skyStep.ts'
+import type { StepEvidence } from './skyStep.ts'
+import { oneSkyCall } from './oneSkyCall.ts'
 import { getTimes } from 'suncalc'
 import { formatClock, formatShortHour, wallClock } from './timezone.ts'
 import { surfOn, surfTag, type SurfShape } from './surf.ts'
@@ -252,7 +253,8 @@ export function cardList(order: readonly Activity[], drone: boolean, max = HOME_
  * evidence.
  */
 export function colorWords(read: StepEvidence | null | undefined): string | null {
-  return stepWord(skyStep(read))
+  /* SIMPLE-8c, 8: through the one selector Color tonight reads too (src/core/oneSkyCall.ts). */
+  return oneSkyCall(read).word
 }
 
 /** The wind to the beach in words: "cross-shore", never the bare "cross" (Batch Pages, Section 1); five bands since Batch TRUTH ("cross-offshore"). */
@@ -316,8 +318,8 @@ export function windSideWords(fromDeg: number | null, facing: number | null): st
  * THE WIND WORD A LITTLE INLAND (SIMPLE-5 addendum 4, E1; 25 mi decided by
  * Jwilly 7 Dec). Near Norfolk the spot is more than 1.5 km from a beach, so
  * it has no facing and the Wind tile said no side at all. With no beach at
- * the spot, the word is the beach's the Surf tile reads (its facing), named:
- * "onshore at Virginia Beach", while that beach is within WIND_BEACH_MI;
+ * the spot, the word is the beach's the Surf tile reads (its facing):
+ * "onshore" (SIMPLE-8c, 8: no longer named; the spot is in the header), while that beach is within WIND_BEACH_MI;
  * further, no word. A spot on a beach keeps its own word, unnamed.
  */
 export const WIND_BEACH_MI = 25
@@ -333,8 +335,12 @@ export function windSideAt(fromDeg: number | null, spotFacing: number | null, be
   if (spotFacing !== null && beach === null && surfSide !== null) return surfSide
   if (spotFacing !== null) return windSideWords(fromDeg, spotFacing)
   if (beach === null || beach.facing === null || beach.km / 1.609344 > WIND_BEACH_MI) return null
-  const w = windSideWords(fromDeg, beach.facing)
-  return w === null ? null : `${w} at ${beach.name}`
+  /*
+   * SIMPLE-8c, 8: the beach is not named any more. 11 Dec the tile read "cross-offshore at
+   * Virginia Bea…", cut; the spot is in the header. `beach.name` stays in the type for the
+   * callers that still pass it.
+   */
+  return windSideWords(fromDeg, beach.facing)
 }
 
 /*

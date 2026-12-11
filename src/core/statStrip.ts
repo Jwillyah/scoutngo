@@ -12,16 +12,22 @@ import type { GoldenNext } from './goldenNext.ts'
 import { band } from './sunPath.ts'
 import { formatClock, formatShortClock, type ClockHours } from './timezone.ts'
 
+/** SIMPLE-8c, 8: a span left, said so it cannot read as metres: "21 min", "1 h", "1 h 16 min" (durationWords' hours and minutes). */
+export function minutesLeftWords(minutes: number): string {
+  return durationWords(minutes).replace(/ m$/, ' min')
+}
+
 /**
  * THE NEXT USEFUL LIGHT from the time on the bar. Golden light running:
- * "Golden now · 38 m". The sun down: the next sunrise (the morning's golden
+ * "Golden light · 38 min left" (SIMPLE-8c, 8: "Golden now · 21 m" read as 21
+ * metres; minutes are said "min", an hour and over "1 h 16 min"). The sun down: the next sunrise (the morning's golden
  * light starts at the horizon, src/core/sunPath.ts band()), "Sunrise 6:37a".
  * The sun up and golden light to come: "Golden 4:22p". Null when neither
  * comes in the next 36 hours (goldenNext's reach) or nothing is known.
  */
 export function lightCell(next: GoldenNext | null, from: Date | null, sunAltitudeDeg: number | null, timeZone: string | null, hours?: ClockHours): string | null {
   if (next === null || from === null || timeZone === null || next.kind === 'none') return null
-  if (next.kind === 'now') return `Golden now · ${durationWords(next.minutesLeft)}`
+  if (next.kind === 'now') return `Golden light · ${minutesLeftWords(next.minutesLeft)} left`
   const at = new Date(from.getTime() + next.minutesUntil * 60_000)
   const down = sunAltitudeDeg !== null && band(sunAltitudeDeg) !== 'day' && band(sunAltitudeDeg) !== 'golden'
   return `${down ? 'Sunrise' : 'Golden'} ${formatShortClock(at, timeZone, hours)}`

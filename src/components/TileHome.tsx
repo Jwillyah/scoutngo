@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt, surfOn } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
+import { oneSkyCall } from '../core/oneSkyCall.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
@@ -13,15 +14,15 @@ import { localDate } from '../core/moonTimes.ts'
 import { spanDayNote, surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
 import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
 import { moonHomeMoment } from '../core/moonMoment.ts'
-import { skyStep, stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
+import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { skyNowLine } from '../core/weatherSkyNow.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
-import { useRainHold } from '../lib/rainRecord.ts'
-import { FADE_MS as RAIN_FADE_MS } from '../core/rainHold.ts'
+import { useRainHold, useRainPutAway } from '../lib/rainRecord.ts'
+import { FADE_MS as RAIN_FADE_MS, rainCallKey, SWIPE_AWAY_PX, swipeAxis } from '../core/rainHold.ts'
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { compassPoint } from '../core/field.ts'
 import { distanceMeters } from '../core/geo.ts'
@@ -298,6 +299,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* SIMPLE-8, 4.9: the rain card holds until the nowcast's next two updates agree it is dry, then says so (src/core/rainHold.ts); every call is kept on the phone (src/lib/rainRecord.ts). */
   const rainHold = useRainHold(venue, fr.rain === null ? null : { state: fr.rain.state, startsAt: fr.rain.startsAt, intensity: fr.rain.intensity }, now)
   useRainMoonAlerts(fr.rain, moonHomeMoment(now, venue.lat, venue.lon, timeZone), now, timeZone)
+  /* SIMPLE-8c, 9: the rain card swiped away or ×: away until the call changes (src/core/rainHold.ts rainCallKey). */
+  const rainAway = useRainPutAway(rainCallKey(rainHold))
 
   const wx = brief.wx
   const at = (n: string, t: Date) => (wx === null ? null : hourlyAt(wx, n, t))
@@ -360,8 +363,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const kept = useKeptBestSky(venue, now)
   const pinkLine = kept.event === null || kept.event.kind !== 'sunset' ? null : pinkOverOcean({ event: kept.event.at, here: kept.here, facing: brief.facing, at: venue, now }, (a, b) => `${short(a)}–${short(b)}`)
   const pink = pinkLine === null || kept.event === null ? null : { text: pinkLine.text, event: kept.event.at.getTime() }
-  const better = call === null || kept.event === null || Math.abs(kept.event.at.getTime() - call.event.getTime()) > 30 * 60_000 ? null : betterAt(kept.ranked, skyStep(call.read), venue, units.distance === 'ft')
-  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, step: skyStep(call.read), peak: peakOf(call.read, call.verdict)?.getTime() ?? null }
+  const better = call === null || kept.event === null || Math.abs(kept.event.at.getTime() - call.event.getTime()) > 30 * 60_000 ? null : betterAt(kept.ranked, oneSkyCall(call.read).step, venue, units.distance === 'ft')
+  const skyPart: SkyPart | null = call === null ? null : { kind: call.kind, event: call.event.getTime(), call: call.call, from: call.from?.getTime() ?? null, to: call.to?.getTime() ?? null, lookDeg: call.sunDeg, gapAt: call.read?.gapAt?.getTime() ?? null, dayIndex: call.dayIndex, band: bandRead?.words ?? null, bandTurnAt: bandRead?.turnAt ?? null, /* SIMPLE-8c, 8: the one evening colour call Color tonight reads too (src/core/oneSkyCall.ts). */ step: oneSkyCall(call.read).step, peak: peakOf(call.read, call.verdict)?.getTime() ?? null }
   /*
    * SIMPLE-8, 1.1 (8 Dec 3:42 PM, 1st Street Jetty: Tide "—"): the month
    * table first, else the day's predictions useTide holds (the same station),
@@ -380,7 +383,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const tidePart: TidePart = { turns: tideTileTurns([toTurns(brief.turns), toTurns(tideHere.status === 'ok' ? tideHere.predictions.extremes : null), toTurns(savedTurns)], now.getTime()) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
-  /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word, named, within 25 mi (src/core/homeDay.ts windSideAt). */
+  /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word within 25 mi (src/core/homeDay.ts windSideAt); SIMPLE-8c, 8: not named, the spot is in the header. */
   const beachKm = surf.away !== null && surf.spot !== null ? distanceMeters(venue, surf.spot) / 1000 : null
   /* SIMPLE-7, S2.5: on the spot's own surf beach, the surf read's side (one surf object). */
   const side = windSideAt(wind?.fromDeg ?? null, brief.facing, beachKm === null || surf.away === null ? null : { km: beachKm, facing: surf.sea.facing ?? null, name: shortBeach(surf.away.name) }, surf.away === null && surf.now !== null ? sideWord(surf.now) : null)
@@ -556,9 +559,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
     const r = wShown?.rain ?? null
     const held = rainHold.call
-    const rainM =
-      rainGoneMoment(rainHold.gone, now, timeZone, RAIN_FADE_MS) ??
-      (held !== null ? rainMoment({ state: held.state, startsAt: held.startsAt === null ? null : new Date(held.startsAt), intensity: held.intensity }, now, timeZone) : r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone))
+    const rainM = rainAway.away
+      ? null
+      : (rainGoneMoment(rainHold.gone, now, timeZone, RAIN_FADE_MS) ??
+        (held !== null ? rainMoment({ state: held.state, startsAt: held.startsAt === null ? null : new Date(held.startsAt), intensity: held.intensity }, now, timeZone) : r == null ? null : rainMoment({ state: r.state, startsAt: r.startsAt === null ? null : new Date(r.startsAt), intensity: r.intensity }, now, timeZone)))
     const f = wShown?.fog ?? null
     /* Addendum 6, G5: the fog and a warning are the alert strip's lines, not cards (src/config/flags.ts HOME_FOG_MOMENT, HOME_WARNING_MOMENT). */
     const fogM = !HOME_FOG_MOMENT || f == null ? null : fogMoment({ line: f.line, now: { say: f.say ?? null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
@@ -566,7 +570,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
     return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
-  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold, rainAway.away]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
   const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
@@ -706,7 +710,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
       <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather-fog')} />
       <main className="homep__body">
-        {moment === null ? null : (
+        {moment === null ? null : moment.kind === 'rain' ? (
+          /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */
+          <RainCard moment={moment} onOpen={() => onOpen(moment.target)} onAway={rainAway.putAway} />
+        ) : (
           <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.kind === 'fog' ? 'weather-fog' : moment.target)}>
             <MomentIcon kind={moment.kind} />
             <span className="hmoment__words">
@@ -1053,6 +1060,68 @@ interface TileBody {
   chip?: string | null
   /** SIMPLE-8b 1.3: the Sky tile's golden time in Shoot mode ("Golden 4:05p"), a line of its own. */
   golden?: string | null
+}
+
+/*
+ * THE RAIN CARD, PUT AWAY BY HAND (SIMPLE-8c, 9). The gold card as before,
+ * plus a 44 px × at its right, and a sideways drag: the card follows the finger
+ * and, released past SWIPE_AWAY_PX, goes (docs/gestures.md, the home). Up or
+ * down is left to the pull. A drag is never also a tap.
+ */
+function RainCard({ moment, onOpen, onAway }: { moment: Moment; onOpen: () => void; onAway: () => void }) {
+  const start = useRef<{ x: number; y: number; id: number; axis: 'undecided' | 'sideways' | 'other' } | null>(null)
+  const dragged = useRef(false)
+  const [dx, setDx] = useState(0)
+  const end = (away: boolean) => {
+    start.current = null
+    setDx(0)
+    if (away) onAway()
+  }
+  return (
+    <div className="hmoment-wrap" data-rain-card>
+      <button
+        type="button"
+        className="hmoment hmoment--away"
+        data-moment={moment.kind}
+        style={dx === 0 ? undefined : { transform: `translateX(${dx}px)`, opacity: Math.max(0.2, 1 - Math.abs(dx) / (SWIPE_AWAY_PX * 2.5)) }}
+        onPointerDown={(e) => {
+          dragged.current = false
+          start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: 'undecided' }
+        }}
+        onPointerMove={(e) => {
+          const s = start.current
+          if (s === null || s.id !== e.pointerId) return
+          const mx = e.clientX - s.x
+          if (s.axis === 'undecided') s.axis = swipeAxis(mx, e.clientY - s.y)
+          if (s.axis !== 'sideways') return
+          dragged.current = true
+          setDx(mx)
+        }}
+        onPointerUp={(e) => {
+          const s = start.current
+          if (s === null || s.id !== e.pointerId) return
+          end(s.axis === 'sideways' && Math.abs(e.clientX - s.x) >= SWIPE_AWAY_PX)
+        }}
+        onPointerCancel={() => end(false)}
+        onClick={() => {
+          if (dragged.current) {
+            dragged.current = false
+            return
+          }
+          onOpen()
+        }}
+      >
+        <MomentIcon kind={moment.kind} />
+        <span className="hmoment__words">
+          <span className="hmoment__eyebrow">{moment.eyebrow}</span>
+          <span className="hmoment__line">{moment.line}</span>
+        </span>
+      </button>
+      <button type="button" className="hmoment__x" aria-label="Hide this rain card" data-rain-away onClick={onAway}>
+        ×
+      </button>
+    </div>
+  )
 }
 
 function Chev() {

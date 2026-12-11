@@ -152,6 +152,14 @@ fails when the committed file is not what the build makes. The picking
    id, and the build computes the bearing), or the sea's direction from a
    beach cam's beach. VDOT's NB/WB label is the lanes, never the facing
    (Batch M). No evidence: leave it null; the pick handles null.
+   **A road cam on the Sky page** (SIMPLE-8c, 9): a `road` cam never shows
+   on Sky (Now, Sunrise, Sunset) for its `sky` tag alone. It needs, in its
+   hand tag, `"skyVisible": true` with `"lensFacing"` (the lens's heading in
+   degrees, read off its still against the map) and `"skySeen"` (what was
+   looked at, and when); the build refuses the flag without both. Then it
+   shows only while that heading is within 60° of the day's sunrise or
+   sunset azimuth (src/core/camPick.ts roadCamSeesSun). No flag is set yet:
+   none of the 14 sky-tagged road cams has had its still looked at.
 5. `node scripts/build-cams.mjs`, then
    `npx vitest run tests/camsJson.test.ts tests/camPick.test.ts`. Every sky
    cam within 30 km of Chic's Beach must carry a hand tag.

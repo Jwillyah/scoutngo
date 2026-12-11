@@ -35,8 +35,9 @@ describe('the rain card holds through a flip-flop (4.9)', () => {
   it(`the next ${DRY_TO_CLEAR} updates dry: "Rain no longer expected", then nothing`, () => {
     const two = [...log, call('08:25', 'dry')]
     expect(card(two, '08:25')).toMatchObject({ eyebrow: 'Rain no longer expected', line: 'It was due 8:55 AM' })
-    expect(card(two, '08:34')?.eyebrow).toBe('Rain no longer expected')
-    expect(card(two, '08:36')).toBeNull()
+    /* SIMPLE-8c, 9: two minutes, "never lingers" (it was ten). */
+    expect(card(two, '08:26')?.eyebrow).toBe('Rain no longer expected')
+    expect(card(two, '08:27')).toBeNull()
   })
   it('a new rain call after that is shown at once', () => {
     expect(card([...log, call('08:25', 'dry'), call('08:40', 'starting', '09:20')], '08:40')?.line).toBe('Light · from 9:20 AM')

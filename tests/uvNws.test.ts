@@ -195,7 +195,10 @@ describe('the phone\'s side', () => {
     await Promise.resolve()
     const kept = stored.get(ZIP_STORAGE_KEY) ?? ''
     expect(Object.keys(JSON.parse(kept))).toEqual(['36.85,-75.98'])
-    expect(kept).not.toMatch(/Main|123|display|-75\.977|36\.852/)
+    /* SIMPLE-8c: the entry's own save time ("…:31.123Z") is not an address;
+       read everything but it, or the check fails one run in a thousand. */
+    expect(Object.keys(JSON.parse(kept)['36.85,-75.98']).sort()).toEqual(['at', 'zip'])
+    expect(kept.replace(/"at":"[^"]*"/g, '')).not.toMatch(/Main|123|display|-75\.977|36\.852/)
     expect(JSON.parse(kept)['36.85,-75.98'].zip).toBe('23451')
   })
   it('a failure is not kept: the next session asks again', async () => {

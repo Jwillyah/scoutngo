@@ -18,7 +18,7 @@
  * its owner's page; nothing in the app requests it.
  */
 import { getPosition, getTimes } from 'suncalc'
-import { skyCams, type CamAt, type CamEntry, type SkyMoment, type SkyPick } from '../core/camPick.ts'
+import { hiddenRoadCam, skyCams, sunLinesToday, type CamAt, type CamEntry, type SkyMoment, type SkyPick } from '../core/camPick.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { CAM_MAX_KM } from '../core/skyCams.ts'
 import { normalizeBearing } from '../core/sun.ts'
@@ -37,7 +37,7 @@ export function skyMomentAt(spot: LatLon, now: Date, cloudDeckBearingDeg: number
     return [t.sunrise, t.sunset].filter(usable)
   })
   const nearest = events.length === 0 ? null : events.map((e) => (e.getTime() - now.getTime()) / MIN).sort((a, b) => Math.abs(a) - Math.abs(b))[0]
-  return { sunAzimuthDeg, minutesFromSunEvent: nearest === null ? null : Math.round(nearest), cloudDeckBearingDeg }
+  return { sunAzimuthDeg, minutesFromSunEvent: nearest === null ? null : Math.round(nearest), cloudDeckBearingDeg, sunLines: sunLinesToday(spot, now) }
 }
 
 export interface SkyNowCams extends SkyPick {
@@ -47,9 +47,11 @@ export interface SkyNowCams extends SkyPick {
 
 /** The Now tab's cams at `now`: the big one, the row of four, and the road-only ones "Show all" opens. */
 export function skyNowCams(spot: LatLon, cams: readonly CamEntry[], now: Date, maxKm = CAM_MAX_KM): SkyNowCams {
-  const pick = skyCams(spot, cams, skyMomentAt(spot, now), maxKm)
+  const moment = skyMomentAt(spot, now)
+  const pick = skyCams(spot, cams, moment, maxKm)
+  /* SIMPLE-8c, 9: every road cam the page does not show, the same rule as skyCams' hiddenRoadOnlyCount. */
   const road = cams
-    .filter((c) => c.tags.includes('road') && !c.tags.includes('sky'))
+    .filter((c) => hiddenRoadCam(c, moment.sunLines ?? []))
     .map((cam) => ({ cam, km: distanceMeters(spot, { lat: cam.lat, lon: cam.lon }) / 1000 }))
     .filter((x) => x.km <= maxKm)
     .sort((a, b) => a.km - b.km || a.cam.id.localeCompare(b.cam.id))

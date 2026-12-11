@@ -91,7 +91,7 @@ export const horizonWords = (h: CamHorizon): string => `${bodyWords(h.sun)} · $
  * direction from the cam's beach, not a read lens (docs/cams.md), so they are said as out to sea. "Toward the
  * sunrise/sunset" only when today's sunrise or sunset bearing there (suncalc) is within TOWARD_SUN_EVENT_DEG.
  */
-export function facingWords(facingDeg: number | null, facingIs: 'sea' | 'name' | null, at: Date, lat: number, lon: number): string | null {
+export function facingWords(facingDeg: number | null, facingIs: 'sea' | 'name' | 'lens' | null, at: Date, lat: number, lon: number): string | null {
   if (facingDeg === null || facingIs === null || !Number.isFinite(facingDeg)) return null
   const head = `Looks ${compassPoint(facingDeg)}${facingIs === 'sea' ? ', out to sea' : ''}`
   const arc = getSunArc(at, lat, lon)

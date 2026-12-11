@@ -1745,3 +1745,36 @@
     display: none;
   }
 }
+
+/*
+ * SIMPLE-8c, 9: the rain card can be put away (src/components/TileHome.tsx
+ * RainCard): a 44 px × at its right, where the chevron was, and a sideways
+ * drag the card follows. pan-y leaves up and down to the page's pull.
+ */
+.hmoment-wrap {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+.hmoment--away {
+  padding-right: 52px;
+  touch-action: pan-y;
+}
+.hmoment__x {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}

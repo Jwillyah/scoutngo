@@ -14,7 +14,7 @@
  */
 import { getPosition } from 'suncalc'
 import { angleApart } from './coastFacing.ts'
-import { normalizeBearing } from './sun.ts'
+import { getSunArc, normalizeBearing } from './sun.ts'
 import { oneCamPerView } from './camIdentity.ts'
 import { distanceMeters, type LatLon } from './geo.ts'
 import { CAM_MAX_KM } from './skyCams.ts'
@@ -33,9 +33,16 @@ export interface CamEntry {
   access: 'free' | 'paid'
   tags: readonly CamTag[]
   facing: number | null
-  facingIs: 'sea' | 'name' | null
+  /** SIMPLE-8c, 9: 'lens', a road cam's heading set by hand with its skyVisible flag (data/cam-tags.json). */
+  facingIs: 'sea' | 'name' | 'lens' | null
   /** May the phone show the owner's image in the app; false means link out only. */
   embed: boolean
+  /**
+   * SIMPLE-8c, 9: a road cam's "sees the sky" flag, set by hand in data/cam-tags.json (`skyVisible`) only after
+   * someone looked at its still and its heading; with it, `facing` is the lens's heading. Absent: not looked at,
+   * and a road cam is then never on the Sky page (roadCamSeesSun).
+   */
+  skyVisible?: true
 }
 
 export interface CamAt {
@@ -61,6 +68,28 @@ const within = (spot: LatLon, cams: readonly CamEntry[], maxKm: number, keep: (c
     (x) => ({ at: { lat: x.cam.lat, lon: x.cam.lon }, facing: x.cam.facing, operator: x.cam.operator, access: x.cam.access, embed: x.cam.embed }),
   )
 
+/*
+ * A TRAFFIC CAM ON THE SKY PAGE (SIMPLE-8c, 8 and 9; 11 Dec: Sky › Now listed
+ * "I-264 / Median / Berkley Bridge Control House" and "SNJB / WB / East of
+ * River Channel", both tagged sky for the water round them, neither with a
+ * known heading). A road cam shows only when BOTH hold:
+ *   - its `skyVisible` flag is set by hand (data/cam-tags.json), and
+ *   - its lens heading is within EVENT_CAM_DEG (60°) of today's sunrise or
+ *     sunset azimuth (sunLinesToday, the sun's arc in src/core/sun.ts).
+ * Anything else, a road cam is hidden ("Show all" still lists it). A beach or
+ * sky cam keeps its old rule.
+ */
+export function sunLinesToday(spot: LatLon, now: Date): number[] {
+  /* The sun's own arc (src/core/sun.ts getSunArc, as camHorizon's "toward the sunset"): no new arithmetic. */
+  const arc = getSunArc(now, spot.lat, spot.lon)
+  return [arc.sunrise, arc.sunset].filter((e) => e !== null).map((e) => normalizeBearing(e.azimuth))
+}
+
+export function roadCamSeesSun(cam: CamEntry, sunLines: readonly number[]): boolean {
+  if (!cam.tags.includes('road')) return true
+  return cam.skyVisible === true && cam.facing !== null && Number.isFinite(cam.facing) && sunLines.some((line) => angleApart(cam.facing as number, line) <= EVENT_CAM_DEG)
+}
+
 /** Surf-tagged cams within maxKm, nearest first. */
 export function surfCams(spot: LatLon, cams: readonly CamEntry[], maxKm = SURF_CAMS_KM): CamAt[] {
   return within(spot, cams, maxKm, (c) => c.tags.includes('surf'))
@@ -73,6 +102,8 @@ export interface SkyMoment {
   minutesFromSunEvent: number | null
   /** The bearing from the spot toward the observed cloud deck; null when none is observed. */
   cloudDeckBearingDeg: number | null
+  /** SIMPLE-8c, 9: today's sunrise and sunset azimuths (sunLinesToday); a road cam shows only facing within EVENT_CAM_DEG of one. Absent: none known, no road cam shows. */
+  sunLines?: readonly number[]
 }
 
 /** Why the big cam is the big one: it faces the sun, it faces the cloud deck, or it is just the nearest. */
@@ -104,8 +135,10 @@ export function skyLine(moment: SkyMoment): { deg: number; why: 'sun' | 'deck' }
  * the nearer). No line, or no cam facing it: the nearest, said as such.
  */
 export function skyCams(spot: LatLon, cams: readonly CamEntry[], moment: SkyMoment, maxKm = CAM_MAX_KM): SkyPick {
-  const sky = within(spot, cams, maxKm, (c) => c.tags.includes('sky'))
-  const hiddenRoadOnlyCount = within(spot, cams, maxKm, (c) => c.tags.includes('road') && !c.tags.includes('sky')).length
+  /* SIMPLE-8c, 9: a road cam only with its hand flag and a heading toward today's sunrise or sunset (roadCamSeesSun). */
+  const lines = moment.sunLines ?? []
+  const sky = within(spot, cams, maxKm, (c) => skyPageCam(c, lines))
+  const hiddenRoadOnlyCount = within(spot, cams, maxKm, (c) => hiddenRoadCam(c, lines)).length
   if (sky.length === 0) return { big: null, bigWhy: null, bigOffDeg: null, others: [], hiddenRoadOnlyCount }
 
   const line = skyLine(moment)
@@ -139,8 +172,14 @@ export const EVENT_CAM_DEG = 60
 
 export function eventSkyCams(spot: LatLon, cams: readonly CamEntry[], event: Date, maxKm = CAM_MAX_KM): { sunAzDeg: number; cams: CamAt[] } {
   const sunAzDeg = normalizeBearing(getPosition(event, spot.lat, spot.lon).azimuth)
-  return { sunAzDeg, cams: within(spot, cams, maxKm, (c) => c.facing !== null && Number.isFinite(c.facing) && angleApart(c.facing, sunAzDeg) <= EVENT_CAM_DEG) }
+  /* SIMPLE-8c, 9: a road cam (vdot-2298's facing is read from its name) only with its hand "sees the sky" flag (roadCamSeesSun). */
+  return { sunAzDeg, cams: within(spot, cams, maxKm, (c) => c.facing !== null && Number.isFinite(c.facing) && angleApart(c.facing, sunAzDeg) <= EVENT_CAM_DEG && roadCamSeesSun(c, [sunAzDeg])) }
 }
+
+/** On the Sky page: a sky cam, and a road cam only by roadCamSeesSun. */
+export const skyPageCam = (c: CamEntry, sunLines: readonly number[]): boolean => c.tags.includes('sky') && roadCamSeesSun(c, sunLines)
+/** Behind "Show all": every road cam the Sky page does not show. */
+export const hiddenRoadCam = (c: CamEntry, sunLines: readonly number[]): boolean => c.tags.includes('road') && !skyPageCam(c, sunLines)
 
 /** A stored cam id found in a list (the remembered cam); null when it is not there any more. */
 export function resolveCam(id: string | null | undefined, list: readonly CamAt[]): CamAt | null {

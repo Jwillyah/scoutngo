@@ -85,6 +85,16 @@ export function buildCams() {
       cam.facing = Math.round(bearingBetween({ lat: cam.lat, lon: cam.lon }, { lat: to.lat, lon: to.lon }))
       cam.facingIs = 'name'
     }
+    /*
+     * SIMPLE-8c, 9: a road cam's "sees the sky" flag, by hand, only with the lens's heading read off its still
+     * (`lensFacing`, degrees) and what was looked at (`skySeen`). Without both, no flag: the Sky page never shows it.
+     */
+    if (t.skyVisible === true) {
+      if (typeof t.lensFacing !== 'number' || !Number.isFinite(t.lensFacing) || typeof t.skySeen !== 'string' || t.skySeen === '') throw new Error(`${id}: skyVisible needs lensFacing (degrees) and skySeen (what was looked at)`)
+      cam.skyVisible = true
+      cam.facing = Math.round(t.lensFacing)
+      cam.facingIs = 'lens'
+    }
   }
 
   return base.map((c) => {

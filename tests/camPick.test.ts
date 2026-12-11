@@ -15,9 +15,10 @@ const cam = (id: string, km: number, tags: CamTag[], facing: number | null, bear
 }
 
 const NEAR_EAST = cam('near-east', 2, ['sky', 'surf'], 95)
-const MID_WEST = cam('mid-west', 6, ['sky', 'road'], 250, 270)
+/* SIMPLE-8c, 9: a road cam needs its hand flag to be on the Sky page (tests/skyPageRoadCams.test.ts), so these two sky cams are sky cams. */
+const MID_WEST = cam('mid-west', 6, ['sky'], 250, 270)
 const FAR_SOUTH = cam('far-south', 9, ['sky'], 180, 180)
-const UNKNOWN = cam('unknown', 1, ['sky', 'road'], null, 0)
+const UNKNOWN = cam('unknown', 1, ['sky'], null, 0)
 const ROAD_ONLY = cam('road-only', 3, ['road'], null, 200)
 const ROAD_FAR = cam('road-far', 40, ['road'], null, 200)
 const SURF_FAR = cam('surf-far', 30, ['surf', 'sky'], 100)
@@ -78,7 +79,7 @@ describe('skyCams: the big one', () => {
   it('others: every other sky cam in reach, nearest first; road-only cams counted, not listed', () => {
     const p = skyCams(SPOT, ALL, { sunAzimuthDeg: 245, minutesFromSunEvent: -20, cloudDeckBearingDeg: null })
     expect(p.others.map((x) => x.cam.id)).toEqual(['unknown', 'near-east', 'far-south'])
-    /* road-only at 3 km counts; road-far at 40 km is out of reach; road + sky cams are shown, not hidden */
+    /* road-only at 3 km counts; road-far at 40 km is out of reach */
     expect(p.hiddenRoadOnlyCount).toBe(1)
   })
 

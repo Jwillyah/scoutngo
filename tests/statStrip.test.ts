@@ -22,7 +22,7 @@ describe('the light cell: the next useful light from the time on the bar', () =>
   })
   it('inside golden light, how long it has left', () => {
     /* Sunset at the pier on 11 Nov is about 4:55 PM; at 4:40 PM the sun is low. */
-    expect(light('2026-11-11T21:40:00Z')).toMatch(/^Golden now · \d+ m$/)
+    expect(light('2026-11-11T21:40:00Z')).toMatch(/^Golden light · \d+ min left$/)
   })
   it('nothing known, nothing said', () => {
     expect(lightCell(null, new Date(), 10, TZ)).toBeNull()

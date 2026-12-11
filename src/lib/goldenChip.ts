@@ -41,7 +41,7 @@ export function goldenChip(next: GoldenNext | null): Chip {
 
 /*
  * THE PLANNER'S LIGHT CELL, FOR ANOTHER SCREEN (SIMPLE-8b 1.3): "Golden 4:05p",
- * "Golden now · 38 m" or "Sunrise 6:37a", from `at` at this place. The
+ * "Golden light · 38 min left" or "Sunrise 6:37a", from `at` at this place. The
  * planner's strip reads lightCell(goldenNext(...)) at the time on its bar
  * (src/components/PlanMode.tsx); the home's Sky tile in Shoot mode reads the
  * same two at now, so the two never say different times. Null when neither

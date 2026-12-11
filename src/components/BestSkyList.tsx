@@ -6,7 +6,8 @@ import { saveText } from '../lib/saveText.ts'
 import '../styles/bestsky-list.css'
 import type { BestSky, BestSkyEvent } from '../lib/useBestSky.ts'
 import { BEST_WORD, clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
-import { RadiusChips, WordPill } from './bestSkyBits.tsx'
+import { CallPill, RadiusChips, WordPill } from './bestSkyBits.tsx'
+import { colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
 
 /*
  * PAGE 2 · THE LIST (Batch BEST SKY, Section 4; board BestSky_Card). "Best
@@ -14,14 +15,16 @@ import { RadiusChips, WordPill } from './bestSkyBits.tsx'
  * distance · facing · why), where you are, and the two buttons: the map at
  * the spot and the colour's time; a reminder file made on the phone.
  */
-export function BestSkyList({ venue, placeName, radius, sky, top, miles, timeZone, now, chosen, onPick, onRadius, onShowOnMap }: { venue: LatLon; now: Date; placeName: string; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; miles: boolean; timeZone: string; chosen: RankedSpot | null; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void; onShowOnMap: (at: LatLon, when: Date) => void }) {
+export function BestSkyList({ venue, placeName, radius, sky, top, call, miles, timeZone, now, chosen, onPick, onRadius, onShowOnMap }: { venue: LatLon; now: Date; placeName: string; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; call: OneSkyCall; miles: boolean; timeZone: string; chosen: RankedSpot | null; onPick: (id: string) => void; onRadius: (r: RadiusMi) => void; onShowOnMap: (at: LatLon, when: Date) => void }) {
   const ev = sky.event
-  const best = top[0] ?? null
+  /* SIMPLE-8c, 8: the one sky call here (src/core/oneSkyCall.ts): the map's words, the same selector. */
+  const said = colorMapWords(call, top, sky.here === null ? null : BEST_WORD[sky.here.word], radius, miles)
+  const best = said.best
   return (
     <section className="bsky__page" aria-label="List">
       <p className="bsky__event">{ev === null ? '' : `${ev.kind === 'sunset' ? 'Sunset' : 'Sunrise'} ${formatClock(ev.at, timeZone)} · color ${clockSpan(ev.colorFrom, ev.colorTo, timeZone)}`}</p>
       <p className="bsky__big" data-bsky-best>
-        {best === null ? (sky.status === 'loading' ? '…' : 'Flat to a little anywhere') : distanceMeters(venue, best.spot.at) / 1000 < BETTER_FROM_KM ? 'Best right here' : `Best ${distanceWords(venue, best.spot.at, miles)}`}
+        {best === null ? (sky.status === 'loading' ? '…' : call.word === null ? 'Flat to a little anywhere' : `${call.word} here`) : distanceMeters(venue, best.spot.at) / 1000 < BETTER_FROM_KM ? 'Best right here' : `Best ${distanceWords(venue, best.spot.at, miles)}`}
       </p>
       <p className="bsky__sum">{gridSummary(sky.ranked, sky.station ?? null)}</p>
       <RadiusChips radius={radius} miles={miles} onRadius={onRadius} />
@@ -49,7 +52,8 @@ export function BestSkyList({ venue, placeName, radius, sky, top, miles, timeZon
                 <span className="bsky__rname">Where you are · {placeName}</span>
                 <span className="bsky__rline">{sky.here === null ? '—' : sky.here.why.join(' · ')}</span>
               </span>
-              {sky.here === null ? null : <WordPill word={sky.here.word} />}
+              {/* SIMPLE-8c, 8: the call's word where you are; the grid's only with no call. */}
+              {call.step !== null ? <CallPill call={call} /> : sky.here === null ? null : <WordPill word={sky.here.word} />}
             </div>
           </li>
         </ol>
