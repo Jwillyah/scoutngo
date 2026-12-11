@@ -8,7 +8,7 @@
  * - Weather is always on and always first (the wide tile, or, with nothing
  *   else on, the whole home: H1.1 "Just weather").
  * - Each pick brings its tiles (H4.3: Drone + Weather → Weather + Drone +
- *   Wind; Shoot → Weather + Sky). "Show on home" (H1.3) is the same list:
+ *   Wind; Shoot → Weather + Sky + Tide, SIMPLE-8b 1.3). "Show on home" (H1.3) is the same list:
  *   one on/off per tile on top of what the picks brought.
  * - "Show me everything": every tile, in the one home order.
  */
@@ -22,7 +22,8 @@ export type HomeTile = Extract<TileKind, 'sky' | 'drone' | 'wind' | 'tide' | 'su
 /** What each pick brings to the home, its own tile first. */
 export const PICK_TILES: Record<Pick, readonly HomeTile[]> = {
   surf: ['surf', 'tide', 'wind'],
-  shoot: ['sky'],
+  /* SIMPLE-8b 1.3: the Tide tile shows in Shoot mode too (reflections, the beach at low water). */
+  shoot: ['sky', 'tide'],
   drone: ['drone', 'wind'],
   fish: ['fish', 'tide', 'wind'],
 }

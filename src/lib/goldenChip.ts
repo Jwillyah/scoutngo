@@ -7,8 +7,10 @@
  * Soon is amber, the sun's colour, and never `urgent`: urgent paints the
  * hazard red, and running out of light is not a hazard (src/core/colorRole.ts).
  */
+import { getPosition } from 'suncalc'
 import { durationWords } from '../core/duration.ts'
-import type { GoldenNext } from '../core/goldenNext.ts'
+import { goldenNext, type GoldenNext } from '../core/goldenNext.ts'
+import { lightCell } from '../core/statStrip.ts'
 import type { Chip } from '../components/ChipRow.tsx'
 
 /** Within this many minutes of starting, or while it lasts, the chip is lit amber. */
@@ -35,4 +37,17 @@ export function goldenChip(next: GoldenNext | null): Chip {
     value,
     soon: next !== null && (next.kind === 'now' || (next.kind === 'next' && next.minutesUntil <= GOLDEN_SOON_MINUTES)),
   }
+}
+
+/*
+ * THE PLANNER'S LIGHT CELL, FOR ANOTHER SCREEN (SIMPLE-8b 1.3): "Golden 4:05p",
+ * "Golden now · 38 m" or "Sunrise 6:37a", from `at` at this place. The
+ * planner's strip reads lightCell(goldenNext(...)) at the time on its bar
+ * (src/components/PlanMode.tsx); the home's Sky tile in Shoot mode reads the
+ * same two at now, so the two never say different times. Null when neither
+ * comes in goldenNext's reach.
+ */
+export function goldenWords(place: { lat: number; lon: number }, at: Date, timeZone: string): string | null {
+  const altitude = (t: Date) => getPosition(t, place.lat, place.lon).altitude
+  return lightCell(goldenNext(altitude, at), at, altitude(at), timeZone)
 }

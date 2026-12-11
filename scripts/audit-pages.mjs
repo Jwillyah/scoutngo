@@ -922,8 +922,8 @@ try {
       await whatTap('pick-weather', 'Just weather')
       if ((await ev(`document.querySelector('.setpage [data-feature="pick-weather"]')?.getAttribute('aria-checked')`)) !== 'true') await whatTap('pick-weather', 'Just weather')
       await whatTap('pick-drone', 'Drone')
+      /* SIMPLE-8b 1.3: Shoot brings the Tide tile itself now; no Show on home › Tide tap (it would turn it off). */
       await whatTap('pick-shoot', 'Shoot')
-      await whatTap('home-tide', 'Show on home › Tide')
       await shotOf('sheet-settings-what-i-do')
       await noUpsell('Settings')
       if (await settingsBack()) {
@@ -945,7 +945,7 @@ try {
         await wait(1200)
         const h = await homeNow()
         console.log(`  Shoot moved up › Back: ${JSON.stringify(h)}`)
-        if (h.tiles !== 'weather sky drone wind tide') fail(`${label}: Shoot moved up: the tiles are "${h.tiles}", not Weather · Sky · Drone · Wind · Tide`)
+        if (h.tiles !== 'weather sky tide drone wind') fail(`${label}: Shoot moved up: the tiles are "${h.tiles}", not Weather · Sky · Tide · Drone · Wind`)
         picksWalked += 1
       }
     }
@@ -953,7 +953,7 @@ try {
     {
       const h = await homeNow()
       console.log(`  after a reload: ${JSON.stringify(h)}`)
-      if (h.tiles !== 'weather sky drone wind tide') fail(`${label}: the picks did not survive a reload ("${h.tiles}")`)
+      if (h.tiles !== 'weather sky tide drone wind') fail(`${label}: the picks did not survive a reload ("${h.tiles}")`)
       if (await ev(`!!document.querySelector('.actpick--sheet')`)) fail(`${label}: "What do you do outside?" came back by itself after it was answered`)
       picksWalked += 1
     }

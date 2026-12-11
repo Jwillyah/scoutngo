@@ -122,6 +122,7 @@ import { spotKey } from './core/spotSkill.ts'
 import { pickerDue, useHomeShow, usePersona } from './lib/persona.ts'
 import { homeToast, showEverything, showForPicks } from './core/homePicks.ts'
 import { HOME_TOAST_MS, homeToastOnce } from './lib/homeToast.ts'
+import { useHomePlanDoor } from './lib/homePlanDoor.ts'
 import { doneTileHint, markTileHintDue, tileHintDue } from './lib/tileHint.ts'
 import { savedHere } from './core/savedHere.ts'
 import { OPEN_SKY_EVENT, OPEN_WEATHER_EVENT } from './lib/pageEvents.ts'
@@ -2752,6 +2753,16 @@ function App() {
         }
       : null
 
+  /* SIMPLE-8b 1.3: Shoot mode's "Plan a shoot" (Menu › Plan a shoot's own door) and Your plans, kept out of App's own render (src/lib/homePlanDoor.ts). */
+  const homeDoor = useHomePlanDoor(spots, {
+    planShoot: () => onMenuTarget('setup'),
+    openPlan: (spot) => {
+      loadSpot(spot)
+      setBriefOpen(false)
+      setMode('plan')
+    },
+  })
+
   return (
     /*
      * ONE PROVIDER AT THE ROOT, so the switch reaches the ray plates on the
@@ -3295,6 +3306,8 @@ function App() {
             else setSpots(mergeSpots(spots, [{ ...spotNamed(venueShort), venue: { ...venue, name: null, latitude: centre.lat.toFixed(6), longitude: centre.lon.toFixed(6) }, positions: [], marks: [] }]))
             yoursChanged('spot')
           }}
+          /* SIMPLE-8b 1.3: Shoot mode's "Plan a shoot" is Menu › Plan a shoot's own door; Your plans are the planner's saves, a tap opens one on the map (as a shared plan's Open). */
+          {...homeDoor}
         />
       ) : null}
       {briefOpen && centre !== null && !spotPickOpen && HOME_OLD ? (

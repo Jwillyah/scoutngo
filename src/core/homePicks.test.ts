@@ -8,7 +8,8 @@ import { arrangeTiles, everythingTiles, homeToast, justWeather, movePickUp, show
  */
 const BRINGS: Record<'surf' | 'shoot' | 'drone', HomeTile[]> = {
   surf: ['surf', 'tide', 'wind'],
-  shoot: ['sky'],
+  /* SIMPLE-8b 1.3: the Tide tile shows in Shoot mode too. */
+  shoot: ['sky', 'tide'],
   drone: ['drone', 'wind'],
 }
 const PICKS = ['surf', 'shoot', 'drone'] as const
@@ -26,9 +27,9 @@ function orderedPicks(): Pick[][] {
 }
 
 describe('what you do → the home (SIMPLE-6 H4)', () => {
-  it('H4.3 as written: Drone + Weather → Drone + Wind; Shoot → Sky; Just weather → nothing but Weather', () => {
+  it('H4.3 as written: Drone + Weather → Drone + Wind; Shoot → Sky + Tide (SIMPLE-8b 1.3); Just weather → nothing but Weather', () => {
     expect(showForPicks(['drone']).tiles).toEqual(['drone', 'wind'])
-    expect(showForPicks(['shoot']).tiles).toEqual(['sky'])
+    expect(showForPicks(['shoot']).tiles).toEqual(['sky', 'tide'])
     expect(showForPicks([]).tiles).toEqual([])
     expect(justWeather(showForPicks([]))).toBe(true)
     expect(justWeather(showForPicks(['shoot']))).toBe(false)
@@ -89,12 +90,13 @@ describe('Settings › What I do and Show on home (H4.6, H1.3): one list', () =>
   })
 
   it('moving a pick up reorders the home; the tiles turned on by hand keep their place after', () => {
+    /* SIMPLE-8b 1.3: Shoot brings Tide now, so the tile turned on by hand is Surf. */
     let s = showForPicks(['shoot', 'drone'])
-    s = toggleTile(s, 'tide', true)
-    expect(s.tiles).toEqual(['sky', 'drone', 'wind', 'tide'])
+    s = toggleTile(s, 'surf', true)
+    expect(s.tiles).toEqual(['sky', 'tide', 'drone', 'wind', 'surf'])
     s = movePickUp(s, 'drone')
     expect(s.picks).toEqual(['drone', 'shoot'])
-    expect(s.tiles).toEqual(['drone', 'wind', 'sky', 'tide'])
+    expect(s.tiles).toEqual(['drone', 'wind', 'sky', 'tide', 'surf'])
     /* The first can't go higher. */
     expect(movePickUp(s, 'drone')).toBe(s)
   })

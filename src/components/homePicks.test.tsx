@@ -45,22 +45,23 @@ describe('pick all that apply: the store and the home (H4, H1.3)', () => {
   })
 
   it('every combination of 1–3 picks, through the store: Weather then the picked tiles, in the order picked', () => {
+    /* SIMPLE-8b 1.3: Shoot brings Sky and Tide. */
     const want: Record<string, string[]> = {
       surf: ['surf', 'tide', 'wind'],
-      shoot: ['sky'],
+      shoot: ['sky', 'tide'],
       drone: ['drone', 'wind'],
       'surf shoot': ['surf', 'tide', 'wind', 'sky'],
       'surf drone': ['surf', 'tide', 'wind', 'drone'],
-      'shoot surf': ['sky', 'surf', 'tide', 'wind'],
-      'shoot drone': ['sky', 'drone', 'wind'],
+      'shoot surf': ['sky', 'tide', 'surf', 'wind'],
+      'shoot drone': ['sky', 'tide', 'drone', 'wind'],
       'drone surf': ['drone', 'wind', 'surf', 'tide'],
-      'drone shoot': ['drone', 'wind', 'sky'],
+      'drone shoot': ['drone', 'wind', 'sky', 'tide'],
       'surf shoot drone': ['surf', 'tide', 'wind', 'sky', 'drone'],
       'surf drone shoot': ['surf', 'tide', 'wind', 'drone', 'sky'],
-      'shoot surf drone': ['sky', 'surf', 'tide', 'wind', 'drone'],
-      'shoot drone surf': ['sky', 'drone', 'wind', 'surf', 'tide'],
+      'shoot surf drone': ['sky', 'tide', 'surf', 'wind', 'drone'],
+      'shoot drone surf': ['sky', 'tide', 'drone', 'wind', 'surf'],
       'drone surf shoot': ['drone', 'wind', 'surf', 'tide', 'sky'],
-      'drone shoot surf': ['drone', 'wind', 'sky', 'surf', 'tide'],
+      'drone shoot surf': ['drone', 'wind', 'sky', 'tide', 'surf'],
     }
     for (const [key, order] of Object.entries(want)) {
       const picks = key.split(' ') as Pick[]

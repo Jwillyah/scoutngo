@@ -137,7 +137,18 @@ interface TileHomeProps {
   onPersona: () => void
   /** `at`: the hour the Weather page opens on (a tap on an hour of the strip); absent, now. */
   onOpen: (target: TileTarget, at?: number) => void
+  /**
+   * SIMPLE-8b 1.3, Shoot mode: "Plan a shoot" under the tiles opens the
+   * existing planner (Menu › Plan a shoot's own door); absent, no button.
+   */
+  onPlanShoot?: () => void
+  /** SIMPLE-8b 1.3: "Your plans", the planner's saved plans on this phone, newest first; a tap opens the plan on the map. */
+  plans?: readonly { id: string; name: string; meta: string }[]
+  onOpenPlan?: (id: string) => void
 }
+
+/** SIMPLE-8b 1.3: how many of Your plans the home lists; the rest are in ☰ › Saved. */
+export const HOME_PLANS_MAX = 3
 
 const HOUR = 3_600_000
 /** S2.6: the longest a saved part is shown in place of a failed one; its day ends it sooner. */
@@ -241,7 +252,7 @@ const skyLive = (p: SkyPart | null, now: number) => p === null || Math.max(p.eve
 /** A tide table with a turn still to come. */
 const tideLive = (p: TidePart, now: number) => p.turns.some((x) => x.at > now)
 
-export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, starred = false, onStar, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen }: TileHomeProps) {
+export function TileHome({ venue, placeName, timeZone, units, drone, now, persona, show = null, toast = null, hint = false, onHintDone, starred = false, onStar, onClose, onOpenMap, onMenu, onSwitchSpot, onPersona, onOpen, onPlanShoot, plans = [], onOpenPlan }: TileHomeProps) {
   const brief = useBriefing(venue, timeZone, now, true)
   /* Batch SIMPLE-3, Section 0.2: the one sky call object (src/lib/useSkyCalls.ts), Sky Tonight's and the color page's too; the Go alert reads it. */
   const calls = useSkyCalls(brief, venue, now, timeZone)
@@ -562,6 +573,28 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const wide = wideTiles(order)
   /* H1.1: nothing on but Weather: the home IS the Weather page, one scroll; ☰ still reaches every page. */
   const weatherHome = show !== null && justWeather(show)
+  /* SIMPLE-8b 1.3: Shoot mode, Shoot among the picks (or the old one answer, Shoot): the planner's door, Your plans and the golden time on the Sky tile. */
+  const shootMode = show !== null ? show.picks.includes('shoot') : persona === 'shoot'
+  /*
+   * The planner's light cell (src/lib/goldenChip.ts goldenWords) is asked for in Shoot mode only, as its own
+   * download: imported here it moved goldenChip and goldenNext into the first download, and the Weather tile's
+   * tap painted its page ~30 ms later at 4x CPU (tap paint, 10 Dec: 234-242 ms against 103-213 on main).
+   */
+  const [golden, setGolden] = useState<typeof import('../lib/goldenChip.ts') | null>(null)
+  useEffect(() => {
+    if (!shootMode || golden !== null) return
+    let live = true
+    void import('../lib/goldenChip.ts').then((m) => live && setGolden(m), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [shootMode, golden])
+  /*
+   * The grid has three rows (home fit): Your plans take the rows the tiles leave empty, never a tile's
+   * room. Two or more empty: up to HOME_PLANS_MAX; one: the newest; none: the button alone.
+   */
+  const rowsLeft = 3 - (wide.length + Math.ceil((order.length - wide.length) / 2))
+  const plansShown = rowsLeft >= 2 ? HOME_PLANS_MAX : rowsLeft === 1 ? 1 : 0
   const pillWords = persona !== null ? PERSONA_PILL[persona] : show === null ? 'Pick yours' : 'Everything'
   /*
    * Addendum A4: offline, the saved forecast fades with age (src/core/offlineForecast.ts): dimmed
@@ -697,6 +730,27 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
             <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? /* H12: "map ›", as Wind and Weather say it, so the step's dots fit beside "Sky" ("clouds map ›" was cut to "clouds ma"); the button is still named "Open the Weather map on Clouds". */ { words: 'map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
           ))}
+          {/* SIMPLE-8b 1.3: Shoot mode's one way into the planner, under the tiles, and the plans it saved on this phone. No new page: the planner and the plan on its map. */}
+          {!shootMode || onPlanShoot === undefined ? null : (
+            <div className="hplan" data-home-plan>
+              <button type="button" className="hplan__go" data-plan-shoot onClick={onPlanShoot}>
+                Plan a shoot
+                <Chev />
+              </button>
+              {plans.length === 0 || plansShown === 0 || onOpenPlan === undefined ? null : (
+                <section className="hplan__list" aria-label="Your plans" data-your-plans>
+                  <p className="hplan__title">Your plans</p>
+                  {plans.slice(0, plansShown).map((pl) => (
+                    <button key={pl.id} type="button" className="hplan__row" data-plan-id={pl.id} onClick={() => onOpenPlan(pl.id)}>
+                      <span className="hplan__name">{pl.name}</span>
+                      <span className="hplan__meta num">{pl.meta}</span>
+                      <Chev />
+                    </button>
+                  ))}
+                </section>
+              )}
+            </div>
+          )}
         </div>
       </main>
       </>
@@ -838,6 +892,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
         /* Batch SIMPLE-7, S2.9: Color tonight's own reads (src/core/colorTonightLines.ts), from the page's kept answer; never asked from here. */
         chip: pink === null || ev === null || Math.abs(pink.event - ev.getTime()) > 30 * 60_000 ? null : pink.text,
+        /* SIMPLE-8b 1.3: in Shoot mode one more line, the planner's light cell at now ("Golden 4:05p", src/lib/goldenChip.ts goldenWords). */
+        golden: shootMode && golden !== null ? golden.goldenWords(venue, now, timeZone) : null,
         add: better === null ? undefined : { words: `${better.text} ›`, onOpen: () => onOpen('bestsky'), door: 'bestsky' },
       }
     }
@@ -995,6 +1051,8 @@ interface TileBody {
   add?: { words: string; onOpen: () => void; door?: string }
   /** Batch SIMPLE-7, S2.9: the Sky tile's own chip under the line ("Pink over the ocean to the E · 4:35–5:05", src/core/colorTonightLines.ts), never in the line. */
   chip?: string | null
+  /** SIMPLE-8b 1.3: the Sky tile's golden time in Shoot mode ("Golden 4:05p"), a line of its own. */
+  golden?: string | null
 }
 
 function Chev() {
@@ -1021,9 +1079,9 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, chip = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
   /* H12: the sky's dots are read out as "3 of 5". */
-  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text), chip].filter((x) => x !== null && x !== '').join(', ')
+  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
   return (
     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
       <button type="button" className="htile__open" aria-label={named} />
@@ -1051,6 +1109,11 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
           {line === null || line.length === 0 ? null : (
             <span className={`htile__line${line.some((x) => x.give === true) ? ' htile__line--give' : ''}`}>
               {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
+            </span>
+          )}
+          {golden === null ? null : (
+            <span className="htile__line htile__golden" data-golden-line="">
+              {golden}
             </span>
           )}
           {chip === null ? null : (

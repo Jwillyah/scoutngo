@@ -130,3 +130,23 @@ export function mergeSpots(existing: Spot[], incoming: Spot[]): Spot[] {
   }
   return kept
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/**
+ * SIMPLE-8b 1.3: "Your plans" on the home in Shoot mode. The planner's saves:
+ * a spot with positions placed (a ☆ on the home, or a marker kept from
+ * Airspace, is a place, not a plan, and has none). Newest first, with the
+ * shoot's day and how many positions.
+ */
+export function homePlans(spots: readonly Spot[]): { id: string; name: string; meta: string }[] {
+  return spots
+    .filter((s) => s.positions.length > 0)
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+    .map((s) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.venue.date)
+      /* "25 Oct 2026", as src/lib/savedWords.ts dayWords says it; written here so the home's download does not take that file. */
+      const day = m === null ? null : `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? '?'} ${m[1]}`
+      const n = s.positions.length
+      return { id: s.id, name: s.name, meta: `${day === null ? '' : `${day} · `}${n} ${n === 1 ? 'position' : 'positions'}` }
+    })
+}
