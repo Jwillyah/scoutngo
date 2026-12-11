@@ -1949,10 +1949,37 @@
   cursor: grab;
 }
 
+/*
+ * THE SPOT'S MARK IS THE WEATHER MAP'S (SIMPLE-8b, 1.2): a white ring with a
+ * dot in it, centred on the spot, the shape of the Weather map's marker
+ * (src/styles/timeline.css .lmark__ring). It was a white shield standing on
+ * its tip, the old app's mark.
+ *
+ * SMALLER THAN THE WEATHER MAP'S 44 PX RING, drawn in a 44 px box that stays
+ * the thumb's target for the drag. At 44 px, with its dark halo, the ring over
+ * a building was most of the contrast inside the footprint: the buildings
+ * audit's control (scripts/audit-buildings.mjs, the old grey box) read 70%
+ * of the photo kept through the box, 48% with the ring's points left out
+ * (read off that run's own screenshots, 10 Dec). The shield was 22 x 26.
+ */
 .pin--venue {
-  clip-path: polygon(50% 100%, 0 40%, 0 0, 100% 0, 100% 40%);
-  width: 22px;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+.pin--venue::before {
+  content: '';
+  box-sizing: border-box;
+  width: 26px;
   height: 26px;
+  border: 3px solid var(--white);
+  border-radius: 9px;
+  background: radial-gradient(circle, var(--white) 0 2.5px, transparent 3px);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35);
 }
 
 /*
@@ -1964,12 +1991,21 @@
   background: var(--color-accent);
 }
 
+/* The ring keeps its dot on setup: the accent, not a filled square. */
+.shell--setup .pin--venue {
+  background: transparent;
+}
+.shell--setup .pin--venue::before {
+  border-color: var(--color-accent);
+  background: radial-gradient(circle, var(--color-accent) 0 2.5px, transparent 3px);
+}
+
 /*
  * A PIN AWAITING CONFIRMATION SAYS SO. The halo is there to answer "can I move
  * this", because the geocoder being wrong is the common case and dragging is the
  * only fix. It stops as soon as the pin is confirmed.
  */
-.setup__map--pending .pin--venue {
+.setup__map--pending .pin--venue::before {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent);
   animation: pin-wait 1.6s ease-in-out infinite;
 }
@@ -1982,7 +2018,7 @@
 
 /* Respect the setting. The hint text carries the same message in words. */
 @media (prefers-reduced-motion: reduce) {
-  .setup__map--pending .pin--venue {
+  .setup__map--pending .pin--venue::before {
     animation: none;
   }
 }

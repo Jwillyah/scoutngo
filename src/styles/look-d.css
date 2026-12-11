@@ -127,13 +127,13 @@
 
 /* ------------------------------------------------ the time bar (Batch Flow, Section 7; board D_TimeBar) */
 .tbar {
-  /* Inside the time strip's 140 px (scripts/audit-surface.mjs): a thin frame, not a second card's padding. */
-  padding: 6px 12px 2px;
-  border-radius: 24px;
-  background: var(--d-card);
-  border: 1px solid var(--d-edge);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  /*
+   * SIMPLE-8b, 1.2: on the sheet itself, as the Weather map's bar (.ltl in
+   * src/styles/timeline.css), not a card inside the sheet: the frame, its
+   * border and its blur are gone. Inside the time strip's 140 px
+   * (scripts/audit-surface.mjs).
+   */
+  padding: 2px 0 4px;
 }
 /* The day and its light above the time, each a full line: side by side they wrapped in a card's narrower strip (67 px of head, the strip 151 px against its 140). */
 .tbar__when {
@@ -144,13 +144,29 @@
   min-width: 0;
 }
 .tbar__day {
-  color: rgb(255 255 255 / 0.8);
+  color: var(--glass-ink-2);
+  font-size: var(--text-sm);
   line-height: 1.2;
   white-space: nowrap;
 }
+/* SIMPLE-8b, 1.2: the time first and the Weather map's size (.ltl__time), the day and its light under it. */
 .tbar__when .tbar__time {
+  order: -1;
+  font-size: 17px;
   line-height: 1.2;
   white-space: nowrap;
+}
+/* The past on the strip, shaded; now, a thin white line (the needle is the time you are looking at). */
+.tbar__past {
+  fill: var(--black);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.tbar__nowline {
+  stroke: var(--white);
+  stroke-width: 1.5;
+  opacity: 0.7;
+  pointer-events: none;
 }
 .tbar__reset {
   width: auto;

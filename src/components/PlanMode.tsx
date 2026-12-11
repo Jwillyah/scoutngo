@@ -46,7 +46,8 @@ import { skyCondition } from '../core/skyWord.ts'
 import { skyNowFromLayers } from '../lib/skyNowHere.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import { windAt as windNowAt } from '../lib/windNow.ts'
-import { fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
+import { briefWindUrl, fetchBriefWind, type Hourly } from '../lib/tideSheetData.ts'
+import { KEEP_MS, weatherFetchedAt } from '../lib/weatherStore.ts'
 import { windToBeach } from '../core/coastFacing.ts'
 import type { SkyState } from '../lib/useSkyFrames.ts'
 import type { Wind } from '../core/upwind.ts'
@@ -1596,11 +1597,22 @@ export function PlanMode({
   const [satRetry, setSatRetry] = useState(0)
   /* Batch NOW, Section 2.1: the wind now at the spot, as the Wind page's headline (the same kept answer, the same station), asked only in wind mode. */
   const [briefWx, setBriefWx] = useState<{ key: string; wx: Hourly | null } | null>(null)
+  /*
+   * SIMPLE-8b, 1.2: the chip row's wind at now is the home's (windAt over this
+   * briefing). In wind mode it is asked as before; on the planner map it is
+   * only READ, and only when this phone already holds the home's answer
+   * (weatherFetchedAt): never a request of the map's own. Asking it on every
+   * map was a sixth Open-Meteo request on a load straight to the map, over the
+   * weather audit's budget of five (scripts/audit-weather.mjs, gate 10 Dec);
+   * read with KEEP_MS so a held answer is never refreshed from here. Without
+   * one, the chip keeps the forecast's wind for the hour.
+   */
   useEffect(() => {
-    if (!windMode || venue === null) return
+    if (venue === null) return
+    if (!windMode && weatherFetchedAt(briefWindUrl(venue)) === null) return
     const key = `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}`
     let live = true
-    void fetchBriefWind(venue).then((wx) => live && setBriefWx({ key, wx }), () => undefined)
+    void fetchBriefWind(venue, windMode ? {} : { maxAgeMs: KEEP_MS }).then((wx) => live && setBriefWx({ key, wx }), () => undefined)
     return () => {
       live = false
     }
@@ -2013,7 +2025,15 @@ export function PlanMode({
       venue === null || scrubbedAt === null
         ? null
         : goldenNext((t) => getPosition(t, venue.lat, venue.lon).altitude, scrubbedAt)
-    const groundWind = wind?.speedMps ?? null
+    const atNow = scrubbedAt === null || Math.abs(scrubbedAt.getTime() - Date.now()) <= AT_NOW_MS
+    /*
+     * ONE WIND NUMBER (SIMPLE-8b, 1.2): at now, the home's wind (src/lib/windNow.ts
+     * windAt: the briefing's hour, leaned to the same station), so the chip and
+     * the home's Wind tile say one number; another hour on the bar, the forecast's.
+     */
+    const homeWind = atNow && venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? windNowAt(briefWx.wx, new Date(), stationObs) : null
+    const groundWind = homeWind?.mps ?? wind?.speedMps ?? null
+    const windFrom = homeWind !== null ? homeWind.fromDeg : (wind?.fromDegrees ?? null)
     const overRated =
       ratedWindMps !== null && groundWind !== null && groundWind > ratedWindMps
     /* LOW cloud: the layer that takes the sun away. The card shows all three. */
@@ -2034,8 +2054,7 @@ export function PlanMode({
     const sunAlt = venue === null || scrubbedAt === null ? null : getPosition(scrubbedAt, venue.lat, venue.lon).altitude
     const golden = goldenChip(goldenLeft)
     const facing = windFacing !== null && windFacing.key === windSpotKey ? windFacing.deg : null
-    const side = wind === null || facing === null ? null : windToBeach(wind.fromDegrees, facing)
-    const atNow = scrubbedAt === null || Math.abs(scrubbedAt.getTime() - Date.now()) <= AT_NOW_MS
+    const side = windFrom === null || facing === null ? null : windToBeach(windFrom, facing)
     const sunUp = (sunAlt ?? -1) > -0.8
     /* Batch CORE, Section 4.1: at now, the home's word for this spot (src/lib/skyWordNow.ts), else now's one sky word from the same rule (SIMPLE-8, src/lib/skyNowHere.ts); its own reading for other hours. */
     const sky = atNow && venue !== null ? (skyWordNowFor(venue) ?? skyNowFromLayers(venue, null, layers, stationObs, new Date())?.word ?? null) : (skyCondition({ code: null, layers, day: sunUp, station: null })?.word ?? null)
@@ -2046,9 +2065,9 @@ export function PlanMode({
         kind: 'wind',
         label: 'WIND',
         /* "6 kt WSW", the speed and where it is from; the dot says offshore, cross or onshore at this beach. */
-        value: groundWind === null ? null : `${formatWind(groundWind, units.wind)}${wind === null ? '' : ` ${compass(wind.fromDegrees)}`}`,
+        value: groundWind === null ? null : `${formatWind(groundWind, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`,
         ...(side === null ? {} : { mark: side }),
-        spoken: groundWind === null ? 'Wind: not known' : `Wind ${formatWind(groundWind, units.wind)}${wind === null ? '' : ` from the ${compass(wind.fromDegrees)}`}${side === null ? '' : `, ${side === 'cross' ? 'cross-shore' : side}`}`,
+        spoken: groundWind === null ? 'Wind: not known' : `Wind ${formatWind(groundWind, units.wind)}${windFrom === null ? '' : ` from the ${compass(windFrom)}`}${side === null ? '' : `, ${side === 'cross' ? 'cross-shore' : side}`}`,
         urgent: overRated,
         age: groundWind === null ? null : age,
       },
@@ -2069,7 +2088,7 @@ export function PlanMode({
         spoken: turn === null ? 'Tide: not known' : `Tide ${turn.going}, ${nextTurn?.kind} at ${clock(nextTurn?.at ?? null) ?? ''}`,
       }]),
     ]
-  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs])
+  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx])
 
   /*
    * WHICH GOES BAND THE SKY LAYER PAINTS, from the sun's altitude: visible
@@ -3230,6 +3249,8 @@ export function PlanMode({
             /* B3.4: under a weather layer, the dark vector map (land, sea, coastline), never the satellite. */
             vectorBase={(vectorMap || weatherMapOn) && !threeD}
             vectorDark={weatherMapOn}
+            /* SIMPLE-8b, 1.2: the planner map on the Weather map's dark satellite (src/components/MapView.tsx groundDark): one map, two jobs. */
+            groundDark={!weatherMapOn}
             openZoom={openZoom}
             selectedId={selectedId}
             onSelect={onSelectAndRaise}

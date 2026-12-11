@@ -7,6 +7,8 @@ import { moonLine, moonLitPath } from '../lib/moonGlyph.ts'
 import { formatClock, venueAndYours, zonedTimeToUtc } from '../core/timezone.ts'
 import { claimGesture, gestureOwner } from '../lib/gestureOwner.ts'
 import { publishLiveTime } from '../lib/liveTime.ts'
+import { useNow } from '../lib/useNow.ts'
+import { labelFits } from '../core/timeBarLabels.ts'
 
 /*
  * THE DOCKED TIME BAR.
@@ -144,12 +146,24 @@ export function TimeBar({ at, lat, lon, timeZone, moon, onAt, onReset, onHoldRes
   const pxPerMs = width / (MINUTES_ACROSS * MINUTE)
   /* Read by the handlers, which outlive the render they were made in. */
   const anchorAt = useRef(anchor.getTime())
-  const slideFrom = (from: number, t: number) => `translate(${(-width * (SPAN - 1)) / 2 + (from - t) * pxPerMs} 0)`
+  const slideX = (from: number, t: number) => (-width * (SPAN - 1)) / 2 + (from - t) * pxPerMs
+  const slideFrom = (from: number, t: number) => `translate(${slideX(from, t)} 0)`
   const slide = (t: number) => slideFrom(anchorAt.current, t)
+  /* SIMPLE-8b, 1.2: the hour labels the strip's edges would cut are hidden while they would be cut (labelFits). */
+  const fitLabels = (t: number) => {
+    const g = drawing.current
+    if (g === null) return
+    const dx = slideX(anchorAt.current, t)
+    for (const el of g.querySelectorAll<SVGTextElement>('text[data-tick-x]')) {
+      const fits = labelFits(Number(el.dataset.tickX) + dx, el.textContent ?? '', width)
+      el.style.visibility = fits ? '' : 'hidden'
+    }
+  }
   /* A redraw round a new anchor puts the drawing back under the live time, whatever React thinks it last wrote. */
   useLayoutEffect(() => {
     anchorAt.current = anchor.getTime()
     drawing.current?.setAttribute('transform', slide(live.current))
+    fitLabels(live.current)
   })
 
   /* ------------------------------------------------- the ruler, by hand */
@@ -162,6 +176,7 @@ export function TimeBar({ at, lat, lon, timeZone, moon, onAt, onReset, onHoldRes
     live.current = t
     const g = drawing.current
     if (g !== null) g.setAttribute('transform', slide(t))
+    fitLabels(t)
     if (label.current !== null) label.current.textContent = venueAndYours(new Date(t), timeZone)
     /* The same time to whatever follows the needle in the same frame: the shadows (src/lib/liveTime.ts). */
     publishLiveTime(t)
@@ -312,6 +327,15 @@ export function TimeBar({ at, lat, lon, timeZone, moon, onAt, onReset, onHoldRes
   /* Batch Flow, Section 7 (board D_TimeBar): the light at the moment, in a word, after the day. */
   const light = lightWord(getPosition(at, lat, lon).altitude, getPosition(at, lat, lon).azimuth)
   const fullWidth = width * SPAN
+  /*
+   * NOW → LATER, THE PAST DIMMED (SIMPLE-8b, 1.2), as on the Weather map's
+   * bar: the light before this minute is shaded, and a thin line marks now.
+   * Layout only: where now falls on the strip, from the strip's own scale.
+   */
+  const realNow = useNow(60_000)
+  const firstX = model.bands[0]?.x0 ?? 0
+  const lastX = model.bands[model.bands.length - 1]?.x1 ?? fullWidth
+  const nowX = Math.max(firstX, Math.min(lastX, fullWidth / 2 + (realNow.getTime() - anchor.getTime()) * pxPerMs))
 
   return (
     <div className="tbar">
@@ -395,6 +419,8 @@ export function TimeBar({ at, lat, lon, timeZone, moon, onAt, onReset, onHoldRes
             {model.bands.map((b) => (
               <rect key={`${b.band}-${b.x0}`} className={`curve__band curve__band--${b.band}`} x={b.x0} y={BAR_Y} width={Math.max(0, b.x1 - b.x0)} height={BAR_H} clipPath="url(#tbarRound)" />
             ))}
+            {nowX > firstX ? <rect className="tbar__past" data-past x={firstX} y={BAR_Y} width={nowX - firstX} height={BAR_H} clipPath="url(#tbarRound)" /> : null}
+            {nowX > firstX && nowX < lastX ? <line className="tbar__nowline" data-now-line x1={nowX} x2={nowX} y1={BAR_Y - 3} y2={BAR_Y + BAR_H + 3} /> : null}
             <line className="tbar__horizon" x1={0} x2={fullWidth} y1={model.horizonY} y2={model.horizonY} />
             {model.moonPath === null ? null : <path className="tbar__moon" d={model.moonPath} />}
             <path className="tbar__sun" d={model.sunPath} />
@@ -408,7 +434,7 @@ export function TimeBar({ at, lat, lon, timeZone, moon, onAt, onReset, onHoldRes
               <g key={t.x} className="tbar__tick">
                 <line x1={t.x} x2={t.x} y1={HEIGHT} y2={HEIGHT + (t.major ? 7 : 4)} />
                 {t.label === null ? null : (
-                  <text x={t.x} y={HEIGHT + 17} textAnchor="middle">
+                  <text x={t.x} y={HEIGHT + 17} textAnchor="middle" data-tick-x={t.x} style={labelFits(t.x + slideX(anchor.getTime(), at.getTime()), t.label, width) ? undefined : { visibility: 'hidden' }}>
                     {t.label}
                   </text>
                 )}

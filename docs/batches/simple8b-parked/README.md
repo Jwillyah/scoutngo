@@ -7,11 +7,3 @@ The run lost about two hours to a usage limit (12:10–14:10), so these four nev
 ## shoot-home-1.3.patch · 1.3 Shoot home ("Plan a shoot" button, Your plans, "Golden 4:05p" on Sky, Tide tile)
 Base: the tree after plan-backup-1.5. home fit had 3 problems at 390x664 (the golden line pushed the Sky picture out);
 fixed afterwards by hiding the line under 700 px height, NOT re-run. Re-run home fit, briefing, wind, reachability.
-
-## planner-reskin-1.2.patch · 1.2 planner reskin, engine frozen
-Base: 3836e06. Golden tests (tests/plannerGolden.test.ts, in the patch: Brew River at 13:00, sun/shadow at 3 spots x 3
-times, golden/blue edges, 85 mm FOV, drone wind limits) byte-identical before and after (planner-golden-before.txt).
-51 frozen engine paths: empty diff. 17 of 18 audits clean; **buildings fails**: the dark ground lowers contrast so
-the audit's control can't tell a slab from a photo. Jwilly to pick: a lighter planner ground, no dark ground at
-building zoom, or rework the audit's control. Also: the new test's node:fs import was replaced (tsc), not re-run;
-gestures and surface did not run.

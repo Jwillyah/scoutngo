@@ -861,6 +861,8 @@ interface MapViewProps {
   vectorBase?: boolean
   /** Batch SIMPLE-5, B3.4: the vector map dark whatever the phone's light mode (under the Weather map's layers). */
   vectorDark?: boolean
+  /** SIMPLE-8b, 1.2: the planner map's satellite dimmed and greyed as under the Weather map's rain, the same paint, so the two maps read as one map. */
+  groundDark?: boolean
   /** B3.3: the zoom a map built straight onto the Weather map starts at (regional); null, the venue's own. Read once, at construction. */
   openZoom?: number | null
   markDraft?: readonly LatLon[]
@@ -1417,6 +1419,7 @@ export function MapView({
   onWindStrip,
   vectorBase = false,
   vectorDark = false,
+  groundDark = false,
   openZoom = null,
   markDraft,
   onMarkAt,
@@ -2924,7 +2927,8 @@ export function MapView({
 
     if (venueMarker.current === null) {
       const el = makeMarkerElement('pin pin--venue')
-      const marker = new maplibregl.Marker({ element: el, draggable: true, anchor: 'bottom' })
+      /* SIMPLE-8b, 1.2: the Weather map's dot and ring (src/styles/app.css .pin--venue), its centre on the spot; it was a shield standing on its tip. */
+      const marker = new maplibregl.Marker({ element: el, draggable: true, anchor: 'center' })
       marker.on('dragend', () => {
         const { lng, lat } = marker.getLngLat()
         selfMoved.current = true
@@ -3212,14 +3216,28 @@ export function MapView({
   useEffect(() => {
     if (map.current === null || !ready) return
     const m = map.current
-    if (m.getLayer('radar') === undefined) return
-    const sat = m.getLayer('radar-sat') === undefined ? null : m
+    /*
+     * THE PLANNER'S GROUND (SIMPLE-8b, 1.2): with groundDark, the Weather
+     * map's dark satellite (the rain's paint) under building zoom, and the
+     * plain photo from BUILDINGS_MIN_ZOOM in (Jwilly, 10 Dec: "no dark ground
+     * at building zoom"): buildings are read against the real roof, and a
+     * dimmed photo lost the detail scripts/audit-buildings.mjs checks the
+     * building layers against. A zoom step in the paint itself, so it holds
+     * through every pinch without a re-render. The radar keeps its own paint.
+     */
     for (const id of ['esri', UNDERLAY_LAYER]) {
       if (m.getLayer(id) === undefined) continue
+      if (radarMs === null && groundDark) {
+        m.setPaintProperty(id, 'raster-brightness-max', ['step', ['zoom'], UNDER_RAIN_PAINT['raster-brightness-max'], BUILDINGS_MIN_ZOOM, PLAIN_IMAGERY_PAINT['raster-brightness-max']])
+        m.setPaintProperty(id, 'raster-saturation', ['step', ['zoom'], UNDER_RAIN_PAINT['raster-saturation'], BUILDINGS_MIN_ZOOM, PLAIN_IMAGERY_PAINT['raster-saturation']])
+        continue
+      }
       const paint = radarMs === null ? PLAIN_IMAGERY_PAINT : UNDER_RAIN_PAINT
       m.setPaintProperty(id, 'raster-brightness-max', paint['raster-brightness-max'])
       m.setPaintProperty(id, 'raster-saturation', paint['raster-saturation'])
     }
+    if (m.getLayer('radar') === undefined) return
+    const sat = m.getLayer('radar-sat') === undefined ? null : m
     if (radarMs === null) {
       m.setLayoutProperty('radar', 'visibility', 'none')
       sat?.setLayoutProperty('radar-sat', 'visibility', 'none')
@@ -3240,7 +3258,7 @@ export function MapView({
       satSource?.setTiles?.([goesTileUrl('infrared', new Date(Math.min(radarMs, Date.now())))])
       sat.setLayoutProperty('radar-sat', 'visibility', 'visible')
     }
-  }, [radarMs, radarTiles, ready])
+  }, [radarMs, radarTiles, ready, groundDark])
 
   /*
    * EVERY FRAME, PRELOADED FOR THE VIEW (Batch SIMPLE-4, Section 2.2). While
