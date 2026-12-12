@@ -295,6 +295,10 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* SIMPLE-8c decisions, 1: Off, the row's last chip, quieter than a layer (the Weather map's .wmap-chip--off). */
+.ltl__chip--off {
+  color: var(--glass-ink-2);
+}
 .ltl__chip--on {
   background: var(--white);
   color: var(--sky-ink);

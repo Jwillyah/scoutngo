@@ -66,7 +66,8 @@ describe('the home wires it, and the old pill is behind its flag', () => {
   it('H1.1 kept: in the Just-weather home a drag down is its scroll going up until it is at its top', async () => {
     const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (p: string, e: string) => string }
     const hook = fs.readFileSync('src/lib/usePullRefresh.ts', 'utf8')
-    expect(hook).toMatch(/closest\('\.homep__body--weather'\)/)
+    /* SIMPLE-8c, decision 8: the tile home's body at the largest text scrolls too, and counts the same. */
+    expect(hook).toMatch(/closest\('\.homep__body--weather, \.homep__body--scroll'\)/)
     expect(hook).toMatch(/scroller\.scrollTop > 0/)
   })
   it('the page slides by --pull-y; the sky, the thin top line and the indicator stay', () => {

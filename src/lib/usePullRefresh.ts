@@ -51,7 +51,8 @@ export function usePullRefresh(onRefresh: () => void, view: EngineView, installe
         /* A part of the home whose drag is its own marks itself data-no-pull. Batch SIMPLE-6, H1.1: in the Just-weather home's scroll, a drag down is the scroll going back up until it is at its top; only then a pull. */
         const el = e.target instanceof Element ? e.target : null
         const own = el !== null && el.closest('[data-no-pull]') !== null
-        const scroller = el?.closest('.homep__body--weather') ?? null
+        /* SIMPLE-8c, decision 8: the tile home's body scrolls too at the largest text. */
+        const scroller = el?.closest('.homep__body--weather, .homep__body--scroll') ?? null
         if (t === undefined || own || (scroller !== null && scroller.scrollTop > 0)) return
         send({ kind: 'start', x: t.clientX, y: t.clientY, touches: e.touches.length, now: Date.now() })
       },

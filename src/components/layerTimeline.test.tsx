@@ -40,12 +40,15 @@ describe('the timeline bar, wind', () => {
   /* Batch SIMPLE-2, Section 5 (board Wind_Map): Wind · Radar · Clouds as one pill, the one on in white; ⋯ for the height, the model, the tide and Layers off. */
   it('the chips: Wind · Radar · Clouds in that order, Wind on, and ⋯ with the height', () => {
     const chips = [...html.matchAll(/data-layer-pick="(\w+)"[^>]*>(\w+)</g)].map((m) => `${m[1]}:${m[2]}`)
-    expect(chips).toEqual(['wind:Wind', 'radar:Radar', 'clouds:Clouds'])
+    /* SIMPLE-8c decisions, 1: Off is the row's last chip, never the one on. */
+    expect(chips).toEqual(['wind:Wind', 'radar:Radar', 'clouds:Clouds', 'off:Off'])
     expect(html).toMatch(/aria-checked="true" class="ltl__chip ltl__chip--on" data-layer-pick="wind"/)
     expect(html.match(/ltl__chip--on/g)?.length).toBe(1)
     expect(html).toMatch(/data-layer-more[^>]*data-level-chip[^>]*aria-label="More: height surface, model Blend, other layers"/)
-    /* The menu is closed until ⋯ is tapped: no tide or off in the row. */
-    expect(html).not.toContain('data-wind-off')
+    /* The menu is closed until ⋯ is tapped: no tide in the row; Off is its chip (SIMPLE-8c decisions, 1). */
+    expect(html).not.toContain('data-layer-pick="tide"')
+    expect(html.match(/data-wind-off/g)?.length).toBe(1)
+    expect(html).toMatch(/aria-checked="false" class="ltl__chip ltl__chip--off" data-layer-pick="off" data-wind-off=""/)
   })
   /* Batch SIMPLE-3, 5b (board Wind_Bar_8): day tabs under one day of 24 hourly bars. */
   it('day tabs Mon to Fri with each day’s top wind, a slider, a 44 px handle', () => {
@@ -164,13 +167,16 @@ describe('the ⋯ menu', () => {
   const groups = (html: string) => html.split('class="ltl__menucol"').slice(1).map((g) => (g.match(/class="ltl__item/g) ?? []).length)
   it('with the wind: Height, Model and Layers side by side, never more than three items high', () => {
     const html = renderToStaticMarkup(<LayerMenu layer="wind" wind={{ levelFt: 0, onLevel: noop, model: 'blend', onModel: noop }} onPick={noop} onClose={noop} />)
-    expect(groups(html)).toEqual([2, 3, 2])
+    expect(groups(html)).toEqual([2, 3, 1])
     expect(html).toMatch(/data-level-pick="0"[^>]*>Surface</)
     expect(html).toMatch(/data-model-pick="hrrr"[^>]*>HRRR</)
-    expect(html).toContain('data-wind-off')
+    /* SIMPLE-8c decisions, 1: "remove More › Off"; the chip row has it. */
+    expect(html).not.toContain('data-wind-off')
+    expect(html).not.toContain('Layers off')
   })
-  it('without the wind (clouds, tide): one group, Tide and Layers off', () => {
+  it('without the wind (clouds, tide): one group, Tide (Layers off is the chip row\'s Off now)', () => {
     const html = renderToStaticMarkup(<LayerMenu layer="clouds" onPick={noop} onClose={noop} />)
-    expect(groups(html)).toEqual([2])
+    expect(groups(html)).toEqual([1])
+    expect(html).not.toContain('data-wind-off')
   })
 })

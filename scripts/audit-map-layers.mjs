@@ -434,7 +434,8 @@ try {
         }), [insets.top, insets.bottom])
         await closeMenu()
         console.log(`  ⋯ menu at ${where}: ${items.length} items, ${items.filter((i) => i.inside && i.onTop && i.tall).length} where a finger is`)
-        if (items.length < 7) fail(`${label}, ${where}: the wind bar's ⋯ menu has ${items.length} items, not the height, the model and the layers`)
+        /* SIMPLE-8c decisions, 1: 2 heights, 3 models and Tide; Layers off is the row's Off chip now. */
+        if (items.length < 6) fail(`${label}, ${where}: the wind bar's ⋯ menu has ${items.length} items, not the height, the model and the layers`)
         for (const i of items) if (!i.inside || !i.onTop || !i.tall) fail(`${label}, ${where}: the ⋯ menu's "${i.t}" is not where a finger is: ${JSON.stringify(i)}`)
       }
       await reach(`${viewport.width} x ${viewport.height}`)
@@ -469,7 +470,8 @@ try {
      */
     const chips = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('[data-wind-timebar] .ltl__seg [data-layer-pick]')].map((b) => ({ p: b.dataset.layerPick, t: b.textContent.trim(), on: b.getAttribute('aria-checked') === 'true', w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) })))`))
     console.log(`  the bar's chips: ${chips.map((c) => `${c.t}${c.on ? ' (on)' : ''} ${c.w}x${c.h}`).join(' · ')}`)
-    if (chips.map((c) => c.t).join(' · ') !== 'Wind · Radar · Clouds') fail(`${label}: the bar's chips read ${JSON.stringify(chips.map((c) => c.t))}, not Wind · Radar · Clouds`)
+    /* SIMPLE-8c decisions, 1 (11 Dec): Off is the row's last chip; ⋯ has no Layers off. */
+    if (chips.map((c) => c.t).join(' · ') !== 'Wind · Radar · Clouds · Off') fail(`${label}: the bar's chips read ${JSON.stringify(chips.map((c) => c.t))}, not Wind · Radar · Clouds · Off`)
     else if (!chips[0].on || chips.slice(1).some((c) => c.on)) fail(`${label}: with the wind on, the chips on are ${JSON.stringify(chips.filter((c) => c.on).map((c) => c.t))}`)
     if (chips.some((c) => c.w < 44 || c.h < 44)) fail(`${label}: a chip is under a finger's 44 px: ${JSON.stringify(chips)}`)
     /* The row is one line: play, the time over now, the chips and ⋯ inside the screen, none over another. */
@@ -479,10 +481,8 @@ try {
     if (hit.length > 0) fail(`${label}: in the bar's row ${hit.join(', ')}`)
     if (row.some((e) => e.l < 0 || e.r > viewport.width)) fail(`${label}: the bar's row runs off the screen: ${JSON.stringify(row.map((e) => [e.c, Math.round(e.l), Math.round(e.r)]))}`)
     if (new Set(row.map((e) => Math.round((e.t + e.b) / 2 / 4))).size > 2) fail(`${label}: the bar's row is not one line: ${JSON.stringify(row.map((e) => [e.c, Math.round(e.t)]))}`)
-    /* Wind mode hides the rail and the layer chip; ⋯ › Layers off turns it off and gives them back (Batch DRONE, Section 3). */
-    await page.locator('[data-wind-timebar] [data-layer-more]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: no ⋯ on the wind bar`))
-    await wait(300)
-    await page.locator('[data-wind-off]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: no way to turn the wind off from its bar`))
+    /* Wind mode hides the rail and the layer chip; the row's Off chip turns it off and gives them back (Batch DRONE, Section 3; SIMPLE-8c decisions, 1: no longer under ⋯). */
+    await page.locator('[data-wind-timebar] .ltl__seg [data-wind-off]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: no way to turn the wind off from its bar`))
     await wait(800)
     watchdog.note(`${label} wind`)
 
@@ -531,7 +531,7 @@ try {
       /* The bar's chips over the radar legend, Radar on (one bar, ux-rules 15). */
       const rc = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.sheet__peek [data-layer-chips="radar"] .ltl__seg [data-layer-pick]')].map((b) => (b.getAttribute('aria-checked') === 'true' ? '*' : '') + b.textContent.trim()))`))
       console.log(`  radar's chips: ${rc.join(' · ')}`)
-      if (rc.join(' · ') !== 'Wind · *Radar · Clouds') fail(`${label}: over the radar legend the chips read ${JSON.stringify(rc)}, not Wind · Radar (on) · Clouds`)
+      if (rc.join(' · ') !== 'Wind · *Radar · Clouds · Off') fail(`${label}: over the radar legend the chips read ${JSON.stringify(rc)}, not Wind · Radar (on) · Clouds · Off`)
     }
     await shot('radar')
 
@@ -624,9 +624,8 @@ try {
       if (on !== 'clouds') fail(`${label}: the Clouds chip left the layer at ${on}`)
       if (l === null || l.axis !== 0 || l.rays !== 0 || l.pills !== 0) fail(`${label}: with the clouds on the sun and moon lines are on the map: ${JSON.stringify(l)}`)
       await shot('clouds')
-      await page.locator('.sheet__peek [data-layer-more]').first().click({ timeout: 4000 }).catch(() => undefined)
-      await wait(300)
-      await page.locator('[data-wind-off]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: no Layers off under the clouds bar's ⋯`))
+      /* SIMPLE-8c decisions, 1: Off is the clouds bar's chip, not under ⋯. */
+      await page.locator('.ltl__seg [data-wind-off]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: no Off chip on the clouds bar`))
       await wait(1200)
       const back = await linesNow()
       console.log(`  sun and moon lines, layers off again: ${JSON.stringify(back)}`)

@@ -210,6 +210,15 @@ export const WIND_BAR_FIVE_DAY = false
 export const WEATHER_MAP_V3 = true
 
 /**
+ * SIMPLE-8c decisions (11 Dec evening, 1): "Keep the Off chip in the map chip
+ * row and remove More › Off." OFF: the layer bar's ⋯ menu has no "Layers off";
+ * the chip row ends with Off instead (LayerChips, as the Weather map's
+ * WeatherChips). ON: the ⋯ menu's "Layers off" comes back and the row has
+ * three chips, as before.
+ */
+export const MORE_MENU_OFF = false
+
+/**
  * Batch SIMPLE-3, Section 4 (board Day_Sheet): ☰ › Plan a shoot opens the Day
  * sheet (src/components/DaySheetPage.tsx), and its "Add positions ›" is the
  * planner, unchanged. OFF: Plan a shoot opens the planner directly, as before.

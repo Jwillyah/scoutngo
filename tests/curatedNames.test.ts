@@ -142,6 +142,10 @@ describe('a rename only where names collide, and only to the cam\'s own place', 
     expect(readsBare('Steamer Lane')).toBe(false)
     expect(readsBare('C Street')).toBe(true)
     expect(readsBare('Sea Gull Condos')).toBe(true)
+    /* SIMPLE-8c decisions, 3: hotels included. */
+    expect(readsBare('Atlantic View Hotel')).toBe(true)
+    expect(readsBare('Hotel del Coronado')).toBe(true)
+    expect(readsBare('Seascape Beach Resort')).toBe(true)
   })
 
   it('the rule on made-up cams: a bare street renamed for a collision keeps its town; ids and the town line unchanged', () => {

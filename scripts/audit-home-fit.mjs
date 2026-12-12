@@ -10,15 +10,18 @@
  * The home opened as a phone opens it (the spot saved, a bare launch), the
  * gate's fixtures behind it, at 390 x 844, 390 x 664 (Safari's bars up) and
  * 412 x 915, each in a browser tab and as the home-screen app (the notch and
- * the home bar, 47 and 34 px), and 390 x 844 at the largest text (the root
- * font at 125%), each with every persona (Surf, Shoot, Fish, Drone, Just
+ * the home bar, 47 and 34 px), and at the largest text (the root font at
+ * 125%) 390 x 844 and 390 x 664, tab and home-screen app, each with every persona (Surf, Shoot, Fish, Drone, Just
  * weather) and none picked. Checked, as positives (docs/failure-modes.md B, C):
  *
  *   - the parts are there: the spot (the persona pill only as "Pick yours", SIMPLE-8), the Weather tile, five
  *     tiles (Sky Drone Wind Tide Surf, src/core/homeTiles.ts HOME_ORDER), the
  *     same for every persona, the Surf one wide, the dock with
  *     Map and Menu and nothing else
- *   - nothing scrolls (the home and every box in it)
+ *   - nothing scrolls (the home and every box in it); SIMPLE-8c, decision 8:
+ *     at the largest text the tiles are one to a row, full width, and the
+ *     body under the header may scroll to them (every part in it is scrolled
+ *     to and checked there); at the default text never one to a row
  *   - every part on screen, inside the safe area, and on top at its own
  *     centre (elementFromPoint is the part or inside it)
  *   - no words cut: a value, line or label wider than its box, or below its
@@ -58,10 +61,14 @@ const LOOKS = [
   ['home screen 412x915', 'chromium', { width: 412, height: 915 }, { top: 47, bottom: 34 }, 1],
   ['iPhone tab, largest text', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }, 1.25],
   /*
-   * SIMPLE-8c, 0: not yet the home-screen app at the largest text, where the Drone tile's "7p" was cut. Tried
-   * on 11 Dec: the Drone tile was whole, but the Sky and Tide tiles there draw no picture and their time words
-   * run 16 px past it (the tiles' height at 125%, G6), so the look waits for that layout decision.
+   * SIMPLE-8c, decision 8 (11 Dec): the home-screen app at the largest text is back, and the short tab with it.
+   * Two to a row there, the Sky and Tide tiles drew no picture and their time words ran 16 px past it, and at
+   * 390 x 664 the Drone tile's picture was 9 px with its time words 7 px cut. Now at the largest text the tiles
+   * are one to a row, full width (src/core/homeColumns.ts), and the body under the header scrolls to them.
    */
+  ['iPhone tab with bars 390x664, largest text', 'webkit', { width: 390, height: 664 }, { top: 0, bottom: 0 }, 1.25],
+  ['iPhone home screen 390x844, largest text', 'webkit', { width: 390, height: 844 }, { top: 47, bottom: 34 }, 1.25],
+  ['iPhone home screen 390x664, largest text', 'webkit', { width: 390, height: 664 }, { top: 47, bottom: 34 }, 1.25],
 ]
 /* Batch SIMPLE-5, Section 2: five tiles under the Weather one, the same for every persona (Fish is off: src/config/flags.ts HOME_FISH_TILE). The persona is one answer (src/lib/persona.ts), null is "Not now"; the order each must draw: */
 const FIVE = 'sky drone wind tide surf'
@@ -96,6 +103,8 @@ const swiped = new Set()
 let pictured = 0
 /* SIMPLE-8c, 0: tiles whose time words were read for a cut. */
 let ticksRead = 0
+/* SIMPLE-8c, decision 8: largest-text looks read (one tile to a row). */
+let largeLooks = 0
 const checkPics = (name, m) => {
   const missing = (m.pics ?? []).filter((p) => !p.shown && p.value.trim() !== '' && p.value !== '—' && !/Didn't load|None here/.test(p.value))
   for (const p of missing) fail(`${name}: the ${p.k} tile says "${p.value}" and draws no picture (tile ${p.tile} px, content ${p.box} px)`)
@@ -124,21 +133,28 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
   if (!home) return { missing: true }
   const cls = (e) => (e.getAttribute('class') ?? e.tagName).split(' ')[0]
   const vertical = (e) => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1 }
-  const scrolls = [home, ...home.querySelectorAll('*')].filter(vertical).map((e) => cls(e) + ' ' + e.scrollHeight + '/' + e.clientHeight)
+  /* SIMPLE-8c, decision 8: at the largest text the tiles are one to a row and the body under the header scrolls to them; every part in it is scrolled to and looked at there. */
+  const one = home.dataset.columns === 'one'
+  const body = home.querySelector('.homep__body')
+  const scrolls = [home, ...home.querySelectorAll('*')].filter(vertical).filter((e) => !(one && e === body)).map((e) => cls(e) + ' ' + e.scrollHeight + '/' + e.clientHeight)
   const page = document.scrollingElement
   if (page && page.scrollHeight > page.clientHeight + 1) scrolls.push('the page ' + page.scrollHeight + '/' + page.clientHeight)
   const parts = [...home.querySelectorAll('.homep__spot, .homep__pill, .hmoment, .hwtile, .htile, .homep__dock button')]
-  const out = { scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '', ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= (pr ?? tr).bottom + 1 && r.top >= (pr ?? tr).top - 1 }).map((e) => e.textContent.trim()), cutTicks: p === null || getComputedStyle(p).display === 'none' ? [] : [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.bottom > pr.bottom + 0.5 || r.top < pr.top - 0.5 || r.right > pr.right + 0.5 || r.left < pr.left - 0.5) }).map((e) => { const r = e.getBoundingClientRect(); return e.textContent.trim() + ' (' + [['foot', r.bottom - pr.bottom], ['top', pr.top - r.top], ['right', r.right - pr.right], ['left', pr.left - r.left]].filter(([, d]) => d > 0.5).map(([k, d]) => k + ' ' + Math.round(d * 10) / 10 + ' px').join(', ') + ')' }) } }) }
+  const out = { one, bodyScrolls: body !== null && vertical(body), tileWs: [...home.querySelectorAll('.htile')].map((t) => Math.round(t.getBoundingClientRect().width)), scrolls, below: [], unsafe: [], covered: [], cut: [], tiles: [...home.querySelectorAll('.htile')].map((t) => t.dataset.tile).join(' '), surfW: Math.round(home.querySelector('.htile[data-tile="surf"]')?.getBoundingClientRect().width ?? 0), gridW: Math.round(home.querySelector('.htiles')?.getBoundingClientRect().width ?? 0), rainLine: home.querySelector('.hwtile__rainnow')?.textContent ?? null, weather: home.querySelectorAll('.hwtile').length, dock: [...home.querySelectorAll('.homep__dock button')].map((b) => b.getAttribute('aria-label')), pill: home.querySelector('.homep__pill')?.textContent ?? null, moment: home.querySelector('.hmoment')?.textContent ?? null, parts: parts.length, pics: [...home.querySelectorAll('.htile')].map((t) => { const p = t.querySelector('.htile__pic'); const d = p?.firstElementChild ?? null; const tr = t.getBoundingClientRect(); const pr = p?.getBoundingClientRect(); const dr = d?.getBoundingClientRect(); const ts = getComputedStyle(t); return { k: t.dataset.tile, tile: Math.round(tr.height), box: Math.round(t.clientHeight - parseFloat(ts.paddingTop) - parseFloat(ts.paddingBottom)), shown: p !== null && d !== null && getComputedStyle(p).display !== 'none' && pr.height >= 12 && dr.height >= 12 && dr.bottom <= tr.bottom + 1, h: Math.round(dr?.height ?? 0), value: t.querySelector('.htile__value')?.textContent ?? '', ticks: [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom <= (pr ?? tr).bottom + 1 && r.top >= (pr ?? tr).top - 1 }).map((e) => e.textContent.trim()), cutTicks: p === null || getComputedStyle(p).display === 'none' ? [] : [...t.querySelectorAll('.hpic__tick')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.bottom > pr.bottom + 0.5 || r.top < pr.top - 0.5 || r.right > pr.right + 0.5 || r.left < pr.left - 0.5) }).map((e) => { const r = e.getBoundingClientRect(); return e.textContent.trim() + ' (' + [['foot', r.bottom - pr.bottom], ['top', pr.top - r.top], ['right', r.right - pr.right], ['left', pr.left - r.left]].filter(([, d]) => d > 0.5).map(([k, d]) => k + ' ' + Math.round(d * 10) / 10 + ' px').join(', ') + ')' }) } }) }
   for (const e of parts) {
+    const inBody = one && body !== null && body.contains(e)
+    if (inBody) e.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     const r = e.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) { out.below.push(cls(e) + ' has no size'); continue }
     if (r.bottom > innerHeight + 1) out.below.push(cls(e) + ' ' + Math.round(r.bottom))
+    if (inBody && (r.bottom > body.getBoundingClientRect().bottom + 1 || r.top < body.getBoundingClientRect().top - 1)) out.below.push(cls(e) + (e.dataset.tile ? '[' + e.dataset.tile + ']' : '') + ' not reached by scrolling the body ' + Math.round(r.top) + '-' + Math.round(r.bottom))
     if (r.top < ${top} - 1 || r.bottom > innerHeight - ${bottom} + 1) out.unsafe.push(cls(e) + ' ' + Math.round(r.top) + '-' + Math.round(r.bottom))
     const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2))
     const y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))
     const hit = document.elementFromPoint(x, y)
     if (hit === null || (hit !== e && !e.contains(hit))) out.covered.push(cls(e) + (e.dataset.tile ? '[' + e.dataset.tile + ']' : '') + ' under ' + (hit === null ? 'nothing' : cls(hit)))
   }
+  if (one && body !== null) body.scrollTop = 0
   const strip = home.querySelector('.hwtile__hours')
   const sr = strip?.getBoundingClientRect() ?? null
   const onStrip = (r) => sr !== null && r.left >= sr.left - 1 && r.right <= sr.right + 1
@@ -300,6 +316,16 @@ try {
         if (persona === null && (m.pill === null || m.pill.trim() !== 'Pick yours')) fail(`${name}: nothing picked, and no "Pick yours" pill (${JSON.stringify(m.pill)})`)
         if (m.pill !== null && m.pill.trim() !== 'Pick yours') fail(`${name}: the header still has the persona pill ${JSON.stringify(m.pill)}`)
         for (const x of m.scrolls) fail(`${name}: ${x} scrolls`)
+        /* SIMPLE-8c, decision 8: one tile to a row, full width, at the largest text and only there. */
+        if (textScale > 1) {
+          largeLooks += 1
+          if (!m.one) fail(`${name}: at the largest text the tiles are not one to a row (data-columns unset)`)
+          for (const [i, w] of m.tileWs.entries()) if (w < m.gridW - 2) fail(`${name}: at the largest text the ${m.tiles.split(' ')[i]} tile is ${w} px in a ${m.gridW} px grid, not full width`)
+          console.log(`    one to a row: ${m.tileWs.join(' · ')} px in ${m.gridW}, the body ${m.bodyScrolls ? 'scrolls' : 'fits'}`)
+        } else {
+          if (m.one) fail(`${name}: at the default text the tiles went one to a row`)
+          if (m.bodyScrolls) fail(`${name}: at the default text the home's body scrolls`)
+        }
         for (const x of m.below) fail(`${name}: below the screen's foot: ${x}`)
         for (const x of m.unsafe) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)
         for (const x of m.covered) fail(`${name}: covered: ${x}`)
@@ -334,6 +360,13 @@ try {
           if (s.touch !== 'pan-x') fail(`${name}: the strip's touch-action is ${s.touch}, not pan-x (a vertical drag must be the page's)`)
         }
         await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) })
+        /* SIMPLE-8c, decision 8: the one-to-a-row tiles below the fold, the body scrolled to its foot. */
+        if (m.one) {
+          await page.evaluate(`(() => { const b = document.querySelector('.home .homep__body'); b.scrollTop = b.scrollHeight })()`)
+          await page.waitForTimeout(400)
+          await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-scrolled.png`) })
+          await page.evaluate(`document.querySelector('.home .homep__body').scrollTop = 0`)
+        }
         if (s !== null && !swiped.has(label)) {
           swiped.add(label)
           const box = await page.locator('.home .hwtile__hours').boundingBox()
@@ -370,7 +403,7 @@ try {
    * as an old phone would have it (scoutngo.persona.v1 'weather', the
    * migration in src/lib/persona.ts).
    */
-  for (const [label, engine, viewport, insets] of LOOKS.filter(([l]) => l.startsWith('iPhone tab ') || l.startsWith('Android') || l === 'iPhone home screen 390x844')) {
+  for (const [label, engine, viewport, insets] of LOOKS.filter(([l]) => (l.startsWith('iPhone tab ') || l.startsWith('Android') || l === 'iPhone home screen 390x844') && !l.includes('largest text'))) {
     const name = `${label}, Just weather`
     const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport, serviceWorkers: 'block' })
     await ctx.addInitScript(([spot, top, bottom]) => {
@@ -583,7 +616,8 @@ if (strips === 0 || taps === 0) {
 }
 if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
 if (looked > 0 && ticksRead === 0) fail('no look read a tile\'s time words for a cut')
+if (looked > 0 && largeLooks === 0) fail('no look read the home at the largest text')
 if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read) ===`)
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read, ${largeLooks} at the largest text) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

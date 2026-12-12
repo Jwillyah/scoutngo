@@ -32,6 +32,10 @@
  * keeps its town in front: "Del Mar · 17th St", "Port Aransas · Sea Gull
  * Condos". A part that names a place of its own ("Johnnie Mercer's Pier",
  * "Pipeline", "Main Street Pier") stays as it was.
+ *
+ * SIMPLE-8c decisions (11 Dec evening, 3): "Town first everywhere, hotels
+ * included": a hotel, motel or resort keeps its town too ("Dewey Beach ·
+ * Atlantic View Hotel", "Coronado · Hotel del Coronado").
  */
 import { distanceMeters } from './geo.ts'
 import { spotKind, type KnownSpot } from './knownSpots.ts'
@@ -44,8 +48,10 @@ const ONLY_A_SIDE = /^(north|south|east|west|northside|southside|central|the t|o
 /** SIMPLE-8c, 0: words after a comma that read as a bare street (ending in St, Street, Ave, Rd, Blvd, Dr, Way…; not Lane: "Steamer Lane" is a break) or a condo: not a place without their town. */
 const BARE_STREET = /\b(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|way|ct|court|pl|place|ter|terrace)\.?$/i
 const CONDO = /\bcondo(s|minium|miniums)?\b/i
-export const readsBare = (part: string): boolean => BARE_STREET.test(part.trim()) || CONDO.test(part)
-/** The name a bare street or condo is called by: its town, a middle dot, the part ("Del Mar · 17th St"). */
+/** SIMPLE-8c decisions, 3: hotels included. */
+const HOTEL = /\b(hotel|motel|resort)s?\b/i
+export const readsBare = (part: string): boolean => BARE_STREET.test(part.trim()) || CONDO.test(part) || HOTEL.test(part)
+/** The name a bare street, condo or hotel is called by: its town, a middle dot, the part ("Del Mar · 17th St"). */
 export const withTown = (head: string, part: string): string => `${head} · ${part}`
 
 /* Read at start-up over a few hundred cams: each name's words worked out once (uncached, the pairs cost about a second on a loaded machine). */

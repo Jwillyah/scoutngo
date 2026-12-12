@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { logWatch, swellWatch, watchFor, WATCH_CALL_MAX_FT, WATCH_FT, WATCH_KEEP_DAYS } from '../src/core/swellWatch.ts'
+import { logWatch, swellWatch, watchFor, WATCH_CALL_MAX_FT, WATCH_FROM_DAYS, WATCH_FT, WATCH_KEEP_DAYS } from '../src/core/swellWatch.ts'
 import { keepWatch, readWatchLog, SWELL_WATCH_KEY } from '../src/lib/swellWatchStore.ts'
 import { surfNowFrom } from '../src/lib/useSurfNow.ts'
 import { WATCH_MODEL } from '../src/lib/surfPageData.ts'
@@ -39,6 +39,16 @@ describe('the watch', () => {
     expect(swellWatch([{ date: '2026-11-23', callHighFt: null, readings: [R('A', 6)] }], weekday)).toBe(null)
     const eight = Array.from({ length: 8 }, (_, i) => ({ date: `2026-11-${17 + i}`, callHighFt: 1, readings: i === 7 ? [R('A', 6)] : [] }))
     expect(swellWatch(eight, weekday)).toBe(null)
+  })
+
+  /* SIMPLE-8c decisions (11 Dec evening, 5): only 4+ days out. Today Fri 11 Dec: Mon 14 Dec is 3 days out, Tue 15 Dec 4. */
+  it('only 4+ days out: a big reading 3 days out says nothing, 4 days out says it', () => {
+    expect(WATCH_FROM_DAYS).toBe(4)
+    const week = [11, 12, 13, 14, 15].map((d) => ({ date: `2026-12-${d}`, callHighFt: 2, readings: d === 14 || d === 15 ? [R('A', 6), R('B', 2)] : [] }))
+    expect(swellWatch(week, weekday, '2026-12-15')?.date).toBe('2026-12-15')
+    expect(swellWatch(week.slice(0, 4), weekday, '2026-12-15')).toBe(null)
+    /* Without the floor (the old rule) Mon would have spoken first. */
+    expect(swellWatch(week, weekday)?.date).toBe('2026-12-14')
   })
 
   it('never a size and never "safe" or "clear"', () => {

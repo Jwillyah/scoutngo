@@ -1778,3 +1778,36 @@
   line-height: 1;
   cursor: pointer;
 }
+
+/*
+ * SIMPLE-8c, decision 8 (11 Dec): "Drone tile at the largest text: one tile
+ * per row, full width." At the root's 125% the two-up tiles were too short
+ * for their pictures (390 x 664 tab: the Drone tile's picture 9 px, its time
+ * words 7 px cut; the home-screen app: Sky and Tide drew none). Where the
+ * screen is 21rem wide or less (src/core/homeColumns.ts, set as
+ * data-columns="one" by src/components/TileHome.tsx) each tile is a row of
+ * its own, 9rem high: at 20 px the words take about 83 px of its 158 px
+ * content box and the picture gets its full 64 px. The tiles no longer share
+ * the screen's height, so the body under the header scrolls (the only home
+ * that does besides Just weather; the dock stays put). The default text is
+ * unchanged. tests/homeColumns.test.ts holds the sums; home fit looks.
+ */
+.homep[data-columns='one'] .homep__body {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.homep[data-columns='one'] .homep__body > * {
+  flex-shrink: 0;
+}
+.homep[data-columns='one'] .htiles {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+  padding-bottom: 4px;
+}
+.homep[data-columns='one'] .htile {
+  height: 9rem;
+}

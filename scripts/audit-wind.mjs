@@ -220,7 +220,8 @@ try {
         if (!/^Now /.test(m.timeV3 ?? '')) fail(`${label}: the wind view did not open at now ("${m.timeV3}")`)
       } else {
         if (m.tabs.map((t) => t.text).join('|') !== 'Map|Charts' || !m.tabs[0].on || m.tabs[1].on) fail(`${label}: no Map | Charts at the top with Map on: ${JSON.stringify(m.tabs)}`)
-        if (m.chips.join(' · ') !== '*Wind · Radar · Clouds') fail(`${label}: the bar's chips read ${JSON.stringify(m.chips)}, not Wind (on) · Radar · Clouds`)
+        /* SIMPLE-8c decisions, 1: Off is the row's last chip. */
+        if (m.chips.join(' · ') !== '*Wind · Radar · Clouds · Off') fail(`${label}: the bar's chips read ${JSON.stringify(m.chips)}, not Wind (on) · Radar · Clouds · Off`)
         if (!m.atNow) fail(`${label}: the wind view did not open at now`)
       }
       if (m.atSpot !== '1') fail(`${label}: the marker is not on the spot (${m.atSpot})`)

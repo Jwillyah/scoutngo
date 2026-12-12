@@ -554,11 +554,9 @@ try {
         await wait(1200)
         return
       }
-      if (await page.locator('.ltl__more').first().click({ timeout: 4000 }).then(() => true, () => false)) {
-        await wait(400)
-        await page.locator('[data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's bar has no Off`))
-        await wait(1200)
-      } else fail(`${label}: the Weather map's bar has no More`)
+      /* SIMPLE-8c decisions, 1: the old bar's Off is its row's last chip, not under More. */
+      await page.locator('.ltl__seg [data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's bar has no Off`))
+      await wait(1200)
     }
     for (const tile of ['surf', 'tide', 'wind', 'sky', 'weather']) {
       const t = await page.locator(`.home [data-tile="${tile}"]`).first().click({ timeout: 4000 }).then(() => true, () => false)

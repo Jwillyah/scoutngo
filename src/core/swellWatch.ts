@@ -99,9 +99,17 @@ export interface SwellWatch {
   words: string
 }
 
-/** The first day within the week a reading reaches WATCH_FT while our call tops at WATCH_CALL_MAX_FT or under; null for none. */
-export function swellWatch(days: readonly WatchDayIn[], weekday: (iso: string) => string): SwellWatch | null {
+/*
+ * SIMPLE-8c decisions (11 Dec evening, 5): "'Big swell possible' only 4+ days
+ * out." Nearer than that the models have mostly come together and our own call
+ * is the word; the line is for the swell still being argued over.
+ */
+export const WATCH_FROM_DAYS = 4
+
+/** The first day within the week, from `fromDate` (today + WATCH_FROM_DAYS, an ISO date) on, where a reading reaches WATCH_FT while our call tops at WATCH_CALL_MAX_FT or under; null for none. */
+export function swellWatch(days: readonly WatchDayIn[], weekday: (iso: string) => string, fromDate?: string): SwellWatch | null {
   for (const d of days.slice(0, 7)) {
+    if (fromDate !== undefined && d.date < fromDate) continue
     if (d.callHighFt === null || d.callHighFt > WATCH_CALL_MAX_FT) continue
     const big = d.readings.filter((r) => Number.isFinite(r.faceFt) && r.faceFt >= WATCH_FT)
     if (big.length === 0) continue

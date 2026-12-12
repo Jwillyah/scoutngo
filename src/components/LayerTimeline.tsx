@@ -22,7 +22,7 @@ import { windIn, windUnitLabel, type WindUnit } from '../lib/units.ts'
 import { MODEL_CHIPS, type WindModelChip } from '../lib/useWindViewport.ts'
 import { compassPoint } from '../core/field.ts'
 import { cloudHourLine } from '../core/markerReadout.ts'
-import { WIND_BAR_FIVE_DAY } from '../config/flags.ts'
+import { MORE_MENU_OFF, WIND_BAR_FIVE_DAY } from '../config/flags.ts'
 import { DayBar } from './DayBar.tsx'
 import '../styles/timeline.css'
 
@@ -205,9 +205,12 @@ export function LayerMenu({ layer, wind, estimate, onPick, onClose }: { layer: T
         <button type="button" role="menuitemradio" aria-checked={layer === 'tide'} className={`ltl__item${layer === 'tide' ? ' ltl__item--on' : ''}`} data-layer-pick="tide" onClick={() => (onClose(), onPick('tide'))}>
           Tide
         </button>
-        <button type="button" role="menuitem" className="ltl__item" data-layer-pick="off" data-wind-off="" onClick={() => (onClose(), onPick('off'))}>
-          Layers off
-        </button>
+        {/* SIMPLE-8c decisions, 1: Off is the chip row's last chip now (LayerChips); this item is the flag on, kept. */}
+        {MORE_MENU_OFF ? (
+          <button type="button" role="menuitem" className="ltl__item" data-layer-pick="off" data-wind-off="" onClick={() => (onClose(), onPick('off'))}>
+            Layers off
+          </button>
+        ) : null}
       </div>
     </div>
   )
@@ -224,6 +227,12 @@ export function LayerChips({ layer, onPick, wind, estimate }: { layer: TimelineP
             {LAYER_WORD[p]}
           </button>
         ))}
+        {/* SIMPLE-8c decisions, 1: the plain map's door is a chip, as on the Weather map's chip row (WeatherMapV3.tsx), not ⋯ › Layers off. */}
+        {MORE_MENU_OFF ? null : (
+          <button type="button" role="radio" aria-checked={false} className="ltl__chip ltl__chip--off" data-layer-pick="off" data-wind-off="" aria-label="Layers off: the plain map" onClick={() => (setMenu(false), onPick('off'))}>
+            {LAYER_WORD.off}
+          </button>
+        )}
       </div>
       <div className="ltl__menuwrap">
         <button type="button" className="ltl__more" data-layer-more data-level-chip={wind === undefined ? undefined : ''} aria-haspopup="menu" aria-expanded={menu} aria-label={wind === undefined ? 'More layers' : `More: height ${wind.levelFt === 0 ? 'surface' : '400 ft'}, model ${modelLabel}, other layers`} onClick={() => setMenu(!menu)}>

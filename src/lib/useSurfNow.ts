@@ -26,7 +26,7 @@ import { saneRange } from '../core/sanity.ts'
 import { venueToday } from '../core/eventDay.ts'
 import { wallClock } from '../core/timezone.ts'
 import { addDays, buoyLean, dayReadings, modelDayReadings, FIRST_HOUR, LAST_HOUR, LEAN_BUOY_MAX_AGE_MS, rangeHourAt, weekPeaks, type RangeHour, type SurfObs } from './surfPageData.ts'
-import { modelTops, swellWatch, type SwellWatch, type WatchReading } from '../core/swellWatch.ts'
+import { modelTops, swellWatch, WATCH_FROM_DAYS, type SwellWatch, type WatchReading } from '../core/swellWatch.ts'
 import { keepWatch, takeDailyModelsAsk } from './swellWatchStore.ts'
 import { useFirstLoadSettled } from './firstLoad.ts'
 import { shortBuoyName } from './buoyPageWords.ts'
@@ -215,7 +215,7 @@ export function surfNowFrom(sea: SurfSea, stats: SpotStats, now: Date, timeZone:
     /* Batch 3D, Section 3.2: and each other wave model's, where the screen asked them. */
     return { date: d.date, hour, call: dayCall(callOf(hour, i), parts, i), parts, bestWhen: i === 0 ? null : bestWhen(parts), readings: [...dayReadings(marine, d.date, timeZone, sea.facing, sea.factor), ...modelDayReadings(sea.models ?? [], d.date, timeZone, sea.facing, sea.factor)] }
   })
-  const watch = swellWatch(days.map((d) => ({ date: d.date, callHighFt: d.call?.highFt ?? null, readings: d.readings })), weekdayOf)
+  const watch = swellWatch(days.map((d) => ({ date: d.date, callHighFt: d.call?.highFt ?? null, readings: d.readings })), weekdayOf, addDays(today, WATCH_FROM_DAYS))
   return { now: hourNow, tomorrow, week: days, series, watch }
 }
 

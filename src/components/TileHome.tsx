@@ -33,6 +33,7 @@ import { HOME_PARTS, useHomeParts, type HomePart, type Shown } from '../lib/home
 import { markHomeNumber, markHomeTiles } from '../lib/homeSpeed.ts'
 import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
 import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
+import { homeOneColumn } from '../core/homeColumns.ts'
 import { RefreshLine } from './RefreshLine.tsx'
 import { PullIndicator } from './PullIndicator.tsx'
 import { usePullRefresh } from '../lib/usePullRefresh.ts'
@@ -611,6 +612,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const [showOld, setShowOld] = useState(false)
   const held = age === 'old' && !showOld && savedAt !== null
   const stripFog = shown.weather?.data.fog?.strip ?? null
+  /* SIMPLE-8c, decision 8: at the largest text, one tile to a row (src/core/homeColumns.ts). */
+  const oneColumn = useOneColumn()
   const strip = alertStrip(stripAlerts, stripFog === null ? null : { words: stripFog, now: shown.weather?.data.fog?.say === 'now' }, now, timeZone)
 
   return (
@@ -619,6 +622,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       role="dialog"
       aria-label="Home"
       data-persona={persona ?? 'none'}
+      data-columns={oneColumn ? 'one' : undefined}
       data-aged={age === 'fresh' ? undefined : age}
       data-pull={slide}
       data-hint={hint ? '' : undefined}
@@ -709,7 +713,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       <>
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
       <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather-fog')} />
-      <main className="homep__body">
+      <main className={oneColumn ? 'homep__body homep__body--scroll' : 'homep__body'}>
         {moment === null ? null : moment.kind === 'rain' ? (
           /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */
           <RainCard moment={moment} onOpen={() => onOpen(moment.target)} onAway={rainAway.putAway} />
@@ -970,6 +974,29 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
 const PULL_START_PX = 12
 const PULL_READY_PX = 80
 type PullState = 'pulling' | 'ready' | 'refreshing'
+/**
+ * SIMPLE-8c, decision 8: whether the tiles go one to a row, from the screen's
+ * width and the root's font size as drawn; read again on a resize (Safari's
+ * text zoom is one: the screen gets fewer CSS px wide).
+ */
+function useOneColumn(): boolean {
+  /* A render with no layout (a server render, a test with a bare window) keeps the default two. */
+  const read = () => (typeof window === 'undefined' || typeof getComputedStyle !== 'function' || typeof document === 'undefined' ? false : homeOneColumn(window.innerWidth, Number.parseFloat(getComputedStyle(document.documentElement).fontSize)))
+  const [one, setOne] = useState(read)
+  useEffect(() => {
+    const again = () => setOne(read())
+    /* A text size set after the first draw (a style sheet that came late) is read on the next frame. */
+    if (typeof requestAnimationFrame !== 'function') return
+    const raf = requestAnimationFrame(again)
+    window.addEventListener('resize', again)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', again)
+    }
+  }, [])
+  return one
+}
+
 function usePull(onRefresh: (() => void) | null): { state: PullState | null; dy: number; handlers: Pick<HTMLAttributes<HTMLDivElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'> } {
   /* `ready` lives with the gesture, not in render state: a release read a stale "pulling" when the moves and the release came before a render (Batch SIMPLE-5, S0: the refresh audit's pull never refreshed). */
   const start = useRef<{ x: number; y: number; on: boolean; ready: boolean } | null>(null)
@@ -992,7 +1019,7 @@ function usePull(onRefresh: (() => void) | null): { state: PullState | null; dy:
       onTouchStart: (e: ReactTouchEvent<HTMLDivElement>) => {
         const t = e.touches[0]
         /* Batch SIMPLE-6, H1.1: in the Just-weather home's scroll, a drag down is the scroll going back up until it is at its top; only then a pull. */
-        const scroller = e.target instanceof Element ? e.target.closest('.homep__body--weather') : null
+        const scroller = e.target instanceof Element ? e.target.closest('.homep__body--weather, .homep__body--scroll') : null
         const scrolled = scroller !== null && scroller.scrollTop > 0
         start.current = onRefresh !== null && e.touches.length === 1 && t !== undefined && !scrolled ? { x: t.clientX, y: t.clientY, on: false, ready: false } : null
       },

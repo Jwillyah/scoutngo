@@ -413,7 +413,7 @@ try {
         if (await ev(`!!document.querySelector('.wmap-card')`)) {
           /* SIMPLE-8c: the new Weather map's Off is its chip row's last. */
           if (await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")) await wait(800)
-        } else if ((await tap(page.locator('.ltl__more'), "the bar's More")) && (await tap(page.locator('[data-layer-pick="off"]'), 'Off'))) await wait(800)
+        } else if (await tap(page.locator('.ltl__seg [data-layer-pick="off"]'), "the bar's Off chip")) await wait(800)
       }
     }
 
