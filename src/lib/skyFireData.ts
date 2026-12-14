@@ -14,6 +14,7 @@ import { OPPOSITE_SAMPLES } from '../core/afterglow.ts'
 import { FIRE_MODELS, oppositePoints, PATH_KM, pathPoints, roundCoord, type FireModel, type Layers, type ModelPath } from '../core/skyFire.ts'
 import { metarTime, parseMetarSky, type MetarSky } from '../core/metar.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
+import { stationChain } from '../core/stationChain.ts'
 import { inScrubDays, scrubDays } from '../core/layerTimeline.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { loadAirportNames } from './airportNames.ts'
@@ -259,6 +260,50 @@ export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch =
     return out
   } catch {
     return []
+  }
+}
+
+/*
+ * SIMPLE-8d-0, 2: STATION NOW ASKS DOWN A CHAIN (src/core/stationChain.ts): the
+ * nearest station, then the next 2 nearest within 30 mi, and the first one
+ * with a report under NWS_STALE_MS old is the answer. None: the newest report
+ * any of them gave (the screen then holds it to its own freshness), or null,
+ * and the screen says "model · no station report". One failing station (12
+ * Dec: /api/metar 502, AbortError) no longer stands for all of them.
+ */
+export async function stationNowChain(venue: LatLon, fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<StationSky | null> {
+  if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return null
+  try {
+    const point = await fetchImpl(`${NWS}/points/${roundCoord(venue.lat).toFixed(2)},${roundCoord(venue.lon).toFixed(2)}`, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (!point.ok) return null
+    const stationsUrl = ((await point.json()) as { properties?: { observationStations?: string } }).properties?.observationStations
+    if (typeof stationsUrl !== 'string' || !stationsUrl.startsWith(`${NWS}/`)) return null
+    const list = await fetchImpl(stationsUrl, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (!list.ok) return null
+    const rows = (((await list.json()) as { features?: StationFeature[] }).features ?? []).filter((f) => typeof f.properties?.stationIdentifier === 'string' && /^[A-Z0-9]{4}$/.test(f.properties.stationIdentifier))
+    let bundled: Map<string, LatLon> | null = null
+    const located: { id: string; at: LatLon | null }[] = []
+    for (const f of rows) {
+      const id = f.properties?.stationIdentifier as string
+      const c = f.geometry?.coordinates
+      let at: LatLon | null = Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number' ? { lat: c[1], lon: c[0] } : null
+      if (at === null) {
+        bundled ??= new Map((await import('../data/asosStations.ts')).ASOS_STATIONS.map(([sid, , lat, lon]) => [sid, { lat, lon }] as const))
+        at = bundled.get(id) ?? null
+      }
+      located.push({ id, at })
+    }
+    let best: StationSky | null = null
+    for (const id of stationChain(venue, located, STATION_SKY_KM)) {
+      const sky = await stationSky(id, fetchImpl, now).catch(() => null)
+      if (sky === null) continue
+      const at = timeOf(sky)
+      if (Number.isFinite(at) && now.getTime() - at <= NWS_STALE_MS) return sky
+      if (best === null || (Number.isFinite(at) && !(timeOf(best) >= at))) best = sky
+    }
+    return best
+  } catch {
+    return null
   }
 }
 

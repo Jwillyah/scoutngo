@@ -22,7 +22,7 @@ const base: EventDetailsIn = {
   deck: { baseFt: 12_000, measured: false, by: null, coverPct: 62, reachKm: 25 },
   sunDeg: 243,
   gap: 'open',
-  station: { words: 'KNTU broken 3,000 ft', ageMin: 12 },
+  station: { name: 'KNTU', at: new Date('2026-11-30T21:40:00Z'), words: 'broken 3,000 ft', ageMin: 12 },
   stationAsked: true,
   miles: true,
   clock,
@@ -32,7 +32,7 @@ describe('Sky › Sunset / Sunrise: More details, one short section', () => {
   it('says the best window and the deepest time, then three plain why lines', () => {
     const d = eventDetails(base)
     expect(d.window).toBe('Best 21:52–22:14 · deepest 22:03')
-    expect(d.why).toEqual(['Deck: mid deck about 12,000 ft, 62% over you, lit edge 16 mi WSW', 'Gap toward the sun: yes', 'Station now: KNTU broken 3,000 ft · 12 min ago'])
+    expect(d.why).toEqual(['Deck: mid deck about 12,000 ft, 62% over you, lit edge 16 mi WSW', 'Gap toward the sun: yes', 'Station now: KNTU 21:40 · broken 3,000 ft · 12 min ago'])
   })
 
   it('a station deck is over you, by its name, at its measured height', () => {
@@ -55,7 +55,7 @@ describe('Sky › Sunset / Sunrise: More details, one short section', () => {
     expect(d.window).toBe('No color window in the forecast')
     expect(d.why[0]).toBe('Deck: none over you to light in the forecast')
     expect(d.why[1]).toBe('Gap toward the sun: no deck, so no gap needed')
-    expect(d.why[2]).toBe('Station now: no report in the last 75 min')
+    expect(d.why[2]).toBe('Station now: model · no station report')
   })
 
   it('never says clear or safe', () => {

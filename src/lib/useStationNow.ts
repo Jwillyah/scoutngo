@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import { fetchStationSkies, type StationSky } from './skyFireData.ts'
+import { stationNowChain, type StationSky } from './skyFireData.ts'
 import { REFRESH_EVERY_MS } from './freshness.ts'
 
 /*
@@ -28,10 +28,8 @@ export async function stationNow(venue: LatLon, now: number, fetchImpl: typeof f
   const key = `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}`
   const hit = cache.get(key)
   if (hit !== undefined && now - hit.at < CACHE_MS) return hit.pending ?? hit.sky
-  const pending = fetchStationSkies(venue, fetchImpl, 1, new Date(now)).then(
-    (list) => list[0] ?? null,
-    () => null,
-  )
+  /* SIMPLE-8d-0, 2: the nearest, then the next 2 within 30 mi (skyFireData stationNowChain), not the first station alone. */
+  const pending = stationNowChain(venue, fetchImpl, new Date(now)).catch(() => null)
   /* What was had stays while the new report is asked (Batch SIMPLE-4, Section 1.1: Sky sat at "2 h ago" while a refresh was out). */
   cache.set(key, { at: now, sky: hit?.sky ?? null, pending, answered: hit?.answered === true || (hit !== undefined && hit.pending === undefined) })
   const sky = await pending

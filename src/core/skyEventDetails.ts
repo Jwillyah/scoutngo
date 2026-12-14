@@ -28,8 +28,11 @@ export interface EventDetailsIn {
   /** The sun's bearing at the event, for "lit edge 9 mi WSW". */
   sunDeg: number | null
   gap: 'open' | 'partial' | 'closed' | null
-  /** The nearest station's report now ("KNTU broken 3,000 ft") and its age; null with none fresh. */
-  station: { words: string; ageMin: number } | null
+  /**
+   * The station that answered ("KNTU"), its report's time, what it reports ("broken 3,000 ft") and its age; null
+   * with none fresh. SIMPLE-8d-0, 2: the line names the source used, "KNTU 4:51 PM", or "model · no station report".
+   */
+  station: { name: string; at: Date; words: string; ageMin: number } | null
   /** Whether the station has been asked yet: until it answers, it is being asked, not missing. */
   stationAsked: boolean
   miles: boolean
@@ -43,6 +46,8 @@ export interface EventDetails {
 }
 
 const NOT_SAID = '— the forecast did not say'
+/** SIMPLE-8d-0, 2: no station near answered, so what the page shows is the model's. */
+export const NO_STATION_SOURCE = 'model · no station report'
 
 export function eventDetails(i: EventDetailsIn): EventDetails {
   const window =
@@ -71,6 +76,11 @@ export function eventDetails(i: EventDetailsIn): EventDetails {
       : i.gap === null
         ? `Gap toward the sun ${NOT_SAID}`
         : `Gap toward the sun: ${i.gap === 'open' ? 'yes' : i.gap === 'partial' ? 'partly' : 'no'}`
-  const station = i.station !== null ? `Station now: ${i.station.words} · ${i.station.ageMin} min ago` : i.stationAsked ? 'Station now: no report in the last 75 min' : 'Station now: asking the nearest station…'
+  const station =
+    i.station !== null
+      ? `Station now: ${i.station.name} ${i.clock(i.station.at)} · ${i.station.words} · ${i.station.ageMin} min ago`
+      : i.stationAsked
+        ? `Station now: ${NO_STATION_SOURCE}`
+        : 'Station now: asking the nearest station…'
   return { window, why: [deck, gap, station] }
 }

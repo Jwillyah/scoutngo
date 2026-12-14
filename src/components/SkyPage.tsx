@@ -648,7 +648,9 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         fresh === null
           ? null
           : {
-              words: `${skyStation(fresh.sky)} ${stationDeck === null ? (fresh.sky.clear ? 'none under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[stationDeck.amount].toLowerCase()} ${ft(stationDeck.baseFt)}`}`,
+              name: skyStation(fresh.sky),
+              at: fresh.at,
+              words: `${stationDeck === null ? (fresh.sky.clear ? 'none under 12,000 ft' : (stationWord(fresh.sky) ?? '—')) : `${AMOUNT_WORD[stationDeck.amount].toLowerCase()} ${ft(stationDeck.baseFt)}`}`,
               ageMin: Math.max(0, Math.round((realNow.getTime() - fresh.at.getTime()) / 60_000)),
             },
       stationAsked,
