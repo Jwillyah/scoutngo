@@ -38,6 +38,7 @@ import { loadAirspaceOverlay, type AirspaceOverlay } from '../lib/airspaceOverla
 import { measureWords } from '../lib/measureWords.ts'
 import { shootDayIcs } from '../core/shootIcs.ts'
 import { calendarLink } from '../lib/planShare.ts'
+import { cancelUrlWrite, pushUrl, replaceUrl, replaceUrlNow } from '../lib/urlWrite.ts'
 import type { Spot } from '../lib/spots.ts'
 import { saveText } from '../lib/saveText.ts'
 import { isEventDay, venueToday } from '../core/eventDay.ts'
@@ -1004,7 +1005,7 @@ export function PlanMode({
   useEffect(() => {
     if (page !== 'settings' && page !== 'about') return
     const route = `/${page}`
-    if (window.location.pathname !== route) window.history.pushState({ page }, '', route + window.location.search + window.location.hash)
+    if (window.location.pathname !== route) pushUrl(route + window.location.search + window.location.hash, { page })
     /*
      * Batch SIMPLE-5, addendum 6, G2: the address says which page is up (About's
      * Back from Settings is Settings again), and leaving both is where they were
@@ -1032,7 +1033,7 @@ export function PlanMode({
   useEffect(() => {
     const was = routedBefore.current
     routedBefore.current = page === 'settings' || page === 'about' ? page : null
-    if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash)
+    if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) replaceUrlNow('/' + window.location.search + window.location.hash)
   }, [page])
   const closeRoutedPage = () => {
     if (routedPageAt(window.location.pathname) !== null) window.history.back()
@@ -2215,14 +2216,22 @@ export function PlanMode({
       /* The layer went another way (Off on the bar, the home over it): the entry goes, and the Back that takes it is not the shooter's. */
       if ((window.history.state as { wmap?: boolean } | null)?.wmap === true) {
         ownBack.current = true
+        cancelUrlWrite()
         window.history.back()
-      } else window.history.replaceState(window.history.state, '', here() + weatherMapSearch(window.location.search, null) + window.location.hash)
+      } else replaceUrlNow(here() + weatherMapSearch(window.location.search, null) + window.location.hash, window.history.state)
       return
     }
     const next = { layer: routeLayer, t: routeT }
     const url = here() + weatherMapSearch(window.location.search, next) + window.location.hash
-    if (cur === null) window.history.pushState({ wmap: true }, '', url)
-    else if (cur.layer !== next.layer || cur.t !== next.t) window.history.replaceState(window.history.state, '', url)
+    /*
+     * SIMPLE-8d-0, 1: the time moves in 10-min slots, so a drag or Play across 3 days wrote here on every
+     * slot and Safari threw "replaceState() more than 100 times per 10 seconds" through the Planner. The
+     * entry is pushed once (real navigation); every change after it is one trailing, debounced replace
+     * (src/lib/urlWrite.ts), skipped when the address already says it. Asked even when the address
+     * matches: the latest ask replaces a waiting one, so a drag that comes back writes nothing.
+     */
+    if (cur === null) pushUrl(url, { wmap: true })
+    else replaceUrl(url)
     try {
       localStorage.setItem(LAST_LAYER_KEY, routeLayer)
     } catch {
@@ -2236,6 +2245,8 @@ export function PlanMode({
   coveredNow.current = covered
   useEffect(() => {
     const onPop = () => {
+      /* SIMPLE-8d-0, 1: a replace still waiting belonged to the entry just left. */
+      cancelUrlWrite()
       const r = parseWeatherMapRoute(window.location.search)
       if (ownBack.current) {
         ownBack.current = false
@@ -2268,6 +2279,7 @@ export function PlanMode({
   }, [routeLayer, windowKey]) // eslint-disable-line react-hooks/exhaustive-deps
   /* The arrow: back through the entry the map pushed, so the arrow and the phone's Back are one path. */
   const leaveWeatherMap = () => {
+    cancelUrlWrite()
     if ((window.history.state as { wmap?: boolean } | null)?.wmap === true && parseWeatherMapRoute(window.location.search) !== null) window.history.back()
     else leaveWind()
   }

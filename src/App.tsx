@@ -109,7 +109,8 @@ import { diedIn } from './lib/errorLog.ts'
 import { BACK_TO_2D, failedWords, MEMORY_TITLE } from './core/threeDGuard.ts'
 import { ScreenBoundary, ScreenFailCard } from './components/ScreenBoundary.tsx'
 import { buildScoutFile, saveScoutFile, scoutFilename, type FileKit, type ReadFile } from './lib/scoutFile.ts'
-import { readShareHash, SHARE_PREFIX } from './lib/planShare.ts'
+import { openPlanLink, SHARE_PREFIX } from './lib/planShare.ts'
+import { replaceUrlNow } from './lib/urlWrite.ts'
 import type { MenuRows, MenuTarget } from './components/Menu.tsx'
 import type { HomeTarget } from './components/Home.tsx'
 import { TileHome as TileHomeView, type TileTarget } from './components/TileHome.tsx'
@@ -2188,7 +2189,7 @@ function App() {
     const go = () => {
       const item = pathToMenuItem(window.location.pathname)
       if (item === null) return
-      window.history.replaceState(null, '', '/' + window.location.search + window.location.hash)
+      replaceUrlNow('/' + window.location.search + window.location.hash)
       menuPickRef.current(item)
     }
     go()
@@ -2458,9 +2459,11 @@ function App() {
   useEffect(() => {
     if (!window.location.hash.startsWith(SHARE_PREFIX)) return
     let live = true
-    void readShareHash(window.location.hash).then((plan) => {
+    /* SIMPLE-8d-0, 1: the clear goes through src/lib/urlWrite.ts, which never throws: the plan opens even when Safari refuses the write. */
+    void openPlanLink(window.location.hash, () => {
+      if (live) replaceUrlNow(window.location.pathname + window.location.search)
+    }).then((plan) => {
       if (!live) return
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
       setSharedPlan(plan)
     })
     return () => {

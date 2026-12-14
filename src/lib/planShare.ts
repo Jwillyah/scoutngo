@@ -85,3 +85,18 @@ export async function readShareHash(hash: string): Promise<Spot | null> {
     return null
   }
 }
+
+/**
+ * SIMPLE-8d-0, 1: a plan link opening. The plan first, then the fragment
+ * cleared (so a reload does not offer it again); a clear the browser refuses
+ * (Safari's "more than 100 times per 10 seconds") never stops the plan.
+ */
+export async function openPlanLink(hash: string, clear: () => void): Promise<Spot | null> {
+  const plan = await readShareHash(hash)
+  try {
+    clear()
+  } catch {
+    /* The address keeps its fragment; the plan opens all the same. */
+  }
+  return plan
+}

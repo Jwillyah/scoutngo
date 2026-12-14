@@ -219,7 +219,7 @@ describe('the walk is the app: each step is the line that does it', () => {
 
   /* Found by scripts/audit-overflow.mjs, 6 Dec: Settings › Camera + lenses › "Try your settings on a photo" left /settings behind Exposure. */
   it('a routed page replaced by a page with no address takes its address with it; the drawer\'s Exposure is not from the home', () => {
-    expect(plan).toContain("if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash)")
+    expect(plan).toContain("if (was !== null && routedBefore.current === null && page !== null && routedPageAt(window.location.pathname) !== null) replaceUrlNow('/' + window.location.search + window.location.hash)")
     const exposure = caseOf(app, 'onOpenExposure={() => {\n              setGearDrawer(null)', '}}')
     expect(exposure).toContain('setPageFromHome(false)')
     expect(exposure).toContain("kind: 'exposure'")
