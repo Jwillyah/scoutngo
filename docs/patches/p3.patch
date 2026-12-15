@@ -1,0 +1,610 @@
+diff --git a/scripts/audit-weather-map.mjs b/scripts/audit-weather-map.mjs
+index ec4636c..99677f8 100644
+--- a/scripts/audit-weather-map.mjs
++++ b/scripts/audit-weather-map.mjs
+@@ -98,7 +98,7 @@ const ENTRIES = [
+ ]
+ const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
+ /* SIMPLE-8c: the card's one tag, by layer. */
+-const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · LIVE|FORECAST)$/ }
++const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST)$/ }
+ const CLOCK = '2026-11-02T20:00:00Z'
+ 
+ let problems = 0
+diff --git a/src/components/MapView.tsx b/src/components/MapView.tsx
+index d3875fb..ab26419 100644
+--- a/src/components/MapView.tsx
++++ b/src/components/MapView.tsx
+@@ -8,6 +8,8 @@ import { CLOUD_UNDER_RAIN, cloudFieldPixels, fieldGrid, FIELD_PX, rainFieldPixel
+ const CLOUD_FIELD_SOURCE = 'cloud-field'
+ /* SIMPLE-8c, 3: the forecast rain's blue field, over the faint cloud. */
+ const RAIN_FIELD_SOURCE = 'rain-field'
++/* SIMPLE-8d-0, 3: how long a satellite or radar tile takes to fade in. */
++const SAT_FADE_MS = 350
+ const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+ import { useNumerals } from '../lib/numeralsContext.ts'
+ import * as maplibregl from 'maplibre-gl'
+@@ -1985,7 +1987,8 @@ export function MapView({
+            * recognise. An opaque satellite image of cloud is a weather map,
+            * and this app already has a map.
+            */
+-          paint: { 'raster-opacity': 0.55 },
++          /* SIMPLE-8d-0, 3: each tile fades in as it lands (never a hard blank square popping to picture). */
++          paint: { 'raster-opacity': 0.55, 'raster-fade-duration': SAT_FADE_MS },
+         })
+       }
+ 
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 85010d5..61858fa 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -13,8 +13,8 @@ import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
+ /* SIMPLE-8c, 1-4: the Weather map, map first. */
+ import { HoldTip, WeatherChips, WeatherMapCard } from './WeatherMapV3.tsx'
+ import { holdTipSeen, markHoldTipSeen } from '../lib/holdTip.ts'
+-import { clampTo, cloudBubble, dayHour, forecastRainBubble, liveRainBubble, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
+-import { useRainGrid } from '../lib/useRainGrid.ts'
++import { clampTo, cloudBubble, dayHour, forecastRainBubbleOr, liveRainBubble, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
++import { useRainGridState } from '../lib/useRainGrid.ts'
+ import { useFogRain } from '../lib/useFogRain.ts'
+ import { hourlyAt } from '../lib/tideSheetData.ts'
+ import { coastFacing } from '../lib/coast.ts'
+@@ -2351,13 +2351,15 @@ export function PlanMode({
+     /* The wind's number at now leaned to the spot's station (the one wind now): real data. */
+     stationNow: windHeadline !== null && stationObs !== null && v3At !== null && Math.abs(v3At - Date.now()) <= NOW_SLACK_MS,
+     satellite: sky.source.kind === 'satellite' && sky.frameAt !== null,
++    satelliteAt: sky.frameAt,
++    timeZone: tz,
+   })
+   /*
+    * The grid under Rain on every range: its rain (blue) on 24 h and 3 days; on Live only its cloud, faint
+    * under the radar (3: "clouds drawn faint underneath the rain"), the hour that holds now. The clouds' own request.
+    */
+   const rainGridOn = v3On && weatherLayer === 'radar'
+-  const rainCells = useRainGrid(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
++  const { cells: rainCells, failed: rainGridFailed } = useRainGridState(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
+   const underRain = useMemo(() => (!rainGridOn || rainCells === null ? null : rainForecastOn ? rainCells : rainCells.map((c) => ({ ...c, rain: null }))), [rainGridOn, rainForecastOn, rainCells])
+   /* Live rain: the home's own reading (the same radar, stations and nowcast as its rain banner), at the marker. */
+   const liveRain = useFogRain(radarLiveOn ? marker : null, stripNow, tz, { radar: layerNow?.radar ?? null })
+@@ -2366,7 +2368,8 @@ export function PlanMode({
+     if (!v3On || v3At === null || marker === null) return []
+     if (weatherLayer === 'radar') {
+       if (mapRange === 'live') return [...liveRainBubble(liveRain.rain, v3At, Date.now(), tz, inches)]
+-      return rainCells === null ? ['Reading the forecast…'] : [...forecastRainBubble(rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), marker, dayHour(v3At, tz), inches)]
++      /* SIMPLE-8d-0, 3b: the bubble reads the very cells the layer draws (underRain); a failed grid says so. */
++      return [...forecastRainBubbleOr(rainCells === null ? null : rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), rainGridFailed, marker, dayHour(v3At, tz), inches)]
+     }
+     if (weatherLayer === 'clouds') {
+       const at = new Date(v3At)
+@@ -2375,7 +2378,7 @@ export function PlanMode({
+       return [...cloudBubble(read('cloud_cover'), read('cloud_cover_low'), read('cloud_cover_mid'), read('cloud_cover_high'), day)]
+     }
+     return []
+-  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, tz, inches, briefHours])
++  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, rainGridFailed, tz, inches, briefHours])
+   /*
+    * The bubble's door: the layer's own page (1.4). Wind's is the one Wind page,
+    * Charts over the map (SIMPLE-8, 4.12; "Charts stays on the Wind page"), its
+diff --git a/src/core/mapCloudField.ts b/src/core/mapCloudField.ts
+index ef6ce8b..8c461f2 100644
+--- a/src/core/mapCloudField.ts
++++ b/src/core/mapCloudField.ts
+@@ -159,18 +159,33 @@ export const forecastShare = (hoursAhead: number): number => Math.max(0, Math.mi
+  */
+ export const RAIN_FIELD_FROM_MMH = 0.1
+ export const RAIN_FIELD_FULL_MMH = 4
+-export const RAIN_FIELD_MAX_ALPHA = 0.8
++export const RAIN_FIELD_MAX_ALPHA = 0.9
++/*
++ * SIMPLE-8d-0, 3b: LIGHT RAIN MUST SHOW. Phone 13 Dec: "Dry here · rain stays
++ * west" over a map with no rain drawn. The bubble read the grid's wet cell; the
++ * paint drew it at 0.24 alpha (0.3 x 0.8 for 0.1-1 mm), took a third more
++ * off at an outer cell (the field's edge feather reached past the outer cell
++ * centres) and composited that light blue over the faint white cloud, where it
++ * read as cloud. Now any rain the bubble counts (RAIN_FROM_MMH, the same
++ * 0.1 mm) starts at RAIN_FIELD_MIN_ALPHA, each cell's alpha is blended (not
++ * its millimetres, which a threshold then cut to nothing between dry cells),
++ * and the feather stays outside the outer cells' centres, so every wet cell
++ * is drawn, at its own place, where the bubble says.
++ */
++export const RAIN_FIELD_MIN_ALPHA = 0.6
+ /** The tint: a light sky blue (map3r's forecast rain), distinct from every radar colour. */
+ export const RAIN_FIELD_RGB: readonly [number, number, number] = [96, 165, 230]
+ export function rainAlpha(mmh: number | null): number {
+   if (mmh === null || !Number.isFinite(mmh) || mmh < RAIN_FIELD_FROM_MMH) return 0
+-  return (0.3 + 0.7 * Math.min(1, (mmh - RAIN_FIELD_FROM_MMH) / (RAIN_FIELD_FULL_MMH - RAIN_FIELD_FROM_MMH))) * RAIN_FIELD_MAX_ALPHA
++  return RAIN_FIELD_MIN_ALPHA + (RAIN_FIELD_MAX_ALPHA - RAIN_FIELD_MIN_ALPHA) * Math.min(1, (mmh - RAIN_FIELD_FROM_MMH) / (RAIN_FIELD_FULL_MMH - RAIN_FIELD_FROM_MMH))
+ }
+ export function rainFieldPixels(grid: readonly (readonly (number | null)[])[], px = FIELD_PX, opacity = 1): Uint8ClampedArray {
+   const rows = grid.length
+   const cols = grid[0]?.length ?? 0
+   const out = new Uint8ClampedArray(px * px * 4)
+   if (rows === 0 || cols === 0) return out
++  /* 3b: feathered only outside the outer cells' centres (half a cell), never across a wet cell the bubble reads. */
++  const feather = 0.5 / Math.max(rows, cols)
+   for (let y = 0; y < px; y += 1) {
+     const gy = Math.min(rows - 1, Math.max(0, ((y + 0.5) / px) * rows - 0.5))
+     const r0 = Math.floor(gy)
+@@ -191,14 +206,15 @@ export function rainFieldPixels(grid: readonly (readonly (number | null)[])[], p
+       ] as const) {
+         const v = grid[r]?.[c] ?? null
+         if (v === null || w === 0) continue
+-        sum += v * w
++        /* 3b: each cell's own alpha, then blended: a lone wet cell is a soft spot at full strength, not thresholded away between dry ones. */
++        sum += rainAlpha(v) * w
+         wsum += w
+       }
+       const i = (y * px + x) * 4
+       out[i] = RAIN_FIELD_RGB[0]
+       out[i + 1] = RAIN_FIELD_RGB[1]
+       out[i + 2] = RAIN_FIELD_RGB[2]
+-      out[i + 3] = Math.round(rainAlpha(wsum === 0 ? null : sum / wsum) * edgeFeather(x, y, px) * opacity * 255)
++      out[i + 3] = Math.round((wsum === 0 ? 0 : sum / wsum) * edgeFeather(x, y, px, feather) * opacity * 255)
+     }
+   }
+   return blurAlpha(out, px, BLUR_PASSES)
+diff --git a/src/core/skyTime.ts b/src/core/skyTime.ts
+index ac4b816..78fab65 100644
+--- a/src/core/skyTime.ts
++++ b/src/core/skyTime.ts
+@@ -123,11 +123,13 @@ export function skySourceFor(
+   now: Date,
+   snapToFrame: (at: Date) => Date,
+   latencyMs: number = GIBS_LATENCY_MS,
++  /* SIMPLE-8d-0, 3: the newest slot GIBS answered for (src/lib/gibsNewest.ts); the fixed latency only until it is known. */
++  published: Date | null = null,
+ ): SkySource {
+   const aheadMs = scrubbedAt.getTime() - now.getTime()
+ 
+   if (aheadMs <= 0) {
+-    const newest = now.getTime() - latencyMs
++    const newest = published !== null ? Math.min(published.getTime(), now.getTime()) : now.getTime() - latencyMs
+     const frameAt = snapToFrame(new Date(Math.min(scrubbedAt.getTime(), newest)))
+     const offsetMinutes = Math.abs(scrubbedAt.getTime() - frameAt.getTime()) / 60_000
+     return {
+diff --git a/src/core/weatherMapV3.ts b/src/core/weatherMapV3.ts
+index 93b301d..0eafc6a 100644
+--- a/src/core/weatherMapV3.ts
++++ b/src/core/weatherMapV3.ts
+@@ -128,10 +128,12 @@ export interface Tag {
+   kind: TagKind
+ }
+ export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
+-export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean }): Tag {
++/* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
++export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
+   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
+-  return i.satellite === true ? { text: 'SATELLITE · LIVE', kind: 'live' } : FORECAST_TAG
++  if (i.satellite !== true) return FORECAST_TAG
++  return { text: i.satelliteAt != null && i.timeZone !== undefined ? `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}` : 'SATELLITE · LIVE', kind: 'live' }
+ }
+ 
+ /* ---------------------------------------------------------------- the bubble */
+@@ -180,6 +182,13 @@ export interface RainCell {
+  * nearest wet cell worked out from the coordinates. Nothing known: a dash.
+  * Never "no rain anywhere": the map shows what the model says, nothing more.
+  */
++/** SIMPLE-8d-0, 3b: the rain map's own failure, said as itself: never "Dry here" over a layer that did not load. */
++export const RAIN_MAP_FAILED: Bubble = ["Rain map didn't load"]
++export function forecastRainBubbleOr(cells: readonly RainCell[] | null, failed: boolean, marker: LatLon, when: string, inches: boolean): Bubble {
++  if (failed) return RAIN_MAP_FAILED
++  if (cells === null) return ['Reading the forecast…']
++  return forecastRainBubble(cells, marker, when, inches)
++}
+ export function forecastRainBubble(cells: readonly RainCell[], marker: LatLon, when: string, inches: boolean): Bubble {
+   const known = cells.filter((c) => c.rain !== null && Number.isFinite(c.rain))
+   if (known.length === 0) return ['Rain —', 'the forecast did not say']
+diff --git a/src/lib/gibsNewest.ts b/src/lib/gibsNewest.ts
+new file mode 100644
+index 0000000..6381d4f
+--- /dev/null
++++ b/src/lib/gibsNewest.ts
+@@ -0,0 +1,75 @@
++import { GOES_FRAME_STEP_MINUTES, type GoesBand } from '../core/goes.ts'
++import { goesTileUrl, snapToFrame } from './goesLayer.ts'
++import { expectMiss } from './netLog.ts'
++
++/*
++ * THE NEWEST SLOT GIBS HAS PUBLISHED (SIMPLE-8d-0, 3; phone 12 Dec 4:05 PM:
++ * about 25 failed GOES requests, the map blank navy with satellite in scraps).
++ * A fixed latency (src/core/skyTime.ts GIBS_LATENCY_MS, 40 min) was a guess,
++ * and the slots are not even in order: probed 14 Dec 22:21Z, the visible
++ * band's newest was 21:40Z (21:50-22:20 404) and the infrared's 21:50Z, with
++ * 21:40Z missing from the infrared and 21:20Z from the visible. So the slot
++ * is asked, not assumed: one small tile (z2, the eastern US) per band, newest
++ * slot first, stepping back ten minutes until BOTH bands answer 200 (either
++ * band may be drawn, by the sun). The answer is held PROBE_HOLD_MS.
++ * A miss is expected (expectMiss), so it is never a "Request that failed".
++ * Nothing about the phone or the spot is in the address: a fixed tile.
++ */
++export const PROBE_HOLD_MS = 5 * 60_000
++/** How far back it looks before giving up (then the caller's fixed latency stands). */
++export const PROBE_STEPS = 12
++/** The probe tile: z2, row 1, column 1 (90° W to 0°, the equator to 66° N), inside every matrix set. */
++export const PROBE_TILE = { z: 2, x: 1, y: 1 }
++const BANDS: readonly GoesBand[] = ['visible', 'infrared']
++
++export const probeUrl = (band: GoesBand, at: Date): string =>
++  goesTileUrl(band, at).replace('{z}', String(PROBE_TILE.z)).replace('{y}', String(PROBE_TILE.y)).replace('{x}', String(PROBE_TILE.x))
++
++let held: { checked: number; at: Date | null } | null = null
++let asking: Promise<Date | null> | null = null
++
++/** For tests: forget the held answer. */
++export function forgetNewestGibs(): void {
++  held = null
++  asking = null
++}
++
++/** The held answer while fresh: a Date, null (looked, none found), or undefined (not looked yet / stale). */
++export function heldNewestGibs(now: number = Date.now()): Date | null | undefined {
++  return held !== null && now - held.checked < PROBE_HOLD_MS ? held.at : undefined
++}
++
++async function answers(url: string, fetchImpl: typeof fetch): Promise<boolean> {
++  expectMiss(url)
++  try {
++    const r = await fetchImpl(url, { signal: AbortSignal.timeout(8_000) })
++    return r.ok
++  } catch {
++    return false
++  }
++}
++
++/** The newest slot both bands have, or null when none of the last PROBE_STEPS answered. */
++export function newestGibsFrame(now: Date = new Date(), fetchImpl: typeof fetch = fetch): Promise<Date | null> {
++  const got = heldNewestGibs(now.getTime())
++  if (got !== undefined) return Promise.resolve(got)
++  if (asking !== null) return asking
++  asking = (async () => {
++    const first = snapToFrame(now).getTime()
++    let found: Date | null = null
++    for (let i = 0; i < PROBE_STEPS && found === null; i += 1) {
++      const at = new Date(first - i * GOES_FRAME_STEP_MINUTES * 60_000)
++      let all = true
++      for (const band of BANDS) {
++        if (await answers(probeUrl(band, at), fetchImpl)) continue
++        all = false
++        break
++      }
++      if (all) found = at
++    }
++    held = { checked: now.getTime(), at: found }
++    asking = null
++    return found
++  })()
++  return asking
++}
+diff --git a/src/lib/netLog.ts b/src/lib/netLog.ts
+index e8abfc1..7dbc9dc 100644
+--- a/src/lib/netLog.ts
++++ b/src/lib/netLog.ts
+@@ -125,6 +125,20 @@ export function wherePart(url: string, origin: string): { host: string; path: st
+   }
+ }
+ 
++/*
++ * SIMPLE-8d-0, 3: CANCELLED IS NOT FAILED. A pan or a zoom cancels the map's
++ * tiles still in flight (MapLibre aborts them, AbortError); on 12 Dec 4:05 PM
++ * those filled Settings › Debug › Requests that failed with GIBS rows. They stay
++ * in the request log as kind 'abort', and never in the failed list.
++ */
++export const cancelled = (status: number | string): boolean => netKind(status, true) === 'abort'
++/* Addresses asked knowing a 404 is a likely answer (src/lib/gibsNewest.ts probes): a miss there is an answer, not a failure. */
++const expectedMisses = new Set<string>()
++export function expectMiss(url: string): void {
++  expectedMisses.add(url)
++  if (expectedMisses.size > 64) expectedMisses.delete(expectedMisses.values().next().value as string)
++}
++
+ /** Wraps the page's fetch once, at start-up (main.tsx). */
+ export function watchNet(): void {
+   if (installed || typeof window === 'undefined' || typeof window.fetch !== 'function') return
+@@ -141,12 +155,13 @@ export function watchNet(): void {
+       noteNet({ at: Date.now(), ...where, status: r.status, ms: Math.round(performance.now() - t0), kind: netKind(r.status, navigator.onLine !== false), sw })
+       /* Batch SIMPLE-5, Section 0.8: a failed request is kept on the phone for Last errors (src/lib/fetchLog.ts). */
+       /* Not the connectivity check, which is answered 400 on purpose (src/lib/connectivity.ts PROBE_URL). */
+-      if (r.status >= 400 && !/\/api\/forecast$/.test(url)) noteFailedFetch({ at: Date.now(), ...where, status: r.status, online: navigator.onLine })
++      /* SIMPLE-8d-0, 3: a probe for the newest satellite slot is ASKED to miss (expectMiss): not a request that failed. */
++      if (r.status >= 400 && !/\/api\/forecast$/.test(url) && !(r.status === 404 && expectedMisses.has(url))) noteFailedFetch({ at: Date.now(), ...where, status: r.status, online: navigator.onLine })
+       return r
+     } catch (error) {
+       const status = error instanceof Error ? error.name : 'error'
+       noteNet({ at: Date.now(), ...where, status, ms: Math.round(performance.now() - t0), kind: netKind(status, navigator.onLine !== false), sw })
+-      noteFailedFetch({ at: Date.now(), ...where, status, online: navigator.onLine })
++      if (!cancelled(status)) noteFailedFetch({ at: Date.now(), ...where, status, online: navigator.onLine })
+       throw error
+     }
+   }
+diff --git a/src/lib/useRainGrid.ts b/src/lib/useRainGrid.ts
+index 35eb8f1..8925093 100644
+--- a/src/lib/useRainGrid.ts
++++ b/src/lib/useRainGrid.ts
+@@ -15,6 +15,16 @@ import { fetchCloudGrid } from './forecast.ts'
+  * null (nothing drawn, the bubble says the forecast did not say), never dry.
+  */
+ export function useRainGrid(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean): ForecastCell[] | null {
++  return useRainGridState(venue, at, timeZone, on).cells
++}
++
++/*
++ * SIMPLE-8d-0, 3b: the same cells, and whether the grid's request FAILED
++ * (answered, but not with cells), so the bubble can say "Rain map didn't
++ * load" and never "Dry here" over a map with nothing drawn. Still asking is
++ * neither (cells null, failed false).
++ */
++export function useRainGridState(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean): { cells: ForecastCell[] | null; failed: boolean } {
+   const hour = at === null ? null : Math.floor(at.getTime() / 3_600_000)
+   const key = !on || venue === null || hour === null || timeZone === null ? null : `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}|${hour}`
+   const [got, setGot] = useState<{ key: string; cells: ForecastCell[] | null } | null>(null)
+@@ -30,5 +40,6 @@ export function useRainGrid(venue: LatLon | null, at: Date | null, timeZone: str
+       live = false
+     }
+   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+-  return got !== null && got.key === key ? got.cells : null
++  const mine = got !== null && got.key === key ? got : null
++  return { cells: mine?.cells ?? null, failed: mine !== null && mine.cells === null }
+ }
+diff --git a/src/lib/useSkyFrames.ts b/src/lib/useSkyFrames.ts
+index f7bc7c5..f362609 100644
+--- a/src/lib/useSkyFrames.ts
++++ b/src/lib/useSkyFrames.ts
+@@ -5,6 +5,7 @@ import type { LatLon } from '../core/geo.ts'
+ import { FORECAST_OPACITY, skySourceFor, type SkySource } from '../core/skyTime.ts'
+ import { fetchCloudGrid } from './forecast.ts'
+ import { snapToFrame } from './goesLayer.ts'
++import { heldNewestGibs, newestGibsFrame } from './gibsNewest.ts'
+ import { CROSSFADE_H, forecastShare } from '../core/mapCloudField.ts'
+ import { prefetchWindow } from '../core/layerTimeline.ts'
+ 
+@@ -71,12 +72,26 @@ export function useSkyFrames(
+    */
+   const grids = useRef(new Map<string, ForecastCell[]>())
+ 
++  /* SIMPLE-8d-0, 3: the newest slot GIBS has published, asked (src/lib/gibsNewest.ts), held 5 min. */
++  const [published, setPublished] = useState<Date | null>(() => heldNewestGibs() ?? null)
++  const satOn = enabled && hasSatellite(layer)
++  useEffect(() => {
++    if (!satOn) return
++    let live = true
++    void newestGibsFrame().then((at) => {
++      if (live) setPublished((was) => (was?.getTime() === at?.getTime() ? was : at))
++    })
++    return () => {
++      live = false
++    }
++  }, [satOn, scrubbedAt === null ? null : Math.floor(scrubbedAt.getTime() / 300_000)]) // eslint-disable-line react-hooks/exhaustive-deps
++
+   const source = useMemo(
+     () =>
+       scrubbedAt === null
+         ? null
+-        : skySourceFor(scrubbedAt, new Date(), (at) => snapToFrame(at)),
+-    [scrubbedAt],
++        : skySourceFor(scrubbedAt, new Date(), (at) => snapToFrame(at), undefined, published),
++    [scrubbedAt, published],
+   )
+ 
+   const hourKey =
+@@ -148,9 +163,9 @@ export function useSkyFrames(
+   const resolved = source ?? fallback
+ 
+   const newest = useMemo(() => {
+-    const s = skySourceFor(new Date(), new Date(), (at) => snapToFrame(at))
++    const s = skySourceFor(new Date(), new Date(), (at) => snapToFrame(at), undefined, published)
+     return s.kind === 'satellite' ? s.frameAt : null
+-  }, [scrubbedAt]) // eslint-disable-line react-hooks/exhaustive-deps
++  }, [scrubbedAt, published]) // eslint-disable-line react-hooks/exhaustive-deps
+   const fading = hasSatellite(layer) && resolved.kind === 'forecast' && resolved.hoursAhead < CROSSFADE_H
+   return {
+     source: resolved,
+diff --git a/src/lib/worldRain.ts b/src/lib/worldRain.ts
+index f1c5ddf..a5603c7 100644
+--- a/src/lib/worldRain.ts
++++ b/src/lib/worldRain.ts
+@@ -529,7 +529,8 @@ export async function rainMaskProtocol(params: { url: string }, abort: AbortCont
+   const real = realRainUrl(params.url)
+   const body = await rainBytes(real)
+   if (abort.signal.aborted) throw new DOMException('cancelled', 'AbortError')
+-  const img = await createImageBitmap(new Blob([body]))
++  /* SIMPLE-8d-0, 3b: typed, so no browser has to sniff what the bytes are before it will decode them. */
++  const img = await createImageBitmap(new Blob([body], { type: 'image/png' }))
+   const s = surface(img.width, img.height)
+   if (s === null) return { data: body }
+   s.g.drawImage(img, 0, 0)
+diff --git a/tests/gibsNewest.test.ts b/tests/gibsNewest.test.ts
+new file mode 100644
+index 0000000..e93adaa
+--- /dev/null
++++ b/tests/gibsNewest.test.ts
+@@ -0,0 +1,86 @@
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { forgetNewestGibs, newestGibsFrame, probeUrl } from '../src/lib/gibsNewest.ts'
++import { snapToFrame } from '../src/lib/goesLayer.ts'
++import { skySourceFor } from '../src/core/skyTime.ts'
++import { sourceTag } from '../src/core/weatherMapV3.ts'
++import { expectMiss, netEntries, watchNet } from '../src/lib/netLog.ts'
++
++/*
++ * SIMPLE-8d-0, 3: THE SATELLITE ASKS FOR A SLOT GIBS HAS PUBLISHED. Phone 12 Dec
++ * 4:05 PM: ~25 failed GOES requests, the map blank navy with satellite in
++ * scraps. Probed 14 Dec 22:21Z: the visible band's newest slot 21:40Z, the
++ * infrared's 21:50Z, and 21:40Z missing from the infrared, so no fixed delay
++ * is right. The slot is probed, newest first, until both bands answer.
++ */
++const TZ = 'America/New_York'
++const NOW = new Date('2026-12-14T21:52:00Z') // 4:52 PM in Virginia Beach
++
++/** GIBS as probed: 21:50Z not out yet, 21:40Z out on both bands. */
++function gibs(published: readonly string[]) {
++  const asked: string[] = []
++  const f = (async (u: string) => {
++    asked.push(u)
++    return new Response('', { status: published.some((p) => u.includes(`/${p}/`)) ? 200 : 404 })
++  }) as unknown as typeof fetch
++  return { f, asked }
++}
++
++afterEach(() => {
++  forgetNewestGibs()
++  vi.unstubAllGlobals()
++})
++
++describe('the newest published slot', () => {
++  it('with now not yet published the layer shows the previous slot, and the tag says "SATELLITE · 4:40p"', async () => {
++    const g = gibs(['2026-12-14T21:40:00Z'])
++    const published = await newestGibsFrame(NOW, g.f)
++    expect(published?.toISOString()).toBe('2026-12-14T21:40:00.000Z')
++    /* 21:50Z asked first, then 21:40Z on both bands; a z2 tile, nothing about the spot in it. */
++    expect(g.asked[0]).toBe(probeUrl('visible', new Date('2026-12-14T21:50:00Z')))
++    expect(g.asked.every((u) => u.endsWith('/2/1/1.png'))).toBe(true)
++    const src = skySourceFor(NOW, NOW, snapToFrame, undefined, published)
++    expect(src.kind === 'satellite' ? src.frameAt.toISOString() : null).toBe('2026-12-14T21:40:00.000Z')
++    const tag = sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: src.kind === 'satellite' ? src.frameAt : null, timeZone: TZ })
++    expect(tag).toEqual({ text: 'SATELLITE · 4:40p', kind: 'live' })
++  })
++
++  it('a slot only one band has is skipped: both bands must answer', async () => {
++    /* 14 Dec: infrared had 21:50Z, visible did not; both had 21:30Z. */
++    const g = gibs(['GOES-East_ABI_Band13_Clean_Infrared/default/2026-12-14T21:50:00Z', '2026-12-14T21:30:00Z'])
++    expect((await newestGibsFrame(NOW, g.f))?.toISOString()).toBe('2026-12-14T21:30:00.000Z')
++  })
++
++  it('is held for 5 minutes: a second ask inside them asks nothing', async () => {
++    const g = gibs(['2026-12-14T21:50:00Z'])
++    await newestGibsFrame(NOW, g.f)
++    const n = g.asked.length
++    await newestGibsFrame(new Date(NOW.getTime() + 4 * 60_000), g.f)
++    expect(g.asked.length).toBe(n)
++    await newestGibsFrame(new Date(NOW.getTime() + 6 * 60_000), g.f)
++    expect(g.asked.length).toBeGreaterThan(n)
++  })
++})
++
++describe('Requests that failed', () => {
++  it("a zoom's cancelled tiles (AbortError) and the probe's expected misses are not failures; a real 404 still is", async () => {
++    const kept: string[] = []
++    const answers: Record<string, () => Promise<Response>> = {
++      'https://gibs.earthdata.nasa.gov/wmts/a.png': async () => {
++        throw new DOMException('cancelled', 'AbortError')
++      },
++      'https://gibs.earthdata.nasa.gov/wmts/probe.png': async () => new Response('', { status: 404 }),
++      'https://gibs.earthdata.nasa.gov/wmts/real.png': async () => new Response('', { status: 404 }),
++    }
++    const win = Object.assign(new EventTarget(), { fetch: (u: string) => answers[u](), location: { origin: 'https://scoutngo.com' } })
++    vi.stubGlobal('window', win)
++    vi.stubGlobal('location', win.location)
++    vi.stubGlobal('navigator', { onLine: true, serviceWorker: { controller: {} } })
++    vi.stubGlobal('performance', { now: () => 0 })
++    vi.stubGlobal('localStorage', { getItem: () => (kept.length === 0 ? null : JSON.stringify(kept.map((p) => ({ at: 0, host: 'gibs', path: p, status: 404, online: true })))), setItem: (_k: string, v: string) => kept.splice(0, kept.length, ...JSON.parse(v).map((e: { path: string }) => e.path)), removeItem: () => undefined })
++    watchNet()
++    expectMiss('https://gibs.earthdata.nasa.gov/wmts/probe.png')
++    for (const u of Object.keys(answers)) await win.fetch(u).catch(() => null)
++    expect(netEntries().map((e) => e.kind)).toEqual(['abort', 'http', 'http'])
++    expect(kept).toEqual(['/wmts/real.png'])
++  })
++})
+diff --git a/tests/rainPaint.test.ts b/tests/rainPaint.test.ts
+new file mode 100644
+index 0000000..c655744
+--- /dev/null
++++ b/tests/rainPaint.test.ts
+@@ -0,0 +1,97 @@
++import { describe, expect, it } from 'vitest'
++import { fieldGrid, FIELD_PX, rainFieldPixels } from '../src/core/mapCloudField.ts'
++import { forecastRainBubble, forecastRainBubbleOr, RAIN_MAP_FAILED } from '../src/core/weatherMapV3.ts'
++import { cloudGridPoints } from '../src/core/cloudGrid.ts'
++import { clearEstimate, dbzField, estimateWeights, paintField, RAIN_UPSAMPLE, softenField, upsampleField } from '../src/lib/worldRain.ts'
++
++/*
++ * SIMPLE-8d-0, 3b: THE RAIN LAYER DRAWS WHAT THE BUBBLE SAYS. Phone 13 Dec
++ * 9:39 AM: Weather map › Rain at Live, 24 h and 3 days, not one pixel of rain,
++ * the bubble "Dry here · rain stays west".
++ */
++const VB = { lat: 36.85, lon: -75.98 }
++
++/* The gate's rain fixture (scripts/gate/fixtures.mjs rainTile): a disc of 15-40 dBZ in LibreWXR's scheme 0 grey. */
++function fixtureTile(cx = 128, cy = 128): Uint8ClampedArray {
++  const data = new Uint8ClampedArray(256 * 256 * 4)
++  for (let y = 0; y < 256; y += 1) {
++    for (let x = 0; x < 256; x += 1) {
++      const r = Math.hypot(x - cx, y - cy)
++      if (r > 40) continue
++      const v = Math.round(40 - (r / 40) * 15) + 32
++      data.set([v, v, v, 255], (y * 256 + x) * 4)
++    }
++  }
++  return data
++}
++/* The tile holding the spot, and the spot's pixel in it: the shower is put over the spot. */
++const tileAt = (lat: number, lon: number, z: number) => {
++  const n = 2 ** z
++  const fx = ((lon + 180) / 360) * n
++  const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
++  return { x: Math.floor(fx), y: Math.floor(fy), px: Math.floor((fx % 1) * 256), py: Math.floor((fy % 1) * 256) }
++}
++/** The phone's painter (src/lib/worldRain.ts rainMaskProtocol), estimate off: the pixels it draws. */
++function painted(z: number): number {
++  const t = tileAt(VB.lat, VB.lon, z)
++  const W = 256 * RAIN_UPSAMPLE
++  const out = new Uint8ClampedArray(W * W * 4)
++  paintField(upsampleField(softenField(dbzField(fixtureTile(t.px, t.py), 'librewxr'), 256, 256), 256, 256, RAIN_UPSAMPLE), out)
++  clearEstimate(out, estimateWeights(z, t.x, t.y, W))
++  let n = 0
++  for (let k = 3; k < out.length; k += 4) if (out[k] > 0) n += 1
++  return n
++}
++
++describe('Live: a fixture frame with known rain paints rain', () => {
++  for (const z of [3, 6, 9]) {
++    it(`at zoom ${z}, over Virginia Beach`, () => {
++      expect(painted(z)).toBeGreaterThan(1000)
++    })
++  }
++})
++
++describe('24 h and 3 days: the forecast rain is drawn where the bubble says', () => {
++  /* The grid's own 25 points round the spot; rain in one cell, the middle row's west end. */
++  const points = cloudGridPoints(VB)
++  const cells = points.map((p) => ({ at: p.at, rain: p.iy === 2 && p.ix === 0 ? 0.3 : 0 }))
++  const field = fieldGrid(cells.map((c) => ({ at: c.at, cover: c.rain })))
++  it('the bubble says west, and every drawn rain pixel is west of the spot, at its cell strongly', () => {
++    expect(forecastRainBubble(cells, VB, 'Tue 9:30p', true)).toEqual(['Dry here', 'rain stays west'])
++    expect(field).not.toBeNull()
++    const px = rainFieldPixels(field!.grid, FIELD_PX)
++    let west = 0
++    let east = 0
++    for (let y = 0; y < FIELD_PX; y += 1) {
++      for (let x = 0; x < FIELD_PX; x += 1) {
++        const a = px[(y * FIELD_PX + x) * 4 + 3]
++        if (a === 0) continue
++        if (x < FIELD_PX / 2) west += 1
++        else east += 1
++      }
++    }
++    expect(west).toBeGreaterThan(20)
++    expect(east).toBe(0)
++    /* The wet cell's own centre (column 0 of 5, the middle row), plainly drawn: over half opaque. */
++    const cx = Math.floor(FIELD_PX / 10)
++    const cy = Math.floor(FIELD_PX / 2)
++    expect(px[(cy * FIELD_PX + cx) * 4 + 3]).toBeGreaterThan(128)
++  })
++  it('rain the bubble counts (0.1 mm) is never drawn clear', () => {
++    const one = cells.map((c) => ({ ...c, rain: c.rain > 0 ? 0.1 : 0 }))
++    expect(forecastRainBubble(one, VB, 'x', true)[1]).toBe('rain stays west')
++    const px = rainFieldPixels(fieldGrid(one.map((c) => ({ at: c.at, cover: c.rain })))!.grid, FIELD_PX)
++    let max = 0
++    for (let k = 3; k < px.length; k += 4) max = Math.max(max, px[k])
++    expect(max).toBeGreaterThan(100)
++  })
++})
++
++describe("a failed rain map says so, never \"Dry here\"", () => {
++  it('a failed grid: "Rain map didn\'t load"; still asking: reading', () => {
++    expect(forecastRainBubbleOr(null, true, VB, 'Tue 9:30p', true)).toEqual(RAIN_MAP_FAILED)
++    expect(RAIN_MAP_FAILED[0]).toBe("Rain map didn't load")
++    expect(forecastRainBubbleOr(null, true, VB, 'x', true).join(' ')).not.toMatch(/Dry/)
++    expect(forecastRainBubbleOr(null, false, VB, 'x', true)).toEqual(['Reading the forecast…'])
++  })
++})
