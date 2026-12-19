@@ -63,6 +63,20 @@ If the app starts talking to a new host, the network guard fails with
 "no fixture for …". Add an answer to `scripts/gate/fixtures.mjs`. A recorded
 answer goes under `scripts/fixtures/`; do not make the gate fetch it live.
 
+## The docs fast path
+
+When every staged path is under `docs/` or `measurements/`, or is a `.md`
+file, the hook runs only the text checks and stops: the measurement audit and
+`scripts/gate/docs-check.mjs` (every code fence closed, no merge-conflict
+markers, every relative link names a file in the commit, no private key,
+token, personal email or home-directory path). It reads the staged blobs, not
+the disk. The build never imports those files, so the app checks and the
+browser audits have nothing to measure there; on 19 Dec a docs-only commit was
+refused three times by the gesture audit because the machine was busy.
+
+One code file anywhere in the commit runs the full gate, unchanged. The
+pre-push gate still builds and tests every pushed commit.
+
 ## The emergency switch
 
 `SCOUTNGO_SKIP_AUDITS=1 git commit …` still exists. It skips every browser

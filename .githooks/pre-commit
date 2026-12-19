@@ -34,6 +34,20 @@ trap 'rm -rf "$SCRATCH"' EXIT
 GATE_BEGAN=$(date +%s)
 took() { local s=$(( $(date +%s) - GATE_BEGAN )); printf '%dm%02ds' $((s / 60)) $((s % 60)); }
 
+# ------------------------------------------------------------ docs fast path
+# Every staged path under docs/ or measurements/, or a .md file: nothing the
+# build reads changed, so only the text checks run (scripts/gate/docs-check.mjs,
+# docs/gate.md). One code file anywhere in the commit runs the full gate below.
+if node scripts/gate/docs-check.mjs --is-docs-only; then
+  step "docs only: text checks (fast path)"
+  node scripts/audit-measurements.mjs > "$SCRATCH/measured.log" 2>&1 || { tail -40 "$SCRATCH/measured.log"; fail "measurement audit"; }
+  ok "$(tail -1 "$SCRATCH/measured.log" | sed 's/=== //;s/ ===//')"
+  node scripts/gate/docs-check.mjs > "$SCRATCH/docs.log" 2>&1 || { cat "$SCRATCH/docs.log"; fail "docs check"; }
+  ok "$(tail -1 "$SCRATCH/docs.log" | sed 's/=== //;s/ ===//')"
+  echo "${GREEN}docs-only commit: text checks passed in $(took)${OFF}"
+  exit 0
+fi
+
 # ---------------------------------------------------------------- fast gate
 step "typecheck"
 npx tsc -b > "$SCRATCH/tsc.log" 2>&1 || { cat "$SCRATCH/tsc.log"; fail "tsc -b"; }
