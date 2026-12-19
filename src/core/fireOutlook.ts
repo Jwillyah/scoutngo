@@ -44,6 +44,7 @@ import { afterglowLine, afterglowWindow, facesOpposite, readAfterglow, type Afte
 import type { LatLon } from './geo.ts'
 import { lowestDeck, type MetarSky } from './metar.ts'
 import { KM_PER_MI } from './cloudLayerName.ts'
+import { lowMid } from './overcastCap.ts'
 import { BLOCKED_AT, CANVAS_MIN, DECK_HEIGHT_M, EARTH_RADIUS_KM, MODEL_LABEL, PATH_KM, type FireModel, type ModelPath } from './skyFire.ts'
 import {
   DEEPEST_MIN_BRIGHTNESS,
@@ -349,6 +350,12 @@ export interface FireVerdict {
   station: StationRead | null
   /** The opposite sky's pink (Batch NOW, Section 0); null when the paths carry no opposite sky and no model sees it. */
   afterglow: FireAfterglow | null
+  /**
+   * SIMPLE-8d-1, 3.2: the models' mean low and mid cloud, combined
+   * (src/core/overcastCap.ts lowMid), at each point of the sun's line,
+   * PATH_KM; the overcast cap reads it. Left out (a verdict kept before it): no cap.
+   */
+  lineCover?: (number | null)[]
 }
 
 /** The reason the sky read gives no fire: a lid before a gap before light, and nothing to light last. */
@@ -386,7 +393,7 @@ export function fireVerdict(paths: readonly ModelPath[], ctx: FireContext): Fire
       : skyLayer !== undefined
         ? `Color unlikely: only ${perLayer.find((x) => x.layer === skyLayer.layer)?.agree ?? 0} of ${of} models see lit ${LAYER_WORD[skyLayer.layer]}`
         : `Color unlikely: ${WHY_WORDS[why ?? 'none']}`
-  return { word, line, agree, of, perLayer, models, sky, why, station: stationRead(ctx.station, ctx.event), afterglow: glow }
+  return { word, line, agree, of, perLayer, models, sky, why, station: stationRead(ctx.station, ctx.event), afterglow: glow, lineCover: mp.samples.map((s) => lowMid(s.low, s.mid)) }
 }
 
 function verdictAfterglow(paths: readonly ModelPath[], models: readonly ModelRead[], mp: ModelPath, ctx: FireContext): FireAfterglow | null {

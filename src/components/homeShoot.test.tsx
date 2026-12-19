@@ -97,7 +97,8 @@ describe("the Sky tile's golden time in Shoot mode: the planner's own cell", () 
   })
 
   it('the Sky tile carries it only in Shoot mode, as a line of its own', () => {
-    expect(TILEHOME_SRC).toContain('golden: shootMode && golden !== null ? golden.goldenWords(venue, now, timeZone) : null')
+    /* SIMPLE-8d-1, 3.4: with the sun behind cloud passed (src/core/overcastCap.ts sunBehindCloud). */
+    expect(TILEHOME_SRC).toContain("golden: shootMode && golden !== null ? golden.goldenWords(venue, now, timeZone, sunBehindCloud(call?.read, at('cloud_cover_low', now), at('cloud_cover_mid', now))) : null")
     /* Its own download, asked for in Shoot mode only: not in the home's first download (tap paint, 10 Dec). */
     expect(TILEHOME_SRC).not.toMatch(/^import [^\n]*goldenChip/m)
     expect(TILEHOME_SRC).toContain("import('../lib/goldenChip.ts')")

@@ -172,7 +172,7 @@ export function stationDoubt(
 /** The call, one step less sure when the station disagrees: a Go or a Skip becomes a Maybe. */
 export function withDoubt(read: CallRead | null, doubt: StationDoubt | null): CallRead | null {
   /* A call made from what was seen (Batch CORE 1.2, src/core/briefing.ts observedDeck) is not doubted by the same report. */
-  if (read === null || doubt === null || read.call === null || read.call === 'Maybe' || read.confirmed) return read
+  if (read === null || doubt === null || read.call === null || read.call === 'Maybe' || read.confirmed || read.capped != null) return read
   return { ...read, call: 'Maybe', why: `${read.call === 'Skip' ? 'Less sure than the models' : 'Less sure'}: ${doubt.line}. ${read.why}` }
 }
 

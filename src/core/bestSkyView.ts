@@ -51,10 +51,11 @@ function gridStepPx(view: TileView, grid: readonly ScoredPoint[]): number {
 export const washBlur = (view: TileView, grid: readonly ScoredPoint[]): number => gridStepPx(view, grid) * 0.55
 
 /** The wash: the grid's points that score Possible or better, each a soft spot as strong as its score. Clear and blocked points draw nothing. */
-export function washSpots(view: TileView, grid: readonly ScoredPoint[]): { x: number; y: number; r: number; o: number }[] {
+export function washSpots(view: TileView, grid: readonly ScoredPoint[], only: readonly ScoredPoint[] = grid): { x: number; y: number; r: number; o: number }[] {
   if (grid.length < 2) return []
   const step = gridStepPx(view, grid)
-  return grid
+  /* SIMPLE-8d-1, 3.1: `only`, the points the map may wash (src/core/oneSkyCall.ts colorMapWash); the grid's step from the whole grid. */
+  return only
     .filter((g) => !g.blocked && g.score >= POSSIBLE_FROM)
     .map((g) => {
       const w = worldPx(g, view.z)

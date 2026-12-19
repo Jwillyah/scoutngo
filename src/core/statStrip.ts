@@ -24,10 +24,14 @@ export function minutesLeftWords(minutes: number): string {
  * light starts at the horizon, src/core/sunPath.ts band()), "Sunrise 6:37a".
  * The sun up and golden light to come: "Golden 4:22p". Null when neither
  * comes in the next 36 hours (goldenNext's reach) or nothing is known.
+ *
+ * SIMPLE-8d-1, 3.4: "Golden light · N min left" only when the sun is
+ * expected to be seen. `sunHidden` (src/core/overcastCap.ts sunBehindCloud):
+ * "Golden hour · sun behind cloud", no minutes promised.
  */
-export function lightCell(next: GoldenNext | null, from: Date | null, sunAltitudeDeg: number | null, timeZone: string | null, hours?: ClockHours): string | null {
+export function lightCell(next: GoldenNext | null, from: Date | null, sunAltitudeDeg: number | null, timeZone: string | null, hours?: ClockHours, sunHidden = false): string | null {
   if (next === null || from === null || timeZone === null || next.kind === 'none') return null
-  if (next.kind === 'now') return `Golden light · ${minutesLeftWords(next.minutesLeft)} left`
+  if (next.kind === 'now') return sunHidden ? 'Golden hour · sun behind cloud' : `Golden light · ${minutesLeftWords(next.minutesLeft)} left`
   const at = new Date(from.getTime() + next.minutesUntil * 60_000)
   const down = sunAltitudeDeg !== null && band(sunAltitudeDeg) !== 'day' && band(sunAltitudeDeg) !== 'golden'
   return `${down ? 'Sunrise' : 'Golden'} ${formatShortClock(at, timeZone, hours)}`

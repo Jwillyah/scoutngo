@@ -47,7 +47,7 @@ export function goldenChip(next: GoldenNext | null): Chip {
  * same two at now, so the two never say different times. Null when neither
  * comes in goldenNext's reach.
  */
-export function goldenWords(place: { lat: number; lon: number }, at: Date, timeZone: string): string | null {
+export function goldenWords(place: { lat: number; lon: number }, at: Date, timeZone: string, sunHidden = false): string | null {
   const altitude = (t: Date) => getPosition(t, place.lat, place.lon).altitude
-  return lightCell(goldenNext(altitude, at), at, altitude(at), timeZone)
+  return lightCell(goldenNext(altitude, at), at, altitude(at), timeZone, undefined, sunHidden)
 }

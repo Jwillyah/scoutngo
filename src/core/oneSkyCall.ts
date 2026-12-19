@@ -20,7 +20,8 @@
  * better spot within 60 mi". No call: the grid's own words, as before.
  */
 import { radiusWords } from './bestSkyWords.ts'
-import type { RadiusMi, RankedSpot } from './bestSky.ts'
+import type { RadiusMi, RankedSpot, ScoredPoint } from './bestSky.ts'
+import { distanceMeters } from './geo.ts'
 import { BEST_STEP } from './colorTonightLines.ts'
 import { skyStep, stepDots, stepWord, type SkyStep, type StepEvidence } from './skyStep.ts'
 
@@ -79,3 +80,77 @@ export function colorMapTop(call: OneSkyCall, ranked: readonly RankedSpot[]): Ra
   return (call.step === null ? lit : lit.filter((r) => BEST_STEP[r.word] >= (call.step as SkyStep))).slice(0, 3)
 }
 
+
+/*
+ * PAGE 3 AGREES WITH PAGE 2 (SIMPLE-8d-1, 3.1; docs/design/found-2026-12-14.md
+ * 11). Page 2 said "Flat here · no better spot within 15 mi" while page 3
+ * promoted Lynnhaven Inlet "Flat to a little": the page fell back to the
+ * grid's first spot (src/components/BestSkyPage.tsx `?? sky.ranked[0]`) when
+ * the map named none. Page 3's spot is now one the map names, or none, and
+ * then it says NO_SPOT_WORDS.
+ */
+export function colorMapChosen(top: readonly RankedSpot[], picked: string | null): RankedSpot | null {
+  return top.find((r) => r.spot.id === picked) ?? top[0] ?? null
+}
+
+/** Page 3 with no spot the map names: "No spot worth driving to tonight". */
+export const noSpotWords = (when: string): string => `No spot worth driving to ${when}`
+
+/** SIMPLE-8d-1, 3.5 (found-2026-12-14 12): "Remind me 4:23 PM" is not offered on a Flat call. */
+export const remindShown = (call: OneSkyCall): boolean => call.step !== 1
+
+/** The pink wash reaches this far round a spot the map names. */
+export const WASH_NAMED_KM = 8
+
+/*
+ * THE PINK WASH (SIMPLE-8d-1, 3.1). The map washed every grid point the grid
+ * called Possible or better, so a Flat call here sat under pink patches no
+ * spot was named for. With a call: only Possible-or-better points that score
+ * higher than the call here (BEST_STEP above its step), and only round a spot the map names
+ * that scores higher too. No call: the grid's own wash, as before.
+ */
+export function colorMapWash(call: OneSkyCall, grid: readonly ScoredPoint[], top: readonly RankedSpot[]): ScoredPoint[] {
+  if (call.step === null) return [...grid]
+  const here = call.step
+  /* Little (1-2) is never pink, as before (src/core/bestSkyView.ts washSpots: Possible and up). */
+  const above = (w: RankedSpot['word']) => w !== 'Little' && BEST_STEP[w] > here
+  const named = top.filter((r) => above(r.word))
+  if (named.length === 0) return []
+  return grid.filter((g) => above(g.word) && named.some((r) => distanceMeters(g, r.spot.at) / 1000 <= WASH_NAMED_KM))
+}
+
+/*
+ * THE CALENDAR READS THE CALL (SIMPLE-8d-1, 3.1). The calendar marks a day's
+ * colour from its own cloud rule (src/core/calendarMonth.ts colourAt) and
+ * said "Some color" or "Flat to a little" from that mark, while the home
+ * said the call. For the sunrise and the sunset the one sky call speaks for
+ * (its event on that date), the day card says the call's word and the mark
+ * is the call's: Some color (3) or better. Other days keep the cloud rule.
+ */
+export const CAL_MARK_STEP: SkyStep = 3
+
+export interface CalendarCallIn {
+  /** The event the call is for, and its read (src/lib/useSkyCalls.ts). */
+  event: Date
+  read: StepEvidence | null
+}
+
+/** The call for this date and event, when the one call speaks for it; null otherwise. */
+function callOn(call: CalendarCallIn | null, date: string, dayOf: (t: Date) => string): OneSkyCall | null {
+  if (call === null || dayOf(call.event) !== date) return null
+  const one = oneSkyCall(call.read)
+  return one.step === null ? null : one
+}
+
+/** The day's colour mark: the call's when it speaks for that event, else the calendar's own. */
+export function calendarMarked(own: boolean, call: CalendarCallIn | null, date: string, dayOf: (t: Date) => string): boolean {
+  const one = callOn(call, date, dayOf)
+  return one === null ? own : (one.step as SkyStep) >= CAL_MARK_STEP
+}
+
+/** The day card's words: the call's word when it speaks for that event; else "Some color" or "Flat to a little" from the mark; null past the forecast. */
+export function calendarWord(forecast: boolean, own: boolean, call: CalendarCallIn | null, date: string, dayOf: (t: Date) => string): string | null {
+  if (!forecast) return null
+  const one = callOn(call, date, dayOf)
+  return one !== null ? (one.word as string) : own ? 'Some color' : 'Flat to a little'
+}

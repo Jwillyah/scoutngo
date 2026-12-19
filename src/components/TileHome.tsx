@@ -47,6 +47,7 @@ import { stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
 import { useHomeOnline } from '../lib/useOnline.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
+import { sunBehindCloud } from '../core/overcastCap.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
 import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
@@ -919,7 +920,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         /* Batch SIMPLE-7, S2.9: Color tonight's own reads (src/core/colorTonightLines.ts), from the page's kept answer; never asked from here. */
         chip: pink === null || ev === null || Math.abs(pink.event - ev.getTime()) > 30 * 60_000 ? null : pink.text,
         /* SIMPLE-8b 1.3: in Shoot mode one more line, the planner's light cell at now ("Golden 4:05p", src/lib/goldenChip.ts goldenWords). */
-        golden: shootMode && golden !== null ? golden.goldenWords(venue, now, timeZone) : null,
+        golden: shootMode && golden !== null ? golden.goldenWords(venue, now, timeZone, sunBehindCloud(call?.read, at('cloud_cover_low', now), at('cloud_cover_mid', now))) : null,
         add: better === null ? undefined : { words: `${better.text} ›`, onOpen: () => onOpen('bestsky'), door: 'bestsky' },
       }
     }

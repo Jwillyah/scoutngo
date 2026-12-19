@@ -7,7 +7,7 @@ import '../styles/bestsky-list.css'
 import type { BestSky, BestSkyEvent } from '../lib/useBestSky.ts'
 import { BEST_WORD, clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
 import { CallPill, RadiusChips, WordPill } from './bestSkyBits.tsx'
-import { colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
+import { colorMapWords, remindShown, type OneSkyCall } from '../core/oneSkyCall.ts'
 
 /*
  * PAGE 2 · THE LIST (Batch BEST SKY, Section 4; board BestSky_Card). "Best
@@ -58,13 +58,13 @@ export function BestSkyList({ venue, placeName, radius, sky, top, call, miles, t
           </li>
         </ol>
       </div>
-      <BestSkyActions sky={sky} chosen={chosen} timeZone={timeZone} now={now} onShowOnMap={onShowOnMap} />
+      <BestSkyActions sky={sky} chosen={chosen} call={call} timeZone={timeZone} now={now} onShowOnMap={onShowOnMap} />
     </section>
   )
 }
 
 /** "Show on map" and "Remind me 4:30", under the list and the spot. */
-export function BestSkyActions({ sky, chosen, timeZone, now, onShowOnMap }: { sky: BestSky; chosen: RankedSpot | null; timeZone: string; now: Date; onShowOnMap: (at: LatLon, when: Date) => void }) {
+export function BestSkyActions({ sky, chosen, call, timeZone, now, onShowOnMap }: { sky: BestSky; chosen: RankedSpot | null; call: OneSkyCall; timeZone: string; now: Date; onShowOnMap: (at: LatLon, when: Date) => void }) {
   const ev = sky.event
   const ready = chosen !== null && ev !== null
   return (
@@ -72,7 +72,8 @@ export function BestSkyActions({ sky, chosen, timeZone, now, onShowOnMap }: { sk
       <button type="button" className="bsky__btn bsky__btn--main" disabled={!ready} onClick={() => ready && onShowOnMap(chosen.spot.at, ev.peak)}>
         Show on map
       </button>
-      {!ready || remindAt(ev.setUp).getTime() <= now.getTime() ? null : (
+      {/* SIMPLE-8d-1, 3.5: no reminder for a Flat call (src/core/oneSkyCall.ts remindShown). */}
+      {!ready || !remindShown(call) || remindAt(ev.setUp).getTime() <= now.getTime() ? null : (
         <button type="button" className="bsky__btn bsky__btn--glass" data-bsky-remind onClick={() => remind(ev, chosen)}>
           Remind me {formatClock(remindAt(ev.setUp), timeZone)}
         </button>

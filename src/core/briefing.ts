@@ -42,6 +42,7 @@ import { staleFastDeck, type LevelWind, type StaleFastDeck } from './deckMotion.
 import type { SurfShape } from './surf.ts'
 import { curveFromExtremes, levelAt, type TideExtreme } from './tide.ts'
 import { airportName, skyStation } from './stationNames.ts'
+import { capCall } from './overcastCap.ts'
 
 export type Call = 'Go' | 'Maybe' | 'Skip'
 export type Kind = 'sunrise' | 'sunset'
@@ -94,6 +95,8 @@ export interface CallRead {
    */
   glowAgree?: number
   meanLit?: boolean
+  /** SIMPLE-8d-1, 3.2: why the overcast cap (or the last hour's override down) made this a Skip (src/core/overcastCap.ts); left out: not capped. */
+  capped?: string | null
 }
 
 const firing = (v: FireVerdict) => [...v.perLayer].sort((a, b) => b.agree - a.agree)[0]
@@ -231,7 +234,8 @@ function reportMovedOn(obs: CallObs | null, sat: SatRead | null, kind: Kind, eve
 const venueOf = (o: CallObs | null) => o?.venue ?? { lat: 0, lon: 0 }
 
 export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat: SatRead | null = null, obs: CallObs | null = null): CallRead {
-  const r = rawCall(v, kind, event, now, sat, obs)
+  /* SIMPLE-8d-1, 3.2 and 3.3: the overcast cap and the last hour's override down (src/core/overcastCap.ts). */
+  const r = capCall(rawCall(v, kind, event, now, sat, obs), { lineCover: v?.lineCover, sat, station: obs?.sky, lineOpen: obs?.gap?.state === 'open', event, now })
   const sun = obs?.venue == null ? null : getPosition(event, obs.venue.lat, obs.venue.lon).azimuth
   const g = gapTowardSun(obs, sat, sun, now)
   const seen = g.open && gapConfirmed(g.at, now, event) ? g.at : null

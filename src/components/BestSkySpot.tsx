@@ -8,6 +8,7 @@ import type { BestSky, BestSkyEvent } from '../lib/useBestSky.ts'
 import { BestSkyActions } from './BestSkyList.tsx'
 import { clockSpan } from '../core/bestSkyWords.ts'
 import { WordPill } from './bestSkyBits.tsx'
+import type { OneSkyCall } from '../core/oneSkyCall.ts'
 import '../styles/bestsky-spot.css'
 
 /*
@@ -17,12 +18,12 @@ import '../styles/bestsky-spot.css'
  * "Why here", a side drawing of the sun, the gap and the patch; the colour's
  * clock as a bar; where the satellite's frame stands.
  */
-export function BestSkySpot({ venue, sky, chosen, miles, timeZone, now, onShowOnMap }: { venue: LatLon; sky: BestSky; chosen: RankedSpot | null; miles: boolean; timeZone: string; now: Date; onShowOnMap: (at: LatLon, when: Date) => void }) {
+export function BestSkySpot({ venue, sky, chosen, call, none, miles, timeZone, now, onShowOnMap }: { venue: LatLon; sky: BestSky; chosen: RankedSpot | null; /** SIMPLE-8d-1, 3.5: the one sky call here, for Remind me. */ call: OneSkyCall; /** SIMPLE-8d-1, 3.1: said when the map names no spot. */ none: string; miles: boolean; timeZone: string; now: Date; onShowOnMap: (at: LatLon, when: Date) => void }) {
   const ev = sky.event
   if (chosen === null || ev === null) {
     return (
       <section className="bsky__page" aria-label="Spot">
-        <p className="bsky__best">{sky.status === 'loading' ? 'Reading…' : 'No spot within reach.'}</p>
+        <p className="bsky__best">{sky.status === 'loading' ? 'Reading…' : ev === null ? 'No spot within reach.' : none}</p>
       </section>
     )
   }
@@ -52,7 +53,7 @@ export function BestSkySpot({ venue, sky, chosen, miles, timeZone, now, onShowOn
         </div>
         <ColorClock ev={ev} timeZone={timeZone} />
         <p className="bsky__sat">{sky.satAt !== null ? `Satellite ${formatClock(sky.satAt, timeZone)} · ${sky.drift === null ? 'the patch as it was then' : `${driftWords(sky.drift)}, carried to the color`}` : sky.satAsked ? 'The satellite did not answer; from the forecast models.' : 'From the forecast models; the satellite is read within 3 hours of the color.'}</p>
-        <BestSkyActions sky={sky} chosen={chosen} timeZone={timeZone} now={now} onShowOnMap={onShowOnMap} />
+        <BestSkyActions sky={sky} chosen={chosen} call={call} timeZone={timeZone} now={now} onShowOnMap={onShowOnMap} />
       </div>
     </section>
   )

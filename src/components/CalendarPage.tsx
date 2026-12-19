@@ -10,6 +10,9 @@ import { sizeOf } from '../core/fieldReports.ts'
 import type { LatLon } from '../core/geo.ts'
 import { rankNights } from '../core/milkyWay.ts'
 import { localDate } from '../core/moonTimes.ts'
+import { calendarMarked, calendarWord, type CalendarCallIn } from '../core/oneSkyCall.ts'
+import { useBriefing } from '../lib/useBriefing.ts'
+import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { formatClock, zonedTimeToUtc } from '../core/timezone.ts'
 import { surfAt } from '../lib/surfDay.ts'
 import { fetchMonthExtremes, fetchSkyHours, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
@@ -115,7 +118,13 @@ export function CalendarPage({ venue, timeZone, stationId, tideData, windUnit, o
     return last.length === 0 ? null : localDate(new Date(Math.min(...last)), timeZone)
   }, [wind, sky, timeZone])
 
-  const days = useMemo(
+  /* SIMPLE-8d-1, 3.1: the one sky call (src/lib/useSkyCalls.ts) speaks for its own sunrise and sunset here too (src/core/oneSkyCall.ts calendarMarked). */
+  const [openedAt] = useState(() => new Date(nowMs))
+  const calls = useSkyCalls(useBriefing(venue, timeZone, openedAt, true), venue, openedAt, timeZone)
+  const callIn = (c: typeof calls.sunset): CalendarCallIn | null => (c === null ? null : { event: c.event, read: c.read })
+  const riseCall = callIn(calls.sunrise)
+  const setCall = callIn(calls.sunset)
+  const ownDays = useMemo(
     () =>
       calendarMonth({
         year: ym.y,
@@ -138,6 +147,18 @@ export function CalendarPage({ venue, timeZone, stationId, tideData, windUnit, o
         milkyDates: milky,
       }),
     [ym, venue, timeZone, today, forecastUntil, tides, tideKey, wind, sky, facing, marine, milky],
+  )
+  const days = useMemo(
+    () =>
+      ownDays.map((d): CalendarDay => {
+        const dayOfT = (t: Date) => localDate(t, timeZone)
+        const rise = d.forecast ? calendarMarked(d.marks.includes('colour-rise'), riseCall, d.date, dayOfT) : d.marks.includes('colour-rise')
+        const set = d.forecast ? calendarMarked(d.marks.includes('colour-set'), setCall, d.date, dayOfT) : d.marks.includes('colour-set')
+        const rest = d.marks.filter((m) => m !== 'colour-rise' && m !== 'colour-set')
+        return { ...d, marks: [...rest, ...(rise ? (['colour-rise'] as const) : []), ...(set ? (['colour-set'] as const) : [])] }
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ownDays, timeZone, calls],
   )
 
   const step = (n: number) => setYm(({ y, m }) => ({ y: m + n > 12 ? y + 1 : m + n < 1 ? y - 1 : y, m: ((m + n + 11) % 12) + 1 }))
@@ -267,8 +288,9 @@ export function CalendarPage({ venue, timeZone, stationId, tideData, windUnit, o
             <ul className="cal2__full" data-day-full>
               {dayFull(pickedDay, clock, speed, (tides !== null && tides.key === tideKey ? (tides.list ?? []) : []).filter((t) => localDate(t.at, timeZone) === pickedDay.date), {
                 /* Batch SIMPLE-6, H12: the day's colour mark on the call's 5-step scale: Some color (the old possible); no mark, Flat to A little (the old unlikely, 1-2). */
-                rise: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-rise') ? 'Some color' : 'Flat to a little',
-                set: !pickedDay.forecast ? null : pickedDay.marks.includes('colour-set') ? 'Some color' : 'Flat to a little',
+                /* SIMPLE-8d-1, 3.1: the one sky call's word for the event it speaks for (src/core/oneSkyCall.ts calendarWord). */
+                rise: calendarWord(pickedDay.forecast, pickedDay.marks.includes('colour-rise'), riseCall, pickedDay.date, dayOf),
+                set: calendarWord(pickedDay.forecast, pickedDay.marks.includes('colour-set'), setCall, pickedDay.date, dayOf),
               }, phaseName(pickedDay.moon.phase)).map((t) => (
                 <li key={t}>{t}</li>
               ))}

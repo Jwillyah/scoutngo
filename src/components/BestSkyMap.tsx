@@ -1,5 +1,5 @@
 import { attachLabels, leader, spreadPins } from '../core/bestSkyPins.ts'
-import { distanceWords, type RadiusMi, type RankedSpot } from '../core/bestSky.ts'
+import { distanceWords, type RadiusMi, type RankedSpot, type ScoredPoint } from '../core/bestSky.ts'
 import { areaTiles, areaView, ringPx, washBlur, washSpots } from '../core/bestSkyView.ts'
 import type { LatLon } from '../core/geo.ts'
 import { inView } from '../core/tileView.ts'
@@ -10,7 +10,7 @@ import { BEST_WORD, clockSpan, radiusWords } from '../core/bestSkyWords.ts'
 import { formatClock } from '../core/timezone.ts'
 import { RadiusChips, WordPill } from './bestSkyBits.tsx'
 import { SpotMark } from './SpotMark.tsx'
-import { colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
+import { colorMapWash, colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
 
 /*
  * PAGE 1 · THE MAP (Batch BEST SKY, Section 3; board BestSky_Map). The
@@ -36,13 +36,13 @@ export function BestSkyMap({ venue, radius, sky, top, call, miles, timeZone, onP
     return (
       /* Not a .bsky__page: the Sky page stays under Color tonight, and a fourth "page" there was read as the page's own (the 9 Dec best sky audit: "3 dots for 4 pages", page 2 read off the card). */
       <div className="bsky__compact" data-color-map>
-        <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
+        <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} wash={colorMapWash(call, sky.grid, top)} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
       </div>
     )
   }
   return (
     <section className="bsky__page bsky__page--map" aria-label="Map">
-      <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} miles={miles} timeZone={timeZone} onPick={onPick} />
+      <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} wash={colorMapWash(call, sky.grid, top)} miles={miles} timeZone={timeZone} onPick={onPick} />
       <div className="bsky__sheet" data-bsky-sheet>
         {sky.status === 'loading' ? (
           <p className="bsky__best">Reading the cloud over the area…</p>
@@ -71,7 +71,7 @@ export function BestSkyMap({ venue, radius, sky, top, call, miles, timeZone, onP
   )
 }
 
-function AreaMap({ venue, radius, sky, top, you: youWords, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; you: string | null; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
+function AreaMap({ venue, radius, sky, top, you: youWords, wash, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; you: string | null; wash: ScoredPoint[]; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
   const view = areaView(venue, radius)
   const W = view.width
   const H = view.height
@@ -120,7 +120,7 @@ function AreaMap({ venue, radius, sky, top, you: youWords, miles, timeZone, onPi
       ))}
       <rect width={W} height={H} className="bsky__shade" />
       <g className="bsky__wash" data-bsky-wash filter="url(#bskySoft)">
-        {washSpots(view, sky.grid).map((s) => (
+        {washSpots(view, sky.grid, wash).map((s) => (
           <circle key={`${s.x.toFixed(1)},${s.y.toFixed(1)}`} cx={s.x} cy={s.y} r={s.r} fill="url(#bskyWash)" opacity={s.o} />
         ))}
       </g>
