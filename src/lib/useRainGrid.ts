@@ -15,6 +15,16 @@ import { fetchCloudGrid } from './forecast.ts'
  * null (nothing drawn, the bubble says the forecast did not say), never dry.
  */
 export function useRainGrid(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean): ForecastCell[] | null {
+  return useRainGridState(venue, at, timeZone, on).cells
+}
+
+/*
+ * SIMPLE-8d-0, 3b: the same cells, and whether the grid's request FAILED
+ * (answered, but not with cells), so the bubble can say "Rain map didn't
+ * load" and never "Dry here" over a map with nothing drawn. Still asking is
+ * neither (cells null, failed false).
+ */
+export function useRainGridState(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean): { cells: ForecastCell[] | null; failed: boolean } {
   const hour = at === null ? null : Math.floor(at.getTime() / 3_600_000)
   const key = !on || venue === null || hour === null || timeZone === null ? null : `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}|${hour}`
   const [got, setGot] = useState<{ key: string; cells: ForecastCell[] | null } | null>(null)
@@ -30,5 +40,6 @@ export function useRainGrid(venue: LatLon | null, at: Date | null, timeZone: str
       live = false
     }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return got !== null && got.key === key ? got.cells : null
+  const mine = got !== null && got.key === key ? got : null
+  return { cells: mine?.cells ?? null, failed: mine !== null && mine.cells === null }
 }

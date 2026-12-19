@@ -1,0 +1,257 @@
+{
+ "_source": "https://api.weather.gov/alerts?zone=ANZ656&start=2026-12-12T12:00:00Z&end=2026-12-14T12:00:00Z (fetched 19 Dec 2026; properties trimmed to the times)",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5f19d15c4c236a09acd84a9cb3900afe0c93ccd5.005.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-14T06:55:00-05:00",
+    "effective": "2026-12-14T06:55:00-05:00",
+    "onset": "2026-12-14T06:55:00-05:00",
+    "ends": "2026-12-14T12:00:00-05:00",
+    "expires": "2026-12-14T15:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Small Craft Advisory issued December 14 at 6:55AM EST until December 14 at 12:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5f19d15c4c236a09acd84a9cb3900afe0c93ccd5.005.2",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-14T06:55:00-05:00",
+    "effective": "2026-12-14T06:55:00-05:00",
+    "onset": "2026-12-14T12:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-14T15:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Warning issued December 14 at 6:55AM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d9e614fbc807b06f9414f4fdc61b07887d436163.002.2",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-14T03:59:00-05:00",
+    "effective": "2026-12-14T03:59:00-05:00",
+    "onset": "2026-12-14T12:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-14T12:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Warning issued December 14 at 3:59AM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d9e614fbc807b06f9414f4fdc61b07887d436163.002.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-14T03:59:00-05:00",
+    "effective": "2026-12-14T03:59:00-05:00",
+    "onset": "2026-12-14T04:00:00-05:00",
+    "ends": "2026-12-14T12:00:00-05:00",
+    "expires": "2026-12-14T12:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Small Craft Advisory issued December 14 at 3:59AM EST until December 14 at 12:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b42ce0d327b3a39d2d8bb024602f2483033b736.004.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-13T21:55:00-05:00",
+    "effective": "2026-12-13T21:55:00-05:00",
+    "onset": "2026-12-14T04:00:00-05:00",
+    "ends": "2026-12-14T10:00:00-05:00",
+    "expires": "2026-12-14T06:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Small Craft Advisory issued December 13 at 9:55PM EST until December 14 at 10:00AM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b42ce0d327b3a39d2d8bb024602f2483033b736.004.2",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-13T21:55:00-05:00",
+    "effective": "2026-12-13T21:55:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-14T06:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Warning issued December 13 at 9:55PM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.fbe9156becf425da8e28105bf0bad0b998f0e512.004.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-13T15:17:00-05:00",
+    "effective": "2026-12-13T15:17:00-05:00",
+    "onset": "2026-12-14T04:00:00-05:00",
+    "ends": "2026-12-14T10:00:00-05:00",
+    "expires": "2026-12-13T23:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Small Craft Advisory issued December 13 at 3:17PM EST until December 14 at 10:00AM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.fbe9156becf425da8e28105bf0bad0b998f0e512.004.2",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-13T15:17:00-05:00",
+    "effective": "2026-12-13T15:17:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-13T23:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Warning issued December 13 at 3:17PM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a2832a122d24105386fa7ae45d83c65b280d4bea.004.2",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-13T13:29:00-05:00",
+    "effective": "2026-12-13T13:29:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-13T22:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Warning issued December 13 at 1:29PM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a2832a122d24105386fa7ae45d83c65b280d4bea.004.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-13T13:29:00-05:00",
+    "effective": "2026-12-13T13:29:00-05:00",
+    "onset": "2026-12-14T04:00:00-05:00",
+    "ends": "2026-12-14T10:00:00-05:00",
+    "expires": "2026-12-13T22:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Small Craft Advisory issued December 13 at 1:29PM EST until December 14 at 10:00AM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d659387a0ab483412e674059874d54e493d13b0a.003.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-13T09:41:00-05:00",
+    "effective": "2026-12-13T09:41:00-05:00",
+    "onset": "2026-12-14T04:00:00-05:00",
+    "ends": "2026-12-14T10:00:00-05:00",
+    "expires": "2026-12-13T17:45:00-05:00",
+    "messageType": "Update",
+    "headline": "Small Craft Advisory issued December 13 at 9:41AM EST until December 14 at 10:00AM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d659387a0ab483412e674059874d54e493d13b0a.003.2",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-13T09:41:00-05:00",
+    "effective": "2026-12-13T09:41:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-13T17:45:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Warning issued December 13 at 9:41AM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8a02347c358b8339003dcb4cda0dc1d22237761c.003.3",
+   "properties": {
+    "event": "Gale Warning",
+    "sent": "2026-12-13T03:47:00-05:00",
+    "effective": "2026-12-13T03:47:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T22:00:00-05:00",
+    "expires": "2026-12-13T12:00:00-05:00",
+    "messageType": "Alert",
+    "headline": "Gale Warning issued December 13 at 3:47AM EST until December 14 at 10:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8a02347c358b8339003dcb4cda0dc1d22237761c.003.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-13T03:47:00-05:00",
+    "effective": "2026-12-13T03:47:00-05:00",
+    "onset": "2026-12-14T04:00:00-05:00",
+    "ends": "2026-12-14T10:00:00-05:00",
+    "expires": "2026-12-13T12:00:00-05:00",
+    "messageType": "Alert",
+    "headline": "Small Craft Advisory issued December 13 at 3:47AM EST until December 14 at 10:00AM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8a02347c358b8339003dcb4cda0dc1d22237761c.003.2",
+   "properties": {
+    "event": "Gale Watch",
+    "sent": "2026-12-13T03:47:00-05:00",
+    "effective": "2026-12-13T03:47:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T19:00:00-05:00",
+    "expires": "2026-12-13T04:02:15-05:00",
+    "messageType": "Cancel",
+    "headline": "The Gale Watch has been replaced. Please see the latest information from NWS Wakefield VA on this developing situation.",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d906fbff8912c3078cc5b3b679c82425f8b7171b.004.1",
+   "properties": {
+    "event": "Gale Watch",
+    "sent": "2026-12-12T21:49:00-05:00",
+    "effective": "2026-12-12T21:49:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T19:00:00-05:00",
+    "expires": "2026-12-13T06:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Watch issued December 12 at 9:49PM EST until December 14 at 7:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.934cdc04b53404449bba219b6e311bcbcd81292c.004.1",
+   "properties": {
+    "event": "Gale Watch",
+    "sent": "2026-12-12T14:24:00-05:00",
+    "effective": "2026-12-12T14:24:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T19:00:00-05:00",
+    "expires": "2026-12-12T22:30:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Watch issued December 12 at 2:24PM EST until December 14 at 7:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.909d585178694986bc8326733b31c5acb2720f37.005.1",
+   "properties": {
+    "event": "Gale Watch",
+    "sent": "2026-12-12T11:46:00-05:00",
+    "effective": "2026-12-12T11:46:00-05:00",
+    "onset": "2026-12-14T10:00:00-05:00",
+    "ends": "2026-12-14T19:00:00-05:00",
+    "expires": "2026-12-12T17:00:00-05:00",
+    "messageType": "Update",
+    "headline": "Gale Watch issued December 12 at 11:46AM EST until December 14 at 7:00PM EST by NWS Wakefield VA",
+    "senderName": "NWS Wakefield VA"
+   }
+  }
+ ]
+}

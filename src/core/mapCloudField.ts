@@ -159,18 +159,33 @@ export const forecastShare = (hoursAhead: number): number => Math.max(0, Math.mi
  */
 export const RAIN_FIELD_FROM_MMH = 0.1
 export const RAIN_FIELD_FULL_MMH = 4
-export const RAIN_FIELD_MAX_ALPHA = 0.8
+export const RAIN_FIELD_MAX_ALPHA = 0.9
+/*
+ * SIMPLE-8d-0, 3b: LIGHT RAIN MUST SHOW. Phone 13 Dec: "Dry here · rain stays
+ * west" over a map with no rain drawn. The bubble read the grid's wet cell; the
+ * paint drew it at 0.24 alpha (0.3 x 0.8 for 0.1-1 mm), took a third more
+ * off at an outer cell (the field's edge feather reached past the outer cell
+ * centres) and composited that light blue over the faint white cloud, where it
+ * read as cloud. Now any rain the bubble counts (RAIN_FROM_MMH, the same
+ * 0.1 mm) starts at RAIN_FIELD_MIN_ALPHA, each cell's alpha is blended (not
+ * its millimetres, which a threshold then cut to nothing between dry cells),
+ * and the feather stays outside the outer cells' centres, so every wet cell
+ * is drawn, at its own place, where the bubble says.
+ */
+export const RAIN_FIELD_MIN_ALPHA = 0.6
 /** The tint: a light sky blue (map3r's forecast rain), distinct from every radar colour. */
 export const RAIN_FIELD_RGB: readonly [number, number, number] = [96, 165, 230]
 export function rainAlpha(mmh: number | null): number {
   if (mmh === null || !Number.isFinite(mmh) || mmh < RAIN_FIELD_FROM_MMH) return 0
-  return (0.3 + 0.7 * Math.min(1, (mmh - RAIN_FIELD_FROM_MMH) / (RAIN_FIELD_FULL_MMH - RAIN_FIELD_FROM_MMH))) * RAIN_FIELD_MAX_ALPHA
+  return RAIN_FIELD_MIN_ALPHA + (RAIN_FIELD_MAX_ALPHA - RAIN_FIELD_MIN_ALPHA) * Math.min(1, (mmh - RAIN_FIELD_FROM_MMH) / (RAIN_FIELD_FULL_MMH - RAIN_FIELD_FROM_MMH))
 }
 export function rainFieldPixels(grid: readonly (readonly (number | null)[])[], px = FIELD_PX, opacity = 1): Uint8ClampedArray {
   const rows = grid.length
   const cols = grid[0]?.length ?? 0
   const out = new Uint8ClampedArray(px * px * 4)
   if (rows === 0 || cols === 0) return out
+  /* 3b: feathered only outside the outer cells' centres (half a cell), never across a wet cell the bubble reads. */
+  const feather = 0.5 / Math.max(rows, cols)
   for (let y = 0; y < px; y += 1) {
     const gy = Math.min(rows - 1, Math.max(0, ((y + 0.5) / px) * rows - 0.5))
     const r0 = Math.floor(gy)
@@ -191,14 +206,15 @@ export function rainFieldPixels(grid: readonly (readonly (number | null)[])[], p
       ] as const) {
         const v = grid[r]?.[c] ?? null
         if (v === null || w === 0) continue
-        sum += v * w
+        /* 3b: each cell's own alpha, then blended: a lone wet cell is a soft spot at full strength, not thresholded away between dry ones. */
+        sum += rainAlpha(v) * w
         wsum += w
       }
       const i = (y * px + x) * 4
       out[i] = RAIN_FIELD_RGB[0]
       out[i + 1] = RAIN_FIELD_RGB[1]
       out[i + 2] = RAIN_FIELD_RGB[2]
-      out[i + 3] = Math.round(rainAlpha(wsum === 0 ? null : sum / wsum) * edgeFeather(x, y, px) * opacity * 255)
+      out[i + 3] = Math.round((wsum === 0 ? 0 : sum / wsum) * edgeFeather(x, y, px, feather) * opacity * 255)
     }
   }
   return blurAlpha(out, px, BLUR_PASSES)

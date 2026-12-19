@@ -13,8 +13,8 @@ import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
 /* SIMPLE-8c, 1-4: the Weather map, map first. */
 import { HoldTip, WeatherChips, WeatherMapCard } from './WeatherMapV3.tsx'
 import { holdTipSeen, markHoldTipSeen } from '../lib/holdTip.ts'
-import { clampTo, cloudBubble, dayHour, forecastRainBubble, liveRainBubble, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
-import { useRainGrid } from '../lib/useRainGrid.ts'
+import { clampTo, cloudBubble, dayHour, forecastRainBubbleOr, liveRainBubble, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
+import { useRainGridState } from '../lib/useRainGrid.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { coastFacing } from '../lib/coast.ts'
@@ -2363,13 +2363,15 @@ export function PlanMode({
     /* The wind's number at now leaned to the spot's station (the one wind now): real data. */
     stationNow: windHeadline !== null && stationObs !== null && v3At !== null && Math.abs(v3At - Date.now()) <= NOW_SLACK_MS,
     satellite: sky.source.kind === 'satellite' && sky.frameAt !== null,
+    satelliteAt: sky.frameAt,
+    timeZone: tz,
   })
   /*
    * The grid under Rain on every range: its rain (blue) on 24 h and 3 days; on Live only its cloud, faint
    * under the radar (3: "clouds drawn faint underneath the rain"), the hour that holds now. The clouds' own request.
    */
   const rainGridOn = v3On && weatherLayer === 'radar'
-  const rainCells = useRainGrid(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
+  const { cells: rainCells, failed: rainGridFailed } = useRainGridState(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
   const underRain = useMemo(() => (!rainGridOn || rainCells === null ? null : rainForecastOn ? rainCells : rainCells.map((c) => ({ ...c, rain: null }))), [rainGridOn, rainForecastOn, rainCells])
   /* Live rain: the home's own reading (the same radar, stations and nowcast as its rain banner), at the marker. */
   const liveRain = useFogRain(radarLiveOn ? marker : null, stripNow, tz, { radar: layerNow?.radar ?? null })
@@ -2378,7 +2380,8 @@ export function PlanMode({
     if (!v3On || v3At === null || marker === null) return []
     if (weatherLayer === 'radar') {
       if (mapRange === 'live') return [...liveRainBubble(liveRain.rain, v3At, Date.now(), tz, inches)]
-      return rainCells === null ? ['Reading the forecast…'] : [...forecastRainBubble(rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), marker, dayHour(v3At, tz), inches)]
+      /* SIMPLE-8d-0, 3b: the bubble reads the very cells the layer draws (underRain); a failed grid says so. */
+      return [...forecastRainBubbleOr(rainCells === null ? null : rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), rainGridFailed, marker, dayHour(v3At, tz), inches)]
     }
     if (weatherLayer === 'clouds') {
       const at = new Date(v3At)
@@ -2387,7 +2390,7 @@ export function PlanMode({
       return [...cloudBubble(read('cloud_cover'), read('cloud_cover_low'), read('cloud_cover_mid'), read('cloud_cover_high'), day)]
     }
     return []
-  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, tz, inches, briefHours])
+  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, rainGridFailed, tz, inches, briefHours])
   /*
    * The bubble's door: the layer's own page (1.4). Wind's is the one Wind page,
    * Charts over the map (SIMPLE-8, 4.12; "Charts stays on the Wind page"), its

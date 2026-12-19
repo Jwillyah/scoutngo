@@ -529,7 +529,8 @@ export async function rainMaskProtocol(params: { url: string }, abort: AbortCont
   const real = realRainUrl(params.url)
   const body = await rainBytes(real)
   if (abort.signal.aborted) throw new DOMException('cancelled', 'AbortError')
-  const img = await createImageBitmap(new Blob([body]))
+  /* SIMPLE-8d-0, 3b: typed, so no browser has to sniff what the bytes are before it will decode them. */
+  const img = await createImageBitmap(new Blob([body], { type: 'image/png' }))
   const s = surface(img.width, img.height)
   if (s === null) return { data: body }
   s.g.drawImage(img, 0, 0)

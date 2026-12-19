@@ -98,7 +98,7 @@ const ENTRIES = [
 ]
 const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
 /* SIMPLE-8c: the card's one tag, by layer. */
-const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · LIVE|FORECAST)$/ }
+const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST)$/ }
 const CLOCK = '2026-11-02T20:00:00Z'
 
 let problems = 0
@@ -237,6 +237,33 @@ async function v3Walk(page, label, name) {
       await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-${R}.png`) })
     }
   }
+  /*
+   * SIMPLE-8d-0, 3 and 3b: Clouds › Live and Rain (Live, 24 h) at zoom 3, 6 and 9: the layer is on the map
+   * (visible, not faded to nothing) at each, and a picture of each for the report.
+   */
+  const zoom0 = await page.evaluate(() => window.__probe?.map?.getZoom() ?? null)
+  for (const [L, R, ids] of [['clouds', 'live', /^goes-sky/], ['radar', 'live', /^radar/], ['radar', '24h', /^cloud-field|^rain-field|^cloud-forecast/]]) {
+    await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
+    await page.click(`[data-range-pick="${R}"]`)
+    await wait(800)
+    for (const z of [3, 6, 9]) {
+      const on = await page.evaluate(({ z, src }) => {
+        const m = window.__probe?.map ?? null
+        if (m === null) return null
+        m.jumpTo({ zoom: z })
+        const re = new RegExp(src)
+        const op = (l) => { try { const v = l.type === 'raster' ? m.getPaintProperty(l.id, 'raster-opacity') : 1; return typeof v === 'number' ? v : 1 } catch { return 1 } }
+        return (m.getStyle()?.layers ?? []).filter((l) => re.test(l.id) && (m.getLayoutProperty(l.id, 'visibility') ?? 'visible') !== 'none' && op(l) > 0).map((l) => l.id)
+      }, { z, src: ids.source })
+      await wait(2000)
+      looked.zooms = (looked.zooms ?? 0) + 1
+      if (on === null) fail(`${name}, ${L} · ${R} at zoom ${z}: no map`)
+      else if (on.length === 0) fail(`${name}, ${L} · ${R} at zoom ${z}: no ${ids.source} layer drawn`)
+      await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-${R}-z${z}.png`) })
+    }
+  }
+  if (zoom0 !== null) await page.evaluate((z) => window.__probe?.map?.jumpTo({ zoom: z }), zoom0)
+  await wait(600)
   /* The time kept across a layer switch: 24 h, the slider at the middle, Clouds then Rain then Wind keep it. */
   await page.click(`.wmap-chips [data-layer-pick="wind"]`)
   await page.click(`[data-range-pick="24h"]`)

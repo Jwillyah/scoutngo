@@ -18,7 +18,21 @@
  *
  * Nothing here says an area is clear of anything: with no warning in force
  * it returns null and the screens say what they say on any day.
+ *
+ * ONLY A STORM NOW OR WITHIN 3 H (SIMPLE-8d-0, section 5; 8d-1, 6). 13 Dec
+ * 9:37 AM, Sandbridge: "Storm surf · blown out" and "— storm · no color call"
+ * on a 5 kt calm morning. The marine zone (ANZ656) had a Gale Warning issued
+ * 3:47 AM with onset Mon 14 Dec 10:00 AM and a Small Craft Advisory from Mon
+ * 4 AM (api.weather.gov/alerts?zone=ANZ656, kept in
+ * tests/data/alerts-2026-12-13-anz656.json); stormWarnings looked only at
+ * the end, so a warning 24 h off was "in force". Now a warning counts only
+ * from STORM_AHEAD_MS before its onset, and storm mode itself (stormNow) is
+ * what happens at the spot from now to STORM_AHEAD_MS ahead: thunder, heavy
+ * rain, or wind over the blown-out line. Not known: no storm, never a guess.
  */
+
+import { HARD_OFFSHORE_KT } from './surfCall.ts'
+import { MODERATE_MMH } from './rainNow.ts'
 
 /** The NWS warnings that make the home a storm home: wind, water and storm. Advisories and watches do not. */
 export const STORM_EVENTS: readonly string[] = [
@@ -42,6 +56,8 @@ export const STORM_FISH_WORDS = 'Not today · storm'
 
 export interface StormAlertIn {
   event: string
+  /** The NWS's onset (else effective); null or absent when it gave neither (then in force now). */
+  onset?: Date | null
   /** The NWS's end; null when it gave none. */
   ends: Date | null
   /** The alert's page on weather.gov; null when it has none. */
@@ -62,9 +78,13 @@ export interface WarningCard {
 
 const rank = (event: string) => STORM_EVENTS.indexOf(event)
 
-/** The storm warnings in force at `now`, the most severe first (STORM_EVENTS order). */
+/** Storm mode looks this far ahead, and no further: a storm now or within 3 h (SIMPLE-8d-0, 5). */
+export const STORM_AHEAD_MS = 3 * 3_600_000
+
+/** The storm warnings in force at `now` or starting within STORM_AHEAD_MS, the most severe first (STORM_EVENTS order). One that starts tomorrow is not one. */
 export function stormWarnings<A extends StormAlertIn>(alerts: readonly A[], now: Date): A[] {
-  return alerts.filter((a) => rank(a.event) >= 0 && (a.ends === null || a.ends.getTime() > now.getTime())).sort((a, b) => rank(a.event) - rank(b.event))
+  const t = now.getTime()
+  return alerts.filter((a) => rank(a.event) >= 0 && (a.ends === null || a.ends.getTime() > t) && (a.onset == null || a.onset.getTime() <= t + STORM_AHEAD_MS)).sort((a, b) => rank(a.event) - rank(b.event))
 }
 
 /** The card the storm home opens with; null when no storm warning is in force. */
@@ -75,9 +95,69 @@ export function warningCard(alerts: readonly StormAlertIn[], now: Date, clock: (
   return { what: a.event, until, source: 'NWS', url: a.url, words: `${a.event} · ${until} · NWS` }
 }
 
-/** The tiles' words in a storm; null when no storm warning is in force. `clearsAt`: the computed clearing, or null. */
-export function stormTiles(alerts: readonly StormAlertIn[], now: Date, clearsAt: Date | null, clock: (d: Date) => string): { surf: string; fish: string; sky: string | null } | null {
-  if (stormWarnings(alerts, now).length === 0) return null
+/* ------------------------------------------------------- storm mode now */
+
+/** Sustained wind at the spot at or over this blows the water out, any side (the pill's own "blown out" line, src/core/surfCall.ts). */
+export const STORM_WIND_KT = HARD_OFFSHORE_KT
+/** A gust at or over this is a storm's gust: gale force, the NWS's Gale Warning line. */
+export const STORM_GUST_KT = 34
+/** Heavy rain: over the NWS's moderate line, 7.6 mm in the hour (src/core/rainNow.ts MODERATE_MMH). */
+export const STORM_RAIN_MMH = MODERATE_MMH
+/** Lightning this near (two of the 8 km strike cells) in the last STRIKE_FRESH_MS is thunder at the spot. */
+export const THUNDER_KM = 16
+export const STRIKE_FRESH_MS = 30 * 60_000
+/** WMO weather codes for a thunderstorm (95, and 96/99 with hail). */
+const THUNDER_CODES: ReadonlySet<number> = new Set([95, 96, 99])
+const KT_PER_MPS = 1.943844
+
+export interface StormHourIn {
+  at: Date
+  /** The one wind at the spot for that time (src/lib/windNow.ts windAt), m/s; null not known. */
+  mps: number | null
+  gustMps: number | null
+  /** The forecast's WMO weather code for that hour; null not known. */
+  code: number | null
+  /** The forecast's rain for the hour, mm; null not known. */
+  rainMm: number | null
+}
+
+export interface StormNowIn {
+  now: Date
+  /** The spot's hours from now to STORM_AHEAD_MS ahead (others are ignored). */
+  hours: readonly StormHourIn[]
+  /** The nearest lightning strike cell, its distance and frame; null none or not known. */
+  strike: { km: number; frame: Date } | null
+  /** The rain nowcast at the spot (src/lib/useFogRain.ts); null not known. */
+  rain: { state: string; intensity: string | null; startsAt: Date | null } | null
+}
+
+export type StormWhy = 'thunder' | 'heavy rain' | 'wind'
+
+/** Storm mode: why a storm is at the spot now or within STORM_AHEAD_MS, or null. An advisory or a warning on its own never turns it on. */
+export function stormNow(i: StormNowIn): { why: StormWhy } | null {
+  const t = i.now.getTime()
+  const hours = i.hours.filter((h) => h.at.getTime() >= t - 30 * 60_000 && h.at.getTime() <= t + STORM_AHEAD_MS)
+  const fresh = i.strike !== null && t - i.strike.frame.getTime() <= STRIKE_FRESH_MS && i.strike.km <= THUNDER_KM
+  if (fresh || hours.some((h) => h.code !== null && THUNDER_CODES.has(h.code))) return { why: 'thunder' }
+  const r = i.rain
+  const heavyNow = r !== null && r.intensity === 'heavy' && (r.state === 'raining' || (r.state === 'starting' && r.startsAt !== null && r.startsAt.getTime() <= t + STORM_AHEAD_MS))
+  if (heavyNow || hours.some((h) => h.rainMm !== null && h.rainMm > STORM_RAIN_MMH)) return { why: 'heavy rain' }
+  if (hours.some((h) => (h.mps !== null && h.mps * KT_PER_MPS >= STORM_WIND_KT) || (h.gustMps !== null && h.gustMps * KT_PER_MPS >= STORM_GUST_KT))) return { why: 'wind' }
+  return null
+}
+
+/** The tiles' words in a storm; null when storm mode is off (stormNow). `clearsAt`: the computed clearing, or null. */
+export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt: Date | null, clock: (d: Date) => string): { surf: string; fish: string; sky: string | null } | null {
+  if (storm === null) return null
   const sky = clearsAt !== null && clearsAt.getTime() - now.getTime() >= 60_000 ? `Clearing ~${clock(clearsAt)}` : null
   return { surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky }
+}
+
+/**
+ * THE ONE SURF STATE (SIMPLE-8d-0, 5): the Surf tile's badge, its "clean
+ * until" line and the home's "Clean now" card all read this, so they cannot
+ * disagree. In storm mode the badge is the storm's and there is no clean window.
+ */
+export function surfTileState<W>(storm: { surf: string } | null, tag: string | null, window: W | null): { tag: string | null; window: W | null } {
+  return storm !== null ? { tag: storm.surf, window: null } : { tag, window }
 }

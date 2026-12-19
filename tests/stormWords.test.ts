@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fogAt, fogPhrase, LOW_VIS_RAIN, LOW_VIS_WIND, stationFog, type FogSpot } from '../src/core/fogRisk.ts'
-import { STORM_FISH_WORDS, STORM_SURF_WORDS, stormTiles, warningCard } from '../src/core/stormWords.ts'
+import { STORM_AHEAD_MS, STORM_FISH_WORDS, STORM_SURF_WORDS, stormNow, stormTiles, stormWarnings, surfTileState, warningCard, type StormHourIn } from '../src/core/stormWords.ts'
+import { readFileSync } from 'node:fs'
 import { formatClock } from '../src/core/timezone.ts'
 
 /*
@@ -70,11 +71,71 @@ describe('the warning card and the storm tiles', () => {
   it('an advisory, or a warning that has ended, is no storm: null, and nothing is said to be clear', () => {
     expect(warningCard([advisory], now, clock)).toBeNull()
     expect(warningCard([{ ...gale, ends: new Date('2026-11-29T20:00:00Z') }], now, clock)).toBeNull()
-    expect(stormTiles([advisory], now, null, clock)).toBeNull()
   })
   it('storm-safe tiles; the sky only with a computed clearing', () => {
-    expect(stormTiles([gale], now, null, clock)).toEqual({ surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky: null })
-    expect(stormTiles([gale], now, new Date('2026-11-29T22:30:00Z'), clock)!.sky).toBe('Clearing ~5:30 PM')
-    expect(stormTiles([gale], now, now, clock)!.sky).toBeNull()
+    const on = { why: 'wind' as const }
+    expect(stormTiles(null, now, null, clock)).toBeNull()
+    expect(stormTiles(on, now, null, clock)).toEqual({ surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky: null })
+    expect(stormTiles(on, now, new Date('2026-11-29T22:30:00Z'), clock)!.sky).toBe('Clearing ~5:30 PM')
+    expect(stormTiles(on, now, now, clock)!.sky).toBeNull()
+  })
+})
+
+/*
+ * SIMPLE-8d-0, 5 (8d-1, 6): 13 Dec 9:37 AM, Sandbridge, "Storm surf · blown
+ * out" and "— storm · no color call" on a 5 kt calm morning. The NWS's own
+ * record for the marine zone (tests/data/alerts-2026-12-13-anz656.json):
+ * in force at 9:37 AM were a Gale Warning (onset Mon 14 Dec 10 AM) and a
+ * Small Craft Advisory (onset Mon 4 AM). The old rule read only the end.
+ */
+describe('storm mode only for a storm now or within 3 h', () => {
+  const at937 = new Date('2026-12-13T14:37:00Z')
+  type P = { event: string; sent: string; onset: string | null; effective: string; ends: string | null; expires: string; messageType: string }
+  const ANZ656 = JSON.parse(readFileSync('tests/data/alerts-2026-12-13-anz656.json', 'utf8')) as { features: unknown[] }
+  const inForce = (ANZ656.features as { properties: P }[])
+    .map((f) => f.properties)
+    .filter((p) => p.messageType !== 'Cancel' && Date.parse(p.sent) <= at937.getTime() && Date.parse(p.expires) > at937.getTime())
+    .map((p) => ({ event: p.event, onset: new Date(p.onset ?? p.effective), ends: p.ends === null ? null : new Date(p.ends), url: null }))
+  const calm: StormHourIn[] = [0, 1, 2, 3].map((k) => ({ at: new Date(at937.getTime() + k * 3_600_000), mps: 2.6, gustMps: 4, code: 3, rainMm: 0 }))
+  it('the record: at 9:37 AM a Gale Warning and a Small Craft Advisory were in force, both starting Mon', () => {
+    expect(inForce.map((a) => `${a.event} ${a.onset.toISOString()}`).sort()).toEqual(['Gale Warning 2026-12-14T15:00:00.000Z', 'Small Craft Advisory 2026-12-14T09:00:00.000Z'])
+    /* The old rule (the end alone) called the Gale Warning in force: the cause. */
+    expect(inForce.filter((a) => a.event === 'Gale Warning' && a.ends!.getTime() > at937.getTime())).toHaveLength(1)
+  })
+  it('a warning that starts tomorrow is not in force today: no card, no storm', () => {
+    expect(stormWarnings(inForce, at937)).toEqual([])
+    expect(warningCard(inForce, at937, clock)).toBeNull()
+    expect(stormNow({ now: at937, hours: calm, strike: null, rain: null })).toBeNull()
+    expect(stormTiles(stormNow({ now: at937, hours: calm, strike: null, rain: null }), at937, null, clock)).toBeNull()
+  })
+  it('the same warning within 3 h of its onset is in force', () => {
+    const before = new Date(Date.parse('2026-12-14T15:00:00Z') - STORM_AHEAD_MS + 60_000)
+    expect(warningCard(inForce, before, clock)?.what).toBe('Gale Warning')
+  })
+  it('thunder, heavy rain or wind over the blown-out line, now or within 3 h, is a storm', () => {
+    const at = (k: number, o: Partial<StormHourIn>) => calm.map((h, i) => (i === k ? { ...h, ...o } : h))
+    expect(stormNow({ now: at937, hours: at(2, { code: 95 }), strike: null, rain: null })).toEqual({ why: 'thunder' })
+    expect(stormNow({ now: at937, hours: calm, strike: { km: 8, frame: new Date(at937.getTime() - 10 * 60_000) }, rain: null })).toEqual({ why: 'thunder' })
+    expect(stormNow({ now: at937, hours: at(1, { rainMm: 9 }), strike: null, rain: null })).toEqual({ why: 'heavy rain' })
+    expect(stormNow({ now: at937, hours: calm, strike: null, rain: { state: 'raining', intensity: 'heavy', startsAt: null } })).toEqual({ why: 'heavy rain' })
+    expect(stormNow({ now: at937, hours: at(3, { mps: 11 }), strike: null, rain: null })).toEqual({ why: 'wind' })
+    expect(stormNow({ now: at937, hours: at(0, { gustMps: 18 }), strike: null, rain: null })).toEqual({ why: 'wind' })
+  })
+  it('the same, past 3 h or long ago, or moderate, is not', () => {
+    const late = [...calm, { at: new Date(at937.getTime() + 4 * 3_600_000), mps: 15, gustMps: 25, code: 95, rainMm: 20 }]
+    expect(stormNow({ now: at937, hours: late, strike: null, rain: null })).toBeNull()
+    expect(stormNow({ now: at937, hours: calm, strike: { km: 8, frame: new Date(at937.getTime() - 90 * 60_000) }, rain: null })).toBeNull()
+    expect(stormNow({ now: at937, hours: calm, strike: { km: 40, frame: at937 }, rain: null })).toBeNull()
+    expect(stormNow({ now: at937, hours: calm, strike: null, rain: { state: 'raining', intensity: 'moderate', startsAt: null } })).toBeNull()
+    /* 15 kt gusting 25: a breezy day, not a storm. */
+    expect(stormNow({ now: at937, hours: calm.map((h) => ({ ...h, mps: 7.7, gustMps: 12.9 })), strike: null, rain: null })).toBeNull()
+  })
+  it('not known is no storm, never a guess', () => {
+    expect(stormNow({ now: at937, hours: calm.map((h) => ({ ...h, mps: null, gustMps: null, code: null, rainMm: null })), strike: null, rain: null })).toBeNull()
+  })
+  it('one surf state: in storm mode the badge is the storm\'s and there is no clean window; else the call and its window', () => {
+    const w = { to: 1 }
+    expect(surfTileState({ surf: STORM_SURF_WORDS }, 'Fair', w)).toEqual({ tag: STORM_SURF_WORDS, window: null })
+    expect(surfTileState(null, 'Fair', w)).toEqual({ tag: 'Fair', window: w })
   })
 })

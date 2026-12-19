@@ -5,6 +5,7 @@ import type { LatLon } from '../core/geo.ts'
 import { FORECAST_OPACITY, skySourceFor, type SkySource } from '../core/skyTime.ts'
 import { fetchCloudGrid } from './forecast.ts'
 import { snapToFrame } from './goesLayer.ts'
+import { heldNewestGibs, newestGibsFrame } from './gibsNewest.ts'
 import { CROSSFADE_H, forecastShare } from '../core/mapCloudField.ts'
 import { prefetchWindow } from '../core/layerTimeline.ts'
 
@@ -71,12 +72,26 @@ export function useSkyFrames(
    */
   const grids = useRef(new Map<string, ForecastCell[]>())
 
+  /* SIMPLE-8d-0, 3: the newest slot GIBS has published, asked (src/lib/gibsNewest.ts), held 5 min. */
+  const [published, setPublished] = useState<Date | null>(() => heldNewestGibs() ?? null)
+  const satOn = enabled && hasSatellite(layer)
+  useEffect(() => {
+    if (!satOn) return
+    let live = true
+    void newestGibsFrame().then((at) => {
+      if (live) setPublished((was) => (was?.getTime() === at?.getTime() ? was : at))
+    })
+    return () => {
+      live = false
+    }
+  }, [satOn, scrubbedAt === null ? null : Math.floor(scrubbedAt.getTime() / 300_000)]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const source = useMemo(
     () =>
       scrubbedAt === null
         ? null
-        : skySourceFor(scrubbedAt, new Date(), (at) => snapToFrame(at)),
-    [scrubbedAt],
+        : skySourceFor(scrubbedAt, new Date(), (at) => snapToFrame(at), undefined, published),
+    [scrubbedAt, published],
   )
 
   const hourKey =
@@ -148,9 +163,9 @@ export function useSkyFrames(
   const resolved = source ?? fallback
 
   const newest = useMemo(() => {
-    const s = skySourceFor(new Date(), new Date(), (at) => snapToFrame(at))
+    const s = skySourceFor(new Date(), new Date(), (at) => snapToFrame(at), undefined, published)
     return s.kind === 'satellite' ? s.frameAt : null
-  }, [scrubbedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scrubbedAt, published]) // eslint-disable-line react-hooks/exhaustive-deps
   const fading = hasSatellite(layer) && resolved.kind === 'forecast' && resolved.hoursAhead < CROSSFADE_H
   return {
     source: resolved,

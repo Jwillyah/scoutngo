@@ -26,6 +26,7 @@ import { FADE_MS as RAIN_FADE_MS, rainCallKey, SWIPE_AWAY_PX, swipeAxis } from '
 import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { compassPoint } from '../core/field.ts'
 import { distanceMeters } from '../core/geo.ts'
+import { nearestStrike } from '../core/lightning.ts'
 import { wetsuitWords } from '../core/waterTemp.ts'
 import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
@@ -80,7 +81,7 @@ import { LiveSkyDraw } from './LiveSky.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
-import { stormTiles, warningCard } from '../core/stormWords.ts'
+import { stormNow, stormTiles, surfTileState, warningCard } from '../core/stormWords.ts'
 import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
 import { savedTideNear, useTide } from '../lib/useTide.ts'
@@ -281,9 +282,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url ?? null, headline: a.headline, description: a.description, sender: a.sender })),
   ]
   /* Batch SIMPLE-4, Section 4.1: a storm warning in force is the card, in plain words, with its text a tap away; the tiles speak for the storm (src/core/stormWords.ts). */
-  const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, ends: a.ends, url: a.url })), ...(marine ?? []).map((a) => ({ event: a.event, ends: a.ends, url: null }))]
+  /* SIMPLE-8d-0, 5: with its onset, so a warning that starts tomorrow is not in force today. */
+  const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url })), ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: null }))]
   const warn = warningCard(stormAlerts, now, (d) => formatClock(d, timeZone))
-  const storm = stormTiles(stormAlerts, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone))
   /* Batch SIMPLE-4, Section 4.1: in a storm, the water measured against NOAA's prediction at the tide station, and the nearest peak gust, each with its station and time; nothing when not known (src/core/stormFacts.ts). */
   const stormTide = useTide(warn !== null ? venue : null, now)
   const tideOk = stormTide.status === 'ok' && stormTide.predictions.curveSource === 'published' ? stormTide : null
@@ -324,6 +325,18 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const ground = play.inPlay || live === null ? groundOf(getPosition(now, venue.lat, venue.lon).altitude, at('weather_code', now), play.inPlay) : live.ground
 
   const wind = windAt(wx, now, obs)
+  /*
+   * SIMPLE-8d-0, 5: storm mode only for a storm at the spot now or within 3 h (src/core/stormWords.ts stormNow):
+   * the one wind (windAt, station-leaned) and the forecast's code and rain by the hour, the strikes, the rain nowcast.
+   */
+  const stormHours = Array.from({ length: 4 }, (_, k) => {
+    const t = new Date(now.getTime() + k * HOUR)
+    const w = k === 0 ? wind : windAt(wx, t, obs)
+    return { at: t, mps: w?.mps ?? null, gustMps: w?.gustMps ?? null, code: at('weather_code', t), rainMm: at('precipitation', new Date(Math.ceil(t.getTime() / HOUR) * HOUR)) }
+  })
+  const strikeNear = play.now?.strikes == null ? null : nearestStrike(venue, play.now.strikes)
+  const stormOn = stormNow({ now, hours: stormHours, strike: strikeNear, rain: fr.rain === null ? null : { state: fr.rain.state, intensity: fr.rain.intensity, startsAt: fr.rain.startsAt } })
+  const storm = stormTiles(stormOn, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone))
   /* SIMPLE-8, 4.2: this hour's calls and the station's readings go on the phone's scoreboard (src/lib/scoreboardStore.ts); nothing is sent. */
   useScoreboard(venue, wx, obs, now)
   const short = (d: Date) => formatShortClock(d, timeZone)
@@ -333,7 +346,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const surfWin = surfWindow(surf.series, now, daylight)
   const winHour = surfWin === null ? null : windowHour(surf.series, surfWin, now)
   const surfCall = surf.week[0]?.call ?? null
-  const surfTag = storm !== null ? storm.surf : surfCall === null ? null : (surfCall.quality ?? surfCall.size)
+  /* SIMPLE-8d-0, 5: the badge, the "clean until" line and the "Clean now" card from the one surf state. */
+  const surfState = surfTileState(storm, surfCall === null ? null : (surfCall.quality ?? surfCall.size), surfWin)
+  const surfTag = surfState.tag
   const surfPart: SurfPart = {
     /* SIMPLE-8, 4.13: under a foot of face, "Flat" / "Ankle high", the Surf header's words (src/core/surfSizeWords.ts). */
     value: surfCall === null ? null : { text: surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall.words) ?? surfCall.words, shared: { key: 'surf' } },
@@ -342,7 +357,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     far: surf.away?.far ?? null,
     /* Addendum 3, D1.1: the next daylight run (src/core/surfTileSpan.ts), each hour coloured by its quality. */
     bars: surfTileSpan(surf.series, now, daylight).map((h) => ({ v: h.centerFt, on: surfOn(h.tag), at: h.at.getTime(), tone: surfQualityTone(callOf(h, 0)?.quality ?? '') })),
-    window: surfWin === null ? null : { from: surfWin.from.getTime(), to: surfWin.to.getTime(), words: stretchWords(surfWin, now, timeZone), size: callOf(winHour, 0)?.words ?? null, dark: surfWin.dark === true },
+    window: surfState.window === null ? null : { from: surfState.window.from.getTime(), to: surfState.window.to.getTime(), words: stretchWords(surfState.window, now, timeZone), size: callOf(winHour, 0)?.words ?? null, dark: surfState.window.dark === true },
     fun: (() => {
       const f = firstFun(surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: surfOn(h.tag) })), now)
       return f === null || f === 'now' ? f : f.getTime()

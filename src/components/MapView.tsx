@@ -8,6 +8,8 @@ import { CLOUD_UNDER_RAIN, cloudFieldPixels, fieldGrid, FIELD_PX, rainFieldPixel
 const CLOUD_FIELD_SOURCE = 'cloud-field'
 /* SIMPLE-8c, 3: the forecast rain's blue field, over the faint cloud. */
 const RAIN_FIELD_SOURCE = 'rain-field'
+/* SIMPLE-8d-0, 3: how long a satellite or radar tile takes to fade in. */
+const SAT_FADE_MS = 350
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 import { useNumerals } from '../lib/numeralsContext.ts'
 import * as maplibregl from 'maplibre-gl'
@@ -1985,7 +1987,8 @@ export function MapView({
            * recognise. An opaque satellite image of cloud is a weather map,
            * and this app already has a map.
            */
-          paint: { 'raster-opacity': 0.55 },
+          /* SIMPLE-8d-0, 3: each tile fades in as it lands (never a hard blank square popping to picture). */
+          paint: { 'raster-opacity': 0.55, 'raster-fade-duration': SAT_FADE_MS },
         })
       }
 

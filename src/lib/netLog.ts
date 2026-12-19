@@ -125,6 +125,20 @@ export function wherePart(url: string, origin: string): { host: string; path: st
   }
 }
 
+/*
+ * SIMPLE-8d-0, 3: CANCELLED IS NOT FAILED. A pan or a zoom cancels the map's
+ * tiles still in flight (MapLibre aborts them, AbortError); on 12 Dec 4:05 PM
+ * those filled Settings › Debug › Requests that failed with GIBS rows. They stay
+ * in the request log as kind 'abort', and never in the failed list.
+ */
+export const cancelled = (status: number | string): boolean => netKind(status, true) === 'abort'
+/* Addresses asked knowing a 404 is a likely answer (src/lib/gibsNewest.ts probes): a miss there is an answer, not a failure. */
+const expectedMisses = new Set<string>()
+export function expectMiss(url: string): void {
+  expectedMisses.add(url)
+  if (expectedMisses.size > 64) expectedMisses.delete(expectedMisses.values().next().value as string)
+}
+
 /** Wraps the page's fetch once, at start-up (main.tsx). */
 export function watchNet(): void {
   if (installed || typeof window === 'undefined' || typeof window.fetch !== 'function') return
@@ -141,12 +155,13 @@ export function watchNet(): void {
       noteNet({ at: Date.now(), ...where, status: r.status, ms: Math.round(performance.now() - t0), kind: netKind(r.status, navigator.onLine !== false), sw })
       /* Batch SIMPLE-5, Section 0.8: a failed request is kept on the phone for Last errors (src/lib/fetchLog.ts). */
       /* Not the connectivity check, which is answered 400 on purpose (src/lib/connectivity.ts PROBE_URL). */
-      if (r.status >= 400 && !/\/api\/forecast$/.test(url)) noteFailedFetch({ at: Date.now(), ...where, status: r.status, online: navigator.onLine })
+      /* SIMPLE-8d-0, 3: a probe for the newest satellite slot is ASKED to miss (expectMiss): not a request that failed. */
+      if (r.status >= 400 && !/\/api\/forecast$/.test(url) && !(r.status === 404 && expectedMisses.has(url))) noteFailedFetch({ at: Date.now(), ...where, status: r.status, online: navigator.onLine })
       return r
     } catch (error) {
       const status = error instanceof Error ? error.name : 'error'
       noteNet({ at: Date.now(), ...where, status, ms: Math.round(performance.now() - t0), kind: netKind(status, navigator.onLine !== false), sw })
-      noteFailedFetch({ at: Date.now(), ...where, status, online: navigator.onLine })
+      if (!cancelled(status)) noteFailedFetch({ at: Date.now(), ...where, status, online: navigator.onLine })
       throw error
     }
   }

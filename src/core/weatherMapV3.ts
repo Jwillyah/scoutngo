@@ -128,10 +128,12 @@ export interface Tag {
   kind: TagKind
 }
 export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
-export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean }): Tag {
+/* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
+export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
-  return i.satellite === true ? { text: 'SATELLITE · LIVE', kind: 'live' } : FORECAST_TAG
+  if (i.satellite !== true) return FORECAST_TAG
+  return { text: i.satelliteAt != null && i.timeZone !== undefined ? `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}` : 'SATELLITE · LIVE', kind: 'live' }
 }
 
 /* ---------------------------------------------------------------- the bubble */
@@ -180,6 +182,13 @@ export interface RainCell {
  * nearest wet cell worked out from the coordinates. Nothing known: a dash.
  * Never "no rain anywhere": the map shows what the model says, nothing more.
  */
+/** SIMPLE-8d-0, 3b: the rain map's own failure, said as itself: never "Dry here" over a layer that did not load. */
+export const RAIN_MAP_FAILED: Bubble = ["Rain map didn't load"]
+export function forecastRainBubbleOr(cells: readonly RainCell[] | null, failed: boolean, marker: LatLon, when: string, inches: boolean): Bubble {
+  if (failed) return RAIN_MAP_FAILED
+  if (cells === null) return ['Reading the forecast…']
+  return forecastRainBubble(cells, marker, when, inches)
+}
 export function forecastRainBubble(cells: readonly RainCell[], marker: LatLon, when: string, inches: boolean): Bubble {
   const known = cells.filter((c) => c.rain !== null && Number.isFinite(c.rain))
   if (known.length === 0) return ['Rain —', 'the forecast did not say']

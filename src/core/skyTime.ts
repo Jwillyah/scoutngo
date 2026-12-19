@@ -123,11 +123,13 @@ export function skySourceFor(
   now: Date,
   snapToFrame: (at: Date) => Date,
   latencyMs: number = GIBS_LATENCY_MS,
+  /* SIMPLE-8d-0, 3: the newest slot GIBS answered for (src/lib/gibsNewest.ts); the fixed latency only until it is known. */
+  published: Date | null = null,
 ): SkySource {
   const aheadMs = scrubbedAt.getTime() - now.getTime()
 
   if (aheadMs <= 0) {
-    const newest = now.getTime() - latencyMs
+    const newest = published !== null ? Math.min(published.getTime(), now.getTime()) : now.getTime() - latencyMs
     const frameAt = snapToFrame(new Date(Math.min(scrubbedAt.getTime(), newest)))
     const offsetMinutes = Math.abs(scrubbedAt.getTime() - frameAt.getTime()) / 60_000
     return {
