@@ -293,7 +293,9 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
     if (takeDailyModelsAsk(dailyKey, dailyDay)) setDailyAsked(dailyKey)
     /* oxlint-enable react/set-state-in-effect */
   }, [models, settled, seaReady, dailyKey, dailyDay]) // eslint-disable-line react-hooks/exhaustive-deps
-  const waveModels = useWaveModels(models === true || (dailyKey !== null && dailyAsked === dailyKey) ? spot : null)
+  /* SIMPLE-8d-1, Section 1.3: the other models read at the same handoff cell as the call, so the watch and the call read one sea. */
+  const modelsAt = seaOwn.handoff?.cell ?? spot
+  const waveModels = useWaveModels(models === true || (dailyKey !== null && dailyAsked === dailyKey) ? modelsAt : null)
   const seaRaw = useMemo(() => (waveModels === null ? seaOwn : { ...seaOwn, models: waveModels }), [seaOwn, waveModels])
   /* Batch FIX, Section 1: the wind the call reads leans to the one station now, the home's and the Wind page's (src/lib/useStationObs.ts). */
   const near = useStationObs(venue)

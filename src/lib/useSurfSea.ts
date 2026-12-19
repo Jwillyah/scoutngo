@@ -19,7 +19,8 @@ import { readReports, REPORTS_CHANGED } from './fieldReportStore.ts'
 import type { LatLon } from '../core/geo.ts'
 import { latestBuoys, type BuoyReading } from './buoy.ts'
 import { coastFacing } from './coast.ts'
-import { briefWindUrl, fetchBriefWind, fetchMarine, marineUrl, type Hourly } from './tideSheetData.ts'
+import { briefWindUrl, fetchBriefWind, fetchHandoffMarine, fetchMarine, marineUrl, type Hourly } from './tideSheetData.ts'
+import type { Handoff } from '../core/surfHandoff.ts'
 import type { ModelSea } from './waveModels.ts'
 import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
 import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
@@ -44,6 +45,18 @@ export interface SurfSea {
   models?: ModelSea[]
   /** Batch SIMPLE-3, Section 0: the nearest buoy has been asked once (answered or not). */
   buoyAsked?: boolean
+  /** SIMPLE-8d-1, Section 1.3: the offshore cell `marine` was read at (src/core/surfHandoff.ts); absent or null: the beach's own cell. */
+  handoff?: Handoff | null
+}
+
+/** SIMPLE-8d-1, 1.3: the handoff cell's sea, with the beach cell's water temperature (the beach's water, not the open sea's). */
+export function handoffSea(handoff: Hourly, beach: Hourly | null): Hourly {
+  if (beach === null || beach.values.sea_surface_temperature === undefined) return handoff
+  const sst = handoff.times.map((t) => {
+    const i = beach.times.indexOf(t)
+    return i < 0 ? null : (beach.values.sea_surface_temperature[i] ?? null)
+  })
+  return { times: handoff.times, values: { ...handoff.values, sea_surface_temperature: sst } }
 }
 
 /** Batch SIMPLE-3, Section 0: the forecasts, the facing and the buoy have each answered (or said why not): the surf can be called without a second, different answer coming. */
@@ -89,6 +102,9 @@ export function putSurfSea(spot: LatLon, patch: Partial<SurfSea>): void {
   putSea(`${spot.lat.toFixed(3)},${spot.lon.toFixed(3)}`, patch)
 }
 
+/** For tests: what the store holds for a key. */
+export const surfSeaHeld = (key: string): SurfSea | null => seas.get(key) ?? null
+
 /** The store's key for a spot, and its freshness key (src/lib/freshness.ts) for the Surf tile's age. */
 export const surfSeaKey = (spot: LatLon): string => `${spot.lat.toFixed(3)},${spot.lon.toFixed(3)}`
 export const surfSeaFresh = (spot: LatLon): string => freshKey('surf-sea', surfSeaKey(spot))
@@ -111,7 +127,9 @@ export function watchSurfSea(key: string, at: LatLon): () => void {
       const put = (patch: Partial<SurfSea>) => putSea(key, patch)
       const fresh = { maxAgeMs: STALE_AFTER_MS, wait: true }
       const [m, w] = await Promise.all([fetchMarine(at, fresh).catch(() => null), fetchBriefWind(at, fresh).catch(() => null)])
-      put({ status: 'ready', ...(m === null ? {} : { marine: m.value }), ...(w === null ? {} : { wind: w }) })
+      /* SIMPLE-8d-1, 1.3: once the handoff cell has answered, the beach cell's sea never goes back over it (one answer, not two). */
+      const keepHandoff = seas.get(key)?.handoff != null
+      put({ status: 'ready', ...(m === null || keepHandoff ? {} : { marine: m.value }), ...(w === null ? {} : { wind: w }) })
       const before = seas.get(key)
       let facing: number | null | undefined = before?.facingState === 'ok' || before?.facingState === 'inland' ? (before?.facing ?? null) : undefined
       if (facing === undefined) {
@@ -122,6 +140,11 @@ export function watchSurfSea(key: string, at: LatLon): () => void {
           facing: facing ?? null,
           facingState: f === 'inland' ? 'inland' : f === 'unavailable' ? 'unavailable' : 'ok',
         })
+      }
+      /* SIMPLE-8d-1, Section 1.3: the sea read at the spot's own offshore handoff cell, out of the coastal cell that dissipated it (measurements/2026-12-12-big-swell.md). Unanswered: the beach cell's stays. */
+      if (facing !== undefined && facing !== null) {
+        const h = await fetchHandoffMarine(at, facing, fresh).catch(() => null)
+        if (h !== null) put({ marine: handoffSea(h.value.marine, m?.value ?? seas.get(key)?.marine ?? null), handoff: h.value.handoff })
       }
       const all = await latestBuoys(at, facing ?? null).catch(() => null)
       const buoy = all === null ? null : (all[0] ?? null)

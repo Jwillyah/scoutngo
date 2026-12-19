@@ -6,6 +6,7 @@
  * nothing about the phone. Asked in GMT so every time parses as an instant.
  */
 import type { LatLon } from '../core/geo.ts'
+import { HANDOFF_KM, handoffCandidates, meanSea, pickHandoff, type Handoff } from '../core/surfHandoff.ts'
 import type { TideExtreme } from '../core/tide.ts'
 import { parseExtremes, PREDICTIONS_URL, APPLICATION } from './noaa.ts'
 import { reportNetwork } from './netState.ts'
@@ -265,4 +266,38 @@ export async function fetchMarine(at: LatLon, fresh: AskFresh = {}) {
     const h = parseHourly(p, MARINE_NAMES)
     return h !== null && h.values.wave_height.some((v) => v !== null) ? h : null
   }, fresh)
+}
+
+/*
+ * THE SEA AT THE HANDOFF CELL (SIMPLE-8d-1, Section 1.3; src/core/surfHandoff.ts).
+ * One request, every candidate along the beach's normal (each to 2 decimals;
+ * the forecast edge snaps them to its 0.05° grid), the same names as
+ * fetchMarine's. The pick is computed on the phone from the answer. The
+ * water temperature stays the beach cell's (read from fetchMarine's answer by
+ * the caller): it is the beach's water, not the open sea's.
+ */
+export function handoffMarineUrl(points: readonly LatLon[]): string {
+  const params = new URLSearchParams({ latitude: points.map((p) => p.lat.toFixed(2)).join(','), longitude: points.map((p) => p.lon.toFixed(2)).join(','), hourly: MARINE_NAMES.join(','), forecast_days: '7', timezone: 'GMT' })
+  return `${MARINE_URL}?${params}`
+}
+
+/** The answer read: each candidate's cell (the answer's own coordinate, else the one asked) and series, and the handoff picked; null when no candidate has sea. */
+export function parseHandoff(payload: unknown, asked: readonly LatLon[]): { handoff: Handoff; marine: Hourly } | null {
+  const list = Array.isArray(payload) ? payload : [payload]
+  if (list.length !== asked.length) return null
+  const series = list.map((p) => parseHourly(p, MARINE_NAMES))
+  const cells = list.map((p, i) => {
+    const o = p as { latitude?: unknown; longitude?: unknown } | null
+    const lat = typeof o?.latitude === 'number' ? o.latitude : asked[i].lat
+    const lon = typeof o?.longitude === 'number' ? o.longitude : asked[i].lon
+    return { km: HANDOFF_KM[i] ?? i, cell: { lat, lon }, meanHsM: meanSea(series[i]?.values.wave_height) }
+  })
+  const handoff = pickHandoff(cells)
+  const marine = handoff === null ? null : series[handoff.index]
+  return handoff === null || marine === null ? null : { handoff, marine }
+}
+
+export async function fetchHandoffMarine(spot: LatLon, facingDeg: number, fresh: AskFresh = {}) {
+  const asked = handoffCandidates(spot, facingDeg)
+  return liveOrSaved(`handoff|${spot.lat.toFixed(3)},${spot.lon.toFixed(3)}|${Math.round(facingDeg)}`, handoffMarineUrl(asked), (p) => parseHandoff(p, asked), fresh)
 }
