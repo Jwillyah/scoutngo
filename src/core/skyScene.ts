@@ -166,7 +166,7 @@ const listWords = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slic
  * light (by their height's name), the gap, the fog. Nothing the state does
  * not say; with nothing known, "The forecast did not say."
  */
-export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog' | 'facingDeg'>, layers: readonly SceneLayer[]): string {
+export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog' | 'facingDeg'>, layers: readonly SceneLayer[], thin = false): string {
   const lit = layers.filter((l) => l.lit)
   const dark = layers.filter((l) => !l.lit)
   const fogHigh = s.fog?.level === 'high'
@@ -182,6 +182,13 @@ export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog
     const levels = new Set(dark.map((l) => l.name)).size
     const where = levels === 3 ? 'Clouds at all 3 levels' : levels === 2 ? 'Clouds at 2 levels' : `${LEVEL_WORD[dark[0].name]} cloud`
     parts.push(`${where} · ${s.gap === 'open' || s.gap === 'partial' ? 'not expected to light' : 'no gap toward the sun expected'}`)
+  } else if (s.call !== null && thin) {
+    /*
+     * SIMPLE-8d-1, 3.6 (8d-1b, 3.1): some cloud the forecast gave, too thin
+     * to draw (under SCENE_MIN_COVER): Jwilly's words for it. "No cloud to
+     * light" only when the forecast gave none at all.
+     */
+    parts.push('Only a thin cloud band low on the horizon')
   } else if (s.call !== null) {
     parts.push('No cloud to light')
   }
@@ -231,6 +238,6 @@ export function skyScene(s: SkySceneIn): SkySceneOut | null {
     fog,
     ground,
     glint,
-    sentence: refused ? (s.why ?? 'Not expected to light') : sceneSentence(s, layers),
+    sentence: refused ? (s.why ?? 'Not expected to light') : sceneSentence(s, layers, s.layers.some((l) => l.cover !== null && l.cover > 0 && !drawn.includes(l))),
   }
 }

@@ -109,6 +109,7 @@
   display: block;
   padding: 0;
 }
+/* SIMPLE-8d-1b 3.1: .spage__more was the More details button; it is now the section, so no underline (only real links) and no hand cursor. */
 .spage__more {
   min-height: 44px;
   padding: 0;
@@ -118,8 +119,6 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
-  text-decoration: underline;
-  cursor: pointer;
 }
 .spage__when {
   font-size: var(--text-sm);

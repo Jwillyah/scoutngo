@@ -206,10 +206,11 @@ try {
     await ev(`document.querySelectorAll('.bsky__page')[1]?.scrollIntoView({ inline: 'start' })`)
     await wait(1500)
     const l = JSON.parse(
-      await ev(`JSON.stringify((() => { const pg = document.querySelectorAll('.bsky__page')[1]; return { sub: document.querySelector('.bsky .ppage__sub')?.textContent, big: pg.querySelector('[data-bsky-best]')?.textContent, rows: [...pg.querySelectorAll('.bsky__row[data-bsky-rank]')].map((b) => b.querySelector('.bsky__rname')?.textContent + ' ' + b.querySelector('.bsky__pill')?.textContent), here: pg.querySelector('.bsky__row--here .bsky__rname')?.textContent, remind: pg.querySelector('[data-bsky-remind]')?.textContent ?? null, show: !!pg.querySelector('.bsky__btn--main') } })())`),
+      await ev(`JSON.stringify((() => { const pg = document.querySelectorAll('.bsky__page')[1]; return { title: document.querySelector('.bsky .ppage__title')?.textContent, sub: document.querySelector('.bsky .ppage__sub')?.textContent, big: pg.querySelector('[data-bsky-best]')?.textContent, rows: [...pg.querySelectorAll('.bsky__row[data-bsky-rank]')].map((b) => b.querySelector('.bsky__rname')?.textContent + ' ' + b.querySelector('.bsky__pill')?.textContent), here: pg.querySelector('.bsky__row--here .bsky__rname')?.textContent, remind: pg.querySelector('[data-bsky-remind]')?.textContent ?? null, show: !!pg.querySelector('.bsky__btn--main') } })())`),
     )
     console.log(`  page 2: ${JSON.stringify(l)}`)
-    if (l.sub !== 'near you · tonight') fail(`${label}: page 2's line reads ${JSON.stringify(l.sub)}`)
+    /* SIMPLE-8d-1b 3.1: one title on every page, page 1's. */
+    if (l.title !== m.title || l.sub !== m.sub) fail(`${label}: page 2 is titled ${JSON.stringify([l.title, l.sub])}, page 1 ${JSON.stringify([m.title, m.sub])}`)
     if (!/^Best \d+ mi [NESW]+$/.test(l.big ?? '')) fail(`${label}: page 2's headline reads ${JSON.stringify(l.big)}`)
     if (l.rows.length !== 3 || l.rows[0] !== 'Lynnhaven Inlet Good') fail(`${label}: the ranked rows are ${JSON.stringify(l.rows)}`)
     if (!/^Where you are · /.test(l.here ?? '')) fail(`${label}: no "Where you are" row`)

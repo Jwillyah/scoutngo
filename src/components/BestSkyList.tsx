@@ -8,6 +8,7 @@ import type { BestSky, BestSkyEvent } from '../lib/useBestSky.ts'
 import { BEST_WORD, clockSpan, gridSummary, radiusWords } from '../core/bestSkyWords.ts'
 import { CallPill, RadiusChips, WordPill } from './bestSkyBits.tsx'
 import { colorMapWords, remindShown, type OneSkyCall } from '../core/oneSkyCall.ts'
+import { SpotMark } from './SpotMark.tsx'
 
 /*
  * PAGE 2 · THE LIST (Batch BEST SKY, Section 4; board BestSky_Card). "Best
@@ -47,7 +48,10 @@ export function BestSkyList({ venue, placeName, radius, sky, top, call, miles, t
           ))}
           <li>
             <div className="bsky__row bsky__row--here">
-              <span className="bsky__n bsky__n--here" aria-hidden="true" />
+              {/* SIMPLE-8d-1b 3.1: one mark for you on every page, the map's dot and ring (src/components/SpotMark.tsx), not a blue ring of its own. */}
+              <svg className="bsky__n bsky__n--here" viewBox="-16 -16 32 32" aria-hidden="true">
+                <SpotMark x={0} y={0} className="bsky__you" />
+              </svg>
               <span className="bsky__rtext">
                 <span className="bsky__rname">Where you are · {placeName}</span>
                 <span className="bsky__rline">{sky.here === null ? '—' : sky.here.why.join(' · ')}</span>

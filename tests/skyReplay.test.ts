@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { eventCall } from '../src/core/briefing.ts'
+import { fireVerdict } from '../src/core/fireOutlook.ts'
+import { parseMetarSky, type MetarSky } from '../src/core/metar.ts'
+import { skyStep, type SkyStep } from '../src/core/skyStep.ts'
+import { parseFirePaths, pathsAt } from '../src/lib/skyFireData.ts'
+
+/*
+ * THE SKY REPLAY, 9-14 DEC (SIMPLE-8d-1b, 3.3). The real sky call
+ * (fireVerdict -> eventCall -> skyStep, the path every page reads through
+ * oneSkyCall) fed the forecast as it was issued for each sunset, near Norfolk
+ * and at Lynnhaven Inlet.
+ *
+ * THE INPUTS (measurements/replay/, the run in measurements/2026-12-19-sky-replay.md):
+ *   - sky-<date>-<venue>-sunset.json: Open-Meteo's Historical Forecast API
+ *     (historical-forecast-api.open-meteo.com, the runs as issued, stitched
+ *     from each run's first hours; not the reanalysis archive), the app's own
+ *     query (src/lib/skyFireData.ts firePathsUrl) with the host swapped.
+ *   - korf-sunset-metars-2026-12-09-14.txt: KORF's METARs from the IEM ASOS
+ *     archive, the station the page reads near Norfolk.
+ * NOT KEPT, and nothing can rebuild them now: the GOES frame toward the sun
+ * and the line stations' reports the gap read uses. So the replay is the
+ * page with no satellite and no gap read: what the forecast and the airport
+ * alone make of each evening.
+ *
+ * THE PAGE: 90 minutes before sunset (an afternoon check), the airport's
+ * latest report before it.
+ */
+const METARS = readFileSync('measurements/replay/korf-sunset-metars-2026-12-09-14.txt', 'utf8')
+  .split('\n')
+  .filter((l) => l.startsWith('ORF,'))
+  .map((l) => {
+    const [, t, m] = l.split(',')
+    return { at: new Date(`${t.replace(' ', 'T')}:00Z`), sky: parseMetarSky(m), raw: m }
+  })
+  .filter((m): m is { at: Date; sky: MetarSky; raw: string } => m.sky !== null)
+
+const LEAD_MIN = 90
+
+function replay(date: string, venueId: 'norfolk' | 'lynnhaven') {
+  const fx = JSON.parse(readFileSync(`measurements/replay/sky-${date}-${venueId}-sunset.json`, 'utf8')) as { payload: unknown; hour: string; event: string; venue: { lat: number; lon: number } }
+  const paths = pathsAt(parseFirePaths(fx.payload)!, fx.hour)
+  const event = new Date(fx.event)
+  const now = new Date(event.getTime() - LEAD_MIN * 60_000)
+  const report = METARS.filter((m) => m.at.getTime() <= now.getTime()).sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null
+  const station = report === null ? null : { sky: report.sky, at: report.at }
+  const verdict = fireVerdict(paths, { event, kind: 'sunset', venue: fx.venue, aod: null, station })
+  const read = eventCall(verdict, 'sunset', event, now, null, { venue: fx.venue, sky: station })
+  return { paths, verdict, read, report, step: skyStep(read) }
+}
+
+const evidence = (r: ReturnType<typeof replay>) =>
+  `step ${r.step} ${r.read.call} · ${r.verdict?.line} ${r.verdict?.agree}/${r.verdict?.of} · line low+mid ${JSON.stringify(r.verdict?.lineCover?.map((x) => (x === null ? null : Math.round(x))))} · ${r.report?.raw.split(' ').slice(0, 6).join(' ') ?? 'no report'} · ${r.read.why}`
+
+const within = (step: SkyStep | null, lo: number, hi: number) => step !== null && step >= lo && step <= hi
+
+describe('the sky replay, 9-14 Dec, sunset', () => {
+  for (const venue of ['norfolk', 'lynnhaven'] as const) {
+    /*
+     * 9 Dec, expect 1-2 (solid overcast by about 5:10, no colour). GOT 3. The
+     * forecast as issued put low+mid at 85-95% along the whole line but 2 of 5
+     * models (GEM: low 0, mid 35-78) still lit high cloud, so the models say
+     * Maybe. The cap needs something SEEN overcast, and nothing was in time:
+     * KORF said CLR at 19:51Z and FEW120 at 20:51Z (ASOS sees only to
+     * 12,000 ft); the OVC110 deck was reported at 21:51Z, three minutes after
+     * sunset. The satellite, which
+     * would have seen it, was not kept. Not tuned: the rule needs an
+     * observation, and the replay has none.
+     */
+    it.fails(`9 Dec ${venue}: 1-2`, () => {
+      const r = replay('2026-12-09', venue)
+      expect(within(r.step, 1, 2), evidence(r)).toBe(true)
+    })
+    /*
+     * 11 Dec, expect 4+ (fire). GOT 3. The forecast had the line clear of
+     * low and mid (34% overhead falling to 0) under KORF's BKN080 (19:51Z),
+     * OVC100 (20:51Z): the lit-from-under shape. But only 0-1 of 5 models lit anything, and a Go
+     * needs the gap toward the sun seen open (briefing.ts A1.1), which only
+     * the line stations or the satellite can say. Neither was kept. Not
+     * tuned: raising a 1-of-5 forecast to Good with nothing seen is the
+     * 4 Dec miss.
+     */
+    it.fails(`11 Dec ${venue}: 4+`, () => {
+      const r = replay('2026-12-11', venue)
+      expect(within(r.step, 4, 5), evidence(r)).toBe(true)
+    })
+  }
+  it('12 Dec norfolk: 3', () => {
+    const r = replay('2026-12-12', 'norfolk')
+    expect(r.step, evidence(r)).toBe(3)
+  })
+  /*
+   * 12 Dec Lynnhaven, expect 3. GOT 1, "no clouds to catch the light": the
+   * forecast's high cloud on Lynnhaven's line (15 km east of Norfolk's) is
+   * 0-7% over the first 50 km in every model but ECMWF (29%), where
+   * Norfolk's is 0-66%. A forecast difference, not the rule's.
+   */
+  it.fails('12 Dec lynnhaven: 3', () => {
+    const r = replay('2026-12-12', 'lynnhaven')
+    expect(r.step, evidence(r)).toBe(3)
+  })
+  for (const venue of ['norfolk', 'lynnhaven'] as const) {
+    /*
+     * 13 Dec, expect 1-2 (overcast). GOT 3. KORF reported BKN050 at 19:51Z
+     * and CLR (nothing under 12,000 ft) at 20:51Z and 21:51Z, and the forecast's low+mid along the line
+     * was 54-91%, broken, not a full deck: 1-3 of 5 models lit cloud. Only
+     * a deck above the airport's reach could have been the overcast, and
+     * only the satellite would have seen it. Not kept.
+     */
+    it.fails(`13 Dec ${venue}: 1-2`, () => {
+      const r = replay('2026-12-13', venue)
+      expect(within(r.step, 1, 2), evidence(r)).toBe(true)
+    })
+    it(`14 Dec ${venue}: 1 (rain, the lid of cloud)`, () => {
+      const r = replay('2026-12-14', venue)
+      expect(r.step, evidence(r)).toBe(1)
+    })
+  }
+  it('the inputs are the forecast as issued, from the historical forecast API, and carry no personal identifier', () => {
+    for (const d of ['09', '11', '12', '13', '14']) {
+      for (const v of ['norfolk', 'lynnhaven']) {
+        const fx = JSON.parse(readFileSync(`measurements/replay/sky-2026-12-${d}-${v}-sunset.json`, 'utf8')) as { url: string; source: string }
+        expect(fx.url.startsWith('https://historical-forecast-api.open-meteo.com/v1/forecast?')).toBe(true)
+        expect(fx.url).not.toMatch(/email|user|name=/i)
+      }
+    }
+  })
+})

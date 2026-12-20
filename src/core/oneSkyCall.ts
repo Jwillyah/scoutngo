@@ -40,6 +40,23 @@ export function oneSkyCall(read: StepEvidence | null | undefined): OneSkyCall {
   return { step, word: stepWord(step), dots: step === null ? null : stepDots(step) }
 }
 
+/*
+ * ONE COLOR WINDOW (SIMPLE-8d-1, 3.6; 8d-1b 3.1). Color tonight's three pages
+ * said "color 4:43–5:05" from the sun's clock (src/lib/useBestSky.ts
+ * nextColorEvent: 6 min before sunset to 16 after) while the Sky page said
+ * the call's window, worked out from the lit layers (src/core/fireOutlook.ts
+ * lookWindow). Now the call's window, when the call has one, is the event's
+ * on every page; set up and peak go with it. No window in the call: the
+ * sun's clock, as before.
+ */
+export function colorEvent<E extends { colorFrom: Date; colorTo: Date; setUp: Date; peak: Date }>(ev: E, read: { colorFrom?: Date | null; colorTo?: Date | null; setUp?: Date | null; peak?: Date | null } | null | undefined): E {
+  if (read?.colorFrom == null || read.colorTo == null) return ev
+  const from = read.colorFrom
+  const to = read.colorTo
+  const peak = read.peak != null && read.peak >= from && read.peak <= to ? read.peak : ev.peak >= from && ev.peak <= to ? ev.peak : new Date((from.getTime() + to.getTime()) / 2)
+  return { ...ev, colorFrom: from, colorTo: to, setUp: read.setUp ?? new Date(from.getTime() - 10 * 60_000), peak }
+}
+
 /** A sky call within this of Color tonight's event speaks for it (the half hour the Sky page and the home already use). */
 export const SAME_EVENT_MS = 30 * 60_000
 

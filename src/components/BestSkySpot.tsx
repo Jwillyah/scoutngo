@@ -10,6 +10,11 @@ import { clockSpan } from '../core/bestSkyWords.ts'
 import { WordPill } from './bestSkyBits.tsx'
 import type { OneSkyCall } from '../core/oneSkyCall.ts'
 import '../styles/bestsky-spot.css'
+import { SpotMark } from './SpotMark.tsx'
+import { markLabelX } from '../core/spotMark.ts'
+
+/** Where WHY HERE draws you: the shared mark at half size, centred at (x, y). */
+const YOU_MARK = { x: 228, y: 70, scale: 0.5 } as const
 
 /*
  * PAGE 3 · THE SPOT (Batch BEST SKY, Section 5; board BestSky_Spot). The
@@ -145,8 +150,12 @@ function WhyHere({ ranked, ev }: { ranked: RankedSpot; ev: BestSkyEvent }) {
           {ranked.why[1]}
         </text>
       )}
-      <path d="M224 66 L236 66 L230 78 Z" className="bsky__youmark" />
-      <text x="244" y="76" className="bsky__plab bsky__plab--dim">
+      {/* SIMPLE-8d-1b 3.1: you, in the one mark the map and the list draw. */}
+      {/* SIMPLE-8d-1c 3: the word starts past the mark's right edge (it was centred on 244, its "y" under the mark). */}
+      <g transform={`translate(${YOU_MARK.x} ${YOU_MARK.y}) scale(${YOU_MARK.scale})`}>
+        <SpotMark x={0} y={0} className="bsky__you" />
+      </g>
+      <text x={markLabelX(YOU_MARK.x, YOU_MARK.scale)} y={YOU_MARK.y + 4} className="bsky__plab bsky__plab--dim bsky__plab--start" data-you-label>
         you
       </text>
       <title>{`${ev.kind} ${Math.round(ev.azimuth)}°`}</title>

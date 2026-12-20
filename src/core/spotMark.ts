@@ -31,3 +31,9 @@ export function spotMarkSvg(m: typeof SPOT_MARK = SPOT_MARK) {
     dot: { r: m.dot },
   }
 }
+
+/** A label's left edge (text-anchor start) beside the mark centred at `cx`, drawn at `scale`: past its outer rim plus `gap`, so the word never sits under it. */
+export function markLabelX(cx: number, scale: number, gap = 4, m: typeof SPOT_MARK = SPOT_MARK): number {
+  const e = spotMarkSvg(m).edge
+  return cx + (e.x + e.w + e.stroke / 2) * scale + gap
+}

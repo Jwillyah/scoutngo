@@ -1,6 +1,7 @@
 import { buildingsBox, type Box as BuildingsBox } from '../core/buildingsBox.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { skyWordNowFor } from '../lib/skyWordNow.ts'
+import { sunHiddenAt } from '../lib/useSkyCalls.ts'
 import { ScreenBoundary, ScreenFailCard } from './ScreenBoundary.tsx'
 import { markScreenOpen, recordError } from '../lib/errorLog.ts'
 import { NetDebug } from './NetDebug.tsx'
@@ -2081,6 +2082,7 @@ export function PlanMode({
     const tz = venueWindow?.timeZone ?? null
     const sunAlt = venue === null || scrubbedAt === null ? null : getPosition(scrubbedAt, venue.lat, venue.lon).altitude
     const golden = goldenChip(goldenLeft)
+    const sunHidden = venue !== null && scrubbedAt !== null && sunHiddenAt(venue, scrubbedAt, venueCloud?.low ?? null, venueCloud?.mid ?? null)
     const facing = windFacing !== null && windFacing.key === windSpotKey ? windFacing.deg : null
     const side = windFrom === null || facing === null ? null : windToBeach(windFrom, facing)
     const sunUp = (sunAlt ?? -1) > -0.8
@@ -2088,7 +2090,8 @@ export function PlanMode({
     const sky = atNow && venue !== null ? (skyWordNowFor(venue) ?? skyNowFromLayers(venue, null, layers, stationObs, new Date())?.word ?? null) : (skyCondition({ code: null, layers, day: sunUp, station: null })?.word ?? null)
     const turn = tideCell(nextTurn, tz)
     return [
-      { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz) ?? 'not known'}` },
+      /* SIMPLE-8d-1b 3.2: the sky call's "sun behind cloud" (src/lib/useSkyCalls.ts sunHiddenAt), the home's own. */
+      { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden) ?? 'not known'}` },
       {
         kind: 'wind',
         label: 'WIND',

@@ -95,6 +95,9 @@ describe('the tone and the one sentence', () => {
     expect(skyScene({ ...base, call: 'Skip', fog: null, gap: null, layers: three })!.sentence).toBe('Clouds at all 3 levels · no gap toward the sun expected')
     expect(skyScene({ ...base, call: null, fog: null, layers: [] })!.sentence).toBe('The forecast did not say.')
     expect(skyScene({ ...base, call: 'Skip', fog: null, layers: [] })!.sentence).toBe('No cloud to light.')
+    /* SIMPLE-8d-1b 3.1: cloud the forecast gave but too thin to draw is a thin band, not "no cloud". */
+    expect(skyScene({ ...base, call: 'Skip', fog: null, layers: [{ layer: 'high', baseFt: 25000, cover: 6, lit: false, measured: false, by: null }] })!.sentence).toBe('Only a thin cloud band low on the horizon.')
+    expect(skyScene({ ...base, call: 'Skip', fog: null, layers: [{ layer: 'high', baseFt: 25000, cover: 0, lit: false, measured: false, by: null }] })!.sentence).toBe('No cloud to light.')
   })
 })
 

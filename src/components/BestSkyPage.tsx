@@ -6,7 +6,7 @@ import { DEFAULT_RADIUS, useBestSky } from '../lib/useBestSky.ts'
 import { useBriefing } from '../lib/useBriefing.ts'
 import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { inlandFirst } from '../core/fogInland.ts'
-import { colorMapChosen, colorMapTop, noSpotWords, oneSkyCall, readForEvent } from '../core/oneSkyCall.ts'
+import { colorEvent, colorMapChosen, colorMapTop, noSpotWords, oneSkyCall, readForEvent } from '../core/oneSkyCall.ts'
 import { BestSkyList } from './BestSkyList.tsx'
 import { BestSkyMap } from './BestSkyMap.tsx'
 import { BestSkySpot } from './BestSkySpot.tsx'
@@ -52,7 +52,8 @@ export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = []
   const one = useSkyCalls(useBriefing(venue, timeZone, now, true), venue, now, timeZone)
   const evCall = ev === null ? null : one[ev.kind]
   const fogLine = evCall !== null && ev !== null && Math.abs(evCall.event.getTime() - ev.at.getTime()) < 30 * 60_000 ? (evCall.fog?.line ?? null) : null
-  const sky = { ...found, ranked: inlandFirst(found.ranked, fogLine !== null) }
+  /* SIMPLE-8d-1b 3.1: one colour window, the call's (src/core/oneSkyCall.ts colorEvent), on all three pages. */
+  const sky = { ...found, ranked: inlandFirst(found.ranked, fogLine !== null), event: ev === null ? null : colorEvent(ev, readForEvent(one, ev)) }
   /* Sideways only, and each page from its top: the three share one vertical scroller, so a page would otherwise open at the last one's depth. */
   const toTop = () => track.current?.closest('.ppage__body')?.scrollTo({ top: 0 })
   const go = (i: number) => {
@@ -72,8 +73,9 @@ export function BestSkyPage({ venue, placeName, timeZone, now, miles, saved = []
   }
   const when = ev === null ? 'next' : ev.kind === 'sunset' ? (sameDay(ev.at, now, timeZone) ? 'tonight' : 'tomorrow evening') : sameDay(ev.at, now, timeZone) ? 'this morning' : 'tomorrow morning'
   /* Page 1 is named as its board: "Color tonight · sunset 4:56". SIMPLE-8, 1.4: tomorrow's sunrise (the Sunrise card's door) is not "this morning". */
-  const title = page === 0 ? (ev === null ? 'Color tonight' : `Color ${when}`) : "Where's the color?"
-  const sub = page === 0 ? (ev === null ? 'next sunrise or sunset' : `${ev.kind} ${formatClock(ev.at, timeZone)}`) : `near you · ${when}`
+  /* SIMPLE-8d-1, 3.6 (8d-1b 3.1): one title on all three pages; it changed to "Where's the color?" on a swipe. */
+  const title = ev === null ? 'Color tonight' : `Color ${when}`
+  const sub = ev === null ? 'next sunrise or sunset' : `${ev.kind} ${formatClock(ev.at, timeZone)}`
 
   return (
     <PageShell kind="bsky" title={title} sub={sub} ground="night" onBack={onBack} how={<BestSkyHow asked={sky.asked} satAt={sky.satAt} timeZone={timeZone} />}>

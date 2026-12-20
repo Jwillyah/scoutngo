@@ -3,6 +3,7 @@ import type { LatLon } from '../core/geo.ts'
 import { skyCalls, type SkyCalls } from '../core/skyCall.ts'
 import { holdSkyCalls, type HeldCall } from '../core/skyCallHold.ts'
 import { skyStep } from '../core/skyStep.ts'
+import { sunBehindCloud } from '../core/overcastCap.ts'
 import { markStep, stepsKey } from './skyCallSteps.ts'
 import { formatClock } from '../core/timezone.ts'
 import { hourlyAt } from './tideSheetData.ts'
@@ -29,6 +30,32 @@ const HELD = new Map<string, HeldCall>()
 
 /** The spot's name in the held calls and the kept steps: "36.851,-75.980". */
 export const skyPlace = (venue: LatLon): string => `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`
+
+/** How near an event a moment is for that event's call to speak for its light: the golden hour either side of it. */
+export const LIGHT_NEAR_MS = 90 * 60_000
+
+/** The held call's read for the event nearest `at`, within LIGHT_NEAR_MS: the one every screen shows. Null when none is held. */
+export function heldReadNear(venue: LatLon, at: Date, store: ReadonlyMap<string, HeldCall> = HELD): HeldCall['shown']['read'] | null {
+  const place = skyPlace(venue)
+  let best: { gap: number; read: HeldCall['shown']['read'] } | null = null
+  for (const [k, h] of store) {
+    const [p, , ev] = k.split('|')
+    const gap = Math.abs(Number(ev) - at.getTime())
+    if (p === place && gap <= LIGHT_NEAR_MS && (best === null || gap < best.gap)) best = { gap, read: h.shown.read }
+  }
+  return best?.read ?? null
+}
+
+/*
+ * SIMPLE-8d-1b, 3.2: ONE "SUN BEHIND CLOUD". The home's Shoot line and the
+ * planner's LIGHT cell both ask this: the held call (capped for overcast,
+ * src/core/overcastCap.ts) for the event at that moment, and the spot's low
+ * and mid cloud at that hour. Before, the planner asked lightCell with no
+ * sky call and promised "Golden light · N min left" under the capped Flat.
+ */
+export function sunHiddenAt(venue: LatLon, at: Date, low: number | null, mid: number | null, store: ReadonlyMap<string, HeldCall> = HELD): boolean {
+  return sunBehindCloud(heldReadNear(venue, at, store), low, mid)
+}
 
 export function useSkyCalls(brief: Briefing, venue: LatLon | null, now: Date, timeZone: string): SkyCalls {
   const minute = Math.floor(now.getTime() / 60_000)

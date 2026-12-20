@@ -747,6 +747,17 @@ html:has(.mode-plan),
 html:has(.mode-plan) body {
   background: linear-gradient(180deg, var(--d-night-top), var(--d-night-low));
 }
+/*
+ * SIMPLE-8d-1c 3 (the brown strip): a night page with no sky of its own
+ * (Color tonight) opens over the home, whose drawn sky is still mounted, so
+ * the rule above painted the document the HOME's sky foot: at sunset a warm
+ * brown band under the page's navy. Such a page wears its own ground's foot.
+ * Same weight as the sky-foot rule, and after it, so it wins.
+ */
+html:has(.dpage.home--night:not(:has(.skyglass))),
+html:has(.dpage.home--night:not(:has(.skyglass))) body {
+  background: var(--d-night-low);
+}
 
 /* Batch TRUTH, Section 5: nothing drawn under the status bar on the map (airspace polygons ran up under the clock); the band is the sheet's glass. */
 .mode-plan::before {

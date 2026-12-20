@@ -35,6 +35,10 @@
 .bsky__plab--dim {
   fill: rgb(255 255 255 / 0.7);
 }
+/* SIMPLE-8d-1c 3: a label beside a mark starts past it (src/core/spotMark.ts markLabelX), not centred over it. */
+.bsky__plab--start {
+  text-anchor: start;
+}
 .bsky__ray {
   stroke: rgb(255 255 255 / 0.45);
   stroke-width: 1.5;
@@ -111,9 +115,6 @@
 }
 .bsky__cloud--deep {
   fill: #d9668a;
-}
-.bsky__youmark {
-  fill: #fff;
 }
 .bsky__times {
   display: flex;
