@@ -32,6 +32,17 @@ export function compassPoint(bearing: number): string {
   return COMPASS_POINTS[Math.round(normalizeBearing(bearing) / 22.5) % 16]
 }
 
+/**
+ * WHICH WAY THE CAMERA FACES, ON THE POSITION'S CARD (SIMPLE-8d-1b, 2):
+ * "faces 245° WSW". Null for a shot with no bearing (a 360, a top-down):
+ * nothing is said rather than a north nobody aimed at.
+ */
+export function facesLine(bearing: number | null): string | null {
+  if (bearing === null || !Number.isFinite(bearing)) return null
+  const deg = Math.round(normalizeBearing(bearing)) % 360
+  return `faces ${deg}° ${compassPoint(bearing)}`
+}
+
 /** The 8 point name, from the same table (every other point of the 16): for a coarse "deck moving SE". */
 export function compassPoint8(bearing: number): string {
   return COMPASS_POINTS[(Math.round(normalizeBearing(bearing) / 45) % 8) * 2]

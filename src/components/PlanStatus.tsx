@@ -8,6 +8,13 @@ import {
 import type { PlanCoverage } from '../lib/plan.ts'
 import type { SetupTarget } from '../lib/mode.ts'
 import { CoverageNotice } from './CoverageNotice.tsx'
+import type { EmptyFix, EmptyReason } from '../core/suggest.ts'
+
+/** The one fix, as the button says it. */
+const FIX_WORDS: Record<Exclude<EmptyFix, null>, { ask: string; button: string }> = {
+  'walk-farther': { ask: 'walk farther?', button: 'Walk farther' },
+  'ground-only': { ask: 'ground only?', button: 'Ground only' },
+}
 
 interface PlanStatusProps {
   generation: GenerationState
@@ -32,6 +39,30 @@ interface PlanStatusProps {
    * a plan changes under them between one visit and the next.
    */
   positionNote: string | null
+  /** Takes the one fix a "nothing qualified" offers, and runs Suggest again. */
+  onEmptyFix?: (fix: Exclude<EmptyFix, null>) => void
+}
+
+/*
+ * NOTHING QUALIFIED, SAID AS WHY, WITH ONE FIX (SIMPLE-8d-1b, 2). Never
+ * "0 positions": the reason is the step that dropped the most, worked out in
+ * src/core/suggest.ts whyNoPositions.
+ */
+function NothingQualified({ empty, onFix }: { empty: EmptyReason; onFix?: (fix: Exclude<EmptyFix, null>) => void }) {
+  const fix = empty.fix === null ? null : FIX_WORDS[empty.fix]
+  return (
+    <div className="notice notice--blocked" data-nothing-qualified>
+      <p className="notice__text">
+        {empty.line}
+        {fix === null ? '.' : ` · ${fix.ask}`}
+      </p>
+      {fix === null || empty.fix === null || onFix === undefined ? null : (
+        <button type="button" className="notice__go" onClick={() => onFix(empty.fix as Exclude<EmptyFix, null>)}>
+          {fix.button}
+        </button>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -75,12 +106,13 @@ function SuggestAccount({ count, summary }: { count: number; summary: SuggestSum
   return (
     <div className="suggested">
       <p className="notice">
-        {count === 0 ? 'No position survived.' : `${count} positions, worked out, not asked for.`}{' '}
+        {count === 0 ? null : `${count} ${count === 1 ? 'position' : 'positions'}, worked out, not asked for.`}{' '}
         <span className="num">
           {summary.considered} tried, {summary.survivors} survived.
         </span>
       </p>
-      {summary.picked.length === 0 ? null : (
+      {/* SIMPLE-8d-1b, 2: each pick's why is on its own card now (angleRationale); listed here only when none is placed. */}
+      {summary.picked.length === 0 || count > 0 ? null : (
         <ol className="suggested__picks">
           {summary.picked.map((why) => (
             <li key={why}>{why}</li>
@@ -100,6 +132,11 @@ function SuggestAccount({ count, summary }: { count: number; summary: SuggestSum
               </li>
             ))}
         </ul>
+        {count === 0 ? null : summary.notes.map((note) => (
+          <p className="suggested__note" key={note}>
+            {note}
+          </p>
+        ))}
         {summary.runnersUp.length === 0 ? null : (
           <ul className="suggested__runners">
             {summary.runnersUp.map((line) => (
@@ -108,7 +145,8 @@ function SuggestAccount({ count, summary }: { count: number; summary: SuggestSum
           </ul>
         )}
       </details>
-      {summary.notes.map((note) => (
+      {/* The notes inside "Why the others were dropped" when positions are placed: the cards come first. */}
+      {count > 0 ? null : summary.notes.map((note) => (
         <p className="suggested__note" key={note}>
           {note}
         </p>
@@ -145,10 +183,16 @@ export function PlanStatus({
   siteNote,
   terrainNote,
   positionNote,
+  onEmptyFix,
 }: PlanStatusProps) {
   return (
     <>
-      {generation.status === 'working' ? <GenerateProgress stage={generation.stage} /> : null}
+      {generation.status === 'working' ? (
+        <>
+          <p className="notice" data-finding-spots aria-live="polite">Finding spots…</p>
+          <GenerateProgress stage={generation.stage} />
+        </>
+      ) : null}
 
       {positionNote === null ? null : (
         <p className="notice notice--warn">{positionNote}</p>
@@ -202,7 +246,12 @@ export function PlanStatus({
             by the app.
           </p>
         ) : (
-          <SuggestAccount count={generation.count} summary={generation.summary} />
+          <>
+            {generation.summary.empty === undefined ? null : (
+              <NothingQualified empty={generation.summary.empty} onFix={onEmptyFix} />
+            )}
+            <SuggestAccount count={generation.count} summary={generation.summary} />
+          </>
         )
       ) : null}
 

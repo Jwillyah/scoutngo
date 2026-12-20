@@ -38,7 +38,7 @@ describe('Labs › 3D and Fly (testing)', () => {
     /* The rail's button, Stand here, Map style's 3D and the drone card's Play and Fly are not offered when off. */
     expect(PLAN_SRC).toContain('onThreeD={labs3D || threeD ? toggleThreeD : undefined}')
     expect(PLAN_SRC).toContain('venue === null || !labs3D')
-    expect(PLAN_SRC).toContain('with3D={labs3D || threeD}')
+    expect(PLAN_SRC).toContain('with3D={!PLAN_MAP_TRIM && (labs3D || threeD)}')
     expect(PLAN_SRC).toContain('with3D={labs3D}')
     /* "Plan the flight" from the Drone page: the drone card on the 2D map, no Fly, while the old door's flag is on; Addendum 3, D2: "Test flight" asks the guards (startFly's no3D says Labs is off). */
     expect(PLAN_SRC).toMatch(/setPendingFly\(false\)[\s\S]{0,400}if \(labs3D \|\| !DRONE_FLY_LABS_ONLY\) startFly\(false\)/)

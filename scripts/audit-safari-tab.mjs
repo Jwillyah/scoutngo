@@ -179,21 +179,33 @@ try {
   await check('Plan sheet', '.sheet', 'tab-sheet')
   /* The Tides page, from its cell; the strip steps aside while the sheet is open (Batch Polish 2, Section 1), so the sheet goes to peek first. */
   await setSheet(ev, wait, 'peek')
+  /* SIMPLE-8d-1c, 2: the plan map's top strip (Sunrise · Wind · Sky · Tide, the station under it) for the contact sheet; a picture, no check. */
+  await wait(800)
+  await page.screenshot({ path: join(OUT, 'tab-plan-chips.png') })
   await page.locator('.chip2[data-chip="tide"]').first().tap()
   await wait(1500)
   await check('Tides page', '.page, .dpage', 'tab-tides')
   await page.keyboard.press('Escape')
   await goToStage(ev, wait, 'plan')
   await wait(800)
-  /* Every chip opens its page (30 Oct, docs/navigation.md): Golden the sun, moon and night (the Sky sheet, no tabs), Cloud the Sky page (Batch Pages, Section 3), Wind the Wind page. */
-  for (const [chip, sel, shot] of [['GOLDEN', '.mpage', 'tab-golden'], ['CLOUD', '.spage', 'tab-cloud']]) {
+  /*
+   * Every chip opens its page (30 Oct, docs/navigation.md). SIMPLE-8d-1d, 2 (PLAN_CHIP_DOORS on; shoot trim, "Tapping a
+   * chip opens the weather map (or the tide page) and back returns to the plan"): on the plan map Sunrise opens the
+   * sun, moon and night page as Golden did, and Sky the Weather map on Clouds (it was the Sky page); Back from each
+   * is the plan, with the planner still up.
+   */
+  for (const [chip, sel, shot] of [['SUNRISE', '.mpage', 'tab-golden'], ['SKY', '.windtop', 'tab-cloud']]) {
     await setSheet(ev, wait, 'peek')
-    await page.locator(`.chip2[data-chip="${chip === 'GOLDEN' ? 'golden' : 'cloud'}"]`).first().tap()
+    await page.locator(`.chip2[data-chip="${chip === 'SUNRISE' ? 'golden' : 'cloud'}"]`).first().tap()
     await wait(1500)
-    if (chip === 'CLOUD' && !(await ev(`!!document.querySelector('.spage')`))) fail(`the ${chip} chip opened no Sky page`)
-    if (chip === 'GOLDEN' && !(await ev(`!!document.querySelector('.mpage .skyc__swipe')`))) fail(`the ${chip} chip opened no sun, moon and night page`)
+    if (chip === 'SUNRISE' && !(await ev(`!!document.querySelector('.mpage .skyc__swipe')`))) fail(`the ${chip} chip opened no sun, moon and night page`)
+    if (chip === 'SKY' && !(await ev(`!!document.querySelector('.windtop') && document.querySelector('.mode-plan')?.dataset.weatherLayer === 'clouds'`))) fail(`the ${chip} chip opened no Weather map on Clouds`)
     await check(`${chip} chip`, sel, shot)
-    await page.keyboard.press('Escape')
+    /* Back, the on-screen one: the page's arrow, or the Weather map's. */
+    await ev(`(document.querySelector('.mpage .ppage__back') ?? (document.querySelector('.windtop') ? document.querySelector('.topbar__back') : null))?.click()`)
+    await wait(1200)
+    /* The plan map's first chip says Sunrise (the plain map's says Light): the planner is still up. */
+    if (!(await ev(`((c) => /sunrise/i.test((c?.textContent ?? '') + (c?.getAttribute('aria-label') ?? '')))(document.querySelector('.mode-plan .chip2[data-chip="golden"]')) && !document.querySelector('.mpage') && !document.querySelector('.windtop')`))) fail(`Back from the ${chip} chip's page did not return to the plan map`)
     await goToStage(ev, wait, 'plan')
     await wait(800)
   }

@@ -48,6 +48,8 @@ interface FeaturesProps {
   baseNote: string | null
   /** Batch 3D, Section 0.1: false while 3D is switched off under Settings › Labs; Map style has no 3D then. */
   with3D?: boolean
+  /** SIMPLE-8d-1c, 2: false on the plan map for everyone but the audits (src/lib/planAuditRows.ts); the weather is the Weather map's, and the top strip's read-only chips. */
+  withWeather?: boolean
   tools: { label: string; icon: ReactNode; onClick: () => void; on?: boolean }[]
   /** "Imagery Esri · labels OpenFreeMap". */
   credit: string
@@ -132,15 +134,19 @@ export function FeaturesSheet(p: FeaturesProps) {
   }
   return (
     <div className="feat3">
-      <p className="feat3__head">Weather</p>
-      <div className="feat3__weather" role="radiogroup" aria-label="Weather on the map">
-        {WEATHER.map((w) => (
-          <button key={w.id} type="button" role="radio" aria-checked={p.weather === w.id} data-weather={w.id} className={`feat3__wtile${p.weather === w.id ? ' feat3__wtile--on' : ''}`} onClick={() => p.onWeather(w.id)}>
-            {svg(w.icon, 'feat3__wicon')}
-            <span>{w.label}</span>
-          </button>
-        ))}
-      </div>
+      {p.withWeather === false ? null : (
+        <>
+          <p className="feat3__head">Weather</p>
+          <div className="feat3__weather" role="radiogroup" aria-label="Weather on the map">
+            {WEATHER.map((w) => (
+              <button key={w.id} type="button" role="radio" aria-checked={p.weather === w.id} data-weather={w.id} className={`feat3__wtile${p.weather === w.id ? ' feat3__wtile--on' : ''}`} onClick={() => p.onWeather(w.id)}>
+                {svg(w.icon, 'feat3__wicon')}
+                <span>{w.label}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <p className="feat3__head">On the map</p>
       <Rows items={p.rows} more={{ sub: p.moreRows.slice(0, 3).map((m) => m.label.toLowerCase()).join(', '), onOpen: () => setMore(true) }} />

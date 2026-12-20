@@ -45,9 +45,15 @@ interface Props {
   online: boolean
   /** Whether a 3D scan of this patch is already on the phone. */
   hasScan?: (at: LatLon) => Promise<boolean>
+  /**
+   * SIMPLE-8d-1b, 2: ONE SAVE-OFFLINE ROW on the plan sheet. Given, a saved
+   * venue is one line, "Saved for offline · 2.2 MB", with Manage inside it;
+   * what was kept, Save again and the saved areas open under Manage.
+   */
+  manage?: { open: boolean; onToggle: () => void }
 }
 
-export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan }: Props) {
+export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan, manage }: Props) {
   const [pack, setPack] = useState<VenuePack | null>(() => packFor(centre))
   const [state, setState] = useState<State>({ s: 'idle' })
   const [onlyWifi, setOnlyWifi] = useState(wifiOnly)
@@ -106,8 +112,18 @@ export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan
       {shownPack !== null && shown.s === 'idle' ? (
         <>
           <p className="vpack__line num">
-            Offline-ready · {formatBytes(packBytes(shownPack))}
+            {manage === undefined ? 'Offline-ready' : 'Saved for offline'} · {formatBytes(packBytes(shownPack))}
+            {manage === undefined ? null : (
+              <>
+                {' '}
+                <button type="button" className="offl__link" data-offline-manage aria-expanded={manage.open} onClick={manage.onToggle}>
+                  {manage.open ? 'Done' : 'Manage'}
+                </button>
+              </>
+            )}
           </p>
+          {manage !== undefined && !manage.open ? null : (
+          <>
           <p className="vpack__note">
             Saved {savedClock(shownPack.savedAt)}.{' '}
             {missing.length === 0
@@ -119,14 +135,26 @@ export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan
               Save again
             </button>
           ) : null}
+          </>
+          )}
         </>
       ) : null}
 
       {shownPack === null && shown.s === 'idle' ? (
         online ? (
-          <button type="button" className="btn btn--small vpack__go" onClick={() => void measure()}>
-            Save for offline
-          </button>
+          <p className="vpack__row">
+            <button type="button" className="btn btn--small vpack__go" onClick={() => void measure()}>
+              Save for offline
+            </button>
+            {manage === undefined ? null : (
+              <>
+                {' '}
+                <button type="button" className="offl__link" data-offline-manage aria-expanded={manage.open} onClick={manage.onToggle}>
+                  {manage.open ? 'Done' : 'Manage'}
+                </button>
+              </>
+            )}
+          </p>
         ) : (
           <p className="vpack__note">Save for offline needs a signal. Sun, moon and shadows work without one.</p>
         )

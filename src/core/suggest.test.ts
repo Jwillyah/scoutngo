@@ -207,9 +207,10 @@ describe('step 3: line of sight', () => {
 describe('steps 4 and 5: light, then the best spread out', () => {
   const r = suggestPositions(BASE)
 
-  it('picks three to five', () => {
-    expect(r.picked.length).toBeGreaterThanOrEqual(3)
-    expect(r.picked.length).toBeLessThanOrEqual(5)
+  /* SIMPLE-8d-1b, 2: Done lands with two to four. */
+  it('picks two to four', () => {
+    expect(r.picked.length).toBeGreaterThanOrEqual(2)
+    expect(r.picked.length).toBeLessThanOrEqual(4)
   })
 
   it(`keeps every pick at least ${SPACING_METERS} m from every other`, () => {

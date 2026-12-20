@@ -96,7 +96,8 @@ describe('the planner map, reskinned (SIMPLE-8b 1.2)', () => {
   it("the chip row's wind at now is the home's one number (windAt, the station-leaned briefing)", () => {
     const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
     const chips = plan.slice(plan.indexOf('const chips: Chip[] = useMemo'), plan.indexOf('const skyBand = goesBandFor'))
-    expect(chips).toMatch(/const homeWind = atNow && [^\n]*windNowAt\(briefWx\.wx, new Date\(\), stationObs\)/)
+    /* SIMPLE-8d-1c, 2: through src/lib/planChips.ts chipWindNow, which is windAt (src/lib/planChips.test.tsx). */
+    expect(chips).toMatch(/const homeWind = atNow && [^\n]*chipWindNow\(briefWx\.wx, new Date\(\), stationObs\)/)
     expect(chips).toContain('const groundWind = homeWind?.mps ?? wind?.speedMps ?? null')
     /* One sky word: the home's word for the spot at now (src/lib/skyWordNow.ts). */
     expect(chips).toContain('skyWordNowFor(venue)')

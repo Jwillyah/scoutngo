@@ -91,10 +91,12 @@ describe('render smoke', () => {
    * in the shooter's own unit only (27 Oct: "no m and ft side by side").
    */
   it('states the reach on a labelled slider in one unit', () => {
+    /* SIMPLE-8d-1b, 2: in feet, round steps (500 ft · ¼ mi · ½ mi · 1 mi), never a converted 1,312 ft. */
     const feet = renderToStaticMarkup(<ReachSlider meters={400} onChange={() => {}} unit="ft" />)
     expect(feet).toContain('How far can you walk?')
-    expect(feet).toContain('type="range"')
-    expect(feet).toContain('1,312 ft')
+    expect(feet).toMatch(/aria-checked="true"[^>]*>¼ mi</)
+    expect(feet).toContain('500 ft')
+    expect(feet).not.toContain('1,312')
     expect(feet).not.toContain('400 m')
     const metres = renderToStaticMarkup(<ReachSlider meters={400} onChange={() => {}} unit="m" />)
     expect(metres).toContain('400 m')

@@ -7,6 +7,8 @@ import {
   stopPositions,
 } from '../core/reachScale.ts'
 import type { DistanceUnit } from '../lib/units.ts'
+import { nearestWalkStep, WALK_STEP_WORDS, WALK_STEPS_METERS } from '../core/radius.ts'
+import { Segmented } from './ui.tsx'
 
 interface ReachSliderProps {
   meters: number
@@ -27,6 +29,28 @@ interface ReachSliderProps {
  * it, it says what it is, and it reads out the answer in both units.
  */
 export function ReachSlider({ meters, onChange, unit }: ReachSliderProps) {
+  /*
+   * SIMPLE-8d-1b, 2: IN FEET AND MILES, ROUND STEPS. "1,312 ft" was a
+   * converted 400 m; a walk is 500 ft, a quarter, a half or a mile.
+   */
+  if (unit !== 'm') {
+    const on = nearestWalkStep(meters)
+    return (
+      <div className="reach">
+        <div className="reach__head">
+          <span className="reach__label" id="reach-steps">
+            How far can you walk?
+          </span>
+        </div>
+        <Segmented
+          label="How far can you walk?"
+          value={String(on)}
+          options={WALK_STEP_WORDS.map((words, i) => ({ id: String(i), label: words }))}
+          onChange={(id) => onChange(WALK_STEPS_METERS[Number(id)])}
+        />
+      </div>
+    )
+  }
   const { metric, imperial } = formatReach(meters)
   const said = unit === 'm' ? metric : imperial
   const position = Math.round(positionForMeters(meters) * SLIDER_MAX)

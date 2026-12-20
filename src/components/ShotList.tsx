@@ -1,5 +1,6 @@
 import { Receipt } from '../lib/numerals.tsx'
-import { SHOT_TYPE_LABEL } from '../core/shotType.ts'
+import { cameraBearingOf, SHOT_TYPE_LABEL } from '../core/shotType.ts'
+import { facesLine } from '../core/field.ts'
 import { lightLine } from '../lib/lightCopy.ts'
 import type { FramingWarning } from '../core/fov.ts'
 import type { SiteWarning } from '../core/siting.ts'
@@ -111,6 +112,7 @@ export function ShotList({
          * not pointing. src/lib/lightCopy.ts does the wording.
          */
         const line = lightLine(read)
+        const faces = facesLine(cameraBearingOf(planned.aim))
         return (
           <li key={position.id}>
             <button
@@ -152,6 +154,7 @@ export function ShotList({
               )}
 
               <span className="shot__stats num">
+                {faces === null ? null : <span data-shot-faces>{faces} · </span>}
                 {position.focalLength}mm · {Math.round(subjectRangeMeters)}m · sees{' '}
                 {deg(fov.vFOV)} tall
                 {/* Sun delta needs a lens direction. Shadow length is the top-down read. */}

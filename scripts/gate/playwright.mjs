@@ -32,6 +32,8 @@ const labsOn = () => {
     if (localStorage.getItem('scoutngo.liveSky.still.v1') === null) localStorage.setItem('scoutngo.liveSky.still.v1', 'on')
     /* SIMPLE-8, 1.6: an iPhone is not given Test flight (src/core/threeDGuard.ts flyStart); the tester opts back in, so the fly screen is still checked as an iPhone. audit-test-flight.mjs's iPhone pass says off, and checks the refusal. */
     if (localStorage.getItem('scoutngo.flyOnIphone.v1') === null) localStorage.setItem('scoutngo.flyOnIphone.v1', 'on')
+    /* SIMPLE-8d-1c, 2: the plan map's Weather row, Hazards, Light map, Skyline, Sun arc and Moon path are hidden for launch; the audits that drive them turn them back on (src/lib/planAuditRows.ts PLAN_AUDIT_ROWS_KEY). */
+    if (localStorage.getItem('scoutngo.planAuditRows.v1') === null) localStorage.setItem('scoutngo.planAuditRows.v1', 'on')
   } catch {
     /* about:blank */
   }

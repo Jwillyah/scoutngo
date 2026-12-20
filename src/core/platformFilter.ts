@@ -101,3 +101,13 @@ export function placingHint(what: 'position' | 'pilot', platform: Platform): str
   if (what === 'pilot') return 'Tap where the pilot stands'
   return platform === 'air' ? 'Tap where the aircraft will be' : "Tap where you'll stand"
 }
+
+/**
+ * THE BOTH · GROUND · AIR TABS ONLY WHEN THERE IS A CHOICE TO MAKE
+ * (SIMPLE-8d-1b, 2). Picked Ground or Drone in the wizard, Suggest returns one
+ * kind and the tabs would filter nothing; picked Both, it returns both and the
+ * tabs stay, whichever tab is on.
+ */
+export function showsPlatformTabs(counts: Record<Platform, number>): boolean {
+  return counts.ground > 0 && counts.air > 0
+}

@@ -74,7 +74,8 @@ import type { TideInfo } from '../lib/useTide.ts'
 import type { VenueWindow } from '../lib/venue.ts'
 import { effectiveSensor, type KitProfile as KitProfileType } from '../core/kit.ts'
 import type { OpticSelection } from '../core/optics.ts'
-import { placingHint } from '../core/platformFilter.ts'
+import { placingHint, showsPlatformTabs } from '../core/platformFilter.ts'
+import { LIGHT_OVER_DEG, nextLight, nightLine } from '../core/afterDark.ts'
 import { locateOnce, locateWords } from '../lib/locateOnce.ts'
 import type { SetupTarget } from '../lib/mode.ts'
 import { GROUND_WIND_METERS, type WindHeight } from '../core/windHeight.ts'
@@ -117,7 +118,7 @@ import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
 import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
-import { DRONE_FLY_LABS_ONLY, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
+import { DRONE_FLY_LABS_ONLY, PLAN_CHIP_DOORS, PLAN_MAP_TRIM, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
@@ -213,6 +214,8 @@ import type { Place } from '../lib/placeGroups.ts'
 import { PageGroup, type PageGroupValue } from '../lib/pageGroup.ts'
 import { TerrainLightPage } from './TerrainLightPage.tsx'
 import { stationLabel } from '../core/tideWater.ts'
+import { AUDIT_ONLY_ROWS, planAuditRows } from '../lib/planAuditRows.ts'
+import { chipSkyNow, chipWindNow, planChipDoor, sunriseChipValue, tideStationLine } from '../lib/planChips.ts'
 import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
 import { FLAT_M } from '../core/contours.ts'
 import { SettingsPage } from './SettingsPage.tsx'
@@ -349,6 +352,8 @@ interface PlanModeProps {
   /** What loading a saved plan had to change to make sense of it. */
   positionNote: string | null
   onGenerate: () => void
+  /** The one fix a "nothing qualified" offers (walk farther, ground only), then Suggest again. */
+  onEmptyFix?: (fix: 'walk-farther' | 'ground-only') => void
   /** Takes the shooter to whatever a blocked generate named. */
   onFixBlock: (field: SetupTarget | null) => void
   /** The shooter's own gear. The lens picker and cone labels read it. */
@@ -627,6 +632,7 @@ export function PlanMode({
   terrainNote,
   positionNote,
   onGenerate,
+  onEmptyFix,
   onFixBlock,
   kitProfile,
   kitSelection,
@@ -724,6 +730,8 @@ export function PlanMode({
   addsAir,
   placeBlocked = null,
 }: PlanModeProps) {
+  /* SIMPLE-8d-1c, 2: on only in the audits' browsers (src/lib/planAuditRows.ts). */
+  const [auditRowsOn] = useState(planAuditRows)
   const [debugTouch] = useTouchDebug()
   const [sheet, setSheet] = useState<SheetDetent>('peek')
 
@@ -1716,8 +1724,14 @@ export function PlanMode({
    * middle: src/core/weatherMapRoute.ts regionalZoom); street level only when
    * the shooter pinches in.
    */
+  /*
+   * SIMPLE-8d-1d, 2: the Weather map opened by a plan-map chip, whose Back is the plan (leaveWind), not the home: the
+   * dry run's planner audit found Wind › Back on the home with the planner gone (leaveWind's onHome spends the ask).
+   */
+  const fromPlanChip = useRef(false)
   const openWeatherNow = useRef<(layer: WeatherMapLayer, v: 'map' | 'charts', at?: number) => void>(() => undefined)
   openWeatherNow.current = (layer, v, at) => {
+    fromPlanChip.current = false
     setPage(null)
     setCard(HOME)
     setSheet('peek')
@@ -1996,6 +2010,21 @@ export function PlanMode({
    */
   const openChip = useCallback(
     (kind: Chip['kind']) => {
+      /* SIMPLE-8d-1c, 2 / 8d-1d, 2: on the plan map a chip is read-only: it opens the Weather map on its layer, the Sun, moon, night page (Sunrise) or the Tide page, never a layer here; Back is the plan's (src/lib/planChips.ts planChipDoor). */
+      if (PLAN_CHIP_DOORS && planner && (kind === 'golden' || kind === 'wind' || kind === 'cloud' || kind === 'tide')) {
+        const door = planChipDoor(kind)
+        if (door.to === 'tides') setPage('tides')
+        else if (door.to === 'sunmoon') {
+          setSkyTab('now')
+          setCard({ kind: 'sky' } as SheetCard)
+          raiseToHalf()
+        }
+        else {
+          openWeatherMap(door.layer)
+          fromPlanChip.current = true
+        }
+        return
+      }
       if (kind === 'tide') setPage('tides')
       else if (kind === 'wind') {
         if (WIND_PAGE_OLD_FIRST) setPage('wind')
@@ -2012,7 +2041,7 @@ export function PlanMode({
         }
       } else openCard(kind)
     },
-    [openCard, card.kind, skyTab, raiseToHalf, openWind],
+    [openCard, card.kind, skyTab, raiseToHalf, openWind, openWeatherMap, planner],
   )
   const clock = useCallback(
     (at: Date | null) =>
@@ -2060,7 +2089,7 @@ export function PlanMode({
      * windAt: the briefing's hour, leaned to the same station), so the chip and
      * the home's Wind tile say one number; another hour on the bar, the forecast's.
      */
-    const homeWind = atNow && venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? windNowAt(briefWx.wx, new Date(), stationObs) : null
+    const homeWind = atNow && venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? chipWindNow(briefWx.wx, new Date(), stationObs) : null
     const groundWind = homeWind?.mps ?? wind?.speedMps ?? null
     const windFrom = homeWind !== null ? homeWind.fromDeg : (wind?.fromDegrees ?? null)
     const overRated =
@@ -2087,11 +2116,16 @@ export function PlanMode({
     const side = windFrom === null || facing === null ? null : windToBeach(windFrom, facing)
     const sunUp = (sunAlt ?? -1) > -0.8
     /* Batch CORE, Section 4.1: at now, the home's word for this spot (src/lib/skyWordNow.ts), else now's one sky word from the same rule (SIMPLE-8, src/lib/skyNowHere.ts); its own reading for other hours. */
-    const sky = atNow && venue !== null ? (skyWordNowFor(venue) ?? skyNowFromLayers(venue, null, layers, stationObs, new Date())?.word ?? null) : (skyCondition({ code: null, layers, day: sunUp, station: null })?.word ?? null)
+    /* SIMPLE-8d-1c, 2: at now, first the home's own selector on the same briefing hours (src/lib/planChips.ts chipSkyNow); 11 Dec the layers-only word said "Overcast" beside the home's "Partly cloudy". */
+    const briefHere = venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? briefWx.wx : null
+    const sky = atNow && venue !== null ? ((briefHere === null ? null : chipSkyNow(venue, briefHere, stationObs, new Date())) ?? skyWordNowFor(venue) ?? skyNowFromLayers(venue, null, layers, stationObs, new Date())?.word ?? null) : (skyCondition({ code: null, layers, day: sunUp, station: null })?.word ?? null)
     const turn = tideCell(nextTurn, tz)
     return [
-      /* SIMPLE-8d-1b 3.2: the sky call's "sun behind cloud" (src/lib/useSkyCalls.ts sunHiddenAt), the home's own. */
-      { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden) ?? 'not known'}` },
+      /* SIMPLE-8d-1c, 2: on the plan map the first chip is the next sunrise (read-only, src/lib/planChips.ts); the map's is the light.
+         SIMPLE-8d-1b 3.2: the light keeps the sky call's "sun behind cloud" (src/lib/useSkyCalls.ts sunHiddenAt), the home's own. */
+      planner
+        ? { kind: 'golden' as const, label: 'SUNRISE', value: venue === null ? null : sunriseChipValue(new Date(), venue.lat, venue.lon, tz), spoken: `Sunrise: ${(venue === null ? null : sunriseChipValue(new Date(), venue.lat, venue.lon, tz)) ?? 'not known'}` }
+        : { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden) ?? 'not known'}` },
       {
         kind: 'wind',
         label: 'WIND',
@@ -2116,10 +2150,10 @@ export function PlanMode({
         label: 'TIDE',
         value: turn?.text ?? null,
         ...(turn === null ? {} : { mark: turn.going, shared: turn.shared }),
-        spoken: turn === null ? 'Tide: not known' : `Tide ${turn.going}, ${nextTurn?.kind} at ${clock(nextTurn?.at ?? null) ?? ''}`,
+        spoken: turn === null ? 'Tide: not known' : `Tide ${turn.going}, ${nextTurn?.kind} at ${clock(nextTurn?.at ?? null) ?? ''}${tide.status === 'ok' ? `, ${stationLabel(tide.station)} station` : ''}`,
       }]),
     ]
-  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx])
+  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx, planner, tide])
 
   /*
    * WHICH GOES BAND THE SKY LAYER PAINTS, from the sun's altitude: visible
@@ -2154,6 +2188,13 @@ export function PlanMode({
     setWindView(null)
     allLayersOff()
     setMarkerAt(null)
+    /* SIMPLE-8d-1d, 2: from a plan-map chip, Back is the plan as it was left (the ask and its positions are App's, untouched). */
+    if (fromPlanChip.current) {
+      fromPlanChip.current = false
+      setMapFrom(null)
+      setPage(null)
+      return
+    }
     /* Addendum 4, E3: opened from a Surf · Tide · Wind · Buoys page's map, Back is that page again (src/lib/mapBack.ts). */
     const to = mapBack(mapFrom)
     setMapFrom(null)
@@ -2461,6 +2502,18 @@ export function PlanMode({
    * is up (then neither shows: the layer is the map).
    */
   const hardStatus = locateNote ?? offlineStatus ?? weatherBusy
+  /*
+   * SIMPLE-8d-1b, 2: the night state, one line on the shoot card: "Sun's
+   * down · next light 7:07a" (src/core/afterDark.ts). Not the map's status
+   * line: a line there pushed the chip strip 9 px over the rail (surface
+   * audit, dry run 2).
+   */
+  const nightWords = useMemo(() => {
+    const tz = venueWindow?.timeZone ?? null
+    if (sun === null || venue === null || scrubbedAt === null || tz === null || sun.altitude > LIGHT_OVER_DEG) return null
+    const light = nextLight(scrubbedAt, venue.lat, venue.lon, tz)
+    return light === null ? null : nightLine(light, tz)
+  }, [sun, venue, scrubbedAt, venueWindow])
   const softStatus = (backupReminder == null ? null : backupReminder.line) ?? specialStatus
   const bannerLayerUp = timelineUp || (weatherLayer === 'radar' && !threeD)
   useEffect(() => {
@@ -2527,6 +2580,35 @@ export function PlanMode({
     </>
   )
 
+  /*
+   * SIMPLE-8d-1b, 2: ONE SAVE-OFFLINE ROW on the plan sheet. The shoot card
+   * showed the Save for offline box and then "This venue is saved for offline
+   * · Take this area offline · Saved on this phone 6 areas": the same thing
+   * twice. Now one row; the saved areas are under its Manage.
+   */
+  const [offlineManage, setOfflineManage] = useState(false)
+  const planOfflineRow = (
+    <>
+      <VenuePackCard
+        centre={venue}
+        name={venueNameLine}
+        shootAt={venueWindow?.start ?? null}
+        timeZone={venueWindow?.timeZone ?? null}
+        online={online}
+        manage={{ open: offlineManage, onToggle: () => setOfflineManage((v) => !v) }}
+      />
+      {offlineManage ? (
+        <OfflineAreas
+          packed={packTick >= 0 && packFor(venue) !== null}
+          venueCache={venueCache}
+          getView={getView}
+          venueName={venueNameLine}
+          online={online}
+        />
+      ) : null}
+    </>
+  )
+
   const shootCard = (
     <div className="shootc">
       <div className="shootc__head">
@@ -2536,15 +2618,22 @@ export function PlanMode({
           * pier's name: two names for one place (27 Oct, from the phone).
           */}
         <span className="shootc__title">{venueNameLine}</span>
-        <span className="shootc__when num">
+        <span className="shootc__when num" data-positions={plan.length}>
           {venueWindow === null
             ? '—'
             : `${clock(venueWindow.start) ?? '—'}–${clock(venueWindow.end) ?? '—'}`}
-          {` · ${plan.length} ${plan.length === 1 ? 'position' : 'positions'}`}
+          {/* SIMPLE-8d-1b, 2: never "0 positions". Working says so; nothing placed says nothing here, and why below. */}
+          {plan.length > 0
+            ? ` · ${plan.length} ${plan.length === 1 ? 'position' : 'positions'}`
+            : generation.status === 'working'
+              ? ' · Finding spots…'
+              : ''}
         </span>
       </div>
       {/* The saved window is over, or for the other half of the day: one tap moves it to now. */}
-      {planNow === null ? null : (
+      {nightWords !== null ? (
+        <p className="shootc__now" data-night-line>{nightWords}</p>
+      ) : planNow === null ? null : (
         <p className="shootc__now">
           That window is not now.{' '}
           <button type="button" className="btn btn--small" onClick={onPlanForNow}>
@@ -2631,13 +2720,16 @@ export function PlanMode({
             </button>
           </div>
 
-          <PlatformFilter
-            value={platformFilter}
-            onChange={onPlatformFilter}
-            counts={platformCounts}
-            hidden={hiddenByPlatform}
-            airAvailable={airAvailable}
-          />
+          {/* SIMPLE-8d-1b, 2: Both · Ground · Air only when the plan holds both (Both was picked and both came back). */}
+          {showsPlatformTabs(platformCounts) ? (
+            <PlatformFilter
+              value={platformFilter}
+              onChange={onPlatformFilter}
+              counts={platformCounts}
+              hidden={hiddenByPlatform}
+              airAvailable={airAvailable}
+            />
+          ) : null}
           <ShotList
             plan={visiblePlan}
             planCoverage={null}
@@ -2647,6 +2739,7 @@ export function PlanMode({
           />
           <PlanStatus
             generation={generation}
+            onEmptyFix={onEmptyFix}
             onFixBlock={onFixBlock}
             planCoverage={planCoverage}
             siteNote={siteNote}
@@ -2724,8 +2817,8 @@ export function PlanMode({
             * THE MAP, OFFLINE. The venue saves itself; a trip is taken by
             * hand, size first. See OfflineAreas.tsx.
             */}
-          {/* SAVE FOR OFFLINE: the whole venue, size first, Wi-Fi first (src/lib/venuePack.ts). */}
-          {offlineCards}
+          {/* SAVE FOR OFFLINE: the whole venue, size first, Wi-Fi first (src/lib/venuePack.ts); one row (SIMPLE-8d-1b, 2). */}
+          {planOfflineRow}
         </>
       )}
       {/* The cloud along each position's sightline and the wind at the drone's height: a Plan thing, so their doors are here (Batch E). */}
@@ -2792,6 +2885,8 @@ export function PlanMode({
         { id: 'buildings', label: 'Buildings', on: showBuildings, color: COLOR.map, icon: featIcon(FEAT_PATH.building), note: showBuildings && buildingsNote !== null ? buildingsNote : undefined, onToggle: () => (showBuildings && buildingsNote === LAYER_FAILED ? setBuildingsAttempt((n) => n + 1) : onShowBuildings(!showBuildings)) }
   ]
   const featureById = (id: string) => featureSwitches.find((f) => f.id === id) ?? null
+  /* SIMPLE-8d-1c, 2: the Weather row, Hazards, Light map, Skyline, Sun arc and Moon path, for the audits only (src/lib/planAuditRows.ts). Read once a mount. */
+  const auditRows = auditRowsOn
   const featuresCard = (
     <FeaturesSheet
       weather={weatherLayer}
@@ -2802,16 +2897,17 @@ export function PlanMode({
         else if (w !== 'off') { setCard({ kind: 'wxlayer' }); setSheet('half') }
       }}
       rows={[
-        featureById('lightning'),
-        featureById('warnings'),
+        ...(PLAN_MAP_TRIM ? [] : [featureById('lightning'), featureById('warnings')]),
         /* "Sun and moon lines" (board FeaturesV3): the sun's lines and arc and the moon's path, one switch. Shown when Shoot is picked or nothing is (Batch M). */
         photoTools ? { id: 'sunmoon', label: 'Sun and moon lines', on: showSun || showArc || moonOn, icon: featIcon(FEAT_PATH.arc), onToggle: () => { const next = !(showSun || showArc || moonOn); onShowSun(next); onShowArc(next); setMoonOn(next) } } : null,
-        featureById('airspace'),
+        /* SIMPLE-8d-1b, 2: Airspace with a drone in the plan (Drone or Both) only. */
+        PLAN_MAP_TRIM && platformFilter === 'ground' ? null : featureById('airspace'),
       ].filter((x): x is NonNullable<typeof x> => x !== null)}
-      moreRows={[...['tracks', 'hazards', 'buildings', 'labels'].map(featureById), { id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }, ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
+      withWeather={auditRows}
+      moreRows={[...(PLAN_MAP_TRIM ? ['hazards', 'buildings'] : ['tracks', 'hazards', 'buildings', 'labels']).filter((id) => auditRows || !AUDIT_ONLY_ROWS.includes(id)).map(featureById), ...(PLAN_MAP_TRIM ? [] : [{ id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }]), ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].filter((id) => auditRows || !AUDIT_ONLY_ROWS.includes(id)).map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
       links={[
         { label: 'Airspace over this venue', onClick: () => openCard('airspace') },
-        { label: 'What is mapped here', onClick: () => openCard('hazards') },
+        ...(auditRows ? [{ label: 'What is mapped here', onClick: () => openCard('hazards') }] : []),
       ]}
       /* Batch MAP2, Section 3: Satellite · Map · 3D, Map the plain vector map in the app's colours; the old terrain shading is a switch under More. */
       base={threeD ? '3d' : vectorMap ? 'map' : 'satellite'}
@@ -2821,11 +2917,13 @@ export function PlanMode({
         setVectorMap(b === 'map')
       }}
       baseNote={threeDNote}
-      with3D={labs3D || threeD}
+      /* SIMPLE-8d-1b, 2: one 3D control, the map's own button; Map style is Satellite · Map. */
+      with3D={!PLAN_MAP_TRIM && (labs3D || threeD)}
       tools={[
         ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', icon: featIcon('M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'), onClick: onViewfinder }]),
         { label: 'Measure', icon: featIcon('M2 12 12 2l2 2L4 14zM5 9l1 1M7 7l1 1M9 5l1 1'), on: measurePins !== null, onClick: () => { setMeasurePins((pins) => (pins === null ? [] : null)); setSheet('peek') } },
-        { label: 'Skyline', icon: featIcon('M2 14V8h3v6M6 14V4h4v10M11 14V7h3v7'), on: card.kind === 'skyline', onClick: () => openCard('skyline') },
+        /* SIMPLE-8d-1c, 2: the Skyline tool is the audits' only (src/lib/planAuditRows.ts). */
+        ...(auditRows ? [{ label: 'Skyline', icon: featIcon('M2 14V8h3v6M6 14V4h4v10M11 14V7h3v7'), on: card.kind === 'skyline', onClick: () => openCard('skyline') }] : []),
         /* Batch Polish, Section 2: "Plan a shoot" lives here when Shoot is picked; the map's top bar is back · spot · locate. */
         ...(planShoot === false || onHome === undefined ? [] : [{ label: 'Plan a shoot', icon: featIcon('M8 3v10M3 8h10'), on: onShootSetup === undefined ? placing : false, onClick: onShootSetup ?? (() => onPlacing(!placing)) }]),
       ]}
@@ -3882,7 +3980,8 @@ export function PlanMode({
         active={page === 'tides' ? 'tide' : card.kind}
         onOpen={openChip}
         measureRef={measureChips}
-        when={stripLine}
+        /* SIMPLE-8d-1c, 2: the plan map's tide chip names its station, under the strip. */
+        when={planner && chips.some((c) => c.kind === 'tide') && tideStationLine(tide) !== null ? [stripLine, tideStationLine(tide)].filter((x) => x !== null).join(' · ') : stripLine}
         status={hardStatus ?? (nearUp ? null : softStatus)}
         statusAction={
           locateNote !== null

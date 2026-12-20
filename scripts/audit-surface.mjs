@@ -1329,6 +1329,16 @@ const click = async (sel, i) => {
 
 const homeCard = async () => {
   for (let i = 0; i < 4; i += 1) {
+    /*
+     * SIMPLE-8d-1d, 2: a plan-map chip opens the Weather map over the plan (and the menu's Sky the Sky page), whose card is still the
+     * shoot card underneath: the walk read "home" there and walked on under the Weather map, where the time bar steps
+     * aside (the cloud and wind cards then measured with no strip). Back out first, by the on-screen Back.
+     */
+    if (await ev(`!!document.querySelector('.spage, .windtop')`)) {
+      await ev(`(document.querySelector('.spage') ? document.querySelector('.spage .ppage__back, .spage [aria-label="Back"]') : document.querySelector('.topbar__back'))?.click()`)
+      await wait(700)
+      continue
+    }
     if ((await cardNow()) === 'shoot') return true
     /* Batch Flow, Section 2: the Sky card is a page now; its back is the way home. */
     await ev(`(document.querySelector('.mpage .ppage__back') ?? document.querySelector('.card2__x'))?.click()`)
@@ -1389,6 +1399,11 @@ while (queue.length > 0) {
   const here = await cardNow()
   if (here === null) continue
   if (path.length > 0 && walked.has(here)) continue
+  /* SIMPLE-8d-1d, 2: the plan map's Wind and Sky chips open the Weather map, not a sheet card: nothing to measure here. */
+  if (path.length > 0 && (await ev(`!!document.querySelector('.spage, .windtop')`))) {
+    console.log(`  ${path.map((p) => p.name).join(' › ')} opened a page or the Weather map, not a card`)
+    continue
+  }
 
   if (path.length > 0) {
     /* Measure this card at every detent it can be read at. */
@@ -1450,6 +1465,11 @@ if (await homeCard()) {
     if (!(await homeCard())) break
     await setDetent('half')
     await click(first.sel, first.i)
+    /* SIMPLE-8d-1d, 2: a plan-map chip that opens a page or the Weather map has no card, so no doors inside one (the rows under it are the shoot card's). */
+    if (await ev(`!!document.querySelector('.spage, .windtop')`)) {
+      console.log(`  ${first.name || first.sel} opened a page or the Weather map: no card, no doors inside`)
+      continue
+    }
     /*
      * The planner's rows are first hops from the shoot card, and only this walk has the planner up (the one-hop walk
      * above runs on the plain map): the card a row opens is measured here, at both detents, like any other.

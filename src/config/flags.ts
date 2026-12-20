@@ -477,3 +477,26 @@ export const DRONE_FLY_LABS_ONLY = false
  * in the app (docs/our-record.md, open questions 1 and 3, Jwilly's).
  */
 export const OUR_RECORD_PAGE = false
+
+/**
+ * SIMPLE-8d-1b, 2 (shoot trim, 11 Dec walkthrough): the plan map's sheet does
+ * one job, where to stand. ON: Lightning, Warnings and Storm tracks (the
+ * weather map's job), the Labels switch (labels stay on), Terrain shading
+ * ("flat here") and the duplicate 3D in Map style (the map's own 3D button
+ * stays) are hidden; Airspace only with a drone in the plan (Drone or Both).
+ * Off, every row is back as it was. Hidden, not deleted.
+ */
+export const PLAN_MAP_TRIM = true
+
+/**
+ * SIMPLE-8d-1c, 2 (shoot trim, "Tapping a chip opens the weather map (or the
+ * tide page) and back returns to the plan"): on the plan map, Sunrise opens the
+ * plan's Sun, moon, night page (its light card works with no signal), Wind the Weather map on Wind, Sky the Weather map on Clouds, Tide
+ * the Tide page (src/lib/planChips.ts planChipDoor); Back is the plan, its
+ * positions as they were. ON since SIMPLE-8d-1d, 2: the safari tab audit holds
+ * Sunrise to that page and Sky to the Weather map, the planner audit walks
+ * each door and Back, and the offline audit opens the light card from it with
+ * no signal. Off, the plan map's chips open what they did before (Golden the
+ * sun, moon and night page, Cloud the Sky page).
+ */
+export const PLAN_CHIP_DOORS = true

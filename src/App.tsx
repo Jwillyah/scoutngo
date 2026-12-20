@@ -88,7 +88,9 @@ import {
 } from './lib/fieldPack.ts'
 import type { PackBuildState } from './components/FieldPackControl.tsx'
 import { parseShotList, type DesiredShot } from './lib/shotList.ts'
-import { clampRadius, RADIUS_DEFAULT_METERS } from './core/radius.ts'
+import { clampRadius, nextWalkStep, RADIUS_DEFAULT_METERS } from './core/radius.ts'
+import { doneSuggests } from './core/shootDone.ts'
+import { nextLight } from './core/afterDark.ts'
 import { spotNameAt } from './core/spotName.ts'
 import { formatClock, formatSpan, formatWallTime, setClockHours, loadZoneTable, venueTimeZone, ZONE_NOT_KNOWN, zoneStandIn } from './core/timezone.ts'
 import { useZoneTable } from './lib/useZoneTable.ts'
@@ -303,6 +305,9 @@ function App() {
     name: false,
   }))
   const [positions, setPositions] = useState<CameraPosition[]>([])
+  /* Done's ask for Suggest (SIMPLE-8d-1b, 2): set by Done, spent by the effect beside onGenerate. */
+  const suggestOnDone = useRef(false)
+  const [suggestAsk, setSuggestAsk] = useState(0)
 
   /*
    * What loading a saved plan had to change to make sense of it, or null.
@@ -796,6 +801,16 @@ function App() {
   const clockNow = useNow(60_000)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const planNowOffer = useMemo(() => planForNow(venue, clockNow), [venue, clockNow, zoneReady])
+  /*
+   * SIMPLE-8d-1b, 2: AFTER DARK, NO "PLAN FOR NOW". Now is not a shoot once
+   * the light is over; the wizard defaulted to the next light and the map
+   * says "Sun's down · next light 7:07a" instead (src/core/afterDark.ts).
+   */
+  const nextLightNow = useMemo(
+    () => (centre === null || venueWindow === null ? null : nextLight(clockNow, centre.lat, centre.lon, venueWindow.timeZone)),
+    [centre, venueWindow, clockNow],
+  )
+  const planNowShown = nextLightNow === null ? planNowOffer : null
   const onPlanForNow = useCallback(() => {
     if (planNowOffer === null) return
     setVenue((current) => ({ ...current, ...planNowOffer }))
@@ -2620,8 +2635,8 @@ function App() {
     }
 
     setPositions(outcome.positions)
-    // Markers only until a cone is asked for. Six overlapping cones is noise.
-    setConeMode('none')
+    /* SIMPLE-8d-1b, 2: cones on when positions exist; two to four of them read, six overlapping did not. */
+    setConeMode(outcome.positions.length > 0 ? 'all' : 'none')
     setLensFilters([])
     setIsolatedId(null)
     setGeneration({
@@ -2633,6 +2648,32 @@ function App() {
     // Stay on the map and frame everything that was just placed.
     const placed = outcome.positions.map((p) => p.at)
     window.setTimeout(() => mapHandle.current?.fitAll([...placed, aim]), 60)
+  }
+
+  /*
+   * DONE RUNS SUGGEST (SIMPLE-8d-1b, 2). Done used to land on "0 positions ·
+   * That window is not now" with a small Suggest button: the app's main
+   * output, missing. The ask is a ref, spent once, so coming back to the map
+   * from Field or the home never runs it again.
+   */
+  const generateNow = useRef(onGenerate)
+  generateNow.current = onGenerate
+  useEffect(() => {
+    if (!suggestOnDone.current || mode !== 'plan') return
+    suggestOnDone.current = false
+    void generateNow.current()
+  }, [suggestAsk, mode])
+  /* The one fix a "nothing qualified" offers, then Suggest again with it. */
+  const onEmptyFix = (fix: 'walk-farther' | 'ground-only') => {
+    if (fix === 'walk-farther') {
+      const next = nextWalkStep(reachMeters)
+      if (next === null) return
+      setReachMeters(clampRadius(next))
+    } else {
+      setPlatformFilter('ground')
+    }
+    suggestOnDone.current = true
+    setSuggestAsk((n) => n + 1)
   }
 
   const flyToPosition = (id: string) => {
@@ -2905,7 +2946,12 @@ function App() {
             onPinDrag={() => setPinHintDone(true)}
             units={settings.units ?? DEFAULT_UNITS}
             /* The ask goes on to the map: the shoot card (Suggest, the positions) is the planner's second half. */
-            onDone={() => setView((v) => ({ mode: 'plan', ask: v.mode === 'setup' ? v.ask : null }))}
+            onDone={() => {
+              /* SIMPLE-8d-1b, 2: Done lands with positions: Suggest runs once the map is up (the effect by onGenerate). */
+              suggestOnDone.current = doneSuggests(positions)
+              setView((v) => ({ mode: 'plan', ask: v.mode === 'setup' ? v.ask : null }))
+              setSuggestAsk((n) => n + 1)
+            }}
             pointAt={pointAt}
             doneBlocked={gap !== null ? gap.copy : null}
             returning={lastSetup !== null}
@@ -3092,7 +3138,7 @@ function App() {
               if (w !== null) setScrub((at.getTime() - w.start.getTime()) / Math.max(60_000, w.end.getTime() - w.start.getTime()))
             } else setVenue((current) => ({ ...current, date }))
           }}
-          planNow={planNowOffer}
+          planNow={planNowShown}
           onPlanForNow={onPlanForNow}
           tide={tide}
           tideNow={tideNow}
@@ -3102,6 +3148,7 @@ function App() {
           terrainNote={terrainNote}
           positionNote={positionNote}
           onGenerate={() => void onGenerate()}
+          onEmptyFix={onEmptyFix}
           onFixBlock={onFixBlock}
           kitProfile={kitProfile}
           kitSelection={kit}

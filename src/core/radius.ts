@@ -70,3 +70,26 @@ export function metersBeyondRadius(
   if (isWithinRadius(venue, at, radiusMeters)) return 0
   return distanceMeters(venue, at) - radiusMeters
 }
+
+/*
+ * HOW FAR YOU CAN WALK, IN ROUND STEPS (SIMPLE-8d-1b, 2): 500 ft, a quarter,
+ * a half and a whole mile. 1,312 ft was a converted 400 m; nobody paces that.
+ */
+export const WALK_STEPS_METERS: readonly number[] = [152.4, 402.336, 804.672, 1609.344]
+
+/** The next round step past this reach, or null at the last one. */
+export function nextWalkStep(meters: number): number | null {
+  return WALK_STEPS_METERS.find((step) => step > meters + 1) ?? null
+}
+
+/** The steps as the How step says them, in the same order. */
+export const WALK_STEP_WORDS: readonly string[] = ['500 ft', '¼ mi', '½ mi', '1 mi']
+
+/** The index of the round step nearest this reach (on a log scale: 400 m is a quarter mile, not 500 ft). */
+export function nearestWalkStep(meters: number): number {
+  let best = 0
+  for (let i = 1; i < WALK_STEPS_METERS.length; i += 1) {
+    if (Math.abs(Math.log(WALK_STEPS_METERS[i] / meters)) < Math.abs(Math.log(WALK_STEPS_METERS[best] / meters))) best = i
+  }
+  return best
+}

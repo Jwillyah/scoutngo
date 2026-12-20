@@ -1,0 +1,59 @@
+/*
+ * THE PLAN MAP'S READ-ONLY WEATHER CHIPS (SIMPLE-8d-1c, 2; batch-simple8d-
+ * shoot-trim.md "Two maps, never combined"). The plan map shows the weather
+ * only as four chips in its top strip, Sunrise · Wind · Sky · Tide; it never
+ * draws a weather layer itself. A tap opens the Weather map (or the Sun,
+ * moon, night or Tide page), and Back returns to the plan.
+ *
+ * ONE NUMBER: each value comes from the selector the home's tile reads, never
+ * a second reading. On 11 Dec the plan chip said "Overcast" while the home said
+ * "Partly cloudy": the chip had worked its word out of the wind request's
+ * cloud layers with no weather code, the home out of the briefing's hour, the
+ * station and the satellite (src/lib/skyNowHere.ts). Now both call
+ * skyNowHere on the briefing's hours, and both call windAt for the wind.
+ * src/lib/planChips.test.ts holds it.
+ */
+import { nextSunrise } from '../core/sunrise.ts'
+import { formatShortClock } from '../core/timezone.ts'
+import { stationLabel } from '../core/tideWater.ts'
+import type { WeatherMapLayer } from '../core/weatherMapRoute.ts'
+import { skyNowHere, type SkyObs } from './skyNowHere.ts'
+import type { Hourly } from './tideSheetData.ts'
+import type { TideInfo } from './useTide.ts'
+import { windAt, type WindNow } from './windNow.ts'
+
+/** The sky word now at a spot: the home's selector (TileHome's `cond`), on the same briefing hours and station report. */
+export function chipSkyNow(spot: { lat: number; lon: number }, wx: Hourly | null, obs: SkyObs | null, now: Date): string | null {
+  return skyNowHere(spot, wx, obs, now)?.word ?? null
+}
+
+/** The wind now: the home's Wind tile's selector (windAt, leaned to the same station). */
+export function chipWindNow(wx: Hourly | null, now: Date, obs: Parameters<typeof windAt>[2]): WindNow | null {
+  return windAt(wx, now, obs, now)
+}
+
+/** "Sunrise 7:07a": the next sunrise after now at the spot, worked out in src/core/sunrise.ts; null (a dash) when there is none within three days. */
+export function sunriseChipValue(now: Date, lat: number, lon: number, timeZone: string | null): string | null {
+  if (timeZone === null) return null
+  const rise = nextSunrise(now, lat, lon, timeZone)
+  return rise === null ? null : `Sunrise ${formatShortClock(rise, timeZone)}`
+}
+
+/** "Tide · Virginia Beach": the station the tide chip reads, said under the strip (different spots can be right; the chip says which). */
+export function tideStationLine(tide: TideInfo): string | null {
+  return tide.status === 'ok' ? `Tide · ${stationLabel(tide.station)}` : null
+}
+
+/**
+ * Where a plan-map chip goes (SIMPLE-8d-1d, 2): Sunrise the plan's own Sun,
+ * moon, night page (the light card and the sun's day are its rows, and it
+ * works with no signal: the offline audit's field case), Wind the Weather map
+ * on Wind, Sky the Weather map on Clouds, Tide the Tide page. Back from each
+ * is the plan, as it was left.
+ */
+export type ChipDoor = { to: 'weathermap'; layer: WeatherMapLayer } | { to: 'tides' } | { to: 'sunmoon' }
+export function planChipDoor(kind: 'golden' | 'wind' | 'cloud' | 'tide'): ChipDoor {
+  if (kind === 'tide') return { to: 'tides' }
+  if (kind === 'golden') return { to: 'sunmoon' }
+  return { to: 'weathermap', layer: kind === 'wind' ? 'wind' : 'clouds' }
+}

@@ -29,7 +29,7 @@ import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { webkit, devices } from './gate/playwright.mjs'
-import { ensureApp, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { ensureApp, guardAudit, setSheet, startWatchdog, APP_ORIGIN } from './preflight.mjs'
 
 guardAudit('planner')
 const watchdog = startWatchdog('planner', 900_000)
@@ -182,7 +182,8 @@ const LEAVES_THE_MAP = /^(Viewfinder|3D|Open the 3D clay model)$/
 async function afterPlanning(a) {
   const { page, tap, wait, ev, state, onMap, shot } = a
   console.log('\n### after the planner: a position placed, the home, then every sheet action')
-  const count = () => ev(`Number(/(\\d+) position/.exec(document.querySelector('.shootc__when')?.textContent ?? '')?.[1] ?? NaN)`)
+  /* SIMPLE-8d-1b, 2: the card never says "0 positions" now; the count is its data-positions, which is the plan's length. */
+  const count = () => ev(`Number(document.querySelector('.shootc__when')?.dataset.positions ?? NaN)`)
   const before = await count()
   if (!(await tap(page.locator('.shootc__add'), "the shoot card's +"))) return
   await wait(500)
@@ -196,6 +197,41 @@ async function afterPlanning(a) {
     fail(`no position placed and selected (${before} → ${after}, selected ${selectedNow}): the sheet actions below would look at a phone that never planned`)
     couldNot += 1
     return
+  }
+  /*
+   * SIMPLE-8d-1d, 2 (PLAN_CHIP_DOORS on; shoot trim, "Tapping a chip opens the weather map (or the tide page) and back
+   * returns to the plan"): each plan-map chip opens its door, the on-screen Back comes back to the planner, and the
+   * position just placed is still in the plan (the shoot card's data-positions, the plan's length). A tap at a time.
+   */
+  const DOORS = [
+    ['golden', 'the sun, moon and night page', `!!document.querySelector('.mpage .skyc__swipe')`],
+    ['wind', 'the Weather map on Wind', `!!document.querySelector('.windtop') && document.querySelector('.mode-plan')?.dataset.weatherLayer === 'wind'`],
+    ['cloud', 'the Weather map on Clouds', `!!document.querySelector('.windtop') && document.querySelector('.mode-plan')?.dataset.weatherLayer === 'clouds'`],
+    ['tide', 'the Tide page', `!!document.querySelector('.dpage, .page')`],
+  ]
+  for (const [chip, where, there] of DOORS) {
+    await setSheet(ev, wait, 'peek').catch(() => {})
+    await wait(600)
+    if ((await page.locator(`.chip2[data-chip="${chip}"]`).count()) === 0) {
+      if (chip === 'tide') console.log('  no tide chip here (inland): its door not walked')
+      else fail(`the plan map has no ${chip} chip`)
+      continue
+    }
+    await page.locator(`.chip2[data-chip="${chip}"]`).first().click().catch(() => {})
+    await wait(1500)
+    const opened = await ev(there)
+    if (!opened) fail(`the plan map's ${chip} chip opened no ${where}`)
+    await shot(`chipdoor-${chip}`)
+    /* The on-screen Back: the page's arrow, or the Weather map's. */
+    await ev(`(document.querySelector('.mpage .ppage__back, .dpage .ppage__back, .dpage__back') ?? (document.querySelector('.windtop') ? document.querySelector('.topbar__back') : null))?.click()`)
+    await wait(1500)
+    await setSheet(ev, wait, 'half').catch(() => {})
+    const kept = await count()
+    const plannerUp = await ev(`!!document.querySelector('.mode-plan .shootc') && !document.querySelector('.mpage, .spage, .windtop, .home')`)
+    console.log(`  ${chip} chip › ${opened ? where : 'nothing'} › Back: ${plannerUp ? 'the plan' : 'NOT the plan'}, ${kept} positions (was ${after})`)
+    if (!plannerUp) fail(`Back from the ${chip} chip's ${where} did not return to the plan`)
+    else if (kept !== after) fail(`Back from the ${chip} chip's ${where} came back with ${kept} positions, not ${after}`)
+    await shot(`chipdoor-${chip}-back`)
   }
   /*
    * Back to the plain map, with the Layers button on it. A weather layer

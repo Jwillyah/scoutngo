@@ -1,5 +1,7 @@
 import { nowWindow } from '../core/nowWindow.ts'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { nextLight, nextLightWords } from '../core/afterDark.ts'
+import { deviceTimeZone, venueTimeZone, ZONE_NOT_KNOWN } from '../core/timezone.ts'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { destinationPoint, type LatLon } from '../core/geo.ts'
 import type { KitProfile as KitProfileType } from '../core/kit.ts'
 import { pickableKit, type KitSelection } from '../lib/kitSelection.ts'
@@ -183,6 +185,34 @@ export function SetupMode({
   const [picking, setPicking] = useState(false)
   /* Batch NOW, Section 5: Now is the WHEN step's default. */
   const [whenNow, setWhenNow] = useState(true)
+  /*
+   * SIMPLE-8d-1b, 2: AFTER DARK THE DEFAULT IS THE NEXT LIGHT. When the light
+   * is over (src/core/afterDark.ts), the When step opens on Sunrise on the
+   * next light's date and Now reads "Now (dark)". Once per wizard, and only
+   * while the shooter has not picked: their pick wins.
+   */
+  const dark = useMemo(() => {
+    const lat = Number(venue.latitude)
+    const lon = Number(venue.longitude)
+    if (venue.latitude === '' || venue.longitude === '' || !Number.isFinite(lat) || !Number.isFinite(lon)) return null
+    const zone = venueTimeZone(lat, lon)
+    if (zone === ZONE_NOT_KNOWN) return null
+    const timeZone = zone ?? deviceTimeZone()
+    const light = nextLight(new Date(), lat, lon, timeZone)
+    return light === null ? null : { light, words: nextLightWords(light, timeZone) }
+  }, [venue.latitude, venue.longitude])
+  const darkApplied = useRef(false)
+  useEffect(() => {
+    if (dark === null || darkApplied.current || step !== 2) return
+    darkApplied.current = true
+    const timer = setTimeout(() => {
+      setWhenNow(false)
+      setPicking(false)
+      onShootKind('sunrise')
+      if (venue.date !== dark.light.date) onVenueChange({ ...venue, date: dark.light.date })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [dark, step, venue, onShootKind, onVenueChange])
   const applyNow = (): boolean => {
     setWhenNow(true)
     setPicking(false)
@@ -383,7 +413,7 @@ export function SetupMode({
                   data-when-now
                   onClick={goNow}
                 >
-                  Now
+                  {dark === null ? 'Now' : 'Now (dark)'}
                 </button>
                   {(['sunrise', 'sunset', 'daytime'] as const).map((k) => (
                     <button
@@ -423,6 +453,9 @@ export function SetupMode({
                   <p className="wiz__small" data-when-line>
                     This minute&rsquo;s light, shadows, wind and sun.
                   </p>
+                ) : dark !== null && shootKind === 'sunrise' && venue.date === dark.light.date ? (
+                  /* SIMPLE-8d-1b, 2: the next light, said the way the map says it. */
+                  <p className="wiz__small num" data-next-light>{dark.words}</p>
                 ) : shootLine === null ? null : (
                   <p className="wiz__small num">{shootLine}</p>
                 )}

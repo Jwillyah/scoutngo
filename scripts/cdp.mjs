@@ -105,6 +105,8 @@ export async function connect() {
   await send('Page.enable'); await send('Runtime.enable')
   /* SIMPLE-8: the drawn sky as a still frame in every audit tab (src/lib/liveSkySetting.ts STILL_KEY), as scripts/gate/playwright.mjs does. */
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (localStorage.getItem('scoutngo.liveSky.still.v1') === null) localStorage.setItem('scoutngo.liveSky.still.v1', 'on') } catch {}" })
+  /* SIMPLE-8d-1c, 2: and the plan map's audit-only rows (src/lib/planAuditRows.ts PLAN_AUDIT_ROWS_KEY), as playwright.mjs does. */
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (localStorage.getItem('scoutngo.planAuditRows.v1') === null) localStorage.setItem('scoutngo.planAuditRows.v1', 'on') } catch {}" })
   await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true })
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true })
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })

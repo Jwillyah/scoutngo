@@ -20,11 +20,14 @@ import { DEFAULT_SHOT_TYPE, DEFAULT_YAW_DEGREES } from '../core/shotType.ts'
 import {
   DROP_STEPS,
   DROP_WORDS,
+  framingRoom,
   lightWords,
   lineWords,
   sideWords,
   suggestPositions,
+  whyNoPositions,
   type Candidate,
+  type EmptyReason,
   type SuggestOptic,
   type SuggestResult,
 } from '../core/suggest.ts'
@@ -43,6 +46,7 @@ import { compassWord } from '../core/compassWords.ts'
 import { shootMoments } from '../core/shootIcs.ts'
 import { getSunPosition } from '../core/sun.ts'
 import { flyCeiling } from './venue.ts'
+import { nextWalkStep } from '../core/radius.ts'
 
 /** The data box reaches this far past the reach ring, for lines that leave it. */
 export const DATA_MARGIN_METERS = 100
@@ -90,6 +94,8 @@ export interface SuggestSummary {
   notes: string[]
   /** The hero wide push in words, or why there is none. Absent when no drone is in the run. */
   hero?: string
+  /** Why nothing qualified and the one fix; absent when a position was placed. */
+  empty?: EmptyReason
 }
 
 /** "side light, 180 ft from the southwest, nothing mapped in the line · Sony 70-200 118mm". */
@@ -214,7 +220,9 @@ export async function runSuggest(args: SuggestArgs): Promise<SuggestOutcome> {
   if (site.status !== 'ok') notes.push(`Water not checked: ${site.reason}`)
   notes.push(`Lines are aimed at ${SUBJECT_AIM_METERS} m up the subject, eye height.`)
 
-  const positions: CameraPosition[] = result.picked.map((c, index) => ({
+  /* SIMPLE-8d-1b, 2: two to four in all, the hero push among them. */
+  const picks = result.picked.slice(0, framingRoom(hero?.status === 'ok'))
+  const positions: CameraPosition[] = picks.map((c, index) => ({
     id: `pos-${index + 1}`,
     number: index + 1,
     at: c.at,
@@ -238,12 +246,24 @@ export async function runSuggest(args: SuggestArgs): Promise<SuggestOutcome> {
     status: 'ok',
     positions,
     summary: {
-      ...summarise(result, args.units),
+      ...summarise({ ...result, picked: picks }, args.units),
       notes,
       ...(hero === null ? {} : { hero: hero.status === 'ok' ? heroLine(hero.hero, args.units) : `No hero push: ${hero.reason}` }),
+      ...emptyFor(positions.length, result, args),
     },
     site: site.status === 'ok' ? site.geometry : null,
   }
+}
+
+/** The reason nothing qualified, with the reach in the shooter's units; nothing when something did. */
+function emptyFor(placed: number, result: SuggestResult, args: SuggestArgs): { empty?: EmptyReason } {
+  if (placed > 0) return {}
+  const why = whyNoPositions(
+    result,
+    formatRange(args.reach.radiusMeters, args.units.distance),
+    nextWalkStep(args.reach.radiusMeters) !== null,
+  )
+  return why === null ? {} : { empty: why }
 }
 
 /* ------------------------------------------------------------- the hero push */

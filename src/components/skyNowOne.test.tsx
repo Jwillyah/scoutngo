@@ -55,6 +55,8 @@ const { TileHome } = await import('./TileHome.tsx')
 const { skyNowHere } = await import('../lib/skyNowHere.ts')
 const { skyNowLine } = await import('../core/weatherSkyNow.ts')
 const { clearHomeSnapshots } = await import('../lib/homeSnapshot.ts')
+const { chipSkyNow } = await import('../lib/planChips.ts')
+const { skyNowFromLayers } = await import('../lib/skyNowHere.ts')
 
 const UNITS = { temperature: 'F', wind: 'kt', distance: 'ft', clock: 12 } as never
 const pageWord = () => /data-condition[^>]*>([^<]*)</.exec(renderToStaticMarkup(<WeatherPage venue={VENUE} placeName="Norfolk" timeZone="America/New_York" units={UNITS} now={NOW} onBack={() => {}} onRadar={() => {}} />))?.[1] ?? null
@@ -106,6 +108,34 @@ describe('with the forecast: the tile drawn, the page computed by its own call',
   }
 })
 
+/*
+ * SIMPLE-8d-1c, 2: THE PLAN MAP'S SKY CHIP AND THE HOME'S TILE, ONE SELECTOR.
+ * 11 Dec 8:23 PM: the plan chip said "Overcast", the home "Partly cloudy". The
+ * chip read skyNowFromLayers on the wind request's cloud layers with no code;
+ * it now reads chipSkyNow (skyNowHere on the briefing's hours), the tile's call.
+ */
+describe('the plan map chip and the home tile: one sky word', () => {
+  for (const c of [
+    { name: 'the forecast only', obs: null },
+    { name: 'a report 30 min old', obs: stationAt(30) },
+    { name: 'a report 60 min old', obs: stationAt(60) },
+  ] as const) {
+    it(c.name, () => {
+      Object.assign(input, { obs: c.obs, sat: null, wx: WX })
+      const chip = chipSkyNow(VENUE, WX, c.obs as never, NOW)
+      expect(chip).not.toBeNull()
+      expect(chip).toBe(skyNowHere(VENUE, WX, c.obs as never, NOW)?.word)
+      expect(tileWord()?.split(' · ')[0]).toBe(chip)
+    })
+  }
+  it('the old way could say another word: low cloud in the other request\'s layers, the briefing a few clouds', () => {
+    Object.assign(input, { obs: null, sat: null, wx: WX })
+    const old = skyNowFromLayers(VENUE, null, { low: 95, mid: 0, high: 0 }, null, NOW)?.word ?? null
+    expect(old).not.toBe(chipSkyNow(VENUE, WX, null, NOW))
+    expect(tileWord()?.split(' · ')[0]).toBe(chipSkyNow(VENUE, WX, null, NOW))
+  })
+})
+
 /* No screen says the sky now another way: freshSky (75 min), weatherSkyNow or satLatestFor outside the one selector. */
 describe('the source: one way to the sky word now', () => {
   /* Every app source as text, through Vite (the app's tsconfig has no Node types). Keys are /src/... */
@@ -130,6 +160,9 @@ describe('the source: one way to the sky word now', () => {
   it('the tile, the Weather pages, the menu, the old home and its hours read the selector', () => {
     for (const f of ['TileHome.tsx', 'WeatherPage.tsx', 'WeatherGlass.tsx', 'Menu.tsx', 'Home.tsx', 'HomeHours.tsx', 'WeatherHome.tsx']) expect(read(`src/components/${f}`), f).toMatch(/skyNowHere\(venue, (wx|brief\.wx), (obs|stationObs), now\)/)
     expect(read('src/components/PlanMode.tsx')).toContain('skyNowFromLayers(venue, null, layers, stationObs, new Date())')
+    /* SIMPLE-8d-1c, 2: at now the chip asks the tile's selector on the briefing's hours first. */
+    expect(read('src/components/PlanMode.tsx')).toContain('chipSkyNow(venue, briefHere, stationObs, new Date())')
+    expect(read('src/lib/planChips.ts')).toContain('skyNowHere(spot, wx, obs, now)')
   })
   it('the map strip\'s shared word is the tile\'s word', () => {
     expect(read('src/components/TileHome.tsx')).toContain('shareSkyWordNow(venue, cond?.word ?? null)')

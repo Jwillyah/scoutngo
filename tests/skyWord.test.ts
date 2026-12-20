@@ -62,7 +62,8 @@ describe('the home and the map strip ask the same function', () => {
     const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
     expect(home).toMatch(/const cond = skyCondition\(/)
     /* Batch CORE, Section 4.1: at now, the strip says the home's word (src/lib/skyWordNow.ts), else now's one sky word (SIMPLE-8, src/lib/skyNowHere.ts); otherwise skyCondition. */
-    expect(plan).toMatch(/const sky = atNow && venue !== null \? \(skyWordNowFor\(venue\) \?\? skyNowFromLayers\(venue, .*?\)\?\.word \?\? null\) : \(skyCondition\(/)
+    /* SIMPLE-8d-1c, 2: first the home tile's own selector on the briefing's hours (src/lib/planChips.ts chipSkyNow), then the shared word, then the layers. */
+    expect(plan).toMatch(/const sky = atNow && venue !== null \? \(\(briefHere === null \? null : chipSkyNow\(venue, briefHere, stationObs, new Date\(\)\)\) \?\? skyWordNowFor\(venue\) \?\? skyNowFromLayers\(venue, .*?\)\?\.word \?\? null\) : \(skyCondition\(/)
     expect(plan).not.toMatch(/skyCell\(/)
     expect(home).not.toMatch(/const cond = conditionOf\(/)
   })

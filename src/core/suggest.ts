@@ -53,8 +53,18 @@ export const BEARING_STEP_DEGREES = 10
 /** Picked positions are at least this far apart: the brief's 90 m. */
 export const SPACING_METERS = 90
 
-export const MAX_PICKS = 5
-export const MIN_PICKS = 3
+/*
+ * SIMPLE-8d-1b, 2 (shoot trim, 11 Dec walkthrough): Done lands with 2 to 4
+ * positions. Five numbered cones round one subject was a list to read, not a
+ * plan; the hero push counts inside the four (framingRoom).
+ */
+export const MAX_PICKS = 4
+export const MIN_PICKS = 2
+
+/** How many framing picks fit beside the hero push, so the plan never passes MAX_PICKS. */
+export function framingRoom(heroPlaced: boolean): number {
+  return heroPlaced ? MAX_PICKS - 1 : MAX_PICKS
+}
 
 /**
  * HOW MUCH WIDER THAN THE SUBJECT THE FRAME IS, at the distance an optic
@@ -611,12 +621,9 @@ export function suggestPositions(input: SuggestInput): SuggestResult {
     runnersUp.push({ candidate, lostBecause: lostOnScore(candidate, last) })
   }
 
-  if (picked.length < MIN_PICKS) {
-    notes.push(
-      picked.length === 0
-        ? 'No position survived. The reasons each candidate was dropped are listed.'
-        : `Only ${picked.length} position${picked.length === 1 ? '' : 's'} survived ${SPACING_METERS} m apart.`,
-    )
+  /* None at all is said by whyNoPositions, as a reason with a fix (SIMPLE-8d-1b, 2). */
+  if (picked.length > 0 && picked.length < MIN_PICKS) {
+    notes.push(`Only ${picked.length} position${picked.length === 1 ? '' : 's'} survived ${SPACING_METERS} m apart.`)
   }
 
   return { picked, runnersUp, considered, dropped, survivors: survivors.length, notes }
@@ -658,3 +665,49 @@ export function lineWords(candidate: Candidate): string {
 export function sideWords(candidate: Candidate): string {
   return `from the ${compassWord(candidate.positionBearing)}`
 }
+
+/* ------------------------------------------------------------- nothing qualified */
+
+/** The one fix offered when nothing qualified: walk farther, or leave the drone out. */
+export type EmptyFix = 'walk-farther' | 'ground-only' | null
+
+export interface EmptyReason {
+  /** Why, in one line, e.g. "No clear line to the subject within 500 ft". */
+  line: string
+  fix: EmptyFix
+}
+
+/** The drops a longer walk can get round: the line, the reach, a building or water underfoot. */
+const WALKABLE: readonly DropStep[] = [
+  'outside-reach',
+  'inside-building',
+  'in-water',
+  'building-in-line',
+  'terrain-in-line',
+  'marked-hazard-in-line',
+]
+
+/**
+ * WHY NOTHING QUALIFIED, AND THE ONE FIX (SIMPLE-8d-1b, 2). Never "0
+ * positions": the step that dropped the most candidates is the reason, and the
+ * fix is the one that step can be got round by. `reachWords` is the reach as
+ * the screen says it ("500 ft"); `canWalkFarther` is false at the last walk
+ * step, where the honest fix is none.
+ */
+export function whyNoPositions(
+  result: Pick<SuggestResult, 'considered' | 'dropped' | 'picked'>,
+  reachWords: string,
+  canWalkFarther: boolean,
+): EmptyReason | null {
+  if (result.picked.length > 0) return null
+  const walk: EmptyFix = canWalkFarther ? 'walk-farther' : null
+  if (result.considered === 0) {
+    return { line: `Nothing in the bag frames the subject from within ${reachWords}`, fix: walk }
+  }
+  let top: DropStep = DROP_STEPS[0]
+  for (const step of DROP_STEPS) if (result.dropped[step] > result.dropped[top]) top = step
+  if (top === 'outside-reach') return { line: `Nothing in the bag frames the subject from within ${reachWords}`, fix: walk }
+  if (WALKABLE.includes(top)) return { line: `No clear line to the subject within ${reachWords}`, fix: walk }
+  return { line: `Every spot left is ${DROP_WORDS[top]}`, fix: 'ground-only' }
+}
+
