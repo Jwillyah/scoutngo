@@ -1,0 +1,199 @@
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+index 6c20f63..5ef279b 100644
+--- a/src/components/SurfGlass.tsx
++++ b/src/components/SurfGlass.tsx
+@@ -72,6 +72,8 @@ import '../styles/surf-glass.css'
+  */
+ 
+ export interface SurfGlassProps {
++  /** SIMPLE-8d-1d 1: the station the wind now leans to, named on the wind tile (src/lib/useSurfNow.ts windStation). */
++  windStation?: string | null
+   now: Date
+   timeZone: string
+   venue: LatLon
+@@ -291,7 +293,7 @@ function PartArrow({ fromDeg }: { fromDeg: number }) {
+   )
+ }
+ 
+-export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given }: SurfGlassProps) {
++export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given, windStation = null }: SurfGlassProps) {
+   const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
+   const [tab, setTab] = useState<Tab>('Surf')
+   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
+@@ -385,7 +387,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+   /* SIMPLE-8, 1.2: under 5 kt "Calm", never "the side not known" (src/lib/surfGlass.ts windTileWords). */
+   const windSpeed = head === null || head.windKt === null ? null : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`
+   /* SIMPLE-8b, 1.12: and calm claims no side, "Calm · light W" (windTileWords' `side` is null under 5 kt). */
+-  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom)
++  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom, windStation)
+   const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
+   const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
+   /* SIMPLE-8, 1.2: against a range (src/core/buoyHeadline.ts forecastRangeWord), never a centre; SIMPLE-8b, 1.12: the range the header prints while the reading is fresh (src/lib/surfGlass.ts buoyAgainst). */
+diff --git a/src/components/SurfPageV2.tsx b/src/components/SurfPageV2.tsx
+index a4b96b6..f8fa157 100644
+--- a/src/components/SurfPageV2.tsx
++++ b/src/components/SurfPageV2.tsx
+@@ -121,7 +121,7 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack,
+   /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */
+   const measured = surf.measured ?? null
+   /* SIMPLE-7, S2.3: the Sky Glass page (mockup surf_A.png); the tap-in page behind src/config/flags.ts SURF_TAPIN_PAGE. */
+-  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
++  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} windStation={surf.windStation ?? null} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+   if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+   return (
+     <DetailShell id="surf" ground={ground} onBack={SURF_PAGE_OLD_FIRST ? onBack : () => setMore(false)} onSwitch={onSwitch} onMap={onMap} how={how}>
+diff --git a/src/lib/surfGlass.ts b/src/lib/surfGlass.ts
+index f6b7de1..df38ec8 100644
+--- a/src/lib/surfGlass.ts
++++ b/src/lib/surfGlass.ts
+@@ -178,7 +178,7 @@ export interface WindTileWords {
+   side: string | null
+   small: string
+ }
+-export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null): WindTileWords {
++export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null, station: string | null = null): WindTileWords {
+   if (windKt === null || !Number.isFinite(windKt)) return { lead: null, side, small: 'the forecast did not say' }
+   if (isCalmGlassy(windKt)) {
+     /* Under half a knot the speed would say "0 kt": "Calm" says it. */
+@@ -187,7 +187,12 @@ export function windTileWords(windKt: number | null, speed: string | null, side:
+   }
+   if (turn !== null) return { lead: null, side, small: turn }
+   if (side === null) return { lead: null, side, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
+-  return { lead: null, side, small: ONSHORE.has(side) ? 'onshore now' : 'no onshore turn in 24 h' }
++  /*
++   * SIMPLE-8d-1d 1 (found 14 Dec, 4): "cross-onshore" over "onshore now" on one card. The side is said once, in
++   * the one wordset (src/core/coastFacing.ts windSide); the line under it says when and whose: "now · Cape Henry".
++   */
++  if (ONSHORE.has(side)) return { lead: null, side, small: station === null ? 'now' : `now · ${station}` }
++  return { lead: null, side, small: station === null ? 'no onshore turn in 24 h' : `${station} · no onshore turn` }
+ }
+ 
+ /*
+diff --git a/src/lib/useSurfNow.ts b/src/lib/useSurfNow.ts
+index e6095ae..8797240 100644
+--- a/src/lib/useSurfNow.ts
++++ b/src/lib/useSurfNow.ts
+@@ -76,6 +76,8 @@ export interface SurfNow {
+    * A screen that works its own hours from `sea` (the Surf page's chart) passes this, never the station again.
+    */
+   measured?: StationObs | null
++  /** SIMPLE-8d-1d 1: the station the wind now leans to, by name ("Cape Henry"), while its report is fresh; else null. */
++  windStation?: string | null
+ }
+ 
+ /** The surf read every screen shows (SIMPLE-7, S2.5: one surf object): the hour now, the week's calls, the series. */
+@@ -300,10 +302,15 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
+   const modelsAt = seaOwn.handoff?.cell ?? spot
+   const waveModels = useWaveModels(models === true || (dailyKey !== null && dailyAsked === dailyKey) ? modelsAt : null)
+   const seaRaw = useMemo(() => (waveModels === null ? seaOwn : { ...seaOwn, models: waveModels }), [seaOwn, waveModels])
+-  /* Batch FIX, Section 1: the wind the call reads leans to the one station now, the home's and the Wind page's (src/lib/useStationObs.ts). */
+-  const near = useStationObs(venue)
++  /*
++   * Batch FIX, Section 1: the wind the call reads leans to the one station now (src/lib/useStationObs.ts).
++   * SIMPLE-8d-1d 1 (8d-1 surf item 10): the station near the BEACH the surf is read at, not near the pin. A pin
++   * set back from the beach asked the store about itself, with no facing, so the coast-first order never ran and
++   * the beach's wind leaned to the airport inland (Oceana) while Cape Henry was 10 km from the 1st St jetty.
++   */
++  const near = useStationObs(spot)
+   const camsIn = useCoastCams() !== null
+-  const answered = camsIn && seaSettled(seaOwn) && stationObsAnswered(venue)
++  const answered = camsIn && seaSettled(seaOwn) && stationObsAnswered(spot)
+   const sea = useMemo(() => {
+     const wind = leanHourly(seaRaw.wind, near, now)
+     return wind === seaRaw.wind ? seaRaw : { ...seaRaw, wind }
+@@ -319,7 +326,8 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
+    * station is not applied again; otherwise the station a caller passes (or
+    * the one picked) is the call's measured wind. The buoy's split reads alike.
+    */
+-  const measured = sea !== seaRaw ? null : (station ?? near)
++  /* SIMPLE-8d-1d 1: read away from the pin, the beach's own station, never the pin's the caller passes. */
++  const measured = sea !== seaRaw ? null : spot === venue ? (station ?? near) : near
+   const read = useMemo(() => surfNowFrom(sea, use, now, timeZone, measured), [sea, use, now, timeZone, measured])
+   /* Batch DRONE, Section 1.7: the week's calls, kept on this phone for the week's bias (src/core/weekBias.ts); written when a call changes, not each minute. */
+   const spotK = spot === null ? null : spotKey(spot)
+@@ -346,6 +354,7 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
+     watch: read.watch,
+     settled: answered,
+     measured,
+-    fresh: [...(spot === null ? [] : [surfSeaFresh(spot)]), ...(venue === null ? [] : [stationObsFresh(venue)])],
++    windStation: obsFresh(near, now) ? near.label : null,
++    fresh: [...(spot === null ? [] : [surfSeaFresh(spot), stationObsFresh(spot)])],
+   }
+ }
+diff --git a/tests/surfModelsBeachWind8d1d.test.ts b/tests/surfModelsBeachWind8d1d.test.ts
+new file mode 100644
+index 0000000..cfed3e8
+--- /dev/null
++++ b/tests/surfModelsBeachWind8d1d.test.ts
+@@ -0,0 +1,58 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { swellWatch, WATCH_CALL_MAX_FT, WATCH_FT } from '../src/core/swellWatch.ts'
++import { modelDayReadings } from '../src/lib/surfPageData.ts'
++import { windTileWords } from '../src/lib/surfGlass.ts'
++import type { Hourly } from '../src/lib/tideSheetData.ts'
++
++/*
++ * SIMPLE-8d-1d 1: 8d-1 surf items 2 and 10 (batch-simple8d1.md section 1).
++ */
++const src = (f: string): string => readFileSync(f, 'utf8')
++const TZ = 'America/New_York'
++const DAY = '2026-12-15'
++/* One local day of hours, every hour the same sea. */
++const sea = (v: Record<string, number | null>): Hourly => {
++  const t0 = Date.parse(`${DAY}T05:00:00Z`)
++  const times = Array.from({ length: 24 }, (_, k) => t0 + k * 3_600_000)
++  return { times, values: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, times.map(() => x)])) }
++}
++
++describe('item 2: each model through the beach step on its own, then combined; the spread is "models disagree"', () => {
++  /* A 12 s swell head-on that one model sees, and a 6 s sea the other sees: no median of the offshore numbers loses the first. */
++  const long = sea({ wave_height: 1.6, wave_period: 12, wave_direction: 80, swell_wave_height: 1.6, swell_wave_period: 12, swell_wave_direction: 80, wind_wave_height: 0, wind_wave_period: 4, wind_wave_direction: 80 })
++  const short = sea({ wave_height: 1.0, wave_period: 6, wave_direction: 80 })
++  const r = modelDayReadings([{ model: 'GFS-Wave', marine: long }, { model: 'ECMWF WAM', marine: short }], DAY, TZ, 80, 1)
++  it('each model keeps its own face at the beach', () => {
++    const top = (m: string) => Math.max(...r.filter((x) => x.model === m).map((x) => x.faceFt))
++    expect(top('GFS-Wave')).toBeGreaterThan(WATCH_FT)
++    expect(top('ECMWF WAM')).toBeLessThan(top('GFS-Wave') / 2)
++  })
++  it('two models apart: "models disagree", topped by the one that sees the swell', () => {
++    const w = swellWatch([{ date: DAY, callHighFt: WATCH_CALL_MAX_FT, readings: r }], () => 'Tue')
++    expect(w?.words).toBe('Big swell possible Tue · models disagree')
++    expect(w?.models).toBe(2)
++  })
++  it('no median of offshore numbers anywhere the sea is read', () => {
++    for (const f of ['src/lib/surfPageData.ts', 'src/lib/useSurfNow.ts', 'src/lib/useSurfSea.ts', 'src/core/swellWatch.ts', 'src/core/surfTransform.ts', 'src/lib/waveModels.ts']) expect(src(f), f).not.toMatch(/median/i)
++  })
++})
++
++describe('item 10: the beach wind is the beach\'s station, named, with one side word', () => {
++  it('"cross-onshore" over "now · Cape Henry", never "onshore now" under it', () => {
++    expect(windTileWords(12, '12 kt NE', 'cross-onshore', null, 80, 45, 'Cape Henry')).toEqual({ lead: null, side: 'cross-onshore', small: 'now · Cape Henry' })
++    expect(windTileWords(12, '12 kt E', 'onshore', null, 80, 90)).toEqual({ lead: null, side: 'onshore', small: 'now' })
++    expect(windTileWords(9, '9 kt W', 'offshore', null, 80, 270, 'Cape Henry')).toEqual({ lead: null, side: 'offshore', small: 'Cape Henry · no onshore turn' })
++    for (const side of ['offshore', 'cross-offshore', 'cross-shore', 'cross-onshore', 'onshore']) {
++      const w = windTileWords(12, '12 kt', side, null, 80, 0, 'Cape Henry')
++      expect(w.small, side).not.toMatch(/offshore|onshore now|cross/)
++    }
++  })
++  it('the surf reads the station near the beach it is read at, not the pin\'s', () => {
++    const s = src('src/lib/useSurfNow.ts')
++    expect(s).toMatch(/const near = useStationObs\(spot\)/)
++    expect(s).toMatch(/spot === venue \? \(station \?\? near\) : near/)
++    expect(s).toMatch(/windStation: obsFresh\(near, now\) \? near\.label : null/)
++    expect(src('src/components/SurfPageV2.tsx')).toMatch(/windStation=\{surf\.windStation \?\? null\}/)
++  })
++})
+diff --git a/tests/surfWords8Dec.test.ts b/tests/surfWords8Dec.test.ts
+index 30ef022..a4a51e1 100644
+--- a/tests/surfWords8Dec.test.ts
++++ b/tests/surfWords8Dec.test.ts
+@@ -169,7 +169,7 @@ describe('1.2: the Surf page\'s wind tile under 5 kt says Calm, never "the side
+ 
+   it('from 5 kt the side is the beach\'s, and with none the line says which is missing', () => {
+     expect(windTileWords(7, '7 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: null, side: 'cross-shore', small: 'no onshore turn in 24 h' })
+-    expect(windTileWords(7, '7 kt ENE', 'onshore', null, 80)).toEqual({ lead: null, side: 'onshore', small: 'onshore now' })
++    expect(windTileWords(7, '7 kt ENE', 'onshore', null, 80)).toEqual({ lead: null, side: 'onshore', small: 'now' })
+     expect(windTileWords(7, '7 kt', null, null, null).small).toBe('the beach’s facing not known')
+     expect(windTileWords(7, '7 kt', null, null, 80).small).toBe('the forecast gave no direction')
+     expect(windTileWords(null, null, null, null, 80)).toEqual({ lead: null, side: null, small: 'the forecast did not say' })

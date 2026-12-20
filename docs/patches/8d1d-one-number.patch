@@ -1,0 +1,613 @@
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index b5b50b9..3e72cfd 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -5,10 +5,10 @@ import { droneTag, kt } from '../core/briefing.ts'
+ import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
+ import { oneSkyCall } from '../core/oneSkyCall.ts'
+ import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
+-import { rainLine, type RainHour } from '../core/homeRainLine.ts'
++import { rainLine, rainLineOnTile, type RainHour } from '../core/homeRainLine.ts'
+ import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
+ import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+-import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
++import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainCellWords, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+ import { moonPass } from '../core/moonPass.ts'
+ import { localDate } from '../core/moonTimes.ts'
+ import { spanDayNote, surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
+@@ -750,7 +750,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+             </button>
+           </div>
+         ) : (
+-          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
++          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} rainCard={moment?.kind === 'rain'} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
+         )}
+         <div className="htiles" data-tiles={order.join(' ')}>
+           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
+@@ -1330,18 +1330,18 @@ function SunSlotIcon({ rising }: { rising: boolean }) {
+   )
+ }
+ 
+-function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; onOpen: (at: number | null) => void; onRadar?: () => void }) {
++function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void; onRadar?: () => void }) {
+   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
+   const w = shown?.data ?? null
+   const t = w?.tempC ?? null
+   /* The hours from this one on; a kept answer's hours that have passed are not drawn (src/core/homeWeather.ts stripFrom). */
+   const slots = stripFrom(w?.strip ?? [], now)
+-  const rainy = slots.some((s) => s.rainPct !== null)
++  const rainy = slots.some((s) => s.rainPct !== null || s.rainNow === true)
+   const rain = w?.rain ?? null
+   /* Batch SIMPLE-5, B5: the one rain line, from the nowcast (src/core/homeRainLine.ts); text only here, the tap is wired by the Weather map's agent through data-weather-map. */
+   /* Addendum A4: offline, a saved nowcast is said only inside its window (an hour past the saved time, src/core/offlineForecast.ts nowcastValid); after that the radar needs a connection. */
+   const nowcastOk = rain != null && nowcastValid(savedAt, now, online)
+-  const rainLineNow = says === null && shown !== null && nowcastOk ? rainLine(rain, w?.rainHours, now, timeZone) : null
++  const rainLineNow = says === null && shown !== null && nowcastOk ? rainLineOnTile(rainLine(rain, w?.rainHours, now, timeZone), rainCard) : null
+   const rainSays: { kind: string; text: string } | null = rainLineNow ?? (says === null && shown !== null && !online && rain != null && !nowcastOk ? { kind: 'needs-connection', text: 'Radar needs a connection' } : null)
+   const showRain = rain != null && nowcastOk && rain.strip && rain.line !== null && says === null
+   /* Addendum 6, G5: fog on the alert strip is said there once; the tile says the sky. */
+@@ -1409,7 +1409,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+           {slots.map((s) => {
+             const first = s.kind === 'hour' && s.at === firstHour && s.at === Math.floor(now.getTime() / HOUR) * HOUR
+             const top = slotLabel(s, first, timeZone)
+-            const named = s.kind === 'sun' ? `${s.sun === 'sunrise' ? 'Sunrise' : 'Sunset'} ${label(s.at)}` : `${first ? 'Now' : s.dayBreak ? `${top} ${label(s.at)}` : label(s.at)}, ${deg(s.tC)}${s.rainPct === null ? '' : `, rain ${s.rainPct}%`}`
++            const named = s.kind === 'sun' ? `${s.sun === 'sunrise' ? 'Sunrise' : 'Sunset'} ${label(s.at)}` : `${first ? 'Now' : s.dayBreak ? `${top} ${label(s.at)}` : label(s.at)}, ${deg(s.tC)}${s.rainNow === true ? ', raining' : s.rainPct === null ? '' : `, rain ${s.rainPct}%`}`
+             return (
+               <button
+                 key={`${s.kind}${s.at}`}
+@@ -1425,7 +1425,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+               >
+                 <span className="hwtile__at">{top}</span>
+                 {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className="hwtile__icon" />}
+-                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ s.rainPct === null ? '' : `${s.rainPct}%`}</span> : null}
++                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ rainCellWords(s.kind === 'hour' ? { pct: s.rainPct, rainingNow: s.rainNow } : { pct: null })}</span> : null}
+                 <span className="hwtile__t num">{s.kind === 'sun' ? (s.sun === 'sunrise' ? 'rise' : 'set') : deg(s.tC)}</span>
+               </button>
+             )
+diff --git a/src/components/WeatherGlass.tsx b/src/components/WeatherGlass.tsx
+index 7b71157..bf0592d 100644
+--- a/src/components/WeatherGlass.tsx
++++ b/src/components/WeatherGlass.tsx
+@@ -5,11 +5,11 @@ import type { LatLon } from '../core/geo.ts'
+ import { fogWords } from '../core/fogRisk.ts'
+ import { skyCondition } from '../core/skyWord.ts'
+ import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
+-import { rainChanceShown, restOfDayChance } from '../core/homeWeather.ts'
++import { rainCellWords, rainChanceShown, restOfDayChance } from '../core/homeWeather.ts'
+ import { rainChanceAt, rainHourHere } from '../lib/rainChanceHere.ts'
+ import { skyNowHere } from '../lib/skyNowHere.ts'
+ import { tempNowHere } from '../lib/tempNowHere.ts'
+-import { todayRow } from '../core/tempNow.ts'
++import { todayShown } from '../core/tempNow.ts'
+ import { feelsLike } from '../core/feelsLike.ts'
+ import { uvTileLine } from '../core/uvNws.ts'
+ import { useUvNws, uvTodayHere } from '../lib/uvHere.ts'
+@@ -19,7 +19,7 @@ import { pressureTrend, pressureWords, rainTileLine } from '../core/weatherTiles
+ import { dayAgreement, dayIcon, forecastsWord } from '../core/weatherWords.ts'
+ import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
+ import { readForcedGlass } from '../lib/liveSkySetting.ts'
+-import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
++import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, nwsGustWords, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
+ import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
+ import { useBlend } from '../lib/blendData.ts'
+ import { useNowcast } from '../lib/stormData.ts'
+@@ -241,6 +241,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+     clock: hourWord,
+     speed,
+     deg: (c) => deg(c),
++    nwsGust: nwsGustWords(nowcast?.alerts),
+   })
+   const sun48 = [0, 1, 2]
+     .flatMap((k) => {
+@@ -258,7 +259,10 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+ 
+   /* ------------------------------------------------ the week */
+   /* SIMPLE-8, 4.1: today's row has the day's reports in it (the night's observed low), as the header's H/L. */
+-  const rowOf = (d: (typeof days)[number]) => (d.date === today ? todayRow(d.lo, d.hi, { hiC: tn.hiC, loC: tn.loC, observed: tn.observed }) : { lo: d.lo, hi: d.hi })
++  /* SIMPLE-8d-1d 4: today's row, the header's H/L and the 7 days page are one pair (src/core/tempNow.ts todayShown). */
++  const rowOf = (d: (typeof days)[number]) => (d.date === today ? todayShown(d.lo, d.hi, tn) : { lo: d.lo, hi: d.hi })
++  const todayHL = rowOf(days[0]?.date === today ? days[0] : { date: today, lo: null, hi: null } as (typeof days)[number])
++  const daysState = useMemo(() => (state === null ? null : { ...state, days: state.days.map((d) => (d.date === today ? { ...d, ...todayShown(d.lo, d.hi, tn) } : d)) }), [state, today, tn.hiC, tn.loC]) // eslint-disable-line react-hooks/exhaustive-deps
+   const weekLo = Math.min(...days.map((d) => rowOf(d).lo).filter((v): v is number => v !== null))
+   const weekHi = Math.max(...days.map((d) => rowOf(d).hi).filter((v): v is number => v !== null))
+ 
+@@ -436,7 +440,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+   })()
+   const hl = (
+     <p className="wglass__hl num">
+-      H:{deg(tn.hiC ?? days[0]?.hi ?? null)} L:{deg(tn.loC ?? days[0]?.lo ?? null)}
++      H:{deg(todayHL.hi)} L:{deg(todayHL.lo)}
+     </p>
+   )
+   const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), cond?.from === 'forecast' && tn.now.from !== 'station' ? FORECAST_SAID : null, fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
+@@ -510,7 +514,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+                 <button type="button" className="wglass__hourbtn" aria-pressed={on} aria-label={isNow ? 'Now' : `${hourWord(new Date(c.at))}: its values here`} onClick={() => setPicked(isNow || on ? null : c.at)}>
+                   <span className="wglass__at">{label}</span>
+                   {r.icon === null ? <span className="wglass__icon">—</span> : <SkyIconFilled icon={r.icon} className="wglass__icon" />}
+-                  <span className="wglass__pct num" data-rain-hour={r.wet ? '' : undefined}>{r.pct === null ? '' : `${r.pct}%`}</span>
++                  <span className="wglass__pct num" data-rain-hour={r.wet ? '' : undefined} data-rain-now={r.rainingNow ? '' : undefined}>{rainCellWords(r)}</span>
+                   <span className="wglass__t num">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
+                 </button>
+               </li>
+@@ -581,7 +585,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+         <SkyGlass scene={scene} />
+         {view === 'days' && state !== null ? (
+           <PageShell kind="wpage wglass-days" title="7 days" sub={`${placeName} · now`} ground="night" how={null} onBack={() => setView('main')}>
+-            <DaysPage state={state} venue={venue} timeZone={timeZone} units={units} risk={null} />
++            <DaysPage state={daysState ?? state} venue={venue} timeZone={timeZone} units={units} risk={null} />
+           </PageShell>
+         ) : null}
+         {body}
+@@ -611,7 +615,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+       }
+     >
+       {view === 'days' && state !== null ? (
+-        <DaysPage state={state} venue={venue} timeZone={timeZone} units={units} risk={null} />
++        <DaysPage state={daysState ?? state} venue={venue} timeZone={timeZone} units={units} risk={null} />
+       ) : view === 'models' && state !== null ? (
+         <ModelsPage state={state} venue={venue} timeZone={timeZone} units={units} at={now} risk={null} />
+       ) : (
+diff --git a/src/components/WeatherMapV3.tsx b/src/components/WeatherMapV3.tsx
+index 0858191..c21c485 100644
+--- a/src/components/WeatherMapV3.tsx
++++ b/src/components/WeatherMapV3.tsx
+@@ -3,7 +3,7 @@ import { N0Q_PALETTE } from '../data/n0qPalette.ts'
+ import { LEGEND_DBZ } from '../core/radarLegend.ts'
+ import { legendStops, SCALE } from '../core/windViewport.ts'
+ import { RAIN_FIELD_RGB } from '../core/mapCloudField.ts'
+-import { bigTime, clampTo, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
++import { bigTime, bigTimeShown, clampTo, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
+ import type { WindUnit } from '../lib/units.ts'
+ import '../styles/weathermap.css'
+ 
+@@ -189,7 +189,7 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
+         </button>
+         <div className="wmap-when">
+           <p className="wmap-when__time num" data-map-time>
+-            {shown === null ? '—' : bigTime(shown, now, timeZone)}
++            {shown === null ? '—' : bigTimeShown(shown, now, timeZone, tag)}
+           </p>
+           {/* Offline (5): the last picture kept, said with its time; never LIVE then. */}
+           <p className={`wmap-tag wmap-tag--${tag.kind}`} data-source-tag={tag.text} data-as-of={asOf ?? undefined}>
+diff --git a/src/core/fogRisk.ts b/src/core/fogRisk.ts
+index 98270cf..15ab10d 100644
+--- a/src/core/fogRisk.ts
++++ b/src/core/fogRisk.ts
+@@ -54,6 +54,7 @@ import type { SkyCall } from './skyCall.ts'
+ import type { Call } from './briefing.ts'
+ import { colorWords } from './homeDay.ts'
+ import { formatHour, formatSpan } from './timezone.ts'
++import { localDate } from './moonTimes.ts'
+ import { airportName } from './stationNames.ts'
+ 
+ export const SEA_DEW_MARGIN_F = 1
+@@ -187,6 +188,8 @@ export const STORM_WIND_KT = SEA_WIND_KT
+ /** Moderate rain: 2.5 mm in the hour (0.10 in, the NWS's line between light and moderate). */
+ export const MODERATE_RAIN_MM = 2.5
+ export const LOW_VIS_RAIN = 'Low visibility · heavy rain'
++/** The reason an hour in moderate or heavy rain carries (no fog is said while it holds). */
++export const HEAVY_RAIN_REASON = 'moderate or heavy rain'
+ export const LOW_VIS_WIND = 'Low visibility'
+ 
+ /*
+@@ -384,7 +387,7 @@ export function fogAt(spot: FogSpot, t: Date): FogHour {
+   const stormWind = windKt !== null && windKt > STORM_WIND_KT
+   if (heavyRain || stormWind) {
+     const low = visMi !== null && visMi <= CONFIRM_VIS_MI
+-    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? 'moderate or heavy rain' : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null, observed: false, burning }
++    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? HEAVY_RAIN_REASON : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null, observed: false, burning }
+   }
+   return { at: t, level, kind: level === 'low' || level === null ? null : kind, reasons, visMi, coastal, observed, burning }
+ }
+@@ -475,8 +478,17 @@ export function fogPhrase(now: FogHour | null, ahead: readonly FogHour[], timeZo
+     const run = fogWindows([now, ...soon], 'moderate')[0]
+     return run !== undefined && run.from.getTime() === now.at.getTime() && run.to.getTime() - now.at.getTime() > 3_600_000 ? `Fog possible until ${formatHour(run.to, timeZone)}` : 'Fog possible now'
+   }
+-  const span = (w: FogWindow) => formatSpan(formatHour(w.from, timeZone), formatHour(w.to, timeZone))
+-  const w = fogWindows(soon, 'high')[0] ?? fogWindows(soon, 'moderate')[0]
++  /*
++   * SIMPLE-8d-1d 4 (found 14 Dec, 9): "Fog possible 5–6 AM" at 9:24 AM was
++   * tomorrow's 5–6 AM said with no day, and "Fog possible 10–11 PM" showed in
++   * a downpour. A window on another day than now says "tomorrow"; one that has
++   * ended is never said; and while it rains hard now no fog ahead is said.
++   */
++  if (now !== null && now.reasons.includes(HEAVY_RAIN_REASON)) return null
++  const day = (d: Date) => (localDate(d, timeZone) === localDate(new Date(t), timeZone) ? '' : 'tomorrow ')
++  const span = (w: FogWindow) => `${day(w.from)}${formatSpan(formatHour(w.from, timeZone), formatHour(w.to, timeZone))}`
++  const live = (ws: FogWindow[]) => ws.filter((x) => x.to.getTime() > t)
++  const w = live(fogWindows(soon, 'high'))[0] ?? live(fogWindows(soon, 'moderate'))[0]
+   return w === undefined ? null : `Fog possible ${span(w)}`
+ }
+ 
+diff --git a/src/core/homeRainLine.ts b/src/core/homeRainLine.ts
+index 95048ee..793b549 100644
+--- a/src/core/homeRainLine.ts
++++ b/src/core/homeRainLine.ts
+@@ -47,6 +47,16 @@ export interface RainLine {
+   text: string
+ }
+ 
++/**
++ * SIMPLE-8d-1d 4 (found 14 Dec, 15): the rain card said "Rain in 51 min ·
++ * from 10:15 AM" and the weather tile under it "Rain starts ~10:15 AM". Said
++ * once: while the home's rain card is up, the tile leaves its "starts" line to
++ * the card (raining now and dry are the tile's alone, never a card's).
++ */
++export function rainLineOnTile(line: RainLine | null, rainCardShown: boolean): RainLine | null {
++  return line !== null && line.kind === 'starting' && rainCardShown ? null : line
++}
++
+ export function rainLine(r: RainLineIn | null, hours: readonly RainHour[] | null | undefined, now: Date, timeZone: string): RainLine | null {
+   if (r === null) return null
+   const t = now.getTime()
+diff --git a/src/core/homeWeather.ts b/src/core/homeWeather.ts
+index a71d84b..c248d18 100644
+--- a/src/core/homeWeather.ts
++++ b/src/core/homeWeather.ts
+@@ -55,6 +55,8 @@ export interface StripSlot {
+   tC: number | null
+   /** The chance of rain, %, only when RAIN_SHOW_PCT or more; else null. */
+   rainPct: number | null
++  /** SIMPLE-8d-1d 4: the Now slot while the sky word or the radar says rain ("Rain", no chance). */
++  rainNow?: boolean
+   sun: 'sunrise' | 'sunset' | null
+ }
+ 
+@@ -107,17 +109,28 @@ export const RAIN_HOUR_MM = 0.1
+ const WET_ICONS: ReadonlySet<SkyIcon> = new Set<SkyIcon>(['drizzle', 'rain', 'snow', 'storm'])
+ 
+ /** One hour's rain as a strip draws it: its icon (the rain icon when it has rain and its own sky is not already wet), its chance (%) or null, and whether it has rain. */
+-export function rainHour(i: { icon: SkyIcon | null; pct: number | null; mm: number | null; nowcastWet: boolean }, showFromPct: number = RAIN_SHOW_PCT): { icon: SkyIcon | null; pct: number | null; wet: boolean } {
++export function rainHour(i: { icon: SkyIcon | null; pct: number | null; mm: number | null; nowcastWet: boolean; now?: boolean }, showFromPct: number = RAIN_SHOW_PCT): { icon: SkyIcon | null; pct: number | null; wet: boolean; rainingNow: boolean } {
+   const skyWet = i.icon !== null && WET_ICONS.has(i.icon)
+   const wet = i.nowcastWet || skyWet || (i.mm !== null && Number.isFinite(i.mm) && i.mm >= RAIN_HOUR_MM)
+   const pctOk = i.pct !== null && Number.isFinite(i.pct)
++  /*
++   * SIMPLE-8d-1d 4 (found 14 Dec, 6): "Now 35%" under "Light rain now". In the
++   * Now slot the sky word (the station's report, the satellite) and the
++   * radar's nowcast are what is seen: when either says rain, Now says "Rain",
++   * never the model's chance of it.
++   */
++  if (i.now === true && (i.nowcastWet || skyWet)) return { icon: skyWet ? i.icon : 'rain', pct: null, wet: true, rainingNow: true }
+   return {
+     icon: wet && !skyWet ? 'rain' : i.icon,
+     pct: pctOk && (wet || (i.pct as number) >= showFromPct) ? Math.round(i.pct as number) : null,
+     wet,
++    rainingNow: false,
+   }
+ }
+ 
++/** What a strip's rain line says under an hour: "Rain" in the Now slot while it rains, else the chance, else nothing. */
++export const rainCellWords = (r: { pct: number | null; rainingNow?: boolean }): string => (r.rainingNow === true ? 'Rain' : r.pct === null ? '' : `${r.pct}%`)
++
+ const weekday = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
+ 
+ /**
+@@ -147,7 +160,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
+     const wall = wallClock(new Date(at), i.timeZone)
+     /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). SIMPLE-8b: so does every later hour the forecast rains in (rainHour). */
+     /* Now is the observed sky's (the one sky word and the radar's nowcast), never the forecast's amount over it. */
+-    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at) })
++    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at), now: first })
+     return {
+       kind: 'hour',
+       at,
+@@ -155,6 +168,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
+       icon: r.icon,
+       tC: v.tC,
+       rainPct: r.pct,
++      ...(r.rainingNow ? { rainNow: true } : {}),
+       sun: null,
+     }
+   })
+diff --git a/src/core/tempNow.ts b/src/core/tempNow.ts
+index 911747d..f3d0e1d 100644
+--- a/src/core/tempNow.ts
++++ b/src/core/tempNow.ts
+@@ -138,6 +138,19 @@ export function feelsNow(feelsForecastC: number | null, forecastC: number | null
+   return feelsForecastC + (n.tempC - forecastC)
+ }
+ 
++/**
++ * SIMPLE-8d-1d 4: TODAY'S HIGH AND LOW, ONE PAIR ON EVERY ROW. 14 Dec the
++ * Weather page's header said H 67° (todayHiLo: the reports and the forecast's
++ * hours) while its 7-day row said 68° (the six-model blend's daily high, which
++ * todayRow only widened with the reports when there were some). Today's row,
++ * the header, the 7 days page and the home's tile all say the day's own pair
++ * (src/lib/tempNowHere.ts); the blend's day only where the day's own is not
++ * known.
++ */
++export function todayShown(lo: number | null, hi: number | null, day: { loC: number | null; hiC: number | null }): { lo: number | null; hi: number | null } {
++  return { lo: day.loC ?? lo, hi: day.hiC ?? hi }
++}
++
+ /** A week row's low and high for today, with the day's own (todayHiLo) in them: the reports can only widen the forecast's range. */
+ export function todayRow(lo: number | null, hi: number | null, day: DayHiLo): { lo: number | null; hi: number | null } {
+   if (!day.observed) return { lo, hi }
+diff --git a/src/core/weatherGlass.ts b/src/core/weatherGlass.ts
+index 8ef9eed..1108a6d 100644
+--- a/src/core/weatherGlass.ts
++++ b/src/core/weatherGlass.ts
+@@ -59,6 +59,27 @@ export interface SummaryIn {
+   clock: (d: Date) => string
+   speed: (mps: number) => string
+   deg: (c: number) => string
++  /** SIMPLE-8d-1d 4: the NWS alert's own gust words in force here ("gusts up to 45 mph", nwsGustWords); null or absent when none says one. */
++  nwsGust?: string | null
++}
++
++/*
++ * SIMPLE-8d-1d 4 (found 14 Dec, 8): "Gusts to 46 kt around 3 PM" under an
++ * NWS alert saying "gusts up to 45 mph" (39 kt). Not a unit slip: the page asks
++ * Open-Meteo in m/s (src/lib/tideSheetData.ts, wind_speed_unit=ms) and writes
++ * knots from it, and Open-Meteo's own knots for 14 Dec on the NC coast say the
++ * same, 42 kt at noon (scratch probe, the house User-Agent). The model really
++ * is higher than the NWS. So under an alert with a gust in it the summary
++ * quotes the NWS first, as issued, and says whose our number is.
++ */
++const NWS_GUST = /\bgusts?\s+(?:up\s+to|to|as\s+high\s+as|of|around|near)\s+(\d{2,3})\s*(mph|kt|knots)\b/i
++/** The first alert's gust as the NWS wrote it ("gusts up to 45 mph"); null when no alert in force here says one. */
++export function nwsGustWords(alerts: readonly { headline?: string | null; description?: string | null }[] | null | undefined): string | null {
++  for (const a of alerts ?? []) {
++    const m = NWS_GUST.exec(`${a.headline ?? ''} ${a.description ?? ''}`)
++    if (m !== null) return `gusts up to ${m[1]} ${/^k/i.test(m[2]) ? 'kt' : 'mph'}`
++  }
++  return null
+ }
+ 
+ /** The summary's sentences, in order; empty when nothing is known. */
+@@ -79,7 +100,8 @@ export function summarySentences(s: SummaryIn): string[] {
+   const gusts = ahead.filter((h) => h.gustMps !== null)
+   if (gusts.length > 0) {
+     const top = gusts.reduce((a, b) => ((b.gustMps as number) > (a.gustMps as number) ? b : a))
+-    if ((top.gustMps as number) >= GUST_SAY_MPS) out.push(`Gusts to ${s.speed(top.gustMps as number)} around ${s.clock(top.at)}.`)
++    if (s.nwsGust != null) out.push(`NWS: ${s.nwsGust}. Forecast model: ${s.speed(top.gustMps as number)} around ${s.clock(top.at)}.`)
++    else if ((top.gustMps as number) >= GUST_SAY_MPS) out.push(`Gusts to ${s.speed(top.gustMps as number)} around ${s.clock(top.at)}.`)
+   }
+   if (s.todayHiC !== null && s.tomorrowHiC !== null) {
+     const d = s.tomorrowHiC - s.todayHiC
+diff --git a/src/core/weatherMapV3.ts b/src/core/weatherMapV3.ts
+index 0eafc6a..34995df 100644
+--- a/src/core/weatherMapV3.ts
++++ b/src/core/weatherMapV3.ts
+@@ -126,6 +126,8 @@ export type TagKind = 'live' | 'forecast'
+ export interface Tag {
+   text: string
+   kind: TagKind
++  /** A satellite frame's own time, ms, when its tag says it: the big time says this, never "Now". */
++  frameAt?: number
+ }
+ export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
+ /* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
+@@ -133,7 +135,19 @@ export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'r
+   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.satellite !== true) return FORECAST_TAG
+-  return { text: i.satelliteAt != null && i.timeZone !== undefined ? `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}` : 'SATELLITE · LIVE', kind: 'live' }
++  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: 'SATELLITE · LIVE', kind: 'live' }
++}
++
++/*
++ * SIMPLE-8d-1d 4 (satellite): with a satellite frame on show the big time
++ * said "Now 1:34p" over "SATELLITE · 1:10p": the picture is 24 min old. The
++ * big time is the frame's own then, its clock with no "Now" (its day when it
++ * is not today's); every other layer keeps bigTime.
++ */
++export function bigTimeShown(at: number, now: number, timeZone: string, tag: Tag): string {
++  if (tag.frameAt === undefined) return bigTime(at, now, timeZone)
++  const clock = formatShortClock(new Date(tag.frameAt), timeZone)
++  return weekday(tag.frameAt, timeZone) === weekday(now, timeZone) && Math.abs(tag.frameAt - now) < 86_400_000 ? clock : `${weekday(tag.frameAt, timeZone)} ${clock}`
+ }
+ 
+ /* ---------------------------------------------------------------- the bubble */
+diff --git a/src/lib/rainChanceHere.ts b/src/lib/rainChanceHere.ts
+index 3cb5776..d38020c 100644
+--- a/src/lib/rainChanceHere.ts
++++ b/src/lib/rainChanceHere.ts
+@@ -38,9 +38,9 @@ export function rainMmIn(wx: Hourly | null, slotAt: number): number | null {
+  * RAIN_SHOW_PCT, the home strip's one threshold (SIMPLE-8c, 0: the page
+  * passed 10%, so it said hours the home did not).
+  */
+-export function rainHourHere(wx: Hourly | null, slotAt: number, now: Date, icon: SkyIcon | null, nowcast: readonly { from: number; mm: number | null }[] | null): { icon: SkyIcon | null; pct: number | null; wet: boolean } {
++export function rainHourHere(wx: Hourly | null, slotAt: number, now: Date, icon: SkyIcon | null, nowcast: readonly { from: number; mm: number | null }[] | null): { icon: SkyIcon | null; pct: number | null; wet: boolean; rainingNow: boolean } {
+   const chance = rainChanceAt(wx, slotAt, now)
+   /* The hour holding now is the observed sky's (the one sky word, the radar's nowcast), never the forecast's amount over it. */
+   const isNow = slotAt <= now.getTime() && now.getTime() < slotAt + HOUR
+-  return rainHour({ icon, pct: chance === null ? null : chance * 100, mm: isNow ? null : rainMmIn(wx, slotAt), nowcastWet: nowcastWetHour(nowcast, slotAt) })
++  return rainHour({ icon, pct: chance === null ? null : chance * 100, mm: isNow ? null : rainMmIn(wx, slotAt), nowcastWet: nowcastWetHour(nowcast, slotAt), now: isNow })
+ }
+diff --git a/tests/fogRisk.test.ts b/tests/fogRisk.test.ts
+index 4339036..d68d810 100644
+--- a/tests/fogRisk.test.ts
++++ b/tests/fogRisk.test.ts
+@@ -76,10 +76,10 @@ describe('the line and the windows', () => {
+   it('"Fog possible 4–9 AM": the run of high hours ahead, to the end of the last', () => {
+     const ahead = [h('2026-11-25T08:00:00Z', 'low'), ...night.map((t) => h(t, 'high')), h('2026-11-25T14:00:00Z', 'low')]
+     expect(fogWindows(ahead)).toHaveLength(1)
+-    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), ahead, TZ)).toBe('Fog possible 4–9 AM')
++    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), ahead, TZ)).toBe('Fog possible tomorrow 4–9 AM')
+   })
+   it('"Fog possible …" for a moderate run, "Fog now" and "Fog on the beach" only when seen, and nothing to say', () => {
+-    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), night.map((t) => h(t, 'moderate')), TZ)).toBe('Fog possible 4–9 AM')
++    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), night.map((t) => h(t, 'moderate')), TZ)).toBe('Fog possible tomorrow 4–9 AM')
+     expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high'), observed: true }, [], TZ)).toBe('Fog now')
+     expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high', 'sea'), coastal: true, observed: true }, [], TZ)).toBe('Fog on the beach')
+     expect(fogPhrase(h('2026-11-25T10:00:00Z', 'high'), [], TZ)).toBe('Fog possible now')
+diff --git a/tests/gibsNewest.test.ts b/tests/gibsNewest.test.ts
+index e93adaa..d6edbf1 100644
+--- a/tests/gibsNewest.test.ts
++++ b/tests/gibsNewest.test.ts
+@@ -41,7 +41,9 @@ describe('the newest published slot', () => {
+     const src = skySourceFor(NOW, NOW, snapToFrame, undefined, published)
+     expect(src.kind === 'satellite' ? src.frameAt.toISOString() : null).toBe('2026-12-14T21:40:00.000Z')
+     const tag = sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: src.kind === 'satellite' ? src.frameAt : null, timeZone: TZ })
+-    expect(tag).toEqual({ text: 'SATELLITE · 4:40p', kind: 'live' })
++    expect(tag).toMatchObject({ text: 'SATELLITE · 4:40p', kind: 'live' })
++    /* SIMPLE-8d-1d 4: the tag carries the frame's own time, which the big time says. */
++    expect(tag.frameAt).toBe(Date.parse('2026-12-14T21:40:00Z'))
+   })
+ 
+   it('a slot only one band has is skipped: both bands must answer', async () => {
+diff --git a/tests/oneNumberSweep8d1d.test.ts b/tests/oneNumberSweep8d1d.test.ts
+new file mode 100644
+index 0000000..1b62d02
+--- /dev/null
++++ b/tests/oneNumberSweep8d1d.test.ts
+@@ -0,0 +1,108 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { fogPhrase, HEAVY_RAIN_REASON, type FogHour } from '../src/core/fogRisk.ts'
++import { rainCellWords, rainHour, weatherStrip } from '../src/core/homeWeather.ts'
++import { rainLineOnTile } from '../src/core/homeRainLine.ts'
++import { todayShown } from '../src/core/tempNow.ts'
++import { formatClock } from '../src/core/timezone.ts'
++import { nwsGustWords, summarySentences } from '../src/core/weatherGlass.ts'
++import { bigTimeShown, sourceTag } from '../src/core/weatherMapV3.ts'
++
++/*
++ * SIMPLE-8d-1d 4, THE ONE-NUMBER SWEEP (batch-simple8d1.md section 4, found
++ * 14 Dec): each value one selector, and every page that says it reads that
++ * selector. Each case below is a number two pages said differently that day.
++ */
++const TZ = 'America/New_York'
++const VB = { lat: 36.85, lon: -75.98 }
++const src = (f: string): string => readFileSync(f, 'utf8')
++
++describe("today's high: the header, the 7-day row and the 7 days page say one pair", () => {
++  it('14 Dec: the day\'s own 67° (reports and hours) wins over the blend\'s 68° on the row as in the header', () => {
++    const day = { hiC: (67 - 32) * (5 / 9), loC: (48 - 32) * (5 / 9) }
++    const blend = { lo: (49 - 32) * (5 / 9), hi: (68 - 32) * (5 / 9) }
++    const row = todayShown(blend.lo, blend.hi, day)
++    expect(Math.round((row.hi as number) * 1.8 + 32)).toBe(67)
++    expect(Math.round((row.lo as number) * 1.8 + 32)).toBe(48)
++    /* Nothing of the day's own known: the blend's, never a blank. */
++    expect(todayShown(blend.lo, blend.hi, { hiC: null, loC: null })).toEqual(blend)
++  })
++  it('the Weather page draws its header, its row and its 7 days page from todayShown', () => {
++    const s = src('src/components/WeatherGlass.tsx')
++    expect(s).toMatch(/d\.date === today \? todayShown\(d\.lo, d\.hi, tn\)/)
++    expect(s).toMatch(/H:\{deg\(todayHL\.hi\)\} L:\{deg\(todayHL\.lo\)\}/)
++    expect(s.match(/<DaysPage state=\{daysState \?\? state\}/g)).toHaveLength(2)
++    expect(s).not.toMatch(/todayRow\(/)
++  })
++})
++
++describe('rain: Now says rain when it is seen raining, and "Rain in 51 min" is said once', () => {
++  it('Now under "Light rain now" says Rain, not the model\'s 35%', () => {
++    const r = rainHour({ icon: 'cloud', pct: 35, mm: null, nowcastWet: true, now: true })
++    expect(r).toEqual({ icon: 'rain', pct: null, wet: true, rainingNow: true })
++    expect(rainCellWords(r)).toBe('Rain')
++    /* A later hour keeps its chance. */
++    expect(rainCellWords(rainHour({ icon: 'cloud', pct: 35, mm: 0.5, nowcastWet: false }))).toBe('35%')
++    /* A station's rain (the sky word's wet icon) is seen too. */
++    expect(rainHour({ icon: 'rain', pct: 35, mm: null, nowcastWet: false, now: true }).pct).toBeNull()
++  })
++  it('the home strip\'s Now slot carries it', () => {
++    const now = new Date('2026-12-14T14:24:00Z')
++    const h0 = Math.floor(now.getTime() / 3_600_000) * 3_600_000
++    const slots = weatherStrip({ now, timeZone: TZ, lat: VB.lat, lon: VB.lon, hours: 3, hour: () => ({ icon: 'cloud', tC: 15, rainPct: 35, mm: 0 }), nowcast: [{ from: h0 + 15 * 60_000, mm: 0.4 }] })
++    const hours = slots.filter((s) => s.kind === 'hour')
++    expect(hours[0]).toMatchObject({ rainPct: null, rainNow: true })
++    expect(hours[1].rainNow).toBeUndefined()
++    expect(src('src/components/TileHome.tsx')).toMatch(/rainCellWords\(/)
++    expect(src('src/components/WeatherGlass.tsx')).toMatch(/\{rainCellWords\(r\)\}/)
++  })
++  it('the tile leaves "Rain starts ~10:15 AM" to the rain card while the card is up', () => {
++    const starts = { kind: 'starting' as const, text: 'Rain starts ~10:15 AM' }
++    expect(rainLineOnTile(starts, true)).toBeNull()
++    expect(rainLineOnTile(starts, false)).toEqual(starts)
++    expect(rainLineOnTile({ kind: 'raining', text: 'Raining' }, true)).toEqual({ kind: 'raining', text: 'Raining' })
++    expect(src('src/components/TileHome.tsx')).toMatch(/rainCard=\{moment\?\.kind === 'rain'\}/)
++  })
++})
++
++describe('gusts: under an NWS alert, the NWS first, and our number says whose it is', () => {
++  const sum = (nwsGust: string | null) =>
++    summarySentences({ now: new Date('2026-12-14T14:24:00Z'), hours: [{ at: new Date('2026-12-14T20:00:00Z'), rain: 0, gustMps: 46 / 1.943844 }], rainLine: null, todayHiC: null, tomorrowHiC: null, clock: (d) => formatClock(d, TZ).replace(':00 ', ' '), speed: (m) => `${Math.round(m * 1.943844)} kt`, deg: (c) => `${c}`, nwsGust })
++  it('reads the gust the NWS wrote', () => {
++    expect(nwsGustWords([{ headline: 'Wind Advisory', description: 'Southwest winds 25 to 35 mph with gusts up to 45 mph expected.' }])).toBe('gusts up to 45 mph')
++    expect(nwsGustWords([{ headline: 'Flood Watch', description: 'Heavy rain.' }])).toBeNull()
++    expect(nwsGustWords(null)).toBeNull()
++  })
++  it('"NWS: gusts up to 45 mph. Forecast model: 46 kt around 3 PM."; with no alert, as before', () => {
++    expect(sum('gusts up to 45 mph')).toContain('NWS: gusts up to 45 mph. Forecast model: 46 kt around 3 PM.')
++    expect(sum(null)).toContain('Gusts to 46 kt around 3 PM.')
++    expect(src('src/components/WeatherGlass.tsx')).toMatch(/nwsGust: nwsGustWords\(nowcast\?\.alerts\)/)
++  })
++})
++
++describe('fog: never past, "tomorrow" when it is, never in a downpour', () => {
++  const h = (iso: string, level: FogHour['level'], reasons: string[] = []): FogHour => ({ at: new Date(iso), level, kind: level === 'low' ? null : 'radiation', reasons, visMi: null, coastal: false })
++  /* 14 Dec 9:24 AM: tomorrow's 5–6 AM. */
++  const tomorrow = [h('2026-12-15T10:00:00Z', 'high')]
++  it('says the day of a window on another day', () => {
++    expect(fogPhrase(h('2026-12-14T14:24:00Z', 'low'), tomorrow, TZ)).toBe('Fog possible tomorrow 5–6 AM')
++    expect(fogPhrase(h('2026-12-14T14:24:00Z', 'low'), [h('2026-12-14T22:00:00Z', 'high')], TZ)).toBe('Fog possible 5–6 PM')
++  })
++  it('a window that has ended is never said', () => {
++    expect(fogPhrase(h('2026-12-14T14:24:00Z', 'low'), [h('2026-12-14T10:00:00Z', 'high')], TZ)).toBeNull()
++  })
++  it('in heavy rain now no fog ahead is said', () => {
++    expect(fogPhrase(h('2026-12-15T01:00:00Z', 'low', [HEAVY_RAIN_REASON]), [h('2026-12-15T03:00:00Z', 'high')], TZ)).toBeNull()
++  })
++})
++
++describe('satellite: the big time is the frame\'s, not "Now"', () => {
++  it('a 1:10p frame at 1:34p says 1:10p over "SATELLITE · 1:10p"', () => {
++    const now = Date.parse('2026-12-14T18:34:00Z')
++    const tag = sourceTag({ layer: 'clouds', range: '24h', satellite: true, satelliteAt: new Date('2026-12-14T18:10:00Z'), timeZone: TZ })
++    expect(tag.text).toBe('SATELLITE · 1:10p')
++    expect(bigTimeShown(now, now, TZ, tag)).toBe('1:10p')
++    expect(bigTimeShown(now, now, TZ, { text: 'RADAR · LIVE', kind: 'live' })).toBe('Now 1:34p')
++    expect(src('src/components/WeatherMapV3.tsx')).toMatch(/bigTimeShown\(shown, now, timeZone, tag\)/)
++  })
++})
+diff --git a/tests/rainEachHour.test.ts b/tests/rainEachHour.test.ts
+index f31ddc9..0845b51 100644
+--- a/tests/rainEachHour.test.ts
++++ b/tests/rainEachHour.test.ts
+@@ -38,20 +38,20 @@ describe('each hour with rain shows its own rain icon and chance', () => {
+   it('the rule, hour by hour', () => {
+     const r = (icon: SkyIcon | null, pct: number | null, mm: number | null, nowcastWet = false) => rainHour({ icon, pct, mm, nowcastWet })
+     /* The forecast rains in it: the rain icon, its chance. */
+-    expect(r('cloud', 60, 0.4)).toEqual({ icon: 'rain', pct: 60, wet: true })
++    expect(r('cloud', 60, 0.4)).toEqual({ icon: 'rain', pct: 60, wet: true, rainingNow: false })
+     /* A low chance with rain in the hour still says it (never left out because it is low). */
+-    expect(r('partly', 12, RAIN_HOUR_MM)).toEqual({ icon: 'rain', pct: 12, wet: true })
++    expect(r('partly', 12, RAIN_HOUR_MM)).toEqual({ icon: 'rain', pct: 12, wet: true, rainingNow: false })
+     /* Its own sky already wet: kept (a storm stays a storm, snow stays snow). */
+-    expect(r('storm', 40, 1)).toEqual({ icon: 'storm', pct: 40, wet: true })
+-    expect(r('snow', 50, 0)).toEqual({ icon: 'snow', pct: 50, wet: true })
++    expect(r('storm', 40, 1)).toEqual({ icon: 'storm', pct: 40, wet: true, rainingNow: false })
++    expect(r('snow', 50, 0)).toEqual({ icon: 'snow', pct: 50, wet: true, rainingNow: false })
+     /* The nowcast's hour, as 4.8 had it: rain, and the forecast's own chance whatever it is. */
+-    expect(r('cloud', 9, 0, true)).toEqual({ icon: 'rain', pct: 9, wet: true })
++    expect(r('cloud', 9, 0, true)).toEqual({ icon: 'rain', pct: 9, wet: true, rainingNow: false })
+     /* A dry hour: its sky; its chance from the floor (20% on the home), else nothing (never a dash). */
+-    expect(r('cloud', 60, 0)).toEqual({ icon: 'cloud', pct: 60, wet: false })
+-    expect(r('sun', 10, 0)).toEqual({ icon: 'sun', pct: null, wet: false })
+-    expect(r('sun', null, null)).toEqual({ icon: 'sun', pct: null, wet: false })
++    expect(r('cloud', 60, 0)).toEqual({ icon: 'cloud', pct: 60, wet: false, rainingNow: false })
++    expect(r('sun', 10, 0)).toEqual({ icon: 'sun', pct: null, wet: false, rainingNow: false })
++    expect(r('sun', null, null)).toEqual({ icon: 'sun', pct: null, wet: false, rainingNow: false })
+     /* A chance not said is not made up. */
+-    expect(r('cloud', null, 0.5)).toEqual({ icon: 'rain', pct: null, wet: true })
++    expect(r('cloud', null, 0.5)).toEqual({ icon: 'rain', pct: null, wet: true, rainingNow: false })
+   })
+ 
+   it('the home strip: every hour the forecast rains in, not only the nowcast\'s first hour (failed before: 11a, 12p, 1p kept their cloud)', () => {
+@@ -67,9 +67,11 @@ describe('each hour with rain shows its own rain icon and chance', () => {
+       },
+     }).filter((s) => s.kind === 'hour')
+     expect(slots.map((s) => s.icon)).toEqual(['rain', 'cloud', 'rain', 'rain', 'rain', 'cloud'])
+-    expect(slots.map((s) => s.rainPct)).toEqual([30, 40, 70, 85, 60, null])
+-    /* Icon and chance together: every rain icon has its own chance under it. */
+-    for (const s of slots) if (s.icon === 'rain') expect(s.rainPct).not.toBeNull()
++    /* SIMPLE-8d-1d 4: Now, which the nowcast says rains, says "Rain", not the model's 30%. */
++    expect(slots.map((s) => s.rainPct)).toEqual([null, 40, 70, 85, 60, null])
++    expect(slots[0].rainNow).toBe(true)
++    /* Icon and chance together: every later rain icon has its own chance under it. */
++    for (const s of slots) if (s.icon === 'rain' && s.rainNow !== true) expect(s.rainPct).not.toBeNull()
+   })
+ 
+   it('now is the observed sky\'s: the forecast\'s amount over the hour holding now does not paint it rain', () => {

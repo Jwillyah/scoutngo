@@ -1,0 +1,208 @@
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index b5b50b9..ed3ed16 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -82,7 +82,7 @@ import { SkyGlass } from './SkyGlass.tsx'
+ import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
+ import { SkyIconSvg } from './SkyIconSvg.tsx'
+ import { stormNow, stormTiles, surfTileState, warningCard } from '../core/stormWords.ts'
+-import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
++import { gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
+ import type { TideExtreme } from '../core/tide.ts'
+ import { savedTideNear, useTide } from '../lib/useTide.ts'
+ import { useWaterLevel } from '../lib/waterLevel.ts'
+@@ -291,10 +291,15 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+   const level = useWaterLevel(tideOk?.station.id ?? null)
+   const surge = tideOk === null ? null : waterAnomalyFt(level, tideOk.predictions.curve, now)
+   const peak = warn === null ? null : nearestPeakGust(gustSources(obs), now)
+-  const stormFacts = [
+-    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
+-    peak === null ? null : peakGustWords(peak, (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`, (d) => formatClock(d, timeZone)),
+-  ].filter((x): x is string => x !== null)
++  /* SIMPLE-8d-1d, 6: one fact, two parts at most; before the warning starts the gust is "Now: gusts 9 kt" or nothing (src/core/stormFacts.ts stormFactLine). */
++  const stormLine = stormFactLine({
++    water: surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
++    gust: peak,
++    started: warn === null || warn.onset === null || warn.onset.getTime() <= now.getTime(),
++    now,
++    wind: (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`,
++    clock: (d) => formatClock(d, timeZone),
++  })
+   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
+   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
+   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
+@@ -719,7 +724,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+               const w = shown.weather?.data ?? null
+               return w?.rain != null && nowcastValid(savedAt, now, online) ? (rainLine(w.rain, w.rainHours, now, timeZone)?.text ?? null) : null
+             })()}
+-            alerts={<AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />}
++            alerts={<AlertStrip {...strip} facts={warn === null ? null : stormLine} onFog={() => onOpen('weather')} />}
+           />
+           </Suspense>
+         </main>
+@@ -727,7 +732,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+       {weatherHome ? null : (
+       <>
+       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
+-      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather-fog')} />
++      <AlertStrip {...strip} facts={warn === null ? null : stormLine} onFog={() => onOpen('weather-fog')} />
+       <main className={oneColumn ? 'homep__body homep__body--scroll' : 'homep__body'}>
+         {moment === null ? null : moment.kind === 'rain' ? (
+           /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */
+diff --git a/src/core/droneTile.ts b/src/core/droneTile.ts
+index b1ee843..44b0ff7 100644
+--- a/src/core/droneTile.ts
++++ b/src/core/droneTile.ts
+@@ -23,10 +23,13 @@ export function droneScale(values: readonly (number | null)[], limit: number | n
+  * word ("Breezy", against the drone's limit) the line carries it, "28 kt at
+  * 400 ft · limit 25"; with no word the value is the speed and the line only
+  * "at 400 ft". A blocker in the FAA data leads ("FAA approval" / "needed ·
+- * 0 ft zone"). `speed` is the wind at 400 ft in words ("28 kt"), null when not
++ * 0 ft zone"), unless it is also too windy: then "Too windy" leads, over "FAA
++ * approval also needed" (SIMPLE-8d-1d, 7: both shown, the worst first). `speed` is the wind at 400 ft in words ("28 kt"), null when not
+  * forecast: then no value and no line.
+  */
+ export function droneTileWords(speed: string | null, tag: string | null, blockerWhy: string | null, limitWords: string | null): { value: string | null; line: string | null } {
++  /* SIMPLE-8d-1d, 7: too windy is the worse problem (no approval makes it flyable), so it leads and the approval follows: "Too windy" / "FAA approval also needed". */
++  if (blockerWhy !== null && tag === 'Too windy') return { value: tag, line: 'FAA approval also needed' }
+   if (blockerWhy !== null) return { value: 'FAA approval', line: `needed · ${blockerWhy}` }
+   if (speed === null) return { value: tag, line: null }
+   const limit = limitWords === null ? '' : ` · limit ${limitWords}`
+diff --git a/src/core/stormFacts.ts b/src/core/stormFacts.ts
+index 79217b3..a288f54 100644
+--- a/src/core/stormFacts.ts
++++ b/src/core/stormFacts.ts
+@@ -154,3 +154,29 @@ export function gustSources(obs: StationGustIn | null): GustSource[] {
+   const reports = (obs.reports ?? []).map((r) => ({ label: airportName(r.id), km: r.km, at: r.at, gustKt: parseMetarWind(r.raw)?.gustKt ?? null, raw: r.raw }))
+   return [...reports, { label: obs.label, km: obs.km, at: obs.at, gustKt: obs.rawGustMps === null ? null : Math.round(obs.rawGustMps / KT) }]
+ }
++
++/* ------------------------------------------------------------ the line */
++
++/** A gust said as "Now" is at most this old: a peak from an hour back is not now. */
++export const GUST_NOW_MS = 30 * 60_000
++
++/**
++ * THE ONE FACTS LINE UNDER THE WARNING (SIMPLE-8d-1d, 6). The strip has two
++ * one-line rows, the warning and this, so this says ONE measured fact, at
++ * most two parts ("Water +2 ft above normal · Sewells Point 9:30 AM"): the
++ * two facts joined made four, past the right edge at 390 px.
++ *
++ * Before the warning starts (shown from 3 h ahead, src/core/stormWords.ts
++ * STORM_AHEAD_MS), "Peak gust 9 kt · Cape Henry 9:30 AM" under it read as
++ * the warning's gust. Then the gust is "Now: gusts 9 kt", only while the
++ * reading is GUST_NOW_MS old or less, else nothing. The water leads when it
++ * is known: it is measured against NOAA's own prediction at the station,
++ * whatever the warning is.
++ */
++export function stormFactLine(i: { water: string | null; gust: PeakGust | null; started: boolean; now: Date; wind: (mps: number) => string; clock: (d: Date) => string }): string | null {
++  if (i.water !== null) return i.water
++  if (i.gust === null) return null
++  if (i.started) return peakGustWords(i.gust, i.wind, i.clock)
++  const age = i.now.getTime() - i.gust.at.getTime()
++  return age <= GUST_NOW_MS && age >= -10 * 60_000 ? `Now: gusts ${i.wind(i.gust.kt * KT)}` : null
++}
+diff --git a/src/core/stormWords.ts b/src/core/stormWords.ts
+index ecd9127..e081829 100644
+--- a/src/core/stormWords.ts
++++ b/src/core/stormWords.ts
+@@ -74,6 +74,8 @@ export interface WarningCard {
+   url: string | null
+   /** "Gale Warning · until 6:00 PM · NWS". */
+   words: string
++  /** When it starts (SIMPLE-8d-1d, 6): a card shown within STORM_AHEAD_MS of its onset has not started yet; null, in force now. */
++  onset: Date | null
+ }
+ 
+ const rank = (event: string) => STORM_EVENTS.indexOf(event)
+@@ -92,7 +94,7 @@ export function warningCard(alerts: readonly StormAlertIn[], now: Date, clock: (
+   const a = stormWarnings(alerts, now)[0]
+   if (a === undefined) return null
+   const until = a.ends === null ? 'no end time given' : `until ${clock(a.ends)}`
+-  return { what: a.event, until, source: 'NWS', url: a.url, words: `${a.event} · ${until} · NWS` }
++  return { what: a.event, until, source: 'NWS', url: a.url, words: `${a.event} · ${until} · NWS`, onset: a.onset ?? null }
+ }
+ 
+ /* ------------------------------------------------------- storm mode now */
+diff --git a/tests/homeLastSaved.test.ts b/tests/homeLastSaved.test.ts
+index 1a4e966..6981356 100644
+--- a/tests/homeLastSaved.test.ts
++++ b/tests/homeLastSaved.test.ts
+@@ -29,6 +29,11 @@ describe('S2.6 the Drone tile says the speed once', () => {
+     expect(droneTileWords('28 kt', null, '0 ft zone', null)).toEqual({ value: 'FAA approval', line: 'needed · 0 ft zone' })
+     expect(droneTileWords(null, null, null, '20')).toEqual({ value: null, line: null })
+   })
++  it('too windy and an FAA blocker: both shown, too windy leads (SIMPLE-8d-1d, 7)', () => {
++    expect(droneTileWords('28 kt', 'Too windy', '0 ft zone', '20')).toEqual({ value: 'Too windy', line: 'FAA approval also needed' })
++    /* Under the limit the blocker is the worst, and leads as before. */
++    expect(droneTileWords('12 kt', 'Breezy', '0 ft zone', '20')).toEqual({ value: 'FAA approval', line: 'needed · 0 ft zone' })
++  })
+   it('the TileHome builds its line through droneTileWords (one place for the words)', () => {
+     const src = readFileSync('src/components/TileHome.tsx', 'utf8')
+     expect(src).toMatch(/droneTileWords\(dSpeed, dTag, blocker\?\.why \?\? null,/)
+diff --git a/tests/stormFacts.test.ts b/tests/stormFacts.test.ts
+index 413d592..1eab154 100644
+--- a/tests/stormFacts.test.ts
++++ b/tests/stormFacts.test.ts
+@@ -1,6 +1,7 @@
+ import { readFileSync } from 'node:fs'
+ import { describe, expect, it } from 'vitest'
+-import { gustSources, nearestPeakGust, parsePeakWind, peakGustWords, predictedAt, waterAnomalyFt, waterWords, WATER_FRESH_MS } from '../src/core/stormFacts.ts'
++import { GUST_NOW_MS, gustSources, nearestPeakGust, parsePeakWind, peakGustWords, predictedAt, stormFactLine, waterAnomalyFt, waterWords, WATER_FRESH_MS } from '../src/core/stormFacts.ts'
++import { warningCard } from '../src/core/stormWords.ts'
+ import { formatClock } from '../src/core/timezone.ts'
+ import { parseCurve } from '../src/lib/noaa.ts'
+ import { fetchWaterLevel, parseWaterLevel, waterLevelUrl } from '../src/lib/waterLevel.ts'
+@@ -112,7 +113,8 @@ describe('the home in a storm (src/components/TileHome.tsx)', () => {
+     expect(src).toContain("useTide(warn !== null ? venue : null, now)")
+     expect(src).toContain("curveSource === 'published'")
+     /* Addendum 6, G5: the facts are the one alert strip's second row (src/components/AlertStrip.tsx). */
+-    expect(src).toContain('facts={warn === null || stormFacts.length === 0 ? null')
++    /* SIMPLE-8d-1d, 6: one line, from the one selector (stormFactLine), null when it has nothing to say. */
++    expect(src).toContain('facts={warn === null ? null : stormLine}')
+     expect(readFileSync('src/components/AlertStrip.tsx', 'utf8')).toContain('data-storm-facts')
+   })
+   it('the Sky tile makes no colour call in a storm: only the computed clearing', () => {
+@@ -121,3 +123,42 @@ describe('the home in a storm (src/components/TileHome.tsx)', () => {
+     expect(sky).toMatch(/if \(storm !== null\) return \{ label: 'Sky', value: storm\.sky === null \? null : \{ text: storm\.sky \}/)
+   })
+ })
++
++/*
++ * SIMPLE-8d-1d, 6 (batch-simple8d1.md): "Peak gust 9 kt · Cape Henry 9:30 AM" under a warning that had not
++ * started read as the warning's gust, and the water and the gust joined were four parts on one row.
++ */
++describe('the one facts line under the warning', () => {
++  const T0 = new Date('2026-12-14T13:00:00Z')
++  const kt = (mps: number) => `${Math.round(mps / 0.514444)} kt`
++  const clk = (d: Date) => formatClock(d, 'America/New_York')
++  const gust = { label: 'Cape Henry', kt: 9, at: new Date(T0.getTime() - 10 * 60_000) }
++  const base = { water: null, gust, now: T0, wind: kt, clock: clk }
++  it('started: the peak gust with its station and time', () => {
++    expect(stormFactLine({ ...base, started: true })).toBe('Peak gust 9 kt · Cape Henry 7:50 AM')
++  })
++  it('not started: "Now: gusts 9 kt", never the peak line', () => {
++    expect(stormFactLine({ ...base, started: false })).toBe('Now: gusts 9 kt')
++  })
++  it('not started and the gust is older than GUST_NOW_MS: nothing', () => {
++    expect(stormFactLine({ ...base, gust: { ...gust, at: new Date(T0.getTime() - GUST_NOW_MS - 60_000) }, started: false })).toBeNull()
++  })
++  it('never more than two parts: the water leads, alone', () => {
++    const water = 'Water +2 ft above normal · Sewells Point 7:54 AM'
++    const line = stormFactLine({ ...base, water, started: true })!
++    expect(line).toBe(water)
++    for (const started of [true, false]) {
++      for (const w of [null, water]) {
++        const l = stormFactLine({ ...base, water: w, started })
++        if (l !== null) expect(l.split(' · ').length).toBeLessThanOrEqual(2)
++      }
++    }
++  })
++  it('the warning card carries its onset, so the home can tell started from not yet', () => {
++    const gale = { event: 'Gale Warning', onset: new Date(T0.getTime() + 2 * 3_600_000), ends: new Date(T0.getTime() + 12 * 3_600_000), url: null }
++    expect(warningCard([gale], T0, clk)?.onset).toEqual(gale.onset)
++    const src = readFileSync('src/components/TileHome.tsx', 'utf8')
++    expect(src).toContain('started: warn === null || warn.onset === null || warn.onset.getTime() <= now.getTime(),')
++    expect(src).not.toContain("stormFacts.join(' · ')")
++  })
++})

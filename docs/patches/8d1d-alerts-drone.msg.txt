@@ -1,0 +1,40 @@
+SIMPLE-8d-1d 6: the storm line under a warning that has not started says "Now: gusts 9 kt" or nothing, says one fact in two parts at most, and the Drone tile leads with Too windy over "FAA approval also needed"
+
+Storm mode only now or within 3 h (8d-1 section 6, first bullet): done in
+270bbc8 and unchanged here. stormWarnings counts a warning only from
+STORM_AHEAD_MS (3 h) before its onset, and stormNow looks at thunder, heavy
+rain and the blown-out wind from now to 3 h ahead; tests/stormWords.test.ts
+replays the 13 Dec ANZ656 record (a Gale Warning starting Mon is no card at
+9:37 AM Sun, the same warning 3 h before onset is) and
+src/components/stormCalmHome.test.tsx draws the calm home. Both pass.
+
+The alert detail line. Cause: a warning is shown from 3 h before its onset,
+and the line under it (TileHome) was the water and the nearest peak gust
+joined, "Peak gust 9 kt · Cape Henry 9:30 AM", whether or not the warning
+had started, so it read as the warning's gust. With the water known it was
+four parts on one row of a strip that has two one-line rows.
+
+Fix: src/core/stormFacts.ts stormFactLine, the one selector for the line.
+One fact, two parts at most: the water ("Water +2 ft above normal ·
+<station> <time>") when known, else the gust. Before the warning starts
+(warningCard now carries its onset) the gust is "Now: gusts 9 kt", only
+while the reading is 30 min old or less (GUST_NOW_MS), else nothing. The
+row keeps its ellipsis, so it never runs past the right edge.
+
+Drone tile (section 7). Cause: src/core/droneTile.ts droneTileWords
+returned "FAA approval" / "needed · 0 ft zone" whenever the FAA data had a
+blocker, so "Too windy" was not shown at all. Fix: too windy and a blocker
+reads "Too windy" over "FAA approval also needed" (wind is the worse
+problem: no approval makes it flyable). Under the limit the blocker leads
+as before.
+
+Tests: tests/stormFacts.test.ts (started, not started, a stale gust
+before onset, never more than two parts, the card's onset and TileHome
+using it); tests/homeLastSaved.test.ts (too windy with a blocker, a
+blocker under the limit). Both fail on the old code (no stormFactLine, no
+onset, the blocker always leading). The older source check in
+tests/stormFacts.test.ts ("facts={warn === null || stormFacts.length
+=== 0 ? null") now reads the new wiring, facts={warn === null ? null :
+stormLine}.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,67 @@
+SIMPLE-8d-1d 4: one high on every row of the Weather page, Now says "Rain" when it is seen raining, "Rain in 51 min" said once, the NWS gust quoted first under its alert, fog says "tomorrow" and keeps quiet in a downpour, and the satellite's big time is its frame's
+
+8d-1 section 4, the one-number sweep (found 14 Dec, 6-9 and 15).
+
+The day's high. The Weather page's header read the day's own pair
+(src/lib/tempNowHere.ts: the station's reports and the forecast's hours),
+its 7-day row the six-model blend's daily high, which todayRow only widened
+when there were reports: 67 against 68 on 14 Dec. Now
+src/core/tempNow.ts todayShown gives today's row, the header's H/L and the
+7 days page (DaysPage gets the same state) one pair, the day's own, the
+blend's only where the day's own is not known. The home tile and the menu
+already read tempNowHere.
+
+Rain now. The Weather page's strip and the home's put the forecast's chance
+under Now (rainHour) even when the radar's nowcast or the sky word said
+rain: "Now 35%" under "Light rain now". In the Now slot a seen rain
+(nowcast wet, or the sky word's wet icon) now says "Rain" and no chance
+(src/core/homeWeather.ts rainHour, rainCellWords), on both strips.
+
+Rain said once. The rain card said "Rain in 51 min · from 10:15 AM" and the
+weather tile under it "Rain starts ~10:15 AM". While the rain card is up the
+tile leaves its "starts" line to it (src/core/homeRainLine.ts
+rainLineOnTile); raining now and dry stay the tile's.
+
+Gusts. Not a unit slip: the page asks Open-Meteo in m/s
+(src/lib/tideSheetData.ts, wind_speed_unit=ms) and writes knots from it;
+Open-Meteo's own knots for 14 Dec on the NC coast (34.21 N 77.79 W, the
+house User-Agent) say 37.7 kt at 9 AM, 40.6 at 10, 42.4 at noon, the m/s
+series times 1.944. The model really is higher than the NWS's 45 mph
+(39 kt). So under an alert with a gust in it the summary quotes the NWS
+first, as issued, and says whose ours is: "NWS: gusts up to 45 mph.
+Forecast model: 46 kt around 3 PM." (src/core/weatherGlass.ts
+nwsGustWords). With no such alert it reads as before.
+
+Fog. "Fog possible 5-6 AM" at 9:24 AM was tomorrow's 5-6 AM said with no
+day (fogPhrase looks 24 h ahead). A window on another day now says
+"tomorrow"; a window that has ended is never said; and while the hour now is
+in moderate or heavy rain (the rule's own HEAVY_RAIN_REASON) no fog ahead is
+said. tests/fogRisk.test.ts's two 9 PM rows now read "tomorrow 4-9 AM".
+
+Satellite. The tag already said the frame's time (8d-0, "SATELLITE ·
+1:10p") but the big time over it said "Now 1:34p". With a satellite frame on
+show the big time is the frame's clock (src/core/weatherMapV3.ts
+bigTimeShown); every other layer keeps bigTime.
+
+Sky word: already one selector (src/core/weatherSkyNow.ts skyNowHere on the
+Weather page, the home and its strip's Now; src/components/skyNowOne.test.tsx). The planner's
+chips are on the 8d-1c shoot patch and were not touched here.
+
+Not in this commit, with the evidence for Jwilly: the sun times (the Sky
+and Sun pages mark dusk on suncalc's apparent height, by design and held to
+a second ephemeris in src/core/sunMoonNight.test.ts; getTimes' dusk, the
+drone page's and the call sheet's, is the geometric -6 deg: 5:20 against
+5:17 PM at Virginia Beach on 14 Dec; one has to be chosen), and the tide
+(naming the station in the tile's tag cut "Chesapeake Bay Bridge Tunnel" at
+390 px in the home-fit audit; the Open-Meteo sea_level_height_msl fallback
+is a new Marine query while the request builders move behind section 5's
+coordinate gate).
+
+tests/fogRisk.test.ts's two 9 PM rows now read "tomorrow 4-9 AM";
+tests/rainEachHour.test.ts's strip has Now "Rain" under the nowcast's rain;
+tests/gibsNewest.test.ts's tag carries its frame time.
+
+The test: tests/oneNumberSweep8d1d.test.ts, one block per value, each with
+the 14 Dec numbers and a source check that the screens read the selector.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

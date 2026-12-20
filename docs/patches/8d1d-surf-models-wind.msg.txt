@@ -1,0 +1,41 @@
+SIMPLE-8d-1d 1: the surf's wind is the station near the beach, named on the wind tile, with the side said once; each wave model still meets the beach on its own
+
+8d-1 surf items 2 and 10.
+
+10, beach wind. Cause: src/lib/useSurfNow.ts asked the station store
+about the pin (useStationObs(venue)), and every caller passed the pin's
+station in as well, while the sea was read at the beach (`spot`, the
+beach's own point when the pin is set back from it). The store picks the
+coast first only where the point it is asked about has a facing
+(src/lib/useStationObs.ts, nearWind coastal); a pin behind the beach (a
+street address) has none, so the beach's wind leaned to whatever that pin
+found, the inland airport (Oceana, 5.6 km from the 1st St jetty, with Cape
+Henry's CO-OPS station 10 km away). Now the surf asks the store about the
+beach it is read at (useStationObs(spot)), and away from the pin the
+measured wind is that station's, never the pin's. The wind tile names it
+while its report is fresh (SurfNow.windStation, "Cape Henry").
+
+10, one word. The wind tile said the side in big type ("cross-onshore") and
+"onshore now" under it. The side is said once, in the one wordset
+(src/core/coastFacing.ts windSide: offshore, cross-offshore, cross-shore,
+cross-onshore, onshore); the line under it says when and whose: "now ·
+Cape Henry", or "Cape Henry · no onshore turn" (src/lib/surfGlass.ts
+windTileWords). tests/surfWords8Dec.test.ts's onshore row now reads "now".
+
+2, each model through the beach step. Already so, checked rather than
+changed: src/lib/surfPageData.ts modelDayReadings breaks every wave model's
+sea at the beach through the one transform (seaFaceFt / surfAt) before
+anything combines them, and src/core/swellWatch.ts sets the beach answers
+side by side; their spread is "models disagree". No median of offshore
+numbers exists in the surf path. The test holds it: a 12 s swell only one
+model sees keeps its own 4 ft-plus face and the watch says "models
+disagree"; and a source check keeps "median" out of the files that read
+the sea.
+
+Truth replay (tests/surfTruthReplay.test.ts): unchanged, 5 of 6 (it reads
+the sea at the handoff cell with no wind and one model; neither change
+touches it).
+
+The test: tests/surfModelsBeachWind8d1d.test.ts.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
