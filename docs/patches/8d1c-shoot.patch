@@ -12,6 +12,46 @@ index 2491725..246b387 100644
    const before = await count()
    if (!(await tap(page.locator('.shootc__add'), "the shoot card's +"))) return
    await wait(500)
+diff --git a/scripts/audit-safari-tab.mjs b/scripts/audit-safari-tab.mjs
+index d168333..5a30caf 100644
+--- a/scripts/audit-safari-tab.mjs
++++ b/scripts/audit-safari-tab.mjs
+@@ -179,6 +179,9 @@ try {
+   await check('Plan sheet', '.sheet', 'tab-sheet')
+   /* The Tides page, from its cell; the strip steps aside while the sheet is open (Batch Polish 2, Section 1), so the sheet goes to peek first. */
+   await setSheet(ev, wait, 'peek')
++  /* SIMPLE-8d-1c, 2: the plan map's top strip (Sunrise · Wind · Sky · Tide, the station under it) for the contact sheet; a picture, no check. */
++  await wait(800)
++  await page.screenshot({ path: join(OUT, 'tab-plan-chips.png') })
+   await page.locator('.chip2[data-chip="tide"]').first().tap()
+   await wait(1500)
+   await check('Tides page', '.page, .dpage', 'tab-tides')
+diff --git a/scripts/cdp.mjs b/scripts/cdp.mjs
+index fee2e0e..64e39f4 100644
+--- a/scripts/cdp.mjs
++++ b/scripts/cdp.mjs
+@@ -105,6 +105,8 @@ export async function connect() {
+   await send('Page.enable'); await send('Runtime.enable')
+   /* SIMPLE-8: the drawn sky as a still frame in every audit tab (src/lib/liveSkySetting.ts STILL_KEY), as scripts/gate/playwright.mjs does. */
+   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (localStorage.getItem('scoutngo.liveSky.still.v1') === null) localStorage.setItem('scoutngo.liveSky.still.v1', 'on') } catch {}" })
++  /* SIMPLE-8d-1c, 2: and the plan map's audit-only rows (src/lib/planAuditRows.ts PLAN_AUDIT_ROWS_KEY), as playwright.mjs does. */
++  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (localStorage.getItem('scoutngo.planAuditRows.v1') === null) localStorage.setItem('scoutngo.planAuditRows.v1', 'on') } catch {}" })
+   await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true })
+   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true })
+   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+diff --git a/scripts/gate/playwright.mjs b/scripts/gate/playwright.mjs
+index 9b42fdf..0df421f 100644
+--- a/scripts/gate/playwright.mjs
++++ b/scripts/gate/playwright.mjs
+@@ -32,6 +32,8 @@ const labsOn = () => {
+     if (localStorage.getItem('scoutngo.liveSky.still.v1') === null) localStorage.setItem('scoutngo.liveSky.still.v1', 'on')
+     /* SIMPLE-8, 1.6: an iPhone is not given Test flight (src/core/threeDGuard.ts flyStart); the tester opts back in, so the fly screen is still checked as an iPhone. audit-test-flight.mjs's iPhone pass says off, and checks the refusal. */
+     if (localStorage.getItem('scoutngo.flyOnIphone.v1') === null) localStorage.setItem('scoutngo.flyOnIphone.v1', 'on')
++    /* SIMPLE-8d-1c, 2: the plan map's Weather row, Hazards, Light map, Skyline, Sun arc and Moon path are hidden for launch; the audits that drive them turn them back on (src/lib/planAuditRows.ts PLAN_AUDIT_ROWS_KEY). */
++    if (localStorage.getItem('scoutngo.planAuditRows.v1') === null) localStorage.setItem('scoutngo.planAuditRows.v1', 'on')
+   } catch {
+     /* about:blank */
+   }
 diff --git a/src/App.tsx b/src/App.tsx
 index 0d30327..a936a93 100644
 --- a/src/App.tsx
@@ -129,8 +169,50 @@ index 0d30327..a936a93 100644
            onFixBlock={onFixBlock}
            kitProfile={kitProfile}
            kitSelection={kit}
+diff --git a/src/components/FeaturesSheet.tsx b/src/components/FeaturesSheet.tsx
+index 2f111ba..06516d1 100644
+--- a/src/components/FeaturesSheet.tsx
++++ b/src/components/FeaturesSheet.tsx
+@@ -48,6 +48,8 @@ interface FeaturesProps {
+   baseNote: string | null
+   /** Batch 3D, Section 0.1: false while 3D is switched off under Settings › Labs; Map style has no 3D then. */
+   with3D?: boolean
++  /** SIMPLE-8d-1c, 2: false on the plan map for everyone but the audits (src/lib/planAuditRows.ts); the weather is the Weather map's, and the top strip's read-only chips. */
++  withWeather?: boolean
+   tools: { label: string; icon: ReactNode; onClick: () => void; on?: boolean }[]
+   /** "Imagery Esri · labels OpenFreeMap". */
+   credit: string
+@@ -132,15 +134,19 @@ export function FeaturesSheet(p: FeaturesProps) {
+   }
+   return (
+     <div className="feat3">
+-      <p className="feat3__head">Weather</p>
+-      <div className="feat3__weather" role="radiogroup" aria-label="Weather on the map">
+-        {WEATHER.map((w) => (
+-          <button key={w.id} type="button" role="radio" aria-checked={p.weather === w.id} data-weather={w.id} className={`feat3__wtile${p.weather === w.id ? ' feat3__wtile--on' : ''}`} onClick={() => p.onWeather(w.id)}>
+-            {svg(w.icon, 'feat3__wicon')}
+-            <span>{w.label}</span>
+-          </button>
+-        ))}
+-      </div>
++      {p.withWeather === false ? null : (
++        <>
++          <p className="feat3__head">Weather</p>
++          <div className="feat3__weather" role="radiogroup" aria-label="Weather on the map">
++            {WEATHER.map((w) => (
++              <button key={w.id} type="button" role="radio" aria-checked={p.weather === w.id} data-weather={w.id} className={`feat3__wtile${p.weather === w.id ? ' feat3__wtile--on' : ''}`} onClick={() => p.onWeather(w.id)}>
++                {svg(w.icon, 'feat3__wicon')}
++                <span>{w.label}</span>
++              </button>
++            ))}
++          </div>
++        </>
++      )}
+ 
+       <p className="feat3__head">On the map</p>
+       <Rows items={p.rows} more={{ sub: p.moreRows.slice(0, 3).map((m) => m.label.toLowerCase()).join(', '), onOpen: () => setMore(true) }} />
 diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
-index 7549052..782c640 100644
+index 7549052..3f34d86 100644
 --- a/src/components/PlanMode.tsx
 +++ b/src/components/PlanMode.tsx
 @@ -73,7 +73,8 @@ import type { TideInfo } from '../lib/useTide.ts'
@@ -148,11 +230,20 @@ index 7549052..782c640 100644
  import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
  import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
 -import { DRONE_FLY_LABS_ONLY, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
-+import { DRONE_FLY_LABS_ONLY, PLAN_MAP_TRIM, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
++import { DRONE_FLY_LABS_ONLY, PLAN_CHIP_DOORS, PLAN_MAP_TRIM, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
  import { BuoysPageV2 } from './BuoysPageV2.tsx'
  import { groundOf } from '../core/homeDay.ts'
  import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
-@@ -348,6 +349,8 @@ interface PlanModeProps {
+@@ -212,6 +213,8 @@ import type { Place } from '../lib/placeGroups.ts'
+ import { PageGroup, type PageGroupValue } from '../lib/pageGroup.ts'
+ import { TerrainLightPage } from './TerrainLightPage.tsx'
+ import { stationLabel } from '../core/tideWater.ts'
++import { AUDIT_ONLY_ROWS, planAuditRows } from '../lib/planAuditRows.ts'
++import { chipSkyNow, chipWindNow, planChipDoor, sunriseChipValue, tideStationLine } from '../lib/planChips.ts'
+ import { reliefAround, type Relief } from '../lib/terrainRelief.ts'
+ import { FLAT_M } from '../core/contours.ts'
+ import { SettingsPage } from './SettingsPage.tsx'
+@@ -348,6 +351,8 @@ interface PlanModeProps {
    /** What loading a saved plan had to change to make sense of it. */
    positionNote: string | null
    onGenerate: () => void
@@ -161,7 +252,7 @@ index 7549052..782c640 100644
    /** Takes the shooter to whatever a blocked generate named. */
    onFixBlock: (field: SetupTarget | null) => void
    /** The shooter's own gear. The lens picker and cone labels read it. */
-@@ -626,6 +629,7 @@ export function PlanMode({
+@@ -626,6 +631,7 @@ export function PlanMode({
    terrainNote,
    positionNote,
    onGenerate,
@@ -169,7 +260,79 @@ index 7549052..782c640 100644
    onFixBlock,
    kitProfile,
    kitSelection,
-@@ -2458,6 +2462,18 @@ export function PlanMode({
+@@ -723,6 +729,8 @@ export function PlanMode({
+   addsAir,
+   placeBlocked = null,
+ }: PlanModeProps) {
++  /* SIMPLE-8d-1c, 2: on only in the audits' browsers (src/lib/planAuditRows.ts). */
++  const [auditRowsOn] = useState(planAuditRows)
+   const [debugTouch] = useTouchDebug()
+   const [sheet, setSheet] = useState<SheetDetent>('peek')
+ 
+@@ -1995,6 +2003,13 @@ export function PlanMode({
+    */
+   const openChip = useCallback(
+     (kind: Chip['kind']) => {
++      /* SIMPLE-8d-1c, 2: on the plan map a chip is read-only: it opens the Weather map on its layer (Back is the plan's) or the Tide page, never a layer here (src/lib/planChips.ts planChipDoor). */
++      if (PLAN_CHIP_DOORS && planner && (kind === 'golden' || kind === 'wind' || kind === 'cloud' || kind === 'tide')) {
++        const door = planChipDoor(kind)
++        if (door.to === 'tides') setPage('tides')
++        else openWeatherMap(door.layer)
++        return
++      }
+       if (kind === 'tide') setPage('tides')
+       else if (kind === 'wind') {
+         if (WIND_PAGE_OLD_FIRST) setPage('wind')
+@@ -2011,7 +2026,7 @@ export function PlanMode({
+         }
+       } else openCard(kind)
+     },
+-    [openCard, card.kind, skyTab, raiseToHalf, openWind],
++    [openCard, card.kind, skyTab, raiseToHalf, openWind, openWeatherMap, planner],
+   )
+   const clock = useCallback(
+     (at: Date | null) =>
+@@ -2059,7 +2074,7 @@ export function PlanMode({
+      * windAt: the briefing's hour, leaned to the same station), so the chip and
+      * the home's Wind tile say one number; another hour on the bar, the forecast's.
+      */
+-    const homeWind = atNow && venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? windNowAt(briefWx.wx, new Date(), stationObs) : null
++    const homeWind = atNow && venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? chipWindNow(briefWx.wx, new Date(), stationObs) : null
+     const groundWind = homeWind?.mps ?? wind?.speedMps ?? null
+     const windFrom = homeWind !== null ? homeWind.fromDeg : (wind?.fromDegrees ?? null)
+     const overRated =
+@@ -2085,10 +2100,15 @@ export function PlanMode({
+     const side = windFrom === null || facing === null ? null : windToBeach(windFrom, facing)
+     const sunUp = (sunAlt ?? -1) > -0.8
+     /* Batch CORE, Section 4.1: at now, the home's word for this spot (src/lib/skyWordNow.ts), else now's one sky word from the same rule (SIMPLE-8, src/lib/skyNowHere.ts); its own reading for other hours. */
+-    const sky = atNow && venue !== null ? (skyWordNowFor(venue) ?? skyNowFromLayers(venue, null, layers, stationObs, new Date())?.word ?? null) : (skyCondition({ code: null, layers, day: sunUp, station: null })?.word ?? null)
++    /* SIMPLE-8d-1c, 2: at now, first the home's own selector on the same briefing hours (src/lib/planChips.ts chipSkyNow); 11 Dec the layers-only word said "Overcast" beside the home's "Partly cloudy". */
++    const briefHere = venue !== null && briefWx !== null && briefWx.key === `${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}` ? briefWx.wx : null
++    const sky = atNow && venue !== null ? ((briefHere === null ? null : chipSkyNow(venue, briefHere, stationObs, new Date())) ?? skyWordNowFor(venue) ?? skyNowFromLayers(venue, null, layers, stationObs, new Date())?.word ?? null) : (skyCondition({ code: null, layers, day: sunUp, station: null })?.word ?? null)
+     const turn = tideCell(nextTurn, tz)
+     return [
+-      { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz) ?? 'not known'}` },
++      /* SIMPLE-8d-1c, 2: on the plan map the first chip is the next sunrise (read-only, src/lib/planChips.ts); the map's is the light. */
++      planner
++        ? { kind: 'golden' as const, label: 'SUNRISE', value: venue === null ? null : sunriseChipValue(new Date(), venue.lat, venue.lon, tz), spoken: `Sunrise: ${(venue === null ? null : sunriseChipValue(new Date(), venue.lat, venue.lon, tz)) ?? 'not known'}` }
++        : { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz) ?? 'not known'}` },
+       {
+         kind: 'wind',
+         label: 'WIND',
+@@ -2113,10 +2133,10 @@ export function PlanMode({
+         label: 'TIDE',
+         value: turn?.text ?? null,
+         ...(turn === null ? {} : { mark: turn.going, shared: turn.shared }),
+-        spoken: turn === null ? 'Tide: not known' : `Tide ${turn.going}, ${nextTurn?.kind} at ${clock(nextTurn?.at ?? null) ?? ''}`,
++        spoken: turn === null ? 'Tide: not known' : `Tide ${turn.going}, ${nextTurn?.kind} at ${clock(nextTurn?.at ?? null) ?? ''}${tide.status === 'ok' ? `, ${stationLabel(tide.station)} station` : ''}`,
+       }]),
+     ]
+-  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx])
++  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx, planner, tide])
+ 
+   /*
+    * WHICH GOES BAND THE SKY LAYER PAINTS, from the sun's altitude: visible
+@@ -2458,6 +2478,18 @@ export function PlanMode({
     * is up (then neither shows: the layer is the map).
     */
    const hardStatus = locateNote ?? offlineStatus ?? weatherBusy
@@ -188,7 +351,7 @@ index 7549052..782c640 100644
    const softStatus = (backupReminder == null ? null : backupReminder.line) ?? specialStatus
    const bannerLayerUp = timelineUp || (weatherLayer === 'radar' && !threeD)
    useEffect(() => {
-@@ -2524,6 +2540,35 @@ export function PlanMode({
+@@ -2524,6 +2556,35 @@ export function PlanMode({
      </>
    )
  
@@ -224,7 +387,7 @@ index 7549052..782c640 100644
    const shootCard = (
      <div className="shootc">
        <div className="shootc__head">
-@@ -2533,15 +2578,22 @@ export function PlanMode({
+@@ -2533,15 +2594,22 @@ export function PlanMode({
            * pier's name: two names for one place (27 Oct, from the phone).
            */}
          <span className="shootc__title">{venueNameLine}</span>
@@ -250,7 +413,7 @@ index 7549052..782c640 100644
          <p className="shootc__now">
            That window is not now.{' '}
            <button type="button" className="btn btn--small" onClick={onPlanForNow}>
-@@ -2628,13 +2680,16 @@ export function PlanMode({
+@@ -2628,13 +2696,16 @@ export function PlanMode({
              </button>
            </div>
  
@@ -274,7 +437,7 @@ index 7549052..782c640 100644
            <ShotList
              plan={visiblePlan}
              planCoverage={null}
-@@ -2644,6 +2699,7 @@ export function PlanMode({
+@@ -2644,6 +2715,7 @@ export function PlanMode({
            />
            <PlanStatus
              generation={generation}
@@ -282,7 +445,7 @@ index 7549052..782c640 100644
              onFixBlock={onFixBlock}
              planCoverage={planCoverage}
              siteNote={siteNote}
-@@ -2721,8 +2777,8 @@ export function PlanMode({
+@@ -2721,8 +2793,8 @@ export function PlanMode({
              * THE MAP, OFFLINE. The venue saves itself; a trip is taken by
              * hand, size first. See OfflineAreas.tsx.
              */}
@@ -293,7 +456,16 @@ index 7549052..782c640 100644
          </>
        )}
        {/* The cloud along each position's sightline and the wind at the drone's height: a Plan thing, so their doors are here (Batch E). */}
-@@ -2799,13 +2855,13 @@ export function PlanMode({
+@@ -2789,6 +2861,8 @@ export function PlanMode({
+         { id: 'buildings', label: 'Buildings', on: showBuildings, color: COLOR.map, icon: featIcon(FEAT_PATH.building), note: showBuildings && buildingsNote !== null ? buildingsNote : undefined, onToggle: () => (showBuildings && buildingsNote === LAYER_FAILED ? setBuildingsAttempt((n) => n + 1) : onShowBuildings(!showBuildings)) }
+   ]
+   const featureById = (id: string) => featureSwitches.find((f) => f.id === id) ?? null
++  /* SIMPLE-8d-1c, 2: the Weather row, Hazards, Light map, Skyline, Sun arc and Moon path, for the audits only (src/lib/planAuditRows.ts). Read once a mount. */
++  const auditRows = auditRowsOn
+   const featuresCard = (
+     <FeaturesSheet
+       weather={weatherLayer}
+@@ -2799,16 +2873,17 @@ export function PlanMode({
          else if (w !== 'off') { setCard({ kind: 'wxlayer' }); setSheet('half') }
        }}
        rows={[
@@ -307,11 +479,16 @@ index 7549052..782c640 100644
 +        PLAN_MAP_TRIM && platformFilter === 'ground' ? null : featureById('airspace'),
        ].filter((x): x is NonNullable<typeof x> => x !== null)}
 -      moreRows={[...['tracks', 'hazards', 'buildings', 'labels'].map(featureById), { id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }, ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
-+      moreRows={[...(PLAN_MAP_TRIM ? ['hazards', 'buildings'] : ['tracks', 'hazards', 'buildings', 'labels']).map(featureById), ...(PLAN_MAP_TRIM ? [] : [{ id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }]), ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
++      withWeather={auditRows}
++      moreRows={[...(PLAN_MAP_TRIM ? ['hazards', 'buildings'] : ['tracks', 'hazards', 'buildings', 'labels']).filter((id) => auditRows || !AUDIT_ONLY_ROWS.includes(id)).map(featureById), ...(PLAN_MAP_TRIM ? [] : [{ id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }]), ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].filter((id) => auditRows || !AUDIT_ONLY_ROWS.includes(id)).map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
        links={[
          { label: 'Airspace over this venue', onClick: () => openCard('airspace') },
-         { label: 'What is mapped here', onClick: () => openCard('hazards') },
-@@ -2818,7 +2874,8 @@ export function PlanMode({
+-        { label: 'What is mapped here', onClick: () => openCard('hazards') },
++        ...(auditRows ? [{ label: 'What is mapped here', onClick: () => openCard('hazards') }] : []),
+       ]}
+       /* Batch MAP2, Section 3: Satellite · Map · 3D, Map the plain vector map in the app's colours; the old terrain shading is a switch under More. */
+       base={threeD ? '3d' : vectorMap ? 'map' : 'satellite'}
+@@ -2818,11 +2893,13 @@ export function PlanMode({
          setVectorMap(b === 'map')
        }}
        baseNote={threeDNote}
@@ -321,6 +498,22 @@ index 7549052..782c640 100644
        tools={[
          ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', icon: featIcon('M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'), onClick: onViewfinder }]),
          { label: 'Measure', icon: featIcon('M2 12 12 2l2 2L4 14zM5 9l1 1M7 7l1 1M9 5l1 1'), on: measurePins !== null, onClick: () => { setMeasurePins((pins) => (pins === null ? [] : null)); setSheet('peek') } },
+-        { label: 'Skyline', icon: featIcon('M2 14V8h3v6M6 14V4h4v10M11 14V7h3v7'), on: card.kind === 'skyline', onClick: () => openCard('skyline') },
++        /* SIMPLE-8d-1c, 2: the Skyline tool is the audits' only (src/lib/planAuditRows.ts). */
++        ...(auditRows ? [{ label: 'Skyline', icon: featIcon('M2 14V8h3v6M6 14V4h4v10M11 14V7h3v7'), on: card.kind === 'skyline', onClick: () => openCard('skyline') }] : []),
+         /* Batch Polish, Section 2: "Plan a shoot" lives here when Shoot is picked; the map's top bar is back · spot · locate. */
+         ...(planShoot === false || onHome === undefined ? [] : [{ label: 'Plan a shoot', icon: featIcon('M8 3v10M3 8h10'), on: onShootSetup === undefined ? placing : false, onClick: onShootSetup ?? (() => onPlacing(!placing)) }]),
+       ]}
+@@ -3879,7 +3956,8 @@ export function PlanMode({
+         active={page === 'tides' ? 'tide' : card.kind}
+         onOpen={openChip}
+         measureRef={measureChips}
+-        when={stripLine}
++        /* SIMPLE-8d-1c, 2: the plan map's tide chip names its station, under the strip. */
++        when={planner && chips.some((c) => c.kind === 'tide') && tideStationLine(tide) !== null ? [stripLine, tideStationLine(tide)].filter((x) => x !== null).join(' · ') : stripLine}
+         status={hardStatus ?? (nearUp ? null : softStatus)}
+         statusAction={
+           locateNote !== null
 diff --git a/src/components/PlanStatus.tsx b/src/components/PlanStatus.tsx
 index a8bbbbd..b06a862 100644
 --- a/src/components/PlanStatus.tsx
@@ -863,6 +1056,78 @@ index 0000000..7724607
 +    expect(src).toMatch(/\{offlineManage \? \(\s*<OfflineAreas/)
 +  })
 +})
+diff --git a/src/components/plannerReskin.test.tsx b/src/components/plannerReskin.test.tsx
+index da31d03..9b89f10 100644
+--- a/src/components/plannerReskin.test.tsx
++++ b/src/components/plannerReskin.test.tsx
+@@ -96,7 +96,8 @@ describe('the planner map, reskinned (SIMPLE-8b 1.2)', () => {
+   it("the chip row's wind at now is the home's one number (windAt, the station-leaned briefing)", () => {
+     const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
+     const chips = plan.slice(plan.indexOf('const chips: Chip[] = useMemo'), plan.indexOf('const skyBand = goesBandFor'))
+-    expect(chips).toMatch(/const homeWind = atNow && [^\n]*windNowAt\(briefWx\.wx, new Date\(\), stationObs\)/)
++    /* SIMPLE-8d-1c, 2: through src/lib/planChips.ts chipWindNow, which is windAt (src/lib/planChips.test.tsx). */
++    expect(chips).toMatch(/const homeWind = atNow && [^\n]*chipWindNow\(briefWx\.wx, new Date\(\), stationObs\)/)
+     expect(chips).toContain('const groundWind = homeWind?.mps ?? wind?.speedMps ?? null')
+     /* One sky word: the home's word for the spot at now (src/lib/skyWordNow.ts). */
+     expect(chips).toContain('skyWordNowFor(venue)')
+diff --git a/src/components/skyNowOne.test.tsx b/src/components/skyNowOne.test.tsx
+index e8610b0..dc5cdf6 100644
+--- a/src/components/skyNowOne.test.tsx
++++ b/src/components/skyNowOne.test.tsx
+@@ -55,6 +55,8 @@ const { TileHome } = await import('./TileHome.tsx')
+ const { skyNowHere } = await import('../lib/skyNowHere.ts')
+ const { skyNowLine } = await import('../core/weatherSkyNow.ts')
+ const { clearHomeSnapshots } = await import('../lib/homeSnapshot.ts')
++const { chipSkyNow } = await import('../lib/planChips.ts')
++const { skyNowFromLayers } = await import('../lib/skyNowHere.ts')
+ 
+ const UNITS = { temperature: 'F', wind: 'kt', distance: 'ft', clock: 12 } as never
+ const pageWord = () => /data-condition[^>]*>([^<]*)</.exec(renderToStaticMarkup(<WeatherPage venue={VENUE} placeName="Norfolk" timeZone="America/New_York" units={UNITS} now={NOW} onBack={() => {}} onRadar={() => {}} />))?.[1] ?? null
+@@ -106,6 +108,34 @@ describe('with the forecast: the tile drawn, the page computed by its own call',
+   }
+ })
+ 
++/*
++ * SIMPLE-8d-1c, 2: THE PLAN MAP'S SKY CHIP AND THE HOME'S TILE, ONE SELECTOR.
++ * 11 Dec 8:23 PM: the plan chip said "Overcast", the home "Partly cloudy". The
++ * chip read skyNowFromLayers on the wind request's cloud layers with no code;
++ * it now reads chipSkyNow (skyNowHere on the briefing's hours), the tile's call.
++ */
++describe('the plan map chip and the home tile: one sky word', () => {
++  for (const c of [
++    { name: 'the forecast only', obs: null },
++    { name: 'a report 30 min old', obs: stationAt(30) },
++    { name: 'a report 60 min old', obs: stationAt(60) },
++  ] as const) {
++    it(c.name, () => {
++      Object.assign(input, { obs: c.obs, sat: null, wx: WX })
++      const chip = chipSkyNow(VENUE, WX, c.obs as never, NOW)
++      expect(chip).not.toBeNull()
++      expect(chip).toBe(skyNowHere(VENUE, WX, c.obs as never, NOW)?.word)
++      expect(tileWord()?.split(' · ')[0]).toBe(chip)
++    })
++  }
++  it('the old way could say another word: low cloud in the other request\'s layers, the briefing a few clouds', () => {
++    Object.assign(input, { obs: null, sat: null, wx: WX })
++    const old = skyNowFromLayers(VENUE, null, { low: 95, mid: 0, high: 0 }, null, NOW)?.word ?? null
++    expect(old).not.toBe(chipSkyNow(VENUE, WX, null, NOW))
++    expect(tileWord()?.split(' · ')[0]).toBe(chipSkyNow(VENUE, WX, null, NOW))
++  })
++})
++
+ /* No screen says the sky now another way: freshSky (75 min), weatherSkyNow or satLatestFor outside the one selector. */
+ describe('the source: one way to the sky word now', () => {
+   /* Every app source as text, through Vite (the app's tsconfig has no Node types). Keys are /src/... */
+@@ -130,6 +160,9 @@ describe('the source: one way to the sky word now', () => {
+   it('the tile, the Weather pages, the menu, the old home and its hours read the selector', () => {
+     for (const f of ['TileHome.tsx', 'WeatherPage.tsx', 'WeatherGlass.tsx', 'Menu.tsx', 'Home.tsx', 'HomeHours.tsx', 'WeatherHome.tsx']) expect(read(`src/components/${f}`), f).toMatch(/skyNowHere\(venue, (wx|brief\.wx), (obs|stationObs), now\)/)
+     expect(read('src/components/PlanMode.tsx')).toContain('skyNowFromLayers(venue, null, layers, stationObs, new Date())')
++    /* SIMPLE-8d-1c, 2: at now the chip asks the tile's selector on the briefing's hours first. */
++    expect(read('src/components/PlanMode.tsx')).toContain('chipSkyNow(venue, briefHere, stationObs, new Date())')
++    expect(read('src/lib/planChips.ts')).toContain('skyNowHere(spot, wx, obs, now)')
+   })
+   it('the map strip\'s shared word is the tile\'s word', () => {
+     expect(read('src/components/TileHome.tsx')).toContain('shareSkyWordNow(venue, cond?.word ?? null)')
 diff --git a/src/components/smoke.test.tsx b/src/components/smoke.test.tsx
 index 25d95bb..4360d74 100644
 --- a/src/components/smoke.test.tsx
@@ -883,10 +1148,10 @@ index 25d95bb..4360d74 100644
      const metres = renderToStaticMarkup(<ReachSlider meters={400} onChange={() => {}} unit="m" />)
      expect(metres).toContain('400 m')
 diff --git a/src/config/flags.ts b/src/config/flags.ts
-index 980bfb7..13ef14f 100644
+index 980bfb7..dc14d3b 100644
 --- a/src/config/flags.ts
 +++ b/src/config/flags.ts
-@@ -477,3 +477,13 @@ export const DRONE_FLY_LABS_ONLY = false
+@@ -477,3 +477,27 @@ export const DRONE_FLY_LABS_ONLY = false
   * in the app (docs/our-record.md, open questions 1 and 3, Jwilly's).
   */
  export const OUR_RECORD_PAGE = false
@@ -900,6 +1165,20 @@ index 980bfb7..13ef14f 100644
 + * Off, every row is back as it was. Hidden, not deleted.
 + */
 +export const PLAN_MAP_TRIM = true
++
++/**
++ * SIMPLE-8d-1c, 2 (shoot trim, "Tapping a chip opens the weather map (or the
++ * tide page) and back returns to the plan"): on the plan map, Sunrise and Sky
++ * open the Weather map on Clouds, Wind on Wind, Tide the Tide page
++ * (src/lib/planChips.ts planChipDoor). OFF for now: the safari tab audit holds
++ * the plan map's Golden chip to the sun, moon and night page and Cloud to the
++ * Sky page, and the surface audit finds the golden, sky, suncurve and moonrise
++ * cards with no door once those taps go (dry run, 20 Dec). Built and tested;
++ * on once Jwilly says where those cards are opened from and the two audits
++ * follow. The chips' values (one sky word, one wind, the station, Sunrise)
++ * are on either way.
++ */
++export const PLAN_CHIP_DOORS = false
 diff --git a/src/core/afterDark.test.ts b/src/core/afterDark.test.ts
 new file mode 100644
 index 0000000..11b0b0e
@@ -1200,6 +1479,214 @@ index 23ebc95..40e0032 100644
 +  return { line: `Every spot left is ${DROP_WORDS[top]}`, fix: 'ground-only' }
 +}
 +
+diff --git a/src/lib/planAuditRows.ts b/src/lib/planAuditRows.ts
+new file mode 100644
+index 0000000..8d9880a
+--- /dev/null
++++ b/src/lib/planAuditRows.ts
+@@ -0,0 +1,25 @@
++/*
++ * THE PLAN MAP'S AUDIT-ONLY ROWS (SIMPLE-8d-1c, 2; batch-simple8d-shoot-trim.md
++ * "Hide for launch"). The Map panel's Weather row (Off · Rain · Wind · Clouds ·
++ * Tide), Hazards with its "What is mapped here" link, Light map, the Skyline
++ * tool and the separate Sun arc and Moon path rows (the one "Sun and moon
++ * lines" switch stays) are hidden from everyone. They are not deleted: the
++ * surface, map layers, what-leaves and gesture audits drive them, so the
++ * audits' browsers turn them back on with this key, as they do STILL_KEY
++ * (scripts/gate/playwright.mjs, scripts/cdp.mjs). Nothing in the app writes
++ * it and there is no setting for it; a phone that never had it set sees the
++ * trimmed panel.
++ */
++export const PLAN_AUDIT_ROWS_KEY = 'scoutngo.planAuditRows.v1'
++
++/** The Map panel row ids shown only with the audit key: Hazards, Light map, Sun arc, Moon path. */
++export const AUDIT_ONLY_ROWS: readonly string[] = ['hazards', 'lightmap', 'sun', 'moon']
++
++/** True only where the audits set the key; false for every phone, and wherever storage throws. */
++export function planAuditRows(): boolean {
++  try {
++    return typeof localStorage !== 'undefined' && localStorage.getItem(PLAN_AUDIT_ROWS_KEY) === 'on'
++  } catch {
++    return false
++  }
++}
+diff --git a/src/lib/planChips.test.tsx b/src/lib/planChips.test.tsx
+new file mode 100644
+index 0000000..7193b3c
+--- /dev/null
++++ b/src/lib/planChips.test.tsx
+@@ -0,0 +1,113 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { afterEach, describe, expect, it } from 'vitest'
++import PLAN_SRC from '../components/PlanMode.tsx?raw'
++import TILE_SRC from '../components/TileHome.tsx?raw'
++import PW_SRC from '../../scripts/gate/playwright.mjs?raw'
++import CDP_SRC from '../../scripts/cdp.mjs?raw'
++import { FeaturesSheet } from '../components/FeaturesSheet.tsx'
++import { PLAN_CHIP_DOORS } from '../config/flags.ts'
++import { nextSunrise } from '../core/sunrise.ts'
++import { formatShortClock } from '../core/timezone.ts'
++import { AUDIT_ONLY_ROWS, PLAN_AUDIT_ROWS_KEY, planAuditRows } from './planAuditRows.ts'
++import { chipWindNow, planChipDoor, sunriseChipValue, tideStationLine } from './planChips.ts'
++import type { Hourly } from './tideSheetData.ts'
++import type { TideInfo } from './useTide.ts'
++import { windAt } from './windNow.ts'
++
++/*
++ * SIMPLE-8d-1c, 2 (batch-simple8d-shoot-trim.md): the plan map's Weather row,
++ * Hazards, Light map, Skyline, Sun arc and Moon path are hidden for launch and
++ * shown only where the audits set PLAN_AUDIT_ROWS_KEY; the top strip's chips are
++ * read-only (Sunrise · Wind · Sky · Tide) and open the Weather map or the Tide
++ * page. The sky chip against the home tile is src/components/skyNowOne.test.tsx.
++ */
++const noop = () => {}
++const store = new Map<string, string>()
++const fakeStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }
++afterEach(() => {
++  store.clear()
++  delete (globalThis as { localStorage?: unknown }).localStorage
++})
++const sheet = (withWeather: boolean) =>
++  renderToStaticMarkup(
++    <FeaturesSheet weather="off" onWeather={noop} rows={[]} moreRows={[]} links={[]} base="satellite" onBase={noop} baseNote={null} tools={[]} credit="Imagery Esri" withWeather={withWeather} />,
++  )
++
++describe('the audit-only rows: hidden for a phone, shown for the audits', () => {
++  it('a phone that never set the key (or has no storage) gets false', () => {
++    expect(planAuditRows()).toBe(false)
++    ;(globalThis as { localStorage?: unknown }).localStorage = fakeStorage
++    expect(planAuditRows()).toBe(false)
++  })
++  it('the audits\' key turns them on', () => {
++    ;(globalThis as { localStorage?: unknown }).localStorage = fakeStorage
++    store.set(PLAN_AUDIT_ROWS_KEY, 'on')
++    expect(planAuditRows()).toBe(true)
++  })
++  it('storage that throws is a phone, not an audit', () => {
++    ;(globalThis as { localStorage?: unknown }).localStorage = { getItem: () => { throw new Error('blocked') } }
++    expect(planAuditRows()).toBe(false)
++  })
++  it('the Weather row (Off · Rain · Wind · Clouds · Tide) is drawn only with withWeather', () => {
++    expect(sheet(false)).not.toContain('data-weather=')
++    expect(sheet(false)).not.toContain('Weather on the map')
++    const on = sheet(true)
++    for (const w of ['off', 'radar', 'wind', 'clouds', 'tide']) expect(on).toContain(`data-weather="${w}"`)
++  })
++  it('PlanMode hands the key\'s answer to the panel, filters Hazards, Light map, Sun arc, Moon path, and gates Skyline and "What is mapped here"', () => {
++    expect([...AUDIT_ONLY_ROWS].sort()).toEqual(['hazards', 'lightmap', 'moon', 'sun'])
++    expect(PLAN_SRC).toContain('const [auditRowsOn] = useState(planAuditRows)')
++    expect(PLAN_SRC).toContain('withWeather={auditRows}')
++    expect(PLAN_SRC.match(/filter\(\(id\) => auditRows \|\| !AUDIT_ONLY_ROWS\.includes\(id\)\)/g)?.length).toBe(2)
++    expect(PLAN_SRC).toContain("...(auditRows ? [{ label: 'Skyline'")
++    expect(PLAN_SRC).toContain("...(auditRows ? [{ label: 'What is mapped here'")
++  })
++  it('both audit harnesses set the key (playwright contexts and CDP tabs), and nothing in the app writes it', () => {
++    expect(PW_SRC).toContain("localStorage.setItem('scoutngo.planAuditRows.v1', 'on')")
++    expect(CDP_SRC).toContain("localStorage.setItem('scoutngo.planAuditRows.v1', 'on')")
++    expect(PLAN_AUDIT_ROWS_KEY).toBe('scoutngo.planAuditRows.v1')
++    const all = import.meta.glob('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
++    const writers = Object.entries(all).filter(([f, s]) => !/\.test\.tsx?$/.test(f) && /setItem\(PLAN_AUDIT_ROWS_KEY|planAuditRows\.v1', 'on'/.test(s)).map(([f]) => f)
++    expect(writers).toEqual([])
++  })
++})
++
++const TZ = 'America/New_York'
++const NOW = new Date('2026-12-20T01:30:00Z') /* 8:30 PM in Virginia Beach, after dark */
++const VB = { lat: 36.85, lon: -75.98 }
++
++describe('the read-only chips', () => {
++  it('Sunrise is the next sunrise, by formatShortClock, a dash with no zone', () => {
++    const rise = nextSunrise(NOW, VB.lat, VB.lon, TZ)
++    expect(rise).not.toBeNull()
++    expect(sunriseChipValue(NOW, VB.lat, VB.lon, TZ)).toBe(`Sunrise ${formatShortClock(rise as Date, TZ)}`)
++    expect(sunriseChipValue(NOW, VB.lat, VB.lon, TZ)).toMatch(/^Sunrise 7:\d\da$/)
++    expect(sunriseChipValue(NOW, VB.lat, VB.lon, null)).toBeNull()
++  })
++  it('the wind chip is the home tile\'s windAt, the same number', () => {
++    const H = 3_600_000
++    const wx: Hourly = {
++      times: Array.from({ length: 6 }, (_, k) => Math.floor(NOW.getTime() / H) * H + (k - 2) * H),
++      values: { wind_speed_10m: Array(6).fill(5), wind_direction_10m: Array(6).fill(210), wind_gusts_10m: Array(6).fill(8) },
++    } as unknown as Hourly
++    expect(chipWindNow(wx, NOW, null)).toEqual(windAt(wx, NOW, null, NOW))
++    expect(chipWindNow(wx, NOW, null)).not.toBeNull()
++    expect(TILE_SRC).toContain('const wind = windAt(wx, now, obs)')
++    expect(PLAN_SRC).toContain('chipWindNow(briefWx.wx, new Date(), stationObs)')
++  })
++  it('the tide chip names its station; no station, no line', () => {
++    const ok = { status: 'ok', station: { id: '8638863', name: 'Chesapeake Bay Bridge Tunnel' }, distanceKm: 3, distant: false, predictions: { extremes: [] } } as unknown as TideInfo
++    expect(tideStationLine(ok)).toMatch(/^Tide · \S/)
++    expect(tideStationLine({ status: 'loading' })).toBeNull()
++    expect(PLAN_SRC).toContain('tideStationLine(tide)')
++  })
++  it('a tap opens the Weather map on its layer, or the Tide page; on the plan map only, behind PLAN_CHIP_DOORS (off)', () => {
++    expect(planChipDoor('wind')).toEqual({ to: 'weathermap', layer: 'wind' })
++    expect(planChipDoor('cloud')).toEqual({ to: 'weathermap', layer: 'clouds' })
++    expect(planChipDoor('golden')).toEqual({ to: 'weathermap', layer: 'clouds' })
++    expect(planChipDoor('tide')).toEqual({ to: 'tides' })
++    expect(PLAN_SRC).toContain("if (PLAN_CHIP_DOORS && planner && (kind === 'golden' || kind === 'wind' || kind === 'cloud' || kind === 'tide'))")
++    expect(PLAN_SRC).toContain('else openWeatherMap(door.layer)')
++    expect(PLAN_CHIP_DOORS).toBe(false)
++  })
++})
+diff --git a/src/lib/planChips.ts b/src/lib/planChips.ts
+new file mode 100644
+index 0000000..406ffd4
+--- /dev/null
++++ b/src/lib/planChips.ts
+@@ -0,0 +1,52 @@
++/*
++ * THE PLAN MAP'S READ-ONLY WEATHER CHIPS (SIMPLE-8d-1c, 2; batch-simple8d-
++ * shoot-trim.md "Two maps, never combined"). The plan map shows the weather
++ * only as four chips in its top strip, Sunrise · Wind · Sky · Tide; it never
++ * draws a weather layer itself. A tap opens the Weather map (or the Tide
++ * page), and Back returns to the plan.
++ *
++ * ONE NUMBER: each value comes from the selector the home's tile reads, never
++ * a second reading. On 11 Dec the plan chip said "Overcast" while the home said
++ * "Partly cloudy": the chip had worked its word out of the wind request's
++ * cloud layers with no weather code, the home out of the briefing's hour, the
++ * station and the satellite (src/lib/skyNowHere.ts). Now both call
++ * skyNowHere on the briefing's hours, and both call windAt for the wind.
++ * src/lib/planChips.test.ts holds it.
++ */
++import { nextSunrise } from '../core/sunrise.ts'
++import { formatShortClock } from '../core/timezone.ts'
++import { stationLabel } from '../core/tideWater.ts'
++import type { WeatherMapLayer } from '../core/weatherMapRoute.ts'
++import { skyNowHere, type SkyObs } from './skyNowHere.ts'
++import type { Hourly } from './tideSheetData.ts'
++import type { TideInfo } from './useTide.ts'
++import { windAt, type WindNow } from './windNow.ts'
++
++/** The sky word now at a spot: the home's selector (TileHome's `cond`), on the same briefing hours and station report. */
++export function chipSkyNow(spot: { lat: number; lon: number }, wx: Hourly | null, obs: SkyObs | null, now: Date): string | null {
++  return skyNowHere(spot, wx, obs, now)?.word ?? null
++}
++
++/** The wind now: the home's Wind tile's selector (windAt, leaned to the same station). */
++export function chipWindNow(wx: Hourly | null, now: Date, obs: Parameters<typeof windAt>[2]): WindNow | null {
++  return windAt(wx, now, obs, now)
++}
++
++/** "Sunrise 7:07a": the next sunrise after now at the spot, worked out in src/core/sunrise.ts; null (a dash) when there is none within three days. */
++export function sunriseChipValue(now: Date, lat: number, lon: number, timeZone: string | null): string | null {
++  if (timeZone === null) return null
++  const rise = nextSunrise(now, lat, lon, timeZone)
++  return rise === null ? null : `Sunrise ${formatShortClock(rise, timeZone)}`
++}
++
++/** "Tide · Virginia Beach": the station the tide chip reads, said under the strip (different spots can be right; the chip says which). */
++export function tideStationLine(tide: TideInfo): string | null {
++  return tide.status === 'ok' ? `Tide · ${stationLabel(tide.station)}` : null
++}
++
++/** Where a plan-map chip goes: the Weather map on its layer, or the Tide page. */
++export type ChipDoor = { to: 'weathermap'; layer: WeatherMapLayer } | { to: 'tides' }
++export function planChipDoor(kind: 'golden' | 'wind' | 'cloud' | 'tide'): ChipDoor {
++  if (kind === 'tide') return { to: 'tides' }
++  return { to: 'weathermap', layer: kind === 'wind' ? 'wind' : 'clouds' }
++}
 diff --git a/src/lib/suggestRun.ts b/src/lib/suggestRun.ts
 index 866d6e8..b846691 100644
 --- a/src/lib/suggestRun.ts
@@ -1275,3 +1762,17 @@ index 866d6e8..b846691 100644
  /* ------------------------------------------------------------- the hero push */
  
  /** The sun at golden hour on the shoot date: the evening's when the shoot is after noon, the morning's before. */
+diff --git a/tests/skyWord.test.ts b/tests/skyWord.test.ts
+index 8b5a148..ed0d4a7 100644
+--- a/tests/skyWord.test.ts
++++ b/tests/skyWord.test.ts
+@@ -62,7 +62,8 @@ describe('the home and the map strip ask the same function', () => {
+     const plan = readFileSync('src/components/PlanMode.tsx', 'utf8')
+     expect(home).toMatch(/const cond = skyCondition\(/)
+     /* Batch CORE, Section 4.1: at now, the strip says the home's word (src/lib/skyWordNow.ts), else now's one sky word (SIMPLE-8, src/lib/skyNowHere.ts); otherwise skyCondition. */
+-    expect(plan).toMatch(/const sky = atNow && venue !== null \? \(skyWordNowFor\(venue\) \?\? skyNowFromLayers\(venue, .*?\)\?\.word \?\? null\) : \(skyCondition\(/)
++    /* SIMPLE-8d-1c, 2: first the home tile's own selector on the briefing's hours (src/lib/planChips.ts chipSkyNow), then the shared word, then the layers. */
++    expect(plan).toMatch(/const sky = atNow && venue !== null \? \(\(briefHere === null \? null : chipSkyNow\(venue, briefHere, stationObs, new Date\(\)\)\) \?\? skyWordNowFor\(venue\) \?\? skyNowFromLayers\(venue, .*?\)\?\.word \?\? null\) : \(skyCondition\(/)
+     expect(plan).not.toMatch(/skyCell\(/)
+     expect(home).not.toMatch(/const cond = conditionOf\(/)
+   })

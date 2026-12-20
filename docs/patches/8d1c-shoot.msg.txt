@@ -1,4 +1,4 @@
-SIMPLE-8d-1b 2: Done lands with two to four positions, the plan map drops the weather switches, after dark the wizard defaults to the next sunrise, and Save for offline is one row
+SIMPLE-8d-1c 2: Done lands with two to four positions, the plan map keeps only where-to-stand (weather as four read-only chips), after dark the wizard defaults to the next sunrise, and Save for offline is one row
 
 Cause (11 Dec 8:23 PM walkthrough, batch-simple8d-shoot-trim.md): Done on the
 wizard's step 3 only switched the view to the plan (App.tsx onDone set
@@ -52,5 +52,40 @@ Finding spots…, walk steps, tabs, faces line, Done suggests),
 src/core/afterDark.test.ts, src/components/oneOfflineRow.test.tsx; fail on
 the old code (MAX_PICKS 5, no whyNoPositions/afterDark, the Offline-ready
 line with no Manage).
+
+The rest of the plan map's trim, and the read-only chips (8d-1c, 2):
+- Cause: PLAN_MAP_TRIM left the Weather row (Off/Rain/Wind/Clouds/Tide),
+  Hazards, Light map, Skyline and the separate Sun arc and Moon path rows,
+  because the surface, map layers, what-leaves and gesture audits drive
+  them. Fix: src/lib/planAuditRows.ts, a key only the audits' browsers set
+  (scripts/gate/playwright.mjs and scripts/cdp.mjs, the way STILL_KEY is
+  set); nothing in the app writes it, so every phone gets the trimmed
+  panel. The audits' assertions are unchanged.
+- Cause of the 11 Dec "Overcast" beside the home's "Partly cloudy": at now
+  the strip took the home's shared word only while it was under 10 min old
+  (skyWordNowFor), and otherwise worked one out of the wind request's
+  cloud layers with no weather code (skyNowFromLayers(venue, null, ...)).
+  Fix: src/lib/planChips.ts chipSkyNow, the home tile's own skyNowHere on
+  the briefing's hours and the same station, first; chipWindNow is the
+  tile's windAt.
+- On the plan map (planner) the chips are read-only, Sunrise · Wind · Sky ·
+  Tide: Sunrise is the next sunrise (src/core/sunrise.ts, formatShortClock);
+  the tide chip names its station under the strip ("Tide · <station>");
+  the plain map's chips are unchanged. The taps (Weather map on Wind, or
+  Clouds for Sky and Sunrise; Tide page) are built behind PLAN_CHIP_DOORS,
+  OFF: with them on, the dry run's safari tab audit failed ("the GOLDEN
+  chip opened no sun, moon and night page") and the surface audit found
+  "4 card(s) in the union have no door: golden, sky, suncurve, moonrise".
+  Where those cards open from is Jwilly's call before it goes on.
+- audit-safari-tab takes one more picture (tab-plan-chips.png), no check.
+
+tests/skyWord.test.ts and plannerReskin.test.tsx read PlanMode's text;
+they follow the new calls (chipSkyNow first, chipWindNow).
+
+Tests: src/lib/planChips.test.tsx (the user default hides the rows and the
+Weather row, the audit key shows them, both harnesses set it and the app
+never does; sunrise, station, doors, windAt), src/components/
+skyNowOne.test.tsx (the chip's word and the home tile's word, drawn, are
+one, where the old layers-only way said another).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
