@@ -12,20 +12,21 @@
  */
 import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { destinationPoint, type LatLon } from '../core/geo.ts'
-import { pathPoints, roundCoord } from '../core/skyFire.ts'
+import { pathPoints } from '../core/skyFire.ts'
 import type { RunPath } from '../core/vivid.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { AIR_QUALITY_URL, nearestHour } from './skyFireData.ts'
 import { FORECAST_MAX_AGE_MS, SLOW_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
+import { urlCoord } from '../core/locationGate.ts'
 
 export const ENSEMBLE_URL = 'https://ensemble-api.open-meteo.com/v1/ensemble'
 const NWS = 'https://api.weather.gov'
-const r2 = (x: number) => roundCoord(x).toFixed(2)
+/* SIMPLE-8d-1d, Section 5: every coordinate here is the 0.02° cell centre from the location gate (weather.gov directly; Open-Meteo is snapped coarser by the forecast function's grid). */
 
 /* ------------------------------------------------------------------ air */
 
 export const airUrl = (at: LatLon, date: string): string =>
-  `${AIR_QUALITY_URL}?${new URLSearchParams({ latitude: r2(at.lat), longitude: r2(at.lon), hourly: 'aerosol_optical_depth,dust,pm2_5', start_date: date, end_date: date, timezone: 'GMT' }).toString()}`
+  `${AIR_QUALITY_URL}?${new URLSearchParams({ latitude: urlCoord(at.lat), longitude: urlCoord(at.lon), hourly: 'aerosol_optical_depth,dust,pm2_5', start_date: date, end_date: date, timezone: 'GMT' }).toString()}`
 
 export function parseAir(payload: unknown, at: Date): { aod: number | null; dust: number | null; pm25: number | null } | null {
   const h = (payload as { hourly?: Record<string, unknown> } | null)?.hourly
@@ -52,7 +53,7 @@ export function rainPoints(at: LatLon): LatLon[] {
 
 export const rainUrl = (at: LatLon): string => {
   const pts = rainPoints(at)
-  return `${OPEN_METEO_URL}?${new URLSearchParams({ latitude: pts.map((p) => r2(p.lat)).join(','), longitude: pts.map((p) => r2(p.lon)).join(','), hourly: 'precipitation,wind_direction_10m', past_days: '1', forecast_days: '1', timezone: 'GMT' }).toString()}`
+  return `${OPEN_METEO_URL}?${new URLSearchParams({ latitude: pts.map((p) => urlCoord(p.lat)).join(','), longitude: pts.map((p) => urlCoord(p.lon)).join(','), hourly: 'precipitation,wind_direction_10m', past_days: '1', forecast_days: '1', timezone: 'GMT' }).toString()}`
 }
 
 /** Rain in the 6 hours before `now` at the venue or the point upwind of it, mm (the more of the two). */
@@ -80,7 +81,7 @@ export async function fetchRecentRain(at: LatLon, now: Date, fetchImpl: typeof f
 
 export const ensembleUrl = (at: LatLon, azimuthDeg: number, date: string): string => {
   const pts = pathPoints(at, azimuthDeg)
-  return `${ENSEMBLE_URL}?${new URLSearchParams({ latitude: pts.map((p) => p.at.lat.toFixed(2)).join(','), longitude: pts.map((p) => p.at.lon.toFixed(2)).join(','), hourly: 'cloud_cover', models: 'gfs025', start_date: date, end_date: date, timezone: 'GMT' }).toString()}`
+  return `${ENSEMBLE_URL}?${new URLSearchParams({ latitude: pts.map((p) => urlCoord(p.at.lat)).join(','), longitude: pts.map((p) => urlCoord(p.at.lon)).join(','), hourly: 'cloud_cover', models: 'gfs025', start_date: date, end_date: date, timezone: 'GMT' }).toString()}`
 }
 
 /** Every run's total cloud along the line at the hour: the control and each member. */
@@ -119,7 +120,7 @@ export async function fetchAfd(at: LatLon, fetchImpl: typeof fetch = fetch): Pro
   if (!isUsOnlySourceAvailableAt('nws', at.lat, at.lon)) return null
   const headers = { accept: 'application/geo+json' }
   try {
-    const p = await fetchImpl(`${NWS}/points/${r2(at.lat)},${r2(at.lon)}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const p = await fetchImpl(`${NWS}/points/${urlCoord(at.lat)},${urlCoord(at.lon)}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (!p.ok) return null
     const office = ((await p.json()) as { properties?: { cwa?: unknown } }).properties?.cwa
     if (typeof office !== 'string' || !/^[A-Z]{3}$/.test(office)) return null

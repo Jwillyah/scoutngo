@@ -33,6 +33,7 @@ import type { LatLon } from '../core/geo.ts'
 import type { Strike } from '../core/lightning.ts'
 import { parseMotion, upstream, type Motion, type Upstream } from '../core/warnUpstream.ts'
 import { TIMEOUT_MS } from './forecast.ts'
+import { urlPoint } from '../core/locationGate.ts'
 
 export const RADAR_VALID_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json'
 export const RADAR_TILES = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0'
@@ -254,7 +255,7 @@ export async function fetchAlerts(venue: LatLon, fetchImpl: typeof fetch = fetch
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return []
   try {
-    const r = await fetchImpl(`${ALERTS_URL}?point=${venue.lat.toFixed(2)},${venue.lon.toFixed(2)}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const r = await fetchImpl(`${ALERTS_URL}?point=${urlPoint(venue)}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (!r.ok) return null
     return parseAlerts(await r.json())
   } catch {

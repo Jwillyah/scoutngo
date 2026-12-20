@@ -9,6 +9,7 @@
  * name, the hour, the size and the rating: no coordinate, no identity, no
  * history (shareText). Truth is what was seen, never another app's forecast.
  */
+import { publicPlaceName } from './placeWords.ts'
 
 export const REPORT_SIZES = [
   { id: '0-1', low: 0, high: 1, words: 'Flat · 0–1 ft' },
@@ -67,5 +68,5 @@ export function spotFactor(reports: readonly FieldReport[], spot: string): numbe
 /** What a share says, and nothing more: spot, hour (UTC, to the hour), size, rating. */
 export function shareText(r: Pick<FieldReport, 'name' | 'at' | 'size' | 'rating'>): string {
   const hour = new Date(Math.floor(r.at / 3_600_000) * 3_600_000).toISOString().slice(0, 13)
-  return `${r.name} · ${hour}:00Z · ${sizeOf(r.size).words} · ${r.rating}`
+  return `${publicPlaceName(r.name)} · ${hour}:00Z · ${sizeOf(r.size).words} · ${r.rating}`
 }

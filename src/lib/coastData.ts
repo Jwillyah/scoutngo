@@ -16,10 +16,12 @@ import { useEffect, useState } from 'react'
 import { destinationPoint, distanceMeters, type LatLon } from '../core/geo.ts'
 import { parseStorms, pwsFor, ripLine, stormsNear, surfZoneFor, tropicsLine } from '../core/coastWx.ts'
 import { TIMEOUT_MS } from './forecast.ts'
+import { urlCoord } from '../core/locationGate.ts'
 
 const NWS = 'https://api.weather.gov'
 export const NHC_ENDPOINT = '/api/nhc'
-const r2 = (x: number) => x.toFixed(2)
+/* SIMPLE-8d-1d, Section 5: weather.gov gets the 0.02° cell centre from the location gate, never the beach's own point. */
+const r2 = urlCoord
 const OFFICE_NAME: Record<string, string> = { AKQ: 'Wakefield', MHX: 'Newport/Morehead City', ILM: 'Wilmington', CHS: 'Charleston', LWX: 'Sterling', PHI: 'Mount Holly', OKX: 'New York', BOX: 'Boston', MFL: 'Miami', TBW: 'Tampa Bay', JAX: 'Jacksonville', MLB: 'Melbourne', KEY: 'Key West' }
 
 async function nws<T>(path: string, fetchImpl: typeof fetch): Promise<T | null> {
@@ -147,7 +149,7 @@ export async function fetchTropics(venue: LatLon, dist: 'mi' | 'km', fetchImpl: 
  * THE MARINE ZONE'S ALERTS (Batch N E5: a Small Craft Advisory was in force
  * on 8 Nov and the home showed no banner; the point alerts are the land
  * zone's). Two questions to weather.gov: which marine zone is off this beach
- * (the beach to 2 decimals), and that zone's alerts in force. Kept 30 min.
+ * (the beach's 0.02° cell centre, from the location gate), and that zone's alerts in force. Kept 30 min.
  */
 export interface MarineAlert {
   event: string

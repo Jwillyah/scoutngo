@@ -28,6 +28,7 @@
  * by Privacy › Clear this phone.
  */
 import { connectivity } from './connectivity.ts'
+import { snapEdge } from '../core/locationGate.ts'
 
 export interface WeatherHit {
   ok: true
@@ -198,10 +199,8 @@ export function setForecastEdge(path: string | null): void {
  * so the forecast is the same one a few kilometres over. The direct ask
  * (when the cache is not there) stays at 2 decimals, as before.
  */
-export const EDGE_GRID_DEG = 0.05
-export function snapEdge(v: number): string {
-  return (Math.round(v / EDGE_GRID_DEG) * EDGE_GRID_DEG).toFixed(2)
-}
+/* SIMPLE-8d-1d, Section 5: the grid and the snap live in the location gate (src/core/locationGate.ts), the one place a coordinate becomes request text. */
+export { EDGE_GRID_DEG, snapEdge } from '../core/locationGate.ts'
 
 /** The request through the cache: `${edge}?om=<host><path>&<params>&hr=<UTC hour>`, every coordinate on the 0.05° grid. */
 export function edgeUrl(url: string, at: Date, base: string): string {

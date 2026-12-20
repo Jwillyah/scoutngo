@@ -9,6 +9,7 @@ import { renderSheet, shareSheet, type SheetPicture } from '../lib/daySheetImage
 import { formatWind, windIn, windUnitLabel, type Units } from '../lib/units.ts'
 import { PageShell } from './PageShell.tsx'
 import '../styles/daysheet.css'
+import { publicPlaceName } from '../core/placeWords.ts'
 
 /*
  * THE DAY SHEET (Batch SIMPLE-3, Section 4; board Day_Sheet.png): Menu › Plan
@@ -169,7 +170,8 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
     setShareNote(null)
     const pic: SheetPicture = {
       title: 'Day sheet',
-      sub,
+      /* SIMPLE-8d-1d, 5.4: the picture leaves the phone, so never a house number. */
+      sub: `${publicPlaceName(spot.name)} · ${dayWords(date)}`,
       head: ['Time', 'Sun', 'Light', 'Cloud', `Wind ${unit}`, 'Rain'],
       rows: sheet.rows.map((r) => ({ cells: [r.label, sunCell(r), lightCell(r), pct(r.cloud), windCell(r), pct(r.rain)], current: r.current, band: r.band })),
       warning,

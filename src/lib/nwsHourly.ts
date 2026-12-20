@@ -2,6 +2,7 @@ import { nwsCovers, parseNwsHourly } from '../core/nwsHourly.ts'
 import type { LatLon } from '../core/geo.ts'
 import { TIMEOUT_MS } from './forecast.ts'
 import type { Hourly } from './tideSheetData.ts'
+import { urlPoint } from '../core/locationGate.ts'
 
 /*
  * THE NWS HOURLY FORECAST, ASKED ONLY WHEN OPEN-METEO FAILS, IN THE US
@@ -20,7 +21,8 @@ const gridFor = new Map<string, string>()
 
 export async function fetchNwsHourly(at: LatLon, fetchImpl: typeof fetch = fetch): Promise<Hourly | null> {
   if (!nwsCovers(at.lat, at.lon)) return null
-  const key = `${at.lat.toFixed(2)},${at.lon.toFixed(2)}`
+  /* SIMPLE-8d-1d, Section 5: the 0.02° cell centre from the location gate, never the pin. */
+  const key = urlPoint(at)
   try {
     let url = gridFor.get(key) ?? null
     if (url === null) {

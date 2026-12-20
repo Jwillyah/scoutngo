@@ -87,6 +87,7 @@ import type { TideExtreme } from '../core/tide.ts'
 import { savedTideNear, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { stationLabel } from '../core/tideWater.ts'
+import { headerPlace } from '../core/placeWords.ts'
 
 /*
  * THE HOME (Batch SIMPLE-2, Section 2; boards Home_P_Surf, Home_P_Shoot,
@@ -263,6 +264,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   useGoAlert(call, now, timeZone)
   const obs = useStationObs(venue)
   const surf = useSurfNow(venue, now, timeZone, units.distance === 'ft', placeName, obs, 'daily')
+  /* SIMPLE-8d-1d, 5.4: an address-named pin reads "near [town]"; the street only on a tap (the next tap finds a spot). */
+  const headName = headerPlace(placeName)
+  const [streetFor, setStreetFor] = useState<string | null>(null)
+  const streetShown = streetFor === placeName
   /* Addendum 5, F1: offline only when the phone says so AND the app's own check failed (src/lib/useOnline.ts useHomeOnline). */
   const online = useHomeOnline()
   useEffect(() => {
@@ -658,9 +663,15 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {/* SIMPLE-7 W1: the Just weather home draws its own sky (src/components/SkyGlass.tsx), not this one under it. */}
       {live === null || play.inPlay || (weatherHome && WEATHER_GLASS) ? null : HOME_SKY_GLASS ? <SkyGlass scene={glassSky} /> : <LiveSkyDraw sky={live} />}
       <header className="homep__head">
-        <button type="button" className="homep__spot home__spot" onClick={onSwitchSpot} disabled={onSwitchSpot === undefined} aria-label={`${placeName}: find a spot`}>
+        <button
+          type="button"
+          className="homep__spot home__spot"
+          onClick={headName.street !== null && !streetShown ? () => setStreetFor(placeName) : onSwitchSpot}
+          disabled={onSwitchSpot === undefined && (headName.street === null || streetShown)}
+          aria-label={headName.street !== null && !streetShown ? `${headName.shown}: show the street` : `${streetShown && headName.street !== null ? headName.street : headName.shown}: find a spot`}
+        >
           <span className="homep__spotname home__spotname" data-spot-name>
-            {placeName}
+            {streetShown && headName.street !== null ? headName.street : headName.shown}
           </span>
           <svg className="homep__chev" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M2.5 4.5L6 8l3.5-3.5" />

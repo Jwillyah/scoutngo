@@ -7,6 +7,7 @@
  */
 import { recordView, type DayMark, type OurRecordFile } from '../core/ourRecord.ts'
 import { Page } from './Page.tsx'
+import { publicPlaceName } from '../core/placeWords.ts'
 
 const MARK_WORD: Record<Exclude<DayMark, null>, string> = { hit: 'called right', near: 'within one step', miss: 'missed' }
 
@@ -21,7 +22,7 @@ export function OurRecordPage({ file, onClose }: { file: OurRecordFile | null; o
         </p>
       ) : (
         <p className="set2__note" data-record-window>
-          {file.window.days} days to {file.window.to} · {file.spots.join(', ')}
+          {file.window.days} days to {file.window.to} · {file.spots.map(publicPlaceName).join(', ')}
         </p>
       )}
       {file === null

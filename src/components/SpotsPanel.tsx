@@ -9,6 +9,7 @@ import {
 import { deletePack, onPacksChanged, packBytes, packFor } from '../lib/venuePack.ts'
 import { formatBytes } from '../lib/offlineCache.ts'
 import { useEffect } from 'react'
+import { publicPlaceName } from '../core/placeWords.ts'
 
 interface SpotsPanelProps {
   spots: Spot[]
@@ -112,7 +113,7 @@ export function SpotsPanel({
     }
     try {
       if (typeof navigator.share === 'function') {
-        await navigator.share({ title: plan.name, url: link })
+        await navigator.share({ title: publicPlaceName(plan.name), url: link })
         setNote('Shared.')
         return
       }
