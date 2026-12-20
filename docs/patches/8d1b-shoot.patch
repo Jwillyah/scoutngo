@@ -1,0 +1,1277 @@
+diff --git a/scripts/audit-planner.mjs b/scripts/audit-planner.mjs
+index 2491725..246b387 100644
+--- a/scripts/audit-planner.mjs
++++ b/scripts/audit-planner.mjs
+@@ -182,7 +182,8 @@ const LEAVES_THE_MAP = /^(Viewfinder|3D|Open the 3D clay model)$/
+ async function afterPlanning(a) {
+   const { page, tap, wait, ev, state, onMap, shot } = a
+   console.log('\n### after the planner: a position placed, the home, then every sheet action')
+-  const count = () => ev(`Number(/(\\d+) position/.exec(document.querySelector('.shootc__when')?.textContent ?? '')?.[1] ?? NaN)`)
++  /* SIMPLE-8d-1b, 2: the card never says "0 positions" now; the count is its data-positions, which is the plan's length. */
++  const count = () => ev(`Number(document.querySelector('.shootc__when')?.dataset.positions ?? NaN)`)
+   const before = await count()
+   if (!(await tap(page.locator('.shootc__add'), "the shoot card's +"))) return
+   await wait(500)
+diff --git a/src/App.tsx b/src/App.tsx
+index 0d30327..a936a93 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -88,7 +88,9 @@ import {
+ } from './lib/fieldPack.ts'
+ import type { PackBuildState } from './components/FieldPackControl.tsx'
+ import { parseShotList, type DesiredShot } from './lib/shotList.ts'
+-import { clampRadius, RADIUS_DEFAULT_METERS } from './core/radius.ts'
++import { clampRadius, nextWalkStep, RADIUS_DEFAULT_METERS } from './core/radius.ts'
++import { doneSuggests } from './core/shootDone.ts'
++import { nextLight } from './core/afterDark.ts'
+ import { spotNameAt } from './core/spotName.ts'
+ import { formatClock, formatSpan, formatWallTime, setClockHours, loadZoneTable, venueTimeZone, ZONE_NOT_KNOWN, zoneStandIn } from './core/timezone.ts'
+ import { useZoneTable } from './lib/useZoneTable.ts'
+@@ -303,6 +305,9 @@ function App() {
+     name: false,
+   }))
+   const [positions, setPositions] = useState<CameraPosition[]>([])
++  /* Done's ask for Suggest (SIMPLE-8d-1b, 2): set by Done, spent by the effect beside onGenerate. */
++  const suggestOnDone = useRef(false)
++  const [suggestAsk, setSuggestAsk] = useState(0)
+ 
+   /*
+    * What loading a saved plan had to change to make sense of it, or null.
+@@ -796,6 +801,16 @@ function App() {
+   const clockNow = useNow(60_000)
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   const planNowOffer = useMemo(() => planForNow(venue, clockNow), [venue, clockNow, zoneReady])
++  /*
++   * SIMPLE-8d-1b, 2: AFTER DARK, NO "PLAN FOR NOW". Now is not a shoot once
++   * the light is over; the wizard defaulted to the next light and the map
++   * says "Sun's down · next light 7:07a" instead (src/core/afterDark.ts).
++   */
++  const nextLightNow = useMemo(
++    () => (centre === null || venueWindow === null ? null : nextLight(clockNow, centre.lat, centre.lon, venueWindow.timeZone)),
++    [centre, venueWindow, clockNow],
++  )
++  const planNowShown = nextLightNow === null ? planNowOffer : null
+   const onPlanForNow = useCallback(() => {
+     if (planNowOffer === null) return
+     setVenue((current) => ({ ...current, ...planNowOffer }))
+@@ -2620,8 +2635,8 @@ function App() {
+     }
+ 
+     setPositions(outcome.positions)
+-    // Markers only until a cone is asked for. Six overlapping cones is noise.
+-    setConeMode('none')
++    /* SIMPLE-8d-1b, 2: cones on when positions exist; two to four of them read, six overlapping did not. */
++    setConeMode(outcome.positions.length > 0 ? 'all' : 'none')
+     setLensFilters([])
+     setIsolatedId(null)
+     setGeneration({
+@@ -2635,6 +2650,32 @@ function App() {
+     window.setTimeout(() => mapHandle.current?.fitAll([...placed, aim]), 60)
+   }
+ 
++  /*
++   * DONE RUNS SUGGEST (SIMPLE-8d-1b, 2). Done used to land on "0 positions ·
++   * That window is not now" with a small Suggest button: the app's main
++   * output, missing. The ask is a ref, spent once, so coming back to the map
++   * from Field or the home never runs it again.
++   */
++  const generateNow = useRef(onGenerate)
++  generateNow.current = onGenerate
++  useEffect(() => {
++    if (!suggestOnDone.current || mode !== 'plan') return
++    suggestOnDone.current = false
++    void generateNow.current()
++  }, [suggestAsk, mode])
++  /* The one fix a "nothing qualified" offers, then Suggest again with it. */
++  const onEmptyFix = (fix: 'walk-farther' | 'ground-only') => {
++    if (fix === 'walk-farther') {
++      const next = nextWalkStep(reachMeters)
++      if (next === null) return
++      setReachMeters(clampRadius(next))
++    } else {
++      setPlatformFilter('ground')
++    }
++    suggestOnDone.current = true
++    setSuggestAsk((n) => n + 1)
++  }
++
+   const flyToPosition = (id: string) => {
+     onSelectPosition(id)
+     const target = plan.find((p) => p.position.id === id)
+@@ -2905,7 +2946,12 @@ function App() {
+             onPinDrag={() => setPinHintDone(true)}
+             units={settings.units ?? DEFAULT_UNITS}
+             /* The ask goes on to the map: the shoot card (Suggest, the positions) is the planner's second half. */
+-            onDone={() => setView((v) => ({ mode: 'plan', ask: v.mode === 'setup' ? v.ask : null }))}
++            onDone={() => {
++              /* SIMPLE-8d-1b, 2: Done lands with positions: Suggest runs once the map is up (the effect by onGenerate). */
++              suggestOnDone.current = doneSuggests(positions)
++              setView((v) => ({ mode: 'plan', ask: v.mode === 'setup' ? v.ask : null }))
++              setSuggestAsk((n) => n + 1)
++            }}
+             pointAt={pointAt}
+             doneBlocked={gap !== null ? gap.copy : null}
+             returning={lastSetup !== null}
+@@ -3092,7 +3138,7 @@ function App() {
+               if (w !== null) setScrub((at.getTime() - w.start.getTime()) / Math.max(60_000, w.end.getTime() - w.start.getTime()))
+             } else setVenue((current) => ({ ...current, date }))
+           }}
+-          planNow={planNowOffer}
++          planNow={planNowShown}
+           onPlanForNow={onPlanForNow}
+           tide={tide}
+           tideNow={tideNow}
+@@ -3102,6 +3148,7 @@ function App() {
+           terrainNote={terrainNote}
+           positionNote={positionNote}
+           onGenerate={() => void onGenerate()}
++          onEmptyFix={onEmptyFix}
+           onFixBlock={onFixBlock}
+           kitProfile={kitProfile}
+           kitSelection={kit}
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 7549052..782c640 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -73,7 +73,8 @@ import type { TideInfo } from '../lib/useTide.ts'
+ import type { VenueWindow } from '../lib/venue.ts'
+ import { effectiveSensor, type KitProfile as KitProfileType } from '../core/kit.ts'
+ import type { OpticSelection } from '../core/optics.ts'
+-import { placingHint } from '../core/platformFilter.ts'
++import { placingHint, showsPlatformTabs } from '../core/platformFilter.ts'
++import { LIGHT_OVER_DEG, nextLight, nightLine } from '../core/afterDark.ts'
+ import { locateOnce, locateWords } from '../lib/locateOnce.ts'
+ import type { SetupTarget } from '../lib/mode.ts'
+ import { GROUND_WIND_METERS, type WindHeight } from '../core/windHeight.ts'
+@@ -116,7 +117,7 @@ import { WindCharts } from './WindCharts.tsx'
+ import { WIND_TABS } from '../core/windCharts.ts'
+ import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
+ import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
+-import { DRONE_FLY_LABS_ONLY, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
++import { DRONE_FLY_LABS_ONLY, PLAN_MAP_TRIM, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
+ import { BuoysPageV2 } from './BuoysPageV2.tsx'
+ import { groundOf } from '../core/homeDay.ts'
+ import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
+@@ -348,6 +349,8 @@ interface PlanModeProps {
+   /** What loading a saved plan had to change to make sense of it. */
+   positionNote: string | null
+   onGenerate: () => void
++  /** The one fix a "nothing qualified" offers (walk farther, ground only), then Suggest again. */
++  onEmptyFix?: (fix: 'walk-farther' | 'ground-only') => void
+   /** Takes the shooter to whatever a blocked generate named. */
+   onFixBlock: (field: SetupTarget | null) => void
+   /** The shooter's own gear. The lens picker and cone labels read it. */
+@@ -626,6 +629,7 @@ export function PlanMode({
+   terrainNote,
+   positionNote,
+   onGenerate,
++  onEmptyFix,
+   onFixBlock,
+   kitProfile,
+   kitSelection,
+@@ -2458,6 +2462,18 @@ export function PlanMode({
+    * is up (then neither shows: the layer is the map).
+    */
+   const hardStatus = locateNote ?? offlineStatus ?? weatherBusy
++  /*
++   * SIMPLE-8d-1b, 2: the night state, one line on the shoot card: "Sun's
++   * down · next light 7:07a" (src/core/afterDark.ts). Not the map's status
++   * line: a line there pushed the chip strip 9 px over the rail (surface
++   * audit, dry run 2).
++   */
++  const nightWords = useMemo(() => {
++    const tz = venueWindow?.timeZone ?? null
++    if (sun === null || venue === null || scrubbedAt === null || tz === null || sun.altitude > LIGHT_OVER_DEG) return null
++    const light = nextLight(scrubbedAt, venue.lat, venue.lon, tz)
++    return light === null ? null : nightLine(light, tz)
++  }, [sun, venue, scrubbedAt, venueWindow])
+   const softStatus = (backupReminder == null ? null : backupReminder.line) ?? specialStatus
+   const bannerLayerUp = timelineUp || (weatherLayer === 'radar' && !threeD)
+   useEffect(() => {
+@@ -2524,6 +2540,35 @@ export function PlanMode({
+     </>
+   )
+ 
++  /*
++   * SIMPLE-8d-1b, 2: ONE SAVE-OFFLINE ROW on the plan sheet. The shoot card
++   * showed the Save for offline box and then "This venue is saved for offline
++   * · Take this area offline · Saved on this phone 6 areas": the same thing
++   * twice. Now one row; the saved areas are under its Manage.
++   */
++  const [offlineManage, setOfflineManage] = useState(false)
++  const planOfflineRow = (
++    <>
++      <VenuePackCard
++        centre={venue}
++        name={venueNameLine}
++        shootAt={venueWindow?.start ?? null}
++        timeZone={venueWindow?.timeZone ?? null}
++        online={online}
++        manage={{ open: offlineManage, onToggle: () => setOfflineManage((v) => !v) }}
++      />
++      {offlineManage ? (
++        <OfflineAreas
++          packed={packTick >= 0 && packFor(venue) !== null}
++          venueCache={venueCache}
++          getView={getView}
++          venueName={venueNameLine}
++          online={online}
++        />
++      ) : null}
++    </>
++  )
++
+   const shootCard = (
+     <div className="shootc">
+       <div className="shootc__head">
+@@ -2533,15 +2578,22 @@ export function PlanMode({
+           * pier's name: two names for one place (27 Oct, from the phone).
+           */}
+         <span className="shootc__title">{venueNameLine}</span>
+-        <span className="shootc__when num">
++        <span className="shootc__when num" data-positions={plan.length}>
+           {venueWindow === null
+             ? '—'
+             : `${clock(venueWindow.start) ?? '—'}–${clock(venueWindow.end) ?? '—'}`}
+-          {` · ${plan.length} ${plan.length === 1 ? 'position' : 'positions'}`}
++          {/* SIMPLE-8d-1b, 2: never "0 positions". Working says so; nothing placed says nothing here, and why below. */}
++          {plan.length > 0
++            ? ` · ${plan.length} ${plan.length === 1 ? 'position' : 'positions'}`
++            : generation.status === 'working'
++              ? ' · Finding spots…'
++              : ''}
+         </span>
+       </div>
+       {/* The saved window is over, or for the other half of the day: one tap moves it to now. */}
+-      {planNow === null ? null : (
++      {nightWords !== null ? (
++        <p className="shootc__now" data-night-line>{nightWords}</p>
++      ) : planNow === null ? null : (
+         <p className="shootc__now">
+           That window is not now.{' '}
+           <button type="button" className="btn btn--small" onClick={onPlanForNow}>
+@@ -2628,13 +2680,16 @@ export function PlanMode({
+             </button>
+           </div>
+ 
+-          <PlatformFilter
+-            value={platformFilter}
+-            onChange={onPlatformFilter}
+-            counts={platformCounts}
+-            hidden={hiddenByPlatform}
+-            airAvailable={airAvailable}
+-          />
++          {/* SIMPLE-8d-1b, 2: Both · Ground · Air only when the plan holds both (Both was picked and both came back). */}
++          {showsPlatformTabs(platformCounts) ? (
++            <PlatformFilter
++              value={platformFilter}
++              onChange={onPlatformFilter}
++              counts={platformCounts}
++              hidden={hiddenByPlatform}
++              airAvailable={airAvailable}
++            />
++          ) : null}
+           <ShotList
+             plan={visiblePlan}
+             planCoverage={null}
+@@ -2644,6 +2699,7 @@ export function PlanMode({
+           />
+           <PlanStatus
+             generation={generation}
++            onEmptyFix={onEmptyFix}
+             onFixBlock={onFixBlock}
+             planCoverage={planCoverage}
+             siteNote={siteNote}
+@@ -2721,8 +2777,8 @@ export function PlanMode({
+             * THE MAP, OFFLINE. The venue saves itself; a trip is taken by
+             * hand, size first. See OfflineAreas.tsx.
+             */}
+-          {/* SAVE FOR OFFLINE: the whole venue, size first, Wi-Fi first (src/lib/venuePack.ts). */}
+-          {offlineCards}
++          {/* SAVE FOR OFFLINE: the whole venue, size first, Wi-Fi first (src/lib/venuePack.ts); one row (SIMPLE-8d-1b, 2). */}
++          {planOfflineRow}
+         </>
+       )}
+       {/* The cloud along each position's sightline and the wind at the drone's height: a Plan thing, so their doors are here (Batch E). */}
+@@ -2799,13 +2855,13 @@ export function PlanMode({
+         else if (w !== 'off') { setCard({ kind: 'wxlayer' }); setSheet('half') }
+       }}
+       rows={[
+-        featureById('lightning'),
+-        featureById('warnings'),
++        ...(PLAN_MAP_TRIM ? [] : [featureById('lightning'), featureById('warnings')]),
+         /* "Sun and moon lines" (board FeaturesV3): the sun's lines and arc and the moon's path, one switch. Shown when Shoot is picked or nothing is (Batch M). */
+         photoTools ? { id: 'sunmoon', label: 'Sun and moon lines', on: showSun || showArc || moonOn, icon: featIcon(FEAT_PATH.arc), onToggle: () => { const next = !(showSun || showArc || moonOn); onShowSun(next); onShowArc(next); setMoonOn(next) } } : null,
+-        featureById('airspace'),
++        /* SIMPLE-8d-1b, 2: Airspace with a drone in the plan (Drone or Both) only. */
++        PLAN_MAP_TRIM && platformFilter === 'ground' ? null : featureById('airspace'),
+       ].filter((x): x is NonNullable<typeof x> => x !== null)}
+-      moreRows={[...['tracks', 'hazards', 'buildings', 'labels'].map(featureById), { id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }, ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
++      moreRows={[...(PLAN_MAP_TRIM ? ['hazards', 'buildings'] : ['tracks', 'hazards', 'buildings', 'labels']).map(featureById), ...(PLAN_MAP_TRIM ? [] : [{ id: 'terrain', label: 'Terrain shading', on: showTerrain && !flatHere, icon: featIcon('M1 13l4-6 3 4 2-3 5 5z'), note: flatHere ? 'flat here' : undefined, onToggle: () => turnTerrain(!showTerrain) }]), ...['cones', 'lightmap', 'shadows', 'sun', 'moon'].map(featureById)].filter((x): x is NonNullable<typeof x> => x !== null && (photoTools || !PHOTO_LAYERS.includes(x.id)))}
+       links={[
+         { label: 'Airspace over this venue', onClick: () => openCard('airspace') },
+         { label: 'What is mapped here', onClick: () => openCard('hazards') },
+@@ -2818,7 +2874,8 @@ export function PlanMode({
+         setVectorMap(b === 'map')
+       }}
+       baseNote={threeDNote}
+-      with3D={labs3D || threeD}
++      /* SIMPLE-8d-1b, 2: one 3D control, the map's own button; Map style is Satellite · Map. */
++      with3D={!PLAN_MAP_TRIM && (labs3D || threeD)}
+       tools={[
+         ...(onViewfinder === undefined ? [] : [{ label: 'Viewfinder', icon: featIcon('M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'), onClick: onViewfinder }]),
+         { label: 'Measure', icon: featIcon('M2 12 12 2l2 2L4 14zM5 9l1 1M7 7l1 1M9 5l1 1'), on: measurePins !== null, onClick: () => { setMeasurePins((pins) => (pins === null ? [] : null)); setSheet('peek') } },
+diff --git a/src/components/PlanStatus.tsx b/src/components/PlanStatus.tsx
+index a8bbbbd..b06a862 100644
+--- a/src/components/PlanStatus.tsx
++++ b/src/components/PlanStatus.tsx
+@@ -8,6 +8,13 @@ import {
+ import type { PlanCoverage } from '../lib/plan.ts'
+ import type { SetupTarget } from '../lib/mode.ts'
+ import { CoverageNotice } from './CoverageNotice.tsx'
++import type { EmptyFix, EmptyReason } from '../core/suggest.ts'
++
++/** The one fix, as the button says it. */
++const FIX_WORDS: Record<Exclude<EmptyFix, null>, { ask: string; button: string }> = {
++  'walk-farther': { ask: 'walk farther?', button: 'Walk farther' },
++  'ground-only': { ask: 'ground only?', button: 'Ground only' },
++}
+ 
+ interface PlanStatusProps {
+   generation: GenerationState
+@@ -32,6 +39,30 @@ interface PlanStatusProps {
+    * a plan changes under them between one visit and the next.
+    */
+   positionNote: string | null
++  /** Takes the one fix a "nothing qualified" offers, and runs Suggest again. */
++  onEmptyFix?: (fix: Exclude<EmptyFix, null>) => void
++}
++
++/*
++ * NOTHING QUALIFIED, SAID AS WHY, WITH ONE FIX (SIMPLE-8d-1b, 2). Never
++ * "0 positions": the reason is the step that dropped the most, worked out in
++ * src/core/suggest.ts whyNoPositions.
++ */
++function NothingQualified({ empty, onFix }: { empty: EmptyReason; onFix?: (fix: Exclude<EmptyFix, null>) => void }) {
++  const fix = empty.fix === null ? null : FIX_WORDS[empty.fix]
++  return (
++    <div className="notice notice--blocked" data-nothing-qualified>
++      <p className="notice__text">
++        {empty.line}
++        {fix === null ? '.' : ` · ${fix.ask}`}
++      </p>
++      {fix === null || empty.fix === null || onFix === undefined ? null : (
++        <button type="button" className="notice__go" onClick={() => onFix(empty.fix as Exclude<EmptyFix, null>)}>
++          {fix.button}
++        </button>
++      )}
++    </div>
++  )
+ }
+ 
+ /**
+@@ -75,12 +106,13 @@ function SuggestAccount({ count, summary }: { count: number; summary: SuggestSum
+   return (
+     <div className="suggested">
+       <p className="notice">
+-        {count === 0 ? 'No position survived.' : `${count} positions, worked out, not asked for.`}{' '}
++        {count === 0 ? null : `${count} ${count === 1 ? 'position' : 'positions'}, worked out, not asked for.`}{' '}
+         <span className="num">
+           {summary.considered} tried, {summary.survivors} survived.
+         </span>
+       </p>
+-      {summary.picked.length === 0 ? null : (
++      {/* SIMPLE-8d-1b, 2: each pick's why is on its own card now (angleRationale); listed here only when none is placed. */}
++      {summary.picked.length === 0 || count > 0 ? null : (
+         <ol className="suggested__picks">
+           {summary.picked.map((why) => (
+             <li key={why}>{why}</li>
+@@ -100,6 +132,11 @@ function SuggestAccount({ count, summary }: { count: number; summary: SuggestSum
+               </li>
+             ))}
+         </ul>
++        {count === 0 ? null : summary.notes.map((note) => (
++          <p className="suggested__note" key={note}>
++            {note}
++          </p>
++        ))}
+         {summary.runnersUp.length === 0 ? null : (
+           <ul className="suggested__runners">
+             {summary.runnersUp.map((line) => (
+@@ -108,7 +145,8 @@ function SuggestAccount({ count, summary }: { count: number; summary: SuggestSum
+           </ul>
+         )}
+       </details>
+-      {summary.notes.map((note) => (
++      {/* The notes inside "Why the others were dropped" when positions are placed: the cards come first. */}
++      {count > 0 ? null : summary.notes.map((note) => (
+         <p className="suggested__note" key={note}>
+           {note}
+         </p>
+@@ -145,10 +183,16 @@ export function PlanStatus({
+   siteNote,
+   terrainNote,
+   positionNote,
++  onEmptyFix,
+ }: PlanStatusProps) {
+   return (
+     <>
+-      {generation.status === 'working' ? <GenerateProgress stage={generation.stage} /> : null}
++      {generation.status === 'working' ? (
++        <>
++          <p className="notice" data-finding-spots aria-live="polite">Finding spots…</p>
++          <GenerateProgress stage={generation.stage} />
++        </>
++      ) : null}
+ 
+       {positionNote === null ? null : (
+         <p className="notice notice--warn">{positionNote}</p>
+@@ -202,7 +246,12 @@ export function PlanStatus({
+             by the app.
+           </p>
+         ) : (
+-          <SuggestAccount count={generation.count} summary={generation.summary} />
++          <>
++            {generation.summary.empty === undefined ? null : (
++              <NothingQualified empty={generation.summary.empty} onFix={onEmptyFix} />
++            )}
++            <SuggestAccount count={generation.count} summary={generation.summary} />
++          </>
+         )
+       ) : null}
+ 
+diff --git a/src/components/ReachSlider.tsx b/src/components/ReachSlider.tsx
+index a7f5b6c..81aadd0 100644
+--- a/src/components/ReachSlider.tsx
++++ b/src/components/ReachSlider.tsx
+@@ -7,6 +7,8 @@ import {
+   stopPositions,
+ } from '../core/reachScale.ts'
+ import type { DistanceUnit } from '../lib/units.ts'
++import { nearestWalkStep, WALK_STEP_WORDS, WALK_STEPS_METERS } from '../core/radius.ts'
++import { Segmented } from './ui.tsx'
+ 
+ interface ReachSliderProps {
+   meters: number
+@@ -27,6 +29,28 @@ interface ReachSliderProps {
+  * it, it says what it is, and it reads out the answer in both units.
+  */
+ export function ReachSlider({ meters, onChange, unit }: ReachSliderProps) {
++  /*
++   * SIMPLE-8d-1b, 2: IN FEET AND MILES, ROUND STEPS. "1,312 ft" was a
++   * converted 400 m; a walk is 500 ft, a quarter, a half or a mile.
++   */
++  if (unit !== 'm') {
++    const on = nearestWalkStep(meters)
++    return (
++      <div className="reach">
++        <div className="reach__head">
++          <span className="reach__label" id="reach-steps">
++            How far can you walk?
++          </span>
++        </div>
++        <Segmented
++          label="How far can you walk?"
++          value={String(on)}
++          options={WALK_STEP_WORDS.map((words, i) => ({ id: String(i), label: words }))}
++          onChange={(id) => onChange(WALK_STEPS_METERS[Number(id)])}
++        />
++      </div>
++    )
++  }
+   const { metric, imperial } = formatReach(meters)
+   const said = unit === 'm' ? metric : imperial
+   const position = Math.round(positionForMeters(meters) * SLIDER_MAX)
+diff --git a/src/components/SetupMode.tsx b/src/components/SetupMode.tsx
+index f30dc32..e0ca75f 100644
+--- a/src/components/SetupMode.tsx
++++ b/src/components/SetupMode.tsx
+@@ -1,5 +1,7 @@
+ import { nowWindow } from '../core/nowWindow.ts'
+-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
++import { nextLight, nextLightWords } from '../core/afterDark.ts'
++import { deviceTimeZone, venueTimeZone, ZONE_NOT_KNOWN } from '../core/timezone.ts'
++import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+ import { destinationPoint, type LatLon } from '../core/geo.ts'
+ import type { KitProfile as KitProfileType } from '../core/kit.ts'
+ import { pickableKit, type KitSelection } from '../lib/kitSelection.ts'
+@@ -183,6 +185,34 @@ export function SetupMode({
+   const [picking, setPicking] = useState(false)
+   /* Batch NOW, Section 5: Now is the WHEN step's default. */
+   const [whenNow, setWhenNow] = useState(true)
++  /*
++   * SIMPLE-8d-1b, 2: AFTER DARK THE DEFAULT IS THE NEXT LIGHT. When the light
++   * is over (src/core/afterDark.ts), the When step opens on Sunrise on the
++   * next light's date and Now reads "Now (dark)". Once per wizard, and only
++   * while the shooter has not picked: their pick wins.
++   */
++  const dark = useMemo(() => {
++    const lat = Number(venue.latitude)
++    const lon = Number(venue.longitude)
++    if (venue.latitude === '' || venue.longitude === '' || !Number.isFinite(lat) || !Number.isFinite(lon)) return null
++    const zone = venueTimeZone(lat, lon)
++    if (zone === ZONE_NOT_KNOWN) return null
++    const timeZone = zone ?? deviceTimeZone()
++    const light = nextLight(new Date(), lat, lon, timeZone)
++    return light === null ? null : { light, words: nextLightWords(light, timeZone) }
++  }, [venue.latitude, venue.longitude])
++  const darkApplied = useRef(false)
++  useEffect(() => {
++    if (dark === null || darkApplied.current || step !== 2) return
++    darkApplied.current = true
++    const timer = setTimeout(() => {
++      setWhenNow(false)
++      setPicking(false)
++      onShootKind('sunrise')
++      if (venue.date !== dark.light.date) onVenueChange({ ...venue, date: dark.light.date })
++    }, 0)
++    return () => clearTimeout(timer)
++  }, [dark, step, venue, onShootKind, onVenueChange])
+   const applyNow = (): boolean => {
+     setWhenNow(true)
+     setPicking(false)
+@@ -383,7 +413,7 @@ export function SetupMode({
+                   data-when-now
+                   onClick={goNow}
+                 >
+-                  Now
++                  {dark === null ? 'Now' : 'Now (dark)'}
+                 </button>
+                   {(['sunrise', 'sunset', 'daytime'] as const).map((k) => (
+                     <button
+@@ -423,6 +453,9 @@ export function SetupMode({
+                   <p className="wiz__small" data-when-line>
+                     This minute&rsquo;s light, shadows, wind and sun.
+                   </p>
++                ) : dark !== null && shootKind === 'sunrise' && venue.date === dark.light.date ? (
++                  /* SIMPLE-8d-1b, 2: the next light, said the way the map says it. */
++                  <p className="wiz__small num" data-next-light>{dark.words}</p>
+                 ) : shootLine === null ? null : (
+                   <p className="wiz__small num">{shootLine}</p>
+                 )}
+diff --git a/src/components/ShotList.tsx b/src/components/ShotList.tsx
+index 82c3929..a1ee683 100644
+--- a/src/components/ShotList.tsx
++++ b/src/components/ShotList.tsx
+@@ -1,5 +1,6 @@
+ import { Receipt } from '../lib/numerals.tsx'
+-import { SHOT_TYPE_LABEL } from '../core/shotType.ts'
++import { cameraBearingOf, SHOT_TYPE_LABEL } from '../core/shotType.ts'
++import { facesLine } from '../core/field.ts'
+ import { lightLine } from '../lib/lightCopy.ts'
+ import type { FramingWarning } from '../core/fov.ts'
+ import type { SiteWarning } from '../core/siting.ts'
+@@ -111,6 +112,7 @@ export function ShotList({
+          * not pointing. src/lib/lightCopy.ts does the wording.
+          */
+         const line = lightLine(read)
++        const faces = facesLine(cameraBearingOf(planned.aim))
+         return (
+           <li key={position.id}>
+             <button
+@@ -152,6 +154,7 @@ export function ShotList({
+               )}
+ 
+               <span className="shot__stats num">
++                {faces === null ? null : <span data-shot-faces>{faces} · </span>}
+                 {position.focalLength}mm · {Math.round(subjectRangeMeters)}m · sees{' '}
+                 {deg(fov.vFOV)} tall
+                 {/* Sun delta needs a lens direction. Shadow length is the top-down read. */}
+diff --git a/src/components/VenuePackCard.tsx b/src/components/VenuePackCard.tsx
+index 4d60ad6..9e70d52 100644
+--- a/src/components/VenuePackCard.tsx
++++ b/src/components/VenuePackCard.tsx
+@@ -45,9 +45,15 @@ interface Props {
+   online: boolean
+   /** Whether a 3D scan of this patch is already on the phone. */
+   hasScan?: (at: LatLon) => Promise<boolean>
++  /**
++   * SIMPLE-8d-1b, 2: ONE SAVE-OFFLINE ROW on the plan sheet. Given, a saved
++   * venue is one line, "Saved for offline · 2.2 MB", with Manage inside it;
++   * what was kept, Save again and the saved areas open under Manage.
++   */
++  manage?: { open: boolean; onToggle: () => void }
+ }
+ 
+-export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan }: Props) {
++export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan, manage }: Props) {
+   const [pack, setPack] = useState<VenuePack | null>(() => packFor(centre))
+   const [state, setState] = useState<State>({ s: 'idle' })
+   const [onlyWifi, setOnlyWifi] = useState(wifiOnly)
+@@ -106,8 +112,18 @@ export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan
+       {shownPack !== null && shown.s === 'idle' ? (
+         <>
+           <p className="vpack__line num">
+-            Offline-ready · {formatBytes(packBytes(shownPack))}
++            {manage === undefined ? 'Offline-ready' : 'Saved for offline'} · {formatBytes(packBytes(shownPack))}
++            {manage === undefined ? null : (
++              <>
++                {' '}
++                <button type="button" className="offl__link" data-offline-manage aria-expanded={manage.open} onClick={manage.onToggle}>
++                  {manage.open ? 'Done' : 'Manage'}
++                </button>
++              </>
++            )}
+           </p>
++          {manage !== undefined && !manage.open ? null : (
++          <>
+           <p className="vpack__note">
+             Saved {savedClock(shownPack.savedAt)}.{' '}
+             {missing.length === 0
+@@ -119,14 +135,26 @@ export function VenuePackCard({ centre, name, shootAt, timeZone, online, hasScan
+               Save again
+             </button>
+           ) : null}
++          </>
++          )}
+         </>
+       ) : null}
+ 
+       {shownPack === null && shown.s === 'idle' ? (
+         online ? (
+-          <button type="button" className="btn btn--small vpack__go" onClick={() => void measure()}>
+-            Save for offline
+-          </button>
++          <p className="vpack__row">
++            <button type="button" className="btn btn--small vpack__go" onClick={() => void measure()}>
++              Save for offline
++            </button>
++            {manage === undefined ? null : (
++              <>
++                {' '}
++                <button type="button" className="offl__link" data-offline-manage aria-expanded={manage.open} onClick={manage.onToggle}>
++                  {manage.open ? 'Done' : 'Manage'}
++                </button>
++              </>
++            )}
++          </p>
+         ) : (
+           <p className="vpack__note">Save for offline needs a signal. Sun, moon and shadows work without one.</p>
+         )
+diff --git a/src/components/doneLands.test.tsx b/src/components/doneLands.test.tsx
+new file mode 100644
+index 0000000..c0985d8
+--- /dev/null
++++ b/src/components/doneLands.test.tsx
+@@ -0,0 +1,127 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it } from 'vitest'
++import { SENSORS } from '../core/fov.ts'
++import { framingRoom, MAX_PICKS, MIN_PICKS, suggestPositions, whyNoPositions, type SuggestInput } from '../core/suggest.ts'
++import { nearestWalkStep, nextWalkStep, WALK_STEPS_METERS } from '../core/radius.ts'
++import { showsPlatformTabs } from '../core/platformFilter.ts'
++import { facesLine } from '../core/field.ts'
++import { doneSuggests } from '../core/shootDone.ts'
++import { summarise } from '../lib/suggestRun.ts'
++import { DEFAULT_UNITS } from '../lib/units.ts'
++import { PlanStatus } from './PlanStatus.tsx'
++
++/*
++ * SIMPLE-8d-1b, 2: DONE ALWAYS LANDS WITH POSITIONS (the 11 Dec 8:23 PM
++ * walkthrough). Done on step 3 landed on "6:03 AM–7:45 AM · 0 positions ·
++ * That window is not now" with a small Suggest button. Now Done runs Suggest,
++ * which places two to four; while it works the card says "Finding spots…";
++ * when nothing qualifies it says why with one fix, never "0 positions".
++ */
++const SUBJECT = { lat: 36.8466, lon: -75.9767 }
++const OPEN: SuggestInput = {
++  subject: SUBJECT,
++  subjectHeightMeters: 1.6,
++  subjectWidthMeters: 30,
++  reach: { centre: SUBJECT, radiusMeters: 2000 },
++  optics: [
++    { id: 'sigma-28-75', name: 'Sigma 28-75', kind: 'lens', minFocalLength: 28, maxFocalLength: 75, sensor: SENSORS.fullFrame },
++    { id: 'sony-70-200', name: 'Sony 70-200', kind: 'lens', minFocalLength: 70, maxFocalLength: 200, sensor: SENSORS.fullFrame },
++  ],
++  platforms: ['ground'],
++  airAltitudeFeet: 200,
++  sun: { azimuth: 250, altitude: 20 } as SuggestInput['sun'],
++  footprints: [],
++  water: [],
++  airspace: [],
++  marks: [],
++  date: '2026-12-11',
++}
++
++const units = DEFAULT_UNITS
++
++describe('two to four positions', () => {
++  it('an open field with a whole bag: at least two, never more than four', () => {
++    const r = suggestPositions(OPEN)
++    expect(MIN_PICKS).toBe(2)
++    expect(MAX_PICKS).toBe(4)
++    expect(r.picked.length).toBeGreaterThanOrEqual(2)
++    expect(r.picked.length).toBeLessThanOrEqual(4)
++  })
++  it('the hero push counts inside the four', () => {
++    expect(framingRoom(true)).toBe(3)
++    expect(framingRoom(false)).toBe(4)
++  })
++})
++
++describe('nothing qualified: why, and one fix', () => {
++  it('a reach too short for any lens: says the reach and offers to walk farther', () => {
++    const r = suggestPositions({ ...OPEN, reach: { centre: SUBJECT, radiusMeters: 3 } })
++    expect(r.picked).toHaveLength(0)
++    const why = whyNoPositions(r, '10 ft', true)
++    expect(why).toEqual({ line: 'Nothing in the bag frames the subject from within 10 ft', fix: 'walk-farther' })
++    /* At the last walk step there is no walking fix to offer. */
++    expect(whyNoPositions(r, '1 mi', false)?.fix).toBeNull()
++  })
++  it('a run that placed something has no reason to give', () => {
++    expect(whyNoPositions(suggestPositions(OPEN), '1 mi', true)).toBeNull()
++  })
++})
++
++describe('the card while it works and when nothing qualified', () => {
++  const noop = () => {}
++  const base = { onFixBlock: noop, planCoverage: null, siteNote: null, terrainNote: null, positionNote: null }
++  it('working: "Finding spots…"', () => {
++    const html = renderToStaticMarkup(<PlanStatus {...base} generation={{ status: 'working', stage: 'positions' }} />)
++    expect(html).toContain('Finding spots…')
++  })
++  it('done with none: the reason and Walk farther, never "0 positions" or "No position survived"', () => {
++    const r = suggestPositions({ ...OPEN, reach: { centre: SUBJECT, radiusMeters: 3 } })
++    const empty = whyNoPositions(r, '10 ft', true) ?? undefined
++    const summary = { ...summarise(r, units), ...(empty === undefined ? {} : { empty }) }
++    const html = renderToStaticMarkup(
++      <PlanStatus {...base} onEmptyFix={noop} generation={{ status: 'done', count: 0, dropped: 0, summary }} />,
++    )
++    expect(html).toContain('Nothing in the bag frames the subject from within 10 ft · walk farther?')
++    expect(html).toContain('>Walk farther</button>')
++    expect(html).not.toMatch(/\b0 positions?\b/)
++    expect(html).not.toContain('No position survived')
++  })
++})
++
++describe('placed: the cards carry the why', () => {
++  it('the picks are not listed a second time under the cards', () => {
++    const r = suggestPositions(OPEN)
++    const summary = summarise(r, units)
++    const html = renderToStaticMarkup(
++      <PlanStatus generation={{ status: 'done', count: r.picked.length, dropped: 0, summary }} onFixBlock={() => {}} planCoverage={null} siteNote={null} terrainNote={null} positionNote={null} />,
++    )
++    expect(summary.picked.length).toBeGreaterThan(0)
++    expect(html).not.toContain('suggested__picks')
++  })
++})
++
++describe('the rest of Done', () => {
++  it('the walk steps are round: 500 ft, a quarter, a half, a mile', () => {
++    expect(WALK_STEPS_METERS.map((m) => Math.round(m / 0.3048))).toEqual([500, 1320, 2640, 5280])
++    expect(nextWalkStep(152)).toBeCloseTo(402.336)
++    expect(nextWalkStep(400)).toBeCloseTo(402.336)
++    expect(nextWalkStep(1609.344)).toBeNull()
++    /* The old 400 m default shows as a quarter mile. */
++    expect(nearestWalkStep(400)).toBe(1)
++    expect(nearestWalkStep(152)).toBe(0)
++  })
++  it('the Both · Ground · Air tabs only when the plan holds both', () => {
++    expect(showsPlatformTabs({ ground: 3, air: 0 })).toBe(false)
++    expect(showsPlatformTabs({ ground: 0, air: 2 })).toBe(false)
++    expect(showsPlatformTabs({ ground: 2, air: 1 })).toBe(true)
++  })
++  it('the card says which way the camera faces', () => {
++    expect(facesLine(245)).toBe('faces 245° WSW')
++    expect(facesLine(null)).toBeNull()
++  })
++  it('Done suggests unless a position was placed by hand', () => {
++    expect(doneSuggests([])).toBe(true)
++    expect(doneSuggests([{ origin: 'suggested' }])).toBe(true)
++    expect(doneSuggests([{ origin: 'suggested' }, { origin: 'manual' }])).toBe(false)
++  })
++})
+diff --git a/src/components/labsDebug.test.tsx b/src/components/labsDebug.test.tsx
+index 52e8fa6..8fa1513 100644
+--- a/src/components/labsDebug.test.tsx
++++ b/src/components/labsDebug.test.tsx
+@@ -38,7 +38,7 @@ describe('Labs › 3D and Fly (testing)', () => {
+     /* The rail's button, Stand here, Map style's 3D and the drone card's Play and Fly are not offered when off. */
+     expect(PLAN_SRC).toContain('onThreeD={labs3D || threeD ? toggleThreeD : undefined}')
+     expect(PLAN_SRC).toContain('venue === null || !labs3D')
+-    expect(PLAN_SRC).toContain('with3D={labs3D || threeD}')
++    expect(PLAN_SRC).toContain('with3D={!PLAN_MAP_TRIM && (labs3D || threeD)}')
+     expect(PLAN_SRC).toContain('with3D={labs3D}')
+     /* "Plan the flight" from the Drone page: the drone card on the 2D map, no Fly, while the old door's flag is on; Addendum 3, D2: "Test flight" asks the guards (startFly's no3D says Labs is off). */
+     expect(PLAN_SRC).toMatch(/setPendingFly\(false\)[\s\S]{0,400}if \(labs3D \|\| !DRONE_FLY_LABS_ONLY\) startFly\(false\)/)
+diff --git a/src/components/oneOfflineRow.test.tsx b/src/components/oneOfflineRow.test.tsx
+new file mode 100644
+index 0000000..7724607
+--- /dev/null
++++ b/src/components/oneOfflineRow.test.tsx
+@@ -0,0 +1,63 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import PLAN_SRC from './PlanMode.tsx?raw'
++import { describe, expect, it, vi } from 'vitest'
++
++/*
++ * SIMPLE-8d-1b, 2: ONE SAVE-OFFLINE ROW on the plan sheet (11 Dec
++ * walkthrough). The shoot card showed the "Save for offline" box and then
++ * "This venue is saved for offline · Take this area offline · Saved on this
++ * phone 6 areas". Now: "Saved for offline · 2.2 MB" with Manage inside it,
++ * and the saved areas only under Manage.
++ */
++const PACK = {
++  id: 'p1',
++  lat: 36.8435,
++  lon: -75.9713,
++  name: 'Pier',
++  day: '2026-12-19',
++  timeZone: 'America/New_York',
++  areaId: 'a1',
++  savedAt: '2026-12-19T15:00:00Z',
++  tileBytes: 2_000_000,
++  dataBytes: 200_000,
++  keys: [],
++  data: { day: true, hours: true, marine: true, tideDays: 7, tideStation: 'Sewells Point', scan: false },
++}
++let saved = true
++vi.mock('../lib/venuePack.ts', async (importOriginal) => {
++  const real = await importOriginal<typeof import('../lib/venuePack.ts')>()
++  return { ...real, packFor: () => (saved ? PACK : null) }
++})
++const { VenuePackCard } = await import('./VenuePackCard.tsx')
++
++const props = {
++  centre: { lat: PACK.lat, lon: PACK.lon },
++  name: 'Pier',
++  shootAt: new Date('2026-12-20T12:07:00Z'),
++  timeZone: 'America/New_York',
++  online: true,
++}
++
++describe('one Save for offline row', () => {
++  it('saved: one line with the size and Manage inside it; the details only under Manage', () => {
++    saved = true
++    const html = renderToStaticMarkup(<VenuePackCard {...props} manage={{ open: false, onToggle: () => {} }} />)
++    expect(html).toMatch(/Saved for offline · 2\.2 MB <button[^>]*data-offline-manage[^>]*>Manage<\/button>/)
++    expect(html).not.toContain('Save again')
++    const open = renderToStaticMarkup(<VenuePackCard {...props} manage={{ open: true, onToggle: () => {} }} />)
++    expect(open).toContain('Save again')
++  })
++  it('not saved: the one Save for offline button, with Manage beside it', () => {
++    saved = false
++    const html = renderToStaticMarkup(<VenuePackCard {...props} manage={{ open: false, onToggle: () => {} }} />)
++    expect(html.match(/Save for offline/g)).toHaveLength(1)
++    expect(html).toContain('>Manage</button>')
++  })
++  it('the plan sheet shows the saved areas only under Manage', () => {
++    const src = PLAN_SRC
++    const card = src.slice(src.indexOf('const shootCard = ('), src.indexOf('const featureSwitches'))
++    expect(card).toContain('{planOfflineRow}')
++    expect(card).not.toContain('{offlineCards}')
++    expect(src).toMatch(/\{offlineManage \? \(\s*<OfflineAreas/)
++  })
++})
+diff --git a/src/components/smoke.test.tsx b/src/components/smoke.test.tsx
+index 25d95bb..4360d74 100644
+--- a/src/components/smoke.test.tsx
++++ b/src/components/smoke.test.tsx
+@@ -91,10 +91,12 @@ describe('render smoke', () => {
+    * in the shooter's own unit only (27 Oct: "no m and ft side by side").
+    */
+   it('states the reach on a labelled slider in one unit', () => {
++    /* SIMPLE-8d-1b, 2: in feet, round steps (500 ft · ¼ mi · ½ mi · 1 mi), never a converted 1,312 ft. */
+     const feet = renderToStaticMarkup(<ReachSlider meters={400} onChange={() => {}} unit="ft" />)
+     expect(feet).toContain('How far can you walk?')
+-    expect(feet).toContain('type="range"')
+-    expect(feet).toContain('1,312 ft')
++    expect(feet).toMatch(/aria-checked="true"[^>]*>¼ mi</)
++    expect(feet).toContain('500 ft')
++    expect(feet).not.toContain('1,312')
+     expect(feet).not.toContain('400 m')
+     const metres = renderToStaticMarkup(<ReachSlider meters={400} onChange={() => {}} unit="m" />)
+     expect(metres).toContain('400 m')
+diff --git a/src/config/flags.ts b/src/config/flags.ts
+index 980bfb7..13ef14f 100644
+--- a/src/config/flags.ts
++++ b/src/config/flags.ts
+@@ -477,3 +477,13 @@ export const DRONE_FLY_LABS_ONLY = false
+  * in the app (docs/our-record.md, open questions 1 and 3, Jwilly's).
+  */
+ export const OUR_RECORD_PAGE = false
++
++/**
++ * SIMPLE-8d-1b, 2 (shoot trim, 11 Dec walkthrough): the plan map's sheet does
++ * one job, where to stand. ON: Lightning, Warnings and Storm tracks (the
++ * weather map's job), the Labels switch (labels stay on), Terrain shading
++ * ("flat here") and the duplicate 3D in Map style (the map's own 3D button
++ * stays) are hidden; Airspace only with a drone in the plan (Drone or Both).
++ * Off, every row is back as it was. Hidden, not deleted.
++ */
++export const PLAN_MAP_TRIM = true
+diff --git a/src/core/afterDark.test.ts b/src/core/afterDark.test.ts
+new file mode 100644
+index 0000000..11b0b0e
+--- /dev/null
++++ b/src/core/afterDark.test.ts
+@@ -0,0 +1,39 @@
++import { describe, expect, it } from 'vitest'
++import { nextLight, nextLightWords, nightLine } from './afterDark.ts'
++import { getSunArc } from './sun.ts'
++import { formatShortClock } from './timezone.ts'
++
++/*
++ * SIMPLE-8d-1b, 2: AFTER DARK THE DEFAULT IS THE NEXT LIGHT (the 11 Dec 8:23 PM
++ * walkthrough: Now at 8 PM gave a 6:03–7:45 AM window and "That window is not
++ * now"). Virginia Beach, the pier.
++ */
++const PIER = { lat: 36.8435575, lon: -75.9713104 }
++const TZ = 'America/New_York'
++
++describe('the next light', () => {
++  it('11 Dec 8:23 PM: dark; the next light is tomorrow’s sunrise, said with the venue’s clock', () => {
++    const now = new Date('2026-12-12T01:23:00Z')
++    const light = nextLight(now, PIER.lat, PIER.lon, TZ)
++    expect(light).not.toBeNull()
++    const sunrise = getSunArc(new Date('2026-12-12T17:00:00Z'), PIER.lat, PIER.lon).sunrise?.at
++    expect(light?.at.getTime()).toBe(sunrise?.getTime())
++    expect(light?.date).toBe('2026-12-12')
++    expect(light?.tomorrow).toBe(true)
++    const clock = formatShortClock(light!.at, TZ, 12)
++    expect(clock).toMatch(/^7:\d\da$/)
++    expect(nextLightWords(light!, TZ)).toBe(`Sunrise tomorrow ${formatShortClock(light!.at, TZ)}`)
++    expect(nightLine(light!, TZ)).toBe(`Sun’s down · next light ${formatShortClock(light!.at, TZ)}`)
++  })
++  it('4 AM, before dawn: the sunrise is today, not tomorrow', () => {
++    const light = nextLight(new Date('2026-12-12T09:00:00Z'), PIER.lat, PIER.lon, TZ)
++    expect(light?.tomorrow).toBe(false)
++    expect(light?.date).toBe('2026-12-12')
++  })
++  it('midday and the blue hour: the light is not over', () => {
++    expect(nextLight(new Date('2026-12-11T17:00:00Z'), PIER.lat, PIER.lon, TZ)).toBeNull()
++    /* Ten minutes after sunset the sun is a few degrees down: still light to shoot. */
++    const sunset = getSunArc(new Date('2026-12-11T17:00:00Z'), PIER.lat, PIER.lon).sunset!.at
++    expect(nextLight(new Date(sunset.getTime() + 10 * 60_000), PIER.lat, PIER.lon, TZ)).toBeNull()
++  })
++})
+diff --git a/src/core/afterDark.ts b/src/core/afterDark.ts
+new file mode 100644
+index 0000000..6be0747
+--- /dev/null
++++ b/src/core/afterDark.ts
+@@ -0,0 +1,50 @@
++/*
++ * AFTER DARK, "NOW" IS NOT A SHOOT (SIMPLE-8d-1b, 2; the 11 Dec 8:23 PM
++ * walkthrough). Picking Now at 8 PM produced a 6:03–7:45 AM window and "That
++ * window is not now". When the light is over, the wizard defaults to the next
++ * light ("Sunrise tomorrow 7:07a") and Now says "Now (dark)"; the map's night
++ * state says "Sun's down · next light 7:07a".
++ *
++ * Arithmetic only: the sun's altitude from suncalc (src/core/sun.ts), the
++ * next sunrise from the same, the venue's wall clock from timezone.ts.
++ */
++import { getSunArc, getSunPosition } from './sun.ts'
++import { formatShortClock } from './timezone.ts'
++
++/** The light is over when the sun is this far under the horizon: the end of civil twilight, the blue hour gone. */
++export const LIGHT_OVER_DEG = -6
++
++export interface NextLight {
++  /** The next sunrise. */
++  at: Date
++  /** Its date at the venue, yyyy-mm-dd, as the plan's date field stores it. */
++  date: string
++  /** True when that is not today at the venue. */
++  tomorrow: boolean
++}
++
++const venueDate = (at: Date, timeZone: string): string =>
++  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
++
++/** Null while there is light (or where the sun does not rise in the next two days). */
++export function nextLight(now: Date, lat: number, lon: number, timeZone: string): NextLight | null {
++  if (!(getSunPosition(now, lat, lon).altitude <= LIGHT_OVER_DEG)) return null
++  let best: Date | null = null
++  for (const hours of [0, 12, 24, 36]) {
++    const at = getSunArc(new Date(now.getTime() + hours * 3_600_000), lat, lon).sunrise?.at ?? null
++    if (at !== null && at.getTime() > now.getTime() && (best === null || at.getTime() < best.getTime())) best = at
++  }
++  if (best === null) return null
++  const date = venueDate(best, timeZone)
++  return { at: best, date, tomorrow: date !== venueDate(now, timeZone) }
++}
++
++/** "Sunrise tomorrow 7:07a", "Sunrise 7:07a" before dawn. */
++export function nextLightWords(light: NextLight, timeZone: string): string {
++  return `Sunrise ${light.tomorrow ? 'tomorrow ' : ''}${formatShortClock(light.at, timeZone)}`
++}
++
++/** The map's night line: "Sun's down · next light 7:07a". */
++export function nightLine(light: NextLight, timeZone: string): string {
++  return `Sun’s down · next light ${formatShortClock(light.at, timeZone)}`
++}
+diff --git a/src/core/field.ts b/src/core/field.ts
+index d59b138..2c50ef7 100644
+--- a/src/core/field.ts
++++ b/src/core/field.ts
+@@ -32,6 +32,17 @@ export function compassPoint(bearing: number): string {
+   return COMPASS_POINTS[Math.round(normalizeBearing(bearing) / 22.5) % 16]
+ }
+ 
++/**
++ * WHICH WAY THE CAMERA FACES, ON THE POSITION'S CARD (SIMPLE-8d-1b, 2):
++ * "faces 245° WSW". Null for a shot with no bearing (a 360, a top-down):
++ * nothing is said rather than a north nobody aimed at.
++ */
++export function facesLine(bearing: number | null): string | null {
++  if (bearing === null || !Number.isFinite(bearing)) return null
++  const deg = Math.round(normalizeBearing(bearing)) % 360
++  return `faces ${deg}° ${compassPoint(bearing)}`
++}
++
+ /** The 8 point name, from the same table (every other point of the 16): for a coarse "deck moving SE". */
+ export function compassPoint8(bearing: number): string {
+   return COMPASS_POINTS[(Math.round(normalizeBearing(bearing) / 45) % 8) * 2]
+diff --git a/src/core/platformFilter.ts b/src/core/platformFilter.ts
+index bbb7435..acbd963 100644
+--- a/src/core/platformFilter.ts
++++ b/src/core/platformFilter.ts
+@@ -101,3 +101,13 @@ export function placingHint(what: 'position' | 'pilot', platform: Platform): str
+   if (what === 'pilot') return 'Tap where the pilot stands'
+   return platform === 'air' ? 'Tap where the aircraft will be' : "Tap where you'll stand"
+ }
++
++/**
++ * THE BOTH · GROUND · AIR TABS ONLY WHEN THERE IS A CHOICE TO MAKE
++ * (SIMPLE-8d-1b, 2). Picked Ground or Drone in the wizard, Suggest returns one
++ * kind and the tabs would filter nothing; picked Both, it returns both and the
++ * tabs stay, whichever tab is on.
++ */
++export function showsPlatformTabs(counts: Record<Platform, number>): boolean {
++  return counts.ground > 0 && counts.air > 0
++}
+diff --git a/src/core/radius.ts b/src/core/radius.ts
+index bfa76aa..03174f0 100644
+--- a/src/core/radius.ts
++++ b/src/core/radius.ts
+@@ -70,3 +70,26 @@ export function metersBeyondRadius(
+   if (isWithinRadius(venue, at, radiusMeters)) return 0
+   return distanceMeters(venue, at) - radiusMeters
+ }
++
++/*
++ * HOW FAR YOU CAN WALK, IN ROUND STEPS (SIMPLE-8d-1b, 2): 500 ft, a quarter,
++ * a half and a whole mile. 1,312 ft was a converted 400 m; nobody paces that.
++ */
++export const WALK_STEPS_METERS: readonly number[] = [152.4, 402.336, 804.672, 1609.344]
++
++/** The next round step past this reach, or null at the last one. */
++export function nextWalkStep(meters: number): number | null {
++  return WALK_STEPS_METERS.find((step) => step > meters + 1) ?? null
++}
++
++/** The steps as the How step says them, in the same order. */
++export const WALK_STEP_WORDS: readonly string[] = ['500 ft', '¼ mi', '½ mi', '1 mi']
++
++/** The index of the round step nearest this reach (on a log scale: 400 m is a quarter mile, not 500 ft). */
++export function nearestWalkStep(meters: number): number {
++  let best = 0
++  for (let i = 1; i < WALK_STEPS_METERS.length; i += 1) {
++    if (Math.abs(Math.log(WALK_STEPS_METERS[i] / meters)) < Math.abs(Math.log(WALK_STEPS_METERS[best] / meters))) best = i
++  }
++  return best
++}
+diff --git a/src/core/shootDone.ts b/src/core/shootDone.ts
+new file mode 100644
+index 0000000..aed146d
+--- /dev/null
++++ b/src/core/shootDone.ts
+@@ -0,0 +1,13 @@
++/*
++ * WHAT DONE DOES ON THE PLANNER (SIMPLE-8d-1b, 2). Its own small file so the
++ * shell can ask it without pulling in the suggester, which is a download of
++ * its own (src/lib/suggestRun.ts).
++ */
++/**
++ * DONE RUNS SUGGEST (SIMPLE-8d-1b, 2) unless the shooter placed a position by
++ * hand: those are theirs, and Suggest replaces the list. An empty plan, or one
++ * Suggest made for an older Where/When, is worked out again.
++ */
++export function doneSuggests(positions: readonly { origin: 'suggested' | 'manual' }[]): boolean {
++  return positions.every((p) => p.origin === 'suggested')
++}
+diff --git a/src/core/suggest.test.ts b/src/core/suggest.test.ts
+index 8ce1223..d2f6315 100644
+--- a/src/core/suggest.test.ts
++++ b/src/core/suggest.test.ts
+@@ -207,9 +207,10 @@ describe('step 3: line of sight', () => {
+ describe('steps 4 and 5: light, then the best spread out', () => {
+   const r = suggestPositions(BASE)
+ 
+-  it('picks three to five', () => {
+-    expect(r.picked.length).toBeGreaterThanOrEqual(3)
+-    expect(r.picked.length).toBeLessThanOrEqual(5)
++  /* SIMPLE-8d-1b, 2: Done lands with two to four. */
++  it('picks two to four', () => {
++    expect(r.picked.length).toBeGreaterThanOrEqual(2)
++    expect(r.picked.length).toBeLessThanOrEqual(4)
+   })
+ 
+   it(`keeps every pick at least ${SPACING_METERS} m from every other`, () => {
+diff --git a/src/core/suggest.ts b/src/core/suggest.ts
+index 23ebc95..40e0032 100644
+--- a/src/core/suggest.ts
++++ b/src/core/suggest.ts
+@@ -53,8 +53,18 @@ export const BEARING_STEP_DEGREES = 10
+ /** Picked positions are at least this far apart: the brief's 90 m. */
+ export const SPACING_METERS = 90
+ 
+-export const MAX_PICKS = 5
+-export const MIN_PICKS = 3
++/*
++ * SIMPLE-8d-1b, 2 (shoot trim, 11 Dec walkthrough): Done lands with 2 to 4
++ * positions. Five numbered cones round one subject was a list to read, not a
++ * plan; the hero push counts inside the four (framingRoom).
++ */
++export const MAX_PICKS = 4
++export const MIN_PICKS = 2
++
++/** How many framing picks fit beside the hero push, so the plan never passes MAX_PICKS. */
++export function framingRoom(heroPlaced: boolean): number {
++  return heroPlaced ? MAX_PICKS - 1 : MAX_PICKS
++}
+ 
+ /**
+  * HOW MUCH WIDER THAN THE SUBJECT THE FRAME IS, at the distance an optic
+@@ -611,12 +621,9 @@ export function suggestPositions(input: SuggestInput): SuggestResult {
+     runnersUp.push({ candidate, lostBecause: lostOnScore(candidate, last) })
+   }
+ 
+-  if (picked.length < MIN_PICKS) {
+-    notes.push(
+-      picked.length === 0
+-        ? 'No position survived. The reasons each candidate was dropped are listed.'
+-        : `Only ${picked.length} position${picked.length === 1 ? '' : 's'} survived ${SPACING_METERS} m apart.`,
+-    )
++  /* None at all is said by whyNoPositions, as a reason with a fix (SIMPLE-8d-1b, 2). */
++  if (picked.length > 0 && picked.length < MIN_PICKS) {
++    notes.push(`Only ${picked.length} position${picked.length === 1 ? '' : 's'} survived ${SPACING_METERS} m apart.`)
+   }
+ 
+   return { picked, runnersUp, considered, dropped, survivors: survivors.length, notes }
+@@ -658,3 +665,49 @@ export function lineWords(candidate: Candidate): string {
+ export function sideWords(candidate: Candidate): string {
+   return `from the ${compassWord(candidate.positionBearing)}`
+ }
++
++/* ------------------------------------------------------------- nothing qualified */
++
++/** The one fix offered when nothing qualified: walk farther, or leave the drone out. */
++export type EmptyFix = 'walk-farther' | 'ground-only' | null
++
++export interface EmptyReason {
++  /** Why, in one line, e.g. "No clear line to the subject within 500 ft". */
++  line: string
++  fix: EmptyFix
++}
++
++/** The drops a longer walk can get round: the line, the reach, a building or water underfoot. */
++const WALKABLE: readonly DropStep[] = [
++  'outside-reach',
++  'inside-building',
++  'in-water',
++  'building-in-line',
++  'terrain-in-line',
++  'marked-hazard-in-line',
++]
++
++/**
++ * WHY NOTHING QUALIFIED, AND THE ONE FIX (SIMPLE-8d-1b, 2). Never "0
++ * positions": the step that dropped the most candidates is the reason, and the
++ * fix is the one that step can be got round by. `reachWords` is the reach as
++ * the screen says it ("500 ft"); `canWalkFarther` is false at the last walk
++ * step, where the honest fix is none.
++ */
++export function whyNoPositions(
++  result: Pick<SuggestResult, 'considered' | 'dropped' | 'picked'>,
++  reachWords: string,
++  canWalkFarther: boolean,
++): EmptyReason | null {
++  if (result.picked.length > 0) return null
++  const walk: EmptyFix = canWalkFarther ? 'walk-farther' : null
++  if (result.considered === 0) {
++    return { line: `Nothing in the bag frames the subject from within ${reachWords}`, fix: walk }
++  }
++  let top: DropStep = DROP_STEPS[0]
++  for (const step of DROP_STEPS) if (result.dropped[step] > result.dropped[top]) top = step
++  if (top === 'outside-reach') return { line: `Nothing in the bag frames the subject from within ${reachWords}`, fix: walk }
++  if (WALKABLE.includes(top)) return { line: `No clear line to the subject within ${reachWords}`, fix: walk }
++  return { line: `Every spot left is ${DROP_WORDS[top]}`, fix: 'ground-only' }
++}
++
+diff --git a/src/lib/suggestRun.ts b/src/lib/suggestRun.ts
+index 866d6e8..b846691 100644
+--- a/src/lib/suggestRun.ts
++++ b/src/lib/suggestRun.ts
+@@ -20,11 +20,14 @@ import { DEFAULT_SHOT_TYPE, DEFAULT_YAW_DEGREES } from '../core/shotType.ts'
+ import {
+   DROP_STEPS,
+   DROP_WORDS,
++  framingRoom,
+   lightWords,
+   lineWords,
+   sideWords,
+   suggestPositions,
++  whyNoPositions,
+   type Candidate,
++  type EmptyReason,
+   type SuggestOptic,
+   type SuggestResult,
+ } from '../core/suggest.ts'
+@@ -43,6 +46,7 @@ import { compassWord } from '../core/compassWords.ts'
+ import { shootMoments } from '../core/shootIcs.ts'
+ import { getSunPosition } from '../core/sun.ts'
+ import { flyCeiling } from './venue.ts'
++import { nextWalkStep } from '../core/radius.ts'
+ 
+ /** The data box reaches this far past the reach ring, for lines that leave it. */
+ export const DATA_MARGIN_METERS = 100
+@@ -90,6 +94,8 @@ export interface SuggestSummary {
+   notes: string[]
+   /** The hero wide push in words, or why there is none. Absent when no drone is in the run. */
+   hero?: string
++  /** Why nothing qualified and the one fix; absent when a position was placed. */
++  empty?: EmptyReason
+ }
+ 
+ /** "side light, 180 ft from the southwest, nothing mapped in the line · Sony 70-200 118mm". */
+@@ -214,7 +220,9 @@ export async function runSuggest(args: SuggestArgs): Promise<SuggestOutcome> {
+   if (site.status !== 'ok') notes.push(`Water not checked: ${site.reason}`)
+   notes.push(`Lines are aimed at ${SUBJECT_AIM_METERS} m up the subject, eye height.`)
+ 
+-  const positions: CameraPosition[] = result.picked.map((c, index) => ({
++  /* SIMPLE-8d-1b, 2: two to four in all, the hero push among them. */
++  const picks = result.picked.slice(0, framingRoom(hero?.status === 'ok'))
++  const positions: CameraPosition[] = picks.map((c, index) => ({
+     id: `pos-${index + 1}`,
+     number: index + 1,
+     at: c.at,
+@@ -238,14 +246,26 @@ export async function runSuggest(args: SuggestArgs): Promise<SuggestOutcome> {
+     status: 'ok',
+     positions,
+     summary: {
+-      ...summarise(result, args.units),
++      ...summarise({ ...result, picked: picks }, args.units),
+       notes,
+       ...(hero === null ? {} : { hero: hero.status === 'ok' ? heroLine(hero.hero, args.units) : `No hero push: ${hero.reason}` }),
++      ...emptyFor(positions.length, result, args),
+     },
+     site: site.status === 'ok' ? site.geometry : null,
+   }
+ }
+ 
++/** The reason nothing qualified, with the reach in the shooter's units; nothing when something did. */
++function emptyFor(placed: number, result: SuggestResult, args: SuggestArgs): { empty?: EmptyReason } {
++  if (placed > 0) return {}
++  const why = whyNoPositions(
++    result,
++    formatRange(args.reach.radiusMeters, args.units.distance),
++    nextWalkStep(args.reach.radiusMeters) !== null,
++  )
++  return why === null ? {} : { empty: why }
++}
++
+ /* ------------------------------------------------------------- the hero push */
+ 
+ /** The sun at golden hour on the shoot date: the evening's when the shoot is after noon, the morning's before. */

@@ -1,0 +1,56 @@
+SIMPLE-8d-1b 2: Done lands with two to four positions, the plan map drops the weather switches, after dark the wizard defaults to the next sunrise, and Save for offline is one row
+
+Cause (11 Dec 8:23 PM walkthrough, batch-simple8d-shoot-trim.md): Done on the
+wizard's step 3 only switched the view to the plan (App.tsx onDone set
+{mode: 'plan'}), so the shoot card read "6:03 AM–7:45 AM · 0 positions ·
+That window is not now · Plan for now" over a small Suggest button. The
+header printed `${plan.length} positions` whatever the length, and
+suggest.ts picked up to MAX_PICKS = 5, with the hero push added on top for
+six. At night, Now in the When step made a this-minute window in the dark.
+The plan sheet showed the venue pack box and then OfflineAreas' "This venue
+is saved for offline · Take this area offline · Saved on this phone 6 areas".
+
+Fix:
+- Done runs Suggest (a ref spent once by an effect beside onGenerate, so a
+  return to the map never re-runs it); skipped when a position was placed
+  by hand (src/core/shootDone.ts). MAX_PICKS 4, MIN_PICKS 2, and the hero
+  push counts inside the four (framingRoom). Cones on when positions exist.
+  Each card says which way the camera faces ("faces 300° WNW", facesLine
+  in src/core/field.ts from cameraBearingOf) beside the focal length and
+  the light word.
+- Never "0 positions": the header counts only when there are some, says
+  "Finding spots…" while Suggest works, and nothing otherwise (the count is
+  data-positions). Nothing qualified says why with one fix, worked out in
+  src/core/suggest.ts whyNoPositions from the step that dropped most:
+  "No clear line to the subject within 500 ft · walk farther?" with a Walk
+  farther button (next round step, then Suggest again), or Ground only for
+  airspace drops.
+- Both · Ground · Air only when the plan holds both (showsPlatformTabs).
+- Plan map sheet (flag PLAN_MAP_TRIM, hidden not deleted): Lightning,
+  Warnings, Storm tracks, the Labels switch, Terrain shading and the 3D in
+  Map style are gone; Airspace only for Drone or Both.
+- After dark (sun 6° down, src/core/afterDark.ts): the When step opens on
+  Sunrise for the next light's date, says "Sunrise tomorrow 7:07a", and Now
+  reads "Now (dark)"; the plan card offers no "Plan for now" and, when the
+  shown moment is dark, says "Sun’s down · next light 7:07a" in its place
+  (on the map's status line it pushed the chip strip 9 px over the rail:
+  surface audit, dry run 2). Times via formatShortClock.
+- Placed positions carry their own why (angleRationale), so the Suggest
+  account no longer lists the picks a second time and its notes sit under
+  "Why the others were dropped": four auto-placed cards made the shoot card
+  1848 px, over the surface audit's 1688 px.
+- One Save for offline row: "Saved for offline · 2.2 MB" with Manage inside
+  it; what was kept, Save again and the saved areas open under Manage.
+- How far can you walk, in feet: 500 ft · ¼ mi · ½ mi · 1 mi, not 1,312 ft.
+
+Audits: audit-planner read the count from "(\d+) position" in the header;
+it reads data-positions now (the header no longer says 0, by design).
+smoke.test's 1,312 ft and labsDebug's Map-style 3D line follow the batch.
+
+Tests: src/components/doneLands.test.tsx (two to four, why with one fix,
+Finding spots…, walk steps, tabs, faces line, Done suggests),
+src/core/afterDark.test.ts, src/components/oneOfflineRow.test.tsx; fail on
+the old code (MAX_PICKS 5, no whyNoPositions/afterDark, the Offline-ready
+line with no Manage).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

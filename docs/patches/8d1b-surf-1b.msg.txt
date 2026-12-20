@@ -1,0 +1,42 @@
+SIMPLE-8d-1b 1b: "Fun or better" comes from the rating, not the size, the header says who the size is for, and offshore wind chop says it is blowing out to sea
+
+8d-1 surf items 7, 8 and 9.
+
+7, the rating cap: not done, on purpose. "Under waist high at 10 s or less,
+Poor-Fair at most unless 12 s" makes 23 Nov Poor-Fair: 2-3 ft clean at
+10 s in a light offshore wind, which Surfline called "Fair" and Jwilly
+"def a go all day" (tests/surfSizeQuality.test.ts). Built, it broke 11
+tests on that day and on 8 Dec's "a clean 9 s swell is untouched". Jwilly
+to choose; a note in src/core/surfCall.ts says so. The 7 s short-drive cap
+and the 2 ft line stand.
+
+7, Fun or better from the rating. Cause: the home's "Surf picks up" moment,
+the first-Fun time on the Surf card's tag, the tile's lit bars and its fun
+time all read surfOn(h.tag), the size tag alone (2.5 ft and up, Clean).
+So a 2.5 ft 7 s hour was "Fun" while its own pill said Poor-Fair. Now
+src/core/surfCall.ts surfFun: the pill is Fair or Good and the hour is not
+choppy. It is read through src/lib/useSurfNow.ts funOf in
+src/components/Home.tsx (surfFunAt, the Surf card's `on`) and
+src/components/TileHome.tsx (bars, fun). Because a choppy hour is never
+Fun, the words never stand beside "choppy" or "blown out".
+
+8, size words. src/core/surfSizeWords.ts surfSizeNote: from 8 ft (bodyPart's
+"overhead") "Overhead · experienced only"; from 0.5 to under 1.5 ft (below
+"knee to thigh") "small · good for learning"; nothing between, and nothing
+when not known. The Surf header's line carries it (src/components/SurfGlass.tsx),
+as "good for learning" when the why words already say "small".
+
+9, offshore chop. src/core/surfReads.ts partRowWords: a Swell tile row from
+the land side of the beach (more than 90 deg off its facing, the Buoys page's
+own blowingOut line) reads "wind chop · blowing out to sea"; the size step
+already gives it nothing.
+
+Tests: tests/surfRatingWords8d1.test.ts. A 2.5 ft 7 s hour is Fun by size
+but Poor-Fair by the rating, so not Fun (the old code's surfOn(tag) said
+Fun). Choppy is never Fun. The note's lines and its
+nulls. The out-to-sea row at 90 deg and past, and none without a facing.
+
+Parked: item 10 (beach wind station, one wordset) and item 2 (each model
+through the beach step, then combine).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
