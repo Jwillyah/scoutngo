@@ -74,14 +74,16 @@ step, at the factor the app uses there with no field reports:
 
 | row | expect | a1f5da0 | now | |
 |---|---|---|---|---|
-| Nags Head buoy 6.6 ft @ 7 s SE, 14 Dec 9:24 AM | 7–8 | 3.5 | 3.5 | out, 3 bands under |
+| Nags Head buoy 44086, 14 Dec noon (re-timed, 8d-1c) | 7–8 | 3.5 (9 AM) | 6.0 | inside, close-low |
 | Kitty Hawk 14–15 Dec | 5–7 | 5.5 | 5.5 | inside |
 | Bluff Beach 13 Dec 4:39 PM | 5–7 | 4.8 | 4.8 | inside (band 4–6) |
 | Sandbridge 13 Dec 9:37 AM | 0–1 | 1.6 | 1.6 | out, one end off |
 | Sandbridge 15 Dec 6–9 AM | 4–5 | 4.2 | 4.2 | inside |
 | 1st St Jetty 12 Dec 3:08 PM, 13 Dec 9:12 AM | 2–3 | 1.6 | 2.1 | inside |
 
-4 of 6, not the batch's 5. What each row showed:
+5 of 6, the batch's line (SIMPLE-8d-1c: Jwilly re-timed the Nags Head row to
+noon, the advisory's first hour, and logs it close-low at 6.0; Komar reads
+7.7 there). What each row showed:
 
 - **1st St Jetty.** The replay had scored it at the VB region's factor alone.
   The app never does: at the jetty it multiplies the jetty's seed, 1.33
@@ -110,10 +112,9 @@ step, at the factor the app uses there with no field reports:
 
 ## Open (for Jwilly)
 
-- **Re-time the Nags Head row?** Read at the advisory's first hour (noon,
-  44086 2.8 m 8 s SE) it is inside, and the replay is 5 of 6. As written
-  (9 AM) it cannot be met without a direction or period share no other row
-  supports.
+- **Nags Head, decided 19 Dec:** re-timed to noon (44086 2.8 m 8 s SE),
+  logged close-low at 6.0. Read at 9 AM it could not be met without a
+  direction or period share no other row supports.
 - **Sandbridge 13 Dec vs 15 Dec.** The pass line lets one row fail; this is
   the one. A factor that depends on the sea (period, angle) would need more
   Sandbridge looks than these two.

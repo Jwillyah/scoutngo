@@ -62,3 +62,21 @@ export function surfBodyWords(centerFt: number | null | undefined, lowFt: number
 
 /** Whether the words carry their own unit ("1–2 ft") or none ("Flat"). */
 export const sizeHasFeet = (words: string | null): boolean => words !== null && /\d/.test(words)
+
+/*
+ * WHO THE SIZE IS FOR (SIMPLE-8d-1, 1.8). Above head high, from OVERHEAD_FT
+ * (8 ft, where src/core/surfReads.ts bodyPart says "overhead"):
+ * "Overhead · experienced only". Below thigh, from SURF_SMALL_FT (under it
+ * is Flat, nothing to learn on) to under ANKLE_KNEE_UNDER_FT (1.5 ft, where
+ * "knee to thigh" starts): "small · good for learning". Between: nothing.
+ * Read from the one centre; not known, nothing.
+ */
+export const OVERHEAD_FT = 8
+export const OVERHEAD_NOTE = 'Overhead · experienced only'
+export const LEARNING_NOTE = 'small · good for learning'
+export function surfSizeNote(centerFt: number | null | undefined): string | null {
+  if (centerFt === null || centerFt === undefined || !Number.isFinite(centerFt)) return null
+  if (centerFt >= OVERHEAD_FT) return OVERHEAD_NOTE
+  if (centerFt >= SURF_SMALL_FT && centerFt < ANKLE_KNEE_UNDER_FT) return LEARNING_NOTE
+  return null
+}

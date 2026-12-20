@@ -191,6 +191,14 @@ const POOR_STEP = QUALITY_SCALE.indexOf('Poor')
  */
 export const VERY_POOR_UNDER_FT = 1
 
+/*
+ * DROPPED (SIMPLE-8d-1, 1.7's cap: "below about waist high at 10 s or less,
+ * Poor-Fair at most unless 12 s or more"). It would make 23 Nov Poor-Fair:
+ * 2-3 ft clean at 10 s, light offshore, Surfline "Fair", Jwilly "def a go
+ * all day" (tests/surfSizeQuality.test.ts). Jwilly kept the 23 Nov row and
+ * dropped the cap (SIMPLE-8d-1c); the short-drive cap (7 s, above) and the
+ * 2 ft line stand.
+ */
 export function surfQuality(centerFt: number, chop: boolean, shape: SurfShape | null = 'Clean', periodS: number | null = null, wind: QualityWind | null = null, drivingS: number | null = null): SurfQuality {
   if (Number.isFinite(centerFt) && centerFt < VERY_POOR_UNDER_FT) return 'Very poor'
   const kt = wind?.kt ?? null
@@ -226,6 +234,16 @@ export interface SurfCall {
   quality: SurfQuality
   /** Whether the wind chops the water this hour. */
   choppy: boolean
+}
+
+/*
+ * FUN OR BETTER IS THE RATING'S (SIMPLE-8d-1, 1.7): "Fun or better" and
+ * "Surf picks up" come from the pill (size, period and wind together), never
+ * the size alone: Fair or Good, and never on a choppy hour, so they never
+ * stand beside "choppy" or "blown out".
+ */
+export function surfFun(call: Pick<SurfCall, 'quality' | 'choppy'> | null): boolean {
+  return call !== null && !call.choppy && (call.quality === 'Fair' || call.quality === 'Good')
 }
 
 export const SHAPE_WORD: Record<SurfShape, string> = { Clean: 'clean', Bumpy: 'bumpy', Messy: 'messy' }

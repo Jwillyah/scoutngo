@@ -109,7 +109,8 @@ export const AUDITS = [
   { name: 'call sheet', script: 'audit-callsheet.mjs', summary: /CALL SHEET PROBLEMS/ },
   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },
   /* Batch SIMPLE-5, Section 0.10: the one refresh engine in WebKit: a 2 h return fresh in 10 s, a 429, a drop mid-fetch, offline and back, slow 3G, a persisted pageshow, Sky on pull, one failure line. */
-  { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/ },
+  /* SIMPLE-8d-1c: it times things (a line held back 400 ms, a fetch's length, a saved time before going offline), and it failed two gates on 19 Dec at load 8-13 (21:14 "the line showed before 400 ms", 23:23 "forecast from --:--") on builds whose refresh passed at load 2 (the sky3 probes: 1802-1848 ms, opacity 0 in the first 350 ms, patched and clean). So it is a timing audit: one second run, alone, at the end. */
+  { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/, timing: true },
   /* Batch SIMPLE-7, H7: the speed budget, the home's first number on slow 4G at 4x CPU, cold <= 2.5 s and warm <= 1 s (median of 3). Timed: its own lane. */
   { name: 'speed', script: 'audit-speed.mjs', summary: /SPEED PROBLEMS/, pattern: /PROBLEM|ABORTED|ok: /, alone: true, timing: true },
   { name: 'service worker', script: 'audit-sw-update.mjs', summary: /SERVICE WORKER PROBLEMS/, alone: true, timing: true },

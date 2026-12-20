@@ -201,3 +201,17 @@ export function partKindWord(p: Pick<SwellPart, 'name' | 'periodS'>): PartKindWo
   if (p.periodS < WIND_SEA_MAX_S) return 'wind chop'
   return p.periodS >= GROUNDSWELL_FROM_S ? 'groundswell' : 'swell'
 }
+
+/*
+ * WIND SEA BLOWING OUT TO SEA, SAID (SIMPLE-8d-1, 1.9; the LBI Swell tile
+ * listed an offshore wind chop as if it came in). A part coming from the
+ * land side of the beach, more than 90° off its facing (src/core/buoyHeadline.ts
+ * blowingOut, the Buoys page's own line), never reaches the sand: its row
+ * says so, "wind chop · blowing out to sea". The size step already gives it
+ * nothing (src/core/surfTransform.ts partShare). Facing not known: not said.
+ */
+export const OUT_TO_SEA = 'blowing out to sea'
+export function partRowWords(p: Pick<SwellPart, 'name' | 'periodS' | 'fromDeg'>, facing: number | null): string {
+  const away = p.fromDeg !== null && facing !== null && angleApart(p.fromDeg, facing) > 90
+  return away ? `${partKindWord(p)} · ${OUT_TO_SEA}` : partKindWord(p)
+}

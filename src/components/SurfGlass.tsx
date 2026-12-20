@@ -31,9 +31,9 @@ import { PageShell } from './PageShell.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { spotKey } from '../core/spotSkill.ts'
 import { BEACH_CAP } from '../core/surf.ts'
-import { sizeHasFeet, surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
+import { LEARNING_NOTE, sizeHasFeet, surfBodyWords, surfSizeNote, surfSizeWords } from '../core/surfSizeWords.ts'
 import { surfWhy } from '../core/surfWhy.ts'
-import { partKindWord } from '../core/surfReads.ts'
+import { partKindWord, partRowWords } from '../core/surfReads.ts'
 import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
 import { SURF_EMPTY_TILES } from '../config/flags.ts'
 import { TideCurve } from './TideCurve.tsx'
@@ -354,10 +354,13 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
    */
   const hour0 = read.week[0]?.hour ?? null
   const whyWords = hour0 === null ? null : surfWhy({ centerFt: hour0.centerFt, chop: hour0.chop, shape: hour0.shape, windKt: hour0.windKt, side: sideWord(hour0), periodS: hour0.periodS, drivingS: hour0.drivingS }).words
+  /* SIMPLE-8d-1, 1.8: who the size is for; "small" said once when the why already says it. */
+  const note = surfSizeNote(hour0?.centerFt)
+  const noteSaid = note === LEARNING_NOTE && whyWords !== null && whyWords.includes('small') ? 'good for learning' : note
   const heroWords =
     call === null
       ? ''
-      : [step === null ? call.quality : stepWord(step), whyWords ?? (call.choppy ? 'choppy' : null), sizeSaid !== null && !sizeHasFeet(sizeSaid) ? null : surfBodyWords(hour0?.centerFt, call.lowFt, call.highFt)].filter((x) => x !== null).join(' · ')
+      : [step === null ? call.quality : stepWord(step), whyWords ?? (call.choppy ? 'choppy' : null), sizeSaid !== null && !sizeHasFeet(sizeSaid) ? null : surfBodyWords(hour0?.centerFt, call.lowFt, call.highFt), noteSaid].filter((x) => x !== null).join(' · ')
   const sea0 = seaNow(sea, now, head?.periodS ?? null)
   const parts = swellRows(sea0.parts, sea.facing)
   const lead = parts[0] ?? null
@@ -549,8 +552,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
                     <li key={p.name} className="sglass__part">
                       {p.fromDeg === null ? <span className="sglass__parrow" /> : <PartArrow fromDeg={p.fromDeg} />}
                       <b className="num">{p.ft.toFixed(1)} ft</b>
-                      {/* SIMPLE-8c, 6: each row says what it is: "wind chop · 4 s NE". */}
-                      <span data-part-kind={partKindWord(p)}>{[partKindWord(p), [p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || null].filter((x) => x !== null).join(' · ')}</span>
+                      {/* SIMPLE-8c, 6: each row says what it is: "wind chop · 4 s NE"; SIMPLE-8d-1, 1.9: from the land side, "wind chop · blowing out to sea" (src/core/surfReads.ts partRowWords). */}
+                      <span data-part-kind={partKindWord(p)}>{partRowWords(p, sea.facing) !== partKindWord(p) ? partRowWords(p, sea.facing) : [partKindWord(p), [p.periodS === null ? null : `${Math.round(p.periodS)} s`, p.fromDeg === null ? null : compass(p.fromDeg)].filter((x) => x !== null).join(' ') || null].filter((x) => x !== null).join(' · ')}</span>
                     </li>
                   ))}
                 </ul>

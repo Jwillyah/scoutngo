@@ -14,7 +14,7 @@ import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { spotKey, spotStats, type SpotStats } from '../core/spotSkill.ts'
 import { surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
 import { BEACH_CAP } from '../core/surf.ts'
-import { surfBand, surfCall, type SurfCall, type SurfQuality } from '../core/surfCall.ts'
+import { surfBand, surfCall, surfFun, type SurfCall, type SurfQuality } from '../core/surfCall.ts'
 import { bestPart, bestWhen, dayParts, type DayPart, type PartHourIn } from '../core/surfDayParts.ts'
 import { buoySeaKinds } from '../core/surfTransform.ts'
 import { obsFresh, type StationObs } from '../core/nowcast.ts'
@@ -119,6 +119,9 @@ export function partHours(hours: readonly RangeHour[], timeZone: string, dayInde
 export const sideWord = (h: RangeHour): string | null => (h.side === null ? null : sideWords(h.side))
 
 /** surfCall(spot, time): one hour of one spot, called (Batch TRUTH, Section 1). */
+/** Fun or better at this hour, by the rating (src/core/surfCall.ts surfFun), never the size alone (SIMPLE-8d-1, 1.7). */
+export const funOf = (h: RangeHour | null): boolean => surfFun(callOf(h, 0))
+
 export const callOf = (h: RangeHour | null, dayIndex: number): SurfCall | null => (h === null ? null : surfCall({ centerFt: h.centerFt, shape: h.shape, side: sideWord(h), chop: h.chop, periodS: h.periodS, windKt: h.windKt, drivingS: h.drivingS }, dayIndex))
 
 /**

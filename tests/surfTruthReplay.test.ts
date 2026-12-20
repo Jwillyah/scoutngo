@@ -88,10 +88,32 @@ const low = (id: string, times: string[]) => {
 const obxPier = { lat: 35.8855, lon: -75.5815 }
 const nags = buoySeaParts({ waveM: 6.6 / FT, periodS: 7, fromDeg: 135 })
 const nagsFt = seaFaceFt(nags, 65, factorHere(obxPier, [])) as number
-const nagsKomar = komarFaceFt(nags, 65, shelfFactor(regionOf(obxPier)?.id ?? null)) as number
+
+const buoy = JSON.parse(readFileSync(new URL('./data/surf-2026-12-replay/44086-2026-12-14.json', import.meta.url), 'utf8')) as {
+  rows: { utc: string; WVHT: number; APD: number; MWD: number; SwH: number; SwP: number; SwD: string; WWH: number; WWP: number; WWD: string }[]
+}
+const buoyFt = (utc: string) => {
+  const r = buoy.rows.find((x) => x.utc === utc)
+  if (r === undefined) throw new Error(`44086 has no ${utc}`)
+  const split: BuoySplitIn = { swellM: r.SwH, swellS: r.SwP, swellFrom: r.SwD, windWaveM: r.WWH, windWaveS: r.WWP, windWaveFrom: r.WWD }
+  return seaFaceFt(buoySeaParts({ waveM: r.WVHT, periodS: r.APD, fromDeg: r.MWD, split }), 65, factorHere(obxPier, [])) as number
+}
+
+/*
+ * SIMPLE-8d-1c: Jwilly re-timed the Nags Head row to noon, the advisory's
+ * first hour (7–8 ft from noon to midnight), and logs it close-low at 6.0.
+ * "before" stays the 9 AM 6.6 ft @ 7 s reading the row used to score (3.5).
+ */
+const NAGS_NOON = '2026-12-14T17:00'
+const nagsNoonParts = (() => {
+  const r = buoy.rows.find((x) => x.utc === NAGS_NOON) as (typeof buoy.rows)[number]
+  const split: BuoySplitIn = { swellM: r.SwH, swellS: r.SwP, swellFrom: r.SwD, windWaveM: r.WWH, windWaveS: r.WWP, windWaveFrom: r.WWD }
+  return buoySeaParts({ waveM: r.WVHT, periodS: r.APD, fromDeg: r.MWD, split })
+})()
+const nagsNoonKomar = komarFaceFt(nagsNoonParts, 65, shelfFactor(regionOf(obxPier)?.id ?? null)) as number
 
 const ROWS: { row: string; expect: [number, number]; got: { before: number; after: number; komar: number } }[] = [
-  { row: 'Nags Head buoy 6.6 ft @ 7 s SE, 14 Dec 9:24 AM, Outer Banks Pier', expect: [7, 8], got: { before: nagsFt, after: nagsFt, komar: nagsKomar } },
+  { row: 'Nags Head buoy 44086, 14 Dec noon (advisory 7–8 ft from noon), Outer Banks Pier', expect: [7, 8], got: { before: nagsFt, after: buoyFt(NAGS_NOON), komar: nagsNoonKomar } },
   { row: 'Kitty Hawk, Mon–Tue 14–15 Dec', expect: [5, 7], got: peak('kittyhawk', ['2026-12-14T15:00', '2026-12-14T18:00', '2026-12-15T15:00', '2026-12-15T18:00']) },
   { row: 'Bluff Beach, 13 Dec 4:39 PM', expect: [5, 7], got: faces('bluff', '2026-12-13T22:00') },
   { row: 'Sandbridge, 13 Dec 9:37 AM', expect: [0, 1], got: faces('sandbridge', '2026-12-13T14:00') },
@@ -135,7 +157,7 @@ describe('SIMPLE-8d-1 truth replay', () => {
     for (const r of ROWS) expect(stepsOff(r.got.after, r.expect), r.row).toBeLessThanOrEqual(stepsOff(r.got.before, r.expect))
     const table = ROWS.map((r) => [r.row, `${r.expect[0]}–${r.expect[1]}`, r.got.before.toFixed(1), r.got.after.toFixed(1), r.got.komar.toFixed(1)])
     expect(table).toEqual([
-      ['Nags Head buoy 6.6 ft @ 7 s SE, 14 Dec 9:24 AM, Outer Banks Pier', '7–8', '3.5', '3.5', '5.2'],
+      ['Nags Head buoy 44086, 14 Dec noon (advisory 7–8 ft from noon), Outer Banks Pier', '7–8', '3.5', '6.0', '7.7'],
       ['Kitty Hawk, Mon–Tue 14–15 Dec', '5–7', '2.8', '5.5', '6.9'],
       ['Bluff Beach, 13 Dec 4:39 PM', '5–7', '2.6', '4.8', '6.4'],
       ['Sandbridge, 13 Dec 9:37 AM', '0–1', '1.1', '1.6', '2.3'],
@@ -210,18 +232,8 @@ describe('SIMPLE-8d-1 truth replay', () => {
    * 44086 rose from 2.8 m at 8 s to 5.5 m at 9.5 s: the step reads 6.0 at
    * noon (inside 7–8) and up to 13.4 by 5 PM. So the row sets a 9 AM
    * reading against a forecast for the afternoon; the beach at 9:24 AM has no
-   * truth on file. Not tuned: re-timing the row is Jwilly's call.
+   * truth on file. Jwilly re-timed the row to noon (SIMPLE-8d-1c); not tuned.
    */
-  const buoy = JSON.parse(readFileSync(new URL('./data/surf-2026-12-replay/44086-2026-12-14.json', import.meta.url), 'utf8')) as {
-    rows: { utc: string; WVHT: number; APD: number; MWD: number; SwH: number; SwP: number; SwD: string; WWH: number; WWP: number; WWD: string }[]
-  }
-  const buoyFt = (utc: string) => {
-    const r = buoy.rows.find((x) => x.utc === utc)
-    if (r === undefined) throw new Error(`44086 has no ${utc}`)
-    const split: BuoySplitIn = { swellM: r.SwH, swellS: r.SwP, swellFrom: r.SwD, windWaveM: r.WWH, windWaveS: r.WWP, windWaveFrom: r.WWD }
-    return seaFaceFt(buoySeaParts({ waveM: r.WVHT, periodS: r.APD, fromDeg: r.MWD, split }), 65, factorHere(obxPier, [])) as number
-  }
-
   it('Nags Head: the 7 s SE sea counts in full; the cut is its period and its angle, not a wind-sea drop', () => {
     expect(seaKind(7, 'wind')).toBe('swell')
     const one = partFaceFt(nags[0], 65, factorHere(obxPier, [])) as number
@@ -261,24 +273,23 @@ describe('SIMPLE-8d-1 truth replay', () => {
   })
 
   /*
-   * THE BATCH'S PASS LINE, NOT YET MET: 4 of 6 (Jwilly to decide;
-   * docs/design/surf-transform.md "Open"). Inside: Kitty Hawk, Bluff,
-   * Sandbridge 15 Dec, 1st St. Out: Nags Head (the row's 9 AM reading
-   * against the afternoon's advisory, above) and Sandbridge 13 Dec (one end
-   * off, no factor holds both Sandbridge rows, above). Nags Head is three
-   * bands under, so the "none off by more than one" half fails too. `fails`
-   * flips the day the line is met.
+   * THE BATCH'S PASS LINE, MET (SIMPLE-8d-1c): 5 of 6. Inside: Nags Head
+   * (re-timed to noon, close-low: 6.0 against 7–8, its band sharing the low
+   * end), Kitty Hawk, Bluff, Sandbridge 15 Dec, 1st St. Out: Sandbridge 13 Dec,
+   * one end off (no factor holds both Sandbridge rows, above).
    */
-  it.fails('5 of 6 rows inside, none off by more than one band', () => {
+  it('5 of 6 rows inside, none off by more than one band', () => {
     const steps = ROWS.map((r) => stepsOff(r.got.after, r.expect))
     expect(steps.filter((s) => s === 0).length).toBeGreaterThanOrEqual(5)
     expect(Math.max(...steps)).toBeLessThanOrEqual(1)
   })
 
-  it('4 of 6 inside today: Sandbridge 13 Dec one end off, Nags Head three bands under', () => {
+  it('which rows: Nags Head close-low at 6.0, Sandbridge 13 Dec the one out by an end', () => {
     const steps = ROWS.map((r) => stepsOff(r.got.after, r.expect))
-    expect(steps.map((s) => s === 0)).toEqual([false, true, true, false, true, true])
+    expect(steps.map((s) => s === 0)).toEqual([true, true, true, false, true, true])
     expect(steps[3]).toBeLessThanOrEqual(0.01)
-    expect(steps[0]).toBe(3)
+    const nagsRow = ROWS[0]
+    expect(nagsRow.got.after.toFixed(1)).toBe('6.0')
+    expect(nagsRow.got.after).toBeLessThan(nagsRow.expect[0])
   })
 })

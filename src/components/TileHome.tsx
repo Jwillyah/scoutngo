@@ -1,7 +1,7 @@
 import '../styles/home-tiles.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
-import { droneTag, kt, surfOn } from '../core/briefing.ts'
+import { droneTag, kt } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
 import { oneSkyCall } from '../core/oneSkyCall.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
@@ -72,7 +72,7 @@ import { useLiveSky } from '../lib/useLiveSky.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { useStormPlay } from '../lib/useStormPlay.ts'
-import { callOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
+import { callOf, funOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
 import { keepHomeLine } from '../lib/homeLine.ts'
@@ -357,10 +357,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     line: [{ text: (surf.away !== null ? `at ${shortBeach(surf.away.name)}` : surfLine(surf.sea, surf.now, now)) ?? '' }].filter((x) => x.text !== ''),
     far: surf.away?.far ?? null,
     /* Addendum 3, D1.1: the next daylight run (src/core/surfTileSpan.ts), each hour coloured by its quality. */
-    bars: surfTileSpan(surf.series, now, daylight).map((h) => ({ v: h.centerFt, on: surfOn(h.tag), at: h.at.getTime(), tone: surfQualityTone(callOf(h, 0)?.quality ?? '') })),
+    bars: surfTileSpan(surf.series, now, daylight).map((h) => ({ v: h.centerFt, on: funOf(h), at: h.at.getTime(), tone: surfQualityTone(callOf(h, 0)?.quality ?? '') })),
     window: surfState.window === null ? null : { from: surfState.window.from.getTime(), to: surfState.window.to.getTime(), words: stretchWords(surfState.window, now, timeZone), size: callOf(winHour, 0)?.words ?? null, dark: surfState.window.dark === true },
     fun: (() => {
-      const f = firstFun(surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: surfOn(h.tag) })), now)
+      const f = firstFun(surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: funOf(h) })), now)
       return f === null || f === 'now' ? f : f.getTime()
     })(),
     coast: brief.facing !== null && surf.away === null,

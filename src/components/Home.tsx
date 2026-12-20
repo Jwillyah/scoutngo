@@ -14,6 +14,7 @@ import { getMoonPosition, getPosition } from 'suncalc'
 import { saneAzimuth } from '../core/sanity.ts'
 import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
 import { droneTag, surfOn, surfTag, windTag, type CallRead, type WindTag } from '../core/briefing.ts'
+import { surfFun } from '../core/surfCall.ts'
 import { droneWindow } from '../core/droneWindow.ts'
 import { dialRead } from '../core/calmDial.ts'
 import { bestRun, bestWindows, colorWords, skyStripLit, sideShort, sideSpanWords, weekPill, weekSurfRow, WEEK_SURE_DAYS, groundOf, sideWords, nothingLine, rainLine, spanWords, stripSteps, weekHeadline, type Activity, type CardKind, type WindowRow } from '../core/homeDay.ts'
@@ -22,7 +23,7 @@ import { wakeAt } from '../core/alertIcs.ts'
 import { formatClock } from '../core/timezone.ts'
 import { useCoastCams } from '../lib/coastCamsLazy.ts'
 import { homeOrder, primaryFor, useActivities } from '../lib/activities.ts'
-import { seaNow, surfDayHours, surfLine, useSurfNow, type SurfNow } from '../lib/useSurfNow.ts'
+import { funOf, seaNow, surfDayHours, surfLine, useSurfNow, type SurfNow } from '../lib/useSurfNow.ts'
 import type { SurfShape } from '../core/surf.ts'
 import { rangeSizeWords } from '../core/surfReads.ts'
 import { BUBBLE_ROOM, chartMarks, firstFun, homeCardsShown, homeLayout, nextLine, nightSpans, surfChartMarks, surfPath, tideAt, tideCurve, type HomeLayout, type SurfChartMarks } from '../core/homeCards.ts'
@@ -687,7 +688,8 @@ function Card({ kind, layout, which, day, brief, units, drone, now, venue, timeZ
     const { pts, fun } = surfFunAt(surf, which, now, day, timeZone)
     /* The tag is the call's size; "Fun 3p" only says when, for a day the call says is Fun or Firing. */
     /* Batch DRONE, Section 1.4: in a chopping wind the quality words, never "Rideable" or "Fun". */
-    const on = call !== null && !call.choppy && surfOn(call.size)
+    /* SIMPLE-8d-1, 1.7: Fun or better is the rating's (surfFun), never the size alone. */
+    const on = surfFun(call)
     /* Batch SIMPLE-3, Section 5.1: the pill is the quality; "3p" only says when a Fun or Firing stretch starts. */
     tag = call === null ? null : !on || fun === null ? call.quality : fun === 'now' ? `${call.quality} now` : `${call.quality} ${short(fun)}`
     tagGood = on
@@ -982,9 +984,9 @@ function windSideSpan(day: DayBrief | null, facing: number | null, now: Date | n
 function surfFunAt(surf: SurfNow, which: 'today' | 'tomorrow', now: Date, day: DayBrief | null, timeZone: string): { pts: { at: Date; ft: number; fun: boolean }[]; fun: Date | 'now' | null } {
   const band = which === 'today' ? surf.now : surf.tomorrow
   const from = which === 'today' ? now : (day?.start ?? now)
-  const pts = surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: surfOn(h.tag) }))
+  const pts = surfDayHours(surf.series, timeZone).map((h) => ({ at: h.at, ft: h.centerFt, fun: funOf(h) }))
   const fun = firstFun(pts, from)
-  return { pts, fun: fun === 'now' && band !== null && !surfOn(band.tag) ? null : fun }
+  return { pts, fun: fun === 'now' && band !== null && !funOf(band) ? null : fun }
 }
 
 /* ------------------------------------------------------------- the week */
