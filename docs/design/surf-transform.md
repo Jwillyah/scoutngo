@@ -28,7 +28,7 @@ face_i = H_i × factor × periodShare(T_i) × √partShare(off_i)
 |---|---|---|
 | direction | the share of the part's energy that reaches the beach: cos² of its angle off the beach normal, spread over ±50° (five directions), normalised to 1 head-on. 0.66 at 50° off, 0.14 at 100°, nothing from 140° | 14 Nov, VB (`measurements/2026-11-16-surf-transform.md`) |
 | period | the share of the height that breaks as a face: smoothstep of T / 11 s. 0.43 at 5 s, 0.57 at 6 s, 0.78 at 7.7 s, 1 from 11 s | 8 Dec, VB (`tests/surfVb8Dec.test.ts`) |
-| beach | the region's factor (`src/core/beachFactor.ts`): VB 0.83, OBX 1.17, elsewhere 1 | the beach observations |
+| beach | the factor the app uses at the point (`src/lib/beachFactorHere.ts factorHere`): your own field reports there once you have three, else the region's (`src/core/beachFactor.ts`: VB 0.83, OBX 1.17, elsewhere 1) times a listed jetty's own within 0.5 km (`src/core/jettyFactor.ts`: 1st St Jetty 1.33, Croatan 1) | the beach observations; the jetties' cam looks |
 
 The parts combine by energy, root-sum-square. A part with no period, or no
 direction at a beach with a known facing, is left out (never guessed).
@@ -67,21 +67,56 @@ after the same direction window, parts by energy, × a shelf factor by region
 computed beside the transform and shown in the truth replay; it does not yet
 move the headline.
 
+## The replay (SIMPLE-8d-1b, Section 1)
+
+`tests/surfTruthReplay.test.ts`, the face at the handoff through the one
+step, at the factor the app uses there with no field reports:
+
+| row | expect | a1f5da0 | now | |
+|---|---|---|---|---|
+| Nags Head buoy 6.6 ft @ 7 s SE, 14 Dec 9:24 AM | 7–8 | 3.5 | 3.5 | out, 3 bands under |
+| Kitty Hawk 14–15 Dec | 5–7 | 5.5 | 5.5 | inside |
+| Bluff Beach 13 Dec 4:39 PM | 5–7 | 4.8 | 4.8 | inside (band 4–6) |
+| Sandbridge 13 Dec 9:37 AM | 0–1 | 1.6 | 1.6 | out, one end off |
+| Sandbridge 15 Dec 6–9 AM | 4–5 | 4.2 | 4.2 | inside |
+| 1st St Jetty 12 Dec 3:08 PM, 13 Dec 9:12 AM | 2–3 | 1.6 | 2.1 | inside |
+
+4 of 6, not the batch's 5. What each row showed:
+
+- **1st St Jetty.** The replay had scored it at the VB region's factor alone.
+  The app never does: at the jetty it multiplies the jetty's seed, 1.33
+  (Surfline's cams, 14 Nov 3:13 PM: jetty 2–3 while the open beach was 1–2).
+  At that factor both hours read 2–3 (2.6, 2.1); they need at least 1.27.
+  No new factor was fitted; the check now reads what the app reads.
+- **Bluff Beach.** The handoff, 20 km out on the 45° normal, is cell
+  9.542 N 82.125 W, NE of Isla Colón, open Caribbean: every point on the line
+  from 0 to 50 km is a sea cell. Its sea is 2.1 m at 7 s from 50° (5° off):
+  4.8 ft, inside. At Surfline's 9 s the period share would be 0.91, not 0.70;
+  the model's cell says 7 s.
+- **Nags Head.** The 7 s sea is not dropped as wind sea: from 6 s it is
+  swell, and the size step drops no part by its kind. What takes 6.6 ft to
+  3.5 is the period (0.70) and the angle (SE, 70° off the pier's 65°, √0.43).
+  44086's own split at 9 AM (2.0 m 7.1 s SE wind waves, 0.3 m 10 s NE swell,
+  `tests/data/surf-2026-12-replay/44086-2026-12-14.json`) gives 3.7, the
+  buoy tile's own number. NWS's 7–8 ft is the advisory for noon to midnight;
+  in that window 44086 went from 2.8 m at 8 s to 5.5 m at 9.5 s, and the
+  step reads 6.0 at noon (inside 7–8), up to 13.4 at 5 PM. The row sets a
+  9 AM reading against the afternoon's forecast; nothing on file says what
+  the beach was at 9:24.
+- **Sandbridge 13 Dec.** The swell is head-on (75–81°, 2–8° off the 73°
+  facing), so no facing or exposure mask can take it down. A Sandbridge
+  factor under 0.62 would give 0–1, but takes 15 Dec to 2.6 (out of 4–5);
+  15 Dec needs at least 0.95. No one number holds both, so none is set.
+
 ## Open (for Jwilly)
 
-The replay meets 3 of 6 rows, not the batch's 5 (`tests/surfTruthReplay.test.ts`,
-the `fails` case flips when it is met):
-
-- **Nags Head buoy, 6.6 ft 7 s SE → 7–8 ft.** A 7 s sea 70° off the pier's
-  facing: the transform gives 3.5 ft (period 0.70 × direction √0.43), Komar
-  after the direction window 5.2. 7.7 (the found-doc check) is Komar with the
-  direction ignored. Either the direction window is too harsh for OBX (refraction
-  on a narrow shelf turns more of a SE sea onto the beach than the ±50° spread
-  allows) or the row's 7–8 is NWS's advisory wording, not faces.
-- **Sandbridge 13 Dec 9:37 AM 0–1 vs 1st St 13 Dec 9:12 AM 2–3.** The same
-  ~1.9 ft 8 s E swell, 25 minutes apart, 15 km apart, nearly head-on to both.
-  No transform reading the offshore sea can give both; one of these two rows is
-  the one the pass line lets fail.
+- **Re-time the Nags Head row?** Read at the advisory's first hour (noon,
+  44086 2.8 m 8 s SE) it is inside, and the replay is 5 of 6. As written
+  (9 AM) it cannot be met without a direction or period share no other row
+  supports.
+- **Sandbridge 13 Dec vs 15 Dec.** The pass line lets one row fail; this is
+  the one. A factor that depends on the sea (period, angle) would need more
+  Sandbridge looks than these two.
 - **Using Komar for the headline** would pass more rows on OBX and Bluff but
   re-opens 8 Dec (VB's 5–6 s windswell, buoys 5.6–6.9 ft, beach 1–2): Komar's
   T^0.4 makes short-period sea break nearly as tall as groundswell.
