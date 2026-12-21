@@ -38,20 +38,20 @@ describe('each hour with rain shows its own rain icon and chance', () => {
   it('the rule, hour by hour', () => {
     const r = (icon: SkyIcon | null, pct: number | null, mm: number | null, nowcastWet = false) => rainHour({ icon, pct, mm, nowcastWet })
     /* The forecast rains in it: the rain icon, its chance. */
-    expect(r('cloud', 60, 0.4)).toEqual({ icon: 'rain', pct: 60, wet: true })
+    expect(r('cloud', 60, 0.4)).toEqual({ icon: 'rain', pct: 60, wet: true, rainingNow: false })
     /* A low chance with rain in the hour still says it (never left out because it is low). */
-    expect(r('partly', 12, RAIN_HOUR_MM)).toEqual({ icon: 'rain', pct: 12, wet: true })
+    expect(r('partly', 12, RAIN_HOUR_MM)).toEqual({ icon: 'rain', pct: 12, wet: true, rainingNow: false })
     /* Its own sky already wet: kept (a storm stays a storm, snow stays snow). */
-    expect(r('storm', 40, 1)).toEqual({ icon: 'storm', pct: 40, wet: true })
-    expect(r('snow', 50, 0)).toEqual({ icon: 'snow', pct: 50, wet: true })
+    expect(r('storm', 40, 1)).toEqual({ icon: 'storm', pct: 40, wet: true, rainingNow: false })
+    expect(r('snow', 50, 0)).toEqual({ icon: 'snow', pct: 50, wet: true, rainingNow: false })
     /* The nowcast's hour, as 4.8 had it: rain, and the forecast's own chance whatever it is. */
-    expect(r('cloud', 9, 0, true)).toEqual({ icon: 'rain', pct: 9, wet: true })
+    expect(r('cloud', 9, 0, true)).toEqual({ icon: 'rain', pct: 9, wet: true, rainingNow: false })
     /* A dry hour: its sky; its chance from the floor (20% on the home), else nothing (never a dash). */
-    expect(r('cloud', 60, 0)).toEqual({ icon: 'cloud', pct: 60, wet: false })
-    expect(r('sun', 10, 0)).toEqual({ icon: 'sun', pct: null, wet: false })
-    expect(r('sun', null, null)).toEqual({ icon: 'sun', pct: null, wet: false })
+    expect(r('cloud', 60, 0)).toEqual({ icon: 'cloud', pct: 60, wet: false, rainingNow: false })
+    expect(r('sun', 10, 0)).toEqual({ icon: 'sun', pct: null, wet: false, rainingNow: false })
+    expect(r('sun', null, null)).toEqual({ icon: 'sun', pct: null, wet: false, rainingNow: false })
     /* A chance not said is not made up. */
-    expect(r('cloud', null, 0.5)).toEqual({ icon: 'rain', pct: null, wet: true })
+    expect(r('cloud', null, 0.5)).toEqual({ icon: 'rain', pct: null, wet: true, rainingNow: false })
   })
 
   it('the home strip: every hour the forecast rains in, not only the nowcast\'s first hour (failed before: 11a, 12p, 1p kept their cloud)', () => {
@@ -67,9 +67,11 @@ describe('each hour with rain shows its own rain icon and chance', () => {
       },
     }).filter((s) => s.kind === 'hour')
     expect(slots.map((s) => s.icon)).toEqual(['rain', 'cloud', 'rain', 'rain', 'rain', 'cloud'])
-    expect(slots.map((s) => s.rainPct)).toEqual([30, 40, 70, 85, 60, null])
-    /* Icon and chance together: every rain icon has its own chance under it. */
-    for (const s of slots) if (s.icon === 'rain') expect(s.rainPct).not.toBeNull()
+    /* SIMPLE-8d-1d 4: Now, which the nowcast says rains, says "Rain", not the model's 30%. */
+    expect(slots.map((s) => s.rainPct)).toEqual([null, 40, 70, 85, 60, null])
+    expect(slots[0].rainNow).toBe(true)
+    /* Icon and chance together: every later rain icon has its own chance under it. */
+    for (const s of slots) if (s.icon === 'rain' && s.rainNow !== true) expect(s.rainPct).not.toBeNull()
   })
 
   it('now is the observed sky\'s: the forecast\'s amount over the hour holding now does not paint it rain', () => {

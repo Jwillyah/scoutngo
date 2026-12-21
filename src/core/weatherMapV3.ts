@@ -126,6 +126,8 @@ export type TagKind = 'live' | 'forecast'
 export interface Tag {
   text: string
   kind: TagKind
+  /** A satellite frame's own time, ms, when its tag says it: the big time says this, never "Now". */
+  frameAt?: number
 }
 export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
 /* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
@@ -133,7 +135,19 @@ export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'r
   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.satellite !== true) return FORECAST_TAG
-  return { text: i.satelliteAt != null && i.timeZone !== undefined ? `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}` : 'SATELLITE · LIVE', kind: 'live' }
+  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: 'SATELLITE · LIVE', kind: 'live' }
+}
+
+/*
+ * SIMPLE-8d-1d 4 (satellite): with a satellite frame on show the big time
+ * said "Now 1:34p" over "SATELLITE · 1:10p": the picture is 24 min old. The
+ * big time is the frame's own then, its clock with no "Now" (its day when it
+ * is not today's); every other layer keeps bigTime.
+ */
+export function bigTimeShown(at: number, now: number, timeZone: string, tag: Tag): string {
+  if (tag.frameAt === undefined) return bigTime(at, now, timeZone)
+  const clock = formatShortClock(new Date(tag.frameAt), timeZone)
+  return weekday(tag.frameAt, timeZone) === weekday(now, timeZone) && Math.abs(tag.frameAt - now) < 86_400_000 ? clock : `${weekday(tag.frameAt, timeZone)} ${clock}`
 }
 
 /* ---------------------------------------------------------------- the bubble */

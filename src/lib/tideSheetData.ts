@@ -7,6 +7,7 @@
  */
 import type { LatLon } from '../core/geo.ts'
 import { HANDOFF_KM, handoffCandidates, meanSea, pickHandoff, type Handoff } from '../core/surfHandoff.ts'
+import { MODEL_TIDE_NAME } from '../core/modelTide.ts'
 import type { TideExtreme } from '../core/tide.ts'
 import { parseExtremes, PREDICTIONS_URL, APPLICATION } from './noaa.ts'
 import { reportNetwork } from './netState.ts'
@@ -265,6 +266,25 @@ export async function fetchMarine(at: LatLon, fresh: AskFresh = {}) {
   return liveOrSaved(`marine|${at.lat.toFixed(3)},${at.lon.toFixed(3)}`, marineUrl(at), (p) => {
     const h = parseHourly(p, MARINE_NAMES)
     return h !== null && h.values.wave_height.some((v) => v !== null) ? h : null
+  }, fresh)
+}
+
+/*
+ * THE MODEL TIDE (SIMPLE-8d-1e 4; src/core/modelTide.ts): Open-Meteo Marine's
+ * sea level above mean sea level by the hour, asked only where no NOAA station
+ * is within MODEL_TIDE_KM. The same road as fetchMarine: weatherJson sends it
+ * through this app's forecast function (src/lib/weatherStore.ts edgeUrl, the
+ * 0.05° grid), never straight to Open-Meteo while the function answers.
+ */
+export function modelTideUrl(at: LatLon): string {
+  const params = new URLSearchParams({ latitude: at.lat.toFixed(2), longitude: at.lon.toFixed(2), hourly: MODEL_TIDE_NAME, past_days: '1', forecast_days: '3', timezone: 'GMT' })
+  return `${MARINE_URL}?${params}`
+}
+
+export async function fetchModelTide(at: LatLon, fresh: AskFresh = {}) {
+  return liveOrSaved(`model-tide|${at.lat.toFixed(3)},${at.lon.toFixed(3)}`, modelTideUrl(at), (p) => {
+    const h = parseHourly(p, [MODEL_TIDE_NAME])
+    return h !== null && h.values[MODEL_TIDE_NAME].filter((v) => v !== null).length >= 3 ? h : null
   }, fresh)
 }
 

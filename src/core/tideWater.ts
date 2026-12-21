@@ -1,4 +1,5 @@
 import { distanceMeters, type LatLon } from './geo.ts'
+import { shortStationName } from './weatherMapRoute.ts'
 import { nearestStations, openCoastFirst, STATION_LOCAL_KM, type NearestStation, type TideStation } from './tide.ts'
 
 /*
@@ -63,6 +64,33 @@ export const waterOf = (s: TideStation): WaterOfReference | null => REFERENCE_WA
 
 /** The station's name on the page: the table's short name for a reference in it, else NOAA's. */
 export const stationLabel = (s: TideStation): string => REFERENCE_WATER[s.id]?.label ?? s.name
+
+/*
+ * A TIDE STATION'S NAME ON A NARROW LINE (SIMPLE-8d-1e 4; Jwilly, 20 Dec):
+ * the plan strip's "Tide · Chesapeake Bay Bridge Tunnel" ran off at 390 px.
+ * At most TIDE_STATION_MAX characters, by rules, each tried only while the
+ * name is still too long: as it stands; then the readout card's short name
+ * (src/core/weatherMapRoute.ts shortStationName: the bracket and what follows
+ * a comma go, "Lynnhaven Inlet, Virginia Pilots Dock" is "Lynnhaven Inlet");
+ * then leading words while two or more stay ("Chesapeake Bay Bridge Tunnel"
+ * is "Bay Bridge Tunnel"); last a cut at a word with "…". The full name is a
+ * tap away: the chip opens the Tide page, whose Station row is stationLabel's,
+ * uncut, and the chip's spoken words keep it too.
+ */
+export const TIDE_STATION_MAX = 20
+export function tideStationShort(name: string, max: number = TIDE_STATION_MAX): string {
+  let n = name.replace(/\s+/g, ' ').trim()
+  if (n.length <= max) return n
+  n = shortStationName(n)
+  if (n.length <= max) return n
+  const words = n.split(' ')
+  while (words.length > 2 && words.join(' ').length > max) words.shift()
+  n = words.join(' ')
+  if (n.length <= max) return n
+  const cut = n.slice(0, max - 1)
+  const at = cut.lastIndexOf(' ')
+  return `${(at > 0 ? cut.slice(0, at) : cut).trim()}…`
+}
 
 /**
  * The candidates (nearest first, open coast first) in the order to try them:

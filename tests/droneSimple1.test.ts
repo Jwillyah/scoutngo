@@ -183,7 +183,7 @@ describe('the Preflight checklist', () => {
     expect(tone({ ...base, sunset: new Date('2026-11-18T14:40:00Z') }, 'sunset')).toBe('amber')
     expect(tone({ ...base, sunset: new Date('2026-11-18T13:00:00Z') }, 'sunset')).toBe('amber')
     expect(tone({ ...base, sunset: null }, 'sunset')).toBe('amber')
-    expect(line(base, 'sunset')).toContain('civil twilight ends 22:30')
+    expect(line(base, 'sunset')).toContain('last light 22:30')
   })
   it('TFRs: only an answered fetch with none near is green; the line is the one line', () => {
     expect(line(base, 'tfr')).toBe(tfrLine(tfrOk, TZ, NOW))

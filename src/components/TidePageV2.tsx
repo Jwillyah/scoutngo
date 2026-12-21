@@ -28,6 +28,7 @@ import { formatRange, formatWind, type Units } from '../lib/units.ts'
 import { DCard, DetailShell } from './DetailShell.tsx'
 import { saneTide } from '../core/sanity.ts'
 import { stationLabel, waterOf } from '../core/tideWater.ts'
+import { modelTideWords } from '../core/modelTide.ts'
 
 /*
  * TIDE, v2 (Batch N, Section 2; board docs/mockups/Detail2T.png). The new
@@ -131,7 +132,9 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
           eyebrow: 'Tide',
           value: '—',
           sub:
-            tide.status === 'no-station'
+            tide.status === 'model'
+              ? modelTideWords(tide.extremes, now, (d) => formatClock(d, timeZone))
+              : tide.status === 'no-station'
               ? `No tide station near here. The closest, ${tide.nearestName}, is ${formatRange(tide.nearestKm * 1000, units.distance)} away.`
               : tide.status === 'unavailable'
                 ? tide.reason

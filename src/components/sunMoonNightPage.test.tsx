@@ -21,7 +21,7 @@ describe('Sun · Moon · Night, drawn', () => {
     expect(t).toContain('color possible')
     expect(t.indexOf('4:17 PM Golden light')).toBeLessThan(t.indexOf('4:53 PM Sunset'))
     expect(t.indexOf('4:53 PM Sunset')).toBeLessThan(t.indexOf('5:13 PM Blue hour'))
-    expect(t).toContain('5:24 PM Dark')
+    expect(t).toContain('5:21 PM Last light')
     expect(t).toMatch(/Milky Way: (not tonight|\d)/)
     expect(t).toContain('Sunrise 6:44 AM · ESE')
     expect(html).toContain('smn__row--now')

@@ -12,6 +12,7 @@
  * answer for it (callSheetTools.test.ts).
  */
 import { getTimes } from 'suncalc'
+import { civilDusk } from './lastLight.ts'
 import { compassWord } from './compassWords.ts'
 import { durationWords } from './duration.ts'
 import type { LatLon } from './geo.ts'
@@ -122,8 +123,10 @@ export function codeValues(ctx: ToolContext): Record<string, string> {
   put('sunrise', clock(t.sunrise))
   put('sunset', clock(t.sunset))
   put('golden hour', clock(t.goldenHour))
-  put('civil dusk', clock(t.dusk))
-  put('dusk', clock(t.dusk))
+  const lastLight = civilDusk(new Date((ctx.window.start.getTime() + ctx.window.end.getTime()) / 2), ctx.venue.lat, ctx.venue.lon)
+  put('last light', clock(lastLight))
+  put('civil dusk', clock(lastLight))
+  put('dusk', clock(lastLight))
   put('solar noon', clock(t.solarNoon))
   put('start', clock(ctx.window.start))
   put('end', clock(ctx.window.end))
@@ -145,7 +148,8 @@ export function runTool(name: string, input: Record<string, unknown>, ctx: ToolC
         golden_hour_starts: clock(t.goldenHour),
         sunset: clock(t.sunset),
         sunset_bearing: arc.sunset === null ? null : `${Math.round(arc.sunset.azimuth)} degrees, ${compassWord(arc.sunset.azimuth)}`,
-        civil_dusk: clock(t.dusk),
+        last_light: clock(civilDusk(middle, ctx.venue.lat, ctx.venue.lon)),
+        civil_dusk: clock(civilDusk(middle, ctx.venue.lat, ctx.venue.lon)),
         solar_noon: clock(t.solarNoon),
         time_zone: ctx.timeZone,
       }

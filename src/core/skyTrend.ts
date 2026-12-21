@@ -31,6 +31,7 @@
  * Code computes every time here; no model is asked for one.
  */
 import { getPosition, getTimes } from 'suncalc'
+import { civilDawn, civilDusk } from './lastLight.ts'
 import type { CallRead } from './briefing.ts'
 import type { FireVerdict } from './fireOutlook.ts'
 import { fromSatellite } from './gapWatch.ts'
@@ -93,7 +94,7 @@ export function peakOf(read: (Pick<CallRead, 'peak'> & Partial<Pick<CallRead, 'c
 export function goldenWindow(kind: Kind, event: Date, lat: number, lon: number): { from: Date; to: Date } | null {
   const t = getTimes(event, lat, lon)
   const ok = (d: Date | null | undefined) => (d instanceof Date && !Number.isNaN(d.getTime()) ? d : null)
-  const [from, to] = kind === 'sunset' ? [ok(t.goldenHour), ok(t.dusk)] : [ok(t.dawn), ok(t.goldenHourEnd)]
+  const [from, to] = kind === 'sunset' ? [ok(t.goldenHour), civilDusk(event, lat, lon)] : [civilDawn(event, lat, lon), ok(t.goldenHourEnd)]
   return from === null || to === null ? null : { from, to }
 }
 

@@ -5,10 +5,10 @@ import { droneTag, kt } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
 import { oneSkyCall } from '../core/oneSkyCall.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
-import { rainLine, type RainHour } from '../core/homeRainLine.ts'
+import { rainLine, rainLineOnTile, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
 import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
-import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
+import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainCellWords, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { spanDayNote, surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
@@ -87,6 +87,7 @@ import type { TideExtreme } from '../core/tide.ts'
 import { savedTideNear, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { stationLabel } from '../core/tideWater.ts'
+import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
 import { headerPlace } from '../core/placeWords.ts'
 
 /*
@@ -401,7 +402,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [monthAhead, venue.lat, venue.lon, tideStation, Math.floor(now.getTime() / HOUR)],
   )
-  const tidePart: TidePart = { turns: tideTileTurns([toTurns(brief.turns), toTurns(tideHere.status === 'ok' ? tideHere.predictions.extremes : null), toTurns(savedTurns)], now.getTime()) }
+  /* SIMPLE-8d-1e 4: no NOAA station within 50 km, the model's turns alone (src/core/modelTide.ts), never a saved station's. */
+  const modelTide = tideHere.status === 'model'
+  const tidePart: TidePart = { turns: modelTide ? tideTileTurns([toTurns(tideHere.extremes)], now.getTime()) : tideTileTurns([toTurns(brief.turns), toTurns(tideHere.status === 'ok' ? tideHere.predictions.extremes : null), toTurns(savedTurns)], now.getTime()) }
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
   /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word within 25 mi (src/core/homeDay.ts windSideAt); SIMPLE-8c, 8: not named, the spot is in the header. */
@@ -761,7 +764,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             </button>
           </div>
         ) : (
-          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
+          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} rainCard={moment?.kind === 'rain'} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
         )}
         <div className="htiles" data-tiles={order.join(' ')}>
           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
@@ -878,7 +881,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       return {
         label: 'Tide',
         value: { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
-        line: [{ text: `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
+        /* SIMPLE-8d-1e 4: the model's turns say so, as the whole line (shorter than "then falling · low 10:41p", so it fits the tile at 390 px). */
+        line: [{ text: modelTide ? MODEL_TIDE_LABEL : `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
         pic: curve.length < 2 ? null : <TidePic curve={curve} now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }} turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))} />,
       }
     }
@@ -1341,18 +1345,18 @@ function SunSlotIcon({ rising }: { rising: boolean }) {
   )
 }
 
-function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; onOpen: (at: number | null) => void; onRadar?: () => void }) {
+function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void; onRadar?: () => void }) {
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   const w = shown?.data ?? null
   const t = w?.tempC ?? null
   /* The hours from this one on; a kept answer's hours that have passed are not drawn (src/core/homeWeather.ts stripFrom). */
   const slots = stripFrom(w?.strip ?? [], now)
-  const rainy = slots.some((s) => s.rainPct !== null)
+  const rainy = slots.some((s) => s.rainPct !== null || s.rainNow === true)
   const rain = w?.rain ?? null
   /* Batch SIMPLE-5, B5: the one rain line, from the nowcast (src/core/homeRainLine.ts); text only here, the tap is wired by the Weather map's agent through data-weather-map. */
   /* Addendum A4: offline, a saved nowcast is said only inside its window (an hour past the saved time, src/core/offlineForecast.ts nowcastValid); after that the radar needs a connection. */
   const nowcastOk = rain != null && nowcastValid(savedAt, now, online)
-  const rainLineNow = says === null && shown !== null && nowcastOk ? rainLine(rain, w?.rainHours, now, timeZone) : null
+  const rainLineNow = says === null && shown !== null && nowcastOk ? rainLineOnTile(rainLine(rain, w?.rainHours, now, timeZone), rainCard) : null
   const rainSays: { kind: string; text: string } | null = rainLineNow ?? (says === null && shown !== null && !online && rain != null && !nowcastOk ? { kind: 'needs-connection', text: 'Radar needs a connection' } : null)
   const showRain = rain != null && nowcastOk && rain.strip && rain.line !== null && says === null
   /* Addendum 6, G5: fog on the alert strip is said there once; the tile says the sky. */
@@ -1420,7 +1424,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
           {slots.map((s) => {
             const first = s.kind === 'hour' && s.at === firstHour && s.at === Math.floor(now.getTime() / HOUR) * HOUR
             const top = slotLabel(s, first, timeZone)
-            const named = s.kind === 'sun' ? `${s.sun === 'sunrise' ? 'Sunrise' : 'Sunset'} ${label(s.at)}` : `${first ? 'Now' : s.dayBreak ? `${top} ${label(s.at)}` : label(s.at)}, ${deg(s.tC)}${s.rainPct === null ? '' : `, rain ${s.rainPct}%`}`
+            const named = s.kind === 'sun' ? `${s.sun === 'sunrise' ? 'Sunrise' : 'Sunset'} ${label(s.at)}` : `${first ? 'Now' : s.dayBreak ? `${top} ${label(s.at)}` : label(s.at)}, ${deg(s.tC)}${s.rainNow === true ? ', raining' : s.rainPct === null ? '' : `, rain ${s.rainPct}%`}`
             return (
               <button
                 key={`${s.kind}${s.at}`}
@@ -1436,7 +1440,7 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
               >
                 <span className="hwtile__at">{top}</span>
                 {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className="hwtile__icon" />}
-                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ s.rainPct === null ? '' : `${s.rainPct}%`}</span> : null}
+                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ rainCellWords(s.kind === 'hour' ? { pct: s.rainPct, rainingNow: s.rainNow } : { pct: null })}</span> : null}
                 <span className="hwtile__t num">{s.kind === 'sun' ? (s.sun === 'sunrise' ? 'rise' : 'set') : deg(s.tC)}</span>
               </button>
             )

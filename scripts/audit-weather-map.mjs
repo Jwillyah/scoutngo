@@ -74,6 +74,9 @@ import { nexradTileShares } from '../src/core/nexradCoverage.ts'
 import { chromium, devices, webkit } from './gate/playwright.mjs'
 import { ensureApp, findChrome, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
 import { MAP_CONTROLS } from '../src/core/mapLabels.ts'
+import { snapToFrame } from '../src/lib/goesLayer.ts'
+import { GOES_FRAME_STEP_MINUTES } from '../src/core/goes.ts'
+import { formatShortClock } from '../src/core/timezone.ts'
 import { STREET_ZOOM, viewSpanKm, LAST_LAYER_KEY } from '../src/core/weatherMapRoute.ts'
 
 guardAudit('weather map')
@@ -102,7 +105,7 @@ const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORE
 const CLOCK = '2026-11-02T20:00:00Z'
 
 let problems = 0
-const looked = { entries: 0, labels: 0, legends: 0, switches: 0, backs: 0 }
+const looked = { entries: 0, labels: 0, legends: 0, switches: 0, backs: 0, frameTimes: 0 }
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
   problems += 1
@@ -151,6 +154,7 @@ const READ = (controls) => `JSON.stringify((() => {
     rainWord: document.querySelector('.wlay__rainword')?.textContent ?? null,
     nameCut: name === null ? null : name.scrollWidth > name.clientWidth + 1,
     home: document.querySelector('.home.homep') !== null,
+    now: Date.now(),
     /* SIMPLE-8c: the new screen's card, its tag and time, the scale, the chips and the bubble. */
     v3: (() => {
       const card = document.querySelector('.wmap-card')
@@ -332,6 +336,13 @@ const km = (a, b) => {
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+/** The clock of every GIBS slot from the audit's start clock to the page's now: the frame the probe can have found. */
+function satelliteFrameClocks(now) {
+  const out = []
+  for (let t = snapToFrame(new Date(CLOCK)).getTime(); t <= snapToFrame(new Date(now ?? CLOCK)).getTime(); t += GOES_FRAME_STEP_MINUTES * 60_000) out.push(formatShortClock(new Date(t), 'America/New_York'))
+  return out
+}
+
 function checkState(name, want, s) {
   if (!new RegExp(`[?&]layer=${want}(&|$)`).test(s.url) || !/[?&]t=now(&|$)/.test(s.url)) fail(`${name}: the address is "${s.url}", not ?layer=${want}&t=now`)
   if (s.chipOn !== want) fail(`${name}: the bar's active chip is ${s.chipOn}, not ${want}`)
@@ -352,7 +363,20 @@ function checkState(name, want, s) {
     /* SIMPLE-8c: the tag is the chip's job now: what the time on show is read from, in one word set, never both. */
     if (s.chip !== null) fail(`${name}: the old layer chip "${s.chip}" is still over the map`)
     if (s.v3.tag === null || !TAG[want].test(s.v3.tag)) fail(`${name}: the card's tag reads "${s.v3.tag}", not one of ${TAG[want]}`)
-    if (s.v3.time === null || !/^(Now|Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}:\d{2}[ap]$/.test(s.v3.time)) fail(`${name}: the card's time reads "${s.v3.time}"`)
+    /*
+     * SIMPLE-8d-1e 4 (Jwilly, 20 Dec: clouds show the satellite frame's time):
+     * with a satellite frame on show the big time is the frame's clock, no
+     * "Now" (src/core/weatherMapV3.ts bigTimeShown). The fixture answers every
+     * GIBS slot, so the frame is the newest slot at the page's clock
+     * (src/lib/gibsNewest.ts, snapToFrame), computed here from the clock, not
+     * read off the tag; every other layer keeps "Now 3:00p".
+     */
+    const frames = satelliteFrameClocks(s.now)
+    if (s.v3.tag !== null && /^SATELLITE · \d/.test(s.v3.tag)) {
+      looked.frameTimes += 1
+      if (s.v3.time === null || !frames.includes(s.v3.time)) fail(`${name}: on a satellite frame the card's time reads "${s.v3.time}", not the frame's (${frames.join(' or ')})`)
+      if (!frames.some((f) => s.v3.tag === `SATELLITE · ${f}`)) fail(`${name}: the satellite tag "${s.v3.tag}" is not the fixture's frame (${frames.join(' or ')})`)
+    } else if (s.v3.time === null || !/^(Now|Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}:\d{2}[ap]$/.test(s.v3.time)) fail(`${name}: the card's time reads "${s.v3.time}"`)
     if (/blend|surface|ecmwf|gfs|hrrr/i.test(`${s.v3.tag} ${s.v3.bubbleText}`)) fail(`${name}: jargon on the card or the bubble: "${s.v3.tag}" / "${s.v3.bubbleText}"`)
     v3Fit(name, s.v3)
   } else {

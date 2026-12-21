@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { moonRiseSet2, sunApparentCrossings2, sunRiseSet2 } from './ephemeris2.ts'
+import { moonRiseSet2, sunApparentCrossings2, sunGeometricCrossings2, sunRiseSet2 } from './ephemeris2.ts'
+import { civilDusk } from './lastLight.ts'
+import { formatClock } from './timezone.ts'
 import { moonEvents, sunBoundaries, type BoundaryKind } from './sunMoonNight.ts'
 import { zonedTimeToUtc } from './timezone.ts'
 
@@ -35,12 +37,17 @@ function nearest(at: Date, list: Date[]): number {
 }
 
 /* Which height and direction each light edge is, for the second source. */
-const EDGE: Record<BoundaryKind, { deg: number | 'rise-set'; rising: boolean }> = {
+/*
+ * SIMPLE-8d-1e 4 (Jwilly, 20 Dec): dark and dawn are last light and first
+ * light, civil dusk and dawn, the sun's GEOMETRIC centre 6° down (suncalc
+ * getTimes), no longer the apparent -6°: the second source is held to that.
+ */
+const EDGE: Record<BoundaryKind, { deg: number | 'rise-set'; rising: boolean; geometric?: true }> = {
   golden: { deg: 6, rising: false },
   sunset: { deg: 'rise-set', rising: false },
   blue: { deg: -4, rising: false },
-  dark: { deg: -6, rising: false },
-  dawn: { deg: -6, rising: true },
+  dark: { deg: -6, rising: false, geometric: true },
+  dawn: { deg: -6, rising: true, geometric: true },
   glow: { deg: -4, rising: true },
   sunrise: { deg: 'rise-set', rising: true },
   day: { deg: 6, rising: true },
@@ -66,7 +73,7 @@ describe('the page’s sun and moon times, against a second ephemeris', () => {
         expect(edges.length).toBeGreaterThanOrEqual(8)
         for (const e of edges) {
           const spec = EDGE[e.kind]
-          const second = (spec.deg === 'rise-set' ? sunRiseSet2(a, b, p.lat, p.lon) : sunApparentCrossings2(a, b, p.lat, p.lon, spec.deg)).filter((c) => c.rising === spec.rising).map((c) => c.at)
+          const second = (spec.deg === 'rise-set' ? sunRiseSet2(a, b, p.lat, p.lon) : spec.geometric === true ? sunGeometricCrossings2(a, b, p.lat, p.lon, spec.deg) : sunApparentCrossings2(a, b, p.lat, p.lon, spec.deg)).filter((c) => c.rising === spec.rising).map((c) => c.at)
           const gap = nearest(e.at, second)
           note(e.kind, gap)
           expect(gap, `${p.name} ${date} ${e.kind} ${e.at.toISOString()}`).toBeLessThanOrEqual(LIMIT_MS)
@@ -95,5 +102,22 @@ describe('the page’s sun and moon times, against a second ephemeris', () => {
     for (const k of ['golden', 'sunset', 'blue', 'dark', 'dawn', 'glow', 'sunrise', 'day', 'moonrise', 'moonset']) expect(worst[k], k).toBeDefined()
     expect(compared).toBeGreaterThan(600)
     console.log(`ephemeris check, ${compared} times, worst gap in seconds: ${Object.entries(worst).map(([k, v]) => `${k} ${Math.round(v / 1000)}`).join(', ')}`)
+  })
+})
+
+describe('last light is civil dusk, the geometric -6° (SIMPLE-8d-1e 4)', () => {
+  it('14 Dec at Virginia Beach: 5:17 PM, not the apparent -6° (5:20) or nautical dusk (5:50)', () => {
+    const VB = { lat: 36.8435575, lon: -75.9713104 }
+    const tz = 'America/New_York'
+    const from = zonedTimeToUtc('2026-12-14', '00:00', tz)!
+    const to = new Date(from.getTime() + 86_400_000)
+    const dark = sunBoundaries(from, to, VB.lat, VB.lon).find((b) => b.kind === 'dark')!
+    const apparent = sunApparentCrossings2(from, to, VB.lat, VB.lon, -6).find((c) => !c.rising)!.at
+    const geometric = sunGeometricCrossings2(from, to, VB.lat, VB.lon, -6).find((c) => !c.rising)!.at
+    console.log(`14 Dec VB: apparent -6° ${formatClock(apparent, tz)} (the old dark) · geometric -6° ${formatClock(geometric, tz)} · sunBoundaries dark ${formatClock(dark.at, tz)} · civilDusk ${formatClock(civilDusk(dark.at, VB.lat, VB.lon)!, tz)}`)
+    expect(formatClock(dark.at, tz)).toBe('5:17 PM')
+    expect(dark.at.getTime()).toBe(civilDusk(dark.at, VB.lat, VB.lon)!.getTime())
+    expect(Math.abs(dark.at.getTime() - geometric.getTime())).toBeLessThanOrEqual(60_000)
+    expect(apparent.getTime() - dark.at.getTime()).toBeGreaterThan(2 * 60_000)
   })
 })

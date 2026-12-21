@@ -133,7 +133,7 @@ export function preflightRows(i: PreflightInput): PreflightRow[] {
   if (i.sunset === null) out.push(row('sunset', 'Sunset', 'amber', 'No sunset in the forecast’s days'))
   else {
     const left = Math.round((i.sunset.getTime() - i.now.getTime()) / 60_000)
-    const dusk = i.dusk === null ? '' : ` · civil twilight ends ${i.clock(i.dusk)}`
+    const dusk = i.dusk === null ? '' : ` · last light ${i.clock(i.dusk)}`
     if (left <= 0) out.push(row('sunset', 'Sunset', 'amber', `Sunset was ${i.clock(i.sunset)}${dusk}`))
     else out.push(row('sunset', 'Sunset', left < SUNSET_SOON_MIN ? 'amber' : 'green', `Sunset ${i.clock(i.sunset)} · ${left < 90 ? `${left} min away` : `${Math.floor(left / 60)} h ${left % 60} min away`}${dusk}`))
   }

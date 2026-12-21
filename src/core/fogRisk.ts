@@ -54,6 +54,7 @@ import type { SkyCall } from './skyCall.ts'
 import type { Call } from './briefing.ts'
 import { colorWords } from './homeDay.ts'
 import { formatHour, formatSpan } from './timezone.ts'
+import { localDate } from './moonTimes.ts'
 import { airportName } from './stationNames.ts'
 
 export const SEA_DEW_MARGIN_F = 1
@@ -187,6 +188,8 @@ export const STORM_WIND_KT = SEA_WIND_KT
 /** Moderate rain: 2.5 mm in the hour (0.10 in, the NWS's line between light and moderate). */
 export const MODERATE_RAIN_MM = 2.5
 export const LOW_VIS_RAIN = 'Low visibility · heavy rain'
+/** The reason an hour in moderate or heavy rain carries (no fog is said while it holds). */
+export const HEAVY_RAIN_REASON = 'moderate or heavy rain'
 export const LOW_VIS_WIND = 'Low visibility'
 
 /*
@@ -384,7 +387,7 @@ export function fogAt(spot: FogSpot, t: Date): FogHour {
   const stormWind = windKt !== null && windKt > STORM_WIND_KT
   if (heavyRain || stormWind) {
     const low = visMi !== null && visMi <= CONFIRM_VIS_MI
-    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? 'moderate or heavy rain' : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null, observed: false, burning }
+    return { at: t, level: 'low', kind: null, reasons: [heavyRain ? HEAVY_RAIN_REASON : `wind ${r0(windKt as number)} kt`], visMi, coastal, lowVis: low ? (heavyRain ? LOW_VIS_RAIN : LOW_VIS_WIND) : null, observed: false, burning }
   }
   return { at: t, level, kind: level === 'low' || level === null ? null : kind, reasons, visMi, coastal, observed, burning }
 }
@@ -475,8 +478,17 @@ export function fogPhrase(now: FogHour | null, ahead: readonly FogHour[], timeZo
     const run = fogWindows([now, ...soon], 'moderate')[0]
     return run !== undefined && run.from.getTime() === now.at.getTime() && run.to.getTime() - now.at.getTime() > 3_600_000 ? `Fog possible until ${formatHour(run.to, timeZone)}` : 'Fog possible now'
   }
-  const span = (w: FogWindow) => formatSpan(formatHour(w.from, timeZone), formatHour(w.to, timeZone))
-  const w = fogWindows(soon, 'high')[0] ?? fogWindows(soon, 'moderate')[0]
+  /*
+   * SIMPLE-8d-1d 4 (found 14 Dec, 9): "Fog possible 5–6 AM" at 9:24 AM was
+   * tomorrow's 5–6 AM said with no day, and "Fog possible 10–11 PM" showed in
+   * a downpour. A window on another day than now says "tomorrow"; one that has
+   * ended is never said; and while it rains hard now no fog ahead is said.
+   */
+  if (now !== null && now.reasons.includes(HEAVY_RAIN_REASON)) return null
+  const day = (d: Date) => (localDate(d, timeZone) === localDate(new Date(t), timeZone) ? '' : 'tomorrow ')
+  const span = (w: FogWindow) => `${day(w.from)}${formatSpan(formatHour(w.from, timeZone), formatHour(w.to, timeZone))}`
+  const live = (ws: FogWindow[]) => ws.filter((x) => x.to.getTime() > t)
+  const w = live(fogWindows(soon, 'high'))[0] ?? live(fogWindows(soon, 'moderate'))[0]
   return w === undefined ? null : `Fog possible ${span(w)}`
 }
 

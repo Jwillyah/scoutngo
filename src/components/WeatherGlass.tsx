@@ -5,11 +5,11 @@ import type { LatLon } from '../core/geo.ts'
 import { fogWords } from '../core/fogRisk.ts'
 import { skyCondition } from '../core/skyWord.ts'
 import { FORECAST_SAID } from '../core/weatherSkyNow.ts'
-import { rainChanceShown, restOfDayChance } from '../core/homeWeather.ts'
+import { rainCellWords, rainChanceShown, restOfDayChance } from '../core/homeWeather.ts'
 import { rainChanceAt, rainHourHere } from '../lib/rainChanceHere.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
-import { todayRow } from '../core/tempNow.ts'
+import { todayShown } from '../core/tempNow.ts'
 import { feelsLike } from '../core/feelsLike.ts'
 import { uvTileLine } from '../core/uvNws.ts'
 import { useUvNws, uvTodayHere } from '../lib/uvHere.ts'
@@ -19,7 +19,7 @@ import { pressureTrend, pressureWords, rainTileLine } from '../core/weatherTiles
 import { dayAgreement, dayIcon, forecastsWord } from '../core/weatherWords.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
-import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
+import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, nwsGustWords, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { useNowcast } from '../lib/stormData.ts'
@@ -241,6 +241,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
     clock: hourWord,
     speed,
     deg: (c) => deg(c),
+    nwsGust: nwsGustWords(nowcast?.alerts),
   })
   const sun48 = [0, 1, 2]
     .flatMap((k) => {
@@ -258,7 +259,10 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
   /* ------------------------------------------------ the week */
   /* SIMPLE-8, 4.1: today's row has the day's reports in it (the night's observed low), as the header's H/L. */
-  const rowOf = (d: (typeof days)[number]) => (d.date === today ? todayRow(d.lo, d.hi, { hiC: tn.hiC, loC: tn.loC, observed: tn.observed }) : { lo: d.lo, hi: d.hi })
+  /* SIMPLE-8d-1d 4: today's row, the header's H/L and the 7 days page are one pair (src/core/tempNow.ts todayShown). */
+  const rowOf = (d: (typeof days)[number]) => (d.date === today ? todayShown(d.lo, d.hi, tn) : { lo: d.lo, hi: d.hi })
+  const todayHL = rowOf(days[0]?.date === today ? days[0] : { date: today, lo: null, hi: null } as (typeof days)[number])
+  const daysState = useMemo(() => (state === null ? null : { ...state, days: state.days.map((d) => (d.date === today ? { ...d, ...todayShown(d.lo, d.hi, tn) } : d)) }), [state, today, tn.hiC, tn.loC]) // eslint-disable-line react-hooks/exhaustive-deps
   const weekLo = Math.min(...days.map((d) => rowOf(d).lo).filter((v): v is number => v !== null))
   const weekHi = Math.max(...days.map((d) => rowOf(d).hi).filter((v): v is number => v !== null))
 
@@ -436,7 +440,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
   })()
   const hl = (
     <p className="wglass__hl num">
-      H:{deg(tn.hiC ?? days[0]?.hi ?? null)} L:{deg(tn.loC ?? days[0]?.lo ?? null)}
+      H:{deg(todayHL.hi)} L:{deg(todayHL.lo)}
     </p>
   )
   const condLine = [conditionWords(cond?.word ?? null, past3, rainingNow), cond?.from === 'forecast' && tn.now.from !== 'station' ? FORECAST_SAID : null, fogSeen ? fogSaid : null].filter((x) => x !== null).join(' · ')
@@ -510,7 +514,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
                 <button type="button" className="wglass__hourbtn" aria-pressed={on} aria-label={isNow ? 'Now' : `${hourWord(new Date(c.at))}: its values here`} onClick={() => setPicked(isNow || on ? null : c.at)}>
                   <span className="wglass__at">{label}</span>
                   {r.icon === null ? <span className="wglass__icon">—</span> : <SkyIconFilled icon={r.icon} className="wglass__icon" />}
-                  <span className="wglass__pct num" data-rain-hour={r.wet ? '' : undefined}>{r.pct === null ? '' : `${r.pct}%`}</span>
+                  <span className="wglass__pct num" data-rain-hour={r.wet ? '' : undefined} data-rain-now={r.rainingNow ? '' : undefined}>{rainCellWords(r)}</span>
                   <span className="wglass__t num">{isNow ? deg(temp) : deg(at(wx, 'temperature_2m', t))}</span>
                 </button>
               </li>
@@ -581,7 +585,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
         <SkyGlass scene={scene} />
         {view === 'days' && state !== null ? (
           <PageShell kind="wpage wglass-days" title="7 days" sub={`${placeName} · now`} ground="night" how={null} onBack={() => setView('main')}>
-            <DaysPage state={state} venue={venue} timeZone={timeZone} units={units} risk={null} />
+            <DaysPage state={daysState ?? state} venue={venue} timeZone={timeZone} units={units} risk={null} />
           </PageShell>
         ) : null}
         {body}
@@ -611,7 +615,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       }
     >
       {view === 'days' && state !== null ? (
-        <DaysPage state={state} venue={venue} timeZone={timeZone} units={units} risk={null} />
+        <DaysPage state={daysState ?? state} venue={venue} timeZone={timeZone} units={units} risk={null} />
       ) : view === 'models' && state !== null ? (
         <ModelsPage state={state} venue={venue} timeZone={timeZone} units={units} at={now} risk={null} />
       ) : (

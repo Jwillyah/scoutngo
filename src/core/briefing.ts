@@ -38,6 +38,7 @@ import { underLitWindow } from './underLight.ts'
 import { LAYER_WORD } from './skyColour.ts'
 import { rangeSizeWords } from './surfReads.ts'
 import { rangeEnds } from './surfRange.ts'
+import { civilDawn, civilDusk } from './lastLight.ts'
 import { staleFastDeck, type LevelWind, type StaleFastDeck } from './deckMotion.ts'
 import type { SurfShape } from './surf.ts'
 import { curveFromExtremes, levelAt, type TideExtreme } from './tide.ts'
@@ -346,7 +347,7 @@ export function dayCall(reads: readonly CallRead[]): CallRead | null {
 
 /* ------------------------------------------------------------------ light */
 
-export type StepName = 'Clear' | 'Golden' | 'Color' | 'Peak' | 'Glow' | 'Dark'
+export type StepName = 'Clear' | 'Golden' | 'Color' | 'Peak' | 'Last light' | 'First light'
 export interface LightStep {
   name: StepName
   at: Date | null
@@ -354,11 +355,14 @@ export interface LightStep {
 export type ColorTag = 'Flat' | 'Some color' | 'Big color'
 
 /**
- * The six steps of the light round one event, in the order they happen:
+ * The five steps of the light round one event, in the order they happen:
  * at sunset Clear (an hour before golden), Golden (sun 6° up), Color (the
  * glow starts, else sunset), Peak (the deepest glow; none when nothing
- * glows), Glow (civil dusk, sun 6° down), Dark (nautical dusk, 12° down);
- * at sunrise the same six backwards in time.
+ * glows), Last light (civil dusk, 6° down, src/core/lastLight.ts); at
+ * sunrise the same five backwards in time, First light first. SIMPLE-8d-1e
+ * 4: there were six, Glow at civil dusk then Dark at nautical dusk (12°
+ * down, 5:50 PM at Virginia Beach on 14 Dec); the one dusk the app says is
+ * civil dusk, "last light", so Glow, which was that same minute, is gone.
  */
 export function lightSteps(kind: Kind, event: Date, lat: number, lon: number, v: FireVerdict | null, under: { from: Date; to: Date; peak: Date } | null = null): LightStep[] {
   const t = getTimes(event, lat, lon)
@@ -374,14 +378,12 @@ export function lightSteps(kind: Kind, event: Date, lat: number, lon: number, v:
       { name: 'Golden', at: golden },
       { name: 'Color', at: w?.from ?? ok(t.sunset) },
       { name: 'Peak', at: peak },
-      { name: 'Glow', at: ok(t.dusk) },
-      { name: 'Dark', at: ok(t.nauticalDusk) },
+      { name: 'Last light', at: civilDusk(event, lat, lon) },
     ]
   }
   const golden = ok(t.goldenHourEnd)
   return [
-    { name: 'Dark', at: ok(t.nauticalDawn) },
-    { name: 'Glow', at: ok(t.dawn) },
+    { name: 'First light', at: civilDawn(event, lat, lon) },
     { name: 'Peak', at: peak },
     { name: 'Color', at: w?.to ?? ok(t.sunrise) },
     { name: 'Golden', at: golden },

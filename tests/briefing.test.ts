@@ -78,13 +78,13 @@ describe('the accuracy bar: every logged morning, replayed', () => {
 })
 
 describe('the parts', () => {
-  it('2 Nov: be set up before the colour, and the six steps in order of time', () => {
+  it('2 Nov: be set up before the colour, and the five steps in order of time', () => {
     const { event, verdict } = verdictOn('2026-11-02', true)
     const read = eventCall(verdict, 'sunrise', event, new Date(event.getTime() - 40 * 60_000))
     expect(formatClock(read.colorFrom as Date, TZ, 12)).toBe('6:01 AM')
     expect(formatClock(read.setUp as Date, TZ, 12)).toBe('5:51 AM')
     const steps = lightSteps('sunrise', event, PIER.lat, PIER.lon, verdict)
-    expect(steps.map((s) => s.name)).toEqual(['Dark', 'Glow', 'Peak', 'Color', 'Golden', 'Clear'])
+    expect(steps.map((s) => s.name)).toEqual(['First light', 'Peak', 'Color', 'Golden', 'Clear'])
     const times = steps.map((s) => s.at?.getTime()).filter((t): t is number => t !== undefined)
     expect(times).toEqual([...times].sort((a, b) => a - b))
     expect(colorTag(verdict)).not.toBe('Flat')

@@ -177,6 +177,19 @@ async function context({ lastSetup = true, spots = null } = {}) {
  * Counted: under MIN_SHEET_WAYS actions looked at is a failure to look.
  */
 const MIN_SHEET_WAYS = 20
+/* Every cone's apex (the position) projected on the probe's map: how many are off the window, and how much of the window they span. */
+const FRAMED = `JSON.stringify((() => {
+  const m = window.__probe?.map ?? null
+  const src = m?.getSource('fov-cones')
+  const data = src?.serialize?.().data ?? src?._data ?? null
+  if (m === null || data === null || typeof data !== 'object') return { apexes: null }
+  const pts = (data.features ?? []).map((f) => f.geometry?.coordinates?.[0]?.[0]).filter((c) => Array.isArray(c)).map((c) => m.project(c))
+  const xs = pts.map((p) => p.x)
+  const ys = pts.map((p) => p.y)
+  const distinct = new Set(pts.map((p) => Math.round(p.x) + ',' + Math.round(p.y))).size
+  const spread = pts.length < 2 ? 0 : Math.max((Math.max(...xs) - Math.min(...xs)) / innerWidth, (Math.max(...ys) - Math.min(...ys)) / innerHeight)
+  return { apexes: pts.length, distinct, outside: pts.filter((p) => p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight).length, spread: Math.round(spread * 100) / 100, zoom: Math.round(m.getZoom() * 100) / 100 }
+})())`
 /* Leave the map for a screen of their own; the Viewfinder's way is walked above, 3D is Labs. */
 const LEAVES_THE_MAP = /^(Viewfinder|3D|Open the 3D clay model)$/
 async function afterPlanning(a) {
@@ -225,6 +238,23 @@ async function afterPlanning(a) {
     /* The on-screen Back: the page's arrow, or the Weather map's. */
     await ev(`(document.querySelector('.mpage .ppage__back, .dpage .ppage__back, .dpage__back') ?? (document.querySelector('.windtop') ? document.querySelector('.topbar__back') : null))?.click()`)
     await wait(1500)
+    /*
+     * SIMPLE-8d-1e 4 (Jwilly, 20 Dec): Back from a chip's Weather map is the plan framed as Done landed it, every
+     * position on screen (src/core/planFrame.ts through the map's fitAll), not the Weather map's regional camera on the
+     * spot. Each cone's apex is its position (src/core/geo.ts fovConePolygon); all of them inside the window, and the
+     * spread of them a real part of it (on the regional camera 2 km of positions is a dot under 1% of the width).
+     */
+    if (chip === 'wind' || chip === 'cloud') {
+      const framed = JSON.parse(await ev(FRAMED))
+      looked += 1
+      console.log(`  ${chip} chip › Back, the framing: ${JSON.stringify(framed)}`)
+      if (framed.apexes === null) fail(`Back from the ${chip} chip's ${where}: no map or no cones to measure (probe missing)`)
+      else {
+        if (framed.apexes === 0) fail(`Back from the ${chip} chip's ${where}: no position's cone on the map to frame`)
+        if (framed.outside > 0) fail(`Back from the ${chip} chip's ${where}: ${framed.outside} of ${framed.apexes} positions off the screen (zoom ${framed.zoom})`)
+        if (framed.distinct > 1 && framed.spread < 0.25) fail(`Back from the ${chip} chip's ${where}: the positions span ${Math.round(framed.spread * 100)}% of the screen at zoom ${framed.zoom}, not framed as Done lands them`)
+      }
+    }
     await setSheet(ev, wait, 'half').catch(() => {})
     const kept = await count()
     const plannerUp = await ev(`!!document.querySelector('.mode-plan .shootc') && !document.querySelector('.mpage, .spage, .windtop, .home')`)
@@ -515,6 +545,8 @@ try {
     /* The planner, asked for: it must be there, and the home over it spends it. */
     console.log('\n### asked for: Menu › Plan a shoot')
     await front()
+    /* ?probe=1 before the map is built: the map on window.__probe, so Back from a chip's Weather map can be measured (SIMPLE-8d-1e 4; the weather-map audit's way). */
+    await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
     if (await menu()) {
       await wait(500)
       if (await tap(page.locator('.mrow', { hasText: 'Plan a shoot' }), 'Menu › Plan a shoot')) {

@@ -149,6 +149,11 @@ export function sunApparentCrossings2(from: Date, to: Date, lat: number, lon: nu
   return crossings2((t) => apparent2(sunPosition2(t, lat, lon).altitude), from, to, deg)
 }
 
+/** The sun's GEOMETRIC centre at `deg` (no refraction): civil dusk and dawn at -6°, last and first light (SIMPLE-8d-1e 4). */
+export function sunGeometricCrossings2(from: Date, to: Date, lat: number, lon: number, deg: number): { at: Date; rising: boolean }[] {
+  return crossings2((t) => sunPosition2(t, lat, lon).altitude, from, to, deg)
+}
+
 /** The moon's upper limb on the horizon between two instants. */
 export function moonRiseSet2(from: Date, to: Date, lat: number, lon: number): { at: Date; rising: boolean }[] {
   const limb = (t: Date) => {

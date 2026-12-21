@@ -26,6 +26,7 @@ import { moonEventsBetween, moonPass } from './moonPass.ts'
 import { localDate } from './moonTimes.ts'
 import { pickNight } from './moonrisePlan.ts'
 import { moonTurningPoints } from './skyEvents.ts'
+import { LAST_LIGHT_WORD, twilightEdge } from './lastLight.ts'
 import { lightMarks } from './skyPage.ts'
 import { normalizeBearing } from './sun.ts'
 import { zonedTimeToUtc } from './timezone.ts'
@@ -79,14 +80,14 @@ export function sunBoundaries(from: Date, to: Date, lat: number, lon: number): B
   for (let t = from.getTime() - DAY; t <= to.getTime() + DAY; t += DAY) {
     const times = getTimes(new Date(t), lat, lon)
     if (usable(times.sunset)) {
-      const [golden, set, blue, dark] = lightMarks('sunset', times.sunset, alt)
+      const [golden, set, blue, dark] = lightMarks('sunset', times.sunset, alt, twilightEdge('sunset', times.sunset, lat, lon))
       push('golden', golden.at, 'golden')
       push('sunset', set.at, 'afterglow')
       push('blue', blue.at, 'blue')
       push('dark', dark.at, 'dark')
     }
     if (usable(times.sunrise)) {
-      const [dawn, glow, rise, day] = lightMarks('sunrise', times.sunrise, alt)
+      const [dawn, glow, rise, day] = lightMarks('sunrise', times.sunrise, alt, twilightEdge('sunrise', times.sunrise, lat, lon))
       push('dawn', dawn.at, 'blue')
       push('glow', glow.at, 'first-light')
       push('sunrise', rise.at, 'golden')
@@ -241,7 +242,7 @@ export interface SunTonight {
   sunrise: { at: Date; azimuth: number } | null
 }
 
-const ROW_LABEL: Record<TimelineRow['kind'], string> = { golden: 'Golden light', sunset: 'Sunset', blue: 'Blue hour', dark: 'Dark', moonrise: 'Moonrise' }
+const ROW_LABEL: Record<TimelineRow['kind'], string> = { golden: 'Golden light', sunset: 'Sunset', blue: 'Blue hour', dark: LAST_LIGHT_WORD, moonrise: 'Moonrise' }
 
 /**
  * Tonight: golden, sunset, blue hour, dark, and a moonrise between golden
@@ -519,7 +520,7 @@ export function nightRead(now: Date, lat: number, lon: number, timeZone: string)
   const add = (kind: NightEvent['kind'], label: string, t: Date | null | undefined) => {
     if (t != null && t.getTime() > now.getTime() && t.getTime() <= horizon) next.push({ kind, label, at: t })
   }
-  add('dark', 'Dark', nextDark?.at)
+  add('dark', LAST_LIGHT_WORD, nextDark?.at)
   add('full-dark', 'Full dark', mw.dark?.from)
   add('milky-way', 'Milky Way core up', mw.window?.from)
   for (const e of ev) add(e.kind === 'rise' ? 'moonrise' : 'moonset', e.kind === 'rise' ? 'Moonrise' : 'Moonset', e.at)

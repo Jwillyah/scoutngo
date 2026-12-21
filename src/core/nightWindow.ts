@@ -39,6 +39,7 @@
  */
 
 import { getPosition, getTimes } from 'suncalc'
+import { civilDawn, civilDusk } from './lastLight.ts'
 
 /** Contiguous and exhaustive: every instant is exactly one of these. */
 export type LightPhase = 'day' | 'civil-twilight' | 'night'
@@ -79,10 +80,10 @@ const clean = (at: Date | null | undefined): Date | null => (usable(at) ? at : n
 export function civilTimes(date: Date, lat: number, lon: number): CivilTimes {
   const t = getTimes(date, lat, lon)
   return {
-    dawn: clean(t.dawn),
+    dawn: civilDawn(date, lat, lon),
     sunrise: clean(t.sunrise),
     sunset: clean(t.sunset),
-    dusk: clean(t.dusk),
+    dusk: civilDusk(date, lat, lon),
   }
 }
 

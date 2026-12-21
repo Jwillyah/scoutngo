@@ -30,6 +30,7 @@
  * number nobody computed.
  */
 import { getMoonIllumination, getMoonPosition, getTimes } from 'suncalc'
+import { civilDusk as civilDuskAt } from './lastLight.ts'
 import { startingExposure, type StartingExposure } from './exposure.ts'
 import { destinationPoint, type LatLon } from './geo.ts'
 import { ndFor, type NdFilter } from './ndFilter.ts'
@@ -214,7 +215,7 @@ export function moonrisePlan(input: MoonriseInput): MoonriseResult {
   const sunset = best.sunset
   const t = getTimes(zonedTimeToUtc(best.date, '12:00', input.timeZone) ?? sunset, venue.lat, venue.lon)
   const goldenHour = usable(t.goldenHour) ? t.goldenHour : null
-  const civilDusk = usable(t.dusk) ? t.dusk : null
+  const civilDusk = civilDuskAt(zonedTimeToUtc(best.date, '12:00', input.timeZone) ?? sunset, venue.lat, venue.lon)
   const clears = moonReaches(moonrise, CLEAR_ALTITUDE, venue)
   const end = civilDusk ?? new Date(sunset.getTime() + 30 * MINUTE)
 

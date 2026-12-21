@@ -4,6 +4,7 @@ import { DRONE_FLY_LABS_ONLY, DRONE_PAGE_OLD_LAYOUT, DRONE_PLAN_TAB, DRONE_WIND_
 import { useLabs3D } from '../lib/labs3d.ts'
 import { useEffect, useRef, useState } from 'react'
 import { getPosition, getTimes } from 'suncalc'
+import { civilDawn, civilDusk } from '../core/lastLight.ts'
 import type { AirspaceAtPoint } from '../core/airspaceCard.ts'
 import { DRONE_LIGHT_RATIO } from '../core/briefing.ts'
 import { TFR_RADIUS_MI } from '../core/tfrLine.ts'
@@ -144,9 +145,12 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   /* Batch SIMPLE-4, 3.4: every hour by droneWindAt's rule (src/lib/windNow.ts aloftHours), so the bars and the grid never put 400 ft under the ground's leaned wind. */
   const hours = aloftHours(wx, near, now)
   const lightOf = (dayStart: Date) => {
-    const t = getTimes(new Date(dayStart.getTime() + 12 * HOUR), venue.lat, venue.lon)
+    const noon = new Date(dayStart.getTime() + 12 * HOUR)
+    const t = getTimes(noon, venue.lat, venue.lon)
+    const dawn = civilDawn(noon, venue.lat, venue.lon)
+    const dusk = civilDusk(noon, venue.lat, venue.lon)
     /* Polar day or night: suncalc has no dawn or dusk, and there are no bars rather than wrong ones. */
-    return t.dawn === null || t.sunset === null || t.dusk === null ? null : { dawn: t.dawn, sunset: t.sunset, dusk: t.dusk }
+    return dawn === null || t.sunset === null || dusk === null ? null : { dawn, sunset: t.sunset, dusk }
   }
   const today = brief.days[0] ?? null
   const tomorrow = brief.days[1] ?? null

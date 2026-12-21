@@ -14,6 +14,7 @@
  * dusk, else the instant asked for: the picture is of a night sky.
  */
 import { getMoonIllumination, getMoonPosition, getTimes } from 'suncalc'
+import { civilDusk } from './lastLight.ts'
 import { equatorialToHorizontal, GALACTIC_CORE, SHOWERS } from './celestial.ts'
 import { normalizeBearing } from './sun.ts'
 
@@ -41,7 +42,8 @@ export function tonightMoment(at: Date, lat: number, lon: number): Date {
     const end = t.nightEnd.getTime() < t.night.getTime() ? t.nightEnd.getTime() + 86_400_000 : t.nightEnd.getTime()
     return new Date((t.night.getTime() + end) / 2)
   }
-  if (usable(t.dusk)) return t.dusk
+  const dusk = civilDusk(noonish, lat, lon)
+  if (dusk !== null) return dusk
   return at
 }
 

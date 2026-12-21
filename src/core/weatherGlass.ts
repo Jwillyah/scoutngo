@@ -59,6 +59,27 @@ export interface SummaryIn {
   clock: (d: Date) => string
   speed: (mps: number) => string
   deg: (c: number) => string
+  /** SIMPLE-8d-1d 4: the NWS alert's own gust words in force here ("gusts up to 45 mph", nwsGustWords); null or absent when none says one. */
+  nwsGust?: string | null
+}
+
+/*
+ * SIMPLE-8d-1d 4 (found 14 Dec, 8): "Gusts to 46 kt around 3 PM" under an
+ * NWS alert saying "gusts up to 45 mph" (39 kt). Not a unit slip: the page asks
+ * Open-Meteo in m/s (src/lib/tideSheetData.ts, wind_speed_unit=ms) and writes
+ * knots from it, and Open-Meteo's own knots for 14 Dec on the NC coast say the
+ * same, 42 kt at noon (scratch probe, the house User-Agent). The model really
+ * is higher than the NWS. So under an alert with a gust in it the summary
+ * quotes the NWS first, as issued, and says whose our number is.
+ */
+const NWS_GUST = /\bgusts?\s+(?:up\s+to|to|as\s+high\s+as|of|around|near)\s+(\d{2,3})\s*(mph|kt|knots)\b/i
+/** The first alert's gust as the NWS wrote it ("gusts up to 45 mph"); null when no alert in force here says one. */
+export function nwsGustWords(alerts: readonly { headline?: string | null; description?: string | null }[] | null | undefined): string | null {
+  for (const a of alerts ?? []) {
+    const m = NWS_GUST.exec(`${a.headline ?? ''} ${a.description ?? ''}`)
+    if (m !== null) return `gusts up to ${m[1]} ${/^k/i.test(m[2]) ? 'kt' : 'mph'}`
+  }
+  return null
 }
 
 /** The summary's sentences, in order; empty when nothing is known. */
@@ -79,7 +100,8 @@ export function summarySentences(s: SummaryIn): string[] {
   const gusts = ahead.filter((h) => h.gustMps !== null)
   if (gusts.length > 0) {
     const top = gusts.reduce((a, b) => ((b.gustMps as number) > (a.gustMps as number) ? b : a))
-    if ((top.gustMps as number) >= GUST_SAY_MPS) out.push(`Gusts to ${s.speed(top.gustMps as number)} around ${s.clock(top.at)}.`)
+    if (s.nwsGust != null) out.push(`NWS: ${s.nwsGust}. Forecast model: ${s.speed(top.gustMps as number)} around ${s.clock(top.at)}.`)
+    else if ((top.gustMps as number) >= GUST_SAY_MPS) out.push(`Gusts to ${s.speed(top.gustMps as number)} around ${s.clock(top.at)}.`)
   }
   if (s.todayHiC !== null && s.tomorrowHiC !== null) {
     const d = s.tomorrowHiC - s.todayHiC

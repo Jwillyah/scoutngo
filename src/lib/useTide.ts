@@ -4,7 +4,8 @@ import type { LatLon } from '../core/geo.ts'
 import { STATION_USABLE_KM, type TideExtreme, type TideStation } from '../core/tide.ts'
 import { tideStationOrder } from '../core/tideWater.ts'
 import { fetchPredictions, fetchStations, storedStations, type TidePredictions } from './noaa.ts'
-import { savedMonthExtremes } from './tideSheetData.ts'
+import { fetchModelTide, savedMonthExtremes } from './tideSheetData.ts'
+import { modelTideTurns, modelTideWanted, MODEL_TIDE_NAME, nearestStationKm } from '../core/modelTide.ts'
 import { coastFacing } from './coast.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 
@@ -27,6 +28,12 @@ export type TideInfo =
       distant: boolean
       predictions: TidePredictions
     }
+  /**
+   * SIMPLE-8d-1e 4: no NOAA station within MODEL_TIDE_KM, so the turns are
+   * Open-Meteo Marine's sea level (src/core/modelTide.ts), said "model tide ·
+   * approx" wherever they are shown. Heights are above mean sea level, not MLLW.
+   */
+  | { status: 'model'; extremes: TideExtreme[]; nearestKm: number | null }
   /** A station exists but is too far to describe this water. */
   | { status: 'no-station'; nearestKm: number; nearestName: string }
   | { status: 'unavailable'; reason: string }
@@ -128,6 +135,22 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
      * Batch MAP2, Section 2: the open coast first among the nearest (a spot on the beach, not up a creek).
      * Batch Beach, Section 1: from the ocean beach, when the spot is on a barrier island's sound side (above).
      */
+    /*
+     * SIMPLE-8d-1e 4: no NOAA station within MODEL_TIDE_KM of the spot, the
+     * model's sea level instead. Within it, always NOAA's, never the model;
+     * and if the model has nothing, the old road below (a distant station, or
+     * none near).
+     */
+    const nearKm = nearestStationKm({ lat, lon }, stations.stations)
+    if (modelTideWanted(nearKm)) {
+      const model = await fetchModelTide({ lat, lon })
+      const extremes = model === null ? [] : modelTideTurns(model.value.times, model.value.values[MODEL_TIDE_NAME])
+      if (extremes.length > 0) {
+        setInfo({ status: 'model', extremes, nearestKm: nearKm })
+        return true
+      }
+    }
+
     const beach = await beachFor({ lat, lon })
     const from = beach ?? { lat, lon }
     const spot = spotKey({ lat, lon })

@@ -47,6 +47,16 @@ export interface RainLine {
   text: string
 }
 
+/**
+ * SIMPLE-8d-1d 4 (found 14 Dec, 15): the rain card said "Rain in 51 min ·
+ * from 10:15 AM" and the weather tile under it "Rain starts ~10:15 AM". Said
+ * once: while the home's rain card is up, the tile leaves its "starts" line to
+ * the card (raining now and dry are the tile's alone, never a card's).
+ */
+export function rainLineOnTile(line: RainLine | null, rainCardShown: boolean): RainLine | null {
+  return line !== null && line.kind === 'starting' && rainCardShown ? null : line
+}
+
 export function rainLine(r: RainLineIn | null, hours: readonly RainHour[] | null | undefined, now: Date, timeZone: string): RainLine | null {
   if (r === null) return null
   const t = now.getTime()

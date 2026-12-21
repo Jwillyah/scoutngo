@@ -101,8 +101,12 @@ export interface LightMark {
 /**
  * Sunset: Golden (+6°) · Set · Blue (−4°) · Dark (−6°). Sunrise, the same
  * heights the other way: Blue (−6°) · Glow (−4°) · Rise · Golden ends (+6°).
+ * SIMPLE-8d-1e 4: the −6° mark is not found on `altAt` (suncalc's apparent
+ * height, 5:20 PM at Virginia Beach on 14 Dec) but is `edge`, last light or
+ * first light from src/core/lastLight.ts (civil dusk, geometric, 5:17 PM),
+ * the one dusk every screen says.
  */
-export function lightMarks(kind: 'sunrise' | 'sunset', event: Date, altAt: (t: Date) => number): LightMark[] {
+export function lightMarks(kind: 'sunrise' | 'sunset', event: Date, altAt: (t: Date) => number, edge: Date | null): LightMark[] {
   const before = new Date(event.getTime() - 3 * 3_600_000)
   const after = new Date(event.getTime() + 3 * 3_600_000)
   if (kind === 'sunset') {
@@ -110,11 +114,11 @@ export function lightMarks(kind: 'sunrise' | 'sunset', event: Date, altAt: (t: D
       { label: 'Golden', at: sunCrosses(altAt, before, event, GOLDEN_DEG) },
       { label: 'Set', at: event },
       { label: 'Blue', at: sunCrosses(altAt, event, after, BLUE_DEG) },
-      { label: 'Dark', at: sunCrosses(altAt, event, after, DARK_DEG) },
+      { label: 'Dark', at: edge },
     ]
   }
   return [
-    { label: 'Blue', at: sunCrosses(altAt, before, event, DARK_DEG) },
+    { label: 'Blue', at: edge },
     { label: 'Glow', at: sunCrosses(altAt, before, event, BLUE_DEG) },
     { label: 'Rise', at: event },
     { label: 'Day', at: sunCrosses(altAt, event, after, GOLDEN_DEG) },

@@ -47,7 +47,7 @@ export function nightWords(plan: MoonrisePlan): string[] {
     plan.clears === null
       ? 'It does not clear 2° within six hours.'
       : `Clears 2° above the haze at ${clock(plan.clears)}${plan.clearAzimuth === null ? '' : `, ${Math.round(plan.clearAzimuth)}°`}.`,
-    `Sunset ${clock(plan.sunset)}.${plan.civilDusk === null ? '' : ` Civil dusk ${clock(plan.civilDusk)}.`}`,
+    `Sunset ${clock(plan.sunset)}.${plan.civilDusk === null ? '' : ` Last light ${clock(plan.civilDusk)}.`}`,
   ]
 }
 

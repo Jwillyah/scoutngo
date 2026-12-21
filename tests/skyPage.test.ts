@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { getPosition } from 'suncalc'
 import { colorHeadline, eventDayWord, lightMarks, lightTimeline, nextEvent, nowShare, plainChecks, plainReason, rareKept, rareRows, RARE_KEPT, RARE_MAX, sideView, sunCrosses } from '../src/core/skyPage.ts'
+import { twilightEdge } from '../src/core/lastLight.ts'
 import type { LayerRead } from '../src/core/fireOutlook.ts'
 import type { Special } from '../src/core/specialLight.ts'
 
@@ -51,11 +52,11 @@ describe("tonight's light", () => {
     expect(sunCrosses(alt, set, new Date(set.getTime() + 600_000), -20)).toBeNull()
   })
   it('sunset: Golden, Set, Blue, Dark in order; sunrise: Blue, Glow, Rise, Day in order', () => {
-    const set = lightMarks('sunset', new Date('2026-11-09T21:57:00Z'), alt)
+    const set = lightMarks('sunset', new Date('2026-11-09T21:57:00Z'), alt, twilightEdge('sunset', new Date('2026-11-09T21:57:00Z'), VB.lat, VB.lon))
     expect(set.map((m) => m.label)).toEqual(['Golden', 'Set', 'Blue', 'Dark'])
     const ts = set.map((m) => (m.at as Date).getTime())
     expect([...ts].sort((a, b) => a - b)).toEqual(ts)
-    const rise = lightMarks('sunrise', new Date('2026-11-10T11:37:00Z'), alt)
+    const rise = lightMarks('sunrise', new Date('2026-11-10T11:37:00Z'), alt, twilightEdge('sunrise', new Date('2026-11-10T11:37:00Z'), VB.lat, VB.lon))
     expect(rise.map((m) => m.label)).toEqual(['Blue', 'Glow', 'Rise', 'Day'])
     const tr = rise.map((m) => (m.at as Date).getTime())
     expect([...tr].sort((a, b) => a - b)).toEqual(tr)
@@ -124,7 +125,7 @@ describe('the light as one bar, and the side view', () => {
   const alt = (t: Date) => getPosition(t, VB.lat, VB.lon).altitude
   it('sunset: golden, color, blue, dark in order, color from the sunset to −4° whatever the call says; now on it or null', () => {
     const set = new Date('2026-11-09T21:57:00Z')
-    const marks = lightMarks('sunset', set, alt)
+    const marks = lightMarks('sunset', set, alt, twilightEdge('sunset', set, VB.lat, VB.lon))
     const segs = lightTimeline('sunset', set, marks, new Date(set.getTime() - 60_000), new Date(set.getTime() + 17 * 60_000))
     expect(segs.map((g) => g.key)).toEqual(['golden', 'color', 'blue', 'dark'])
     expect(segs[1].from).toEqual(set)

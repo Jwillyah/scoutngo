@@ -29,6 +29,7 @@
  *   after civil dusk                        sunrise (tomorrow's)
  */
 import { getTimes } from 'suncalc'
+import { civilDusk } from './lastLight.ts'
 import { localDate } from './moonTimes.ts'
 import { NOW_AFTER_SUNRISE_MIN, NOW_BEFORE_SUNSET_MIN } from './skyNow.ts'
 import { zonedTimeToUtc } from './timezone.ts'
@@ -59,7 +60,7 @@ export function skyDayTimes(now: Date, lat: number, lon: number, timeZone: strin
   const noon = zonedTimeToUtc(localDate(now, timeZone), '12:00', timeZone)
   if (noon === null) return { sunrise: null, sunset: null, dusk: null }
   const t = getTimes(noon, lat, lon)
-  return { sunrise: usable(t.sunrise) ? t.sunrise : null, sunset: usable(t.sunset) ? t.sunset : null, dusk: usable(t.dusk) ? t.dusk : null }
+  return { sunrise: usable(t.sunrise) ? t.sunrise : null, sunset: usable(t.sunset) ? t.sunset : null, dusk: civilDusk(noon, lat, lon) }
 }
 
 /** The tab the Sky page opens on at `now`, by THE RULE above. */

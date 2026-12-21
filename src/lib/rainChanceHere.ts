@@ -38,9 +38,9 @@ export function rainMmIn(wx: Hourly | null, slotAt: number): number | null {
  * RAIN_SHOW_PCT, the home strip's one threshold (SIMPLE-8c, 0: the page
  * passed 10%, so it said hours the home did not).
  */
-export function rainHourHere(wx: Hourly | null, slotAt: number, now: Date, icon: SkyIcon | null, nowcast: readonly { from: number; mm: number | null }[] | null): { icon: SkyIcon | null; pct: number | null; wet: boolean } {
+export function rainHourHere(wx: Hourly | null, slotAt: number, now: Date, icon: SkyIcon | null, nowcast: readonly { from: number; mm: number | null }[] | null): { icon: SkyIcon | null; pct: number | null; wet: boolean; rainingNow: boolean } {
   const chance = rainChanceAt(wx, slotAt, now)
   /* The hour holding now is the observed sky's (the one sky word, the radar's nowcast), never the forecast's amount over it. */
   const isNow = slotAt <= now.getTime() && now.getTime() < slotAt + HOUR
-  return rainHour({ icon, pct: chance === null ? null : chance * 100, mm: isNow ? null : rainMmIn(wx, slotAt), nowcastWet: nowcastWetHour(nowcast, slotAt) })
+  return rainHour({ icon, pct: chance === null ? null : chance * 100, mm: isNow ? null : rainMmIn(wx, slotAt), nowcastWet: nowcastWetHour(nowcast, slotAt), now: isNow })
 }

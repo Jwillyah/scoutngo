@@ -19,6 +19,7 @@
  * words say the light should already be on.
  */
 import { getTimes } from 'suncalc'
+import { civilDawn, civilDusk } from './lastLight.ts'
 import { foldLine, icsStamp, icsText } from './ics.ts'
 
 export interface ShootIcsInput {
@@ -53,9 +54,9 @@ export function shootMoments(input: Pick<ShootIcsInput, 'lat' | 'lon' | 'start' 
   const t = getTimes(middle, input.lat, input.lon)
   const half = usable(t.solarNoon) && middle.getTime() < t.solarNoon.getTime() ? 'morning' : 'evening'
   if (half === 'evening') {
-    return { half, goldenStarts: usable(t.goldenHour) ? t.goldenHour : null, twilightEdge: usable(t.dusk) ? t.dusk : null }
+    return { half, goldenStarts: usable(t.goldenHour) ? t.goldenHour : null, twilightEdge: civilDusk(middle, input.lat, input.lon) }
   }
-  return { half, goldenStarts: usable(t.sunrise) ? t.sunrise : null, twilightEdge: usable(t.dawn) ? t.dawn : null }
+  return { half, goldenStarts: usable(t.sunrise) ? t.sunrise : null, twilightEdge: civilDawn(middle, input.lat, input.lon) }
 }
 
 const event = (uid: string, stamp: Date, from: Date, to: Date, summary: string, description: string, alarm: string, url: string | null = null) => [

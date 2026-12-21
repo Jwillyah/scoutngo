@@ -29,6 +29,7 @@ import {
   sunTonight,
 } from './sunMoonNight.ts'
 import { formatClock, zonedTimeToUtc } from './timezone.ts'
+import { civilDawn, civilDusk } from './lastLight.ts'
 
 const VB = { lat: 36.85, lon: -75.98 }
 const TZ = 'America/New_York'
@@ -47,8 +48,13 @@ describe('the light’s edges', () => {
 
   it('puts each edge at its height on the sun’s apparent altitude', () => {
     const from = zonedTimeToUtc('2026-11-16', '00:00', TZ)!
-    const want: Record<string, number> = { dawn: -6, glow: -4, day: 6, golden: 6, blue: -4, dark: -6 }
+    /* SIMPLE-8d-1e 4: dawn and dark are first and last light, civil dawn and dusk (src/core/lastLight.ts), measured below. */
+    const want: Record<string, number> = { glow: -4, day: 6, golden: 6, blue: -4 }
     for (const b of sunBoundaries(from, new Date(from.getTime() + 86_400_000), VB.lat, VB.lon)) {
+      if (b.kind === 'dawn' || b.kind === 'dark') {
+        expect(b.at.getTime(), b.kind).toBe((b.kind === 'dawn' ? civilDawn : civilDusk)(b.at, VB.lat, VB.lon)!.getTime())
+        continue
+      }
       if (want[b.kind] === undefined) continue
       expect(Math.abs(getPosition(b.at, VB.lat, VB.lon).altitude - want[b.kind]), b.kind).toBeLessThan(0.15)
     }
@@ -74,13 +80,13 @@ describe('the Sun tab', () => {
   it('in the dark: first light, and the Night tab opens', () => {
     const h = sunHero(LATE, VB.lat, VB.lon)
     expect(h.phase).toBe('dark')
-    expect(sunHeroLine(h, clock, LATE)).toBe('first light 6:14 AM · sunrise 6:44 AM in the ESE')
+    expect(sunHeroLine(h, clock, LATE)).toBe('first light 6:16 AM · sunrise 6:44 AM in the ESE')
     expect(opensOn(h.phase)).toBe('night')
   })
 
   it('tonight: golden passed, sunset now, blue and dark to come, and the next sunrise', () => {
     const t = sunTonight(DUSK, VB.lat, VB.lon, TZ)
-    expect(t.rows.map((r) => `${r.kind} ${clock(r.at)} ${r.state}`)).toEqual(['golden 4:17 PM past', 'sunset 4:53 PM now', 'blue 5:13 PM next', 'dark 5:24 PM next'])
+    expect(t.rows.map((r) => `${r.kind} ${clock(r.at)} ${r.state}`)).toEqual(['golden 4:17 PM past', 'sunset 4:53 PM now', 'blue 5:13 PM next', 'dark 5:21 PM next'])
     expect(Math.round(t.rows[1].azimuth!)).toBe(247)
     expect(clock(t.sunrise!.at)).toBe('6:44 AM')
     expect(t.date).toBe('2026-11-16')
@@ -180,7 +186,7 @@ describe('the Night tab', () => {
   it('in the afternoon, about tonight’s dark; the coming events in order, all still to come', () => {
     const n = nightRead(NOON, VB.lat, VB.lon, TZ)
     expect(n.isNow).toBe(false)
-    expect(clock(n.at)).toBe('5:24 PM')
+    expect(clock(n.at)).toBe('5:21 PM')
     for (let i = 1; i < n.next.length; i += 1) expect(n.next[i].at.getTime()).toBeGreaterThanOrEqual(n.next[i - 1].at.getTime())
     expect(n.next.every((e) => e.at.getTime() > NOON.getTime())).toBe(true)
     expect(nightHeroWords(n).title).toBe('Moon up, 45%')

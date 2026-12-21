@@ -55,6 +55,8 @@ export interface StripSlot {
   tC: number | null
   /** The chance of rain, %, only when RAIN_SHOW_PCT or more; else null. */
   rainPct: number | null
+  /** SIMPLE-8d-1d 4: the Now slot while the sky word or the radar says rain ("Rain", no chance). */
+  rainNow?: boolean
   sun: 'sunrise' | 'sunset' | null
 }
 
@@ -107,16 +109,27 @@ export const RAIN_HOUR_MM = 0.1
 const WET_ICONS: ReadonlySet<SkyIcon> = new Set<SkyIcon>(['drizzle', 'rain', 'snow', 'storm'])
 
 /** One hour's rain as a strip draws it: its icon (the rain icon when it has rain and its own sky is not already wet), its chance (%) or null, and whether it has rain. */
-export function rainHour(i: { icon: SkyIcon | null; pct: number | null; mm: number | null; nowcastWet: boolean }, showFromPct: number = RAIN_SHOW_PCT): { icon: SkyIcon | null; pct: number | null; wet: boolean } {
+export function rainHour(i: { icon: SkyIcon | null; pct: number | null; mm: number | null; nowcastWet: boolean; now?: boolean }, showFromPct: number = RAIN_SHOW_PCT): { icon: SkyIcon | null; pct: number | null; wet: boolean; rainingNow: boolean } {
   const skyWet = i.icon !== null && WET_ICONS.has(i.icon)
   const wet = i.nowcastWet || skyWet || (i.mm !== null && Number.isFinite(i.mm) && i.mm >= RAIN_HOUR_MM)
   const pctOk = i.pct !== null && Number.isFinite(i.pct)
+  /*
+   * SIMPLE-8d-1d 4 (found 14 Dec, 6): "Now 35%" under "Light rain now". In the
+   * Now slot the sky word (the station's report, the satellite) and the
+   * radar's nowcast are what is seen: when either says rain, Now says "Rain",
+   * never the model's chance of it.
+   */
+  if (i.now === true && (i.nowcastWet || skyWet)) return { icon: skyWet ? i.icon : 'rain', pct: null, wet: true, rainingNow: true }
   return {
     icon: wet && !skyWet ? 'rain' : i.icon,
     pct: pctOk && (wet || (i.pct as number) >= showFromPct) ? Math.round(i.pct as number) : null,
     wet,
+    rainingNow: false,
   }
 }
+
+/** What a strip's rain line says under an hour: "Rain" in the Now slot while it rains, else the chance, else nothing. */
+export const rainCellWords = (r: { pct: number | null; rainingNow?: boolean }): string => (r.rainingNow === true ? 'Rain' : r.pct === null ? '' : `${r.pct}%`)
 
 const weekday = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
 
@@ -147,7 +160,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
     const wall = wallClock(new Date(at), i.timeZone)
     /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). SIMPLE-8b: so does every later hour the forecast rains in (rainHour). */
     /* Now is the observed sky's (the one sky word and the radar's nowcast), never the forecast's amount over it. */
-    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at) })
+    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at), now: first })
     return {
       kind: 'hour',
       at,
@@ -155,6 +168,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
       icon: r.icon,
       tC: v.tC,
       rainPct: r.pct,
+      ...(r.rainingNow ? { rainNow: true } : {}),
       sun: null,
     }
   })

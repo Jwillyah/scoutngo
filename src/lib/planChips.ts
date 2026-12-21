@@ -15,7 +15,8 @@
  */
 import { nextSunrise } from '../core/sunrise.ts'
 import { formatShortClock } from '../core/timezone.ts'
-import { stationLabel } from '../core/tideWater.ts'
+import { stationLabel, tideStationShort } from '../core/tideWater.ts'
+import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
 import type { WeatherMapLayer } from '../core/weatherMapRoute.ts'
 import { skyNowHere, type SkyObs } from './skyNowHere.ts'
 import type { Hourly } from './tideSheetData.ts'
@@ -39,9 +40,15 @@ export function sunriseChipValue(now: Date, lat: number, lon: number, timeZone: 
   return rise === null ? null : `Sunrise ${formatShortClock(rise, timeZone)}`
 }
 
-/** "Tide · Virginia Beach": the station the tide chip reads, said under the strip (different spots can be right; the chip says which). */
+/**
+ * "Tide · Virginia Beach": the station the tide chip reads, said under the
+ * strip (different spots can be right; the chip says which), its name cut to
+ * fit 390 px (src/core/tideWater.ts tideStationShort; the whole name is on the
+ * Tide page the chip opens). Where the turns are the model's, it says so.
+ */
 export function tideStationLine(tide: TideInfo): string | null {
-  return tide.status === 'ok' ? `Tide · ${stationLabel(tide.station)}` : null
+  if (tide.status === 'model') return `Tide · ${MODEL_TIDE_LABEL}`
+  return tide.status === 'ok' ? `Tide · ${tideStationShort(stationLabel(tide.station))}` : null
 }
 
 /**

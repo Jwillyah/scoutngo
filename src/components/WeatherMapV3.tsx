@@ -3,7 +3,7 @@ import { N0Q_PALETTE } from '../data/n0qPalette.ts'
 import { LEGEND_DBZ } from '../core/radarLegend.ts'
 import { legendStops, SCALE } from '../core/windViewport.ts'
 import { RAIN_FIELD_RGB } from '../core/mapCloudField.ts'
-import { bigTime, clampTo, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
+import { bigTime, bigTimeShown, clampTo, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
 import type { WindUnit } from '../lib/units.ts'
 import '../styles/weathermap.css'
 
@@ -189,7 +189,7 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
         </button>
         <div className="wmap-when">
           <p className="wmap-when__time num" data-map-time>
-            {shown === null ? '—' : bigTime(shown, now, timeZone)}
+            {shown === null ? '—' : bigTimeShown(shown, now, timeZone, tag)}
           </p>
           {/* Offline (5): the last picture kept, said with its time; never LIVE then. */}
           <p className={`wmap-tag wmap-tag--${tag.kind}`} data-source-tag={tag.text} data-as-of={asOf ?? undefined}>

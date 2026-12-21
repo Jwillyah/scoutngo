@@ -9,6 +9,7 @@ import { stationWord } from '../core/skyWord.ts'
  */
 import { useEffect, useMemo, useState } from 'react'
 import { getPosition, getTimes } from 'suncalc'
+import { twilightEdge } from '../core/lastLight.ts'
 import { RADII_MI, rankSpots, roundedCentre, scoreAt, scoreGrid, type RadiusMi, type RankedSpot, type ScoredPoint, type SpotIn } from '../core/bestSky.ts'
 import { distanceMeters, type LatLon } from '../core/geo.ts'
 import { STARTER_SPOTS } from '../data/bestSkySpots.ts'
@@ -62,8 +63,8 @@ export function nextColorEvent(at: LatLon, now: Date, only?: 'sunrise' | 'sunset
       const sunset = kind === 'sunset'
       const colorFrom = new Date(e.getTime() + (sunset ? -6 : -16) * MIN)
       const colorTo = new Date(e.getTime() + (sunset ? 16 : 6) * MIN)
-      const dark = (sunset ? t.dusk : t.dawn) as Date | undefined
-      out.push({ kind, at: e, azimuth: getPosition(e, at.lat, at.lon).azimuth, colorFrom, colorTo, peak: new Date(e.getTime() + (sunset ? 5 : -5) * MIN), setUp: new Date(colorFrom.getTime() - 10 * MIN), dark: dark instanceof Date && !Number.isNaN(dark.getTime()) ? dark : null })
+      const dark = twilightEdge(kind, e, at.lat, at.lon)
+      out.push({ kind, at: e, azimuth: getPosition(e, at.lat, at.lon).azimuth, colorFrom, colorTo, peak: new Date(e.getTime() + (sunset ? 5 : -5) * MIN), setUp: new Date(colorFrom.getTime() - 10 * MIN), dark })
     }
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime())[0] ?? null

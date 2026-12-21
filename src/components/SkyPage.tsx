@@ -1,4 +1,5 @@
 import '../styles/sky.css'
+import { twilightEdge } from '../core/lastLight.ts'
 import { colourNowWords } from '../core/skyCall.ts'
 import { fogSay, fogWords as fogWords_ } from '../core/fogRisk.ts'
 import { skyPlace, useSkyCalls } from '../lib/useSkyCalls.ts'
@@ -237,7 +238,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     <>
       <p>Now: the nearest airport station&rsquo;s cloud report and its age; the deck&rsquo;s way and speed are the models&rsquo; wind at 500 hPa, and &ldquo;clears&rdquo; is said only when the models clear it here before the event. The big cam faces the sun within 90 minutes of sunrise or sunset, else it is the nearest; every cam opens on its owner&rsquo;s site, and nothing of it passes through ours.</p>
       <p>The call: the same read as the home&rsquo;s Sky card, from six weather models along the line toward the sun, and from the stations in the hours before. The picture draws the deck at its height, the gap toward the sun when the models read one, and the sun where it sets or rises.</p>
-      <p>The light: the sun&rsquo;s height, golden from +6°, blue from −4°, dark from −6° (civil dusk); the colour window is the call&rsquo;s own, else the 20 minutes round the event.</p>
+      <p>The light: the sun&rsquo;s height, golden from +6°, blue from −4°, last light at −6° (civil dusk, the sun’s centre with no refraction); the colour window is the call&rsquo;s own, else the 20 minutes round the event.</p>
       <p>Rare light: five models&rsquo; hours, by written rules. Fog: the one fog rule (sea fog at a beach: the dew point at the water&rsquo;s temperature less 1°F, the wind onshore at 12 kt or under; radiation fog: the air within 2°F of its dew point, wind 4 kt or under, a clear-ish sky at night or early), confirmed by any visibility of 2 mi or under within 15 mi. At a beach, a high fog risk at the event drops the call a step and says the color is above the fog inland. Rainbow: showers within {miles ? '16 mi' : '25 km'} opposite the sun, the sun under 42°. Light rays: low cloud 30–80% with the sun under 15°. Mirror water: a low tide within 90 minutes of sunrise and a light wind. A rule, not a promise.</p>
       <p>Night: the moon&rsquo;s rise, set and bearing on this place&rsquo;s own day, held to the US Naval Observatory&rsquo;s answers within 5 minutes; full and new moon to the minute (Meeus). Big moonrise: within a day of full, rising within 45 minutes of sunset. Moonset at sunrise: 95% lit or more, setting within 30 minutes of sunrise. Darkest nights: the new moon ±3 days. The Milky Way: the core 5° up with the sun 18° down and the moon down or under half lit.</p>
     </>
@@ -414,7 +415,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d), now: realNow })
     const scene = face.scene
     const pic = SKY_PICTURE_FLAT ? skyPicture({ sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, deck, gap }) : null
-    const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude)
+    const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude, twilightEdge(kind, event, venue.lat, venue.lon))
     const segs = event === null ? [] : lightTimeline(kind, event, marks, read?.colorFrom ?? null, read?.colorTo ?? null)
     const seg = (k: 'golden' | 'color' | 'blue') => segs.find((s) => s.key === k) ?? null
     const span = (k: 'golden' | 'color' | 'blue') => {
@@ -503,7 +504,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
         event ??
         [0, 1].map((d) => getTimes(new Date(realNow.getTime() + d * 86_400_000), venue.lat, venue.lon)[kind] as Date | undefined).find((t): t is Date => t instanceof Date && !Number.isNaN(t.getTime()) && t.getTime() > realNow.getTime() - 20 * 60_000) ??
         null
-      const sunSegs = sunEvent === null ? [] : event !== null ? segs : lightTimeline(kind, sunEvent, lightMarks(kind, sunEvent, (t) => getPosition(t, venue.lat, venue.lon).altitude), null, null)
+      const sunSegs = sunEvent === null ? [] : event !== null ? segs : lightTimeline(kind, sunEvent, lightMarks(kind, sunEvent, (t) => getPosition(t, venue.lat, venue.lon).altitude, twilightEdge(kind, sunEvent, venue.lat, venue.lon)), null, null)
       const bar = sunEvent === null ? null : lightBar(kind, sunEvent, sunSegs, peak)
       const moonAt = moon ?? (sunEvent === null ? null : tonightMoon(sunEvent, venue.lat, venue.lon, timeZone))
       const trendWord = strip.length < 2 ? null : strip[strip.length - 1].step > strip[0].step ? 'building' : strip[strip.length - 1].step < strip[0].step ? 'fading' : 'steady'

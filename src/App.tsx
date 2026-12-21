@@ -12,6 +12,7 @@ import { NewBuildNotice } from './components/NewBuildNotice.tsx'
 import { NUMERALS_DEFAULT } from './core/numerals.ts'
 import { NumeralsProvider } from './lib/numerals.tsx'
 import type { LatLon } from './core/geo.ts'
+import { planFramePoints } from './core/planFrame.ts'
 import { DEFAULT_ALTITUDE_FEET } from './core/air.ts'
 import type { ShotType } from './core/shotType.ts'
 import type { ShootKind } from './core/shootWindow.ts'
@@ -2646,8 +2647,9 @@ function App() {
       summary: outcome.summary,
     })
     // Stay on the map and frame everything that was just placed.
-    const placed = outcome.positions.map((p) => p.at)
-    window.setTimeout(() => mapHandle.current?.fitAll([...placed, aim]), 60)
+    /* SIMPLE-8d-1e 4: the same points Back from a plan chip's Weather map frames (src/core/planFrame.ts). */
+    const framed = planFramePoints(outcome.positions, aim)
+    window.setTimeout(() => mapHandle.current?.fitAll(framed), 60)
   }
 
   /*

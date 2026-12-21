@@ -41,7 +41,9 @@ describe('the newest published slot', () => {
     const src = skySourceFor(NOW, NOW, snapToFrame, undefined, published)
     expect(src.kind === 'satellite' ? src.frameAt.toISOString() : null).toBe('2026-12-14T21:40:00.000Z')
     const tag = sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: src.kind === 'satellite' ? src.frameAt : null, timeZone: TZ })
-    expect(tag).toEqual({ text: 'SATELLITE · 4:40p', kind: 'live' })
+    expect(tag).toMatchObject({ text: 'SATELLITE · 4:40p', kind: 'live' })
+    /* SIMPLE-8d-1d 4: the tag carries the frame's own time, which the big time says. */
+    expect(tag.frameAt).toBe(Date.parse('2026-12-14T21:40:00Z'))
   })
 
   it('a slot only one band has is skipped: both bands must answer', async () => {

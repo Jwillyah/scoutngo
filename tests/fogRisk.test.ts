@@ -76,10 +76,10 @@ describe('the line and the windows', () => {
   it('"Fog possible 4–9 AM": the run of high hours ahead, to the end of the last', () => {
     const ahead = [h('2026-11-25T08:00:00Z', 'low'), ...night.map((t) => h(t, 'high')), h('2026-11-25T14:00:00Z', 'low')]
     expect(fogWindows(ahead)).toHaveLength(1)
-    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), ahead, TZ)).toBe('Fog possible 4–9 AM')
+    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), ahead, TZ)).toBe('Fog possible tomorrow 4–9 AM')
   })
   it('"Fog possible …" for a moderate run, "Fog now" and "Fog on the beach" only when seen, and nothing to say', () => {
-    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), night.map((t) => h(t, 'moderate')), TZ)).toBe('Fog possible 4–9 AM')
+    expect(fogPhrase(h('2026-11-25T02:00:00Z', 'low'), night.map((t) => h(t, 'moderate')), TZ)).toBe('Fog possible tomorrow 4–9 AM')
     expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high'), observed: true }, [], TZ)).toBe('Fog now')
     expect(fogPhrase({ ...h('2026-11-25T10:00:00Z', 'high', 'sea'), coastal: true, observed: true }, [], TZ)).toBe('Fog on the beach')
     expect(fogPhrase(h('2026-11-25T10:00:00Z', 'high'), [], TZ)).toBe('Fog possible now')

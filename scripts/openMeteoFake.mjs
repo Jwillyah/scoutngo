@@ -79,6 +79,17 @@ export function fakeAnswer(href, now = new Date()) {
   const day0 = Date.parse(`${first}T00:00:00Z`)
   const hrrr = (n) => (s.models.length === 1 ? s.models[0] === 'gfs_hrrr' : n.endsWith('_gfs_hrrr'))
   const one = { hourly: Object.fromEntries([['time', time], ...names.map((n) => [n, time.map((t, i) => (hrrr(n) && !hrrrSays(n, i) ? null : byDay(n, Math.floor((Date.parse(`${t}:00Z`) - day0) / 86_400_000), value(n))))])]) }
+  /*
+   * SIMPLE-8d-1e 4: the model tide's sea level (src/lib/tideSheetData.ts
+   * modelTideUrl), a 12.42 h swing of ±0.5 m so its turns are there to find.
+   * Inland Open-Meteo Marine answers null every hour (asked 20 Dec at Big
+   * Meadow, 38.52 N 78.44 W); the audits' spots west of 76.5 W are inland, so
+   * there it is null too.
+   */
+  if ('sea_level_height_msl' in one.hourly) {
+    const lon = Number((new URL(unwrapForecast(href)).searchParams.get('longitude') ?? '').split(',')[0])
+    one.hourly.sea_level_height_msl = time.map((t) => (Number.isFinite(lon) && lon < -76.5 ? null : Math.round(50 * Math.cos((2 * Math.PI * (Date.parse(`${t}:00Z`) - day0)) / (12.42 * 3_600_000))) / 100))
+  }
   /* minutely_15: every 15 minutes for the same days, dry (0 mm): no rain is made up here. */
   if (s.quarters.length > 0) {
     const qt = Array.from({ length: s.days * 96 }, (_, i) => new Date(t0 + i * 900_000).toISOString().slice(0, 16))

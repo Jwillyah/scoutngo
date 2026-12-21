@@ -33,6 +33,7 @@ import { ComparePhoto } from './ComparePhoto.tsx'
 import type { BuildCheck } from '../lib/build.ts'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { LatLon } from '../core/geo.ts'
+import { planFramePoints } from '../core/planFrame.ts'
 import { aboutHere, awayDistance, awayLabel, viewCentre } from '../core/awayWords.ts'
 import type { CalCat } from '../core/calendarV2.ts'
 import { loadAirspaceOverlay, type AirspaceOverlay } from '../lib/airspaceOverlay.ts'
@@ -2193,6 +2194,9 @@ export function PlanMode({
       fromPlanChip.current = false
       setMapFrom(null)
       setPage(null)
+      /* SIMPLE-8d-1e 4: and framed as Done landed it, every position and the aim (src/core/planFrame.ts), not where the Weather map left the camera. */
+      const framed = planFramePoints(plan.map((p) => p.position), venue)
+      if (framed.length > 0) window.setTimeout(() => handle.current?.fitAll(framed), 60)
       return
     }
     /* Addendum 4, E3: opened from a Surf · Tide · Wind · Buoys page's map, Back is that page again (src/lib/mapBack.ts). */

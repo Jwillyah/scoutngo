@@ -493,7 +493,8 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
   /* The tide: the nearest station's month of highs and lows, from the start of today. */
   const tide = useTide(open ? venue : null, open ? now : null)
   const stationId = tide.status === 'ok' ? tide.station.id : null
-  const tideNone = tide.status === 'no-station' || tide.status === 'unavailable'
+  /* SIMPLE-8d-1e 4: the model's tide (no NOAA station within 50 km) has no station month to wait for. */
+  const tideNone = tide.status === 'no-station' || tide.status === 'unavailable' || tide.status === 'model'
   useEffect(() => {
     if (!open || key === null || stationId === null) return
     return watchBriefTides(key, stationId, zonedTimeToUtc(today, '00:00', timeZone) ?? now)

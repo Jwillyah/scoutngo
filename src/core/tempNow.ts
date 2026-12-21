@@ -138,6 +138,19 @@ export function feelsNow(feelsForecastC: number | null, forecastC: number | null
   return feelsForecastC + (n.tempC - forecastC)
 }
 
+/**
+ * SIMPLE-8d-1d 4: TODAY'S HIGH AND LOW, ONE PAIR ON EVERY ROW. 14 Dec the
+ * Weather page's header said H 67° (todayHiLo: the reports and the forecast's
+ * hours) while its 7-day row said 68° (the six-model blend's daily high, which
+ * todayRow only widened with the reports when there were some). Today's row,
+ * the header, the 7 days page and the home's tile all say the day's own pair
+ * (src/lib/tempNowHere.ts); the blend's day only where the day's own is not
+ * known.
+ */
+export function todayShown(lo: number | null, hi: number | null, day: { loC: number | null; hiC: number | null }): { lo: number | null; hi: number | null } {
+  return { lo: day.loC ?? lo, hi: day.hiC ?? hi }
+}
+
 /** A week row's low and high for today, with the day's own (todayHiLo) in them: the reports can only widen the forecast's range. */
 export function todayRow(lo: number | null, hi: number | null, day: DayHiLo): { lo: number | null; hi: number | null } {
   if (!day.observed) return { lo, hi }

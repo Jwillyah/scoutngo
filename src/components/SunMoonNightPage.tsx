@@ -277,7 +277,7 @@ export function NightView({ venue, timeZone, now }: { venue: LatLon; timeZone: s
     <>
       <section className="dcard smn__hero smn__hero--night" aria-label="The night">
         <div className="smn__heroText">
-          <p className="dcard__label smn__kicker num">{n.isNow ? `Now · ${clock(now)}` : `Tonight · dark ${clock(n.at)}`}</p>
+          <p className="dcard__label smn__kicker num">{n.isNow ? `Now · ${clock(now)}` : `Tonight · last light ${clock(n.at)}`}</p>
           <p className="smn__title num">{words.title}</p>
           <p className="smn__line num">{words.line}</p>
         </div>

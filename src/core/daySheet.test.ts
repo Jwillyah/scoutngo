@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayWords, daySheet, lightEdges, lightWord, shiftDate, warningsLine, type DayWx } from './daySheet.ts'
-import { sunApparentCrossings2, sunRiseSet2, sunPosition2 } from './ephemeris2.ts'
+import { sunApparentCrossings2, sunRiseSet2, sunPosition2, sunGeometricCrossings2 } from './ephemeris2.ts'
 import { formatClock, zonedTimeToUtc } from './timezone.ts'
 
 /*
@@ -66,7 +66,8 @@ describe('S4.7 fixture: the edges of the light', () => {
     })
   }
   it('blue is -4° to -6°: both ends within 2 min of the second ephemeris', () => {
-    const dark = sunApparentCrossings2(dayFrom, dayTo, LAT, LON, -6)
+    /* SIMPLE-8d-1e 4: the -6° ends are first and last light, civil dawn and dusk, the geometric -6°. */
+    const dark = sunGeometricCrossings2(dayFrom, dayTo, LAT, LON, -6)
     expect(Math.abs(e.blueFrom!.getTime() - dark.find((x) => x.rising)!.at.getTime())).toBeLessThanOrEqual(TOL)
     expect(Math.abs(e.blueTo!.getTime() - dark.find((x) => !x.rising)!.at.getTime())).toBeLessThanOrEqual(TOL)
     expect(e.blueFrom!.getTime()).toBeLessThan(e.colorFrom!.getTime())
