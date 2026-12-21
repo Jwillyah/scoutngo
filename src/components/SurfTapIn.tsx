@@ -15,7 +15,7 @@ import { surfWeekRows } from '../core/surfWeekRows.ts'
 import { KT_PER_MPS } from '../core/windViewport.ts'
 import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
-import type { TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
 import { useBuoyPage, type BuoyPageData } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -175,7 +175,7 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
     {
       label: 'Tide',
       value: turn === null ? '—' : `${turn.kind === 'high' ? 'High' : 'Low'} ${formatShortClock(turn.at, timeZone)}`,
-      detail: turn === null ? (tide.status === 'no-station' ? 'no tide station near here' : 'not in NOAA’s table yet') : `then ${turn.kind === 'high' ? 'falling' : 'rising'}`,
+      detail: turn === null ? tideNoneWords(tide, { waiting: 'not in NOAA’s table yet', reason: false }) : `then ${turn.kind === 'high' ? 'falling' : 'rising'}`,
     },
     {
       label: drivingPartLabel(swell),

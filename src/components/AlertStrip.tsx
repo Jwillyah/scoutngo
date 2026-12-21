@@ -7,9 +7,10 @@ import type { StripLine, StripTone } from '../core/alertStrip.ts'
  * the first screen. A tap opens the NWS's own text for each alert (its
  * headline, its description, who issued it, its page on weather.gov) in a
  * sheet over the home; with only fog on it, the tap opens the Weather page.
- * In a storm the measured facts (src/core/stormFacts.ts) take the second row.
+ * In a storm the measured facts (src/core/stormFacts.ts) take the second row,
+ * and the sheet says every one known over each alert's text (SIMPLE-8d-2, 0.1).
  */
-export function AlertStrip({ lines, all, tone, facts, onFog }: { lines: readonly StripLine[]; all: readonly StripLine[]; tone: StripTone | null; facts: string | null; onFog: () => void }) {
+export function AlertStrip({ lines, all, tone, facts, sheetFacts, onFog }: { lines: readonly StripLine[]; all: readonly StripLine[]; tone: StripTone | null; facts: string | null; sheetFacts?: (event: string) => string[]; onFog: () => void }) {
   const [open, setOpen] = useState(false)
   const alerts = all.filter((l) => l.kind === 'alert')
   const fog = all.find((l) => l.kind === 'fog') ?? null
@@ -58,6 +59,16 @@ export function AlertStrip({ lines, all, tone, facts, onFog }: { lines: readonly
               {alerts.map((l) => (
                 <section key={l.words} className="halerts__item" data-tone={l.tone}>
                   <h2 className="halerts__event">{l.words}</h2>
+                  {(() => {
+                    const known = l.alert === null || sheetFacts === undefined ? [] : sheetFacts(l.alert.event)
+                    return known.length === 0 ? null : (
+                      <ul className="halerts__facts" data-sheet-facts aria-label="Measured">
+                        {known.map((f) => (
+                          <li key={f}>{f}</li>
+                        ))}
+                      </ul>
+                    )
+                  })()}
                   {l.alert?.headline ? <p className="halerts__headline">{l.alert.headline}</p> : null}
                   {l.alert?.description ? <p className="halerts__text">{l.alert.description}</p> : <p className="halerts__text">The NWS gave no text with it.</p>}
                   <p className="halerts__by">

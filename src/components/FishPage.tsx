@@ -5,7 +5,7 @@ import { bodyPosition } from '../core/sun.ts'
 import { groundOf } from '../core/homeDay.ts'
 import { fishModel, fishWeek, fishWeekHero } from '../lib/fishPage.ts'
 import { fetchWeatherExtras, type Hourly } from '../lib/tideSheetData.ts'
-import { useTide } from '../lib/useTide.ts'
+import { tideNoneWords, useTide } from '../lib/useTide.ts'
 import { useTideSheet } from '../lib/useTideSheet.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import type { Units } from '../lib/units.ts'
@@ -98,7 +98,7 @@ export function FishPage({ venue, placeName, timeZone, units, now, onBack }: Fis
         ) : tide.status === 'ok' ? (
           <TideCurve variant="chart" curve={tide.predictions.curve} from={model.window.from} to={model.window.to} timeZone={timeZone} now={now} marks={model.marks} band={model.best} label="The water level from two hours ago to twelve ahead, with now and each tide turn marked." />
         ) : (
-          <p className="tcurve__none">{tide.status === 'no-station' ? 'No tide station near enough to draw the water here.' : tide.status === 'unavailable' ? tide.reason : 'Waiting for NOAA.'}</p>
+          <p className="tcurve__none">{tideNoneWords(tide, { waiting: 'Waiting for NOAA.' })}</p>
         )
       }
       rows={week7 ? [] : model.rows}

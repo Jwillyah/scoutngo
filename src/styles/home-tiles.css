@@ -251,6 +251,15 @@
 .halerts__text {
   white-space: pre-line;
 }
+/* SIMPLE-8d-2, 0.1: the measured facts over each alert's NWS text, each with its station and time. */
+.halerts__facts {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.4;
+}
 .halerts__by {
   color: var(--grey-1);
 }

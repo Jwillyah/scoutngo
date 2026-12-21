@@ -23,7 +23,7 @@ import { useBuoyPage } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
 import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
-import type { TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
 import { FieldReportCard } from './FieldReportCard.tsx'
@@ -486,7 +486,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
         {tide.status === 'ok' ? (
           <TideCurve variant="chart" curve={tide.predictions.curve} from={hFrom} to={hTo} timeZone={timeZone} now={now} marks={marks} label="The water level over the same 24 hours, high and low marked." />
         ) : (
-          <p className="sglass__none">{tide.status === 'no-station' ? 'No tide station near here.' : 'Not in NOAA’s table yet.'}</p>
+          <p className="sglass__none">{tideNoneWords(tide, { waiting: 'Not in NOAA’s table yet.', reason: false })}</p>
         )}
         <ul className="sglass__legend" aria-label="The colours">
           {SURF_QUALITY_STEPS.map((s) => (

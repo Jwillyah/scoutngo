@@ -71,7 +71,7 @@ import type { PlanCoverage, PlannedPosition } from '../lib/plan.ts'
 import type { GenerationState } from '../lib/generation.ts'
 import type { DesiredShot } from '../lib/shotList.ts'
 import type { FieldPack } from '../lib/fieldPack.ts'
-import type { TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
 import type { VenueWindow } from '../lib/venue.ts'
 import { effectiveSensor, type KitProfile as KitProfileType } from '../core/kit.ts'
 import type { OpticSelection } from '../core/optics.ts'
@@ -2344,11 +2344,7 @@ export function PlanMode({
   const cloudLayerHours = useMemo(() => [hoursOnBar(briefHours, 'cloud_cover_low', span), hoursOnBar(briefHours, 'cloud_cover_mid', span), hoursOnBar(briefHours, 'cloud_cover_high', span)] as const, [briefHours, span])
   const tideWeek = useTideWeek(tide.status === 'ok' ? tide.station.id : null, span, timelineLayer === 'tide')
   const tideProblem =
-    tide.status === 'no-station'
-      ? `No tide station near here (nearest ${tide.nearestName}, ${Math.round(tide.nearestKm)} km)`
-      : tide.status === 'unavailable'
-        ? tide.reason
-        : (tideWeek?.problem ?? null)
+    tide.status === 'no-station' || tide.status === 'unavailable' ? tideNoneWords(tide, { waiting: '' }) : (tideWeek?.problem ?? null)
   /* The marker's readout for clouds and tide (the wind layer writes its own from the same point). */
   const markerLines = useMemo<string[]>(() => {
     if (scrubbedAt === null) return []

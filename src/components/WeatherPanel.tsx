@@ -11,7 +11,7 @@ import {
   type WindHeight,
 } from '../core/windHeight.ts'
 import { formatClock } from '../core/timezone.ts'
-import type { TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
 import { formatRange, windIn, windUnitLabel, type Units } from '../lib/units.ts'
 import { stationLabel } from '../core/tideWater.ts'
 
@@ -238,14 +238,7 @@ export function WeatherPanel({
           <>
             <p className="wx__value num">{DASH}</p>
             <p className="wx__note">
-              {tide.status === 'no-station'
-                ? `No station near this venue. The closest is ${formatRange(
-                    tide.nearestKm * 1000,
-                    units.distance,
-                  )} away.`
-                : tide.status === 'unavailable'
-                  ? tide.reason
-                  : 'Waiting for NOAA.'}
+              {tideNoneWords(tide, { waiting: 'Waiting for NOAA.', away: (km) => formatRange(km * 1000, units.distance) })}
             </p>
           </>
         ) : (

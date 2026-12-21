@@ -1,11 +1,11 @@
 import { retrying } from './retrying.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import { STATION_USABLE_KM, type TideExtreme, type TideStation } from '../core/tide.ts'
+import { nearestStation, STATION_USABLE_KM, type TideExtreme, type TideStation } from '../core/tide.ts'
 import { tideStationOrder } from '../core/tideWater.ts'
 import { fetchPredictions, fetchStations, storedStations, type TidePredictions } from './noaa.ts'
 import { fetchModelTide, savedMonthExtremes } from './tideSheetData.ts'
-import { modelTideTurns, modelTideWanted, MODEL_TIDE_NAME, nearestStationKm } from '../core/modelTide.ts'
+import { MODEL_TIDE_ON, modelTideTurns, modelTideWanted, MODEL_TIDE_NAME } from '../core/modelTide.ts'
 import { coastFacing } from './coast.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 
@@ -141,14 +141,20 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
      * and if the model has nothing, the old road below (a distant station, or
      * none near).
      */
-    const nearKm = nearestStationKm({ lat, lon }, stations.stations)
-    if (modelTideWanted(nearKm)) {
+    const closest = nearestStation({ lat, lon }, stations.stations)
+    const nearKm = closest?.distanceKm ?? null
+    if (MODEL_TIDE_ON && modelTideWanted(nearKm)) {
       const model = await fetchModelTide({ lat, lon })
       const extremes = model === null ? [] : modelTideTurns(model.value.times, model.value.values[MODEL_TIDE_NAME])
       if (extremes.length > 0) {
         setInfo({ status: 'model', extremes, nearestKm: nearKm })
         return true
       }
+    }
+    /* SIMPLE-8d-2, 0.2: the model off, no NOAA station within MODEL_TIDE_KM is no tide station nearby, said on every screen (tideNoneWords); never a wait for NOAA. */
+    if (!MODEL_TIDE_ON && closest !== null && modelTideWanted(nearKm)) {
+      setInfo({ status: 'no-station', nearestKm: closest.distanceKm, nearestName: closest.station.name })
+      return true
     }
 
     const beach = await beachFor({ lat, lon })
@@ -204,6 +210,25 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
   })
 }
 
+/** For tests: the spot's answer, asked as useTide asks it, once it is no longer loading. */
+export function tideAnswer(at: LatLon, shootAt: Date): Promise<TideInfo> {
+  const key = `${spotKey(at)},${shootAt.toISOString().slice(0, 10)}`
+  const out = tideOutsideUs(at.lat, at.lon)
+  if (out !== null) return Promise.resolve(out)
+  return new Promise((done) => {
+    const check = () => {
+      const t = tides.get(key)
+      if (t === undefined || t.status === 'loading') return false
+      tideListeners.delete(check)
+      done(t)
+      return true
+    }
+    tideListeners.add(check)
+    askTide(key, at.lat, at.lon, shootAt)
+    check()
+  })
+}
+
 export function useTide(venue: LatLon | null, shootAt: Date | null): TideInfo {
   /* Primitives, so a new object identity each render does not refetch. */
   const lat = venue?.lat ?? null
@@ -233,6 +258,23 @@ export function useTide(venue: LatLon | null, shootAt: Date | null): TideInfo {
 
   if (key === null || lat === null || lon === null) return { status: 'idle' }
   return tideOutsideUs(lat, lon) ?? tides.get(key) ?? { status: 'loading' }
+}
+
+/** What every screen says where there is no tide station within MODEL_TIDE_KM (SIMPLE-8d-2, 0.2). */
+export const NO_TIDE_STATION = 'No tide station nearby'
+
+/**
+ * THE WORDS WHERE THERE IS NO TIDE TO SHOW (SIMPLE-8d-2, 0.2), one selector
+ * for every screen: no station nearby says so (and, given `away`, how far the
+ * closest is); NOAA's own failure says its reason (unless `reason` is false);
+ * still asking says the screen's own `waiting` words. A model status (off,
+ * src/core/modelTide.ts MODEL_TIDE_ON) has no NOAA station nearby either.
+ */
+export function tideNoneWords(tide: TideInfo, o: { waiting: string; reason?: boolean; away?: (km: number) => string }): string {
+  if (tide.status === 'no-station') return o.away === undefined ? NO_TIDE_STATION : `${NO_TIDE_STATION}. The closest, ${tide.nearestName}, is ${o.away(tide.nearestKm)} away.`
+  if (tide.status === 'model') return NO_TIDE_STATION
+  if (tide.status === 'unavailable' && o.reason !== false) return tide.reason
+  return o.waiting
 }
 
 /** How far a station may be and still be shown at all. Re-exported for the UI. */

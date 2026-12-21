@@ -160,6 +160,40 @@ export function gustSources(obs: StationGustIn | null): GustSource[] {
 /** A gust said as "Now" is at most this old: a peak from an hour back is not now. */
 export const GUST_NOW_MS = 30 * 60_000
 
+/* ------------------------------------------------ which fact fits which alert */
+
+export type AlertFactKind = 'gust' | 'water'
+
+/**
+ * WHICH READING FITS THE ALERT (SIMPLE-8d-2, 0.1). One table, read from
+ * the NWS event name, first match wins (the water's rows first: "Storm Surge
+ * Warning" is water, not storm). A wind alert says the gust, a water alert
+ * the level against NOAA's prediction. High surf is water: the warning is
+ * waves at the shore, and the level is the one measured thing that goes with
+ * them. A name in no row keeps the old rule (water when known, else gust).
+ */
+export const ALERT_FACT_TABLE: readonly (readonly [RegExp, AlertFactKind])[] = [
+  [/\bstorm surge\b/i, 'water'],
+  [/\bflood\b/i, 'water'],
+  [/\bhigh surf\b/i, 'water'],
+  [/\btsunami\b/i, 'water'],
+  [/\bgale\b/i, 'gust'],
+  [/\bhurricane\b/i, 'gust'],
+  [/\btropical storm\b/i, 'gust'],
+  [/^\s*storm (warning|watch)\s*$/i, 'gust'],
+  [/\bsmall craft\b/i, 'gust'],
+  [/\b(high|extreme|brisk) wind\b/i, 'gust'],
+  [/\bwind advisory\b/i, 'gust'],
+  [/\bsevere thunderstorm\b/i, 'gust'],
+]
+
+/** The fact the alert's own name asks for; null when its name is in no row of ALERT_FACT_TABLE. */
+export function alertFactKind(event: string | null): AlertFactKind | null {
+  if (event === null) return null
+  for (const [re, kind] of ALERT_FACT_TABLE) if (re.test(event)) return kind
+  return null
+}
+
 /**
  * THE ONE FACTS LINE UNDER THE WARNING (SIMPLE-8d-1d, 6). The strip has two
  * one-line rows, the warning and this, so this says ONE measured fact, at
@@ -169,14 +203,32 @@ export const GUST_NOW_MS = 30 * 60_000
  * Before the warning starts (shown from 3 h ahead, src/core/stormWords.ts
  * STORM_AHEAD_MS), "Peak gust 9 kt · Cape Henry 9:30 AM" under it read as
  * the warning's gust. Then the gust is "Now: gusts 9 kt", only while the
- * reading is GUST_NOW_MS old or less, else nothing. The water leads when it
- * is known: it is measured against NOAA's own prediction at the station,
- * whatever the warning is.
+ * reading is GUST_NOW_MS old or less, else nothing.
+ *
+ * SIMPLE-8d-2, 0.1: the fact that fits the warning leads (alertFactKind):
+ * a Gale Warning says the gust, a Coastal Flood Warning the water. When that
+ * one is not known, the other is said; a name the table does not know keeps
+ * the old order, water first.
  */
-export function stormFactLine(i: { water: string | null; gust: PeakGust | null; started: boolean; now: Date; wind: (mps: number) => string; clock: (d: Date) => string }): string | null {
-  if (i.water !== null) return i.water
-  if (i.gust === null) return null
-  if (i.started) return peakGustWords(i.gust, i.wind, i.clock)
-  const age = i.now.getTime() - i.gust.at.getTime()
-  return age <= GUST_NOW_MS && age >= -10 * 60_000 ? `Now: gusts ${i.wind(i.gust.kt * KT)}` : null
+export function stormFactLine(i: { event?: string | null; water: string | null; gust: PeakGust | null; started: boolean; now: Date; wind: (mps: number) => string; clock: (d: Date) => string }): string | null {
+  const gustLine = (): string | null => {
+    if (i.gust === null) return null
+    if (i.started) return peakGustWords(i.gust, i.wind, i.clock)
+    const age = i.now.getTime() - i.gust.at.getTime()
+    return age <= GUST_NOW_MS && age >= -10 * 60_000 ? `Now: gusts ${i.wind(i.gust.kt * KT)}` : null
+  }
+  if (alertFactKind(i.event ?? null) === 'gust') return gustLine() ?? i.water
+  return i.water ?? gustLine()
+}
+
+/**
+ * THE SHEET'S READINGS (SIMPLE-8d-2, 0.1): over each alert's NWS text,
+ * every fact known, each with its station and time, the one that fits the
+ * alert first. Empty when none is known: never a word that the water or the
+ * wind is fine.
+ */
+export function alertSheetFacts(i: { event: string; water: string | null; gust: PeakGust | null; wind: (mps: number) => string; clock: (d: Date) => string }): string[] {
+  const gust = i.gust === null ? null : peakGustWords(i.gust, i.wind, i.clock)
+  const order = alertFactKind(i.event) === 'gust' ? [gust, i.water] : [i.water, gust]
+  return order.filter((x): x is string => x !== null)
 }

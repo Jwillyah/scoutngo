@@ -22,7 +22,7 @@ import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST, TIDE_PAGE_ROWS } from '../confi
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { TapInPage } from './TapInPage.tsx'
 import { TideCurve } from './TideCurve.tsx'
-import { useTide, type TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, useTide, type TideInfo } from '../lib/useTide.ts'
 import { useTideSheet, type TideSheetData } from '../lib/useTideSheet.ts'
 import { formatRange, formatWind, type Units } from '../lib/units.ts'
 import { DCard, DetailShell } from './DetailShell.tsx'
@@ -134,11 +134,7 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
           sub:
             tide.status === 'model'
               ? modelTideWords(tide.extremes, now, (d) => formatClock(d, timeZone))
-              : tide.status === 'no-station'
-              ? `No tide station near here. The closest, ${tide.nearestName}, is ${formatRange(tide.nearestKm * 1000, units.distance)} away.`
-              : tide.status === 'unavailable'
-                ? tide.reason
-                : 'Waiting for NOAA.',
+              : tideNoneWords(tide, { waiting: 'Waiting for NOAA.', away: (km) => formatRange(km * 1000, units.distance) }),
         }}
       />
     )
@@ -401,11 +397,7 @@ export function TideContent({ now, tide, data, venue, placeName, timeZone, units
         {kicker}
         <p className="dhead__big">—</p>
         <p className="dhead__line">
-          {tide.status === 'no-station'
-            ? `No tide station near here. The closest, ${tide.nearestName}, is ${formatRange(tide.nearestKm * 1000, units.distance)} away.`
-            : tide.status === 'unavailable'
-              ? tide.reason
-              : 'Waiting for NOAA.'}
+          {tideNoneWords(tide, { waiting: 'Waiting for NOAA.', away: (km) => formatRange(km * 1000, units.distance) })}
         </p>
       </div>
     )

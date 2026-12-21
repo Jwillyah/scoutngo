@@ -100,10 +100,10 @@ describe('the model tide only beyond 50 km of every NOAA station (item 4)', () =
     expect(modelTideWanted(null)).toBe(true)
     expect(distanceMeters(at49, STATIONS[0].at) / 1000).toBeCloseTo(k49, 6)
   })
-  it('useTide asks the model only when modelTideWanted says so, before any station is tried', () => {
-    const i = USETIDE_SRC.indexOf('if (modelTideWanted(nearKm))')
+  it('useTide asks the model only when it is on (SIMPLE-8d-2, 0.2: it is off) and modelTideWanted says so, before any station is tried', () => {
+    const i = USETIDE_SRC.indexOf('if (MODEL_TIDE_ON && modelTideWanted(nearKm))')
     expect(i).toBeGreaterThan(0)
-    expect(USETIDE_SRC).toContain('const nearKm = nearestStationKm({ lat, lon }, stations.stations)')
+    expect(USETIDE_SRC).toContain('const nearKm = closest?.distanceKm ?? null')
     expect(i).toBeLessThan(USETIDE_SRC.indexOf('const beach = await beachFor({ lat, lon })'))
     expect(USETIDE_SRC.match(/fetchModelTide\(/g)?.length).toBe(1)
   })

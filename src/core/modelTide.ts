@@ -15,6 +15,12 @@ import type { LatLon } from './geo.ts'
 import { nearestStations, type TideExtreme, type TideStation } from './tide.ts'
 
 export const MODEL_TIDE_KM = 50
+/**
+ * OFF (SIMPLE-8d-2, 0.2; Jwilly, 21 Dec): the model tide is not asked for and
+ * not shown. Past MODEL_TIDE_KM the spot has no tide station nearby, and says
+ * so (src/lib/useTide.ts tideNoneWords). Kept, not deleted: true asks again.
+ */
+export const MODEL_TIDE_ON: boolean = false
 export const MODEL_TIDE_LABEL = 'model tide · approx'
 export const MODEL_TIDE_NAME = 'sea_level_height_msl'
 const FT_PER_M = 3.28084

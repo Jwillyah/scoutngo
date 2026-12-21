@@ -20,7 +20,7 @@ import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
 import type { WeatherMapLayer } from '../core/weatherMapRoute.ts'
 import { skyNowHere, type SkyObs } from './skyNowHere.ts'
 import type { Hourly } from './tideSheetData.ts'
-import type { TideInfo } from './useTide.ts'
+import { tideNoneWords, type TideInfo } from './useTide.ts'
 import { windAt, type WindNow } from './windNow.ts'
 
 /** The sky word now at a spot: the home's selector (TileHome's `cond`), on the same briefing hours and station report. */
@@ -48,6 +48,8 @@ export function sunriseChipValue(now: Date, lat: number, lon: number, timeZone: 
  */
 export function tideStationLine(tide: TideInfo): string | null {
   if (tide.status === 'model') return `Tide · ${MODEL_TIDE_LABEL}`
+  /* SIMPLE-8d-2, 0.2: no station within 50 km says so on the strip too (src/lib/useTide.ts tideNoneWords). */
+  if (tide.status === 'no-station') return tideNoneWords(tide, { waiting: '' })
   return tide.status === 'ok' ? `Tide · ${tideStationShort(stationLabel(tide.station))}` : null
 }
 

@@ -82,9 +82,9 @@ import { SkyGlass } from './SkyGlass.tsx'
 import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormNow, stormTiles, surfTileState, warningCard } from '../core/stormWords.ts'
-import { gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
+import { alertSheetFacts, gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
-import { savedTideNear, useTide } from '../lib/useTide.ts'
+import { savedTideNear, tideNoneWords, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { stationLabel } from '../core/tideWater.ts'
 import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
@@ -298,14 +298,20 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const surge = tideOk === null ? null : waterAnomalyFt(level, tideOk.predictions.curve, now)
   const peak = warn === null ? null : nearestPeakGust(gustSources(obs), now)
   /* SIMPLE-8d-1d, 6: one fact, two parts at most; before the warning starts the gust is "Now: gusts 9 kt" or nothing (src/core/stormFacts.ts stormFactLine). */
+  /* SIMPLE-8d-2, 0.1: the fact that fits the warning's name leads (src/core/stormFacts.ts alertFactKind); the sheet says every fact known over each alert's text. */
+  const waterFact = surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`
+  const factWind = (mps: number) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`
+  const factClock = (d: Date) => formatClock(d, timeZone)
   const stormLine = stormFactLine({
-    water: surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
+    event: warn?.what ?? null,
+    water: waterFact,
     gust: peak,
     started: warn === null || warn.onset === null || warn.onset.getTime() <= now.getTime(),
     now,
-    wind: (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`,
-    clock: (d) => formatClock(d, timeZone),
+    wind: factWind,
+    clock: factClock,
   })
+  const sheetFacts = (event: string) => (warn === null ? [] : alertSheetFacts({ event, water: waterFact, gust: peak, wind: factWind, clock: factClock }))
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
@@ -738,7 +744,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               const w = shown.weather?.data ?? null
               return w?.rain != null && nowcastValid(savedAt, now, online) ? (rainLine(w.rain, w.rainHours, now, timeZone)?.text ?? null) : null
             })()}
-            alerts={<AlertStrip {...strip} facts={warn === null ? null : stormLine} onFog={() => onOpen('weather')} />}
+            alerts={<AlertStrip {...strip} facts={warn === null ? null : stormLine} sheetFacts={sheetFacts} onFog={() => onOpen('weather')} />}
           />
           </Suspense>
         </main>
@@ -746,7 +752,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {weatherHome ? null : (
       <>
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
-      <AlertStrip {...strip} facts={warn === null ? null : stormLine} onFog={() => onOpen('weather-fog')} />
+      <AlertStrip {...strip} facts={warn === null ? null : stormLine} sheetFacts={sheetFacts} onFog={() => onOpen('weather-fog')} />
       <main className={oneColumn ? 'homep__body homep__body--scroll' : 'homep__body'}>
         {moment === null ? null : moment.kind === 'rain' ? (
           /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */
@@ -868,7 +874,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
        */
       if (head === null) {
         if (tideHere.status === 'loading' || tideHere.status === 'idle') return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
-        if (tideHere.status === 'no-station') return { label: 'Tide', value: { text: 'None near' }, line: [{ text: 'no tide station near' }], pic: null }
+        /* SIMPLE-8d-2, 0.2: the one wording (src/lib/useTide.ts tideNoneWords). */
+        if (tideHere.status === 'no-station') return { label: 'Tide', value: { text: '—' }, line: [{ text: tideNoneWords(tideHere, { waiting: '' }) }], pic: null }
         return { label: 'Tide', value: null, line: [{ text: "the tide table didn't load" }], pic: null }
       }
       const turns = p.data.turns.map((x) => ({ at: new Date(x.at), feet: x.feet, kind: x.kind }))

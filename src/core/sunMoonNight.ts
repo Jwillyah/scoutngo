@@ -63,8 +63,16 @@ const sunAlt = (lat: number, lon: number) => (t: Date) => getPosition(t, lat, lo
 
 /**
  * Every edge of the light between two instants, sorted. Evening: golden (+6°)
- * · sunset · blue (−4°) · dark (−6°). Morning: dawn (−6°, blue begins) · glow
- * (−4°) · sunrise · day (+6°, golden ends). The Sky page's own marks.
+ * · sunset · blue (−4°) · dark (−6°, last light, civil dusk). Morning: dawn
+ * (−6°, first light, civil dawn) · glow (−4°) · sunrise · day (+6°, golden
+ * ends). The Sky page's own marks.
+ *
+ * SIMPLE-8d-2, 0.3: the morning's First light phase starts at dawn, the −6°
+ * the page says "First light" for (src/core/lastLight.ts civilDawn); it
+ * started at the glow's −4°, so from 6:43 to 6:55 the hero said "Blue hour"
+ * under a "First light 6:43 AM". The mirror holds: the evening's Blue hour
+ * ends at last light, civil dusk, where Dark starts. The glow stays an edge
+ * (the day sheet's colour starts there) but starts no new phase.
  */
 export function sunBoundaries(from: Date, to: Date, lat: number, lon: number): Boundary[] {
   const alt = sunAlt(lat, lon)
@@ -88,7 +96,7 @@ export function sunBoundaries(from: Date, to: Date, lat: number, lon: number): B
     }
     if (usable(times.sunrise)) {
       const [dawn, glow, rise, day] = lightMarks('sunrise', times.sunrise, alt, twilightEdge('sunrise', times.sunrise, lat, lon))
-      push('dawn', dawn.at, 'blue')
+      push('dawn', dawn.at, 'first-light')
       push('glow', glow.at, 'first-light')
       push('sunrise', rise.at, 'golden')
       push('day', day.at, 'day')
@@ -102,7 +110,7 @@ function phaseByHeight(alt: number, falling: boolean): SunPhase {
   if (alt >= 6) return 'day'
   if (alt >= -0.833) return 'golden'
   if (alt >= -4) return falling ? 'afterglow' : 'first-light'
-  if (alt >= -6) return 'blue'
+  if (alt >= -6) return falling ? 'blue' : 'first-light'
   return 'dark'
 }
 
@@ -127,7 +135,8 @@ export function sunHero(now: Date, lat: number, lon: number): SunHero {
   const after = b.filter((x) => x.at.getTime() > now.getTime())
   const falling = getPosition(new Date(now.getTime() + MIN), lat, lon).altitude < p.altitude
   const phase = before.length > 0 ? before[before.length - 1].starts : phaseByHeight(p.altitude, falling)
-  const endsAt = after[0]?.at ?? null
+  /* An edge that starts the same phase (the morning glow, inside First light) does not end it. */
+  const endsAt = after.find((x) => x.starts !== phase)?.at ?? null
   const nextEvent = after.find((x) => x.kind === 'sunset' || x.kind === 'sunrise') ?? null
   const nextGolden = after.find((x) => x.kind === 'golden' || x.kind === 'sunrise')?.at ?? null
   return {
