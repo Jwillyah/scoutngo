@@ -29,6 +29,11 @@ describe('S2.6 the Drone tile says the speed once', () => {
     expect(droneTileWords('28 kt', null, '0 ft zone', null)).toEqual({ value: 'FAA approval', line: 'needed · 0 ft zone' })
     expect(droneTileWords(null, null, null, '20')).toEqual({ value: null, line: null })
   })
+  it('too windy and an FAA blocker: both shown, too windy leads (SIMPLE-8d-1d, 7)', () => {
+    expect(droneTileWords('28 kt', 'Too windy', '0 ft zone', '20')).toEqual({ value: 'Too windy', line: 'FAA approval also needed' })
+    /* Under the limit the blocker is the worst, and leads as before. */
+    expect(droneTileWords('12 kt', 'Breezy', '0 ft zone', '20')).toEqual({ value: 'FAA approval', line: 'needed · 0 ft zone' })
+  })
   it('the TileHome builds its line through droneTileWords (one place for the words)', () => {
     const src = readFileSync('src/components/TileHome.tsx', 'utf8')
     expect(src).toMatch(/droneTileWords\(dSpeed, dTag, blocker\?\.why \?\? null,/)

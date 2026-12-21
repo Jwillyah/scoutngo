@@ -154,3 +154,29 @@ export function gustSources(obs: StationGustIn | null): GustSource[] {
   const reports = (obs.reports ?? []).map((r) => ({ label: airportName(r.id), km: r.km, at: r.at, gustKt: parseMetarWind(r.raw)?.gustKt ?? null, raw: r.raw }))
   return [...reports, { label: obs.label, km: obs.km, at: obs.at, gustKt: obs.rawGustMps === null ? null : Math.round(obs.rawGustMps / KT) }]
 }
+
+/* ------------------------------------------------------------ the line */
+
+/** A gust said as "Now" is at most this old: a peak from an hour back is not now. */
+export const GUST_NOW_MS = 30 * 60_000
+
+/**
+ * THE ONE FACTS LINE UNDER THE WARNING (SIMPLE-8d-1d, 6). The strip has two
+ * one-line rows, the warning and this, so this says ONE measured fact, at
+ * most two parts ("Water +2 ft above normal · Sewells Point 9:30 AM"): the
+ * two facts joined made four, past the right edge at 390 px.
+ *
+ * Before the warning starts (shown from 3 h ahead, src/core/stormWords.ts
+ * STORM_AHEAD_MS), "Peak gust 9 kt · Cape Henry 9:30 AM" under it read as
+ * the warning's gust. Then the gust is "Now: gusts 9 kt", only while the
+ * reading is GUST_NOW_MS old or less, else nothing. The water leads when it
+ * is known: it is measured against NOAA's own prediction at the station,
+ * whatever the warning is.
+ */
+export function stormFactLine(i: { water: string | null; gust: PeakGust | null; started: boolean; now: Date; wind: (mps: number) => string; clock: (d: Date) => string }): string | null {
+  if (i.water !== null) return i.water
+  if (i.gust === null) return null
+  if (i.started) return peakGustWords(i.gust, i.wind, i.clock)
+  const age = i.now.getTime() - i.gust.at.getTime()
+  return age <= GUST_NOW_MS && age >= -10 * 60_000 ? `Now: gusts ${i.wind(i.gust.kt * KT)}` : null
+}

@@ -74,6 +74,8 @@ export interface WarningCard {
   url: string | null
   /** "Gale Warning · until 6:00 PM · NWS". */
   words: string
+  /** When it starts (SIMPLE-8d-1d, 6): a card shown within STORM_AHEAD_MS of its onset has not started yet; null, in force now. */
+  onset: Date | null
 }
 
 const rank = (event: string) => STORM_EVENTS.indexOf(event)
@@ -92,7 +94,7 @@ export function warningCard(alerts: readonly StormAlertIn[], now: Date, clock: (
   const a = stormWarnings(alerts, now)[0]
   if (a === undefined) return null
   const until = a.ends === null ? 'no end time given' : `until ${clock(a.ends)}`
-  return { what: a.event, until, source: 'NWS', url: a.url, words: `${a.event} · ${until} · NWS` }
+  return { what: a.event, until, source: 'NWS', url: a.url, words: `${a.event} · ${until} · NWS`, onset: a.onset ?? null }
 }
 
 /* ------------------------------------------------------- storm mode now */

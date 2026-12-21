@@ -82,7 +82,7 @@ import { SkyGlass } from './SkyGlass.tsx'
 import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormNow, stormTiles, surfTileState, warningCard } from '../core/stormWords.ts'
-import { gustSources, nearestPeakGust, peakGustWords, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
+import { gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
 import { savedTideNear, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
@@ -297,10 +297,15 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const level = useWaterLevel(tideOk?.station.id ?? null)
   const surge = tideOk === null ? null : waterAnomalyFt(level, tideOk.predictions.curve, now)
   const peak = warn === null ? null : nearestPeakGust(gustSources(obs), now)
-  const stormFacts = [
-    surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
-    peak === null ? null : peakGustWords(peak, (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`, (d) => formatClock(d, timeZone)),
-  ].filter((x): x is string => x !== null)
+  /* SIMPLE-8d-1d, 6: one fact, two parts at most; before the warning starts the gust is "Now: gusts 9 kt" or nothing (src/core/stormFacts.ts stormFactLine). */
+  const stormLine = stormFactLine({
+    water: surge === null || level === null || tideOk === null ? null : `Water ${waterWords(surge, units.distance)} · ${stationLabel(tideOk.station)} ${formatClock(level.at, timeZone)}`,
+    gust: peak,
+    started: warn === null || warn.onset === null || warn.onset.getTime() <= now.getTime(),
+    now,
+    wind: (mps) => `${Math.round(windIn(mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`,
+    clock: (d) => formatClock(d, timeZone),
+  })
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
@@ -733,7 +738,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               const w = shown.weather?.data ?? null
               return w?.rain != null && nowcastValid(savedAt, now, online) ? (rainLine(w.rain, w.rainHours, now, timeZone)?.text ?? null) : null
             })()}
-            alerts={<AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather')} />}
+            alerts={<AlertStrip {...strip} facts={warn === null ? null : stormLine} onFog={() => onOpen('weather')} />}
           />
           </Suspense>
         </main>
@@ -741,7 +746,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {weatherHome ? null : (
       <>
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
-      <AlertStrip {...strip} facts={warn === null || stormFacts.length === 0 ? null : stormFacts.join(' · ')} onFog={() => onOpen('weather-fog')} />
+      <AlertStrip {...strip} facts={warn === null ? null : stormLine} onFog={() => onOpen('weather-fog')} />
       <main className={oneColumn ? 'homep__body homep__body--scroll' : 'homep__body'}>
         {moment === null ? null : moment.kind === 'rain' ? (
           /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { gustSources, nearestPeakGust, parsePeakWind, peakGustWords, predictedAt, waterAnomalyFt, waterWords, WATER_FRESH_MS } from '../src/core/stormFacts.ts'
+import { GUST_NOW_MS, gustSources, nearestPeakGust, parsePeakWind, peakGustWords, predictedAt, stormFactLine, waterAnomalyFt, waterWords, WATER_FRESH_MS } from '../src/core/stormFacts.ts'
+import { warningCard } from '../src/core/stormWords.ts'
 import { formatClock } from '../src/core/timezone.ts'
 import { parseCurve } from '../src/lib/noaa.ts'
 import { fetchWaterLevel, parseWaterLevel, waterLevelUrl } from '../src/lib/waterLevel.ts'
@@ -112,12 +113,52 @@ describe('the home in a storm (src/components/TileHome.tsx)', () => {
     expect(src).toContain("useTide(warn !== null ? venue : null, now)")
     expect(src).toContain("curveSource === 'published'")
     /* Addendum 6, G5: the facts are the one alert strip's second row (src/components/AlertStrip.tsx). */
-    expect(src).toContain('facts={warn === null || stormFacts.length === 0 ? null')
+    /* SIMPLE-8d-1d, 6: one line, from the one selector (stormFactLine), null when it has nothing to say. */
+    expect(src).toContain('facts={warn === null ? null : stormLine}')
     expect(readFileSync('src/components/AlertStrip.tsx', 'utf8')).toContain('data-storm-facts')
   })
   it('the Sky tile makes no colour call in a storm: only the computed clearing', () => {
     const sky = src.slice(src.indexOf("if (k === 'sky') {"))
     expect(sky.indexOf('if (storm !== null)')).toBeLessThan(sky.indexOf('const p = shown.sky'))
     expect(sky).toMatch(/if \(storm !== null\) return \{ label: 'Sky', value: storm\.sky === null \? null : \{ text: storm\.sky \}/)
+  })
+})
+
+/*
+ * SIMPLE-8d-1d, 6 (batch-simple8d1.md): "Peak gust 9 kt · Cape Henry 9:30 AM" under a warning that had not
+ * started read as the warning's gust, and the water and the gust joined were four parts on one row.
+ */
+describe('the one facts line under the warning', () => {
+  const T0 = new Date('2026-12-14T13:00:00Z')
+  const kt = (mps: number) => `${Math.round(mps / 0.514444)} kt`
+  const clk = (d: Date) => formatClock(d, 'America/New_York')
+  const gust = { label: 'Cape Henry', kt: 9, at: new Date(T0.getTime() - 10 * 60_000) }
+  const base = { water: null, gust, now: T0, wind: kt, clock: clk }
+  it('started: the peak gust with its station and time', () => {
+    expect(stormFactLine({ ...base, started: true })).toBe('Peak gust 9 kt · Cape Henry 7:50 AM')
+  })
+  it('not started: "Now: gusts 9 kt", never the peak line', () => {
+    expect(stormFactLine({ ...base, started: false })).toBe('Now: gusts 9 kt')
+  })
+  it('not started and the gust is older than GUST_NOW_MS: nothing', () => {
+    expect(stormFactLine({ ...base, gust: { ...gust, at: new Date(T0.getTime() - GUST_NOW_MS - 60_000) }, started: false })).toBeNull()
+  })
+  it('never more than two parts: the water leads, alone', () => {
+    const water = 'Water +2 ft above normal · Sewells Point 7:54 AM'
+    const line = stormFactLine({ ...base, water, started: true })!
+    expect(line).toBe(water)
+    for (const started of [true, false]) {
+      for (const w of [null, water]) {
+        const l = stormFactLine({ ...base, water: w, started })
+        if (l !== null) expect(l.split(' · ').length).toBeLessThanOrEqual(2)
+      }
+    }
+  })
+  it('the warning card carries its onset, so the home can tell started from not yet', () => {
+    const gale = { event: 'Gale Warning', onset: new Date(T0.getTime() + 2 * 3_600_000), ends: new Date(T0.getTime() + 12 * 3_600_000), url: null }
+    expect(warningCard([gale], T0, clk)?.onset).toEqual(gale.onset)
+    const src = readFileSync('src/components/TileHome.tsx', 'utf8')
+    expect(src).toContain('started: warn === null || warn.onset === null || warn.onset.getTime() <= now.getTime(),')
+    expect(src).not.toContain("stormFacts.join(' · ')")
   })
 })

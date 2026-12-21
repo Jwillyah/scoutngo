@@ -23,10 +23,13 @@ export function droneScale(values: readonly (number | null)[], limit: number | n
  * word ("Breezy", against the drone's limit) the line carries it, "28 kt at
  * 400 ft · limit 25"; with no word the value is the speed and the line only
  * "at 400 ft". A blocker in the FAA data leads ("FAA approval" / "needed ·
- * 0 ft zone"). `speed` is the wind at 400 ft in words ("28 kt"), null when not
+ * 0 ft zone"), unless it is also too windy: then "Too windy" leads, over "FAA
+ * approval also needed" (SIMPLE-8d-1d, 7: both shown, the worst first). `speed` is the wind at 400 ft in words ("28 kt"), null when not
  * forecast: then no value and no line.
  */
 export function droneTileWords(speed: string | null, tag: string | null, blockerWhy: string | null, limitWords: string | null): { value: string | null; line: string | null } {
+  /* SIMPLE-8d-1d, 7: too windy is the worse problem (no approval makes it flyable), so it leads and the approval follows: "Too windy" / "FAA approval also needed". */
+  if (blockerWhy !== null && tag === 'Too windy') return { value: tag, line: 'FAA approval also needed' }
   if (blockerWhy !== null) return { value: 'FAA approval', line: `needed · ${blockerWhy}` }
   if (speed === null) return { value: tag, line: null }
   const limit = limitWords === null ? '' : ` · limit ${limitWords}`
