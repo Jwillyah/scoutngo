@@ -1,0 +1,38 @@
+SIMPLE-8d-2 4: the Surf page's week opens with one day: the strip on top (a tap picks the day), the day's header, three part cards, its hours as bars with each hour's wind and a cursor that reads the hour out, and a model-run line at the foot that says a dash because the marine forecast gives no run time
+
+Partly done (see below). Built from the batch's words: the mockup
+surfday.png is not in the repo. Applies on top of SIMPLE-8d-2 3.
+
+What is here. src/core/surfDayView.ts: partCards (Morning / Midday /
+Afternoon, each the part's step word, from dayParts, and its biggest called
+hour's size words; "—" and "not forecast" with no hour called), dayHeader
+("Tuesday · 2–3 ft · Fair by midday", dayQualityWords), modelRunLine.
+SurfGlass DayView, in the Week card above the range chart: the home's
+strip (the same component and selector, the picked day outlined and
+aria-pressed), the header, the part cards, and the day's hours 5 AM - 8 PM
+(each hour's own callOf, the series the page reads), each bar its size in
+its step colour with its wind under it. One cursor: a tap or a drag across
+the hours (pointer events, touch-action pan-y so an up or down drag stays
+the page's scroll) reads "9a · 2–3 ft · Fair · wind 8 kt" out.
+
+The model-run line. Cause for the dash: the marine series (Open-Meteo
+Marine) carries no run time, and nothing in the app asks for one; the
+fetch time is not the run. modelRunLine says "Forecast from 12:20 AM ·
+next update ~1:20 PM" given a run and a next run, and "Forecast from — ·
+the forecast did not say when it was run" without; the page passes none.
+
+Not done. Swell / Tide / Water / Light tiles for the picked day (the page's
+tiles are still now's); the cursor driving tide and light rows (only the
+hours' own row follows it); the run time itself (a new host or the model
+meta endpoint needs a fixture in scripts/gate/fixtures.mjs). The 7-day
+range chart stays under the day view (kept, not deleted): Jwilly to say
+whether the strip replaces it.
+
+Tests. tests/surfDayView.test.ts (new): the part cards, a part not called
+says so, the header, the run line with a run and with none.
+src/components/surfGlass.test.tsx: the page opened from a home tap is on
+the Week tab with that day's view, the day picked on the strip and
+outlined on the chart, Wednesday's header, three part cards, the bars;
+opened any other way it is today's, and the run line is the dash.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

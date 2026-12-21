@@ -1,0 +1,1048 @@
+diff --git a/scripts/audit-pages.mjs b/scripts/audit-pages.mjs
+index 7e62e73..aed446b 100644
+--- a/scripts/audit-pages.mjs
++++ b/scripts/audit-pages.mjs
+@@ -546,12 +546,24 @@ try {
+      * has just used Wind: the Weather map, which has no place pill and no Cloud chip. Off on its
+      * bar (More › Off) is the plain map, the way a person gets there.
+      */
++    /*
++     * SIMPLE-8d-2, 1 (two maps rule): Off clears the layer in place on the Weather map, never the planner's map.
++     * The plain map is then Back (the home) and the home's Map, which opens the plain map after an Off (B3.2).
++     */
++    const offThenPlain = async () => {
++      if (!(await ev(`document.querySelector('[data-wmap-off]') !== null`))) return
++      await page.locator('.topbar__back').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map with Off has no Back`))
++      for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
++      await page.locator('.home .hbtn--round[aria-label="Open the map"]').click({ timeout: 4000 }).catch(() => fail(`${label}: no map button on the home after Off`))
++      await wait(2000)
++    }
+     const plainMap = async () => {
+       if (!(await ev(`(() => { const l = document.querySelector('[data-weather-layer]')?.dataset.weatherLayer; return l === 'wind' || l === 'radar' || l === 'clouds' })()`))) return
+       /* SIMPLE-8c: the new Weather map's Off is the last chip of its row (Wind · Rain · Clouds · Off). */
+       if (await ev(`!!document.querySelector('.wmap-card')`)) {
+         await page.locator('.wmap-chips [data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's chip row has no Off`))
+         await wait(1200)
++        await offThenPlain()
+         return
+       }
+       /* SIMPLE-8c decisions, 1: the old bar's Off is its row's last chip, not under More. */
+@@ -890,6 +902,11 @@ try {
+         noMore = true
+         await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")
+         await wait(1200)
++        /* SIMPLE-8d-2, 1: Off clears in place on the Weather map; the plain map (its Layers) is Back, then the home's Map. */
++        if (await tap(page.locator('.topbar__back'), "the Weather map's Back after Off")) {
++          for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
++          if (await tap(page.locator('.home .hbtn--round[aria-label="Open the map"]'), "the home's Map after Off")) await wait(2000)
++        }
+       } else if (await tap(page.locator('.ltl__more'), "the bar's More")) {
+         await noFish("the Weather map bar's More")
+         await page.keyboard.press('Escape')
+diff --git a/scripts/audit-planner.mjs b/scripts/audit-planner.mjs
+index 02d24b9..9f5f221 100644
+--- a/scripts/audit-planner.mjs
++++ b/scripts/audit-planner.mjs
+@@ -478,7 +478,14 @@ try {
+         await onMap("wind's Back, then the home's Map")
+         if (await ev(`!!document.querySelector('.wmap-card')`)) {
+           /* SIMPLE-8c: the new Weather map's Off is its chip row's last. */
+-          if (await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")) await wait(800)
++          if (await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")) {
++            await wait(800)
++            /* SIMPLE-8d-2, 1: Off clears in place on the Weather map; the plain map is Back, then the home's Map. */
++            if (await tap(page.locator('.topbar__back'), "the Weather map's Back after Off")) {
++              for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
++              if (await tap(page.getByRole('button', { name: /^open the map$/i }), "the home's Map button after Off")) await wait(1500)
++            }
++          }
+         } else if (await tap(page.locator('.ltl__seg [data-layer-pick="off"]'), "the bar's Off chip")) await wait(800)
+       }
+     }
+diff --git a/scripts/audit-weather-map.mjs b/scripts/audit-weather-map.mjs
+index 90f146c..533e5fa 100644
+--- a/scripts/audit-weather-map.mjs
++++ b/scripts/audit-weather-map.mjs
+@@ -85,6 +85,7 @@ const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'weath
+ mkdirSync(OUT, { recursive: true })
+ await ensureApp()
+ 
++const SPOT_TZ = 'America/New_York'
+ const SPOT = { at: { lat: 36.8435575, lon: -75.9713104 }, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }
+ const LOOKS = [
+   ['tab 390x844', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
+@@ -101,7 +102,8 @@ const ENTRIES = [
+ ]
+ const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
+ /* SIMPLE-8c: the card's one tag, by layer. */
+-const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST)$/ }
++/* SIMPLE-8d-2, 2: days 4-7 of 7 days are "LESS SURE". */
++const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST|LESS SURE)$/ }
+ const CLOCK = '2026-11-02T20:00:00Z'
+ 
+ let problems = 0
+@@ -179,7 +181,10 @@ const READ = (controls) => `JSON.stringify((() => {
+         scaleOn: (() => { const q = b(card.querySelector('[data-scale]')); return q !== null && q.l >= 0 && q.r <= innerWidth && q.b <= innerHeight })(),
+         /* A tick's label cut: outside the card or the screen, or wider than its box shows. */
+         cut: [...card.querySelectorAll('.wmap-tick, .wmap-scale__ticks > span, [data-map-time], [data-source-tag], [data-range-pick]')].filter((e) => { const q = e.getBoundingClientRect(); const c = card.getBoundingClientRect(); return q.left < c.left - 0.5 || q.right > c.right + 0.5 || q.right > innerWidth || q.left < 0 || e.scrollWidth > e.clientWidth + 1 }).map((e) => e.textContent.trim()),
+-        ticks: [...card.querySelectorAll('.wmap-tick')].map((e) => e.textContent.trim()),
++        ticks: [...card.querySelectorAll('.wmap-tick:not([data-less-sure])')].map((e) => e.textContent.trim()),
++        /* SIMPLE-8d-2, 2: 7 days' "less sure" under days 4-7, and where its hatch starts. */
++        lessSure: card.querySelector('[data-less-sure]')?.textContent?.trim() ?? null,
++        lessSureX: card.querySelector('[data-less-sure-x]')?.dataset.lessSureX ?? null,
+         radarDrawn: vis('radar') !== 'none',
+         rainField: document.querySelector('.map__canvas[data-rain-field], [data-rain-field]')?.getAttribute('data-rain-field') ?? null,
+         slider: slider === undefined ? null : { l: slider.left, r: slider.right },
+@@ -214,13 +219,150 @@ const SET_SLIDER = (f) => {
+   set.call(el, String(Math.round(f * 1000)))
+   el.dispatchEvent(new Event('input', { bubbles: true }))
+ }
++/* SIMPLE-8d-2, 1: a time on today's own date (in the spot's zone) is the clock alone; only another day carries its name. */
++function todayCheck(where, t) {
++  if (t.v3?.time == null || t.v3.at == null) return
++  const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: SPOT_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
++  const at = Date.parse(t.v3.at)
++  /* The satellite's frame time is what the big time says on Clouds (bigTimeShown): read its day from the tag's frame only when it is the at. */
++  const named = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time)
++  looked.today = (looked.today ?? 0) + 1
++  if (named && day(at) === day(t.now) && !/^SATELLITE/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
++  if (!named && !/^Now /.test(t.v3.time) && day(at) !== day(t.now)) fail(`${where}: the big time says "${t.v3.time}" for another day (${t.v3.at}) without its name`)
++}
++/*
++ * SIMPLE-8d-2, 2: 7 DAYS. The chip draws the week: 168 h on the slider, "less sure" from day 4, the
++ * slider near the end tagged LESS SURE on a 3-hour slot with the day's name, the layer drawn there.
++ */
++async function v3Week(page, label, name, read) {
++  const wait = (ms) => page.waitForTimeout(ms)
++  for (const L of ['wind', 'clouds', 'radar']) {
++    await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
++    await page.click(`[data-range-pick="7d"]`)
++    await wait(800)
++    await page.evaluate(SET_SLIDER, 0.8)
++    await wait(2500)
++    const t = await read()
++    const where = `${name}, ${L} · 7 days at day 6`
++    looked.week = (looked.week ?? 0) + 1
++    const span = (await page.evaluate(() => document.querySelector('.wmap-card')?.dataset.span ?? '')).split(',').map(Number)
++    const at = t.v3?.at == null ? null : Date.parse(t.v3.at)
++    console.log(`    ${where}: "${t.v3?.time}" ${t.v3?.tag} · span ${Math.round((span[1] - span[0]) / 3_600_000)} h · at ${t.v3?.at}`)
++    if (t.v3 === null || t.v3.range !== '7d') { fail(`${where}: the 7 days chip did not take (${t.v3?.range})`); continue }
++    if (span[1] - span[0] !== 168 * 3_600_000) fail(`${where}: the slider spans ${(span[1] - span[0]) / 3_600_000} h, not 168`)
++    if (t.v3.tag !== 'LESS SURE') fail(`${where}: tagged "${t.v3.tag}", not LESS SURE`)
++    if (at === null || at % (3 * 3_600_000) !== 0) fail(`${where}: the time ${t.v3.at} is not on a 3-hour slot`)
++    if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time ?? '')) fail(`${where}: the big time "${t.v3.time}" has no day name`)
++    v3Fit(where, t.v3)
++    /* The layer is drawn at day 6: the wind's canvas, the cloud field, the rain field. */
++    const drawn = await page.evaluate((L) => {
++      const m = window.__probe?.map ?? null
++      const vis = (id) => { try { return m?.getLayer(id) ? (m.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none' : false } catch { return false } }
++      if (L === 'wind') {
++        /* The wind's colour field has painted pixels (a week's hours asked for: forecast_days up to 8). */
++        const c = document.querySelector('canvas.windv3__field')
++        const g = c?.getContext('2d') ?? null
++        if (c == null || g === null || c.width === 0 || c.height === 0) return false
++        const d = g.getImageData(0, 0, c.width, c.height).data
++        for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true
++        return false
++      }
++      if (L === 'clouds') return vis('cloud-field') || vis('cloud-field-b')
++      return document.querySelector('[data-rain-field]') !== null && vis('rain-field')
++    }, L)
++    if (!drawn) fail(`${where}: the layer is not drawn at day 6`)
++    if (L === 'clouds') {
++      /* SIMPLE-8d-2, 1: the forecast crossfades between steps: a new step is a second image crossing over the first. */
++      const steps = () => page.evaluate(() => Number(document.querySelector('[data-cloud-steps]')?.getAttribute('data-cloud-steps') ?? '0'))
++      /* Within the first 3 h the satellite fades into the forecast, so each hour's picture differs (the fixture's grid is the same all day). */
++      await page.click(`[data-range-pick="24h"]`)
++      await page.evaluate(SET_SLIDER, 0.03)
++      await wait(2500)
++      const s0 = await steps()
++      await page.evaluate(SET_SLIDER, 0.09)
++      await wait(2500)
++      const fade = await page.evaluate(() => {
++        const m = window.__probe?.map ?? null
++        const tr = (id) => { try { return m?.getPaintProperty(id, 'raster-opacity-transition')?.duration ?? null } catch { return null } }
++        const op = (id) => { try { return m?.getPaintProperty(id, 'raster-opacity') ?? null } catch { return null } }
++        return { a: [tr('cloud-field'), op('cloud-field')], b: [tr('cloud-field-b'), op('cloud-field-b')] }
++      })
++      const s1 = await steps()
++      console.log(`    ${where}: cloud steps ${s0} → ${s1}, the two images ${JSON.stringify(fade)}`)
++      looked.crossfades = (looked.crossfades ?? 0) + 1
++      if (!(s1 > s0)) fail(`${where}: a new forecast step drew no new cloud image (${s0} → ${s1})`)
++      if (!(fade.a[0] > 0 && fade.b[0] > 0) || fade.a[1] + fade.b[1] !== 1) fail(`${where}: the cloud steps do not cross over (${JSON.stringify(fade)})`)
++    }
++    await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-7d-day6.png`) })
++  }
++  await page.click(`[data-range-pick="24h"]`)
++  await wait(600)
++}
++
++/*
++ * SIMPLE-8d-2, 1 (two maps rule): Off clears the layer IN PLACE: the same map (its data-map-id), the same
++ * zoom, the chip row with Off checked, no weather layer drawn, never the planner's place pill or sheet.
++ * A chip then draws its layer again on that map at that zoom.
++ */
++async function v3OffInPlace(page, label, name, read) {
++  const wait = (ms) => page.waitForTimeout(ms)
++  await page.click(`.wmap-chips [data-layer-pick="radar"]`)
++  await wait(800)
++  await page.evaluate(() => window.__probe?.map?.jumpTo({ zoom: 7.3 }))
++  await wait(800)
++  const before = await read()
++  await page.click(`.wmap-chips [data-layer-pick="off"]`)
++  await wait(1500)
++  const OFF = () => page.evaluate(() => {
++    const m = window.__probe?.map ?? null
++    const vis = (id) => { try { return m?.getLayer(id) ? (m.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none' : false } catch { return false } }
++    const shown = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
++    const layers = (m?.getStyle()?.layers ?? []).filter((l) => /^(radar|goes-sky|cloud-field|rain-field)/.test(l.id) && vis(l.id)).map((l) => l.id)
++    return {
++      off: document.querySelector('[data-wmap-off]') !== null,
++      layer: document.querySelector('[data-weather-layer]')?.dataset.weatherLayer ?? null,
++      checked: [...document.querySelectorAll('.wmap-chips [aria-checked="true"]')].map((e) => e.dataset.layerPick),
++      chips: shown(document.querySelector('.wmap-chips')),
++      pill: shown(document.querySelector('.pill-venue')),
++      card: shown(document.querySelector('.wmap-card')),
++      layers,
++      zoom: m?.getZoom() ?? null,
++      mapId: document.querySelector('[data-map-id]')?.dataset.mapId ?? null,
++      url: location.search,
++      /* The planner's sun and shadow plates, and the map's names. */
++      rays: [...document.querySelectorAll('.ray-label')].filter(shown).length,
++      names: document.querySelectorAll('.mlabel').length,
++    }
++  })
++  const o = await OFF()
++  looked.offs = (looked.offs ?? 0) + 1
++  console.log(`    ${name}: Off in place: ${JSON.stringify(o)}`)
++  const where = `${name}, Off`
++  if (!o.off || o.layer !== 'off') fail(`${where}: Off left the Weather map (off ${o.off}, layer ${o.layer})`)
++  if (!o.chips || JSON.stringify(o.checked) !== '["off"]') fail(`${where}: the chip row is not there with Off checked (${JSON.stringify(o.checked)}, shown ${o.chips})`)
++  if (o.pill) fail(`${where}: the planner's place pill is on screen: a second map`)
++  if (o.card) fail(`${where}: the time card is still on screen with no layer`)
++  if (o.layers.length > 0) fail(`${where}: still drawn: ${o.layers.join(', ')}`)
++  if (o.rays > 0) fail(`${where}: the planner's sun line is on the Weather map (${o.rays} plates)`)
++  if (o.names === 0) fail(`${where}: the map's place names went with the layer`)
++  if (o.mapId !== before.mapId) fail(`${where}: another map was built (${before.mapId} → ${o.mapId})`)
++  if (o.zoom === null || Math.abs(o.zoom - 7.3) > 0.01) fail(`${where}: the zoom went from 7.3 to ${o.zoom}`)
++  await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-off.png`) })
++  await page.click(`.wmap-chips [data-layer-pick="clouds"]`)
++  await wait(1500)
++  const back = await OFF()
++  if (back.off || back.layer !== 'clouds') fail(`${where}, then Clouds: the layer did not come back (${back.layer})`)
++  if (back.mapId !== before.mapId || back.zoom === null || Math.abs(back.zoom - 7.3) > 0.01) fail(`${where}, then Clouds: not the same map at the same zoom (${back.mapId}, ${back.zoom})`)
++  if (!/layer=clouds/.test(back.url)) fail(`${where}, then Clouds: the address says ${back.url}`)
++}
++
+ async function v3Walk(page, label, name) {
+   const read = async () => JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
+   const wait = (ms) => page.waitForTimeout(ms)
+   for (const L of ['wind', 'radar', 'clouds']) {
+     await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
+     await wait(800)
+-    for (const R of ['live', '24h', '3d']) {
++    for (const R of ['live', '24h', '3d', '7d']) {
+       await page.click(`[data-range-pick="${R}"]`)
+       await wait(1500)
+       const t = await read()
+@@ -238,6 +380,11 @@ async function v3Walk(page, label, name) {
+       if (L === 'radar' && R === 'live' && t.v3.tag !== 'RADAR · LIVE') fail(`${where}: the radar's newest scan tagged "${t.v3.tag}", not RADAR · LIVE`)
+       if (L === 'radar' && R !== 'live' && t.v3.radarDrawn) fail(`${where}: the radar draws under the forecast rain`)
+       if (L === 'radar' && R !== 'live' && t.v3.rainField === null) fail(`${where}: no forecast rain field drawn (the grid's rain, blue)`)
++      /* SIMPLE-8d-2, 2: 7 days writes "less sure" from day 4 (72 of 168 h), and no other range does. */
++      if (R === '7d' && (t.v3.lessSure !== 'less sure' || t.v3.lessSureX !== '0.429')) fail(`${where}: no "less sure" from day 4 (${JSON.stringify([t.v3.lessSure, t.v3.lessSureX])})`)
++      if (R !== '7d' && t.v3.lessSure !== null) fail(`${where}: "less sure" on ${R}`)
++      /* SIMPLE-8d-2, 1: no day name when it's today (the card said "Mon 1:00p" on a Monday). */
++      todayCheck(where, t)
+       await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-${R}.png`) })
+     }
+   }
+@@ -302,6 +449,8 @@ async function v3Walk(page, label, name) {
+   if (Date.parse(after.at) <= Date.parse(before.at)) fail(`${name}: Play did not move the time (${before.at})`)
+   if (Math.abs(Date.parse(after.at) - span[1]) > 60_000) fail(`${name}: Play stopped at ${after.at}, not the range's end ${new Date(span[1]).toISOString()}`)
+   if (playing !== 'false') fail(`${name}: Play is still on at the end of the range`)
++  await v3Week(page, label, name, read)
++  await v3OffInPlace(page, label, name, read)
+   /* Offline (5): Rain on Live keeps its last frame and says how old it is, "as of 4:10 PM", never LIVE. */
+   await page.click(`.wmap-chips [data-layer-pick="radar"]`)
+   await page.click(`[data-range-pick="live"]`)
+diff --git a/src/components/MapView.tsx b/src/components/MapView.tsx
+index ab26419..3e59bbb 100644
+--- a/src/components/MapView.tsx
++++ b/src/components/MapView.tsx
+@@ -6,6 +6,13 @@ import { moonGlyphSvg } from '../lib/moonGlyph.ts'
+ import { CLOUD_UNDER_RAIN, cloudFieldPixels, fieldGrid, FIELD_PX, rainFieldPixels } from '../core/mapCloudField.ts'
+ /* Batch NOW, Section 4: the soft cloud field's image source, and a 1 px clear PNG to start it with. */
+ const CLOUD_FIELD_SOURCE = 'cloud-field'
++/*
++ * SIMPLE-8d-2, 1 ("clouds move like radar": the forecast crossfades between steps). The field was one
++ * image swapped whole at each hour, so Play on 24 h jumped from one hour's cloud to the next. Now two
++ * images: each new hour is drawn into the hidden one and the two cross over CLOUD_CROSSFADE_MS.
++ */
++const CLOUD_FIELD_B = 'cloud-field-b'
++const CLOUD_CROSSFADE_MS = 450
+ /* SIMPLE-8c, 3: the forecast rain's blue field, over the faint cloud. */
+ const RAIN_FIELD_SOURCE = 'rain-field'
+ /* SIMPLE-8d-0, 3: how long a satellite or radar tile takes to fade in. */
+@@ -20,7 +27,7 @@ import { BAR_DAYS, daysToReach, prefetchWindow, type WindStrip } from '../core/l
+ import { preloadRain, RAIN_PROTOCOL, RAIN_PROTOCOL_ESTIMATE, rainHeld, rainMaskProtocol } from '../lib/worldRain.ts'
+ import { RADAR_CLOUD_UNDER } from '../config/flags.ts'
+ import { nearestFrame, tilesInView, type RadarFrame } from '../core/radarFrames.ts'
+-import { fieldAt, useWindViewport, type WindModelChip } from '../lib/useWindViewport.ts'
++import { fieldAt, useWindViewport, WIND_GRID_MAX_DAYS, type WindModelChip } from '../lib/useWindViewport.ts'
+ import { loadTile, PROTOCOL, viaProtocol } from '../lib/offlineCache.ts'
+ import { RAY_SCREEN_FRACTION } from '../lib/rayLength.ts'
+ import { FLOATING_CHROME_SELECTORS, floatingChromeNodes } from '../lib/floatingChrome.ts'
+@@ -1504,6 +1511,9 @@ export function MapView({
+   const [credits, setCredits] = useState<string[] | null>(null)
+   const map = useRef<maplibregl.Map | null>(null)
+   const venueMarker = useRef<maplibregl.Marker | null>(null)
++  /* SIMPLE-8d-2, 1: the forecast cloud's two images, the one in front and the picture it holds. */
++  const cloudFront = useRef<string>(CLOUD_FIELD_SOURCE)
++  const cloudFieldUrl = useRef<string | null>(null)
+   const hintMarker = useRef<maplibregl.Marker | null>(null)
+   const figureMarkers = useRef(new Map<string, maplibregl.Marker>())
+   const rayLabels = useRef<maplibregl.Marker[]>([])
+@@ -1999,7 +2009,11 @@ export function MapView({
+       instance.addSource(CLOUD_FORECAST_SOURCE, { type: 'geojson', data: emptyCollection() })
+       /* Batch NOW, Section 4: the forecast cloud as a soft field (src/core/cloudField.ts), an image drawn on the phone. */
+       instance.addSource(CLOUD_FIELD_SOURCE, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
+-      instance.addLayer({ id: CLOUD_FIELD_SOURCE, type: 'raster', source: CLOUD_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } })
++      instance.addLayer({ id: CLOUD_FIELD_SOURCE, type: 'raster', source: CLOUD_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 1, 'raster-opacity-transition': { duration: CLOUD_CROSSFADE_MS, delay: 0 } } })
++      instance.addSource(CLOUD_FIELD_B, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
++      instance.addLayer({ id: CLOUD_FIELD_B, type: 'raster', source: CLOUD_FIELD_B, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 0, 'raster-opacity-transition': { duration: CLOUD_CROSSFADE_MS, delay: 0 } } })
++      cloudFront.current = CLOUD_FIELD_SOURCE
++      cloudFieldUrl.current = null
+       instance.addSource(RAIN_FIELD_SOURCE, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
+       instance.addLayer({ id: RAIN_FIELD_SOURCE, type: 'raster', source: RAIN_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } })
+       instance.addLayer({
+@@ -3754,6 +3768,8 @@ export function MapView({
+       /* Not drawn yet (a style still loading): the next run draws it. */
+     } else if (field === null) {
+       instance.setLayoutProperty(CLOUD_FIELD_SOURCE, 'visibility', 'none')
++      if (instance.getLayer(CLOUD_FIELD_B) !== undefined) instance.setLayoutProperty(CLOUD_FIELD_B, 'visibility', 'none')
++      cloudFieldUrl.current = null
+     } else {
+       const canvas = document.createElement('canvas')
+       canvas.width = FIELD_PX
+@@ -3761,9 +3777,25 @@ export function MapView({
+       const ctx = canvas.getContext('2d')
+       if (ctx !== null) {
+         ctx.putImageData(new ImageData(cloudFieldPixels(field.grid, FIELD_PX, Math.min(1, skyForecastOpacity / 0.5) * (skyFadeFrameAt === null ? 1 : skyFade)) as unknown as Uint8ClampedArray<ArrayBuffer>, FIELD_PX, FIELD_PX), 0, 0)
+-        const img = instance.getSource(CLOUD_FIELD_SOURCE) as maplibregl.ImageSource | undefined
+-        img?.updateImage({ url: canvas.toDataURL('image/png'), coordinates: field.corners })
+-        instance.setLayoutProperty(CLOUD_FIELD_SOURCE, 'visibility', 'visible')
++        const url = canvas.toDataURL('image/png')
++        const both = instance.getLayer(CLOUD_FIELD_B) !== undefined
++        const shown = cloudFieldUrl.current !== null && instance.getLayoutProperty(cloudFront.current, 'visibility') === 'visible'
++        if (url !== cloudFieldUrl.current) {
++          /* SIMPLE-8d-2, 1: a new step is drawn into the hidden image, then the two cross over; the first is drawn at once. */
++          const back = !both ? CLOUD_FIELD_SOURCE : cloudFront.current === CLOUD_FIELD_SOURCE ? CLOUD_FIELD_B : CLOUD_FIELD_SOURCE
++          const img = instance.getSource(back) as maplibregl.ImageSource | undefined
++          img?.updateImage({ url, coordinates: field.corners })
++          instance.setLayoutProperty(back, 'visibility', 'visible')
++          if (both && back !== cloudFront.current) {
++            /* The first picture after none fades in too (the tiles' rule); after that, each step crosses over. */
++            instance.setPaintProperty(back, 'raster-opacity', 1)
++            instance.setPaintProperty(cloudFront.current, 'raster-opacity', 0)
++            if (!shown) instance.setLayoutProperty(cloudFront.current, 'visibility', 'none')
++            cloudFront.current = back
++          }
++          cloudFieldUrl.current = url
++          container.current?.setAttribute('data-cloud-steps', String(Number(container.current.getAttribute('data-cloud-steps') ?? '0') + 1))
++        }
+       }
+     }
+     instance.setPaintProperty(
+@@ -4551,7 +4583,8 @@ export function MapView({
+     const reach = new Date(Math.max(prefetchWindow(new Date(heldHour * 3_600_000)).to.getTime(), Date.now() + BAR_DAYS * 86_400_000))
+     /* As a time on the day the days must reach (gridDays counts the same way). */
+     const today = Math.floor(Date.now() / 86_400_000) * 86_400_000
+-    return new Date(today + (daysToReach(reach, new Date()) - 1) * 86_400_000)
++    /* SIMPLE-8d-2, 2: up to the grid's own most (8), so the Weather map's 7 days has its wind to the end. */
++    return new Date(today + (daysToReach(reach, new Date(), 3, WIND_GRID_MAX_DAYS) - 1) * 86_400_000)
+   }, [heldHour])
+   const windView = useWindViewport(ready ? map.current : null, windOn, windModel, windDaysAt, windMeters > 10 ? '120m' : '10m', windRetry)
+   const windField = useMemo(() => (windHour === null || windView.series.length === 0 ? null : fieldAt(windView.series, windView.step, new Date(windHour * 3_600_000))), [windView, windHour])
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 4669cc2..f7cb65c 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -14,7 +14,7 @@ import { hoursOnBar, useBriefHours, useTideWeek } from '../lib/useLayerHours.ts'
+ /* SIMPLE-8c, 1-4: the Weather map, map first. */
+ import { HoldTip, WeatherChips, WeatherMapCard } from './WeatherMapV3.tsx'
+ import { holdTipSeen, markHoldTipSeen } from '../lib/holdTip.ts'
+-import { clampTo, cloudBubble, dayHour, forecastRainBubbleOr, liveRainBubble, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
++import { clampTo, cloudBubble, dayHour, forecastRainBubbleOr, lessSure, liveRainBubble, MAX_AHEAD_MS, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, weekSnap, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
+ import { useRainGridState } from '../lib/useRainGrid.ts'
+ import { useFogRain } from '../lib/useFogRain.ts'
+ import { hourlyAt } from '../lib/tideSheetData.ts'
+@@ -1675,8 +1675,15 @@ export function PlanMode({
+   const keepRadar = useRef<number | null>(null)
+   /* SIMPLE-8c, 1.5: Live · 24 h · 3 days; a way in opens on its layer's own (openingRange). */
+   const [mapRange, setMapRange] = useState<MapRange>('24h')
++  /*
++   * SIMPLE-8d-2, 1 (two maps rule): Off on the Weather map clears the layer IN PLACE: the same map, its
++   * zoom and its chip row stay, Off checked. It was the door to the planner's plain map (the place pill,
++   * the sheet), a second map. Back leaves as on any layer; a chip draws its layer again where it was.
++   */
++  const [wmapOff, setWmapOff] = useState(false)
+   const pickWeather = (w: WeatherLayer) => {
+     pickedWeather.current = w
++    if (w !== 'off') setWmapOff(false)
+     setTideOn(w === 'tide')
+     if (w === 'tide') {
+       setRadarAt(null)
+@@ -1740,7 +1747,8 @@ export function PlanMode({
+     setMarkerAt(null)
+     keepAt.current = null
+     /* An address coming back past the day ahead opens on 3 days, so its time is on the slider. */
+-    setMapRange(at !== undefined && at - Date.now() > 24 * 3_600_000 ? '3d' : openingRange(layer))
++    setMapRange(at !== undefined && at - Date.now() > MAX_AHEAD_MS ? '7d' : at !== undefined && at - Date.now() > 24 * 3_600_000 ? '3d' : openingRange(layer))
++    setWmapOff(false)
+     pickWeather(layer)
+     /* G7: a way in is now, and held there; Back or a reload brings the time the address kept (src/core/weatherMapRoute.ts openingAt). */
+     scrubTo(new Date(at ?? Date.now()))
+@@ -1758,7 +1766,8 @@ export function PlanMode({
+   }, [])
+   const stormLayersOn = lightningOn || warningsOn || tracksOn
+   /* Batch SIMPLE-4, Section 2.4: the sun line, the shadows, the moon's lines and the planner's circles, off while any weather layer is on (src/core/mapLines.ts). */
+-  const extrasShown = pinExtrasShown(weatherLayer, stormLayersOn)
++  /* SIMPLE-8d-2, 1: the Weather map with Off picked is still the Weather map: no planner lines on it (the dry run's Off drew the sun line). */
++  const extrasShown = pinExtrasShown(weatherLayer, stormLayersOn) && !(WEATHER_MAP_V3 && wmapOff && windView === 'map')
+   extrasOn.current = extrasShown
+   const layerNow = useNowcast(venue, stormLayersOn || weatherLayer === 'radar')
+   const layerCalls = useMemo(() => (layerNow?.radar == null || venue === null ? [] : cellCalls(venue, layerNow.radar.tracks, layerNow.radar.scanAt)), [layerNow, venue])
+@@ -2186,6 +2195,7 @@ export function PlanMode({
+   const radarBarUp = weatherLayer === 'radar' && !threeD && (card.kind === HOME.kind || card.kind === 'wxlayer')
+   const windViewOn = windView !== null && !threeD && (weatherLayer === 'wind' || weatherLayer === 'radar' || weatherLayer === 'clouds')
+   const leaveWind = () => {
++    setWmapOff(false)
+     setWindView(null)
+     allLayersOff()
+     setMarkerAt(null)
+@@ -2395,6 +2405,9 @@ export function PlanMode({
+    * flag off, kept.
+    */
+   const v3On = WEATHER_MAP_V3 && weatherMapOn && windView === 'map' && !threeD
++  /* SIMPLE-8d-2, 1: the Weather map with Off picked: its chips and its look, no layer, no card. */
++  const v3OffOn = WEATHER_MAP_V3 && wmapOff && windView === 'map' && !threeD && weatherLayer === 'off'
++  const v3Shell = v3On || v3OffOn
+   const chipLayer: MapLayer = routeLayer ?? 'wind'
+   /* Rain on 24 h or 3 days: the model's rain, blue, from the clouds' own grid; the radar steps aside. */
+   const rainForecastOn = v3On && weatherLayer === 'radar' && mapRange !== 'live'
+@@ -2413,6 +2426,8 @@ export function PlanMode({
+     satellite: sky.source.kind === 'satellite' && sky.frameAt !== null,
+     satelliteAt: sky.frameAt,
+     timeZone: tz,
++    /* SIMPLE-8d-2, 2: days 4-7 say "less sure". */
++    lessSure: v3At !== null && lessSure(v3At, stripNow.getTime()),
+   })
+   /*
+    * The grid under Rain on every range: its rain (blue) on 24 h and 3 days; on Live only its cloud, faint
+@@ -2429,7 +2444,7 @@ export function PlanMode({
+     if (weatherLayer === 'radar') {
+       if (mapRange === 'live') return [...liveRainBubble(liveRain.rain, v3At, Date.now(), tz, inches)]
+       /* SIMPLE-8d-0, 3b: the bubble reads the very cells the layer draws (underRain); a failed grid says so. */
+-      return [...forecastRainBubbleOr(rainCells === null ? null : rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), rainGridFailed, marker, dayHour(v3At, tz), inches)]
++      return [...forecastRainBubbleOr(rainCells === null ? null : rainCells.map((c) => ({ at: c.at, rain: c.rain ?? null })), rainGridFailed, marker, dayHour(v3At, tz, stripNow.getTime()), inches)]
+     }
+     if (weatherLayer === 'clouds') {
+       const at = new Date(v3At)
+@@ -2438,7 +2453,7 @@ export function PlanMode({
+       return [...cloudBubble(read('cloud_cover'), read('cloud_cover_low'), read('cloud_cover_mid'), read('cloud_cover_high'), day)]
+     }
+     return []
+-  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, rainGridFailed, tz, inches, briefHours])
++  }, [v3On, v3At, marker, weatherLayer, mapRange, liveRain.rain, rainCells, rainGridFailed, tz, inches, briefHours, stripNow])
+   /*
+    * The bubble's door: the layer's own page (1.4). Wind's is the one Wind page,
+    * Charts over the map (SIMPLE-8, 4.12; "Charts stays on the Wind page"), its
+@@ -2456,7 +2471,8 @@ export function PlanMode({
+       setRadarAt(at)
+       return
+     }
+-    scrubTo(new Date(ms))
++    /* SIMPLE-8d-2, 2: days 4-7 are 3-hourly: the slider holds a time there to its 3-hour slot. */
++    scrubTo(new Date(mapRange === '7d' ? weekSnap(ms, Date.now()) : ms))
+   }
+   const onV3Range = (r: MapRange) => {
+     if (r === mapRange) return
+@@ -2470,7 +2486,8 @@ export function PlanMode({
+   }
+   /* A chip keeps the time on show (5), held to the range. */
+   const pickV3 = (l: MapLayer) => {
+-    if (l === chipLayer) return
++    if (l === chipLayer && !v3OffOn) return
++    setWmapOff(false)
+     const keep = v3At === null ? null : clampTo(v3Span, v3At)
+     keepAt.current = keep
+     keepRadar.current = l === 'radar' && mapRange === 'live' && keep !== null && Math.abs(keep - Date.now()) > NOW_SLACK_MS ? keep : null
+@@ -2525,6 +2542,8 @@ export function PlanMode({
+   }, [onBannerRoom, bannerLayerUp, hardStatus, softStatus, mapCentre])
+   const onTimelinePick = (p: TimelinePick) => {
+     if (p !== 'off') return pickWeather(p)
++    /* SIMPLE-8d-2, 1: on the Weather map, Off stays on this map (v3OffOn). */
++    if (v3On) setWmapOff(true)
+     /* B3.2: Off on the bar is the plain map next time too (the Map button). */
+     try {
+       localStorage.setItem(LAST_LAYER_KEY, 'off')
+@@ -3380,10 +3399,11 @@ export function PlanMode({
+       className="mode-plan"
+       data-weather-layer={weatherLayer}
+       /* Batch SIMPLE-5, B3.1: the Weather map is the whole map on every layer, not only Wind: the planner's chrome steps aside the same way. */
+-      data-wind-mode={windMode || weatherMapOn ? "" : undefined}
++      data-wind-mode={windMode || weatherMapOn || v3OffOn ? "" : undefined}
+       data-layer-mode={timelineUp ? timelineLayer ?? undefined : undefined}
+       /* SIMPLE-8c, 1.1: the Weather map, map first: the planner's chrome and the sheet step aside (src/styles/weathermap.css). */
+-      data-wmap={v3On ? '' : undefined}
++      data-wmap={v3Shell ? '' : undefined}
++      data-wmap-off={v3OffOn ? '' : undefined}
+       style={
+         {
+           ['--sheet-live-height' as string]: `${sheetHeight}px`,
+@@ -3478,7 +3498,7 @@ export function PlanMode({
+             sunAltitude={sun?.altitude ?? null}
+             showSky={showSky}
+             /* B3.4: city and water names over the Weather map's dark ground, never under its controls (MapLabels). */
+-            showLabels={showLabels || weatherMapOn}
++            showLabels={showLabels || weatherMapOn || v3OffOn}
+             showTerrain={showTerrain}
+             contours={relief === null || flatHere ? null : relief.contours}
+             onTerrainPaused={setTerrainPaused}
+@@ -3524,8 +3544,8 @@ export function PlanMode({
+             onSatFailed={setSatFailed}
+             onWindStrip={setWindStrip}
+             /* B3.4: under a weather layer, the dark vector map (land, sea, coastline), never the satellite. */
+-            vectorBase={(vectorMap || weatherMapOn) && !threeD}
+-            vectorDark={weatherMapOn}
++            vectorBase={(vectorMap || weatherMapOn || v3OffOn) && !threeD}
++            vectorDark={weatherMapOn || v3OffOn}
+             /* SIMPLE-8b, 1.2: the planner map on the Weather map's dark satellite (src/components/MapView.tsx groundDark): one map, two jobs. */
+             groundDark={!weatherMapOn}
+             openZoom={openZoom}
+@@ -3541,7 +3561,7 @@ export function PlanMode({
+               if (bounds !== undefined && venue !== null) setBuildingsArea((cur) => buildingsBox(bounds, venue, cur))
+             }}
+             /* SIMPLE-8c, 1.1: no sheet under the Weather map; its one card floats over the map. */
+-            bottomInset={v3On ? 0 : sheetHeight}
++            bottomInset={v3Shell ? 0 : sheetHeight}
+           />
+           </ScreenBoundary>
+         </Suspense>
+@@ -3918,10 +3938,10 @@ export function PlanMode({
+         onMenu={onMenu}
+         menuOpen={menuOpen}
+         pill={
+-          v3On ? (
++          v3Shell ? (
+             /* SIMPLE-8c, 1.2: ‹ back and one glass chip row, Wind · Rain · Clouds; one tap switches. */
+             <div className="windtop" data-wind-view={windView ?? undefined}>
+-              <WeatherChips layer={chipLayer} onPick={pickV3} onOff={() => onTimelinePick('off')} />
++              <WeatherChips layer={v3OffOn ? 'off' : chipLayer} onPick={pickV3} onOff={() => onTimelinePick('off')} />
+             </div>
+           ) : windViewOn && weatherLayer !== 'wind' ? (
+             /* Batch SIMPLE-5, B3.1: one screen, the Weather map; its name in the pill's place (Charts is the wind's, so it shows on Wind). */
+@@ -3958,7 +3978,7 @@ export function PlanMode({
+         addHidden={planShoot === false || onHome !== undefined}
+         menuHidden={onHome !== undefined}
+         onBack={
+-          windViewOn
++          windViewOn || v3OffOn
+             ? leaveWeatherMap
+             : onHome === undefined
+             ? undefined
+@@ -4115,7 +4135,7 @@ export function PlanMode({
+             {/* In 3D the time bar always shows: the light, the shadows and the sky all run on it. Batch I: not over Sky fire, Special or Calendar, which read their own events. */}
+             {/* Radar on (8 Nov): its legend and timeline take the time bar's place here, up at every height of the sheet. */}
+             {/* Only on the map's own view (the home card, the radar card): a card that reads a moment keeps its time strip (Batch N; the surface audit). */}
+-            {v3On ? null : radarBarUp ? (
++            {v3Shell ? null : radarBarUp ? (
+               <>
+                 {/* Batch SIMPLE-2, Section 5: the bar's own chips over the radar's legend, so Wind · Radar · Clouds is one bar whichever is on. */}
+                 <div className="ltl ltl--radar" data-layer-timeline="radar">
+diff --git a/src/components/WeatherMapV3.tsx b/src/components/WeatherMapV3.tsx
+index c21c485..cff1d7e 100644
+--- a/src/components/WeatherMapV3.tsx
++++ b/src/components/WeatherMapV3.tsx
+@@ -3,7 +3,7 @@ import { N0Q_PALETTE } from '../data/n0qPalette.ts'
+ import { LEGEND_DBZ } from '../core/radarLegend.ts'
+ import { legendStops, SCALE } from '../core/windViewport.ts'
+ import { RAIN_FIELD_RGB } from '../core/mapCloudField.ts'
+-import { bigTime, bigTimeShown, clampTo, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
++import { bigTime, bigTimeShown, clampTo, lessSureLabelX, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
+ import type { WindUnit } from '../lib/units.ts'
+ import '../styles/weathermap.css'
+ 
+@@ -28,7 +28,8 @@ import '../styles/weathermap.css'
+  * used, B3.2). Without it those were unreachable from the Map button: a fourth, plain chip keeps
+  * that door, and sets the Map button to the plain map next time, as the old Off did.
+  */
+-export function WeatherChips({ layer, onPick, onOff }: { layer: MapLayer; onPick: (l: MapLayer) => void; onOff?: () => void }) {
++/* SIMPLE-8d-2, 1: `layer` 'off' is the Weather map with its layer cleared in place: Off is the checked chip. */
++export function WeatherChips({ layer, onPick, onOff }: { layer: MapLayer | 'off'; onPick: (l: MapLayer) => void; onOff?: () => void }) {
+   return (
+     <div className="wmap-chips" role="radiogroup" aria-label="Weather layer" data-layer-chips={layer}>
+       {MAP_CHIPS.map((c) => (
+@@ -37,7 +38,7 @@ export function WeatherChips({ layer, onPick, onOff }: { layer: MapLayer; onPick
+         </button>
+       ))}
+       {onOff === undefined ? null : (
+-        <button type="button" role="radio" aria-checked={false} className="wmap-chip wmap-chip--off ltl__chip" data-layer-pick="off" aria-label="Weather layers off: the plain map" onClick={onOff}>
++        <button type="button" role="radio" aria-checked={layer === 'off'} className={`wmap-chip wmap-chip--off ltl__chip${layer === 'off' ? ' wmap-chip--on' : ''}`} data-layer-pick="off" aria-label="Weather layers off" onClick={onOff}>
+           Off
+         </button>
+       )}
+@@ -199,7 +200,7 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
+         </div>
+         <div className="wmap-range" role="radiogroup" aria-label="Range">
+           {MAP_RANGES.map((r) => (
+-            <button key={r.id} type="button" role="radio" aria-checked={range === r.id} className={`wmap-range__opt${range === r.id ? ' wmap-range__opt--on' : ''}`} data-range-pick={r.id} onClick={() => onRange(r.id)}>
++            <button key={r.id} type="button" role="radio" aria-checked={range === r.id} className={`wmap-range__opt${range === r.id ? ' wmap-range__opt--on' : ''}`} data-range-pick={r.id} aria-label={r.name} onClick={() => onRange(r.id)}>
+               {r.label}
+             </button>
+           ))}
+@@ -209,6 +210,8 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
+         {/* The bar drawn under the input (a pseudo-element track did not paint in WebKit): green on real data, blue on the forecast. */}
+         <span className="wmap-slider__track" aria-hidden="true">
+           <span className="wmap-slider__fill" />
++          {/* SIMPLE-8d-2, 2: 7 days: days 4-7 are 3-hourly and less sure, the track hatched from there. */}
++          {span.lessSureX === undefined ? null : <span className="wmap-slider__less" data-less-sure-x={span.lessSureX.toFixed(3)} style={{ left: `${(span.lessSureX * 100).toFixed(2)}%` }} />}
+         </span>
+         <input
+           type="range"
+@@ -225,6 +228,11 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
+           onPointerCancel={() => onHold?.(null)}
+         />
+         <div className="wmap-ticks num" aria-hidden="true">
++          {span.lessSureX === undefined ? null : (
++            <span className="wmap-tick wmap-tick--less" data-less-sure data-align="center" style={{ left: `${(lessSureLabelX(span) * 100).toFixed(2)}%` }}>
++              less sure
++            </span>
++          )}
+           {span.ticks.map((t) => (
+             <span key={t.at} className="wmap-tick" data-align={t.align} style={{ left: `${(t.x * 100).toFixed(2)}%` }}>
+               {t.label}
+diff --git a/src/components/weatherMapCard.test.tsx b/src/components/weatherMapCard.test.tsx
+index 291469f..0588d52 100644
+--- a/src/components/weatherMapCard.test.tsx
++++ b/src/components/weatherMapCard.test.tsx
+@@ -29,9 +29,9 @@ describe('the flag', () => {
+ 
+ describe('one card, every layer x every range', () => {
+   for (const layer of ['wind', 'radar', 'clouds'] as const)
+-    for (const range of ['live', '24h', '3d'] as const)
++    for (const range of ['live', '24h', '3d', '7d'] as const)
+       for (const live of [true, false])
+-        it(`${layer} · ${range} · ${live ? 'real data' : 'model'}: Play, the time, ONE tag, the three ranges, the slider and its ticks`, () => {
++        it(`${layer} · ${range} · ${live ? 'real data' : 'model'}: Play, the time, ONE tag, the four ranges, the slider and its ticks`, () => {
+           const h = card(layer, range, live)
+           expect(h).toContain('data-play')
+           expect(h).toMatch(/data-map-time[^>]*>Now 1:34p</)
+@@ -39,7 +39,7 @@ describe('one card, every layer x every range', () => {
+           expect(tags.length).toBe(1)
+           expect(/LIVE/.test(tags[0][2]) && /FORECAST/.test(tags[0][2])).toBe(false)
+           expect(tags[0][1] === 'live').toBe(/LIVE/.test(tags[0][2]))
+-          expect([...h.matchAll(/data-range-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['live', '24h', '3d'])
++          expect([...h.matchAll(/data-range-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['live', '24h', '3d', '7d'])
+           expect(h).toMatch(new RegExp(`data-range-pick="${range}"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-range-pick="${range}"`))
+           const ticks = [...h.matchAll(/class="wmap-tick" data-align="(\w+)"/g)].map((m) => m[1])
+           expect(ticks.length).toBeGreaterThanOrEqual(4)
+@@ -97,3 +97,19 @@ describe('the bubble (1.4): two plain lines, the dot-and-ring marker, a tap the
+     expect(h).toContain('data-marker-readout="clouds"')
+   })
+ })
++
++/* SIMPLE-8d-2, 2: 7 days, its last four days hatched and written "less sure"; 1 (two maps rule): Off is a chip that can be the one checked. */
++describe('7 days on the card, and Off checked in place', () => {
++  it('7 days: the hatch starts at day 4 (72 of 168 h) and "less sure" is written under it; no other range has it', () => {
++    const h = card('wind', '7d', false)
++    expect(h).toMatch(/data-less-sure-x="0\.429"/)
++    expect(h).toMatch(/data-less-sure[^>]*>less sure</)
++    for (const r of ['live', '24h', '3d'] as const) expect(card('wind', r, false)).not.toContain('less sure')
++  })
++  it('the chip row with Off picked: Off is the one checked chip, the layers none', () => {
++    const h = renderToStaticMarkup(<WeatherChips layer="off" onPick={() => {}} onOff={() => {}} />)
++    expect([...h.matchAll(/aria-checked="true"[^>]*data-layer-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['off'])
++    const on = renderToStaticMarkup(<WeatherChips layer="radar" onPick={() => {}} onOff={() => {}} />)
++    expect([...on.matchAll(/aria-checked="true"[^>]*data-layer-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['radar'])
++  })
++})
+diff --git a/src/core/mapCloudField.ts b/src/core/mapCloudField.ts
+index 8c461f2..9a5dddd 100644
+--- a/src/core/mapCloudField.ts
++++ b/src/core/mapCloudField.ts
+@@ -61,7 +61,8 @@ export function cloudFieldPixels(grid: readonly (readonly (number | null)[])[],
+       out[i + 1] = 255
+       out[i + 2] = 255
+       /* SIMPLE-8, 1.5: faded to nothing at the field's own edge, never a square's hard side. */
+-      out[i + 3] = Math.round(fieldAlpha(cover) * edgeFeather(x, y, px) * opacity * 255)
++      /* SIMPLE-8d-2, 1: round, so the field has no side and no corner at all (roundFeather). */
++      out[i + 3] = Math.round(fieldAlpha(cover) * roundFeather(x, y, px) * opacity * 255)
+     }
+   }
+   return blurAlpha(out, px, BLUR_PASSES)
+@@ -88,6 +89,27 @@ export function edgeFeather(x: number, y: number, px: number, share = FEATHER_SH
+   return t * t * (3 - 2 * t)
+ }
+ 
++/*
++ * THE GREY SQUARE AROUND THE MARKER (SIMPLE-8d-2, 1; 14 Dec, "the lighter
++ * rectangle east of VB"). The 21 Dec dry run's Rain › Live and Rain › 24 h at
++ * zoom 6 (the fixture's overcast grid) drew a lighter square about 300 px a
++ * side centred on the marker: this field, the model's 5 x 5 grid 150 km a
++ * side, faint white under the rain (CLOUD_UNDER_RAIN). edgeFeather fades each
++ * side, but a square faded at its sides is still a square, its corners and
++ * straight sides plain at any zoom where the whole field is on screen; over
++ * the dark sea east of Virginia Beach its east side was the "rectangle".
++ * Now the fade is round: whole within ROUND_INNER of the field's half-width
++ * from its centre, nothing at the half-width, so no side, corner or seam.
++ */
++export const ROUND_INNER = 0.45
++/** 1 within ROUND_INNER of the centre (in half-widths), falling smoothly to 0 at the half-width and past it (the corners). */
++export function roundFeather(x: number, y: number, px: number, inner = ROUND_INNER): number {
++  const h = px / 2
++  const r = Math.hypot(x + 0.5 - h, y + 0.5 - h) / h
++  const t = Math.max(0, Math.min(1, (r - inner) / (1 - inner)))
++  return 1 - t * t * (3 - 2 * t)
++}
++
+ /** Box-blur passes over the alpha once interpolated: the soft edge (a canvas filter is not on every phone's Safari). */
+ export const BLUR_PASSES = 2
+ 
+diff --git a/src/core/weatherMapV3.ts b/src/core/weatherMapV3.ts
+index 34995df..7a927c9 100644
+--- a/src/core/weatherMapV3.ts
++++ b/src/core/weatherMapV3.ts
+@@ -20,14 +20,20 @@ import { compassPoint, compassPoint8 } from './field.ts'
+ import { bearingBetween, distanceMeters, type LatLon } from './geo.ts'
+ import { CALM_WORD_KT, gustSaid, HIGH_ONLY_UNDER } from './markerReadout.ts'
+ import { mmhIntensity, type Intensity, type RainNow } from './rainNow.ts'
+-import { formatShortClock, formatShortHour } from './timezone.ts'
++import { formatShortClock, formatShortHour, zoneDateFormatter } from './timezone.ts'
+ 
+ export type MapLayer = 'wind' | 'radar' | 'clouds'
+-export type MapRange = 'live' | '24h' | '3d'
+-export const MAP_RANGES: readonly { id: MapRange; label: string }[] = [
+-  { id: 'live', label: 'Live' },
+-  { id: '24h', label: '24 h' },
+-  { id: '3d', label: '3 days' },
++export type MapRange = 'live' | '24h' | '3d' | '7d'
++/* SIMPLE-8d-2, 2: Live · 24 h · 3 days · 7 days. */
++/*
++ * The words on the chips are short ("24h", "3d", "7d"; each says its whole name to a screen reader):
++ * the 21 Dec dry run with "3 days · 7 days" written out cut "SATELLITE · 3:00p" on the card at 390 px.
++ */
++export const MAP_RANGES: readonly { id: MapRange; label: string; name: string }[] = [
++  { id: 'live', label: 'Live', name: 'Live' },
++  { id: '24h', label: '24h', name: '24 hours' },
++  { id: '3d', label: '3d', name: '3 days' },
++  { id: '7d', label: '7d', name: '7 days' },
+ ]
+ /** The chip row's words, in its order (1.2). 'radar' is the address's name for Rain. */
+ export const MAP_CHIPS: readonly { id: MapLayer; label: string }[] = [
+@@ -40,8 +46,19 @@ export const MAP_CHIPS: readonly { id: MapLayer; label: string }[] = [
+ export const LIVE_PAST_MS = 2 * 3_600_000
+ export const LIVE_AHEAD_MS = 3_600_000
+ const H = 3_600_000
+-/** 3 days is the most the map shows (1.5). */
++/** 3 days: the forecast the map calls sure (1.5). */
+ export const MAX_AHEAD_MS = 72 * H
++/** SIMPLE-8d-2, 2: 7 days is the most the map shows; past SURE_AHEAD_MS it is 3-hourly and "less sure". */
++export const WEEK_AHEAD_MS = 168 * H
++export const SURE_AHEAD_MS = MAX_AHEAD_MS
++export const LESS_SURE_STEP_MS = 3 * H
++/** Days 4-7: the forecast is said to be less sure (2). */
++export const lessSure = (at: number, now: number): boolean => at - now > SURE_AHEAD_MS
++/** Days 4-7 step 3-hourly: a time there is held to its 3-hour slot (2: "days 4-7 are 3-hourly"). */
++export function weekSnap(at: number, now: number): number {
++  if (!lessSure(at, now)) return at
++  return Math.round(at / LESS_SURE_STEP_MS) * LESS_SURE_STEP_MS
++}
+ 
+ /** The range a layer opens on: Rain on its radar, Wind and Clouds on the day ahead (map3x, map3w). */
+ export const openingRange = (layer: MapLayer): MapRange => (layer === 'radar' ? 'live' : '24h')
+@@ -58,6 +75,8 @@ export interface RangeSpan {
+   from: number
+   to: number
+   ticks: Tick[]
++  /** 7 days: where, 0-1 along the slider, the "less sure" days begin. */
++  lessSureX?: number
+ }
+ 
+ /** A label within this share of an end is hung inward from its tick, so it cannot be cut. */
+@@ -88,31 +107,50 @@ export function rangeSpan(range: MapRange, now: number, timeZone: string): Range
+     return { from, to, ticks: [0, 6, 12, 18, 24].map((h) => tick(from, to, from + h * H, formatShortHour(new Date(from + h * H), timeZone))) }
+   }
+   const from = Math.floor(now / H) * H
++  if (range === '7d') {
++    /* SIMPLE-8d-2, 2: a week, a tick every other day named by its day ("Mon Wed Fri Sun Mon"), the last four days marked less sure. */
++    const to = from + WEEK_AHEAD_MS
++    return { from, to, ticks: [0, 48, 96, 144, 168].map((h) => tick(from, to, from + h * H, weekday(from + h * H, timeZone))), lessSureX: SURE_AHEAD_MS / WEEK_AHEAD_MS }
++  }
+   const to = from + MAX_AHEAD_MS
+   /* Four ticks a day apart, each this hour on its day, named by the day: "Thu Fri Sat Sun", evenly from end to end (map3r). */
+   return { from, to, ticks: [0, 24, 48, 72].map((h) => tick(from, to, from + h * H, weekday(from + h * H, timeZone))) }
+ }
+ 
++/** Where "less sure" is written under the slider: midway between the two ticks past its start that have room between them (7 days: Fri and Sun). */
++export function lessSureLabelX(span: RangeSpan): number {
++  const from = span.lessSureX ?? 1
++  const past = span.ticks.filter((t) => t.x > from)
++  return past.length >= 2 ? (past[0].x + past[1].x) / 2 : (from + 1) / 2
++}
++
+ /** A time held inside a range (a layer switch keeps the time when it fits, 5: "Switching layers keeps the selected time"). */
+ export const clampTo = (span: RangeSpan, at: number): number => Math.max(span.from, Math.min(span.to, at))
+ 
+ /** The step Play moves by, and its end: a range's own grain (radar frames step themselves). */
+-export const PLAY_STEP_MS: Record<MapRange, number> = { live: 10 * 60_000, '24h': H, '3d': 3 * H }
++export const PLAY_STEP_MS: Record<MapRange, number> = { live: 10 * 60_000, '24h': H, '3d': 3 * H, '7d': 3 * H }
+ /** Play's next time, or null at the end: it stops there, never wraps (5: "stops at the end"). */
+ export function playNext(span: RangeSpan, at: number, range: MapRange): number | null {
+   if (at >= span.to) return null
+   return Math.min(span.to, at + PLAY_STEP_MS[range])
+ }
+ 
+-/** "Thu 6a": the bubble's short day and hour. */
+-export const dayHour = (at: number, timeZone: string): string => `${weekday(at, timeZone)} ${formatShortHour(new Date(at), timeZone)}`
++/*
++ * SIMPLE-8d-2, 1 (time label): no day name when it's today. The 21 Dec dry run's Rain › Live card said
++ * "Mon 1:00p" on a Monday, the bubble "Mon 3p". Today's own day (in the place's zone) is the clock alone.
++ */
++const venueDate = (at: number, timeZone: string): string => zoneDateFormatter(timeZone).format(new Date(at))
++export const sameDay = (a: number, b: number, timeZone: string): boolean => venueDate(a, timeZone) === venueDate(b, timeZone)
++/** "6a" today, "Thu 6a" on another day: the bubble's short day and hour. */
++export const dayHour = (at: number, timeZone: string, now: number = Date.now()): string => (sameDay(at, now, timeZone) ? formatShortHour(new Date(at), timeZone) : `${weekday(at, timeZone)} ${formatShortHour(new Date(at), timeZone)}`)
+ 
+ /** Within this of now the big time says "Now". */
+ export const NOW_SLACK_MS = 10 * 60_000
+-/** "Now 1:34p", or "Thu 6:00a" off now (map3x, map3w). */
++/** "Now 1:34p"; "6:00p" later today; "Thu 6:00a" on another day (map3x, map3w; SIMPLE-8d-2, 1). */
+ export function bigTime(at: number, now: number, timeZone: string): string {
+   const clock = formatShortClock(new Date(at), timeZone)
+-  return Math.abs(at - now) <= NOW_SLACK_MS ? `Now ${clock}` : `${weekday(at, timeZone)} ${clock}`
++  if (Math.abs(at - now) <= NOW_SLACK_MS) return `Now ${clock}`
++  return sameDay(at, now, timeZone) ? clock : `${weekday(at, timeZone)} ${clock}`
+ }
+ 
+ /*
+@@ -130,8 +168,15 @@ export interface Tag {
+   frameAt?: number
+ }
+ export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
++/** SIMPLE-8d-2, 2: days 4-7 say so on the tag. */
++/* Blue, the forecast's colour; "FORECAST · LESS SURE" did not fit beside the four ranges at 390 px (21 Dec dry run). */
++export const LESS_SURE_TAG: Tag = { text: 'LESS SURE', kind: 'forecast' }
+ /* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
+-export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
++export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string; lessSure?: boolean }): Tag {
++  const t = sourceTagOf(i)
++  return t === FORECAST_TAG && i.lessSure === true ? LESS_SURE_TAG : t
++}
++function sourceTagOf(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
+   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.satellite !== true) return FORECAST_TAG
+@@ -147,7 +192,7 @@ export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'r
+ export function bigTimeShown(at: number, now: number, timeZone: string, tag: Tag): string {
+   if (tag.frameAt === undefined) return bigTime(at, now, timeZone)
+   const clock = formatShortClock(new Date(tag.frameAt), timeZone)
+-  return weekday(tag.frameAt, timeZone) === weekday(now, timeZone) && Math.abs(tag.frameAt - now) < 86_400_000 ? clock : `${weekday(tag.frameAt, timeZone)} ${clock}`
++  return sameDay(tag.frameAt, now, timeZone) ? clock : `${weekday(tag.frameAt, timeZone)} ${clock}`
+ }
+ 
+ /* ---------------------------------------------------------------- the bubble */
+diff --git a/src/lib/useWindViewport.ts b/src/lib/useWindViewport.ts
+index 88cb518..0b3fc8e 100644
+--- a/src/lib/useWindViewport.ts
++++ b/src/lib/useWindViewport.ts
+@@ -24,8 +24,9 @@ export const MODEL_CHIPS: readonly { id: WindModelChip; label: string; param: st
+   { id: 'ecmwf', label: 'ECMWF', param: 'ecmwf_ifs025' },
+ ]
+ export const WIND_GRID_DAYS = 3
+-export const WIND_GRID_MAX_DAYS = 7
+-/** Days to ask for: three, or as many as reach the time on the bar (a plan days ahead), up to seven. */
++/* SIMPLE-8d-2, 2: eight, so the Weather map's 7 days (now to 168 h on, from any hour of today) has its wind to the end. */
++export const WIND_GRID_MAX_DAYS = 8
++/** Days to ask for: three, or as many as reach the time on the bar (a plan days ahead), up to eight. */
+ export function gridDays(at: Date | null, now: number = Date.now()): number {
+   if (at === null) return WIND_GRID_DAYS
+   const today = Math.floor(now / 86_400_000) * 86_400_000
+diff --git a/src/styles/weathermap.css b/src/styles/weathermap.css
+index 53d0a20..d92f0bc 100644
+--- a/src/styles/weathermap.css
++++ b/src/styles/weathermap.css
+@@ -118,9 +118,10 @@
+   background: var(--d-card);
+ }
+ .wmap-range__opt {
+-  min-width: 44px;
++  /* SIMPLE-8d-2, 2: four ranges now (Live · 24 h · 3 days · 7 days), so a little less padding each. */
++  min-width: 36px;
+   min-height: 36px;
+-  padding: 0 9px;
++  padding: 0 5px;
+   border: 0;
+   border-radius: 999px;
+   background: transparent;
+@@ -153,6 +154,18 @@
+   background: var(--glass-strong);
+   pointer-events: none;
+ }
++.wmap-slider__less {
++  position: absolute;
++  top: 0;
++  right: 0;
++  bottom: 0;
++  border-radius: 0 999px 999px 0;
++  background: repeating-linear-gradient(90deg, var(--glass-ink-2) 0 2px, transparent 2px 5px);
++  opacity: 0.6;
++}
++.wmap-tick--less {
++  font-style: italic;
++}
+ .wmap-slider__fill {
+   display: block;
+   width: var(--fill);
+diff --git a/tests/mapCloudField.test.ts b/tests/mapCloudField.test.ts
+index 06f4f43..f5a9860 100644
+--- a/tests/mapCloudField.test.ts
++++ b/tests/mapCloudField.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from 'vitest'
+-import { cloudFieldPixels, edgeFeather, FEATHER_SHARE, fieldAlpha, FIELD_PX, forecastShare } from '../src/core/mapCloudField.ts'
++import { cloudFieldPixels, edgeFeather, FEATHER_SHARE, fieldAlpha, FIELD_PX, forecastShare, roundFeather } from '../src/core/mapCloudField.ts'
+ import { cellCover } from '../src/core/cloudGrid.ts'
+ import { GIBS_LATENCY_MS, skySourceFor } from '../src/core/skyTime.ts'
+ 
+@@ -82,3 +82,26 @@ describe('the grey square of 8 Dec: no hard edge, thin high cloud a veil', () =>
+     expect(high).toBeLessThanOrEqual(low / 5)
+   })
+ })
++
++/*
++ * SIMPLE-8d-2, 1: THE GREY SQUARE AROUND THE MARKER (14 Dec, "the lighter
++ * rectangle east of VB"; the 21 Dec dry run's Rain at zoom 6 drew a lighter
++ * square ~300 px a side round the marker). A square faded at its sides kept
++ * its corners: the old field drew 0.66 of the deck 6 px in from a corner.
++ */
++describe('the field is round: no side, no corner', () => {
++  const alphaAt = (buf: Uint8ClampedArray, x: number, y: number) => buf[(y * FIELD_PX + x) * 4 + 3]
++  const grid = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => 100))
++  it('near a corner (inside the old square) nothing is drawn', () => {
++    const buf = cloudFieldPixels(grid, FIELD_PX)
++    const centre = alphaAt(buf, 32, 32)
++    for (const [x, y] of [[6, 6], [57, 6], [6, 57], [57, 57], [10, 10]]) expect(alphaAt(buf, x, y)).toBeLessThanOrEqual(Math.ceil(centre * 0.05))
++  })
++  it('the fade depends on the distance from the centre only: the same at the same radius on the axis and the diagonal', () => {
++    const r = 20
++    const d = Math.round(r / Math.SQRT2)
++    expect(Math.abs(roundFeather(31.5 + r - 0.5, 31.5, 64) - roundFeather(31.5 + d - 0.5, 31.5 + d - 0.5, 64))).toBeLessThan(0.05)
++    expect(roundFeather(31.5, 31.5, 64)).toBe(1)
++    expect(roundFeather(63.5, 31.5, 64)).toBeLessThan(0.01)
++  })
++})
+diff --git a/tests/weatherMapV3.test.ts b/tests/weatherMapV3.test.ts
+index 82643fa..1754afe 100644
+--- a/tests/weatherMapV3.test.ts
++++ b/tests/weatherMapV3.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from 'vitest'
+-import { alignAt, bigTime, clampTo, cloudBubble, controlsFit, forecastRainBubble, liveRainBubble, openingRange, playNext, rainRate, rangeSpan, sourceTag, windBubble } from '../src/core/weatherMapV3.ts'
++import { alignAt, bigTime, bigTimeShown, clampTo, dayHour, lessSure, lessSureLabelX, MAP_RANGES, PLAY_STEP_MS, weekSnap, cloudBubble, controlsFit, forecastRainBubble, liveRainBubble, openingRange, playNext, rainRate, rangeSpan, sourceTag, windBubble } from '../src/core/weatherMapV3.ts'
+ import { rainAlpha, rainFieldPixels, RAIN_FIELD_RGB } from '../src/core/mapCloudField.ts'
+ import { destinationPoint } from '../src/core/geo.ts'
+ import type { RainNow } from '../src/core/rainNow.ts'
+@@ -103,9 +103,20 @@ describe('the tag (1.5; 5: Live shows RADAR, forecast FORECAST, never both)', ()
+ })
+ 
+ describe('the big time', () => {
+-  it('"Now 1:34p" at now, "Thu 6:00a" off it', () => {
++  it('"Now 1:34p" at now, "Fri 6:00a" on another day', () => {
+     expect(bigTime(NOW, NOW, NY)).toBe('Now 1:34p')
+-    expect(bigTime(Date.parse('2026-12-10T11:00:00Z'), NOW, NY)).toBe('Thu 6:00a')
++    expect(bigTime(Date.parse('2026-12-11T11:00:00Z'), NOW, NY)).toBe('Fri 6:00a')
++  })
++  /* SIMPLE-8d-2, 1: the 21 Dec dry run's card said "Mon 1:00p" on a Monday and its bubble "Mon 3p". */
++  it('no day name when it is today: "6:00a" this morning, "11:00p" tonight, "Wed 11:00p" yesterday', () => {
++    expect(bigTime(Date.parse('2026-12-10T11:00:00Z'), NOW, NY)).toBe('6:00a')
++    expect(bigTime(Date.parse('2026-12-11T04:00:00Z'), NOW, NY)).toBe('11:00p')
++    expect(bigTime(Date.parse('2026-12-10T04:00:00Z'), NOW, NY)).toBe('Wed 11:00p')
++    expect(dayHour(Date.parse('2026-12-10T20:00:00Z'), NY, NOW)).toBe('3p')
++    expect(dayHour(Date.parse('2026-12-11T20:00:00Z'), NY, NOW)).toBe('Fri 3p')
++    /* The satellite's own frame time keeps the same rule. */
++    expect(bigTimeShown(NOW, NOW, NY, { text: 'SATELLITE · 1:10p', kind: 'live', frameAt: NOW - 24 * 60_000 })).toBe('1:10p')
++    expect(bigTimeShown(NOW, NOW, NY, { text: 'SATELLITE · 11:50p', kind: 'live', frameAt: Date.parse('2026-12-10T04:50:00Z') })).toBe('Wed 11:50p')
+   })
+ })
+ 
+@@ -189,3 +200,48 @@ describe('the forecast rain rides on the clouds\' own grid request (3): no new c
+     }
+   })
+ })
++
++/* SIMPLE-8d-2, 2: 7 DAYS ON THE WEATHER MAP. Live · 24 h · 3 days · 7 days; days 4-7 3-hourly, said "less sure". */
++describe('7 days', () => {
++  it('the fourth range, after 3 days', () => {
++    expect(MAP_RANGES.map((r) => r.label)).toEqual(['Live', '24h', '3d', '7d'])
++    expect(MAP_RANGES.map((r) => r.name)).toEqual(['Live', '24 hours', '3 days', '7 days'])
++  })
++  it('168 h from the hour, ticks every other day named by their days, the end ones hung inward, "less sure" from 72 h', () => {
++    const s = rangeSpan('7d', NOW, NY)
++    expect(s.to - s.from).toBe(168 * H)
++    expect(s.ticks.map((t) => t.label)).toEqual(['Thu', 'Sat', 'Mon', 'Wed', 'Thu'])
++    expect(s.ticks[0].align).toBe('start')
++    expect(s.ticks[s.ticks.length - 1].align).toBe('end')
++    expect(s.lessSureX).toBeCloseTo(72 / 168, 6)
++    /* Written midway between Mon and Wed (96 h and 144 h), clear of both. */
++    expect(lessSureLabelX(s)).toBeCloseTo(120 / 168, 6)
++    expect(rangeSpan('3d', NOW, NY).lessSureX).toBeUndefined()
++  })
++  it('days 4-7 are 3-hourly: Play steps 3 h, and a time there is held to its 3-hour slot; days 1-3 are not touched', () => {
++    expect(PLAY_STEP_MS['7d']).toBe(3 * H)
++    const day5 = NOW + 100 * H + 47 * 60_000
++    expect(weekSnap(day5, NOW) % (3 * H)).toBe(0)
++    expect(Math.abs(weekSnap(day5, NOW) - day5)).toBeLessThanOrEqual(1.5 * H)
++    expect(weekSnap(NOW + 30 * H + 47 * 60_000, NOW)).toBe(NOW + 30 * H + 47 * 60_000)
++    expect(playNext(rangeSpan('7d', NOW, NY), rangeSpan('7d', NOW, NY).to - H, '7d')).toBe(rangeSpan('7d', NOW, NY).to)
++  })
++  it('the tag: LESS SURE (blue, the forecast colour) past 72 h, FORECAST before; a live tag is never touched', () => {
++    expect(lessSure(NOW + 73 * H, NOW)).toBe(true)
++    expect(lessSure(NOW + 71 * H, NOW)).toBe(false)
++    expect(sourceTag({ layer: 'wind', range: '7d', lessSure: true })).toEqual({ text: 'LESS SURE', kind: 'forecast' })
++    expect(sourceTag({ layer: 'wind', range: '7d', lessSure: false })).toEqual({ text: 'FORECAST', kind: 'forecast' })
++    expect(sourceTag({ layer: 'clouds', range: '7d', satellite: true, lessSure: true }).kind).toBe('live')
++  })
++  it('the cloud and rain grid answers a day 4-7 time with the same one-day request (no new query shape)', async () => {
++    const asked: string[] = []
++    const fake = (async (u: RequestInfo | URL) => {
++      asked.push(String(u))
++      return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } })
++    }) as typeof fetch
++    await fetchCloudGrid(VB, new Date(Date.now() + 150 * H), NY, fake)
++    const u = new URL(asked[0] ?? 'http://x/')
++    expect(u.searchParams.get('start_date')).toBe(u.searchParams.get('end_date'))
++    expect(u.searchParams.get('forecast_days')).toBeNull()
++  })
++})
+diff --git a/tests/windViewport.test.ts b/tests/windViewport.test.ts
+index 324a43f..6c58c00 100644
+--- a/tests/windViewport.test.ts
++++ b/tests/windViewport.test.ts
+@@ -76,12 +76,13 @@ describe('the colours, the legend, the particles', () => {
+ })
+ 
+ describe('the days asked for', () => {
+-  it('three, or enough to reach a plan days ahead, never more than seven', async () => {
++  it('three, or enough to reach a plan days ahead, never more than eight (the Weather map\'s 7 days from any hour of today)', async () => {
+     const { gridDays } = await import('../src/lib/useWindViewport.ts')
+     const now = Date.parse('2026-11-09T15:00:00Z')
+     expect(gridDays(null, now)).toBe(3)
+     expect(gridDays(new Date('2026-11-09T20:00:00Z'), now)).toBe(3)
+     expect(gridDays(new Date('2026-11-13T12:00:00Z'), now)).toBe(5)
+-    expect(gridDays(new Date('2026-11-30T12:00:00Z'), now)).toBe(7)
++    expect(gridDays(new Date('2026-11-16T12:00:00Z'), now)).toBe(8)
++    expect(gridDays(new Date('2026-11-30T12:00:00Z'), now)).toBe(8)
+   })
+ })

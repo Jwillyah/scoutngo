@@ -1,0 +1,434 @@
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+index a4fc966..d046141 100644
+--- a/src/components/SurfGlass.tsx
++++ b/src/components/SurfGlass.tsx
+@@ -15,6 +15,11 @@ import { nextTurns } from '../core/tideWindow.ts'
+ import { heldHomeLine } from '../lib/homeLine.ts'
+ import { readForcedGlass } from '../lib/liveSkySetting.ts'
+ import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
++import { weekStrip } from '../core/surfWeekStrip.ts'
++import { dayHeader, modelRunLine, partCards, type ViewHourIn } from '../core/surfDayView.ts'
++import { localDate } from '../core/moonTimes.ts'
++import { wallClock } from '../core/timezone.ts'
++import { SurfWeekStrip } from './SurfWeekStrip.tsx'
+ import { blowsTo, buoyAgainst, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
+ import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
+ import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
+@@ -22,7 +27,7 @@ import { compass, metresToFeet } from '../lib/tideWords.ts'
+ import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
+ import { useBuoyPage } from '../lib/useBuoyPage.ts'
+ import { useSurfCams } from '../lib/useSurfCams.ts'
+-import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
++import { callOf, seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
+ import type { SurfSea } from '../lib/useSurfSea.ts'
+ import type { TideInfo } from '../lib/useTide.ts'
+ import { useWaterTemp } from '../lib/waterTemp.ts'
+@@ -240,6 +245,92 @@ function WeekRange({ week, picked = null }: { week: SurfRead['week']; picked?: s
+   )
+ }
+ 
++/*
++ * SIMPLE-8d-2, 4: ONE DAY (src/core/surfDayView.ts; built from the batch's
++ * words, the mockup surfday.png is not in the repo). The week strip on top
++ * (the home's own, src/components/SurfWeekStrip.tsx; a tap picks the day),
++ * the day's header, its three part cards, its hours as bars with each hour's
++ * wind under it, and one time cursor: a tap or a drag across the hours
++ * (touch-action pan-y: an up or down drag is still the page's scroll) reads
++ * that hour's size, quality and wind out. At the foot the forecast's run.
++ */
++function DayView({ week, series, day, onDay, timeZone, units }: { week: SurfRead['week']; series: SurfRead['series']; day: string; onDay: (date: string) => void; timeZone: string; units: Units }) {
++  const strip = useMemo(() => weekStrip(week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts }))), [week])
++  const dayIndex = Math.max(0, week.findIndex((d) => d.date === day))
++  const picked = week[dayIndex]
++  const hours: ViewHourIn[] = series.flatMap((h) => {
++    const n = wallClock(h.at, timeZone)?.hour ?? null
++    if (n === null || n < 5 || n > 20 || localDate(h.at, timeZone) !== picked?.date) return []
++    const c = callOf(h, dayIndex)
++    return [{ at: h.at, hour: n, centerFt: h.centerFt, windKt: h.windKt, call: c === null ? null : { words: c.words, quality: c.quality } }]
++  })
++  const [cursor, setCursor] = useState<number | null>(null)
++  const barsRef = useRef<HTMLDivElement | null>(null)
++  const pickAt = (clientX: number) => {
++    const el = barsRef.current
++    if (el === null || hours.length === 0) return
++    const r = el.getBoundingClientRect()
++    setCursor(Math.max(0, Math.min(hours.length - 1, Math.floor(((clientX - r.left) / Math.max(1, r.width)) * hours.length))))
++  }
++  if (picked === undefined) return null
++  const name = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${picked.date}T12:00:00Z`))
++  const top = chartTopFt(hours.map((h) => h.centerFt))
++  const cur = cursor === null ? null : (hours[cursor] ?? null)
++  const wind = (kt: number | null) => (kt === null ? '—' : formatWind(kt * 0.514444, units.wind).replace(/ (kt|mph|km\/h|m\/s)$/, ''))
++  return (
++    <div className="sglass__dayview" data-day-view={picked.date}>
++      <SurfWeekStrip strip={strip} onDay={onDay} picked={picked.date} />
++      <p className="sglass__dayhead" data-day-head>
++        {dayHeader(dayIndex === 0 ? 'Today' : name, picked.call?.words ?? null, hours)}
++      </p>
++      <div className="sglass__dparts">
++        {partCards(hours).map((p) => (
++          <div key={p.name} className="sglass__dpart" data-part-card={p.name}>
++            <span className="sglass__dpname">{p.name}</span>
++            <b className="sglass__dpword" data-sq={p.step ?? undefined}>
++              {p.word}
++            </b>
++            <span className="sglass__dpsize num">{p.size}</span>
++          </div>
++        ))}
++      </div>
++      {hours.length === 0 ? (
++        <p className="sglass__none">The forecast did not say for this day's hours.</p>
++      ) : (
++        <>
++          <p className="sglass__dcursor num" data-day-cursor aria-live="polite">
++            {cur === null ? `Each hour's size, and its wind in ${units.wind} under it · tap or drag across` : `${formatShortHour(new Date(cur.at.getTime() - HOUR / 2), timeZone)} · ${cur.call?.words ?? '—'} · ${cur.call?.quality ?? 'not called'} · wind ${wind(cur.windKt)}${cur.windKt === null ? '' : ` ${units.wind}`}`}
++          </p>
++          <div
++            className="sglass__dbars"
++            ref={barsRef}
++            data-day-bars
++            role="img"
++            aria-label={`${name}'s hours, 5 AM to 8 PM, each bar its size in its quality colour, its wind under it`}
++            onPointerDown={(e) => pickAt(e.clientX)}
++            onPointerMove={(e) => {
++              if (e.buttons !== 0 || e.pointerType !== 'mouse') pickAt(e.clientX)
++            }}
++          >
++            {hours.map((h, i) => (
++              <span key={h.at.getTime()} className="sglass__dcol" data-on={i === cursor ? 'true' : undefined}>
++                <span className="sglass__dbarbox">
++                  <i className="sglass__dbar" data-sq={h.call === null ? undefined : (surfQualityStep(h.call.quality) ?? undefined)} style={{ height: `${Math.max(6, Math.min(100, (h.centerFt / top) * 100)).toFixed(0)}%` }} />
++                </span>
++                <span className="sglass__dwind num">{wind(h.windKt)}</span>
++                <span className="sglass__dhour">{h.hour % 3 === 0 ? formatShortHour(new Date(h.at.getTime() - HOUR / 2), timeZone) : ''}</span>
++              </span>
++            ))}
++          </div>
++        </>
++      )}
++    </div>
++  )
++}
++
++/* SIMPLE-8d-2, 4: the week card opens with the day view (the strip on top, then the day), the range chart under it. */
++const WEEK_AS_DAY_VIEW = true
++
+ /* The week's pick (bestWeekDay), as an index. */
+ const summaryPick = (week: SurfRead['week']): number | null => weekPick(week)?.index ?? null
+ 
+@@ -301,6 +392,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+   /* SIMPLE-8d-2, 3: the day a tap on the home's "This week" strip asked for (src/lib/surfDayAsk.ts); null: today. */
+   const [askedDay] = useState(() => peekSurfDay())
+   const [tab, setTab] = useState<Tab>(askedDay === null ? 'Surf' : 'Week')
++  /* SIMPLE-8d-2, 4: the day the page shows below the week; today until one is picked. */
++  const [day, setDay] = useState<string | null>(askedDay)
+   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
+   const read = given ?? (worked as SurfRead)
+   const miles = units.distance === 'ft'
+@@ -510,7 +603,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+ 
+       <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
+         <p className="wglass__label sglass__label">7 days</p>
+-        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} picked={askedDay} />}
++        {noForecast || !WEEK_AS_DAY_VIEW || read.week.length === 0 ? null : <DayView week={read.week} series={read.series} day={day ?? read.week[0].date} onDay={setDay} timeZone={timeZone} units={units} />}
++        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} picked={day ?? askedDay} />}
+       </section>
+ 
+       <div className="sglass__tiles">
+@@ -672,6 +766,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+       <button type="button" className="sglass__more tipage__more" onClick={onMore}>
+         More details ›
+       </button>
++      {/* SIMPLE-8d-2, 4: the forecast's run; the marine forecast gives no run time, so a dash, said (never the fetch time). */}
++      <p className="sglass__run" data-model-run>
++        {modelRunLine(null, null, (d) => formatShortClock(d, timeZone))}
++      </p>
+       <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
+     </>
+   )
+diff --git a/src/components/SurfWeekStrip.tsx b/src/components/SurfWeekStrip.tsx
+index e544b76..7a52c65 100644
+--- a/src/components/SurfWeekStrip.tsx
++++ b/src/components/SurfWeekStrip.tsx
+@@ -10,7 +10,7 @@ const PART_NAMES = ['morning', 'midday', 'afternoon']
+  * works every word and number). A tap on a day opens the Surf page on it;
+  * the tap never reaches the tile under it.
+  */
+-export function SurfWeekStrip({ strip, onDay }: { strip: WeekStrip; onDay: (date: string) => void }) {
++export function SurfWeekStrip({ strip, onDay, picked = null }: { strip: WeekStrip; onDay: (date: string) => void; picked?: string | null }) {
+   return (
+     <span className="hweek" data-week-strip>
+       <span className="hweek__days">
+@@ -21,8 +21,10 @@ export function SurfWeekStrip({ strip, onDay }: { strip: WeekStrip; onDay: (date
+             className="hweek__day"
+             data-strip-day={d.date}
+             data-best={d.best ? 'true' : undefined}
++            data-picked={d.date === picked ? 'true' : undefined}
++            aria-pressed={picked === null ? undefined : d.date === picked}
+             data-nws={d.advisories.length > 0 ? 'true' : undefined}
+-            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. Open the Surf page on this day`}
++            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. ${picked === null ? 'Open the Surf page on this day' : 'Show this day'}`}
+             onClick={(e) => {
+               e.stopPropagation()
+               onDay(d.date)
+diff --git a/src/components/surfGlass.test.tsx b/src/components/surfGlass.test.tsx
+index 9291834..7c1d46a 100644
+--- a/src/components/surfGlass.test.tsx
++++ b/src/components/surfGlass.test.tsx
+@@ -363,3 +363,31 @@ describe('SIMPLE-8c, 6: the week in parts, the watch up top, the swell rows name
+     expect(week).not.toContain('data-swell-watch')
+   })
+ })
++
++/*
++ * SIMPLE-8d-2, 3 + 4: THE PAGE ON A DAY. A tap on the home's strip asks for a
++ * day (src/lib/surfDayAsk.ts); the page opens on the Week tab with that day's
++ * view: the strip on top with the day picked, its header, three part cards,
++ * its hours, and the model-run line (a dash: the marine forecast gives no run time).
++ */
++describe('SIMPLE-8d-2: the Surf page on the day the home asked for', async () => {
++  const { askSurfDay, clearSurfDay } = await import('../lib/surfDayAsk.ts')
++  it('opens on the Week tab, the asked day picked on the strip and outlined on the range chart', () => {
++    askSurfDay('2026-11-04')
++    const h = page()
++    clearSurfDay()
++    expect(h).toMatch(/aria-selected="true"[^>]*>Week</)
++    expect(h).toContain('data-day-view="2026-11-04"')
++    expect(h).toMatch(/data-strip-day="2026-11-04"[^>]*data-picked="true"/)
++    expect(h).toContain('data-picked-day')
++    expect(h).toMatch(/data-day-head="true">Wednesday · /)
++    expect(h.match(/data-part-card=/g)?.length).toBe(3)
++    expect(h).toContain('data-day-bars')
++  })
++  it('opened any other way: today, and the run line is a dash, never a made-up time', () => {
++    const h = page()
++    expect(h).toContain('data-day-view="2026-11-02"')
++    expect(h).toMatch(/data-day-head="true">Today · /)
++    expect(text(h)).toContain('Forecast from — · the forecast did not say when it was run')
++  })
++})
+diff --git a/src/core/surfDayView.ts b/src/core/surfDayView.ts
+new file mode 100644
+index 0000000..4b112dc
+--- /dev/null
++++ b/src/core/surfDayView.ts
+@@ -0,0 +1,61 @@
++/*
++ * THE SURF PAGE, ONE DAY (SIMPLE-8d-2, 4; built from the batch's words: the
++ * mockup surfday.png is not in the repo). A day picked on the strip shows its
++ * header, its three part cards and its hours; every word here is the one surf
++ * read's (each hour's own call, src/core/surfCall.ts; the parts,
++ * src/core/surfDayParts.ts), arithmetic only.
++ *
++ *   header   "Tuesday · 3–4 ft · Fair by midday"
++ *   parts    Morning / Midday / Afternoon: the part's step word, and the
++ *            biggest hour's size words in it; "—" and "not forecast" when no
++ *            hour in it was called
++ *   run      "Forecast from 12:20 AM · next update ~1:20 PM", from the
++ *            forecast's own run time; a dash when the forecast did not give
++ *            one (never the time it was fetched, never a guess)
++ */
++import { DAY_PARTS, dayParts, dayQualityWords } from './surfDayParts.ts'
++import { stepWord, type QualityStep } from './surfWeekRows.ts'
++
++export interface ViewHourIn {
++  at: Date
++  /** Local clock hour, 0-23. */
++  hour: number
++  centerFt: number
++  windKt: number | null
++  /** The hour's call; null when not called. */
++  call: { words: string; quality: string } | null
++}
++
++export interface PartCard {
++  name: 'Morning' | 'Midday' | 'Afternoon'
++  step: QualityStep | null
++  /** The step's word, "—" with no step. */
++  word: string
++  /** The part's biggest hour's size words ("2–3 ft"), "not forecast" with no hour called. */
++  size: string
++}
++
++const NAMES = ['Morning', 'Midday', 'Afternoon'] as const
++
++/** The three part cards of one day, in order. */
++export function partCards(hours: readonly ViewHourIn[]): PartCard[] {
++  const parts = dayParts(hours.map((h) => ({ hour: h.hour, quality: h.call?.quality ?? null })))
++  return DAY_PARTS.map((p, i) => {
++    const inPart = hours.filter((h) => h.hour >= p.from && h.hour <= p.to && h.call !== null)
++    const big = inPart.reduce<ViewHourIn | null>((b, h) => (b === null || h.centerFt > b.centerFt ? h : b), null)
++    const step = parts[i].step
++    return { name: NAMES[i], step, word: step === null ? '—' : stepWord(step), size: big?.call?.words ?? 'not forecast' }
++  })
++}
++
++/** The day's header: the day's name, its size words and its quality with when it comes. */
++export function dayHeader(dayName: string, words: string | null, hours: readonly ViewHourIn[]): string {
++  const q = dayQualityWords(dayParts(hours.map((h) => ({ hour: h.hour, quality: h.call?.quality ?? null }))))
++  return [dayName, words ?? 'the forecast did not say', q].filter((x) => x !== null).join(' · ')
++}
++
++/** The model-run line; runAt null (the forecast gave no run time): a dash, said so. */
++export function modelRunLine(runAt: Date | null, nextAt: Date | null, clock: (d: Date) => string): string {
++  if (runAt === null) return 'Forecast from — · the forecast did not say when it was run'
++  return nextAt === null ? `Forecast from ${clock(runAt)}` : `Forecast from ${clock(runAt)} · next update ~${clock(nextAt)}`
++}
+diff --git a/src/styles/surf-quality.css b/src/styles/surf-quality.css
+index 7784f11..0071800 100644
+--- a/src/styles/surf-quality.css
++++ b/src/styles/surf-quality.css
+@@ -39,11 +39,13 @@
+ .dsurf__dq[data-sq] {
+   color: var(--sq);
+ }
+-/* SIMPLE-8d-2, 3: the home's "This week" strip (its parts, its words; on a short tile the size; src/styles/surf-week-strip.css lays it out). */
+-.hweek__part[data-sq] {
++/* SIMPLE-8d-2, 3 + 4: the home's "This week" strip (its parts, its words; on a short tile the size) and the Surf page's day (src/styles/surf-week-strip.css lays them out). */
++.hweek__part[data-sq],
++.sglass__dbar[data-sq] {
+   background: var(--sq);
+ }
+-.hweek__word[data-sq] {
++.hweek__word[data-sq],
++.sglass__dpword[data-sq] {
+   color: var(--sq);
+ }
+ @container (max-height: 71px) {
+diff --git a/src/styles/surf-week-strip.css b/src/styles/surf-week-strip.css
+index 24ad632..405e9f2 100644
+--- a/src/styles/surf-week-strip.css
++++ b/src/styles/surf-week-strip.css
+@@ -121,3 +121,91 @@
+     display: none;
+   }
+ }
++
++/* SIMPLE-8d-2, 4: the same strip on top of the Surf page's day; the picked day outlined. */
++.sglass .hweek {
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++}
++.hweek__day[data-picked='true'] {
++  border-color: var(--white);
++  background: rgb(255 255 255 / 0.08);
++}
++.sglass__dayhead {
++  margin: 10px 0 6px;
++  font-size: var(--text-lg);
++  font-weight: 700;
++}
++.sglass__dparts {
++  display: grid;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: 6px;
++}
++.sglass__dpart {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  padding: 8px;
++  border-radius: 10px;
++  background: rgb(255 255 255 / 0.06);
++  min-width: 0;
++}
++.sglass__dpname,
++.sglass__dpsize {
++  font-size: var(--text-xs);
++  color: rgb(255 255 255 / 0.85);
++}
++.sglass__dpword {
++  font-size: var(--text-md);
++}
++.sglass__dcursor {
++  margin: 10px 0 4px;
++  font-size: var(--text-sm);
++  min-height: 1.3em;
++}
++.sglass__dbars {
++  display: flex;
++  gap: 2px;
++  touch-action: pan-y;
++  user-select: none;
++  cursor: crosshair;
++}
++.sglass__dcol {
++  display: flex;
++  flex: 1 1 0;
++  flex-direction: column;
++  align-items: center;
++  min-width: 0;
++  border-radius: 4px;
++}
++.sglass__dcol[data-on='true'] {
++  background: rgb(255 255 255 / 0.12);
++}
++.sglass__dbarbox {
++  display: flex;
++  align-items: flex-end;
++  width: 100%;
++  height: 64px;
++  padding: 0 2px;
++}
++.sglass__dbar {
++  width: 100%;
++  border-radius: 2px;
++  background: rgb(255 255 255 / 0.3);
++}
++.sglass__dwind,
++.sglass__dhour {
++  font-size: var(--text-xs);
++  line-height: 1.3;
++  white-space: nowrap;
++}
++.sglass__dhour {
++  min-height: 1.3em;
++  color: rgb(255 255 255 / 0.85);
++}
++.sglass__run {
++  margin: 12px 0 0;
++  font-size: var(--text-xs);
++  color: rgb(255 255 255 / 0.85);
++}
+diff --git a/tests/surfDayView.test.ts b/tests/surfDayView.test.ts
+new file mode 100644
+index 0000000..9a99f88
+--- /dev/null
++++ b/tests/surfDayView.test.ts
+@@ -0,0 +1,35 @@
++import { describe, expect, it } from 'vitest'
++import { dayHeader, modelRunLine, partCards, type ViewHourIn } from '../src/core/surfDayView.ts'
++
++/*
++ * SIMPLE-8d-2, 4: THE SURF PAGE, ONE DAY (src/core/surfDayView.ts). A
++ * FIXTURE DAY, NOT AN OBSERVATION: Poor and 1–2 ft in the morning, Fair and
++ * 2–3 ft from 11 AM, nothing called after 3 PM.
++ */
++const at = (h: number) => new Date(Date.UTC(2026, 11, 22, h + 5, 30))
++const DAY: ViewHourIn[] = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((hour) => ({
++  at: at(hour),
++  hour,
++  centerFt: hour < 11 ? 1.5 : hour === 12 ? 2.8 : 2.5,
++  windKt: 8,
++  call: hour >= 15 ? null : hour < 11 ? { words: '1–2 ft', quality: 'Poor' } : { words: hour === 12 ? '2–3 ft' : '2 ft', quality: 'Fair' },
++}))
++
++describe('the day view: header, three parts, the run line', () => {
++  it('three part cards, each its own step word and its biggest hour\'s size; a part not called says so, never a zero', () => {
++    expect(partCards(DAY)).toEqual([
++      { name: 'Morning', step: 2, word: 'Poor', size: '1–2 ft' },
++      { name: 'Midday', step: 4, word: 'Fair', size: '2–3 ft' },
++      { name: 'Afternoon', step: null, word: '—', size: 'not forecast' },
++    ])
++  })
++  it('the header says the day, its size and its best part with when it comes', () => {
++    expect(dayHeader('Tuesday', '2–3 ft', DAY)).toBe('Tuesday · 2–3 ft · Fair by midday')
++    expect(dayHeader('Sunday', null, [])).toBe('Sunday · the forecast did not say')
++  })
++  it('the run line from the forecast\'s own run time; none given: a dash, never the fetch time', () => {
++    const clock = (d: Date) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(d)
++    expect(modelRunLine(new Date('2026-12-22T05:20:00Z'), new Date('2026-12-22T18:20:00Z'), clock)).toBe('Forecast from 12:20 AM · next update ~1:20 PM')
++    expect(modelRunLine(null, null, clock)).toBe('Forecast from — · the forecast did not say when it was run')
++  })
++})

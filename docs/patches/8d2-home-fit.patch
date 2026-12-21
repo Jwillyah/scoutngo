@@ -1,0 +1,540 @@
+diff --git a/scripts/audit-home-fit.mjs b/scripts/audit-home-fit.mjs
+index f200667..7acb1f0 100644
+--- a/scripts/audit-home-fit.mjs
++++ b/scripts/audit-home-fit.mjs
+@@ -69,7 +69,18 @@ const LOOKS = [
+   ['iPhone tab with bars 390x664, largest text', 'webkit', { width: 390, height: 664 }, { top: 0, bottom: 0 }, 1.25],
+   ['iPhone home screen 390x844, largest text', 'webkit', { width: 390, height: 844 }, { top: 47, bottom: 34 }, 1.25],
+   ['iPhone home screen 390x664, largest text', 'webkit', { width: 390, height: 664 }, { top: 47, bottom: 34 }, 1.25],
++  /*
++   * SIMPLE-8d-2, 5 (14 Dec, "Home on a small phone: nothing clipped"): the iPhone SE (375 x 667, a 20 px status
++   * bar and no home bar as the home-screen app) and the smallest phone (320 x 568). 320 px is 20 rem, one tile
++   * to a row at the default text (src/core/homeColumns.ts ONE_COLUMN_MAX_REM 21), the body scrolling to them.
++   */
++  ['small phone tab 375x667', 'webkit', { width: 375, height: 667 }, { top: 0, bottom: 0 }, 1],
++  ['small phone home screen 375x667', 'webkit', { width: 375, height: 667 }, { top: 20, bottom: 0 }, 1],
++  ['smallest phone tab 320x568', 'webkit', { width: 320, height: 568 }, { top: 0, bottom: 0 }, 1],
++  ['smallest phone home screen 320x568', 'webkit', { width: 320, height: 568 }, { top: 20, bottom: 0 }, 1],
+ ]
++/* src/core/homeColumns.ts homeOneColumn, the same sum: one tile to a row when the screen is 21 rem or narrower. */
++const oneColumn = (width, scale) => width / (16 * scale) <= 21
+ /* Batch SIMPLE-5, Section 2: five tiles under the Weather one, the same for every persona (Fish is off: src/config/flags.ts HOME_FISH_TILE). The persona is one answer (src/lib/persona.ts), null is "Not now"; the order each must draw: */
+ const FIVE = 'sky drone wind tide surf'
+ const PICKS = [
+@@ -236,6 +247,85 @@ let droneWords = 0
+ /* SIMPLE-8 (9 Dec): looks whose Drone tile showed the limit's words (the audit kit has a drone with a limit). */
+ let droneLimit = 0
+ 
++/*
++ * SIMPLE-8d-2, 5 (14 Dec: the Sky tile's bottom labels, the Surf tile's time
++ * labels and the Tide tile's curve cut, the alert line running past the right
++ * edge). The checks above read a word against its own picture's box; a word
++ * cut by a box further out (the tile's own overflow, the picture's) or a tile
++ * whose parts run past its foot passed them. Here, in every look: every word
++ * and drawing of a tile against EVERY box between it and the tile that clips
++ * (overflow not visible), the tile's parts against its foot (its scrollHeight
++ * over its clientHeight), every word that ellipsises (scrollWidth over
++ * clientWidth with overflow hidden), and on the alert strip every row and word
++ * inside the strip and the screen. The drawings' heights are read too: the
++ * Tide tile's curve and the Sky tile's arc are never squashed under 12 px.
++ */
++const CLIPS = `JSON.stringify((() => {
++  const cls = (e) => (e.getAttribute('class') ?? e.tagName).split(' ')[0]
++  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
++  const inner = (a) => { const r = a.getBoundingClientRect(); return { left: r.left + a.clientLeft, top: r.top + a.clientTop, right: r.left + a.clientLeft + a.clientWidth, bottom: r.top + a.clientTop + a.clientHeight } }
++  const past = (r, c) => [['foot', r.bottom - c.bottom], ['top', c.top - r.top], ['right', r.right - c.right], ['left', c.left - r.left]].filter(([, d]) => d > 0.5).map(([k, d]) => k + ' ' + Math.round(d * 10) / 10 + ' px')
++  const out = { clipped: [], over: [], draws: {}, strip: [] }
++  for (const t of document.querySelectorAll('.home .htile')) {
++    const k = t.dataset.tile
++    if (t.scrollHeight > t.clientHeight + 1) out.over.push(k + ' ' + t.scrollHeight + '/' + t.clientHeight)
++    const d = t.querySelector('.htile__pic .hpic__draw')
++    if (d && shown(d)) out.draws[k] = Math.round(d.getBoundingClientRect().height * 10) / 10
++    for (const w of t.querySelectorAll('.htile__label, .htile__tag, .htile__value, .htile__line, .htile__chip, .htile__maphint, .htile__golden, .hpic__tick, .hpic__scale, .hpic__limitt, .hpic__note, .hpic__windowt, .hpic__band, .hpic__key, .hpic__arrowkt, .hpic__arrowat, .hpic__draw, .hpic__svg')) {
++      if (!shown(w)) continue
++      const r = w.getBoundingClientRect()
++      if (r.width === 0 || r.height === 0) continue
++      const text = (w.textContent ?? '').trim().slice(0, 24)
++      const st = getComputedStyle(w)
++      if (st.overflowX !== 'visible' && w.scrollWidth > w.clientWidth + 1 && !w.matches('.hpic__draw, .hpic__svg')) out.clipped.push(k + ' ' + cls(w) + ' "' + text + '" ellipsised (' + w.scrollWidth + '/' + w.clientWidth + ')')
++      for (let a = w.parentElement; a !== null; a = a.parentElement) {
++        const s = getComputedStyle(a)
++        if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
++          const p = past(r, inner(a))
++          if (p.length > 0) { out.clipped.push(k + ' ' + cls(w) + ' "' + text + '" cut by ' + cls(a) + ': ' + p.join(', ')); break }
++        }
++        if (a === t) break
++      }
++    }
++  }
++  const s = document.querySelector('.home [data-alert-strip]')
++  if (s) {
++    const sr = inner(s)
++    for (const w of s.querySelectorAll('*')) {
++      if (!shown(w)) continue
++      const r = w.getBoundingClientRect()
++      const text = (w.textContent ?? '').trim().slice(0, 30)
++      const st = getComputedStyle(w)
++      if (st.overflowX !== 'visible' && w.scrollWidth > w.clientWidth + 1) out.strip.push(cls(w) + ' "' + text + '" ellipsised (' + w.scrollWidth + '/' + w.clientWidth + ')')
++      const p = past(r, sr)
++      if (p.length > 0) out.strip.push(cls(w) + ' "' + text + '" past the strip: ' + p.join(', '))
++      if (r.right > innerWidth + 0.5) out.strip.push(cls(w) + ' "' + text + '" past the right edge of the screen by ' + Math.round(r.right - innerWidth) + ' px')
++    }
++    const r = s.getBoundingClientRect()
++    if (r.right > innerWidth + 0.5) out.strip.push('the strip past the right edge of the screen by ' + Math.round(r.right - innerWidth) + ' px')
++  }
++  return out
++})())`
++let clipLooks = 0
++const checkClips = async (page, name, one) => {
++  if (one) await page.evaluate(`(() => { const b = document.querySelector('.home .homep__body'); b.scrollTop = b.scrollHeight })()`)
++  const c = JSON.parse(await page.evaluate(CLIPS))
++  if (one) await page.evaluate(`document.querySelector('.home .homep__body').scrollTop = 0`)
++  clipLooks += 1
++  for (const x of c.clipped) fail(`${name}: clipped: ${x}`)
++  for (const x of c.over) fail(`${name}: a tile's parts run past its foot: ${x}`)
++  for (const x of c.strip) fail(`${name}: the alert strip: ${x}`)
++  /*
++   * The curve and the arc are their tiles' pictures (G6: 12 px or more of a picture on screen). Seen by this audit 21 Dec on
++   * 82f36d0: at 390 x 664 with the advisory + fog strip every drawing was 6.3 px (the 19 px picture held its time
++   * words over a flat line), and at 375 x 667 the Sky tile's arc 3.9 px (its line on two rows). The Tide tile's
++   * curve and the Sky tile's arc are never under 12 px: their times are on the line above, so a short picture
++   * drops its words under the drawing first (src/styles/home-tiles.css).
++   */
++  for (const k of ['tide', 'sky']) if (c.draws[k] !== undefined && c.draws[k] < 12) fail(`${name}: the ${k === 'tide' ? "Tide tile's curve" : "Sky tile's arc"} is ${c.draws[k]} px tall, under 12 px: squashed flat`)
++  console.log(`    drawings: ${Object.entries(c.draws).map(([k, h]) => `${k} ${h}`).join(' · ')} px`)
++}
++
+ const browsers = {}
+ try {
+   for (const [label, engine, viewport, insets, textScale] of LOOKS) {
+@@ -317,20 +407,21 @@ try {
+         if (m.pill !== null && m.pill.trim() !== 'Pick yours') fail(`${name}: the header still has the persona pill ${JSON.stringify(m.pill)}`)
+         for (const x of m.scrolls) fail(`${name}: ${x} scrolls`)
+         /* SIMPLE-8c, decision 8: one tile to a row, full width, at the largest text and only there. */
+-        if (textScale > 1) {
+-          largeLooks += 1
+-          if (!m.one) fail(`${name}: at the largest text the tiles are not one to a row (data-columns unset)`)
+-          for (const [i, w] of m.tileWs.entries()) if (w < m.gridW - 2) fail(`${name}: at the largest text the ${m.tiles.split(' ')[i]} tile is ${w} px in a ${m.gridW} px grid, not full width`)
++        if (oneColumn(viewport.width, textScale)) {
++          if (textScale > 1) largeLooks += 1
++          if (!m.one) fail(`${name}: at ${viewport.width} px and this text the tiles are not one to a row (data-columns unset)`)
++          for (const [i, w] of m.tileWs.entries()) if (w < m.gridW - 2) fail(`${name}: one to a row, the ${m.tiles.split(' ')[i]} tile is ${w} px in a ${m.gridW} px grid, not full width`)
+           console.log(`    one to a row: ${m.tileWs.join(' · ')} px in ${m.gridW}, the body ${m.bodyScrolls ? 'scrolls' : 'fits'}`)
+         } else {
+-          if (m.one) fail(`${name}: at the default text the tiles went one to a row`)
+-          if (m.bodyScrolls) fail(`${name}: at the default text the home's body scrolls`)
++          if (m.one) fail(`${name}: at ${viewport.width} px and this text the tiles went one to a row`)
++          if (m.bodyScrolls) fail(`${name}: at ${viewport.width} px and this text the home's body scrolls`)
+         }
+         for (const x of m.below) fail(`${name}: below the screen's foot: ${x}`)
+         for (const x of m.unsafe) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)
+         for (const x of m.covered) fail(`${name}: covered: ${x}`)
+         for (const x of m.cut) fail(`${name}: words cut: ${x}`)
+         console.log(`    ${checkPics(name, m)}`)
++        await checkClips(page, name, m.one)
+         /* SIMPLE-7b, item 2: the Surf tile's words never meet. */
+         const sw = JSON.parse(await page.evaluate(SURF_WORDS))
+         if (sw !== null) {
+@@ -500,6 +591,9 @@ try {
+     ['iPhone tab 390x844, advisory + fog', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
+     ['iPhone home screen 390x844, advisory + fog', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
+     ['iPhone tab with bars 390x664, advisory + fog', { width: 390, height: 664 }, { top: 0, bottom: 0 }],
++    /* SIMPLE-8d-2, 5: the small phones; the rows wrap there rather than cut (the strip may then be taller than two lines). */
++    ['small phone tab 375x667, advisory + fog', { width: 375, height: 667 }, { top: 0, bottom: 0 }],
++    ['smallest phone home screen 320x568, advisory + fog', { width: 320, height: 568 }, { top: 20, bottom: 0 }],
+   ]
+   for (const [name, viewport, insets] of ALERT_LOOKS) {
+     browsers.webkit ??= await webkit.launch()
+@@ -579,7 +673,7 @@ try {
+       if (s.fogCard) fail(`${name}: a fog card besides the strip (one strip, no second card)`)
+       if (s.firstTileTop === null || s.firstTileTop >= s.inner - insets.bottom - 60) fail(`${name}: the tiles do not start above the fold (first tile top ${s.firstTileTop} of ${s.inner})`)
+       for (const w of s.whenCut) fail(`${name}: a window on the strip is cut (the name must give way first): ${w}`)
+-      if (s.height > 64) fail(`${name}: the strip is ${s.height} px tall, more than two lines`)
++      if (viewport.width >= 390 && s.height > 64) fail(`${name}: the strip is ${s.height} px tall, more than two lines`)
+     }
+     for (const x of m.scrolls ?? []) fail(`${name}: ${x} scrolls`)
+     for (const x of m.below ?? []) fail(`${name}: below the screen's foot: ${x}`)
+@@ -587,6 +681,7 @@ try {
+     for (const x of m.covered ?? []) fail(`${name}: covered: ${x}`)
+     for (const x of m.cut ?? []) fail(`${name}: words cut: ${x}`)
+     console.log(`    ${checkPics(name, m)}`)
++    await checkClips(page, name, m.one)
+     await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) })
+     if (s !== null) {
+       await page.locator('.home [data-alert-strip]').click({ timeout: 3000 }).catch(() => {})
+@@ -623,6 +718,7 @@ if (strips === 0 || taps === 0) {
+ }
+ if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
+ if (looked > 0 && ticksRead === 0) fail('no look read a tile\'s time words for a cut')
++if (looked > 0 && clipLooks === 0) fail('no look read the tiles for clipping')
+ if (looked > 0 && largeLooks === 0) fail('no look read the home at the largest text')
+ if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
+ console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read, ${largeLooks} at the largest text) ===`)
+diff --git a/src/components/HomePics.tsx b/src/components/HomePics.tsx
+index b40d2d7..9a47bd9 100644
+--- a/src/components/HomePics.tsx
++++ b/src/components/HomePics.tsx
+@@ -69,9 +69,15 @@ function Frame({ kind, children, ticks, top, topClass, data }: { kind: string; c
+  * day), the event's end of the arc marked; a cloud band over it saying the
+  * cover now and when it changes. Warm when the call is Likely or Possible.
+  */
+-export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }: { nowShare: number | null; eventShare: number; eventText: string; lit: boolean; band: string | null; nowText: string | null }) {
++export function SkyPic({ nowShare, eventShare, lit, band, nowText }: { nowShare: number | null; eventShare: number; lit: boolean; band: string | null; nowText: string | null }) {
+   const arcY = (s: number) => 34 - Math.sin(clamp01(s) * Math.PI) * 28
+-  const ticks: Tick[] = [...(nowShare === null || nowText === null || Math.abs(nowShare - eventShare) < 0.25 ? [] : [{ x: nowShare, text: nowText, tone: 'now' as const }]), { x: eventShare, text: eventText, tone: 'event' as const }]
++  /*
++   * SIMPLE-8d-2, 5 (14 Dec: "the Sky tile says sunrise once"). The tile's line
++   * says the event and its time ("sunset 5:05p · look WSW") and the arc's end
++   * said the time again under its dot. The line says it; the dot marks it on
++   * the arc, and the row under the arc keeps "now" alone.
++   */
++  const ticks: Tick[] = nowShare === null || nowText === null ? [] : [{ x: nowShare, text: nowText, tone: 'now' as const }]
+   return (
+     <Frame kind="sky" ticks={ticks} top={band === null ? undefined : <span className="hpic__band">{band}</span>} data={{ 'data-sky-art': lit ? 'lit' : 'muted' }}>
+       <svg className={`hpic__svg${lit ? ' hpic--lit' : ''}`} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
+@@ -87,7 +93,7 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }:
+ /* ------------------------------------------------------------- bars */
+ 
+ /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
+-export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null }) {
++export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null, keys = [] }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null; keys?: readonly { step: number; word: string }[] }) {
+   /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), on the row above the bars (SIMPLE-8, 1.1). */
+   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
+   const w = W / Math.max(1, values.length)
+@@ -123,7 +129,7 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
+    * line). `note` ("tomorrow") follows the label on the same row.
+    */
+   const topRow =
+-    scale === null && window === null && limitWords === null && note === null ? undefined : (
++    scale === null && window === null && limitWords === null && note === null && keys.length === 0 ? undefined : (
+       <>
+         {scale === null ? null : (
+           <span className="hpic__scale num" data-scale>
+@@ -147,6 +153,16 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
+             {limitWords}
+           </span>
+         )}
++        {/* SIMPLE-8d-2, 5 ("the surf bars get a key"): the colours on the bars, each with the Surf page legend's word, at the row's right end. */}
++        {keys.length === 0 ? null : (
++          <span className="hpic__keys" data-bars-key>
++            {keys.map((k) => (
++              <span key={k.step} className="hpic__key" data-sq={k.step}>
++                {k.word}
++              </span>
++            ))}
++          </span>
++        )}
+       </>
+     )
+   return (
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index fa95dbf..85f33d5 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -64,7 +64,7 @@ import { betterAt, pinkOverOcean } from '../core/colorTonightLines.ts'
+ import { useKeptBestSky } from '../lib/bestSkyKept.ts'
+ import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
+ import { airspaceBlocker } from '../core/droneAirRead.ts'
+-import { droneScale, droneTileWords } from '../core/droneTile.ts'
++import { droneLimitWords, droneScale, droneTileWords } from '../core/droneTile.ts'
+ import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
+ import { useFogRain } from '../lib/useFogRain.ts'
+ import { useLiveSky } from '../lib/useLiveSky.ts'
+@@ -75,6 +75,7 @@ import { callOf, funOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../
+ import { useWaterTemp } from '../lib/waterTemp.ts'
+ import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
+ import { keepHomeLine } from '../lib/homeLine.ts'
++import { surfBarsKey } from '../core/surfBarsKey.ts'
+ import { BarsPic, FishPic, MomentIcon, SkyPic, TidePic, WindPic, type Tick } from './HomePics.tsx'
+ import { groundOf } from '../core/homeDay.ts'
+ import { LiveSkyDraw } from './LiveSky.tsx'
+@@ -858,7 +859,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+         tag: tag === '' ? null : tag,
+         value: p.data.value,
+         line: clean === null ? p.data.line : [{ text: clean }, ...rest.map((x, i) => (i === 0 ? { ...x, text: ` · ${x.text}` } : x))],
+-        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
++        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" keys={surfBarsKey(bars.map((b) => b.tone))} window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
+       }
+     }
+     if (k === 'tide') {
+@@ -988,7 +989,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+       value: p.data.value,
+       line: p.data.line,
+       /* S2.6: a y-scale on the chart; the limit line only with a drone's limit, and with none the hours alone set the scale (src/core/droneTile.ts). */
+-      pic: bars.length === 0 ? null : <BarsPic values={bars} floor={0} tone="drone" limit={lim} limitText={lim === null ? null : `limit ${Math.round(lim)}`} scale={droneScale(bars.map((b) => b.v), lim, windUnitLabel(units.wind))} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
++      pic: bars.length === 0 ? null : <BarsPic values={bars} floor={0} tone="drone" limit={lim} limitText={lim === null ? null : droneLimitWords(lim, windUnitLabel(units.wind))} scale={droneScale(bars.map((b) => b.v), lim, windUnitLabel(units.wind))} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
+     }
+   }
+ 
+@@ -998,7 +999,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+     const rise = t.sunrise instanceof Date && !Number.isNaN(t.sunrise.getTime()) ? t.sunrise.getTime() : null
+     const set = t.sunset instanceof Date && !Number.isNaN(t.sunset.getTime()) ? t.sunset.getTime() : null
+     const nowShare = rise === null || set === null || now.getTime() < rise || now.getTime() > set ? null : (now.getTime() - rise) / (set - rise)
+-    return <SkyPic nowShare={nowShare} nowText="now" eventShare={c.kind === 'sunset' ? 1 : 0} eventText={short(ev)} lit={skyStripLit(c.call)} band={bandNow(c.band, c.bandTurnAt, now.getTime(), madeAt)} />
++    return <SkyPic nowShare={nowShare} nowText="now" eventShare={c.kind === 'sunset' ? 1 : 0} lit={skyStripLit(c.call)} band={bandNow(c.band, c.bandTurnAt, now.getTime(), madeAt)} />
+   }
+ }
+ 
+diff --git a/src/components/homeFit8d2.test.tsx b/src/components/homeFit8d2.test.tsx
+new file mode 100644
+index 0000000..7c7c7b4
+--- /dev/null
++++ b/src/components/homeFit8d2.test.tsx
+@@ -0,0 +1,50 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it } from 'vitest'
++import { BarsPic, SkyPic } from './HomePics.tsx'
++import { surfBarsKey } from '../core/surfBarsKey.ts'
++import { droneLimitWords, droneScale } from '../core/droneTile.ts'
++
++/*
++ * SIMPLE-8d-2, 5 · HOME FIT AND FINISH. The labels here; the clipping is read
++ * in the browser at 320, 375 and 390 px by scripts/audit-home-fit.mjs (CLIPS);
++ * the style sheet's half is tests/homeFit8d2Css.test.ts.
++ */
++describe('SIMPLE-8d-2, 5: the home tiles, fit and finish', () => {
++  it('the Sky tile says its event time once: the line says it, the arc carries "now" alone', () => {
++    const up = renderToStaticMarkup(<SkyPic nowShare={0.4} nowText="now" eventShare={1} lit band={null} />)
++    expect(up.match(/class="hpic__tick[ "]/g)?.length).toBe(1)
++    expect(up).toMatch(/>now</)
++    expect(up).not.toMatch(/hpic__tick--event/)
++    /* The event's end of the arc is still marked. */
++    expect(up).toMatch(/class="hpic__event"/)
++    /* After dark: no row of words under the arc at all. */
++    const dark = renderToStaticMarkup(<SkyPic nowShare={null} nowText="now" eventShare={1} lit={false} band={null} />)
++    expect(dark).not.toMatch(/hpic__ticks/)
++  })
++
++  it('the Drone chart: the top of the scale and the limit both say their unit (25 kt, limit 23 kt)', () => {
++    expect(droneLimitWords(23.4, 'kt')).toBe('limit 23 kt')
++    expect(droneLimitWords(10, 'mph')).toBe('limit 10 mph')
++    const h = renderToStaticMarkup(<BarsPic values={[{ v: 6, on: false }, { v: 20, on: false }]} floor={0} tone="drone" limit={23} limitText={droneLimitWords(23, 'kt')} scale={droneScale([6, 20], 23, 'kt')} ticks={[]} />)
++    expect(h).toMatch(/data-scale="true">25 kt</)
++    expect(h).toMatch(/data-limit-words="true">limit 23 kt</)
++    /* The dashed line marks the limit; one height label. */
++    expect(h).toMatch(/class="hpic__limit"/)
++    expect(h.match(/data-scale/g)?.length).toBe(1)
++  })
++
++  it('the Surf bars get a key: the steps on the bars, lowest first, each once, in the Surf page legend\'s words', () => {
++    expect(surfBarsKey(['q4', 'q3', 'q3', 'none', undefined, 'q4'])).toEqual([
++      { step: 3, word: 'Poor–fair' },
++      { step: 4, word: 'Fair' },
++    ])
++    expect(surfBarsKey(['none', undefined])).toEqual([])
++    const h = renderToStaticMarkup(<BarsPic values={[{ v: 2, on: false, tone: 'q3' }, { v: 3, on: true, tone: 'q4' }]} floor={3} tone="surf" keys={surfBarsKey(['q3', 'q4'])} scale={{ top: 4, label: '4 ft' }} ticks={[]} />)
++    expect(h).toMatch(/data-bars-key="true"/)
++    expect(h).toMatch(/class="hpic__key" data-sq="3">Poor–fair</)
++    expect(h).toMatch(/class="hpic__key" data-sq="4">Fair</)
++    /* On the row above the drawing, after the height label: never on the bars. */
++    expect(h.indexOf('data-bars-key')).toBeGreaterThan(h.indexOf('data-scale'))
++    expect(h.indexOf('data-bars-key')).toBeLessThan(h.indexOf('hpic__draw'))
++  })
++})
+diff --git a/src/core/droneTile.ts b/src/core/droneTile.ts
+index 44b0ff7..1f062da 100644
+--- a/src/core/droneTile.ts
++++ b/src/core/droneTile.ts
+@@ -17,6 +17,16 @@ export function droneScale(values: readonly (number | null)[], limit: number | n
+   return { top, label: `${top} ${unit}` }
+ }
+ 
++/**
++ * The words by the Drone chart's dashed limit line (SIMPLE-8d-2, 5, 14 Dec:
++ * "25 kt" at the chart's top beside "limit 23" read as two numbers of one
++ * kind, one with a unit and one without). Both say their unit now: the top
++ * of the scale "25 kt", the drone's limit "limit 23 kt".
++ */
++export function droneLimitWords(limit: number, unit: string): string {
++  return `limit ${Math.round(limit)} ${unit}`
++}
++
+ /**
+  * The Drone tile's value and line (Batch SIMPLE-7, S2.6, 7 Dec: "28 kt" over
+  * "28 kt at 400 ft" said the speed twice). The speed is said once: under a
+diff --git a/src/core/surfBarsKey.ts b/src/core/surfBarsKey.ts
+new file mode 100644
+index 0000000..269249b
+--- /dev/null
++++ b/src/core/surfBarsKey.ts
+@@ -0,0 +1,15 @@
++import { SURF_QUALITY_STEPS, type QualityTone } from './surfWeekRows.ts'
++
++/*
++ * THE SURF TILE'S KEY (SIMPLE-8d-2, 5, 14 Dec: "the surf bars get a key").
++ * The home's Surf bars are coloured by each hour's quality step (src/styles/
++ * surf-quality.css) and nothing on the tile said which colour was which. The
++ * key names the steps the bars show, lowest first, each once, with the Surf
++ * page legend's own words (SURF_QUALITY_STEPS): one name for one thing. An
++ * hour with no call ('none') is a plain bar and has no key.
++ */
++export function surfBarsKey(tones: readonly (QualityTone | undefined)[]): { step: number; word: string }[] {
++  const steps = new Set<number>()
++  for (const t of tones) if (t !== undefined && t !== 'none') steps.add(Number(t.slice(1)))
++  return SURF_QUALITY_STEPS.filter((s) => steps.has(s.step)).map((s) => ({ step: s.step, word: s.word }))
++}
+diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+index d90a473..a643088 100644
+--- a/src/styles/home-tiles.css
++++ b/src/styles/home-tiles.css
+@@ -127,8 +127,9 @@
+ }
+ .homep__stripline {
+   display: flex;
++  flex-wrap: wrap;
+   align-items: center;
+-  gap: 6px;
++  gap: 0 6px;
+   min-width: 0;
+   margin: 0;
+ }
+@@ -149,17 +150,20 @@
+ .homep__stripline.homep__facts::before {
+   content: none;
+ }
+-/* The name gives way before the window (flex-shrink 20 to 1): the time is the point. */
++/*
++ * SIMPLE-8d-2, 5 (14 Dec: "the alert line: wrap it, never past the right
++ * edge"). The name and the window were one line each with an ellipsis (the
++ * name gave way first), so at 320 px "Small Craft Advisory" read "Small
++ * Cr…". The rows stay two, stacked; each row's words wrap between words
++ * instead, the window going under the name when the two do not fit, and the
++ * strip grows a line. Nothing is cut and nothing leaves the strip.
++ */
+ .homep__striphead,
+ .homep__stripwhen {
+   min-width: 0;
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+ }
+ .homep__striphead {
+-  flex: 0 20 auto;
+-  min-width: 4em;
++  flex: 0 1 auto;
+ }
+ .homep__stripwhen {
+   flex: 0 1 auto;
+@@ -172,12 +176,10 @@
+   color: var(--grey-1);
+   font-size: var(--text-sm);
+ }
++/* The storm's measured fact (one fact, two parts at most, c0d2bf9) wraps like the rows above it: no ellipsis. */
+ .homep__strip .homep__facts {
+   display: block;
+   margin-top: 0;
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+ }
+ /* The NWS's own text, a tap away: a sheet over the home, its own scroll. */
+ .halerts {
+@@ -1269,6 +1271,29 @@
+   white-space: nowrap;
+   pointer-events: none;
+ }
++/* SIMPLE-8d-2, 5: the Surf bars' key, the colours' words at the right end of the row above the bars (the swatch's colour: src/styles/surf-quality.css). */
++.hpic__keys {
++  display: flex;
++  flex: none;
++  gap: 6px;
++  margin-left: auto;
++  line-height: 1.3;
++  pointer-events: none;
++}
++.hpic__key {
++  display: inline-flex;
++  align-items: center;
++  gap: 3px;
++  color: rgb(255 255 255 / 0.85);
++  font-size: var(--text-xs);
++  white-space: nowrap;
++}
++.hpic__key::before {
++  width: 7px;
++  height: 7px;
++  border-radius: 2px;
++  content: '';
++}
+ /*
+  * SIMPLE-8 (9 Dec: "limit 23" over the Drone tile's bars at 390 x 844): the
+  * limit's words are on the row ABOVE the drawing (.hpic__top--window), at its
+@@ -1365,6 +1390,21 @@
+   .hpic__draw {
+     min-height: 0;
+   }
++  /*
++   * SIMPLE-8d-2, 5 (14 Dec: "the Tide tile's curve: give it its height back";
++   * the Sky tile's bottom labels cut). Seen by scripts/audit-home-fit.mjs on
++   * 82f36d0: at 390 x 664 with the advisory and fog strip a 19 px picture held
++   * its 13 px words under a 6.3 px curve, a flat line; at 375 x 667 the Sky
++   * tile's line took two rows and its words hung 10 px out of a 24 px picture.
++   * The Tide and Sky pictures are not charts with an axis (F6 is the bars'):
++   * their times are already on the tile's line ("High 12:56p", "sunset
++   * 5:05p"), and the dots mark them. So a short one drops its words and the
++   * curve and the arc take the whole picture. The bars keep theirs.
++   */
++  .hpic--tide .hpic__ticks,
++  .hpic--sky .hpic__ticks {
++    display: none;
++  }
+ }
+ /*
+  * Batch SIMPLE-5, A3 (4 Dec 5:01 PM: the Wind tile lost the numbers under its
+diff --git a/src/styles/surf-quality.css b/src/styles/surf-quality.css
+index 57f3851..1ac9ee0 100644
+--- a/src/styles/surf-quality.css
++++ b/src/styles/surf-quality.css
+@@ -32,6 +32,7 @@
+ .dsurf__bar[data-sq],
+ .dsurf__part[data-sq],
+ .sglass__key[data-sq]::before,
++.hpic__key[data-sq]::before,
+ .sglass__how[data-sq],
+ .sglass__step[data-sq] {
+   background: var(--sq);
+diff --git a/tests/homeFit8d2Css.test.ts b/tests/homeFit8d2Css.test.ts
+new file mode 100644
+index 0000000..6e734b2
+--- /dev/null
++++ b/tests/homeFit8d2Css.test.ts
+@@ -0,0 +1,39 @@
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++
++/*
++ * SIMPLE-8d-2, 5 · HOME FIT AND FINISH, the style sheet's half (the
++ * pictures' words: src/components/homeFit8d2.test.tsx; the browser's look at
++ * 320, 375 and 390 px: scripts/audit-home-fit.mjs CLIPS).
++ */
++const css = readFileSync('src/styles/home-tiles.css', 'utf8')
++const rule = (sel: string) => {
++  const i = css.indexOf(`${sel} {`)
++  return i < 0 ? '' : css.slice(i, css.indexOf('}', i))
++}
++
++describe('SIMPLE-8d-2, 5: the home style sheet', () => {
++  it('the alert strip wraps its words, never an ellipsis and never past the right edge (the two stacked rows kept)', () => {
++    for (const sel of ['.homep__striphead,\n.homep__stripwhen', '.homep__strip .homep__facts']) {
++      const r = rule(sel)
++      expect(r, sel).not.toBe('')
++      expect(r, sel).not.toMatch(/white-space: nowrap|text-overflow: ellipsis/)
++      /* ux-rules 4: it wraps between words, never inside one. */
++      expect(r, sel).not.toMatch(/overflow-wrap: anywhere|word-break: break-all/)
++    }
++    expect(rule('.homep__stripline')).toMatch(/flex-wrap: wrap/)
++    expect(rule('.homep__strip')).toMatch(/flex-direction: column/)
++  })
++
++  it('a short Tide or Sky picture drops its words, so the curve and the arc keep the height (the bars keep theirs)', () => {
++    const at = css.indexOf('@container (max-height: 2.125rem) {')
++    expect(at).toBeGreaterThan(0)
++    const block = css.slice(at, css.indexOf('\n}\n', at))
++    expect(block).toMatch(/\.hpic--tide \.hpic__ticks,\s*\.hpic--sky \.hpic__ticks \{\s*display: none;/)
++    expect(block).not.toMatch(/\.hpic--(surf|drone) \.hpic__ticks/)
++  })
++
++  it("the Surf bars' key takes its colour from the one quality colour sheet", () => {
++    expect(readFileSync('src/styles/surf-quality.css', 'utf8')).toMatch(/\.hpic__key\[data-sq\]::before/)
++  })
++})
