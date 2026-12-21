@@ -121,7 +121,7 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */
   const measured = surf.measured ?? null
   /* SIMPLE-7, S2.3: the Sky Glass page (mockup surf_A.png); the tap-in page behind src/config/flags.ts SURF_TAPIN_PAGE. */
-  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} windStation={surf.windStation ?? null} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
   if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
   return (
     <DetailShell id="surf" ground={ground} onBack={SURF_PAGE_OLD_FIRST ? onBack : () => setMore(false)} onSwitch={onSwitch} onMap={onMap} how={how}>

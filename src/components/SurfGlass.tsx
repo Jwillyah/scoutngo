@@ -72,6 +72,8 @@ import '../styles/surf-glass.css'
  */
 
 export interface SurfGlassProps {
+  /** SIMPLE-8d-1d 1: the station the wind now leans to, named on the wind tile (src/lib/useSurfNow.ts windStation). */
+  windStation?: string | null
   now: Date
   timeZone: string
   venue: LatLon
@@ -291,7 +293,7 @@ function PartArrow({ fromDeg }: { fromDeg: number }) {
   )
 }
 
-export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given }: SurfGlassProps) {
+export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given, windStation = null }: SurfGlassProps) {
   const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
   const [tab, setTab] = useState<Tab>('Surf')
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
@@ -385,7 +387,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   /* SIMPLE-8, 1.2: under 5 kt "Calm", never "the side not known" (src/lib/surfGlass.ts windTileWords). */
   const windSpeed = head === null || head.windKt === null ? null : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`
   /* SIMPLE-8b, 1.12: and calm claims no side, "Calm · light W" (windTileWords' `side` is null under 5 kt). */
-  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom)
+  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom, windStation)
   const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
   const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
   /* SIMPLE-8, 1.2: against a range (src/core/buoyHeadline.ts forecastRangeWord), never a centre; SIMPLE-8b, 1.12: the range the header prints while the reading is fresh (src/lib/surfGlass.ts buoyAgainst). */

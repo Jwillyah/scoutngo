@@ -178,7 +178,7 @@ export interface WindTileWords {
   side: string | null
   small: string
 }
-export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null): WindTileWords {
+export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null, station: string | null = null): WindTileWords {
   if (windKt === null || !Number.isFinite(windKt)) return { lead: null, side, small: 'the forecast did not say' }
   if (isCalmGlassy(windKt)) {
     /* Under half a knot the speed would say "0 kt": "Calm" says it. */
@@ -187,7 +187,12 @@ export function windTileWords(windKt: number | null, speed: string | null, side:
   }
   if (turn !== null) return { lead: null, side, small: turn }
   if (side === null) return { lead: null, side, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
-  return { lead: null, side, small: ONSHORE.has(side) ? 'onshore now' : 'no onshore turn in 24 h' }
+  /*
+   * SIMPLE-8d-1d 1 (found 14 Dec, 4): "cross-onshore" over "onshore now" on one card. The side is said once, in
+   * the one wordset (src/core/coastFacing.ts windSide); the line under it says when and whose: "now · Cape Henry".
+   */
+  if (ONSHORE.has(side)) return { lead: null, side, small: station === null ? 'now' : `now · ${station}` }
+  return { lead: null, side, small: station === null ? 'no onshore turn in 24 h' : `${station} · no onshore turn` }
 }
 
 /*

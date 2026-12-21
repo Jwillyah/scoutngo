@@ -76,6 +76,8 @@ export interface SurfNow {
    * A screen that works its own hours from `sea` (the Surf page's chart) passes this, never the station again.
    */
   measured?: StationObs | null
+  /** SIMPLE-8d-1d 1: the station the wind now leans to, by name ("Cape Henry"), while its report is fresh; else null. */
+  windStation?: string | null
 }
 
 /** The surf read every screen shows (SIMPLE-7, S2.5: one surf object): the hour now, the week's calls, the series. */
@@ -300,10 +302,15 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
   const modelsAt = seaOwn.handoff?.cell ?? spot
   const waveModels = useWaveModels(models === true || (dailyKey !== null && dailyAsked === dailyKey) ? modelsAt : null)
   const seaRaw = useMemo(() => (waveModels === null ? seaOwn : { ...seaOwn, models: waveModels }), [seaOwn, waveModels])
-  /* Batch FIX, Section 1: the wind the call reads leans to the one station now, the home's and the Wind page's (src/lib/useStationObs.ts). */
-  const near = useStationObs(venue)
+  /*
+   * Batch FIX, Section 1: the wind the call reads leans to the one station now (src/lib/useStationObs.ts).
+   * SIMPLE-8d-1d 1 (8d-1 surf item 10): the station near the BEACH the surf is read at, not near the pin. A pin
+   * set back from the beach asked the store about itself, with no facing, so the coast-first order never ran and
+   * the beach's wind leaned to the airport inland (Oceana) while Cape Henry was 10 km from the 1st St jetty.
+   */
+  const near = useStationObs(spot)
   const camsIn = useCoastCams() !== null
-  const answered = camsIn && seaSettled(seaOwn) && stationObsAnswered(venue)
+  const answered = camsIn && seaSettled(seaOwn) && stationObsAnswered(spot)
   const sea = useMemo(() => {
     const wind = leanHourly(seaRaw.wind, near, now)
     return wind === seaRaw.wind ? seaRaw : { ...seaRaw, wind }
@@ -319,7 +326,8 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
    * station is not applied again; otherwise the station a caller passes (or
    * the one picked) is the call's measured wind. The buoy's split reads alike.
    */
-  const measured = sea !== seaRaw ? null : (station ?? near)
+  /* SIMPLE-8d-1d 1: read away from the pin, the beach's own station, never the pin's the caller passes. */
+  const measured = sea !== seaRaw ? null : spot === venue ? (station ?? near) : near
   const read = useMemo(() => surfNowFrom(sea, use, now, timeZone, measured), [sea, use, now, timeZone, measured])
   /* Batch DRONE, Section 1.7: the week's calls, kept on this phone for the week's bias (src/core/weekBias.ts); written when a call changes, not each minute. */
   const spotK = spot === null ? null : spotKey(spot)
@@ -346,6 +354,7 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
     watch: read.watch,
     settled: answered,
     measured,
-    fresh: [...(spot === null ? [] : [surfSeaFresh(spot)]), ...(venue === null ? [] : [stationObsFresh(venue)])],
+    windStation: obsFresh(near, now) ? near.label : null,
+    fresh: [...(spot === null ? [] : [surfSeaFresh(spot), stationObsFresh(spot)])],
   }
 }

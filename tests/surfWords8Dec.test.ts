@@ -169,7 +169,7 @@ describe('1.2: the Surf page\'s wind tile under 5 kt says Calm, never "the side 
 
   it('from 5 kt the side is the beach\'s, and with none the line says which is missing', () => {
     expect(windTileWords(7, '7 kt NNW', 'cross-shore', null, 80)).toEqual({ lead: null, side: 'cross-shore', small: 'no onshore turn in 24 h' })
-    expect(windTileWords(7, '7 kt ENE', 'onshore', null, 80)).toEqual({ lead: null, side: 'onshore', small: 'onshore now' })
+    expect(windTileWords(7, '7 kt ENE', 'onshore', null, 80)).toEqual({ lead: null, side: 'onshore', small: 'now' })
     expect(windTileWords(7, '7 kt', null, null, null).small).toBe('the beach’s facing not known')
     expect(windTileWords(7, '7 kt', null, null, 80).small).toBe('the forecast gave no direction')
     expect(windTileWords(null, null, null, null, 80)).toEqual({ lead: null, side: null, small: 'the forecast did not say' })
