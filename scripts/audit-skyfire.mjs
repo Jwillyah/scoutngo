@@ -95,10 +95,13 @@ async function routes(ctx) {
     const times = Array.from({ length: 24 }, (_, h) => `2026-10-29T${String(h).padStart(2, '0')}:00`)
     return route.fulfill({ json: { hourly: { time: times, aerosol_optical_depth: times.map(() => 0.1) } } })
   })
-  await ctx.route(/api\.weather\.gov/, async (route) => {
-    asked.nws += 1
+  /* SIMPLE-8d-1e: the points lookup goes through this app's NOAA function (a POST to /api/noaa, { ask: 'points' }); the station ids to weather.gov. */
+  await ctx.route(/api\.weather\.gov|\/api\/noaa$/, async (route) => {
     const u = new URL(route.request().url())
-    if (u.pathname.startsWith('/points/')) return route.fulfill({ json: { properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/102,53/stations' } } })
+    const noaa = u.pathname === '/api/noaa' ? (route.request().postDataJSON() ?? {}).ask : null
+    if (noaa !== null && noaa !== 'points') return route.fallback()
+    asked.nws += 1
+    if (u.pathname.startsWith('/points/') || noaa === 'points') return route.fulfill({ json: { properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/102,53/stations' } } })
     if (u.pathname.endsWith('/stations')) return route.fulfill({ json: { features: [{ properties: { stationIdentifier: 'KNTU' } }] } })
     return route.fulfill({ json: { properties: { rawMessage: KNTU, timestamp: '2026-10-29T10:56:00+00:00', cloudLayers: [] } } })
   })

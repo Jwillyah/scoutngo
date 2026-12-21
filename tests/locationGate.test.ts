@@ -21,13 +21,22 @@ import { edgeUrl } from '../src/lib/weatherStore.ts'
 import { handoffMarineUrl, marineUrl } from '../src/lib/tideSheetData.ts'
 import { handoffCandidates } from '../src/core/surfHandoff.ts'
 import { fetchNwsHourly } from '../src/lib/nwsHourly.ts'
-import { fetchAlerts, strikeUrl } from '../src/lib/stormData.ts'
+import { fetchAlerts, strikeAsk } from '../src/lib/stormData.ts'
 import { fetchCoast, marineAlertsFor } from '../src/lib/coastData.ts'
 import { fetchAfd, fetchAir } from '../src/lib/vividData.ts'
 import { aerosolUrl, fetchStationSkies, firePathsUrl } from '../src/lib/skyFireData.ts'
 import { reverseUrl, photonUrl } from '../src/lib/search.ts'
 import { geocodeBody } from '../src/lib/geoProxy.ts'
 import { feedPath } from '../src/core/calendarFeed.ts'
+import { groundViewBody } from '../src/lib/groundView.ts'
+import { squareThumb } from '../src/lib/thumb.ts'
+import { askOverpass, resetOverpassClient } from '../src/lib/overpassClient.ts'
+import { treesQuery as placeTrees } from '../src/lib/place.ts'
+import { treesQuery } from '../src/lib/trees.ts'
+import { buildBuildingsQuery } from '../src/lib/buildings.ts'
+import { buildQuery } from '../src/lib/overpass.ts'
+import { buildOpenGroundQuery } from '../src/lib/openGroundQuery.ts'
+import { boxAround } from '../src/lib/tileRange.ts'
 
 /* Rounding to 2 decimals gives 36.84, -75.98; the cell centre is 36.85, -75.99: the old code fails the weather.gov check. */
 const PIN = { lat: 36.841234, lon: -75.981234 }
@@ -79,13 +88,25 @@ describe('every request the app builds from a precise pin', () => {
     await fetchAfd(PIN, recorder('nws afd'))
     await fetchAir(PIN, NOW, recorder('air quality (direct ask)'))
     await fetchStationSkies(PIN, recorder('nws stations'), 2, NOW)
-    asked.push({ url: strikeUrl(PIN, NOW), body: '', from: 'lightning' })
+    asked.push({ url: '/api/noaa', body: JSON.stringify(strikeAsk(PIN, NOW)), from: 'lightning' })
     for (const up of [reverseUrl(PIN), photonUrl('beach', { centre: PIN, radiusKm: 30 } as never)]) {
       asked.push({ url: '/api/geocode', body: JSON.stringify(geocodeBody(up)), from: 'geocode' })
     }
     asked.push({ url: feedPath(PIN.lat, PIN.lon), body: '', from: 'calendar' })
-    expect(asked.length).toBeGreaterThan(12)
-    expect(asked.filter((a) => a.url.includes('api.weather.gov')).length).toBeGreaterThan(3)
+    /* SIMPLE-8d-1e, Section 5: Street View, the Wind page's ground picture, and every Overpass query, as they leave. */
+    asked.push({ url: '/api/streetview', body: JSON.stringify(groundViewBody(PIN, 90, 60)), from: 'street view' })
+    for (const t of squareThumb(PIN).tiles) asked.push({ url: t.href, body: '', from: 'ground picture' })
+    resetOverpassClient()
+    const bounds = boxAround(PIN, 600)
+    for (const [q, from] of [[treesQuery(PIN), 'trees'], [placeTrees(PIN), 'place trees'], [buildBuildingsQuery(bounds), 'buildings'], [buildQuery(bounds), 'site'], [buildOpenGroundQuery(PIN), 'open ground']] as const) {
+      await askOverpass(q, { budgetMs: 1000, fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        asked.push({ url: String(input), body: typeof init?.body === 'string' ? init.body : '', from: `overpass ${from}` })
+        return Response.json({ elements: [] })
+      }) as typeof fetch })
+    }
+    expect(asked.length).toBeGreaterThan(20)
+    expect(asked.filter((a) => a.url.startsWith('/api/noaa')).length).toBeGreaterThan(5)
+    expect(asked.filter((a) => a.from.startsWith('overpass')).length).toBe(5)
   })
 
   it('none carries more than 2 decimals or skips the function, outside NOT YET', () => {
@@ -93,13 +114,25 @@ describe('every request the app builds from a precise pin', () => {
     expect(problems).toEqual([])
   })
 
-  it('weather.gov gets the cell centre, never the pin', () => {
-    const nws = asked.filter((a) => a.url.includes('api.weather.gov') && /\d+\.\d+,-?\d+\.\d+/.test(a.url))
-    expect(nws.length).toBeGreaterThan(0)
+  it('weather.gov and nowCOAST are asked for a place only through the NOAA function (SIMPLE-8d-1e)', () => {
+    /* Before: the phone asked api.weather.gov/points/36.85,-75.99 and nowcoast.noaa.gov ... bbox=35.3,-77.5,38.3,-74.5 itself. */
+    const direct = asked.filter((a) => /api\.weather\.gov|nowcoast\.noaa\.gov/.test(a.url) && /-?\d+\.\d+,-?\d+\.\d+/.test(a.url))
+    expect(direct.map((a) => `${a.from}: ${a.url}`)).toEqual([])
+  })
+
+  it('the NOAA function gets the cell centre, never the pin, and a lightning box on the cell grid', () => {
+    const nws = asked.filter((a) => a.url.startsWith('/api/noaa'))
+    expect(nws.length).toBeGreaterThan(5)
     for (const a of nws) {
-      expect(a.url).not.toContain('36.84,')
-      expect(a.url).not.toContain('-75.98')
-      for (const v of a.url.match(/-?\d+\.\d{2}(?=[,&]|$)/g) ?? []) expect(cellCentre(Number(v)).toFixed(2), a.url).toBe(v)
+      /* A POST to the bare endpoint (Vercel logs request paths): the place is in the body. */
+      expect(a.url, a.from).toBe('/api/noaa')
+      const q = JSON.parse(a.body) as { ask: string; at?: string; bbox?: string }
+      if (q.bbox !== undefined) {
+        for (const v of q.bbox.split(',')) expect(Math.abs(Math.round(Number(v) * 100)) % 2, a.body).toBe(0)
+        continue
+      }
+      expect(q.at, a.from).toBe('36.85,-75.99')
+      for (const v of (q.at ?? '').split(',')) expect(cellCentre(Number(v)).toFixed(2), a.body).toBe(v)
     }
   })
 
@@ -117,7 +150,7 @@ describe('every request the app builds from a precise pin', () => {
 
 describe('NOT YET can only shrink', () => {
   /* The services still asked directly although the design wants them through the function, or carrying more than 2 decimals. Remove one when it is done; never add one. */
-  const NOT_YET = ['forecast-direct', 'nws', 'storm-maps', 'tides', 'gauges', 'airspace', 'ground-photo', 'street-view', 'map-data']
+  const NOT_YET = ['forecast-direct', 'nws', 'storm-maps', 'tides', 'gauges', 'airspace', 'street-view']
   it('no new direct host', () => {
     const now = SERVICES.filter((s) => s.notYet !== undefined).map((s) => s.id)
     for (const id of now) expect(NOT_YET, `${id} is new to NOT YET`).toContain(id)
@@ -183,9 +216,6 @@ describe('no file but the gate formats a coordinate into a URL', () => {
     'src/lib/spotSearchData.ts': 'the geocode function, 2 decimals (the search bias)',
     'src/lib/mapboxSearch.ts': 'the search function, 2 decimals (the search bias)',
     'src/core/calendarFeed.ts': 'the calendar function, 2 decimals: a subscribed feed URL must not change under the subscriber',
-    'src/lib/groundView.ts': 'Street View, 6 decimals in the body (NOT YET: street-view)',
-    'src/lib/stormData.ts': 'the lightning map box, 1 decimal (NOT YET: storm-maps; its alerts point is on the gate)',
-    'src/lib/thumb.ts': 'the Esri ground picture box, 5 decimals (NOT YET: ground-photo)',
   }
   const CONTEXT = /(?:latitude|longitude)\s*:|set\('(?:lat|lon|latitude|longitude)'|\b(?:lat|lon)\s*:\s*Number\(|\/points\/\$\{|point=\$\{|params\.(?:lat|lon)\s*=|[?&](?:lat|lon)=\$\{|\bbbox\s*:/
   const FORMAT = /toFixed\(|\br2\(|roundCoord\(/

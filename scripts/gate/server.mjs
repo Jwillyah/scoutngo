@@ -65,7 +65,7 @@ globalThis.fetch = async (input) => {
 }
 const API = {}
 /* SIMPLE-8, 4.14: geocode (Photon and Nominatim for the place search) and census (US addresses), their upstreams answered by the fixtures like the rest; SIMPLE-8b, 1.8: uv (the EPA's UV forecast for a ZIP). */
-for (const name of ['buoy', 'metar', 'pirep', 'search', 'streetview', 'calendar', 'nhc', 'forecast', 'tfr', 'home', 'geocode', 'census', 'uv']) {
+for (const name of ['buoy', 'metar', 'pirep', 'search', 'streetview', 'calendar', 'nhc', 'forecast', 'tfr', 'home', 'geocode', 'census', 'uv', 'noaa']) {
   if (existsSync(join(ROOT, 'api', `${name}.ts`))) API[name] = await import(join(ROOT, 'api', `${name}.ts`))
 }
 

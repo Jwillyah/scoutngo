@@ -1,37 +1,30 @@
 /*
- * A still satellite image of the venue.
+ * A still satellite picture of the venue: the Wind page's dial over the real
+ * coastline (Batch Flow, Section 6).
  *
- * Esri's World Imagery export endpoint, the same imagery the live map streams,
- * keyless and account-free like the tiles. Requesting it discloses the venue
- * bounding box to Esri, which is the disclosure the map tiles already make and
- * which README.md already describes.
+ * SIMPLE-8d-1e, Section 5: from Esri World Imagery's map TILES, the same
+ * tiles the live map streams (src/lib/offlineSources.ts), composed on the
+ * phone (src/core/groundTiles.ts). It was Esri's export endpoint with a box
+ * round the spot to 5 decimals; a tile request tells Esri which map tiles,
+ * the disclosure the map already makes ("map-tiles" in the location gate's
+ * SERVICES).
  */
-
 import type { LatLon } from '../core/geo.ts'
+import { groundTiles } from '../core/groundTiles.ts'
 
-export const ESRI_EXPORT =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export'
+export const ESRI_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile'
 
+export interface GroundPicture {
+  /** One name for the picture, for its loaded state. */
+  key: string
+  tiles: { href: string; left: number; top: number; size: number }[]
+}
 
 /**
- * A square picture of the ground round a point, `halfM` metres each way, north
- * up (Batch Flow, Section 6: the Wind page's dial over the real coastline).
- * The longitude span is widened by the latitude so the square is square on
- * the ground, and the beach line drawn from the facing lies along the shore.
- * Rounded to 3 decimals: Esri learns a map area, as for any map tile.
+ * A square picture of the ground round a point, `halfM` metres each way,
+ * north up, about `px` pixels across, as the tiles that cover it.
  */
-export function squareThumbUrl(at: LatLon, px = 512, halfM = 900): string {
-  const lat = Math.round(at.lat * 1000) / 1000
-  const lon = Math.round(at.lon * 1000) / 1000
-  const dLat = halfM / 111_320
-  const dLon = halfM / (111_320 * Math.cos((lat * Math.PI) / 180))
-  const params = new URLSearchParams({
-    bbox: [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((v) => v.toFixed(5)).join(','),
-    bboxSR: '4326',
-    imageSR: '3857',
-    size: `${px},${px}`,
-    format: 'jpg',
-    f: 'image',
-  })
-  return `${ESRI_EXPORT}?${params.toString()}`
+export function squareThumb(at: LatLon, px = 512, halfM = 900): GroundPicture {
+  const tiles = groundTiles(at, halfM, px).map((t) => ({ href: `${ESRI_TILE}/${t.z}/${t.y}/${t.x}`, left: t.left, top: t.top, size: t.size }))
+  return { key: tiles.map((t) => `${t.href}@${t.left.toFixed(4)},${t.top.toFixed(4)}`).join(' '), tiles }
 }

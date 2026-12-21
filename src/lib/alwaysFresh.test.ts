@@ -46,7 +46,8 @@ function kindOf(href: string): Kind {
   if (u.host === 'api.open-meteo.com' && (u.searchParams.get('latitude') ?? '').includes(',')) return 'fire'
   if (u.host.endsWith('open-meteo.com')) return 'open-meteo'
   if (u.host.endsWith('noaa.gov')) return 'noaa'
-  if (u.host === 'api.weather.gov') return 'nws'
+  /* SIMPLE-8d-1e: weather.gov for a place goes through this app's NOAA function. */
+  if (u.host === 'api.weather.gov' || u.pathname === '/api/noaa') return 'nws'
   return 'other'
 }
 

@@ -130,7 +130,7 @@ export const CREDITS: readonly Credit[] = [
   },
   {
     name: 'NOAA / National Weather Service',
-    hosts: ['api.weather.gov', 'www.spc.noaa.gov', 'nowcoast.noaa.gov', 'services.swpc.noaa.gov', 'this app (/api/nhc)'],
+    hosts: ['api.weather.gov', 'this app (/api/noaa)', 'www.spc.noaa.gov', 'nowcoast.noaa.gov', 'services.swpc.noaa.gov', 'this app (/api/nhc)'],
     use: 'Station reports, marine and rip current forecasts, alerts, storm outlooks, lightning, hurricanes, the K index',
     license: 'US public domain',
     attribution: 'NOAA / National Weather Service',

@@ -138,10 +138,13 @@ async function open(name, opts = {}) {
     return r.fulfill({ json: fakeAnswer(href, new Date(net.pageNow)) })
   })
   /* The NWS points lookup, so the US fallback can be asked (scripts/gate/fixtures.mjs answers the grid's hourly forecast; here, for the page's clock). */
-  await ctx.route(/^https:\/\/api\.weather\.gov\/(points|gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast\/hourly)/, (r) =>
-    net.offline
+  /* SIMPLE-8d-1e: the points lookup through this app's NOAA function (a POST to /api/noaa, { ask: 'points' }), the grid square's forecast to weather.gov. */
+  await ctx.route(/^https:\/\/api\.weather\.gov\/(points|gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast\/hourly)|\/api\/noaa$/, (r) =>
+    /\/api\/noaa$/.test(r.request().url()) && (r.request().postDataJSON() ?? {}).ask !== 'points'
+      ? r.fallback()
+      : net.offline
       ? r.abort('internetdisconnected')
-      : /\/points\//.test(r.request().url())
+      : /\/points\/|\/api\/noaa$/.test(r.request().url())
       ? r.fulfill({ json: { properties: { forecastHourly: 'https://api.weather.gov/gridpoints/AKQ/97,64/forecast/hourly' } } })
       : r.fulfill({ json: nwsHourlyFixture(new Date(net.pageNow)) }),
   )

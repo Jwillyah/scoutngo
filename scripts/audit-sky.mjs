@@ -168,9 +168,12 @@ try {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: look.w, height: look.h }, serviceWorkers: 'block' })
     await ctx.route(OPEN_METEO, (r) => r.fulfill({ json: fakeAnswer(r.request().url(), NOW) }))
     /* The nearest station: KNTU, twelve minutes old, broken at 5,500 ft. */
-    await ctx.route(/^https:\/\/api\.weather\.gov\//, (r) => {
+    /* SIMPLE-8d-1e: the points lookup goes through this app's NOAA function (a POST to /api/noaa, { ask: 'points' }). */
+    await ctx.route(/^https:\/\/api\.weather\.gov\/|\/api\/noaa$/, (r) => {
       const u = r.request().url()
-      if (/\/points\//.test(u)) return r.fulfill({ json: { properties: { observationStations: `${NWS}/gridpoints/AKQ/90,60/stations` } } })
+      const noaa = /\/api\/noaa$/.test(u) ? (r.request().postDataJSON() ?? {}).ask : null
+      if (noaa !== null && noaa !== 'points') return r.fallback()
+      if (/\/points\//.test(u) || noaa === 'points') return r.fulfill({ json: { properties: { observationStations: `${NWS}/gridpoints/AKQ/90,60/stations` } } })
       if (/\/gridpoints\/.*\/stations$/.test(u)) return r.fulfill({ json: { features: [{ properties: { stationIdentifier: 'KNTU' } }] } })
       if (/\/stations\/KNTU\/observations\/latest/.test(u)) return r.fulfill({ json: OBS })
       return r.fulfill({ status: 503, body: 'not in this audit' })

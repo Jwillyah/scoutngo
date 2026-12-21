@@ -35,7 +35,8 @@ describe('near now', () => {
     const fake = (async (input: string | URL | Request) => {
       const u = String(input)
       asks += 1
-      if (u.includes('/points/')) return Response.json({ properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/1,1/stations' } })
+      /* SIMPLE-8d-1e: the points lookup goes through this app's NOAA function. */
+    if (u.includes('/points/') || u === '/api/noaa') return Response.json({ properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/1,1/stations' } })
       if (u.endsWith('/stations')) return Response.json({ features: [{ properties: { stationIdentifier: 'KORF' } }] })
       return Response.json({ properties: { rawMessage: 'KORF 011251Z 02008KT 10SM SCT035 12/06 A3021', timestamp: '2026-11-01T12:51:00+00:00' } })
     }) as typeof fetch

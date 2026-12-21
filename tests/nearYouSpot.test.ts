@@ -58,7 +58,8 @@ describe('3.5: the located spot is named for what is known', () => {
     const fake = (async (input: string | URL | Request) => {
       const u = String(input)
       asked.push(u)
-      if (u.includes('/points/')) return Response.json({ properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/96,52/stations' } })
+      /* SIMPLE-8d-1e: the points lookup goes through this app's NOAA function. */
+    if (u.includes('/points/') || u === '/api/noaa') return Response.json({ properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/96,52/stations' } })
       if (u.endsWith('/stations'))
         return Response.json({
           features: [

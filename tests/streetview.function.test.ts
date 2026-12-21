@@ -40,6 +40,13 @@ describe('streetview function', () => {
     expect(body.message).toContain('Google Maps key')
   })
 
+  /* SIMPLE-8d-1e, Section 5: the phone sends 4 decimals; finer is refused before Google is asked. */
+  it('rejects a coordinate finer than 4 decimals', async () => {
+    process.env.GOOGLE_MAPS_API_KEY = 'unused'
+    expect((await get({ lat: 38.364236, lon: -75.605912 })).status).toBe(400)
+    expect((await get({ lat: 38.3642, lon: -75.605912 })).status).toBe(400)
+  })
+
   it('rejects a request with no coordinate', async () => {
     process.env.GOOGLE_MAPS_API_KEY = 'unused'
     expect((await get({ heading: 180 })).status).toBe(400)

@@ -27,6 +27,8 @@
  * a caller can promise the screen an answer by a time.
  */
 
+import { boxText, inBox, OVERPASS_STEP_DEG, outwardBox, type Box } from '../core/locationGate.ts'
+
 export const OVERPASS_SERVERS = [
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
@@ -98,7 +100,67 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
 export function askOverpass(query: string, ask: OverpassAsk): Promise<OverpassAnswer> {
   const now = ask.now ?? Date.now
   const deadline = now() + ask.budgetMs
-  return inTurn(() => attempt(query, ask, deadline))
+  const snapped = snapOverpassQuery(query)
+  return inTurn(async () => {
+    const got = await attempt(snapped.query, ask, deadline)
+    return got.ok && snapped.precise !== null ? { ...got, payload: keepInside(got.payload, snapped.precise) } : got
+  })
+}
+
+/* ------------------------------------------------------ the box it learns */
+
+/*
+ * SIMPLE-8d-1e, Section 5: OVERPASS LEARNS A 0.01° BOX, NOT THE SPOT. Every
+ * box in a query, "(south,west,north,east)", is rounded outward to the 0.01°
+ * grid (about 1 km) by the location gate before it leaves, so the request is
+ * the same for everyone near; what comes back is cut to the box the caller
+ * asked for, on the phone, so the screen shows what it did before. A query
+ * whose boxes are already on the grid (the best-sky tiles) is sent and kept
+ * as it is.
+ */
+const BBOX = /\((-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)/g
+
+/** The query with every box on the 0.01° grid, and the precise boxes when any moved (null: none did). */
+export function snapOverpassQuery(query: string): { query: string; precise: Box[] | null } {
+  const precise: Box[] = []
+  let moved = false
+  const out = query.replace(BBOX, (_m, s: string, w: string, n: string, e: string) => {
+    const b = { south: Number(s), west: Number(w), north: Number(n), east: Number(e) }
+    const g = outwardBox(b, OVERPASS_STEP_DEG)
+    if (g.south !== b.south || g.west !== b.west || g.north !== b.north || g.east !== b.east) moved = true
+    precise.push(b)
+    return `(${boxText(g)})`
+  })
+  return { query: out, precise: moved ? precise : null }
+}
+
+type Pt = { lat?: unknown; lon?: unknown }
+const pointsOf = (e: Record<string, unknown>): Pt[] => {
+  const pts: Pt[] = []
+  if (typeof e.lat === 'number') pts.push(e as Pt)
+  if (e.center !== undefined) pts.push(e.center as Pt)
+  if (Array.isArray(e.geometry)) pts.push(...(e.geometry as Pt[]))
+  if (Array.isArray(e.members)) for (const m of e.members as { geometry?: unknown }[]) if (Array.isArray(m.geometry)) pts.push(...(m.geometry as Pt[]))
+  return pts.filter((p) => p !== null && typeof p.lat === 'number' && typeof p.lon === 'number')
+}
+
+/*
+ * The answer's elements that reach one of `boxes`: a point inside it, or (a
+ * road or a shore crossing it with no vertex inside) an extent overlapping
+ * it. An element with no position at all is kept: nothing to cut it by.
+ */
+export function keepInside(payload: unknown, boxes: readonly Box[]): unknown {
+  const els = (payload as { elements?: unknown } | null)?.elements
+  if (!Array.isArray(els)) return payload
+  const kept = (els as Record<string, unknown>[]).filter((e) => {
+    const pts = pointsOf(e)
+    if (pts.length === 0) return true
+    const lats = pts.map((p) => p.lat as number)
+    const lons = pts.map((p) => p.lon as number)
+    const ext = { south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lons), east: Math.max(...lons) }
+    return boxes.some((b) => pts.some((p) => inBox(b, p.lat as number, p.lon as number)) || (pts.length > 1 && ext.south <= b.north && ext.north >= b.south && ext.west <= b.east && ext.east >= b.west))
+  })
+  return { ...(payload as object), elements: kept }
 }
 
 async function attempt(query: string, ask: OverpassAsk, deadline: number): Promise<OverpassAnswer> {

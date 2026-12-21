@@ -58,10 +58,11 @@ describe('Open-Meteo fails, the US forecast comes from the NWS', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v), removeItem: (k: string) => void delete store[k] })
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-      sent.push(new URL(href).host + new URL(href).pathname)
+      /* SIMPLE-8d-1e: the points lookup goes to this app's NOAA function (a bare /api/noaa POST). */
+      sent.push(href === '/api/noaa' ? href : new URL(href).host + new URL(href).pathname)
       const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } })
       if (href.includes('open-meteo.com')) return new Response('{"error":true}', { status: 503 })
-      if (href.startsWith('https://api.weather.gov/points/')) return json({ properties: { forecastHourly: 'https://api.weather.gov/gridpoints/AKQ/97,64/forecast/hourly' } })
+      if (href === '/api/noaa') return json({ properties: { forecastHourly: 'https://api.weather.gov/gridpoints/AKQ/97,64/forecast/hourly' } })
       if (href.startsWith('https://api.weather.gov/gridpoints/')) return json({ properties: { periods } })
       return new Response('', { status: 404 })
     })

@@ -66,7 +66,8 @@ const report = (id: string) => `METAR ${id} 122051Z 15012KT 10SM BKN045 17/12 A3
 function weatherGov(answering: Set<string>): typeof fetch {
   return (async (input: string | URL | Request) => {
     const u = String(input)
-    if (u.includes('/points/')) return Response.json({ properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/1,1/stations' } })
+    /* SIMPLE-8d-1e: the points lookup goes through this app's NOAA function. */
+    if (u.includes('/points/') || u === '/api/noaa') return Response.json({ properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/1,1/stations' } })
     if (u.endsWith('/stations')) return Response.json({ features: STATIONS.map((s) => ({ properties: { stationIdentifier: s.id }, geometry: { coordinates: [s.lon, s.lat] } })) })
     const nws = /\/stations\/(\w{4})\/observations\/latest/.exec(u)
     if (nws !== null) return answering.has(nws[1]) ? Response.json({ properties: { rawMessage: report(nws[1]), timestamp: '2026-12-12T20:51:00+00:00' } }) : new Response('', { status: 500 })

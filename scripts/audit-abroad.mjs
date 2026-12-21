@@ -112,7 +112,12 @@ try {
       const u = new URL(r.url())
       const om = u.pathname.endsWith('/api/forecast') ? u.searchParams : /open-meteo\.com$/.test(u.hostname) ? u.searchParams : null
       if (om !== null && om.get('latitude') !== null) forecastAt.push([Number(om.get('latitude').split(',')[0]), Number(om.get('longitude').split(',')[0])])
-      if (US_ONLY.test(u.hostname)) usOnly.push(`${where}: ${u.hostname}${u.pathname}`)
+      /*
+       * SIMPLE-8d-1e: weather.gov for a place goes through this app's NOAA function: still a US-only
+       * source. Its lightning question (nowCOAST) is not one (src/core/usOnly.ts), as before.
+       */
+      const noaa = u.pathname === '/api/noaa' ? (r.postDataJSON() ?? {}).ask : null
+      if (US_ONLY.test(u.hostname) || (noaa !== null && noaa !== 'lightning')) usOnly.push(`${where}: ${u.hostname}${u.pathname}${noaa === null ? '' : ` (${noaa})`}`)
     })
     await page.clock.install({ time: new Date(CLOCK) })
     await page.clock.resume()

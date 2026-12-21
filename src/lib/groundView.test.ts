@@ -17,10 +17,11 @@ afterEach(() => {
 })
 
 describe('groundViewBody', () => {
+  /* SIMPLE-8d-1e, Section 5: 4 decimals (about 11 m), not the pin's 6; the function refuses finer. */
   it('pins the precision, which is what makes it a usable cache key', () => {
     expect(groundViewBody(AT, 87.32, 5.14)).toEqual({
-      lat: 38.364236,
-      lon: -75.605912,
+      lat: 38.3642,
+      lon: -75.6059,
       heading: 87.3,
       fov: 5.1,
     })
@@ -34,7 +35,7 @@ describe('groundViewBody', () => {
     const [url, init] = fetchSpy.mock.calls[0]
     expect(url).toBe('/api/streetview')
     expect(init?.method).toBe('POST')
-    expect(String(init?.body)).toContain('38.364236')
+    expect(String(init?.body)).toContain('38.3642')
   })
 })
 
@@ -70,7 +71,10 @@ describe('the session cache', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await fetchGroundView(AT, 87.3, 5.1)
-    await fetchGroundView({ lat: AT.lat + 0.00002, lon: AT.lon }, 87.3, 5.1)
+    await fetchGroundView({ lat: AT.lat + 0.00001, lon: AT.lon }, 87.3, 5.1)
+    /* A metre is the same 4-decimal spot: the same photograph. Twenty is not. */
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await fetchGroundView({ lat: AT.lat + 0.0002, lon: AT.lon }, 87.3, 5.1)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -118,7 +122,7 @@ describe('the session cache', () => {
   it('stays bounded, because the images are tens of kilobytes each', async () => {
     vi.stubGlobal('fetch', async () => reply({ status: 'ok', image: 'data:x' }))
     for (let i = 0; i < 60; i++) {
-      await fetchGroundView({ lat: 38 + i / 100_000, lon: -75.6 }, 0, 60)
+      await fetchGroundView({ lat: 38 + i / 10_000, lon: -75.6 }, 0, 60)
     }
     expect(groundViewCacheSize()).toBeLessThanOrEqual(40)
   })

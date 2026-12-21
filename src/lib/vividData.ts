@@ -17,7 +17,8 @@ import type { RunPath } from '../core/vivid.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { AIR_QUALITY_URL, nearestHour } from './skyFireData.ts'
 import { FORECAST_MAX_AGE_MS, SLOW_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
-import { urlCoord } from '../core/locationGate.ts'
+import { nwsPointsAsk, urlCoord } from '../core/locationGate.ts'
+import { askNoaa } from './noaaAsk.ts'
 
 export const ENSEMBLE_URL = 'https://ensemble-api.open-meteo.com/v1/ensemble'
 const NWS = 'https://api.weather.gov'
@@ -120,7 +121,7 @@ export async function fetchAfd(at: LatLon, fetchImpl: typeof fetch = fetch): Pro
   if (!isUsOnlySourceAvailableAt('nws', at.lat, at.lon)) return null
   const headers = { accept: 'application/geo+json' }
   try {
-    const p = await fetchImpl(`${NWS}/points/${urlCoord(at.lat)},${urlCoord(at.lon)}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const p = await askNoaa(nwsPointsAsk(at), fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
     if (!p.ok) return null
     const office = ((await p.json()) as { properties?: { cwa?: unknown } }).properties?.cwa
     if (typeof office !== 'string' || !/^[A-Z]{3}$/.test(office)) return null

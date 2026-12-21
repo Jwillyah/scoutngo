@@ -125,10 +125,13 @@ try {
       }
       return r.fulfill({ status: 503, body: 'not in this audit' })
     })
-    await ctx.route(/api\.weather\.gov/, (r) => {
-      asked.nws += 1
+    /* SIMPLE-8d-1e: the points lookup goes through this app's NOAA function (a POST to /api/noaa, { ask: 'points' }); the station ids to weather.gov. */
+    await ctx.route(/api\.weather\.gov|\/api\/noaa$/, (r) => {
       const u = new URL(r.request().url())
-      if (u.pathname.startsWith('/points/')) return r.fulfill({ json: { properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/102,53/stations' } } })
+      const noaa = u.pathname === '/api/noaa' ? (r.request().postDataJSON() ?? {}).ask : null
+      if (noaa !== null && noaa !== 'points') return r.fallback()
+      asked.nws += 1
+      if (u.pathname.startsWith('/points/') || noaa === 'points') return r.fulfill({ json: { properties: { observationStations: 'https://api.weather.gov/gridpoints/AKQ/102,53/stations' } } })
       if (u.pathname.endsWith('/stations')) return r.fulfill({ json: { features: [{ properties: { stationIdentifier: 'KNTU' } }] } })
       return r.fulfill({ json: { properties: { rawMessage: 'METAR KNTU 301256Z 02007KT 10SM BKN030 17/15 A3026', timestamp: '2026-10-30T12:56:00+00:00' } } })
     })

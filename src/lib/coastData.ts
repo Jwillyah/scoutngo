@@ -16,17 +16,19 @@ import { useEffect, useState } from 'react'
 import { destinationPoint, distanceMeters, type LatLon } from '../core/geo.ts'
 import { parseStorms, pwsFor, ripLine, stormsNear, surfZoneFor, tropicsLine } from '../core/coastWx.ts'
 import { TIMEOUT_MS } from './forecast.ts'
-import { urlCoord } from '../core/locationGate.ts'
+import { nwsPointsAsk, nwsZonesAsk, urlCoord, type NoaaAsk } from '../core/locationGate.ts'
+import { askNoaa } from './noaaAsk.ts'
 
 const NWS = 'https://api.weather.gov'
 export const NHC_ENDPOINT = '/api/nhc'
-/* SIMPLE-8d-1d, Section 5: weather.gov gets the 0.02° cell centre from the location gate, never the beach's own point. */
+/* SIMPLE-8d-1d, Section 5: weather.gov gets the 0.02° cell centre from the location gate, never the beach's own point; SIMPLE-8d-1e: a place goes through this app's NOAA function (api/noaa.ts), an id (zone, office, product) to weather.gov directly. */
 const r2 = urlCoord
 const OFFICE_NAME: Record<string, string> = { AKQ: 'Wakefield', MHX: 'Newport/Morehead City', ILM: 'Wilmington', CHS: 'Charleston', LWX: 'Sterling', PHI: 'Mount Holly', OKX: 'New York', BOX: 'Boston', MFL: 'Miami', TBW: 'Tampa Bay', JAX: 'Jacksonville', MLB: 'Melbourne', KEY: 'Key West' }
 
-async function nws<T>(path: string, fetchImpl: typeof fetch): Promise<T | null> {
+/** `path` an id path on weather.gov ("/products/…"), asked directly; or a place the gate built, asked through this app's NOAA function. */
+async function nws<T>(path: string | NoaaAsk, fetchImpl: typeof fetch): Promise<T | null> {
   try {
-    const r = await fetchImpl(`${NWS}${path}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const r = typeof path === 'string' ? await fetchImpl(`${NWS}${path}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) }) : await askNoaa(path, fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
     return r.ok ? ((await r.json()) as T) : null
   } catch {
     return null
@@ -64,16 +66,14 @@ export function coastFor(beach: LatLon, now = Date.now()): Promise<Coast> {
 export async function fetchCoast(beach: LatLon, fetchImpl: typeof fetch = fetch, timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone): Promise<Coast> {
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', beach.lat, beach.lon)) return { rip: null, surf: null, ripWhy: 'the NWS covers the US only', marine: null }
-  const at = `${r2(beach.lat)},${r2(beach.lon)}`
-  const mar = await nws<Zones>(`/zones?type=marine&point=${at}`, fetchImpl)
+  const mar = await nws<Zones>(nwsZonesAsk('marine', beach), fetchImpl)
   let zone: string | null = null
   let office: string | null = null
   let asked = 0
   let answered = 0
   for (const p of around(beach)) {
-    const q = `${r2(p.lat)},${r2(p.lon)}`
     asked += 1
-    const [pub, pt] = await Promise.all([nws<Zones>(`/zones?type=public&point=${q}`, fetchImpl), nws<{ properties?: { cwa?: string } }>(`/points/${q}`, fetchImpl)])
+    const [pub, pt] = await Promise.all([nws<Zones>(nwsZonesAsk('public', p), fetchImpl), nws<{ properties?: { cwa?: string } }>(nwsPointsAsk(p), fetchImpl)])
     if (pub !== null || pt !== null) answered += 1
     zone = pub?.features?.[0]?.properties?.id ?? null
     office = pt?.properties?.cwa ?? null
@@ -171,7 +171,7 @@ export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, 
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', beach.lat, beach.lon)) return Promise.resolve([])
   const list = (async () => {
-    const mar = await nws<Zones>(`/zones?type=marine&point=${key}`, fetchImpl)
+    const mar = await nws<Zones>(nwsZonesAsk('marine', beach), fetchImpl)
     if (mar === null) return null
     const zone = mar.features?.[0]?.properties?.id ?? null
     if (zone === null || !/^[A-Z]{3}\d{3}$/.test(zone)) return []

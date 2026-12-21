@@ -2,7 +2,8 @@ import { nwsCovers, parseNwsHourly } from '../core/nwsHourly.ts'
 import type { LatLon } from '../core/geo.ts'
 import { TIMEOUT_MS } from './forecast.ts'
 import type { Hourly } from './tideSheetData.ts'
-import { urlPoint } from '../core/locationGate.ts'
+import { nwsPointsAsk, urlPoint } from '../core/locationGate.ts'
+import { askNoaa } from './noaaAsk.ts'
 
 /*
  * THE NWS HOURLY FORECAST, ASKED ONLY WHEN OPEN-METEO FAILS, IN THE US
@@ -21,12 +22,12 @@ const gridFor = new Map<string, string>()
 
 export async function fetchNwsHourly(at: LatLon, fetchImpl: typeof fetch = fetch): Promise<Hourly | null> {
   if (!nwsCovers(at.lat, at.lon)) return null
-  /* SIMPLE-8d-1d, Section 5: the 0.02° cell centre from the location gate, never the pin. */
+  /* SIMPLE-8d-1d, Section 5: the 0.02° cell centre from the location gate, never the pin; SIMPLE-8d-1e: through this app's NOAA function (api/noaa.ts). The grid square's hourly forecast is asked by its id, directly. */
   const key = urlPoint(at)
   try {
     let url = gridFor.get(key) ?? null
     if (url === null) {
-      const p = await fetchImpl(`${NWS}/points/${key}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      const p = await askNoaa(nwsPointsAsk(at), fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
       if (!p.ok) return null
       const hourly = ((await p.json()) as { properties?: { forecastHourly?: unknown } })?.properties?.forecastHourly
       /* Only the NWS's own host: a URL from an answer is never followed elsewhere. */

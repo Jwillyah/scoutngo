@@ -33,11 +33,12 @@ import type { LatLon } from '../core/geo.ts'
 import type { Strike } from '../core/lightning.ts'
 import { parseMotion, upstream, type Motion, type Upstream } from '../core/warnUpstream.ts'
 import { TIMEOUT_MS } from './forecast.ts'
-import { urlPoint } from '../core/locationGate.ts'
+import { lightningAsk, lightningBox, nwsAlertsAsk, type NoaaAsk } from '../core/locationGate.ts'
+import { askNoaa } from './noaaAsk.ts'
 
 export const RADAR_VALID_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json'
 export const RADAR_TILES = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0'
-export const NOWCOAST_WMS = 'https://nowcoast.noaa.gov/geoserver/ows'
+/* nowCOAST and the lightning layer are asked by api/noaa.ts (NOWCOAST_WMS, LIGHTNING_LAYER there). */
 export const ALERTS_URL = 'https://api.weather.gov/alerts/active'
 export const RADAR_Z = 7
 /** Minutes back for the scans tracked: now, 10 and 20 minutes before. */
@@ -159,10 +160,8 @@ export function fetchHrrr(venue: LatLon, now: Date, fetchImpl: typeof fetch = fe
 
 /* ------------------------------------------------------------ lightning */
 
-export const LIGHTNING_LAYER = 'lightning_detection:ldn_lightning_strike_density'
 /** The box round the venue, degrees each way, and pixels across it (8 km a pixel). */
 export const STRIKE_BOX_DEG = 1.5
-const STRIKE_PX = 40
 export const STRIKE_FRAMES = 4
 
 /** The 15-minute frames to ask for, newest first: the last one surely published is 15 minutes behind. */
@@ -172,43 +171,29 @@ export function strikeFrames(now: Date, n = STRIKE_FRAMES): Date[] {
   return Array.from({ length: n }, (_, i) => new Date(last - i * q))
 }
 
-export function strikeUrl(venue: LatLon, frame: Date): string {
-  const lat = Math.round(venue.lat * 10) / 10
-  const lon = Math.round(venue.lon * 10) / 10
-  const p = new URLSearchParams({
-    service: 'WMS',
-    version: '1.3.0',
-    request: 'GetMap',
-    layers: LIGHTNING_LAYER,
-    styles: '',
-    crs: 'EPSG:4326',
-    bbox: [lat - STRIKE_BOX_DEG, lon - STRIKE_BOX_DEG, lat + STRIKE_BOX_DEG, lon + STRIKE_BOX_DEG].map((x) => x.toFixed(1)).join(','),
-    width: String(STRIKE_PX),
-    height: String(STRIKE_PX),
-    format: 'image/png',
-    transparent: 'true',
-    time: frame.toISOString().replace('.000', ''),
-  })
-  return `${NOWCOAST_WMS}?${p.toString()}`
+/** SIMPLE-8d-1e, Section 5: through this app's NOAA function, the box snapped outward to the 0.02° cell grid by the location gate (was 1 decimal, straight to nowCOAST). */
+export function strikeAsk(venue: LatLon, frame: Date): NoaaAsk {
+  return lightningAsk(lightningBox(venue, STRIKE_BOX_DEG), frame.toISOString().replace('.000', ''))
 }
 
 /** Every drawn pixel of every frame, as a strike cell with its frame. Null when no frame came back. */
 export async function fetchStrikes(venue: LatLon, now: Date, fetchImpl: typeof fetch = fetch): Promise<Strike[] | null> {
-  const lat = Math.round(venue.lat * 10) / 10
-  const lon = Math.round(venue.lon * 10) / 10
+  const box = lightningBox(venue, STRIKE_BOX_DEG)
   let read = 0
   const out: Strike[] = []
   await Promise.all(strikeFrames(now).map(async (frame) => {
     try {
-      const r = await fetchImpl(strikeUrl(venue, frame), { signal: AbortSignal.timeout(TIMEOUT_MS) })
+      const r = await askNoaa(strikeAsk(venue, frame), fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
       if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/png')) return
       const px = await decodePng(new Uint8Array(await r.arrayBuffer()))
       read += 1
-      const step = (2 * STRIKE_BOX_DEG) / px.width
+      /* The box is the one asked (snapped outward, so a little over 3° a side): each pixel's centre from its own edges. */
+      const stepLat = (box.north - box.south) / px.height
+      const stepLon = (box.east - box.west) / px.width
       for (let y = 0; y < px.height; y += 1) {
         for (let x = 0; x < px.width; x += 1) {
           if (px.data[(y * px.width + x) * 4 + 3] < 32) continue
-          out.push({ at: { lat: lat + STRIKE_BOX_DEG - (y + 0.5) * step, lon: lon - STRIKE_BOX_DEG + (x + 0.5) * step }, frame })
+          out.push({ at: { lat: box.north - (y + 0.5) * stepLat, lon: box.west + (x + 0.5) * stepLon }, frame })
         }
       }
     } catch {
@@ -255,7 +240,7 @@ export async function fetchAlerts(venue: LatLon, fetchImpl: typeof fetch = fetch
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return []
   try {
-    const r = await fetchImpl(`${ALERTS_URL}?point=${urlPoint(venue)}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const r = await askNoaa(nwsAlertsAsk(venue), fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
     if (!r.ok) return null
     return parseAlerts(await r.json())
   } catch {

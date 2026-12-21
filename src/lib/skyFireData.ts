@@ -19,7 +19,8 @@ import { inScrubDays, scrubDays } from '../core/layerTimeline.ts'
 import { OPEN_METEO_URL, TIMEOUT_MS } from './forecast.ts'
 import { loadAirportNames } from './airportNames.ts'
 import { FORECAST_MAX_AGE_MS, SLOW_MAX_AGE_MS, weatherJson } from './weatherStore.ts'
-import { urlPoint } from '../core/locationGate.ts'
+import { nwsPointsAsk } from '../core/locationGate.ts'
+import { askNoaa } from './noaaAsk.ts'
 
 export interface FirePaths {
   /** ISO hours, UTC, "2026-10-29T11:00". */
@@ -245,7 +246,7 @@ export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch =
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return []
   try {
-    const point = await fetchImpl(`${NWS}/points/${urlPoint(venue)}`, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const point = await askNoaa(nwsPointsAsk(venue), fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
     if (!point.ok) return []
     const stationsUrl = ((await point.json()) as { properties?: { observationStations?: string } }).properties?.observationStations
     if (typeof stationsUrl !== 'string' || !stationsUrl.startsWith(`${NWS}/`)) return []
@@ -275,7 +276,7 @@ export async function fetchStationSkies(venue: LatLon, fetchImpl: typeof fetch =
 export async function stationNowChain(venue: LatLon, fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<StationSky | null> {
   if (!isUsOnlySourceAvailableAt('nws', venue.lat, venue.lon)) return null
   try {
-    const point = await fetchImpl(`${NWS}/points/${urlPoint(venue)}`, { headers: NWS_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const point = await askNoaa(nwsPointsAsk(venue), fetchImpl, AbortSignal.timeout(TIMEOUT_MS))
     if (!point.ok) return null
     const stationsUrl = ((await point.json()) as { properties?: { observationStations?: string } }).properties?.observationStations
     if (typeof stationsUrl !== 'string' || !stationsUrl.startsWith(`${NWS}/`)) return null

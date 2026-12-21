@@ -3,7 +3,7 @@ import { stationLine } from '../core/markerReadout.ts'
 import { agoWords, MAX_AGE_MS } from '../lib/nearWind.ts'
 import { useEffect, useState } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import { squareThumbUrl } from '../lib/thumb.ts'
+import { squareThumb, type GroundPicture } from '../lib/thumb.ts'
 import { CIRCLE_M, windSide, type WindSide } from '../core/coastFacing.ts'
 import { compassPoint } from '../core/field.ts'
 import { STABILITY_WORD } from '../core/localWind.ts'
@@ -152,7 +152,7 @@ function WindPageV2Old({ venue, placeName, timeZone, units, ground, onBack, onSw
           </button>
         </div>
       )}
-      <WindContent now={now} data={loaded} facing={face} placeName={placeName} timeZone={timeZone} units={units} drone={drone} shared={shared} aloftMps={aloft?.mps ?? null} photo={squareThumbUrl(venue)} near={stationObs} hourly={hourly} />
+      <WindContent now={now} data={loaded} facing={face} placeName={placeName} timeZone={timeZone} units={units} drone={drone} shared={shared} aloftMps={aloft?.mps ?? null} photo={squareThumb(venue)} near={stationObs} hourly={hourly} />
     </DetailShell>
   )
 }
@@ -162,7 +162,7 @@ const STRIP_HOURS = 12
 /** One arrow every this many hours across the twelve: six, as on the board. */
 const STRIP_STEP = 2
 
-export function WindContent({ now, data, facing, placeName, timeZone, units, drone, shared = null, aloftMps = null, photo = null, near = null, hourly = null }: { now: Date; data: WindData | null; facing: FacingState; placeName: string; timeZone: string; units: Units; drone: { name: string; maxWindMps: number | null } | null; shared?: WindNow | null; aloftMps?: number | null; photo?: string | null; near?: StationNow | null; /** SIMPLE-8, 4.13: the one wind by the hour from the hour holding now (src/lib/windNow.ts windHours); the models' median only while it has said nothing. */ hourly?: { from: Date; hours: readonly WindHour[] } | null }) {
+export function WindContent({ now, data, facing, placeName, timeZone, units, drone, shared = null, aloftMps = null, photo = null, near = null, hourly = null }: { now: Date; data: WindData | null; facing: FacingState; placeName: string; timeZone: string; units: Units; drone: { name: string; maxWindMps: number | null } | null; shared?: WindNow | null; aloftMps?: number | null; photo?: GroundPicture | null; near?: StationNow | null; /** SIMPLE-8, 4.13: the one wind by the hour from the hour holding now (src/lib/windNow.ts windHours); the models' median only while it has said nothing. */ hourly?: { from: Date; hours: readonly WindHour[] } | null }) {
   const unit = units.wind
   const say = (mps: number | null) => {
     const v = windIn(mps, unit)
@@ -332,12 +332,18 @@ export function WindContent({ now, data, facing, placeName, timeZone, units, dro
 }
 
 /** The compass: the tint from windToBeach, the letters, the beach (dashed), offshore and onshore, and the arrow where the wind goes. */
-export function Dial({ facing, fromDeg, photo = null }: { facing: number | null; fromDeg: number | null; photo?: string | null }) {
+export function Dial({ facing, fromDeg, photo = null }: { facing: number | null; fromDeg: number | null; photo?: GroundPicture | null }) {
   const labels = facing === null ? [] : dialLabels(facing)
   const line = facing === null ? null : beachLine(facing)
-  /* The picture shows once it has loaded; a failed one is never drawn (WebKit draws a broken-image mark in its place). */
-  const [shown, setShown] = useState<{ url: string; ok: boolean } | null>(null)
-  const state = shown !== null && shown.url === photo ? shown.ok : null
+  /* The picture shows once every tile has loaded; a failed one is never drawn (WebKit draws a broken-image mark in its place). SIMPLE-8d-1e: map tiles composed here, not one export round the spot. */
+  const [shown, setShown] = useState<{ key: string; loaded: number; failed: boolean } | null>(null)
+  const mine = photo !== null && shown !== null && shown.key === photo.key ? shown : null
+  const state = photo === null || mine === null ? null : mine.failed ? false : mine.loaded >= photo.tiles.length ? true : null
+  const onTile = (key: string, ok: boolean) =>
+    setShown((s) => {
+      const was = s !== null && s.key === key ? s : { key, loaded: 0, failed: false }
+      return ok ? { ...was, loaded: was.loaded + 1 } : { ...was, failed: true }
+    })
   return (
     <svg className="dwind__dial" viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`} role="img" aria-label={fromDeg === null ? 'Compass' : `Compass: the wind comes from the ${compassPoint(fromDeg)} and goes toward the ${compassPoint(windTo(fromDeg))}`}>
       <circle className="dwind__face" cx={DIAL_C} cy={DIAL_C} r={RING_R} />
@@ -347,7 +353,12 @@ export function Dial({ facing, fromDeg, photo = null }: { facing: number | null;
           <clipPath id="dialClip">
             <circle cx={DIAL_C} cy={DIAL_C} r={RING_R} />
           </clipPath>
-          <image href={photo} x={DIAL_C - RING_R} y={DIAL_C - RING_R} width={RING_R * 2} height={RING_R * 2} clipPath="url(#dialClip)" className={`dwind__photo${state === true ? ' dwind__photo--on' : ''}`} preserveAspectRatio="xMidYMid slice" onLoad={() => setShown({ url: photo, ok: true })} onError={() => setShown({ url: photo, ok: false })} />
+          <g clipPath="url(#dialClip)" className={`dwind__photo${state === true ? ' dwind__photo--on' : ''}`}>
+            {photo.tiles.map((t) => (
+              /* A hair over the tile's size, so no seam shows between neighbours. */
+              <image key={t.href} href={t.href} x={DIAL_C - RING_R + t.left * RING_R * 2} y={DIAL_C - RING_R + t.top * RING_R * 2} width={t.size * RING_R * 2 + 0.3} height={t.size * RING_R * 2 + 0.3} preserveAspectRatio="none" onLoad={() => onTile(photo.key, true)} onError={() => onTile(photo.key, false)} />
+            ))}
+          </g>
         </>
       )}
       {facing === null

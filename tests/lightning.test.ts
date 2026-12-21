@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lightningLine, nearestStrike, stormOnMap } from '../src/core/lightning.ts'
 import { destinationPoint } from '../src/core/geo.ts'
-import { parseAlerts, strikeFrames, strikeUrl } from '../src/lib/stormData.ts'
+import { parseAlerts, strikeAsk, strikeFrames } from '../src/lib/stormData.ts'
 
 const V = { lat: 36.85, lon: -75.98 }
 const F = new Date('2026-07-15T23:00:00Z')
@@ -32,10 +32,11 @@ describe('lightning as a fact (Batch K, Section 2)', () => {
     const fr = strikeFrames(new Date('2026-11-03T12:11:00Z'))
     expect(fr.map((d) => d.toISOString().slice(11, 16))).toEqual(['11:45', '11:30', '11:15', '11:00'])
   })
-  it('the lightning box is the venue to a tenth of a degree', () => {
-    const u = new URL(strikeUrl({ lat: 36.8435575, lon: -75.9713104 }, F))
-    expect(u.searchParams.get('bbox')).toBe('35.3,-77.5,38.3,-74.5')
-    expect(u.toString()).not.toMatch(/36\.84|75\.97/)
+  it('the lightning box goes through the NOAA function, snapped outward to the 0.02° grid (SIMPLE-8d-1e, Section 5)', () => {
+    /* Was nowcoast.noaa.gov/geoserver/ows?…&bbox=35.3,-77.5,38.3,-74.5 from the phone. */
+    const q = strikeAsk({ lat: 36.8435575, lon: -75.9713104 }, F)
+    expect(q).toEqual({ ask: 'lightning', bbox: '35.34,-77.48,38.36,-74.46', time: '2026-07-15T23:00:00Z' })
+    expect(JSON.stringify(q)).not.toMatch(/36\.84|75\.97|nowcoast/)
   })
   it('alerts: the official event and text', () => {
     const a = parseAlerts({ features: [{ id: 'https://api.weather.gov/alerts/urn:oid:1', properties: { event: 'Severe Thunderstorm Warning', headline: 'Severe Thunderstorm Warning issued July 15', description: 'At 702 PM EDT, a severe thunderstorm was located...', severity: 'Severe', ends: '2026-07-15T23:45:00Z', senderName: 'NWS Wakefield VA' } }] })

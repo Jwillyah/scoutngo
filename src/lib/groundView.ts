@@ -11,6 +11,8 @@
  * ground view. The bulk case, the field pack, sends every position at once and
  * stays behind its own labelled press. See the privacy section of README.md.
  */
+import { streetViewCoord } from '../core/locationGate.ts'
+
 export const GROUND_VIEW_ENDPOINT = '/api/streetview'
 
 export type GroundView =
@@ -29,8 +31,8 @@ export type GroundView =
  */
 export function groundViewBody(at: { lat: number; lon: number }, heading: number, fov: number) {
   return {
-    lat: Number(at.lat.toFixed(6)),
-    lon: Number(at.lon.toFixed(6)),
+    lat: streetViewCoord(at.lat),
+    lon: streetViewCoord(at.lon),
     heading: Number(heading.toFixed(1)),
     fov: Number(fov.toFixed(1)),
   }
@@ -44,9 +46,9 @@ export function groundViewBody(at: { lat: number; lon: number }, heading: number
  * the session already has.
  *
  * KEYED ON THE REQUEST URL, which is the exact set of parameters that decides
- * what comes back: latitude and longitude to six places, heading to one, field
- * of view to one. A position dragged even a metre, or re-aimed because the
- * subject moved, produces a different URL and therefore a different key, which
+ * what comes back: latitude and longitude to four places (the gate's streetViewCoord), heading to one, field
+ * of view to one. A position dragged past the next 4-decimal step (about
+ * 11 m), or re-aimed because the subject moved, produces a different URL and therefore a different key, which
  * is correct: it is a different photograph.
  *
  * THE PROMISE IS CACHED, not the result, so two cards opening the same view at

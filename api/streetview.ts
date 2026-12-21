@@ -17,6 +17,9 @@ const META_URL = 'https://maps.googleapis.com/maps/api/streetview/metadata'
 const IMAGE_URL = 'https://maps.googleapis.com/maps/api/streetview'
 const SIZE = '640x400'
 
+/** At most 4 decimals: 38.3642, never 38.364236. */
+const fourPlaces = (v: number): boolean => Math.abs(v * 10_000 - Math.round(v * 10_000)) < 1e-6
+
 const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
 
@@ -38,6 +41,10 @@ export async function POST(request: Request): Promise<Response> {
 
   if (lat === null || lon === null) {
     return Response.json({ status: 'error', message: 'Missing lat or lon.' }, { status: 400 })
+  }
+  /* SIMPLE-8d-1e, Section 5: the phone sends 4 decimals (about 11 m, src/core/locationGate.ts streetViewCoord); anything finer is refused, never passed to Google. */
+  if (!fourPlaces(lat) || !fourPlaces(lon)) {
+    return Response.json({ status: 'error', message: 'Expected lat and lon rounded to 4 decimals.' }, { status: 400 })
   }
 
   const key = process.env.GOOGLE_MAPS_API_KEY
