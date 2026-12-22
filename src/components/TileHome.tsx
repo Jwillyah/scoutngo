@@ -17,6 +17,7 @@ import { advisoryDays, surfTileLine, weekStrip, type WeekStrip } from '../core/s
 import { askSurfDay } from '../lib/surfDayAsk.ts'
 import { SurfWeekStrip } from './SurfWeekStrip.tsx'
 import { moonHomeMoment } from '../core/moonMoment.ts'
+import { fullMoonHeadline, fullMoonMoment } from '../core/fullMoonHeadline.ts'
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
@@ -618,7 +619,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const fun = surfShown?.fun ?? null
     const swell = coast ? swellMoment(fun === null || fun === 'now' ? fun : new Date(fun), null, now, timeZone) : null
     /* Batch SIMPLE-3, Section 2b: the moon's one moment (Supermoon, Big moonrise, Moonset at sunrise; src/core/moonMoment.ts). */
-    const moon = moonHomeMoment(now, venue.lat, venue.lon, timeZone)
+    /* SIMPLE-8d-2c, 6.2: on a full moon rising within 90 min of sunset, that card says the headline, whatever the rank (src/core/fullMoonHeadline.ts). */
+    const moon = fullMoonMoment(fullMoonHeadline(now, venue.lat, venue.lon, timeZone), moonHomeMoment(now, venue.lat, venue.lon, timeZone), now)
     const skyM = sky === null ? null : skyMoment({ kind: sky.kind, event: new Date(sky.event), call: sky.call, from: sky.from === null ? null : new Date(sky.from), to: sky.to === null ? null : new Date(sky.to), sunDeg: sky.lookDeg, gapAt: sky.gapAt == null ? null : new Date(sky.gapAt), step: sky.step ?? null }, now, timeZone)
     const r = wShown?.rain ?? null
     const held = rainHold.call
@@ -788,10 +790,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
           /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */
           <RainCard moment={moment} onOpen={() => onOpen(moment.target)} onAway={rainAway.putAway} />
         ) : (
-          <button type="button" className="hmoment" data-moment={moment.kind} onClick={() => onOpen(moment.kind === 'fog' ? 'weather-fog' : moment.target)}>
+          <button type="button" className={moment.oneLine === true ? 'hmoment hmoment--one' : 'hmoment'} data-moment={moment.kind} onClick={() => onOpen(moment.kind === 'fog' ? 'weather-fog' : moment.target)}>
             <MomentIcon kind={moment.kind} />
             <span className="hmoment__words">
-              <span className="hmoment__eyebrow">{moment.eyebrow}</span>
+              {/* SIMPLE-8d-2c, 6.2: the full moon headline is its line alone (src/core/homeTiles.ts Moment.oneLine). */}
+              {moment.oneLine === true ? null : <span className="hmoment__eyebrow">{moment.eyebrow}</span>}
               <span className="hmoment__line">{moment.line}</span>
             </span>
             <Chev />

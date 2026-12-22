@@ -274,3 +274,22 @@
 .spage__morepic {
   margin: 10px 0;
 }
+
+/* SIMPLE-8d-2c, 6.2: the full moon headline, one quiet line over the tab's cards; a tap off Night goes to Night. */
+.sky__fullmoon {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+button.sky__fullmoon {
+  min-height: 44px;
+  cursor: pointer;
+}

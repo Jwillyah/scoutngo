@@ -71,6 +71,12 @@ export interface Moment {
   target: MomentTarget
   /** Shown whatever the persona's rank (a Supermoon, src/core/moonMoment.ts). */
   always?: boolean
+  /**
+   * SIMPLE-8d-2c, 6.2: the line alone, no eyebrow, at the body size (the full moon headline,
+   * src/core/fullMoonHeadline.ts). With its eyebrow the card was 2 rows taller and at 375 x 667
+   * as the home-screen app the five tiles under it lost their pictures (scripts/audit-home-fit.mjs).
+   */
+  oneLine?: boolean
   /** Batch SIMPLE-3, Section 0.6: when its window ends; from then the card is gone (pickMoment with a clock). Absent: it stands until the builder drops it. */
   until?: Date
 }

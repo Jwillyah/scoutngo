@@ -406,6 +406,10 @@
   font-weight: 700;
   line-height: 1.25;
 }
+/* SIMPLE-8d-2c, 6.2: the full moon headline, one line of words with no eyebrow, at the body size: it fits a 375 x 667 home screen. */
+.hmoment--one .hmoment__line {
+  font-size: var(--text-md);
+}
 
 /* ------------------------------------------------------------ the weather */
 /*

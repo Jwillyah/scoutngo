@@ -44,6 +44,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, devices, webkit } from './gate/playwright.mjs'
 import { ensureApp, findChrome, guardAudit, startWatchdog, APP_ORIGIN } from './preflight.mjs'
+import { OPEN_METEO, fakeAnswer } from './openMeteoFake.mjs'
 
 guardAudit('home-fit')
 const watchdog = startWatchdog('home-fit', 1_200_000)
@@ -95,6 +96,14 @@ const PICKS = [
 ]
 /* Two clocks on 2 Nov in the fixtures' week: mid-morning, and 3 PM with the sunset coming (a moment card more likely). */
 const CLOCKS = ['2026-11-02T15:30:00Z', '2026-11-02T20:00:00Z']
+/*
+ * SIMPLE-8d-2c, 6.2: a full moon rising near sunset (Tue 24 Nov, 3:30 PM EST: it rises 4:38 PM ENE, 12 min
+ * before the sunset), on the small phone, Surf picked, tab and home screen: the card says the full moon headline
+ * (src/core/fullMoonHeadline.ts) and nothing is cut. The fixtures' forecast is the fixture week's; here
+ * Open-Meteo's fake answers for this clock's days, routed in the look.
+ */
+const MOON_CLOCK = '2026-11-24T20:30:00Z'
+let fullMoonLooks = 0
 
 let problems = 0
 let looked = 0
@@ -443,9 +452,12 @@ try {
       /* The three tab sizes see every persona; the home-screen and large-text looks the tallest two (Surf with its moment, Fish with Water). */
       if (!label.startsWith('iPhone tab ') && !label.startsWith('Android') && persona !== 'surf' && persona !== 'fish') continue
       if (label.includes('largest text') && persona === 'fish') continue
-      for (const clock of persona === 'surf' || persona === 'shoot' ? CLOCKS : CLOCKS.slice(0, 1)) {
-        const name = `${label}, ${pickLabel}${clock === CLOCKS[0] ? '' : ', 3 PM'}`
+      const clocks = persona === 'surf' || persona === 'shoot' ? [...CLOCKS] : CLOCKS.slice(0, 1)
+      if (label.startsWith('small phone') && persona === 'surf') clocks.push(MOON_CLOCK)
+      for (const clock of clocks) {
+        const name = `${label}, ${pickLabel}${clock === CLOCKS[0] ? '' : clock === MOON_CLOCK ? ', full moon 24 Nov 3:30 PM' : ', 3 PM'}`
         const ctx = await browsers[engine].newContext({ ...(engine === 'webkit' ? devices['iPhone 13'] : devices['Pixel 7']), viewport, serviceWorkers: 'block' })
+        if (clock === MOON_CLOCK) await ctx.route(OPEN_METEO, (r) => r.fulfill({ json: fakeAnswer(r.request().url(), new Date(clock)) }))
         await ctx.addInitScript(([spot, top, bottom, p, scale]) => {
           /* A phone's open: the home first (src/lib/briefingOpen.ts reads webdriver as "not a person"). */
           Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
@@ -507,6 +519,10 @@ try {
         if (m.moment !== null) moments += 1
         console.log(`  ${name}: ${m.tiles}${m.moment === null ? '' : ` · moment "${m.moment.replace(/›$/, '').trim()}"`}${m.scrolls.length === 0 ? ', no scroll' : `, SCROLLS ${m.scrolls.join(', ')}`}`)
         if (m.tiles !== order) fail(`${name}: the tiles are "${m.tiles}", not "${order}"`)
+        if (clock === MOON_CLOCK) {
+          if (m.moment !== null && /Full moon rises 4:\d\d PM [NESW]{1,3}, \d+ min before sunset\./.test(m.moment)) fullMoonLooks += 1
+          else fail(`${name}: no full moon headline on the card (${JSON.stringify(m.moment)})`)
+        }
         if (m.weather !== 1) fail(`${name}: ${m.weather} Weather tiles, not 1`)
         if (order.includes('surf') && (m.surfW < m.gridW - 2 || m.gridW === 0)) fail(`${name}: the Surf tile is ${m.surfW} px in a ${m.gridW} px grid, not the wide one`)
         if (m.rainLine !== null && /\bclear\b|\bsafe\b/i.test(m.rainLine)) fail(`${name}: the rain line says clear or safe: ${m.rainLine}`)
@@ -843,6 +859,8 @@ if (looked > 0 && tideNamed === 0) fail('no look found the Tide tile naming its 
 if (looked > 0 && overlapRuns === 0) fail('OVERLAP read no runs of text in any tile: it looked at nothing')
 if (looked > 0 && largeLooks === 0) fail('no look read the home at the largest text')
 if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
+if (fullMoonLooks !== 2) fail(`the full moon headline was read in ${fullMoonLooks} small-phone looks, not 2`)
+console.log(`    full moon headline looks: ${fullMoonLooks}`)
 console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read, ${largeLooks} at the largest text, ${overlapRuns} runs of text read for OVERLAP) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

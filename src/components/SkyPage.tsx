@@ -22,6 +22,7 @@ import { DECK_HEIGHT_M } from '../core/skyFire.ts'
 import { eventDayWord, SKY_TAB_LABEL, skyDayTimes, skyOpenTab, type SkyTabId } from '../core/skyTabs.ts'
 import type { Special } from '../core/specialLight.ts'
 import { dayRangeWords } from '../core/sunMoonNight.ts'
+import { fullMoonHeadline } from '../core/fullMoonHeadline.ts'
 import { formatClock, formatShortHour, wallClock } from '../core/timezone.ts'
 import { callStrip, skyStep } from '../core/skyStep.ts'
 import { oneSkyCall } from '../core/oneSkyCall.ts'
@@ -243,7 +244,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       <p>The call: the same read as the home&rsquo;s Sky card, from six weather models along the line toward the sun, and from the stations in the hours before. The picture draws the deck at its height, the gap toward the sun when the models read one, and the sun where it sets or rises.</p>
       <p>The light: the sun&rsquo;s height, golden from +6°, blue from −4°, last light at −6° (civil dusk, the sun’s centre with no refraction); the colour window is the call&rsquo;s own, else the 20 minutes round the event.</p>
       <p>Rare light: five models&rsquo; hours, by written rules. Fog: the one fog rule (sea fog at a beach: the dew point at the water&rsquo;s temperature less 1°F, the wind onshore at 12 kt or under; radiation fog: the air within 2°F of its dew point, wind 4 kt or under, a clear-ish sky at night or early), confirmed by any visibility of 2 mi or under within 15 mi. At a beach, a high fog risk at the event drops the call a step and says the color is above the fog inland. Rainbow: showers within {miles ? '16 mi' : '25 km'} opposite the sun, the sun under 42°. Light rays: low cloud 30–80% with the sun under 15°. Mirror water: a low tide within 90 minutes of sunrise and a light wind. A rule, not a promise.</p>
-      <p>Night: the moon&rsquo;s rise, set and bearing on this place&rsquo;s own day, held to the US Naval Observatory&rsquo;s answers within 5 minutes; full and new moon to the minute (Meeus). Big moonrise: within a day of full, rising within 45 minutes of sunset. Moonset at sunrise: 95% lit or more, setting within 30 minutes of sunrise. Darkest nights: the new moon ±3 days. The Milky Way: the core 5° up with the sun 18° down and the moon down or under half lit.</p>
+      <p>Night: the moon&rsquo;s rise, set and bearing on this place&rsquo;s own day, held to the US Naval Observatory&rsquo;s answers within 5 minutes; full and new moon to the minute (Meeus). Big moonrise: within a day of full, rising within 45 minutes of sunset. The full moon line: 95% lit or more at its rise, rising within 90 minutes of sunset. Moonset at sunrise: 95% lit or more, setting within 30 minutes of sunrise. Darkest nights: the new moon ±3 days. The Milky Way: the core 5° up with the sun 18° down and the moon down or under half lit.</p>
     </>
   )
 
@@ -256,7 +257,28 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     if (tab === 'night') return nightView()
     return eventView(tab)
   })()
-  const pageKids: ReactNode = 'children' in page ? page.children : null
+  /*
+   * SIMPLE-8d-2c, 6.2: the full moon headline (src/core/fullMoonHeadline.ts), the home's own line, on every tab
+   * of a day the full moon rises within 90 min of sunset; elsewhere a tap goes to Night, where the next big
+   * moonrise is. Worked out once a minute.
+   */
+  const fullMoon = useMemo(() => fullMoonHeadline(new Date(minute * 60_000), venue.lat, venue.lon, timeZone), [minute, venue.lat, venue.lon, timeZone])
+  const fullMoonLine: ReactNode =
+    fullMoon === null ? null : tab === 'night' ? (
+      <p className="tipage__card sky__fullmoon" data-full-moon>
+        {fullMoon.text}
+      </p>
+    ) : (
+      <button type="button" className="tipage__card sky__fullmoon" data-full-moon onClick={() => goTab('night')}>
+        {fullMoon.text} ›
+      </button>
+    )
+  const pageKids: ReactNode = (
+    <>
+      {fullMoonLine}
+      {'children' in page ? page.children : null}
+    </>
+  )
 
   /* Back closes the week's list first, then the page. */
   const back = () => (weekOpen ? setWeekOpen(false) : onBack())
