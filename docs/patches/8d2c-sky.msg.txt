@@ -1,0 +1,68 @@
+SIMPLE-8d-2c 2: a sunrise or sunset spot must face the sun, the headline names the better spot ("Flat here · Good 9 mi NE at Ft Story"), the call freezes when the colour opens and is kept on the phone, the window opens at the sun −8° under high or mid cloud, and a clear clean sky is at least "A little"
+
+Cause (docs/design/truth-2026-12-21.md).
+- 22 Dec sunrise, sun 119°: Crab Creek (faces 220°, open ±50°) and Lynnhaven
+  Inlet (250°, ±70°) were picks #2 and #3. src/core/bestSky.ts rankSpots
+  scored a spot that does not see the sun on its overhead cloud
+  (g.overhead * g.gap), so a lit sky overhead made any spot a pick.
+- The Sky page hero said colorHeadline(read) alone ("Flat") while the
+  better spot sat in a line under the card.
+- Nothing froze the call: the headline followed the live call through and
+  after the colour (Flat at 7:30, "good here" at 7:36).
+- The colour row for a sunrise starts at the −4° glow (skyPage.ts
+  lightTimeline), about 6:56 on 22 Dec; the Croatan cam had strong pink at 6:32.
+- 21 Dec sunset and 22 Dec sunrise, forecast as issued (Open-Meteo historical
+  forecast, measurements/2026-12-22-sky-replay-21-22.md): no low or mid cloud on
+  either line in any model, high cloud only in ECMWF (0-9% at the event hour),
+  KORF CLR. eventCall said Skip, "No clouds to catch the light", and skyStep
+  gave 1 (meanLit false). Jwilly's photo: pastel pink on thin high streaks, 2-2.5.
+
+Fix.
+- 2.1 bestSky.ts facesTheSun / SUN_FACE_DEG 60: a spot with a known facing
+  qualifies only when the sun's azimuth is within ±60° of its facing, or
+  inside its own wider open view (Ft Story, 45° ±90°, is 74° off and in).
+  Behind src/config/flags.ts SKY_FACE_SUN_ONLY (on); off is the 7 Dec / 11-12
+  Nov ranking, where an east-facing spot could be a sunset pick on cloud lit
+  overhead or the opposite sky's pink. Facing not known: not ruled out.
+- 2.2 colorTonightLines.ts betterHeadline: betterAt's own rule, said in the
+  hero: "Flat here · Good 9 mi NE at Ft Story" (distanceWords, 16-point).
+- 2.3 src/core/skyFreeze.ts: the frozen step is the last one this phone showed
+  before the colour window opened (skyCallSteps marks), else the first seen in
+  it; during the window "Called X · now looks Y" (Y only when different),
+  after it "This morning: called X" / "This evening: called X".
+  src/lib/frozenCalls.ts keeps it once per event in localStorage
+  (scoutngo.frozenCalls.v1: date, event, at, spot, call, window; 120 entries).
+- 2.4 lastLight.ts colorEdge (suncalc addTime, −8°, geometric like the −6°
+  edge); colorWindow.ts windowEdge: with any model's mid or high cloud at 10%+
+  at the event's hour or the edge's (keptVerdict sets FireVerdict.windowUpper),
+  the window opens at −8° before a sunrise and ends there after a sunset. The
+  Sky page's Color row, the freeze and the call's own window (eventCall
+  widenWindow) read it; The light bar keeps the sun's phases.
+- 2.6 src/core/skyFloor.ts: a Skip the overcast cap left alone, with the
+  models' mean low+mid under 20% at every point of the sun's line and the air
+  clean (AOD under 0.2, none known is the assumed 0.1), is at least 2, its why
+  "a pastel glow"; mean high 10%+ on the line adds "could go 2–3". The cap
+  still wins (a capped read is never floored).
+- 2.5 scripts/audit-sky.mjs: on Sunrise and Sunset, scrolled to the end, the
+  page's last line and the "Better at" door end above the foot and no card is
+  cut short of its content. The clip was not reproduced in the audit's
+  fixture (no better spot there); the check stands for when it shows.
+
+The replay (tests/skyReplay.test.ts, page 90 min before the event):
+  21 Dec sunset  expect 2-2.5  before 1  after 2   Norfolk, Lynnhaven
+  22 Dec sunrise expect 2-3    before 1  after 2   Norfolk, Lynnhaven
+  22 Dec Ft Story expect 3     before 1  after 2   it.fails: no model had cloud there
+  11 Dec expect 4+ / 12 Dec 3 / 13 Dec 1-2: unchanged (3 / 3, Lynnhaven 1 / 3)
+Not tuned to the rows.
+
+Tests.
+- tests/skyTruth1222.test.ts: the facing rule on 22 Dec and 21 Dec (Crab
+  Creek and Lynnhaven out of the ranking, which they were in on a798c1f), the
+  headline, the freeze words and storage, the −8° edge (about 6:35 AM), the
+  floor and the cap over it.
+- tests/skyReplay.test.ts: 21 and 22 Dec rows (step 1 on a798c1f).
+- tests/skyTruth1207, afterglow, bestSkySpots: the old ranking with the flag
+  off, and the rule on.
+- tests/keptVerdict.test.ts: the kept verdict adds windowUpper only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

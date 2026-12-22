@@ -1,18 +1,17 @@
-# SIMPLE-8d-2: what is left after 8d-2b (21 Dec, 23:01 stop)
+# SIMPLE-8d-2: what is left after 8d-2c (22 Dec, 11:01 stop)
 
-Landed: 0 (9b106ef, then bbd60df), 3 (2f2b542), 5 (adeb0e5), 1–2 (ce6f1eb).
+Landed in 8d-2c: 1 surf day view, tide fallback and one week view, plus the
+one surface audit's pinned clock (0cbf08f); 3 found fixes (c820429).
 
 | Section | Patch | Applies on | State |
 |---|---|---|---|
-| 4 surf day view | `docs/patches/8d2-surf-day.patch` | ce6f1eb | Refused by the gate at 22:50 on the abroad audit: "Bali: the surf page still says "Asking for the tide…" after 8 s". Every other audit passed (gesture on its rerun). Outside the US there is no NOAA station, so the day's Tide tile should say "No tide station nearby" (tideNoneWords), not wait. Fix that, then gate. Full vitest passed (7199). |
-| 6 sky cams | none | | Not started. |
-| 7 settings, day sheet, calendar | none | | Not started. |
+| 2 sky | `docs/patches/8d2c-sky.patch` | c820429 | Gate killed at its 45 min limit (10:56): load 13–20, 11 audits timed out at 900 s (screenshot timeouts), none reported a problem. Its dry run passed 11 of 12 audits; the twelfth was one surface's 1743 px, fixed in 0cbf08f. Regate on a quiet machine. Replay table in its message and in `measurements/2026-12-22-sky-replay-21-22.md` (in the patch). |
+| 4 cams, settings, day sheet, calendar | none | | Not started. |
 
-Open from the landed sections, for Jwilly:
-- Sun page: the phase from the −4° glow to sunrise is now called "Dawn glow" (one string, `SUN_PHASE_WORD`).
-- High Surf waves are said in feet as issued, even with metres set.
-- Weather tile at 320 px: "WEATHER" runs into "Now" and "H 59° · L 59°" into the first hour (on the base too; the audit checks clipping, not overlap).
-- Drone tile at 375×667 with advisory + fog: its chart is 11.6 px and drops its scale labels; the line says "limit 23", the chart "limit 23 kt".
-- Weather map: wind days 4–7 come from ECMWF IFS 0.25° (GFS also answered), two requests per block on 7d.
-- Gate fake: `scripts/openMeteoFake.mjs` counts `forecast_days` from its fixed 30 Oct while the weather map audit's clock is 2 Nov, so a `forecast_days` ask there comes up 3 days short.
-- Surf page: the 7-day range chart is still under the new day view. Should the strip replace it?
+For Jwilly:
+- Shoot card: 1685 px against its 1688 px limit at the pinned 10:30 AM, 1743 px at 8 AM real time (an overflow on the phone). Collapse the field pack (161 px) or the suggested positions (162 px) to one row?
+- Tide at the "near Norfolk" pin: Buchanan Creek entrance (8638854), right to the minute against NOAA, 2 h 45 min behind the ocean (measurements/2026-12-22-tide-norfolk.md). Prefer the open-water station within 20 km, or the nearest ocean station when Surf is picked?
+- Drone chart: 10 looks (375×667 with advisory + fog, 390×664 with advisory) still under 24 px; make the tile taller or drop its time words there.
+- Sky (in the parked patch): keep the ±60° facing rule on? First Landing's data faces 300°, so it is not a sunrise pick; change its facing?
+- A US tide still loading at 5 s says "No tide station nearby" until NOAA answers.
+- Unpinned audit clocks: bestsky, near banner, planner and two weather-map sections set a page clock the fake forecast doesn't share.
