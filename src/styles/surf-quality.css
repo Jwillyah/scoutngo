@@ -39,3 +39,15 @@
 .dsurf__dq[data-sq] {
   color: var(--sq);
 }
+/* SIMPLE-8d-2, 3: the home's "This week" strip (its parts, its words; on a short tile the size; src/styles/surf-week-strip.css lays it out). */
+.hweek__part[data-sq] {
+  background: var(--sq);
+}
+.hweek__word[data-sq] {
+  color: var(--sq);
+}
+@container (max-height: 71px) {
+  .htile__pic .hweek__size[data-sq] {
+    color: var(--sq);
+  }
+}

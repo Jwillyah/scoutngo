@@ -89,15 +89,15 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
    * draw never runs; with a forecast the page's number is the selector's
    * (held by the source test below) and the tile is drawn.
    */
-  it('a report 70 min old: the forecast, and it says so', () => {
+  it('a report 70 min old: the forecast\'s temperature (SIMPLE-8d-2, 3: the tile no longer adds "· forecast")', () => {
     Object.assign(input, { obs: stationAt(70), wx: WX })
     const t = tile()
     const sel = tempNowHere(WX, input.obs as never, NOW, ZONE)
     expect(sel.source).toBe('forecast')
     expect(tempOf(t)).toBe('45°')
     expect(tempOf(t)).toBe(deg(sel.now.tempC))
-    /* The sky word is the forecast's too here: its line says "forecast" once for both, and no second "forecast" under the number. */
-    expect(/class="hwtile__line">([^<]*)</.exec(t)?.[1]).toMatch(/ · forecast$/)
+    /* SIMPLE-8d-2, 3 (Jwilly, 14 Dec: drop "· forecast" on the weather tile): the sky word alone, and no "forecast" under the number either. */
+    expect(/class="hwtile__line">([^<]*)</.exec(t)?.[1]).not.toMatch(/forecast/)
     expect(srcOf(t)).toBeNull()
   })
   it('no report: the forecast on the tile; nothing at all: a dash on both', () => {

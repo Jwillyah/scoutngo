@@ -14,6 +14,7 @@ import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
+import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
 import { blowsTo, buoyAgainst, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
 import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
 import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
@@ -170,7 +171,7 @@ const WEEK_WORD_INSET = 4
 /* The size labels' font size in the drawing's units (surf-glass.css .sglass__wsize, 10px; the drawing is drawn about 1:1). */
 const WEEK_SIZE_PX = 10
 
-function WeekRange({ week }: { week: SurfRead['week'] }) {
+function WeekRange({ week, picked = null }: { week: SurfRead['week']; picked?: string | null }) {
   const scale = weekScale(week.map((d) => d.call?.highFt ?? null))
   const pick = summaryPick(week)
   const col = (WW - WL) / Math.max(1, week.length)
@@ -209,9 +210,11 @@ function WeekRange({ week }: { week: SurfRead['week'] }) {
         const pw = Math.max(2, (col - 2 * PART_INSET - 2 * PART_GAP) / 3)
         const px0 = cx - col / 2 + PART_INSET
         return (
-          <g key={d.date} className="sglass__wday" data-day={d.date} data-best={i === pick ? 'true' : undefined} opacity={c?.confidence === 'guess' ? 0.75 : 1}>
+          <g key={d.date} className="sglass__wday" data-day={d.date} data-best={i === pick ? 'true' : undefined} data-picked={d.date === picked ? 'true' : undefined} opacity={c?.confidence === 'guess' ? 0.75 : 1}>
             {/* Today outlined, never filled: the whole column, bar and words. */}
             {i === 0 ? <rect className="sglass__wtoday" x={cx - col / 2 + 1.5} y={1} width={col - 3} height={WH - 2} rx={8} data-today /> : null}
+            {/* SIMPLE-8d-2, 3: the day the home's strip opened the page on, outlined as today is. */}
+            {d.date === picked && i !== 0 ? <rect className="sglass__wtoday" x={cx - col / 2 + 1.5} y={1} width={col - 3} height={WH - 2} rx={8} data-picked-day /> : null}
             {c === null || lo === null || hi === null ? null : <rect className="sglass__wbar" x={cx - bw / 2} y={hi} width={bw} height={Math.max(bw, lo - hi)} rx={bw / 2} data-sq={step ?? undefined} data-quality={c.quality} />}
             {i === pick && c !== null && lo !== null && hi !== null ? <rect className="sglass__wbest" x={cx - bw / 2 - 2.5} y={hi - 2.5} width={bw + 5} height={Math.max(bw, lo - hi) + 5} rx={bw / 2 + 2.5} data-pick /> : null}
             {c === null || d.parts === undefined ? null : (
@@ -295,7 +298,9 @@ function PartArrow({ fromDeg }: { fromDeg: number }) {
 
 export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given, windStation = null }: SurfGlassProps) {
   const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
-  const [tab, setTab] = useState<Tab>('Surf')
+  /* SIMPLE-8d-2, 3: the day a tap on the home's "This week" strip asked for (src/lib/surfDayAsk.ts); null: today. */
+  const [askedDay] = useState(() => peekSurfDay())
+  const [tab, setTab] = useState<Tab>(askedDay === null ? 'Surf' : 'Week')
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
   const read = given ?? (worked as SurfRead)
   const miles = units.distance === 'ft'
@@ -414,6 +419,12 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
     }
   }
 
+  /* SIMPLE-8d-2, 3: opened on a day from the home: the week, at once. */
+  useEffect(() => {
+    clearSurfDay()
+    if (askedDay !== null) weekRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [askedDay])
+
   /* SIMPLE-8, 1.3: the lit tab follows the scroll (src/lib/surfGlass.ts tabAtScroll), not only the last tap. */
   useEffect(() => {
     if (view !== 'main') return
@@ -499,7 +510,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
 
       <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
         <p className="wglass__label sglass__label">7 days</p>
-        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} />}
+        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} picked={askedDay} />}
       </section>
 
       <div className="sglass__tiles">

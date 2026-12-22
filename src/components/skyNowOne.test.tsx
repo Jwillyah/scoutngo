@@ -103,7 +103,8 @@ describe('with the forecast: the tile drawn, the page computed by its own call',
       Object.assign(input, { obs: c.obs, sat: null, wx: WX })
       const page = skyNowLine(skyNowHere(VENUE, WX, c.obs as never, NOW, null))
       expect(page).toBe(c.word)
-      expect(tileWord()).toBe(page)
+      /* SIMPLE-8d-2, 3: the same word; the home tile leaves out the page's "· forecast". */
+      expect(tileWord()).toBe(page?.replace(/ · forecast$/, '') ?? null)
     })
   }
 })

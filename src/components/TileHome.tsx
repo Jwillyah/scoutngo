@@ -13,12 +13,14 @@ import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { spanDayNote, surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
 import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
+import { advisoryDays, surfTileLine, weekStrip, type WeekStrip } from '../core/surfWeekStrip.ts'
+import { askSurfDay } from '../lib/surfDayAsk.ts'
+import { SurfWeekStrip } from './SurfWeekStrip.tsx'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { peakOf, skyTrend } from '../core/skyTrend.ts'
 import { EVENT_LINGER_MS } from '../core/skyCall.ts'
 import { skyCondition } from '../core/skyWord.ts'
-import { skyNowLine } from '../core/weatherSkyNow.ts'
 import { skyNowHere } from '../lib/skyNowHere.ts'
 import { tempNowHere } from '../lib/tempNowHere.ts'
 import { useRainHold, useRainPutAway } from '../lib/rainRecord.ts'
@@ -215,6 +217,8 @@ interface SurfPart extends TileData {
   coast: boolean
   /** The beach read when the spot is not on one: its distance goes in the pill, so the line never wraps (Section 2.3). */
   far?: string | null
+  /** SIMPLE-8d-2, 3: the week, as the Surf page draws it (src/core/surfWeekStrip.ts); absent on a snapshot from an older build. */
+  week?: WeekStrip | null
 }
 interface TidePart {
   turns: { at: number; feet: number; kind: 'high' | 'low' }[]
@@ -370,7 +374,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     /* SIMPLE-8, 4.13: under a foot of face, "Flat" / "Ankle high", the Surf header's words (src/core/surfSizeWords.ts). */
     value: surfCall === null ? null : { text: surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall.words) ?? surfCall.words, shared: { key: 'surf' } },
     tag: surfTag,
-    line: [{ text: (surf.away !== null ? `at ${shortBeach(surf.away.name)}` : surfLine(surf.sea, surf.now, now)) ?? '' }].filter((x) => x.text !== ''),
+    /* SIMPLE-8d-2, 3: the body word left out when the value already says it ("Ankle high" over "ankle high · 8 s"). */
+    line: [{ text: (surf.away !== null ? `at ${shortBeach(surf.away.name)}` : surfTileLine(surfCall === null ? null : (surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall.words) ?? surfCall.words), surfLine(surf.sea, surf.now, now))) ?? '' }].filter((x) => x.text !== ''),
     far: surf.away?.far ?? null,
     /* Addendum 3, D1.1: the next daylight run (src/core/surfTileSpan.ts), each hour coloured by its quality. */
     bars: surfTileSpan(surf.series, now, daylight).map((h) => ({ v: h.centerFt, on: funOf(h), at: h.at.getTime(), tone: surfQualityTone(callOf(h, 0)?.quality ?? '') })),
@@ -380,6 +385,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       return f === null || f === 'now' ? f : f.getTime()
     })(),
     coast: brief.facing !== null && surf.away === null,
+    /* SIMPLE-8d-2, 3: the seven days the Surf page draws, the NWS's water alerts marking their days (never a day said clear). */
+    week:
+      surf.week.length === 0
+        ? null
+        : weekStrip(
+            surf.week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts })),
+            advisoryDays(stormAlerts, surf.week.map((d) => d.date), now, timeZone),
+          ),
   }
   /* The sky tile's cloud band: the cover now and the first change by the event. */
   /* S2.9.1: its "now" only from what was seen, a report under 45 min or the satellite's frame (src/core/skyFace.ts nowSky, src/core/homeWeather.ts bandHeadSeen). */
@@ -482,9 +495,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const rain = fr.rain
   const weatherPart: WeatherPart = {
     tempC: tn.now.tempC,
-    /* "forecast" is said once: the sky word's line says it already when both are the forecast's. */
+    /* Not "forecast" beside the temperature when the sky word is the forecast's too (SIMPLE-8d-2, 3: the tile says neither). */
     tempSrc: tn.now.from === 'forecast' && cond?.from === 'forecast' ? null : tn.sourceShort,
-    cond: skyNowLine(cond, tn.now.from === 'station'),
+    /* SIMPLE-8d-2, 3: the word alone on the tile, no "· forecast" (the Weather page still says where it came from). */
+    cond: cond?.word ?? null,
     hiC: tn.hiC,
     loC: tn.loC,
     strip:
@@ -614,6 +628,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const weatherHome = show !== null && justWeather(show)
   /* SIMPLE-8b 1.3: Shoot mode, Shoot among the picks (or the old one answer, Shoot): the planner's door, Your plans and the golden time on the Sky tile. */
   const shootMode = show !== null ? show.picks.includes('shoot') : persona === 'shoot'
+  /* SIMPLE-8d-2, 3: the Surf home (Surf the one answer, or among the picks): the Surf tile's picture is the week. */
+  const surfMode = show !== null ? show.picks.includes('surf') : persona === 'surf'
   /*
    * The planner's light cell (src/lib/goldenChip.ts goldenWords) is asked for in Shoot mode only, as its own
    * download: imported here it moved goldenChip and goldenNext into the first download, and the Weather tile's
@@ -851,14 +867,24 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const win = w === null || w.to <= s0 || w.from >= s0 + span ? null : { from: share(Math.max(w.from, now.getTime())), to: share(w.to), text: `clean → ${w.dark ? 'dark' : hourWord(w.to)}` }
       const tag = [p.data.tag, p.data.far ?? null].filter((x) => x !== null).join(' · ')
       /* Batch SIMPLE-5, Section 2.4: size (the value), quality (the tag) and "clean until 5p": the one window, from the one series Surf Now reads. */
-      const clean = cleanLine(w, now, timeZone)
+      /* SIMPLE-8d-2, 3: the gold card already says the clean stretch: the tile does not say it again. */
+      const clean = moment?.kind === 'glassy' ? null : cleanLine(w, now, timeZone)
       const rest = p.data.line ?? []
+      const week = surfMode ? (p.data.week ?? null) : null
       return {
         label: 'Surf',
         tag: tag === '' ? null : tag,
         value: p.data.value,
         line: clean === null ? p.data.line : [{ text: clean }, ...rest.map((x, i) => (i === 0 ? { ...x, text: ` · ${x.text}` } : x))],
-        pic: bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
+        pic: week !== null ? (
+          <SurfWeekStrip
+            strip={week}
+            onDay={(date) => {
+              askSurfDay(date)
+              onOpen('surf')
+            }}
+          />
+        ) : bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
       }
     }
     if (k === 'tide') {
