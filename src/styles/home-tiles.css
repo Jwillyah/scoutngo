@@ -472,6 +472,21 @@
   position: relative;
   width: calc(6 * var(--hslot));
 }
+/*
+ * SIMPLE-8d-2c, 3 (22 Dec, 320 px: "WEATHER" ran into the strip's "Now", "H 59° · L 59°" into the first
+ * hour's "59°"). Six slots and the gap are 212 px; the number's column needs about 88 px for its words at the
+ * default text. A tile whose content box is under 300 px (a screen under 360 px, gutters 16 + 16, padding and
+ * border 28) shows five slots, so the words keep their column. Read from the tile's own width, not the screen's:
+ * tests/weatherTileColumns.test.ts holds the sums, scripts/audit-home-fit.mjs (OVERLAP) looks.
+ */
+.hwtile {
+  container: hwtile / inline-size;
+}
+@container hwtile (max-width: 299.98px) {
+  .hwtile__strip {
+    width: calc(5 * var(--hslot));
+  }
+}
 .hwtile__hours {
   display: flex;
   width: 100%;
@@ -644,6 +659,17 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+/* SIMPLE-8d-2c, 3: the Tide tile's station beside its label, quiet, short (src/core/tideWater.ts homeTideStation: 14 letters at most). */
+.htile__station {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
 }
 .htile__tag {
   padding: 1px 8px;
@@ -1366,6 +1392,19 @@
   }
   .hpic__draw {
     min-height: 6px;
+  }
+}
+/*
+ * SIMPLE-8d-2c, 3 (22 Dec: the Drone tile's bars under 24 px in 40 of the home fit audit's looks, 15.2 px at 320 x 568,
+ * 18.6 at 390 x 844 home screen with the advisory and fog). The bars are read against the limit's dashed line: they
+ * keep 24 px or more where the picture has the room. Above 3rem the rows
+ * take about 36 px (16.2 + 2 and 15.6 + 2), at or under it 26 (13 + 13), so under 3.75rem the scale row ("25 kt", the
+ * limit's words) gives way and the bars take its room; the time words stay (F6). The dashed line still marks the limit.
+ * tests/tilePicFit.test.ts holds the sums; scripts/audit-home-fit.mjs measures the chart (24 px or more).
+ */
+@container (max-height: 3.75rem) {
+  .hpic--drone .hpic__top {
+    display: none;
   }
 }
 /* SIMPLE-7b: under 34 px the drawing is shorter than the height label, which would sit on the time words (home-fit, 390 x 664 home screen): it goes with the other words. */

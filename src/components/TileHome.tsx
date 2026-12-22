@@ -90,7 +90,7 @@ import { alertSheetFacts, alertWaveWords, gustSources, nearestPeakGust, stormFac
 import type { TideExtreme } from '../core/tide.ts'
 import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideWaited, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
-import { stationLabel } from '../core/tideWater.ts'
+import { homeTideStation, stationLabel } from '../core/tideWater.ts'
 import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
 import { headerPlace } from '../core/placeWords.ts'
 
@@ -929,6 +929,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const inSpan = turns.filter((t) => t.at.getTime() > from && t.at.getTime() < to)
       return {
         label: 'Tide',
+        /* SIMPLE-8d-2c, 3: the station the turns are from, when this answer is a station's (a kept table or the model's turns name none). */
+        station: tideHere.status === 'ok' && !modelTide ? homeTideStation(tideHere.station) : null,
         value: { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
         /* SIMPLE-8d-1e 4: the model's turns say so, as the whole line (shorter than "then falling · low 10:41p", so it fits the tile at 390 px). */
         line: [{ text: modelTide ? MODEL_TIDE_LABEL : `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
@@ -1168,6 +1170,8 @@ interface TileBody {
   chip?: string | null
   /** SIMPLE-8b 1.3: the Sky tile's golden time in Shoot mode ("Golden 4:05p"), a line of its own. */
   golden?: string | null
+  /** SIMPLE-8d-2c, 3: the Tide tile's station, short in its head row, whole in its spoken words (src/core/tideWater.ts homeTideStation). */
+  station?: { short: string; full: string } | null
 }
 
 /*
@@ -1295,14 +1299,19 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, noValue = false, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+function Tile({ kind, label, tag = null, value, noValue = false, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, station = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
   /* H12: the sky's dots are read out as "3 of 5". */
-  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined && !noValue ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
+  const named = skeleton ? `${label}: on its way` : [label, station === null ? null : station.full, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined && !noValue ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
   return (
     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
       <button type="button" className="htile__open" aria-label={named} />
       <span className="htile__head">
         <span className="htile__label">{label}</span>
+        {skeleton || station === null ? null : (
+          <span className="htile__station" data-tide-station={station.full}>
+            {station.short}
+          </span>
+        )}
         {tag === null ? null : <span className="htile__tag">{tag}</span>}
         {mapHint === undefined ? <Chev /> : <MapHintTag hint={mapHint} />}
       </span>

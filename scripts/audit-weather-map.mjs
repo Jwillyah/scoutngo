@@ -77,6 +77,7 @@ import { MAP_CONTROLS } from '../src/core/mapLabels.ts'
 import { snapToFrame } from '../src/lib/goesLayer.ts'
 import { GOES_FRAME_STEP_MINUTES } from '../src/core/goes.ts'
 import { formatShortClock } from '../src/core/timezone.ts'
+import { FIXTURE_NOW } from './gate/fixtures.mjs'
 import { STREET_ZOOM, viewSpanKm, LAST_LAYER_KEY } from '../src/core/weatherMapRoute.ts'
 
 guardAudit('weather map')
@@ -104,7 +105,13 @@ const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · 
 /* SIMPLE-8c: the card's one tag, by layer. */
 /* SIMPLE-8d-2, 2: days 4-7 of 7 days are "LESS SURE". */
 const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST|LESS SURE)$/ }
-const CLOCK = '2026-11-02T20:00:00Z'
+/*
+ * SIMPLE-8d-2c, 3: THE GATE'S ONE CLOCK. This page clock was 2 Nov 20:00 while the gate's Open-Meteo stand-in
+ * answers forecast_days from FIXTURE_NOW (30 Oct 11:30): eight days of it ended 6 Nov 23:00, three days short of
+ * the eight the page asked for from 2 Nov, and Wind on 7 days said "No wind here". The page reads the fixtures' now.
+ * tests/gateClock.test.ts holds it.
+ */
+const CLOCK = FIXTURE_NOW.toISOString()
 
 let problems = 0
 const looked = { entries: 0, labels: 0, legends: 0, switches: 0, backs: 0, frameTimes: 0 }

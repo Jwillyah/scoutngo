@@ -126,3 +126,46 @@ describe('a bar picture\'s time words are whole, at the default text and the lar
     expect(need(20.3, 20)).toBeLessThanOrEqual(20.3)
   })
 })
+
+/*
+ * SIMPLE-8d-2c, 3 (22 Dec: the Drone tile's bars 11.6 px at 375 x 667 with the advisory and fog strip, under
+ * its scale row and over its time words). The bars are read against the limit's line: 24 px or more wherever
+ * the picture holds its time words and 24 px of bars. Under 3.75rem the Drone tile's scale row gives way.
+ */
+describe("the Drone tile's chart is 24 px or more", () => {
+  const MIN_BARS_PX = 24
+  const drone = blocks.find((b) => /\.hpic--drone \.hpic__top \{\s*display: none;/.test(b.body))
+  const mid = blocks.find((b) => rule(b.body, '.hpic__ticks', 'height') === 'var(--text-xs)')
+  const small = blocks.find((b) => /\.hpic__top,\s*\.hpic__scale,\s*\.hpic__limitt \{\s*display: none;/.test(b.body))
+  /** The drone chart's bars in a picture h px high at root R px: h less the rows it shows. */
+  const bars = (h: number, R: number) => {
+    const xs = (rem('text-xs') / ROOT_PX) * R
+    const scaleRow = drone !== undefined && h <= drone.maxRem * R ? 0 : small !== undefined && h <= small.maxRem * R ? 0 : mid !== undefined && h <= mid.maxRem * R ? xs + 1 : 1.35 * xs + 2
+    const timeRow = mid !== undefined && h <= mid.maxRem * R ? xs + 1 : 1.3 * xs + 2
+    return h - scaleRow - timeRow
+  }
+
+  it('the rule is there: the scale row goes under 3.75rem', () => {
+    expect(drone?.maxRem).toBe(3.75)
+  })
+
+  it('every picture with room for its time words and 24 px draws 24 px of bars (root 16 and 20 px)', () => {
+    const short: string[] = []
+    for (const R of [16, 20]) {
+      const room = (rem('text-xs') / ROOT_PX) * R + 1 + MIN_BARS_PX
+      for (let h = room; h <= 96; h += 0.25) if (bars(h, R) < MIN_BARS_PX - 0.01) short.push(`root ${R}: a ${h} px picture draws ${bars(h, R).toFixed(2)} px`)
+    }
+    expect(short).toEqual([])
+  })
+
+  /* Measured by scripts/audit-home-fit.mjs on 22 Dec, the old rule against this one (the bars: 18.6 px, now 31.6; 15.2 at 320 x 568, now 32.8). */
+  it('the look seen: 390 x 844 home screen, advisory + fog, a 44.6 px picture: 18.6 px of bars under its scale row, 31.6 without it', () => {
+    expect(44.6 - 13 - 13).toBeCloseTo(18.6, 5)
+    expect(bars(44.6, 16)).toBeCloseTo(31.6, 5)
+  })
+
+  /* Left open (the tile is short, not the rule): 375 x 667 with the advisory + fog, a 24.6 px picture, 11.6 px of bars under 13 px of time words. */
+  it('a picture under its time words and 24 px cannot hold the chart whatever the scale row does', () => {
+    expect(bars(24.6, 16)).toBeCloseTo(11.6, 5)
+  })
+})

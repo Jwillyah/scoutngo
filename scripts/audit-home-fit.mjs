@@ -181,6 +181,8 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
     scrollable: strip.scrollWidth > strip.clientWidth + 1,
     overflowY: getComputedStyle(strip).overflowY,
     touch: getComputedStyle(strip).touchAction,
+    /* SIMPLE-8d-2c, 3: the Weather tile's content box, which decides five slots or six (src/styles/home-tiles.css @container hwtile). */
+    tileBox: (() => { const t = strip.closest('.hwtile'); const st = getComputedStyle(t); return Math.round((t.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight)) * 10) / 10 })(),
   }
   for (const w of home.querySelectorAll('.htile__value, .htile__line, .homep__statuswords, .htile__label, .htile__tag, .hwtile__line, .hwtile__rainline, .hwtile__temp, .hwtile__hl, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
     const st = getComputedStyle(w)
@@ -273,9 +275,16 @@ const CLIPS = `JSON.stringify((() => {
     if (t.scrollHeight > t.clientHeight + 1) out.over.push(k + ' ' + t.scrollHeight + '/' + t.clientHeight)
     const d = t.querySelector('.htile__pic .hpic__draw')
     if (d && shown(d)) out.draws[k] = Math.round(d.getBoundingClientRect().height * 10) / 10
+    if (k === 'drone' && d && shown(d)) {
+      const pic = t.querySelector('.htile__pic')
+      const top = pic.querySelector('.hpic__top')
+      const ticks = pic.querySelector('.hpic__ticks')
+      const tr = ticks && shown(ticks) ? ticks.getBoundingClientRect() : null
+      out.drone = { pic: Math.round(pic.getBoundingClientRect().height * 10) / 10, scale: top !== null && shown(top), ticks: tr === null ? 0 : Math.round((tr.height + parseFloat(getComputedStyle(ticks).marginTop)) * 10) / 10 }
+    }
     const fl = t.querySelector('.htile__line[data-line-fit]')
     if (fl && shown(fl)) { const lh = parseFloat(getComputedStyle(fl).lineHeight); out.fit.push({ k, form: fl.dataset.lineFit, rows: Math.round(fl.getBoundingClientRect().height / lh), text: (fl.textContent ?? '').trim() }) }
-    for (const w of t.querySelectorAll('.htile__label, .htile__tag, .htile__value, .htile__line, .htile__chip, .htile__maphint, .htile__golden, .hpic__tick, .hpic__scale, .hpic__limitt, .hpic__note, .hpic__windowt, .hpic__band, .hpic__key, .hpic__arrowkt, .hpic__arrowat, .hpic__draw, .hpic__svg')) {
+    for (const w of t.querySelectorAll('.htile__label, .htile__station, .htile__tag, .htile__value, .htile__line, .htile__chip, .htile__maphint, .htile__golden, .hpic__tick, .hpic__scale, .hpic__limitt, .hpic__note, .hpic__windowt, .hpic__band, .hpic__key, .hpic__arrowkt, .hpic__arrowat, .hpic__draw, .hpic__svg')) {
       if (!shown(w)) continue
       const r = w.getBoundingClientRect()
       if (r.width === 0 || r.height === 0) continue
@@ -310,8 +319,71 @@ const CLIPS = `JSON.stringify((() => {
   }
   return out
 })())`
+/*
+ * SIMPLE-8d-2c, 3 (22 Dec, the smallest phone, 320 px): "WEATHER" ran into the strip's "Now" and "H 59° · L 59°"
+ * into the first hour's "59°". Every check above reads a word against a box (its picture, its tile, the screen);
+ * two words drawn over each other inside one tile passed them all. OVERLAP: in every tile, every run of text, by
+ * the boxes its glyphs are laid out in (a Range over the text node, one box per line), cut to what the boxes it
+ * scrolls or clips in leave on show; no two runs may cross by more than 1 px each way.
+ */
+const OVERLAP = `JSON.stringify((() => {
+  const out = { runs: 0, over: [] }
+  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && Number(getComputedStyle(e).opacity) > 0
+  for (const t of document.querySelectorAll('.home .htile, .home .hwtile')) {
+    const k = t.dataset.tile
+    const runs = []
+    const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n !== null; n = walk.nextNode()) {
+      const p = n.parentElement
+      if (p === null || (n.textContent ?? '').trim() === '' || p.closest('svg') !== null || !shown(p)) continue
+      /* What its clipping boxes leave of it. */
+      let clip = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 }
+      for (let a = p; a !== null; a = a.parentElement) {
+        const s = getComputedStyle(a)
+        if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+          const r = a.getBoundingClientRect()
+          clip = { left: Math.max(clip.left, r.left), top: Math.max(clip.top, r.top), right: Math.min(clip.right, r.right), bottom: Math.min(clip.bottom, r.bottom) }
+        }
+        if (a === t) break
+      }
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      /*
+       * A run's box is its font's whole height, descent included. Words with no letter that hangs below the line
+       * (digits, capitals, "°", "·") draw nothing in that band: the H/L line sits 4 px up into the big number's
+       * descent on purpose (src/styles/home-tiles.css .hwtile__hl), 6 px of box and no ink. The band is taken off.
+       */
+      const descent = /[gjpqy(),;Q]/.test(n.textContent) ? 0 : 0.22 * parseFloat(getComputedStyle(p).fontSize)
+      for (const r of range.getClientRects()) {
+        const b = { left: Math.max(r.left, clip.left), top: Math.max(r.top, clip.top), right: Math.min(r.right, clip.right), bottom: Math.min(r.bottom - descent, clip.bottom) }
+        if (b.right - b.left > 0.5 && b.bottom - b.top > 0.5) runs.push({ text: n.textContent.trim().slice(0, 20), node: n, b })
+      }
+    }
+    out.runs += runs.length
+    for (let i = 0; i < runs.length; i += 1) for (let j = i + 1; j < runs.length; j += 1) {
+      const a = runs[i]; const c = runs[j]
+      if (a.node === c.node) continue
+      const x = Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left)
+      const y = Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top)
+      if (x > 1 && y > 1) out.over.push(k + ' "' + a.text + '" on "' + c.text + '" (' + Math.round(x) + ' x ' + Math.round(y) + ' px)')
+    }
+  }
+  return out
+})())`
+let overlapRuns = 0
+const DRONE_MIN_PX = 24
+/* src/styles/home-tiles.css, @container hwtile (max-width: 299.98px): under this content box the Weather tile shows five hour slots. */
+const NARROW_WEATHER_BOX_PX = 300
 let clipLooks = 0
 const checkClips = async (page, name, one) => {
+  /* OVERLAP before the scroll below: the one-to-a-row body is read where it opens, then at its foot. */
+  for (const at of one ? ['top', 'foot'] : ['top']) {
+    if (at === 'foot') await page.evaluate(`(() => { const b = document.querySelector('.home .homep__body'); b.scrollTop = b.scrollHeight })()`)
+    const o = JSON.parse(await page.evaluate(OVERLAP))
+    overlapRuns += o.runs
+    for (const x of o.over) fail(`${name}: OVERLAP: ${x}`)
+  }
+  if (one) await page.evaluate(`document.querySelector('.home .homep__body').scrollTop = 0`)
   if (one) await page.evaluate(`(() => { const b = document.querySelector('.home .homep__body'); b.scrollTop = b.scrollHeight })()`)
   const c = JSON.parse(await page.evaluate(CLIPS))
   if (one) await page.evaluate(`document.querySelector('.home .homep__body').scrollTop = 0`)
@@ -335,8 +407,33 @@ const checkClips = async (page, name, one) => {
   for (const f of c.fit) if (f.form === 'whole' && f.rows > 1) fail(`${name}: the ${f.k} tile's line "${f.text}" says its whole words on ${f.rows} rows: the fit rule passed a line that does not fit`)
   if (c.fit.length > 0) console.log(`    lines: ${c.fit.map((f) => `${f.k} ${f.form} ${f.rows} row${f.rows === 1 ? '' : 's'} "${f.text}"`).join(' · ')}`)
   for (const k of ['tide', 'sky']) if (c.draws[k] !== undefined && c.draws[k] < 12) fail(`${name}: the ${k === 'tide' ? "Tide tile's curve" : "Sky tile's arc"} is ${c.draws[k]} px tall, under 12 px: squashed flat`)
+  /* SIMPLE-8d-2c, 3: the Drone tile's bars are a chart to read against its limit: 24 px or more (375 x 667, advisory + fog, drew 11.6 px under its scale row). */
+  /*
+   * A picture shorter than its time words and 24 px has no room for the chart whatever gives way (the time words stay,
+   * F6): there the scale row must be gone and the look is said, not failed (the tile's height is what is short).
+   */
+  if (c.drone !== undefined && c.draws.drone !== undefined) {
+    const room = c.drone.pic >= c.drone.ticks + DRONE_MIN_PX
+    if (room && c.draws.drone < DRONE_MIN_PX) fail(`${name}: the Drone tile's chart is ${c.draws.drone} px tall in a ${c.drone.pic} px picture, under ${DRONE_MIN_PX} px${c.drone.scale ? ' (its scale row still shown)' : ''}`)
+    else if (!room && c.drone.scale) fail(`${name}: the Drone tile's ${c.drone.pic} px picture has no room for a ${DRONE_MIN_PX} px chart and still shows its scale row`)
+    else if (!room) {
+      droneShort.push(`${name}: ${c.draws.drone} px chart in a ${c.drone.pic} px picture`)
+      console.log(`    drone: NO ROOM for ${DRONE_MIN_PX} px: a ${c.drone.pic} px picture (time words ${c.drone.ticks} px), chart ${c.draws.drone} px, scale row gone`)
+    }
+    if (room) droneRoom += 1
+  }
   console.log(`    drawings: ${Object.entries(c.draws).map(([k, h]) => `${k} ${h}`).join(' · ')} px`)
+  /* SIMPLE-8d-2c, 3: the Tide tile names its station (src/core/tideWater.ts homeTideStation), whole in its spoken words. */
+  const tide = await page.evaluate(`(() => { const t = document.querySelector('.home .htile[data-tile="tide"]'); if (!t) return null; const s = t.querySelector('.htile__station'); return { value: (t.querySelector('.htile__value')?.textContent ?? '').trim(), short: s?.textContent ?? null, full: s?.dataset.tideStation ?? null, named: t.querySelector('.htile__open')?.getAttribute('aria-label') ?? '' } })()`)
+  if (tide !== null && tide.short !== null) {
+    tideNamed += 1
+    console.log(`    tide station: "${tide.short}" (${tide.full})`)
+    if (tide.full === null || !tide.named.includes(tide.full)) fail(`${name}: the Tide tile's spoken words do not say its station's whole name ("${tide.full}"): ${tide.named}`)
+  } else if (tide !== null && /^(High|Low) /.test(tide.value)) console.log(`    tide station: none named (${tide.value}; a kept table or the model's turns)`)
 }
+let tideNamed = 0
+let droneRoom = 0
+const droneShort = []
 
 const browsers = {}
 try {
@@ -461,7 +558,10 @@ try {
           strips += 1
           if (s.state === 'none') fail(`${name}: the strip says the hours didn't load (the fixtures answer the forecast)`)
           else if (s.state !== 'loading' && s.hours !== 48) fail(`${name}: the strip holds ${s.hours} hours, not 48`)
-          if (s.shown < 6) fail(`${name}: ${s.shown} whole slots on show, not 6 (squashed or cut)`)
+          /* SIMPLE-8d-2c, 3: six slots, five where the tile's content box is under 300 px (a screen under 360 px). */
+          const slotsWanted = s.tileBox < NARROW_WEATHER_BOX_PX ? 5 : 6
+          if (s.shown < slotsWanted) fail(`${name}: ${s.shown} whole slots on show, not ${slotsWanted} (squashed or cut; the tile's box ${s.tileBox} px)`)
+          if (s.shown > slotsWanted) fail(`${name}: ${s.shown} slots on show in a ${s.tileBox} px tile, not ${slotsWanted}: the number's words lose their column`)
           if (s.widths.length !== 1) fail(`${name}: the strip's slots are not one width (${s.widths.join(', ')} px)`)
           if (!s.scrollable) fail(`${name}: the strip does not scroll sideways`)
           if (s.overflowY !== 'hidden') fail(`${name}: the strip can scroll up and down (overflow-y ${s.overflowY})`)
@@ -736,8 +836,12 @@ if (strips === 0 || taps === 0) {
 if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
 if (looked > 0 && ticksRead === 0) fail('no look read a tile\'s time words for a cut')
 if (looked > 0 && clipLooks === 0) fail('no look read the tiles for clipping')
+if (looked > 0 && droneRoom === 0) fail('no look gave the Drone tile room for its chart to measure')
+if (droneShort.length > 0) console.log(`\n  Drone tile with no room for a ${DRONE_MIN_PX} px chart (the tile is short; said, not failed):\n${droneShort.map((x) => `    ${x}`).join('\n')}`)
+if (looked > 0 && tideNamed === 0) fail('no look found the Tide tile naming its station')
+if (looked > 0 && overlapRuns === 0) fail('OVERLAP read no runs of text in any tile: it looked at nothing')
 if (looked > 0 && largeLooks === 0) fail('no look read the home at the largest text')
 if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
-console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read, ${largeLooks} at the largest text) ===`)
+console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read, ${largeLooks} at the largest text, ${overlapRuns} runs of text read for OVERLAP) ===`)
 watchdog.stop()
 process.exit(problems === 0 ? 0 : 1)

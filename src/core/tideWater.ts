@@ -92,6 +92,30 @@ export function tideStationShort(name: string, max: number = TIDE_STATION_MAX): 
   return `${(at > 0 ? cut.slice(0, at) : cut).trim()}…`
 }
 
+/*
+ * SIMPLE-8d-2c, 3 (truth log 21 Dec: the Home Tide tile said "High 7:40p" near Norfolk and did not say from
+ * where). The Tide tile names its station in its head row, beside "TIDE", where a two-to-a-row tile at 375 px
+ * leaves about 14 letters; the same rules as the plan chip, shorter. The whole name is on the Tide page the tile
+ * opens, and in the tile's spoken words.
+ */
+export const HOME_TIDE_STATION_MAX = 14
+/*
+ * The chip's rule drops LEADING words ("Chesapeake Bay Bridge Tunnel" is "Bay Bridge Tunnel"); at 14 letters
+ * that made "Buchanan Creek entrance" "Creek entrance", which names no place. The tile keeps the name's head:
+ * a reference in the table says its own short name, else the readout's short name (the bracket and what
+ * follows a comma go), then trailing words go while one stays ("Buchanan Creek", "Lynnhaven"), last a cut.
+ */
+const HOME_SHORT: Readonly<Record<string, string>> = { '8638863': 'Bay Bridge' }
+export const homeTideStation = (s: TideStation): { short: string; full: string } => {
+  const full = stationLabel(s)
+  const own = HOME_SHORT[s.id]
+  if (own !== undefined) return { short: own, full }
+  const words = shortStationName(full.replace(/\s+/g, ' ').trim()).split(' ')
+  while (words.length > 1 && words.join(' ').length > HOME_TIDE_STATION_MAX) words.pop()
+  const n = words.join(' ')
+  return { short: n.length <= HOME_TIDE_STATION_MAX ? n : `${n.slice(0, HOME_TIDE_STATION_MAX - 1)}…`, full }
+}
+
 /**
  * The candidates (nearest first, open coast first) in the order to try them:
  * the water's reading station first when it `reads` and is local, then the
