@@ -1,0 +1,710 @@
+diff --git a/.githooks/pre-commit b/.githooks/pre-commit
+index 3289e39..0b449b6 100755
+--- a/.githooks/pre-commit
++++ b/.githooks/pre-commit
+@@ -29,7 +29,7 @@ fail() { echo "${RED}✗ $1${OFF}"; echo "${DIM}  commit refused${OFF}"; exit 1;
+ ok()   { echo "${GREEN}✓ $1${OFF}"; }
+ step() { echo "${DIM}· $1${OFF}"; }
+ 
+-SCRATCH="$(mktemp -d)"
++SCRATCH="$(mktemp -d /tmp/scoutngo-commit.XXXXXX)"  # /tmp: Spotlight indexes $TMPDIR, not /tmp (scripts/gate/browser-gate.sh)
+ trap 'rm -rf "$SCRATCH"' EXIT
+ GATE_BEGAN=$(date +%s)
+ took() { local s=$(( $(date +%s) - GATE_BEGAN )); printf '%dm%02ds' $((s / 60)) $((s % 60)); }
+diff --git a/docs/gate.md b/docs/gate.md
+index accb2dd..15d306b 100644
+--- a/docs/gate.md
++++ b/docs/gate.md
+@@ -29,7 +29,7 @@ A check that depends on somebody else's server is measuring that server.
+ | `scripts/preflight.mjs` `chromeArgs` | the CDP audits' Chrome, on :9333, behind the proxy. |
+ | `scripts/cdp.mjs` | each CDP audit gets a browser context of its own, so audits side by side share no storage. |
+ | `scripts/gate/nodeGuard.mjs` | loaded into every audit process: a fetch from the audit script itself to any non-local host is refused and reported. |
+-| `scripts/gate/run-audits.mjs` | runs the audits four at a time (the gesture and projection audits alone, since they time things), every one even after a failure, and prints each failure's log tail. A timing audit that fails runs once more, alone, after all the others have finished (SIMPLE-8). |
++| `scripts/gate/run-audits.mjs` | runs the audits four at a time (`SCOUTNGO_GATE_JOBS`), every one even after a failure, and prints each failure's log tail. The audits that time things (`timing` or `alone`: reachability, gesture, buildings, tap paint, one surface, overflow, projection, refresh, speed, service worker) wait until all the others have finished and run one at a time with nothing beside them; each one's verdict is the median of up to 3 runs (`SCOUTNGO_TIMING_RUNS`): two passes pass, two failures fail, a third run only when the first two disagree. Tap paint, whose ceilings sit inside one run's noise, is judged by each tile's median pressed and page-shell times over the runs (`tap-paint.json` from each), against its own budgets and ceilings; two clean runs settle it (`scripts/gate/timingPass.mjs`; SIMPLE-8d-2d, 1, in place of SIMPLE-8's one second run). |
+ | `scripts/audit-network-guard.mjs` | last: proves Chrome and WebKit are behind the proxy (a request to `guard-canary.invalid` must reach it), then reads the proxy's ledger and fails on any host no fixture covers and on any request an audit's own process tried to send outside. |
+ 
+ The unit tests have the same rule in `tests/setup.ts`: a fetch to a host other
+diff --git a/measurements/2026-12-22-gate-load-after.md b/measurements/2026-12-22-gate-load-after.md
+new file mode 100644
+index 0000000..af66cf9
+--- /dev/null
++++ b/measurements/2026-12-22-gate-load-after.md
+@@ -0,0 +1,87 @@
++# Gate load, after the SIMPLE-8d-2d section 1 changes, 22 Dec 2026
++
++Before: measurements/2026-12-22-gate-load.md (the sky gate, 12:40 to 13:11:
++browser audits 29m17s, load peak 22.81, mean 10.86). Machine: 12 cores
++(8 performance, 4 efficiency), 16 GB, macOS 15.7.7. Everything here was run
++from the worktree at b243d13 plus this patch, on a shared machine, inside the
++batch's lock.
++
++## ReportCrash: the load is not the gate's
++
++The before file put ReportCrash's 38% on WebKit faulting on close. It is not.
++
++- The ReportCrash daemon (pid 72228, running since 19 Dec 20:13) had used
++  900 min of CPU by 15:45 on 22 Dec.
++- With no WebKit of ours open, it used 16.1 s of CPU in 30 s (15:58).
++- In the unified log, its "Formulating fatal report for corpse" lines from
++  15:30 to 15:50 ran 52 to 58 a minute, every minute, gate or no gate; 55 in
++  the minute to 15:58. Every one of them is `chrome_crashpad_handler`.
++- Those handlers are WD Discovery's (the Western Digital app, an Electron app
++  running since 21 Oct): sampled at 0.1 s for 10 s against the pids
++  ReportCrash reported, 3 matched WD Discovery's crashpad handler, 0 matched
++  the gate's Chrome for Testing (the other 2 had no command line yet).
++  /Library/Logs/DiagnosticReports holds 28 chrome_crashpad_handler reports,
++  responsible process "WD Discovery", EXC_BREAKPOINT in CrashpadHandlerMain.
++- WebKit, per close mode, 3 launches each (gatediag/wkclose.mjs in the
++  scratchpad): browser.close with a context and page open, context.close then
++  browser.close, page.close first, about:blank first, process.exit with
++  WebKit still open, a bare launch and close, a context and no page. No mode
++  logged a `didReceiveInvalidMessage` from the WebKit network process
++  (log show, 15:46 to 15:49), and ReportCrash's CPU over each mode (4.7 to
++  6.7 s per 3 launches, about 12 s) was its rate with no WebKit at all.
++- The 50 ExcUserFault_com.apple.WebKit.Networking reports are all from
++  19 Dec 11:xx (25) and 20 Dec 20:xx to 21:xx (25); none since. The guard
++  fault is real (NetworkConnectionToWebProcess::didReceiveInvalidMessage, a
++  simulated crash, is_simulated 1) but it was those two evenings, not every
++  close.
++
++## Spotlight: what it holds
++
++- `mdutil -s`: indexing on for / and /System/Volumes/Data.
++- `mdfind -onlyin $TMPDIR` (/var/folders/bd/…/T): 107,940 items, 58,644 of
++  them under `tmp.*` folders (browser-gate.sh's `mktemp -d` when run by hand:
++  the audits' logs, screenshots and both Chrome profiles), 6,622 under
++  WebKit's Playwright cache, and 409 for each `scoutngo-sw-*` folder.
++- `mdfind -onlyin` the repo, the scratchpad worktrees (/private/tmp) and
++  /private/tmp: 0 items each.
++- A folder in $TMPDIR with a `.metadata_never_index` file was indexed all the
++  same (a probe file found by mdfind -onlyin $TMPDIR), and so was a
++  `.noindex` folder and a folder inside one, so neither marker keeps
++  $TMPDIR out on this macOS. A probe file in /private/tmp was not found.
++
++## Browser audits, after: a subset, not the whole gate
++
++There was no time for a whole gate (about 25 min) inside the batch's lock
++before 16:35, so this is a subset, and its load is not comparable to the
++whole gate's.
++
++Run 1, 16:07:03 to 16:14:33: `dry.sh gate "sky fire" "clean map" "label
++collision" "3d network" projection "service worker"` (tsc, lint, build,
++then scripts/gate/browser-gate.sh with those audits; SCOUTNGO_GATE_JOBS
++unset, so 4; SCOUTNGO_TIMING_RUNS unset, so 3). Load before: 9.42 (the
++lock's previous holder had just finished). Sampler: the scratchpad's
++sampler.sh, every 30 s, 15 samples from 16:07:03 to 16:14:03.
++
++| | |
++|---|---|
++| browser audits | 7m09s |
++| the pool, 4 at a time | clean map 49 s, 3d network 56 s, label collision 59 s, sky fire 67 s |
++| the timing pass, alone | projection 70 s and 69 s (pass, pass); service worker 112 s and 112 s (pass, pass) |
++| load | peak 12.08, mean 7.95 |
++
++Mean CPU per sample among the top 8:
++
++| process | mean CPU % |
++|---|---|
++| Chrome GPU process (SwiftShader) | 189.2 |
++| ReportCrash | 28.4 |
++| WebKit WebContent | 24.0 |
++| WD Discovery | 8.8 |
++| WebKit Networking | 4.8 |
++
++spotlightknowledged was in no sample's top 8.
++
++The Chrome flags did not change: both gate Chromes already run
++`--use-angle=swiftshader --enable-unsafe-swiftshader`, so the "GPU process"
++is software WebGL already. No `--disable-gpu` or `--num-raster-threads`
++comparison was run.
+diff --git a/scripts/audit-sw-update.mjs b/scripts/audit-sw-update.mjs
+index d862eb1..fafaff6 100644
+--- a/scripts/audit-sw-update.mjs
++++ b/scripts/audit-sw-update.mjs
+@@ -63,7 +63,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+ 
+ /* ------------------------------------------------------------- two builds */
+ 
+-const root = mkdtempSync(join(tmpdir(), 'scoutngo-sw-'))
++/* In the gate's own folder when there is one: Spotlight indexes $TMPDIR (scripts/gate/browser-gate.sh). */
++const root = mkdtempSync(join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'scoutngo-sw-'))
+ const BUILDS = { A: 'aaaaaaa', B: 'bbbbbbb' }
+ const entryOf = {}
+ for (const [name, id] of Object.entries(BUILDS)) {
+diff --git a/scripts/audit-tap-paint.mjs b/scripts/audit-tap-paint.mjs
+index 2fbb1ac..f9880f9 100644
+--- a/scripts/audit-tap-paint.mjs
++++ b/scripts/audit-tap-paint.mjs
+@@ -91,11 +91,17 @@ const ENGINES = [
+ ]
+ 
+ let problems = 0
++/* The problems that are a time over its budget or ceiling: the gate's timing pass judges those by the median of 3 runs (scripts/gate/timingPass.mjs judgeTapPaint). */
++let timedProblems = 0
+ let measured = 0
+ const fail = (why) => {
+   console.log('      PROBLEM: ' + why)
+   problems += 1
+ }
++const failTime = (why) => {
++  fail(why)
++  timedProblems += 1
++}
+ const rows = []
+ 
+ /* In the page: the finger's time, then each frame until the tile reads pressed and the page is up. */
+@@ -289,19 +295,19 @@ for (const engine of ENGINES.filter((e) => ONLY_ENGINES === null || ONLY_ENGINES
+       const long = tries.map((t) => Math.max(0, ...t.long.map(([, d]) => d)))
+       measured += 1
+       watchdog.note(`${engine.type} ${tile}`)
+-      const row = { engine: engine.name, tile, pressed, shell, long: Math.min(...long) }
++      const row = { engine: engine.name, type: engine.type, tile, pressed, shell, long: Math.min(...long) }
+       rows.push(row)
+       console.log(`  ${tile.padEnd(8)} (handler +${tries.map((t) => t.downLag?.toFixed(0)).join('/')} ms after the finger; frames at ${tries[0].frames?.join(' ')}; quiet after ${tries.map((t) => t.quietAfter).join('/')} ms more)`)
+       console.log(`  ${tile.padEnd(8)} pressed ${pressed === null ? 'never' : pressed.toFixed(0) + ' ms'}, page shell ${shell === null ? 'never' : shell.toFixed(0) + ' ms'} (tries: ${tries.map((t) => `${t.pressed?.toFixed(0) ?? '—'}/${t.shell?.toFixed(0) ?? '—'}`).join(', ')}; longest task ${row.long} ms)`)
+       if (pressed === null) fail(`${engine.name} ${tile}: the tile never drew pressed`)
+-      else if (pressed >= PRESSED_BUDGET_MS) fail(`${engine.name} ${tile}: pressed after ${pressed.toFixed(0)} ms, budget ${PRESSED_BUDGET_MS} ms`)
++      else if (pressed >= PRESSED_BUDGET_MS) failTime(`${engine.name} ${tile}: pressed after ${pressed.toFixed(0)} ms, budget ${PRESSED_BUDGET_MS} ms`)
+       if (shell === null) fail(`${engine.name} ${tile}: its page (${PAGE[tile]}) never opened`)
+       else if (shell >= SHELL_BUDGET_MS) {
+         const known = KNOWN_OVER[`${engine.type} ${tile}`]
+         if (known !== undefined && shell < known) {
+           overKnown.push(`${engine.name} ${tile} ${shell.toFixed(0)} ms`)
+           console.log(`      OVER BUDGET, KNOWN: ${engine.name} ${tile}: page shell after ${shell.toFixed(0)} ms, budget ${SHELL_BUDGET_MS} ms (held under ${known} ms until fixed)`)
+-        } else fail(`${engine.name} ${tile}: page shell after ${shell.toFixed(0)} ms, budget ${SHELL_BUDGET_MS} ms${known === undefined ? '' : ` (and over its known ceiling ${known} ms)`}`)
++        } else failTime(`${engine.name} ${tile}: page shell after ${shell.toFixed(0)} ms, budget ${SHELL_BUDGET_MS} ms${known === undefined ? '' : ` (and over its known ceiling ${known} ms)`}`)
+       }
+       if (wrong.length > 0) fail(`${engine.name} ${tile}: another page was up (${[...new Set(wrong)].join(', ')})`)
+       if (tries.some((t) => !t.up.includes(PAGE[tile]))) fail(`${engine.name} ${tile}: its own page (${PAGE[tile]}) was not up after the tap`)
+@@ -322,7 +328,7 @@ watchdog.stop()
+ console.log(`\n| Engine | Tile | Pressed (< ${PRESSED_BUDGET_MS} ms) | Page shell (< ${SHELL_BUDGET_MS} ms) | Longest task |`)
+ console.log('|---|---|---|---|---|')
+ for (const r of rows) console.log(`| ${r.engine} | ${r.tile} | ${r.pressed === null ? '—' : r.pressed.toFixed(0)} | ${r.shell === null ? '—' : r.shell.toFixed(0)} | ${r.long} |`)
+-writeFileSync(join(OUT, 'tap-paint.json'), JSON.stringify({ clock: CLOCK, cpu: CPU_SLOWDOWN, tries: TRIES, rows }, null, 2))
++writeFileSync(join(OUT, 'tap-paint.json'), JSON.stringify({ clock: CLOCK, cpu: CPU_SLOWDOWN, tries: TRIES, budgets: { pressed: PRESSED_BUDGET_MS, shell: SHELL_BUDGET_MS }, knownOver: KNOWN_OVER, problems, timedProblems, measured, rows }, null, 2))
+ if (measured === 0) {
+   console.log('\n=== TAP PAINT AUDIT ABORTED: no tile was measured ===')
+   process.exit(2)
+diff --git a/scripts/gate/browser-gate.sh b/scripts/gate/browser-gate.sh
+index e0066fc..4af6e2f 100755
+--- a/scripts/gate/browser-gate.sh
++++ b/scripts/gate/browser-gate.sh
+@@ -11,7 +11,11 @@ set -uo pipefail
+ cd "$(git rev-parse --show-toplevel)" || exit 1
+ 
+ RED=$'\033[31m'; GREEN=$'\033[32m'; DIM=$'\033[2m'; OFF=$'\033[0m'
+-OUT="${SCOUTNGO_OUT:-$(mktemp -d)}"
++# Under /tmp, not $TMPDIR: Spotlight indexes $TMPDIR (/var/folders/…/T; on
++# 22 Dec it held 58,644 files from these runs' logs and Chrome profiles) and
++# not /tmp. A .metadata_never_index file did not keep a folder there out
++# (SIMPLE-8d-2d, 1; measurements/2026-12-22-gate-load-after.md).
++OUT="${SCOUTNGO_OUT:-$(mktemp -d /tmp/scoutngo-gate.XXXXXX)}"
+ mkdir -p "$OUT"
+ export SCOUTNGO_OUT="$OUT"
+ export SCOUTNGO_APP=http://127.0.0.1:5180
+diff --git a/scripts/gate/run-audits.mjs b/scripts/gate/run-audits.mjs
+index 3d6aa19..c80080d 100644
+--- a/scripts/gate/run-audits.mjs
++++ b/scripts/gate/run-audits.mjs
+@@ -4,6 +4,7 @@
+  * Usage:  node scripts/gate/run-audits.mjs [name ...]     (the gate runs it with none: all)
+  * Env:    SCOUTNGO_APP, SCOUTNGO_CDP, SCOUTNGO_PROXY   set by .githooks/pre-commit
+  *         SCOUTNGO_GATE_JOBS                         how many at once (default 4)
++ *         SCOUTNGO_TIMING_RUNS                       runs per timing audit, the median deciding (default 3)
+  *         SCOUTNGO_OUT                               where the logs go
+  *
+  * WHY. Run one after another against a dev server and live services, the
+@@ -15,24 +16,26 @@
+  *
+  * LONGEST FIRST, by last run's times, so the tail is short.
+  *
+- * THE TIMED LANE: the gesture audit times flicks, the projection audit frames,
+- * the reachability audit waits on scrolls settling and the service worker
+- * audit on a worker taking over. They run one after another in a lane of
+- * their own, on a Chrome of their own at normal priority, beside the rest,
+- * which run under nice.
++ * THE TIMING PASS: the audits that time things (flicks, frames, scrolls
++ * settling, a worker taking over, a tap's paint) run after the rest have
++ * finished, one at a time, on a Chrome of their own at normal priority, and
++ * each one's verdict is the median of up to 3 runs (scripts/gate/timingPass.mjs).
+  *
+  * EVERY AUDIT RUNS, even after one fails, and every failure is printed with
+  * the tail of its log: one gate run says everything that is wrong. Then the
+  * network guard reads the proxy's ledger (scripts/audit-network-guard.mjs).
+  */
+ import { spawn } from 'node:child_process'
+-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
++import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+ import { join } from 'node:path'
+ import { tmpdir } from 'node:os'
++import { judgeTapPaint, lanes, medianVerdict, timingRuns } from './timingPass.mjs'
+ 
+ const RED = '\x1b[31m', GREEN = '\x1b[32m', YELLOW = '\x1b[33m', DIM = '\x1b[2m', OFF = '\x1b[0m'
+ const OUT = process.env.SCOUTNGO_OUT ?? tmpdir()
+-const JOBS = Math.max(1, Number(process.env.SCOUTNGO_GATE_JOBS ?? 6))
++const JOBS = Math.max(1, Number(process.env.SCOUTNGO_GATE_JOBS ?? 4))
++/* The timing pass: at most this many runs of each timing audit, alone, the median deciding (scripts/gate/timingPass.mjs). */
++const TIMING_RUNS = timingRuns()
+ /* How long each took last time on this machine, so the longest start first. */
+ const TIMES = join(tmpdir(), 'scoutngo-audit-times.json')
+ 
+@@ -63,7 +66,7 @@ export const AUDITS = [
+   { name: 'menu', script: 'audit-menu.mjs', summary: /MENU PROBLEMS/ },
+   /* Batch SIMPLE-2, Section 2: taps from a fresh install for seven tasks (surf now, tonight's color, can I fly, the tide, plan a shoot, a spot by name, by address), each held to its budget. */
+   /* Batch SIMPLE-5, C1: every home tile pressed < 100 ms and its page shell < 150 ms from the finger, Chromium at 4x CPU and WebKit; a double tap opens one page. Timed: its own lane. */
+-  { name: 'tap paint', script: 'audit-tap-paint.mjs', summary: /TAP PAINT PROBLEMS/, pattern: /PROBLEM|ABORTED|\| /, alone: true, timing: true },
++  { name: 'tap paint', script: 'audit-tap-paint.mjs', summary: /TAP PAINT PROBLEMS/, pattern: /PROBLEM|ABORTED|\| /, alone: true, timing: true, medianOf: 'tap-paint' },
+   { name: 'taps', script: 'audit-taps.mjs', summary: /TAPS PROBLEMS/, pattern: /PROBLEM|ABORTED|\| / },
+   { name: 'clean map', script: 'audit-clean-map.mjs', summary: /CLEAN MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
+   /* Batch SIMPLE-3, Section 6.2: the map's Near-you banner covers no control, at every size and standalone. */
+@@ -109,7 +112,7 @@ export const AUDITS = [
+   { name: 'call sheet', script: 'audit-callsheet.mjs', summary: /CALL SHEET PROBLEMS/ },
+   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },
+   /* Batch SIMPLE-5, Section 0.10: the one refresh engine in WebKit: a 2 h return fresh in 10 s, a 429, a drop mid-fetch, offline and back, slow 3G, a persisted pageshow, Sky on pull, one failure line. */
+-  /* SIMPLE-8d-1c: it times things (a line held back 400 ms, a fetch's length, a saved time before going offline), and it failed two gates on 19 Dec at load 8-13 (21:14 "the line showed before 400 ms", 23:23 "forecast from --:--") on builds whose refresh passed at load 2 (the sky3 probes: 1802-1848 ms, opacity 0 in the first 350 ms, patched and clean). So it is a timing audit: one second run, alone, at the end. */
++  /* SIMPLE-8d-1c: it times things (a line held back 400 ms, a fetch's length, a saved time before going offline), and it failed two gates on 19 Dec at load 8-13 (21:14 "the line showed before 400 ms", 23:23 "forecast from --:--") on builds whose refresh passed at load 2 (the sky3 probes: 1802-1848 ms, opacity 0 in the first 350 ms, patched and clean). So it is a timing audit: in the timing pass, alone, at the end. */
+   { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/, timing: true },
+   /* Batch SIMPLE-7, H7: the speed budget, the home's first number on slow 4G at 4x CPU, cold <= 2.5 s and warm <= 1 s (median of 3). Timed: its own lane. */
+   { name: 'speed', script: 'audit-speed.mjs', summary: /SPEED PROBLEMS/, pattern: /PROBLEM|ABORTED|ok: /, alone: true, timing: true },
+@@ -131,35 +134,70 @@ const ROOT = new URL('../..', import.meta.url).pathname
+ const results = new Map()
+ 
+ /*
+- * ONE RE-RUN FOR A TIMING AUDIT, SAID OUT LOUD (Batch E). The audits that
+- * time flicks, scrolls, sheets and a worker's takeover can fail on a busy
+- * machine with nothing wrong in the code. Each waits on a settled state now;
+- * if one still fails, it runs once more, in the same slot, and the gate prints that
+- * it did and keeps the first run's log beside the second. A second failure
+- * fails the gate. Only these: an audit that does not time anything gets no
+- * second chance, because a re-run there could only hide something.
++ * THE TIMING PASS, LAST AND ALONE (SIMPLE-8d-2d, 1; scripts/gate/timingPass.mjs).
++ * It used to be: a timed lane beside the rest, and a timing audit that failed
++ * ran once more, alone, at the end. On 22 Dec that second look cost 4-9 min a
++ * gate (gesture 213 s, tap paint 239 s, refresh 99 s;
++ * measurements/2026-12-22-gate-load.md), because the first look was taken
++ * beside five others at load 10-22. Now every timing audit waits until the
++ * rest have finished and runs with nothing beside it, and its verdict is the
++ * median of up to TIMING_RUNS runs: the third is taken only when the first two
++ * disagree. Each audit's own budgets and ceilings are unchanged; the median is
++ * of its pass/fail verdicts against them.
+  */
++async function runTimed(audit) {
++  if (audit.medianOf === 'tap-paint') return runTapPaint(audit)
++  const codes = []
++  let r
++  for (let i = 1; medianVerdict(codes, TIMING_RUNS) === 'more'; i++) {
++    r = await runOnce({ ...audit, try: i })
++    codes.push(r.code)
++    if (r.code !== 0) writeFileSync(r.log.replace(/\.log$/, `.run${i}.log`), r.text)
++  }
++  const verdict = medianVerdict(codes, TIMING_RUNS)
++  const final = { ...r, code: verdict === 'pass' ? 0 : r.code === 0 ? 1 : r.code, codes }
++  results.set(audit.name, final)
++  timed.push({ name: audit.name, codes })
++  const said = codes.map((c) => (c === 0 ? 'pass' : 'fail')).join(', ')
++  if (codes.length > 1) console.log(`${verdict === 'pass' ? GREEN : RED}${verdict === 'pass' ? '✓' : '✗'} ${audit.name}: median of ${codes.length} runs alone (${said}) ${verdict === 'pass' ? 'passes' : 'fails'}${OFF}`)
++  return final
++}
++const timed = []
++const run = runOnce
++
+ /*
+- * SIMPLE-8: THE SECOND RUN IS ALONE, AT THE END. It used to start at once, in
+- * the same slot, while up to five other audits were still running beside it
+- * (quiet mode only stops new ones starting): a second look taken under the
+- * same load as the first. On 7-8 Dec the gesture audit failed its first run
+- * in most gates and, twice, its second, then passed alone on the same build
+- * every time. Now a timing audit that fails is run again only after every
+- * other audit has finished, with nothing beside it. A second failure there is
+- * the code, and fails the gate.
++ * Tap paint: the median of each tile's numbers, not of whole runs
++ * (timingPass.mjs judgeTapPaint). Two clean runs settle it (every median is
++ * at most the larger of two passing numbers); otherwise all TIMING_RUNS.
+  */
+-async function run(audit) {
+-  const first = await runOnce(audit)
+-  if (first.code === 0 || audit.timing !== true) return first
+-  const firstLog = first.log.replace(/\.log$/, '.first.log')
+-  writeFileSync(firstLog, first.text)
+-  const reasons = first.text.split('\n').filter((l) => /PROBLEM|ABORTED/.test(l)).slice(0, 3).map((l) => l.trim()).join(' | ')
+-  console.log(`${YELLOW}↻ ${audit.name} failed its first run; it runs once more, alone, when the rest have finished. First run: ${reasons || 'see ' + firstLog}${OFF}`)
+-  retried.push({ name: audit.name, reasons, firstLog, audit })
+-  return first
++async function runTapPaint(audit) {
++  const json = join(OUT, 'tap-paint', 'tap-paint.json')
++  const runs = []
++  const codes = []
++  let r
++  for (let i = 1; i <= TIMING_RUNS; i++) {
++    rmSync(json, { force: true })
++    r = await runOnce({ ...audit, try: i })
++    codes.push(r.code)
++    let numbers = null
++    try {
++      numbers = JSON.parse(readFileSync(json, 'utf8'))
++      writeFileSync(json.replace(/\.json$/, `.run${i}.json`), JSON.stringify(numbers, null, 2))
++    } catch {
++      /* No numbers from this run: judged as a run that could not look. */
++    }
++    runs.push(numbers)
++    if (r.code !== 0) writeFileSync(r.log.replace(/\.log$/, `.run${i}.log`), r.text)
++    if (codes.length === 2 && codes.every((c) => c === 0)) break
++  }
++  const verdict = codes.length === 2 && codes.every((c) => c === 0) ? { ok: true, lines: [] } : judgeTapPaint(runs)
++  const text = `${r.text}\n${verdict.lines.map((l) => `MEDIAN PROBLEM: ${l}`).join('\n')}\n`
++  const final = { ...r, text, code: verdict.ok ? 0 : 1, codes }
++  results.set(audit.name, final)
++  timed.push({ name: audit.name, codes, median: verdict })
++  if (codes.length > 1) console.log(`${verdict.ok ? GREEN + '✓' : RED + '✗'} ${audit.name}: each tile's median of ${codes.length} runs alone (runs: ${codes.map((c) => (c === 0 ? 'pass' : 'fail')).join(', ')}) ${verdict.ok ? 'passes' : 'fails: ' + verdict.lines.join('; ')}${OFF}`)
++  return final
+ }
+-const retried = []
+ 
+ function runOnce(audit) {
+   const log = join(OUT, `${audit.script.replace(/^audit-|\.mjs$/g, '')}.log`)
+@@ -173,7 +211,7 @@ function runOnce(audit) {
+      * failed the gesture audit; one at a time passed every run).
+      */
+     const node = [process.execPath, '--import', join(ROOT, 'scripts/gate/nodeGuard.mjs'), join(ROOT, 'scripts', audit.script)]
+-    const high = audit.alone === true
++    const high = audit.try !== undefined
+     const [cmd, ...args] = high ? node : ['nice', '-n', '15', ...node]
+     const cdp = high && process.env.SCOUTNGO_CDP_TIMED ? { SCOUTNGO_CDP: process.env.SCOUTNGO_CDP_TIMED } : {}
+     const child = spawn(cmd, args, {
+@@ -189,10 +227,10 @@ function runOnce(audit) {
+       writeFileSync(log, text)
+       const seconds = Math.round((Date.now() - began) / 1000)
+       const line = text.split('\n').filter((l) => audit.summary.test(l)).pop()?.replace(/=+/g, '').trim() ?? '(no summary line)'
+-      const r = { audit, code, seconds, text, log, line, retried: audit.retried === true }
++      const r = { audit, code, seconds, text, log, line, try: audit.try }
+       results.set(audit.name, r)
+-      if (code === 0) console.log(`${GREEN}✓ ${line}${OFF} ${DIM}${audit.name}, ${seconds}s${r.retried ? ', on its second run' : ''}${OFF}`)
+-      else console.log(`${RED}✗ ${audit.name} (exit ${code}, ${seconds}s)${OFF} ${DIM}${log}${OFF}`)
++      if (code === 0) console.log(`${GREEN}✓ ${line}${OFF} ${DIM}${audit.name}, ${seconds}s${r.try ? `, run ${r.try} alone` : ''}${OFF}`)
++      else console.log(`${r.try ? YELLOW : RED}✗ ${audit.name} (exit ${code}, ${seconds}s${r.try ? `, run ${r.try} alone` : ''})${OFF} ${DIM}${log}${OFF}`)
+       resolve(r)
+     })
+   })
+@@ -205,54 +243,30 @@ try {
+ } catch {
+   /* No history: the gate's order. */
+ }
+-const shared = todo.filter((a) => !a.alone).sort((a, b) => (last[b.name] ?? 60) - (last[a.name] ?? 60))
+-const alone = todo.filter((a) => a.alone)
+-console.log(`${DIM}· ${todo.length} audits, ${JOBS} at a time; one at a time in their own lane: ${alone.map((a) => a.name).join(', ') || 'none'}${OFF}`)
++const { pool, timed: timedAudits } = lanes(todo)
++const shared = pool.sort((a, b) => (last[b.name] ?? 60) - (last[a.name] ?? 60))
++console.log(`${DIM}· ${todo.length} audits, ${JOBS} at a time; then, alone, one at a time, median of ${TIMING_RUNS} runs: ${timedAudits.map((a) => a.name).join(', ') || 'none'}${OFF}`)
+ 
+-/*
+- * Two lanes at once: the timed audits one after another in a lane of their
+- * own, never two of them together, and the rest JOBS - 1 at a time beside it.
+- */
+-/*
+- * QUIET WHILE THE FLICKS ARE TIMED: while a `quiet` audit runs (the gesture
+- * audit), only QUIET_JOBS of the rest run beside it. With five beside it, a
+- * pinch "held still" read undefined once in three runs (1 Nov); with one or
+- * two it has not failed.
+- */
+-const QUIET_JOBS = 2
++/* The side-by-side pool, JOBS at a time, longest first. */
+ let next = 0
+-let quiet = false
+-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+-await Promise.all([
+-  (async () => {
+-    for (const a of alone) {
+-      quiet = a.quiet === true
+-      await run(a)
+-      quiet = false
+-    }
+-  })(),
+-  ...Array.from({ length: Math.max(1, Math.min(JOBS - (alone.length > 0 ? 1 : 0), shared.length)) }, async (_, worker) => {
++await Promise.all(
++  Array.from({ length: Math.max(1, Math.min(JOBS, shared.length)) }, async () => {
+     while (next < shared.length) {
+-      if (quiet && worker >= QUIET_JOBS) {
+-        await sleep(500)
+-        continue
+-      }
+       const a = shared[next]
+       next += 1
+       await run(a)
+     }
+   }),
+-])
++)
+ 
+-/* The second runs, one at a time, with nothing else running. */
+-for (const r of retried) await runOnce({ ...r.audit, retried: true })
++/* Then the timing pass: nothing else running. */
++for (const a of timedAudits) await runTimed(a)
+ 
+ /* Last, when the whole set ran: what reached the proxy, and proof the browsers were behind it. */
+ if (only.length === 0) await run({ name: 'network guard', script: 'audit-network-guard.mjs', summary: /NETWORK GUARD PROBLEMS/ })
+ 
+-if (retried.length > 0) {
+-  console.log(`${YELLOW}↻ re-run once: ${retried.map((r) => `${r.name} (${results.get(r.name)?.code === 0 ? 'passed the second time' : 'failed again'})`).join(', ')}${OFF}`)
+-}
++const split = timed.filter((t) => t.codes.some((c) => c !== 0))
++if (split.length > 0) console.log(`${YELLOW}↻ timing pass, more than one run: ${split.map((t) => `${t.name} (${t.codes.map((c) => (c === 0 ? 'pass' : 'fail')).join(', ')})`).join('; ')}${OFF}`)
+ const failed = [...results.values()].filter((r) => r.code !== 0)
+ for (const r of failed) {
+   console.log(`${YELLOW}  --- what ${r.audit.name} actually printed (last 25 lines) ---${OFF}`)
+@@ -268,7 +282,7 @@ const slowest = [...results.values()].sort((a, b) => b.seconds - a.seconds).slic
+ console.log(`${DIM}· browser audits took ${Math.floor(total / 60)}m${String(total % 60).padStart(2, '0')}s; slowest: ${slowest}${OFF}`)
+ const timesJson = JSON.stringify({ total, jobs: JOBS, audits: [...results.values()].map((r) => ({ name: r.audit.name, seconds: r.seconds, code: r.code })) }, null, 2)
+ writeFileSync(join(OUT, 'audit-times.json'), timesJson)
+-writeFileSync(join(OUT, 'audit-retries.json'), JSON.stringify(retried, null, 2))
++writeFileSync(join(OUT, 'audit-timing-pass.json'), JSON.stringify({ runs: TIMING_RUNS, audits: timed }, null, 2))
+ if (only.length === 0) writeFileSync(TIMES, timesJson)
+ if (failed.length > 0) {
+   console.log(`${RED}✗ ${failed.length} of ${results.size} audits failed: ${failed.map((r) => r.audit.name).join(', ')}${OFF}`)
+diff --git a/scripts/gate/timingPass.d.mts b/scripts/gate/timingPass.d.mts
+new file mode 100644
+index 0000000..df1a413
+--- /dev/null
++++ b/scripts/gate/timingPass.d.mts
+@@ -0,0 +1,15 @@
++export type GateAudit = { name: string; timing?: boolean; alone?: boolean }
++export function isTiming(audit: GateAudit): boolean
++export function lanes<T extends GateAudit>(audits: T[]): { pool: T[]; timed: T[] }
++export function timingRuns(env?: Record<string, string | undefined>): number
++export function medianVerdict(codes: number[], runs?: number): 'pass' | 'fail' | 'more'
++export function median(xs: number[]): number | null
++export type TapPaintRun = {
++  budgets: { pressed: number; shell: number }
++  knownOver: Record<string, number>
++  problems: number
++  timedProblems: number
++  measured: number
++  rows: { type: string; tile: string; pressed: number | null; shell: number | null }[]
++}
++export function judgeTapPaint(runs: (TapPaintRun | null)[]): { ok: boolean; lines: string[]; keys?: number }
+diff --git a/scripts/gate/timingPass.mjs b/scripts/gate/timingPass.mjs
+new file mode 100644
+index 0000000..fb2a1f8
+--- /dev/null
++++ b/scripts/gate/timingPass.mjs
+@@ -0,0 +1,83 @@
++/*
++ * THE TIMING PASS: WHICH AUDITS IT HOLDS, AND ITS VERDICT (SIMPLE-8d-2d, 1).
++ *
++ * A timing audit (`timing: true` or `alone: true` in run-audits.mjs) runs
++ * after every other audit has finished, one at a time, with nothing beside
++ * it, and its verdict is the median of RUNS runs (3). An audit's exit code is
++ * its own verdict against its own budgets and ceilings, so the median of
++ * three pass/fail outcomes is the one most runs gave: two passes pass, two
++ * failures fail. The third run is taken only when the first two disagree,
++ * because it cannot change a median two runs already agree on.
++ *
++ * This replaces "fail, then one more run alone": a first run is no longer
++ * taken beside five others, and one bad run on either side never decides.
++ */
++
++/** A timing audit: it waits on time, frames or settling, so load can fail it. */
++export const isTiming = (audit) => audit.timing === true || audit.alone === true
++
++/** Splits the gate's list into the side-by-side pool and the timing pass, in the gate's order. */
++export function lanes(audits) {
++  return { pool: audits.filter((a) => !isTiming(a)), timed: audits.filter(isTiming) }
++}
++
++/** How many runs the timing pass takes at most: SCOUTNGO_TIMING_RUNS, odd, at least 1; 3 by default. */
++export function timingRuns(env = process.env) {
++  const n = Math.floor(Number(env.SCOUTNGO_TIMING_RUNS ?? 3))
++  if (!Number.isFinite(n) || n < 1) return 3
++  return n % 2 === 0 ? n + 1 : n
++}
++
++/**
++ * The verdict so far from the exit codes of the runs taken: 'pass' or 'fail'
++ * once a majority of `runs` agrees (the median of the outcomes is settled),
++ * else 'more'.
++ */
++export function medianVerdict(codes, runs = 3) {
++  const need = Math.floor(runs / 2) + 1
++  const passes = codes.filter((c) => c === 0).length
++  const fails = codes.length - passes
++  if (passes >= need) return 'pass'
++  if (fails >= need) return 'fail'
++  return 'more'
++}
++
++/** The median of some numbers (the middle one; the mean of the two middle ones for an even count), or null for none. */
++export function median(xs) {
++  const v = xs.filter((x) => typeof x === 'number' && Number.isFinite(x)).sort((a, b) => a - b)
++  if (v.length === 0) return null
++  const m = Math.floor(v.length / 2)
++  return v.length % 2 === 1 ? v[m] : (v[m - 1] + v[m]) / 2
++}
++
++/*
++ * TAP PAINT, BY THE MEDIAN OF ITS NUMBERS. Its ceilings sit inside one run's
++ * noise (22 Dec, alone at load 2.3 on clean b243d13: Chromium weather's page
++ * shell 246 ms, then sky 256 ms and 236 ms, against a 230 ms ceiling), so a
++ * pass/fail median of whole runs would still turn on one slow tap. Here each
++ * tile's pressed and page-shell times are the median of the runs'
++ * (tap-paint.json from each), held to the audit's own budgets and ceilings,
++ * unchanged. A problem that is not a time (a wrong page, a double tap
++ * leaving two, nothing measured) fails by the majority of runs.
++ */
++export function judgeTapPaint(runs) {
++  const lines = []
++  const needed = Math.floor(runs.length / 2) + 1
++  if (runs.length === 0) return { ok: false, lines: ['no tap paint run wrote its numbers (could not look)'] }
++  const other = runs.filter((r) => r === null || r.measured === 0 || r.problems - r.timedProblems > 0).length
++  if (other >= needed) lines.push(`${other} of ${runs.length} runs had a problem that is not a time, or measured nothing`)
++  const ok = runs.filter((r) => r !== null)
++  const { budgets, knownOver } = ok[0] ?? { budgets: { pressed: 100, shell: 150 }, knownOver: {} }
++  const keys = [...new Set(ok.flatMap((r) => r.rows.map((row) => `${row.type} ${row.tile}`)))]
++  for (const key of keys) {
++    const rows = ok.map((r) => r.rows.find((row) => `${row.type} ${row.tile}` === key)).filter((x) => x !== undefined)
++    const pressed = median(rows.map((x) => x.pressed))
++    const shell = median(rows.map((x) => x.shell))
++    const said = `${key}: pressed ${rows.map((x) => x.pressed?.toFixed(0) ?? '—').join('/')} → ${pressed?.toFixed(0) ?? '—'} ms, shell ${rows.map((x) => x.shell?.toFixed(0) ?? '—').join('/')} → ${shell?.toFixed(0) ?? '—'} ms`
++    if (rows.length < needed) lines.push(`${key}: measured in ${rows.length} of ${runs.length} runs`)
++    else if (pressed === null || pressed >= budgets.pressed) lines.push(`${said} (pressed budget ${budgets.pressed} ms)`)
++    else if (shell === null) lines.push(`${said} (its page never opened)`)
++    else if (shell >= budgets.shell && !(knownOver[key] !== undefined && shell < knownOver[key])) lines.push(`${said} (shell budget ${budgets.shell} ms${knownOver[key] === undefined ? '' : `, ceiling ${knownOver[key]} ms`})`)
++  }
++  return { ok: lines.length === 0, lines, keys: keys.length }
++}
+diff --git a/tests/gateRetryAlone.test.ts b/tests/gateRetryAlone.test.ts
+index bc4f29c..ab9847a 100644
+--- a/tests/gateRetryAlone.test.ts
++++ b/tests/gateRetryAlone.test.ts
+@@ -1,28 +1,116 @@
+ import { readFileSync } from 'node:fs'
+ import { describe, expect, it } from 'vitest'
++import { isTiming, judgeTapPaint, lanes, median, medianVerdict, timingRuns } from '../scripts/gate/timingPass.mjs'
++import type { TapPaintRun } from '../scripts/gate/timingPass.mjs'
+ 
+ /*
+- * SIMPLE-8: a timing audit's second run is taken alone, after every other
+- * audit has finished (scripts/gate/run-audits.mjs), never beside the load
+- * that may have failed its first.
++ * SIMPLE-8d-2d, 1: the timing audits run last, alone, one at a time, and each
++ * one's verdict is the median of up to 3 runs (scripts/gate/timingPass.mjs),
++ * in place of SIMPLE-8's "fail, then one more run alone".
+  */
+ const src = readFileSync('scripts/gate/run-audits.mjs', 'utf8')
+ 
+-describe("the gate's second look at a timing audit", () => {
+-  it('run() records the failure and does not re-run in the same slot', () => {
+-    const run = src.slice(src.indexOf('async function run(audit)'), src.indexOf('const retried = []'))
+-    expect(run.match(/runOnce\(/g)?.length).toBe(1)
+-    expect(run).toMatch(/retried\.push\(/)
+-  })
+-  it('the second runs come after both lanes have finished, one at a time, before the network guard', () => {
+-    const lanes = src.indexOf('await Promise.all([')
+-    const second = src.indexOf('for (const r of retried) await runOnce({ ...r.audit, retried: true })')
++describe('the median of the timing pass', () => {
++  it('two passes pass and two failures fail, whichever run they came in', () => {
++    expect(medianVerdict([0, 0])).toBe('pass')
++    expect(medianVerdict([1, 1])).toBe('fail')
++    expect(medianVerdict([1, 0, 0])).toBe('pass')
++    expect(medianVerdict([0, 1, 1])).toBe('fail')
++    expect(medianVerdict([0, 1, 0])).toBe('pass')
++  })
++  it('one run, or two that disagree, decide nothing: a third run is taken', () => {
++    expect(medianVerdict([])).toBe('more')
++    expect(medianVerdict([0])).toBe('more')
++    expect(medianVerdict([1])).toBe('more')
++    expect(medianVerdict([0, 1])).toBe('more')
++    expect(medianVerdict([1, 0])).toBe('more')
++  })
++  it('a crash (any non-zero code) counts as a failure', () => {
++    expect(medianVerdict([2, 139])).toBe('fail')
++  })
++  it('with SCOUTNGO_TIMING_RUNS=1 one run decides; an even count is taken as the next odd one', () => {
++    expect(timingRuns({})).toBe(3)
++    expect(timingRuns({ SCOUTNGO_TIMING_RUNS: '1' })).toBe(1)
++    expect(timingRuns({ SCOUTNGO_TIMING_RUNS: '2' })).toBe(3)
++    expect(timingRuns({ SCOUTNGO_TIMING_RUNS: 'x' })).toBe(3)
++    expect(medianVerdict([0], 1)).toBe('pass')
++    expect(medianVerdict([1], 1)).toBe('fail')
++    expect(medianVerdict([0, 0], 5)).toBe('more')
++  })
++  it('the median of numbers is the middle one', () => {
++    expect(median([300, 90, 120])).toBe(120)
++    expect(median([1, 3])).toBe(2)
++    expect(median([])).toBeNull()
++  })
++})
++
++describe('the lanes', () => {
++  it('a timing or alone audit goes to the timing pass, the rest to the pool, in order', () => {
++    const list = [
++      { name: 'a', alone: true, timing: true },
++      { name: 'b' },
++      { name: 'c', timing: true },
++      { name: 'd', alone: true },
++      { name: 'e' },
++    ]
++    const { pool, timed } = lanes(list)
++    expect(pool.map((a) => a.name)).toEqual(['b', 'e'])
++    expect(timed.map((a) => a.name)).toEqual(['a', 'c', 'd'])
++    expect(isTiming({ name: 'x' })).toBe(false)
++  })
++  it('the gate runs the pool to the end, then the timing pass one at a time, then the network guard', () => {
++    const pool = src.indexOf('await Promise.all(')
++    const pass = src.indexOf('for (const a of timedAudits) await runTimed(a)')
+     const guard = src.indexOf("name: 'network guard'")
+-    expect(lanes).toBeGreaterThan(-1)
+-    expect(second).toBeGreaterThan(lanes)
+-    expect(guard).toBeGreaterThan(second)
++    expect(pool).toBeGreaterThan(-1)
++    expect(pass).toBeGreaterThan(pool)
++    expect(guard).toBeGreaterThan(pass)
++  })
++  it('the old second run is gone: no audit is retried in the pool', () => {
++    expect(src).not.toMatch(/retried\.push\(/)
++    expect(src).toMatch(/const \{ pool, timed: timedAudits \} = lanes\(todo\)/)
++  })
++  it('the timing pass runs at normal priority on the timed Chrome; the pool under nice', () => {
++    expect(src).toMatch(/const high = audit\.try !== undefined/)
++  })
++})
++
++describe("tap paint: each tile's median, against its own ceilings", () => {
++  const known = { 'chromium weather': 230, 'chromium sky': 230 }
++  const runOf = (weather: number, sky: number, extra: Partial<TapPaintRun> = {}): TapPaintRun => ({
++    budgets: { pressed: 100, shell: 150 },
++    knownOver: known,
++    problems: (weather >= 230 ? 1 : 0) + (sky >= 230 ? 1 : 0),
++    timedProblems: (weather >= 230 ? 1 : 0) + (sky >= 230 ? 1 : 0),
++    measured: 2,
++    rows: [
++      { type: 'chromium', tile: 'weather', pressed: 40, shell: weather },
++      { type: 'chromium', tile: 'sky', pressed: 40, shell: sky },
++    ],
++    ...extra,
++  })
++  it('one slow tap in three does not fail: 22 Dec, weather 246 ms once, sky 256 ms once', () => {
++    const v = judgeTapPaint([runOf(246, 256), runOf(212, 236 - 20), runOf(220, 225)])
++    expect(v.ok).toBe(true)
++  })
++  it('a tile over its ceiling in two runs of three fails, naming the numbers and the ceiling', () => {
++    const v = judgeTapPaint([runOf(210, 256), runOf(212, 236), runOf(220, 225)])
++    expect(v.ok).toBe(false)
++    expect(v.lines.join(' ')).toMatch(/chromium sky: .*256\/236\/225 → 236 ms.*ceiling 230 ms/)
++  })
++  it('the ceilings are the audit\'s own, unchanged: 230 ms is over', () => {
++    expect(judgeTapPaint([runOf(230, 100), runOf(230, 100), runOf(230, 100)]).ok).toBe(false)
++    expect(judgeTapPaint([runOf(229, 100), runOf(229, 100), runOf(229, 100)]).ok).toBe(true)
++  })
++  it('a problem that is not a time fails by the majority of runs, and no numbers is a failure to look', () => {
++    const wrongPage = { problems: 1, timedProblems: 0 }
++    expect(judgeTapPaint([runOf(200, 200, wrongPage), runOf(200, 200, wrongPage), runOf(200, 200)]).ok).toBe(false)
++    expect(judgeTapPaint([runOf(200, 200, wrongPage), runOf(200, 200), runOf(200, 200)]).ok).toBe(true)
++    expect(judgeTapPaint([null, null, runOf(200, 200)]).ok).toBe(false)
++    expect(judgeTapPaint([]).ok).toBe(false)
+   })
+-  it('only timing audits get a second run', () => {
+-    expect(src).toMatch(/if \(first\.code === 0 \|\| audit\.timing !== true\) return first/)
++  it('the gate judges tap paint this way, from each run\'s tap-paint.json', () => {
++    expect(src).toMatch(/medianOf: 'tap-paint'/)
++    expect(src).toMatch(/judgeTapPaint\(runs\)/)
+   })
+ })

@@ -1,0 +1,88 @@
+SIMPLE-8d-2c 5.1-5.3: the Just weather Home wears the Weather page's header with its sky full-bleed, not a box in the scroller; an audit holds both pages' last row clear of Map and the foot; and the Clouds layer at world zoom is NOAA's GMGSI mosaic through our function (GOES-East from zoom 4), the tag naming the source and frame
+
+5.1, the box. Cause: the Just weather Home's drawn sky (src/components/SkyGlass.tsx,
+a position: fixed canvas at z-index -1) was rendered by WeatherGlass inside
+the Home's scrolling body (.homep__body--weather, overflow-y auto with
+-webkit-overflow-scrolling: touch), where every other home draws its sky as a
+child of .home. Evidence, WebKit at 390 x 844 on the fixtures (dry run 13:14,
+scratch shots wx-base/weather-scroll/*-just-weather-home-top.png): the top of
+the Home is empty sky: the header with the spot name is in the DOM (read as
+"Fixture Place") but not on screen, the canvas painted over it from inside
+the scroller's layer. After the fix (dry run 13:42) the canvas is a child of
+.home, 0,0 to 390 x 844, and elementFromPoint at the header's title hits the
+title. On the phone the canvas drawn in the scroller is the dark panel
+behind the big temperature (inferred from the same cause: not checked on an
+iPhone). The earlier prompt (SIMPLE-8b 1.10, "the hero
+block has hard square edges and stops in a straight line mid-screen") did
+land, in 623aa20, but as the cloud sprite's straight edge: the canvas's place
+in the scroller was never changed, so this is that box, not a regression.
+Fix: the Home's sky is portalled onto .home (src/components/WeatherGlass.tsx),
+full-bleed behind the whole page, under the header, as every other home's
+sky; without a Home round it (a test's static render) it stays where it was.
+The Home's header is the Weather page's (PageShell's titles, now
+src/components/PageShell.tsx PageTitles): "Weather" over "<spot> · now ⌄",
+the ⌄ the spot picker, the ☆ kept; the spot keeps .homep__spot and
+data-spot-name for the audits.
+
+5.2, scroll clear. On the fixtures (7 days, the fixtures' morning) the last row of the 7-day card and the
+last line ("No ads. No account.") end above the dock's Map button on the Home
+and above the foot on the Weather page at every size (numbers in the audit's
+log), before and after the fix: the phone's cut is NOT reproduced here and
+its cause is not proven (the sky drawn in the scroller is the one candidate
+found). Held now:
+scripts/audit-weather-scroll.mjs ("weather scroll", in the gate), the Just
+weather Home and the Weather page at 375 x 667 and 390 x 844, tab and
+standalone: scrolled to the end, the 7-day card's last row, the last line
+and the scroller itself end above the Map button (the Home) or the foot (the
+page), and the 7 days opened from the card the same; the sky full-bleed
+(0,0 to the viewport), the header's title "Weather" and on top at its own
+centre (elementFromPoint), and no painted box under the temperature.
+
+Cause: the satellite layer is GIBS's GOES-East ABI only (src/core/goes.ts
+GOES_LAYER), whose disk covers the Americas and the Atlantic; at world zoom
+the rest of the world had no cloud (the dark edge). GMGSI found with three
+live requests (house User-Agent): nowCOAST
+https://nowcoast.noaa.gov/geoserver/satellite/wms, layer
+global_longwave_imagery_mosaic, EPSG:3857, hourly time dimension (22 Dec at
+17:34Z the newest hour was 16:00Z), a 256 px GetMap answers grey+alpha PNG.
+
+Fix: api/noaa.ts takes two more asks with no place: `gmgsi` {z, x, y, time}
+(zoom 0 to 3 only, the tile on the grid, the time on the hour; anything else
+refused) and `gmgsi-times` (the layer's published hours from the
+capabilities, returned as a list). The map asks through a MapLibre protocol
+(src/lib/gmgsiLayer.ts, gmgsi://<hour>/{z}/{x}/{y} POSTed to the bare
+endpoint); a GMGSI layer under zoom 4 (layer maxzoom 4, source maxzoom 3) and
+the GOES layers from zoom 4 (minzoom 4) in src/components/MapView.tsx; the
+hour drawn is the newest published at or before the frame (src/core/gmgsi.ts
+gmgsiFrame), none published = nothing drawn and nothing said; the tag
+(src/core/weatherMapV3.ts sourceTag satelliteWord) says GMGSI or GOES-EAST
+with that frame's time. Longwave at world zoom by day too: half the world is
+always dark, where a visible band shows black. Fixture (scripts/gate/
+fixtures.mjs): capabilities listing every hour Oct 2026 to Jan 2027, a pale
+half-clear tile; requests.md, hosts, credits and sources-licenses updated;
+audit-weather-map accepts the named tags.
+
+Evidence (scratch probe, dry run 13:14, the probe not in this patch): Clouds
+at zoom 1.3, 2.4, 3.5: goes-sky-global drawn (z2 x9, z3 x8, z3 x4 tiles),
+GOES none, tag "GMGSI · 1:00p"; at 4.5: GOES-East visible z6 x24, GMGSI none,
+tag "GOES-EAST · 1:10p". The 13:42 dry run with this code in the tree passed
+weather map, map layers, clean map, api url.
+
+Changed after that run (this gate is its first browser run): the probe counted 1129 requests to
+/api/noaa at zoom 1.3; the effect retiled the GMGSI source on every run (its
+guard read source.tiles, which a raster source does not expose). Now a ref
+holds the template and the source is retiled only on a new hour (reset when
+the overlays are rebuilt). No audit counts those requests yet; the probe
+has not been rerun.
+
+Test: tests/gmgsi.test.ts (zoom split, the hour drawn, the tag, the
+function's question and refusals, the bbox, the hours parsed).
+
+Tap paint, which refused 5.1-5.2 at 15:10 (the Weather tile's page shell
+233 ms against its 230 ms ceiling): tap paint alone at load 2.3 fails on
+clean b243d13 as well (weather 246 ms, sky 256 ms, then sky 236 ms), and with
+5.1-5.2 read 231 ms then passed. The ceiling sits inside one run's noise;
+section 1 (8d-2d) decides timed audits by the median of 3. No ceiling raised.
+Rebased onto 6.1's api/noaa.ts and locationGate.ts (both added asks; kept both).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
