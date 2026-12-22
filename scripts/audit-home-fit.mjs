@@ -69,7 +69,18 @@ const LOOKS = [
   ['iPhone tab with bars 390x664, largest text', 'webkit', { width: 390, height: 664 }, { top: 0, bottom: 0 }, 1.25],
   ['iPhone home screen 390x844, largest text', 'webkit', { width: 390, height: 844 }, { top: 47, bottom: 34 }, 1.25],
   ['iPhone home screen 390x664, largest text', 'webkit', { width: 390, height: 664 }, { top: 47, bottom: 34 }, 1.25],
+  /*
+   * SIMPLE-8d-2, 5 (14 Dec, "Home on a small phone: nothing clipped"): the iPhone SE (375 x 667, a 20 px status
+   * bar and no home bar as the home-screen app) and the smallest phone (320 x 568). 320 px is 20 rem, one tile
+   * to a row at the default text (src/core/homeColumns.ts ONE_COLUMN_MAX_REM 21), the body scrolling to them.
+   */
+  ['small phone tab 375x667', 'webkit', { width: 375, height: 667 }, { top: 0, bottom: 0 }, 1],
+  ['small phone home screen 375x667', 'webkit', { width: 375, height: 667 }, { top: 20, bottom: 0 }, 1],
+  ['smallest phone tab 320x568', 'webkit', { width: 320, height: 568 }, { top: 0, bottom: 0 }, 1],
+  ['smallest phone home screen 320x568', 'webkit', { width: 320, height: 568 }, { top: 20, bottom: 0 }, 1],
 ]
+/* src/core/homeColumns.ts homeOneColumn, the same sum: one tile to a row when the screen is 21 rem or narrower. */
+const oneColumn = (width, scale) => width / (16 * scale) <= 21
 /* Batch SIMPLE-5, Section 2: five tiles under the Weather one, the same for every persona (Fish is off: src/config/flags.ts HOME_FISH_TILE). The persona is one answer (src/lib/persona.ts), null is "Not now"; the order each must draw: */
 const FIVE = 'sky drone wind tide surf'
 const PICKS = [
@@ -238,6 +249,95 @@ let droneWords = 0
 /* SIMPLE-8 (9 Dec): looks whose Drone tile showed the limit's words (the audit kit has a drone with a limit). */
 let droneLimit = 0
 
+/*
+ * SIMPLE-8d-2, 5 (14 Dec: the Sky tile's bottom labels, the Surf tile's time
+ * labels and the Tide tile's curve cut, the alert line running past the right
+ * edge). The checks above read a word against its own picture's box; a word
+ * cut by a box further out (the tile's own overflow, the picture's) or a tile
+ * whose parts run past its foot passed them. Here, in every look: every word
+ * and drawing of a tile against EVERY box between it and the tile that clips
+ * (overflow not visible), the tile's parts against its foot (its scrollHeight
+ * over its clientHeight), every word that ellipsises (scrollWidth over
+ * clientWidth with overflow hidden), and on the alert strip every row and word
+ * inside the strip and the screen. The drawings' heights are read too: the
+ * Tide tile's curve and the Sky tile's arc are never squashed under 12 px.
+ */
+const CLIPS = `JSON.stringify((() => {
+  const cls = (e) => (e.getAttribute('class') ?? e.tagName).split(' ')[0]
+  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+  const inner = (a) => { const r = a.getBoundingClientRect(); return { left: r.left + a.clientLeft, top: r.top + a.clientTop, right: r.left + a.clientLeft + a.clientWidth, bottom: r.top + a.clientTop + a.clientHeight } }
+  const past = (r, c) => [['foot', r.bottom - c.bottom], ['top', c.top - r.top], ['right', r.right - c.right], ['left', c.left - r.left]].filter(([, d]) => d > 0.5).map(([k, d]) => k + ' ' + Math.round(d * 10) / 10 + ' px')
+  const out = { clipped: [], over: [], draws: {}, strip: [], fit: [] }
+  for (const t of document.querySelectorAll('.home .htile')) {
+    const k = t.dataset.tile
+    if (t.scrollHeight > t.clientHeight + 1) out.over.push(k + ' ' + t.scrollHeight + '/' + t.clientHeight)
+    const d = t.querySelector('.htile__pic .hpic__draw')
+    if (d && shown(d)) out.draws[k] = Math.round(d.getBoundingClientRect().height * 10) / 10
+    const fl = t.querySelector('.htile__line[data-line-fit]')
+    if (fl && shown(fl)) { const lh = parseFloat(getComputedStyle(fl).lineHeight); out.fit.push({ k, form: fl.dataset.lineFit, rows: Math.round(fl.getBoundingClientRect().height / lh), text: (fl.textContent ?? '').trim() }) }
+    for (const w of t.querySelectorAll('.htile__label, .htile__tag, .htile__value, .htile__line, .htile__chip, .htile__maphint, .htile__golden, .hpic__tick, .hpic__scale, .hpic__limitt, .hpic__note, .hpic__windowt, .hpic__band, .hpic__key, .hpic__arrowkt, .hpic__arrowat, .hpic__draw, .hpic__svg')) {
+      if (!shown(w)) continue
+      const r = w.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) continue
+      const text = (w.textContent ?? '').trim().slice(0, 24)
+      const st = getComputedStyle(w)
+      if (st.overflowX !== 'visible' && w.scrollWidth > w.clientWidth + 1 && !w.matches('.hpic__draw, .hpic__svg')) out.clipped.push(k + ' ' + cls(w) + ' "' + text + '" ellipsised (' + w.scrollWidth + '/' + w.clientWidth + ')')
+      for (let a = w.parentElement; a !== null; a = a.parentElement) {
+        const s = getComputedStyle(a)
+        if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+          const p = past(r, inner(a))
+          if (p.length > 0) { out.clipped.push(k + ' ' + cls(w) + ' "' + text + '" cut by ' + cls(a) + ': ' + p.join(', ')); break }
+        }
+        if (a === t) break
+      }
+    }
+  }
+  const s = document.querySelector('.home [data-alert-strip]')
+  if (s) {
+    const sr = inner(s)
+    for (const w of s.querySelectorAll('*')) {
+      if (!shown(w)) continue
+      const r = w.getBoundingClientRect()
+      const text = (w.textContent ?? '').trim().slice(0, 30)
+      const st = getComputedStyle(w)
+      if (st.overflowX !== 'visible' && w.scrollWidth > w.clientWidth + 1) out.strip.push(cls(w) + ' "' + text + '" ellipsised (' + w.scrollWidth + '/' + w.clientWidth + ')')
+      const p = past(r, sr)
+      if (p.length > 0) out.strip.push(cls(w) + ' "' + text + '" past the strip: ' + p.join(', '))
+      if (r.right > innerWidth + 0.5) out.strip.push(cls(w) + ' "' + text + '" past the right edge of the screen by ' + Math.round(r.right - innerWidth) + ' px')
+    }
+    const r = s.getBoundingClientRect()
+    if (r.right > innerWidth + 0.5) out.strip.push('the strip past the right edge of the screen by ' + Math.round(r.right - innerWidth) + ' px')
+  }
+  return out
+})())`
+let clipLooks = 0
+const checkClips = async (page, name, one) => {
+  if (one) await page.evaluate(`(() => { const b = document.querySelector('.home .homep__body'); b.scrollTop = b.scrollHeight })()`)
+  const c = JSON.parse(await page.evaluate(CLIPS))
+  if (one) await page.evaluate(`document.querySelector('.home .homep__body').scrollTop = 0`)
+  clipLooks += 1
+  for (const x of c.clipped) fail(`${name}: clipped: ${x}`)
+  for (const x of c.over) fail(`${name}: a tile's parts run past its foot: ${x}`)
+  for (const x of c.strip) fail(`${name}: the alert strip: ${x}`)
+  /*
+   * The curve and the arc are their tiles' pictures (G6: 12 px or more of a picture on screen). Seen by this audit 21 Dec on
+   * 82f36d0: at 390 x 664 with the advisory + fog strip every drawing was 6.3 px (the 19 px picture held its time
+   * words over a flat line), and at 375 x 667 the Sky tile's arc 3.9 px (its line on two rows). The Tide tile's
+   * curve and the Sky tile's arc are never under 12 px: their times are on the line above, so a short picture
+   * drops its words under the drawing first (src/styles/home-tiles.css).
+   */
+  /*
+   * SIMPLE-8d-2b, 5: a line with short words (the Sky tile's "· WSW" for "· look WSW", src/core/tileLineFit.ts) says
+   * its whole words only where they fit one row: whole words on two rows is the rule measuring something other than
+   * the line. Short words on two rows (a long trend phrase after them) are said, not failed: the 12 px check on the
+   * drawing below is what holds the picture.
+   */
+  for (const f of c.fit) if (f.form === 'whole' && f.rows > 1) fail(`${name}: the ${f.k} tile's line "${f.text}" says its whole words on ${f.rows} rows: the fit rule passed a line that does not fit`)
+  if (c.fit.length > 0) console.log(`    lines: ${c.fit.map((f) => `${f.k} ${f.form} ${f.rows} row${f.rows === 1 ? '' : 's'} "${f.text}"`).join(' · ')}`)
+  for (const k of ['tide', 'sky']) if (c.draws[k] !== undefined && c.draws[k] < 12) fail(`${name}: the ${k === 'tide' ? "Tide tile's curve" : "Sky tile's arc"} is ${c.draws[k]} px tall, under 12 px: squashed flat`)
+  console.log(`    drawings: ${Object.entries(c.draws).map(([k, h]) => `${k} ${h}`).join(' · ')} px`)
+}
+
 const browsers = {}
 try {
   for (const [label, engine, viewport, insets, textScale] of LOOKS) {
@@ -319,14 +419,14 @@ try {
         if (m.pill !== null && m.pill.trim() !== 'Pick yours') fail(`${name}: the header still has the persona pill ${JSON.stringify(m.pill)}`)
         for (const x of m.scrolls) fail(`${name}: ${x} scrolls`)
         /* SIMPLE-8c, decision 8: one tile to a row, full width, at the largest text and only there. */
-        if (textScale > 1) {
-          largeLooks += 1
-          if (!m.one) fail(`${name}: at the largest text the tiles are not one to a row (data-columns unset)`)
-          for (const [i, w] of m.tileWs.entries()) if (w < m.gridW - 2) fail(`${name}: at the largest text the ${m.tiles.split(' ')[i]} tile is ${w} px in a ${m.gridW} px grid, not full width`)
+        if (oneColumn(viewport.width, textScale)) {
+          if (textScale > 1) largeLooks += 1
+          if (!m.one) fail(`${name}: at ${viewport.width} px and this text the tiles are not one to a row (data-columns unset)`)
+          for (const [i, w] of m.tileWs.entries()) if (w < m.gridW - 2) fail(`${name}: one to a row, the ${m.tiles.split(' ')[i]} tile is ${w} px in a ${m.gridW} px grid, not full width`)
           console.log(`    one to a row: ${m.tileWs.join(' · ')} px in ${m.gridW}, the body ${m.bodyScrolls ? 'scrolls' : 'fits'}`)
         } else {
-          if (m.one) fail(`${name}: at the default text the tiles went one to a row`)
-          if (m.bodyScrolls) fail(`${name}: at the default text the home's body scrolls`)
+          if (m.one) fail(`${name}: at ${viewport.width} px and this text the tiles went one to a row`)
+          if (m.bodyScrolls) fail(`${name}: at ${viewport.width} px and this text the home's body scrolls`)
         }
         for (const x of m.below) fail(`${name}: below the screen's foot: ${x}`)
         for (const x of m.unsafe) fail(`${name}: outside the safe area (${insets.top}/${insets.bottom}): ${x}`)
@@ -338,6 +438,7 @@ try {
         const surfPicked = persona === 'surf' || (persona !== null && typeof persona === 'object' && persona.picks.includes('surf'))
         if (surfPicked && surfPic !== undefined && /\d/.test(surfPic.value) && (surfPic.days ?? []).length === 0) fail(`${name}: Surf is picked and the Surf tile draws no week strip`)
         if (!surfPicked && surfPic !== undefined && (surfPic.days ?? []).length > 0) fail(`${name}: Surf is not picked and the Surf tile draws the week strip`)
+        await checkClips(page, name, m.one)
         /* SIMPLE-7b, item 2: the Surf tile's words never meet. */
         const sw = JSON.parse(await page.evaluate(SURF_WORDS))
         if (sw !== null) {
@@ -507,6 +608,9 @@ try {
     ['iPhone tab 390x844, advisory + fog', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
     ['iPhone home screen 390x844, advisory + fog', { width: 390, height: 844 }, { top: 47, bottom: 34 }],
     ['iPhone tab with bars 390x664, advisory + fog', { width: 390, height: 664 }, { top: 0, bottom: 0 }],
+    /* SIMPLE-8d-2, 5: the small phones; the rows wrap there rather than cut (the strip may then be taller than two lines). */
+    ['small phone tab 375x667, advisory + fog', { width: 375, height: 667 }, { top: 0, bottom: 0 }],
+    ['smallest phone home screen 320x568, advisory + fog', { width: 320, height: 568 }, { top: 20, bottom: 0 }],
   ]
   for (const [name, viewport, insets] of ALERT_LOOKS) {
     browsers.webkit ??= await webkit.launch()
@@ -586,7 +690,7 @@ try {
       if (s.fogCard) fail(`${name}: a fog card besides the strip (one strip, no second card)`)
       if (s.firstTileTop === null || s.firstTileTop >= s.inner - insets.bottom - 60) fail(`${name}: the tiles do not start above the fold (first tile top ${s.firstTileTop} of ${s.inner})`)
       for (const w of s.whenCut) fail(`${name}: a window on the strip is cut (the name must give way first): ${w}`)
-      if (s.height > 64) fail(`${name}: the strip is ${s.height} px tall, more than two lines`)
+      if (viewport.width >= 390 && s.height > 64) fail(`${name}: the strip is ${s.height} px tall, more than two lines`)
     }
     for (const x of m.scrolls ?? []) fail(`${name}: ${x} scrolls`)
     for (const x of m.below ?? []) fail(`${name}: below the screen's foot: ${x}`)
@@ -594,6 +698,7 @@ try {
     for (const x of m.covered ?? []) fail(`${name}: covered: ${x}`)
     for (const x of m.cut ?? []) fail(`${name}: words cut: ${x}`)
     console.log(`    ${checkPics(name, m)}`)
+    await checkClips(page, name, m.one)
     await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`) })
     if (s !== null) {
       await page.locator('.home [data-alert-strip]').click({ timeout: 3000 }).catch(() => {})
@@ -630,6 +735,7 @@ if (strips === 0 || taps === 0) {
 }
 if (looked > 0 && surfWords === 0) fail('no look found the Surf tile\'s picture to read its words')
 if (looked > 0 && ticksRead === 0) fail('no look read a tile\'s time words for a cut')
+if (looked > 0 && clipLooks === 0) fail('no look read the tiles for clipping')
 if (looked > 0 && largeLooks === 0) fail('no look read the home at the largest text')
 if (looked > 0 && droneLimit === 0) fail('no look found the Drone tile\'s limit words to check against its bars')
 console.log(`\n=== HOME FIT PROBLEMS: ${problems} (${looked} looks, ${moments} with a moment card, ${strips} strips, ${taps} hour taps, ${alertLooks} advisory + fog looks, ${pictured} with every picture, ${surfWords} Surf tile words, ${droneWords} Drone tile words, ${droneLimit} with the limit, ${ticksRead} tiles' time words read, ${largeLooks} at the largest text) ===`)

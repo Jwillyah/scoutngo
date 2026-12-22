@@ -1,5 +1,5 @@
 import '../styles/home-tiles.css'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { droneTag, kt } from '../core/briefing.ts'
 import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
@@ -66,7 +66,7 @@ import { betterAt, pinkOverOcean } from '../core/colorTonightLines.ts'
 import { useKeptBestSky } from '../lib/bestSkyKept.ts'
 import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
 import { airspaceBlocker } from '../core/droneAirRead.ts'
-import { droneScale, droneTileWords } from '../core/droneTile.ts'
+import { droneLimitWords, droneScale, droneTileWords } from '../core/droneTile.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
@@ -77,6 +77,8 @@ import { callOf, funOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
 import { keepHomeLine } from '../lib/homeLine.ts'
+import { surfBarsKey } from '../core/surfBarsKey.ts'
+import { fitWords, hasShortForm, lineFitsRow, skyLookPiece } from '../core/tileLineFit.ts'
 import { BarsPic, FishPic, MomentIcon, SkyPic, TidePic, WindPic, type Tick } from './HomePics.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { LiveSkyDraw } from './LiveSky.tsx'
@@ -177,6 +179,8 @@ interface Seg {
   shared?: { key: string; value?: string }
   /** SIMPLE-6: a piece that goes whole when its line is too narrow (the Wind tile's gusts, src/core/homeDay.ts windTileLine). */
   give?: true
+  /** SIMPLE-8d-2b, 5: the piece's shorter words, said where the whole line does not fit the tile's one row (src/core/tileLineFit.ts). */
+  short?: string
   /** Batch SIMPLE-6, H10: the Sky tile's trend phrase, marked with its phase (data-sky-trend) for the audits. */
   trend?: string
 }
@@ -887,7 +891,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               onOpen('surf')
             }}
           />
-        ) : bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
+        ) : bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" keys={surfBarsKey(bars.map((b) => b.tone))} window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
       }
     }
     if (k === 'tide') {
@@ -971,7 +975,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         line:
           ev === null || c === null
             ? null
-            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, { text: ` · look ${compassPoint(c.lookDeg)}` }, ...(drama === null ? [] : [{ text: ' · Dramatic sky', trend: 'dramatic' }]), ...(trend === null ? [] : [{ text: ` · ${trend.rest}`, trend: trend.phase }])],
+            : [{ text: `${c.kind} ${short(ev)}`, ...(c.kind === 'sunset' && c.dayIndex === 0 ? { shared: { key: 'sunset', value: `sunset ${clock(ev)}`.toLowerCase() } } : {}) }, skyLookPiece(compassPoint(c.lookDeg)), ...(drama === null ? [] : [{ text: ' · Dramatic sky', trend: 'dramatic' }]), ...(trend === null ? [] : [{ text: ` · ${trend.rest}`, trend: trend.phase }])],
         pic: ev === null || c === null ? null : skyPic(c, ev, p.at),
         /* Batch SIMPLE-7, S2.9: Color tonight's own reads (src/core/colorTonightLines.ts), from the page's kept answer; never asked from here. */
         chip: pink === null || ev === null || Math.abs(pink.event - ev.getTime()) > 30 * 60_000 ? null : pink.text,
@@ -1018,7 +1022,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       value: p.data.value,
       line: p.data.line,
       /* S2.6: a y-scale on the chart; the limit line only with a drone's limit, and with none the hours alone set the scale (src/core/droneTile.ts). */
-      pic: bars.length === 0 ? null : <BarsPic values={bars} floor={0} tone="drone" limit={lim} limitText={lim === null ? null : `limit ${Math.round(lim)}`} scale={droneScale(bars.map((b) => b.v), lim, windUnitLabel(units.wind))} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
+      pic: bars.length === 0 ? null : <BarsPic values={bars} floor={0} tone="drone" limit={lim} limitText={lim === null ? null : droneLimitWords(lim, windUnitLabel(units.wind))} scale={droneScale(bars.map((b) => b.v), lim, windUnitLabel(units.wind))} ticks={[{ x: 0, text: 'now', tone: 'now' }, { x: 1, text: bars[bars.length - 1]?.at === undefined ? '' : hourWord(bars[bars.length - 1].at as number) }]} />,
     }
   }
 
@@ -1028,7 +1032,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     const rise = t.sunrise instanceof Date && !Number.isNaN(t.sunrise.getTime()) ? t.sunrise.getTime() : null
     const set = t.sunset instanceof Date && !Number.isNaN(t.sunset.getTime()) ? t.sunset.getTime() : null
     const nowShare = rise === null || set === null || now.getTime() < rise || now.getTime() > set ? null : (now.getTime() - rise) / (set - rise)
-    return <SkyPic nowShare={nowShare} nowText="now" eventShare={c.kind === 'sunset' ? 1 : 0} eventText={short(ev)} lit={skyStripLit(c.call)} band={bandNow(c.band, c.bandTurnAt, now.getTime(), madeAt)} />
+    return <SkyPic nowShare={nowShare} nowText="now" eventShare={c.kind === 'sunset' ? 1 : 0} lit={skyStripLit(c.call)} band={bandNow(c.band, c.bandTurnAt, now.getTime(), madeAt)} />
   }
 }
 
@@ -1239,6 +1243,45 @@ function SegText({ seg }: { seg: Seg }) {
   return seg.shared === undefined ? <>{seg.text}</> : <span data-shared={seg.shared.key} {...(seg.shared.value === undefined ? {} : { 'data-value': seg.shared.value })}>{seg.text}</span>
 }
 
+/*
+ * SIMPLE-8d-2b, 5: the tile's line. A line with a piece's shorter words
+ * (the Sky tile's " · WSW" for " · look WSW") is measured: the whole line set
+ * in the line's own font against the line's box, and src/core/tileLineFit.ts
+ * lineFitsRow says which words go on. Measured again when the tile's width
+ * changes; a line with no short form is never measured.
+ */
+function TileLine({ line }: { line: Seg[] }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [fits, setFits] = useState(true)
+  const measured = hasShortForm(line)
+  const whole = line.map((x) => x.text).join('')
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!measured || el === null) return
+    let ctx: CanvasRenderingContext2D | null = null
+    const check = () => {
+      const box = el.clientWidth
+      if (!(box > 0)) return setFits(true)
+      ctx ??= document.createElement('canvas').getContext('2d')
+      if (ctx === null) return setFits(true)
+      ctx.font = getComputedStyle(el).font
+      setFits(lineFitsRow(ctx.measureText(whole).width, box))
+    }
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [measured, whole])
+  const words = fitWords(line, fits)
+  const said = line.map((x, i) => ({ ...x, text: words[i] }))
+  return (
+    <span ref={ref} className={`htile__line${line.some((x) => x.give === true) ? ' htile__line--give' : ''}`} data-line-fit={measured ? (fits ? 'whole' : 'short') : undefined}>
+      {said.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
+    </span>
+  )
+}
+
 /** Batch SIMPLE-3, Section 0.5: a value on its way, drawn as a light bar (src/styles/home-tiles.css .hskel). */
 function Skel({ wide = false }: { wide?: boolean }) {
   return <span className={`hskel${wide ? ' hskel--wide' : ''}`} aria-hidden="true" />
@@ -1276,11 +1319,7 @@ function Tile({ kind, label, tag = null, value, noValue = false, line, pic, wate
       ) : (
         <>
           {noValue ? null : <span className="htile__value">{value === null ? '—' : <SegText seg={value} />}</span>}
-          {line === null || line.length === 0 ? null : (
-            <span className={`htile__line${line.some((x) => x.give === true) ? ' htile__line--give' : ''}`}>
-              {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}
-            </span>
-          )}
+          {line === null || line.length === 0 ? null : <TileLine line={line} />}
           {golden === null ? null : (
             <span className="htile__line htile__golden" data-golden-line="">
               {golden}

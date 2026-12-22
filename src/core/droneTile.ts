@@ -18,6 +18,16 @@ export function droneScale(values: readonly (number | null)[], limit: number | n
 }
 
 /**
+ * The words by the Drone chart's dashed limit line (SIMPLE-8d-2, 5, 14 Dec:
+ * "25 kt" at the chart's top beside "limit 23" read as two numbers of one
+ * kind, one with a unit and one without). Both say their unit now: the top
+ * of the scale "25 kt", the drone's limit "limit 23 kt".
+ */
+export function droneLimitWords(limit: number, unit: string): string {
+  return `limit ${Math.round(limit)} ${unit}`
+}
+
+/**
  * The Drone tile's value and line (Batch SIMPLE-7, S2.6, 7 Dec: "28 kt" over
  * "28 kt at 400 ft" said the speed twice). The speed is said once: under a
  * word ("Breezy", against the drone's limit) the line carries it, "28 kt at

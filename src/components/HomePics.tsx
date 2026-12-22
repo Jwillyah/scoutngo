@@ -69,9 +69,15 @@ function Frame({ kind, children, ticks, top, topClass, data }: { kind: string; c
  * day), the event's end of the arc marked; a cloud band over it saying the
  * cover now and when it changes. Warm when the call is Likely or Possible.
  */
-export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }: { nowShare: number | null; eventShare: number; eventText: string; lit: boolean; band: string | null; nowText: string | null }) {
+export function SkyPic({ nowShare, eventShare, lit, band, nowText }: { nowShare: number | null; eventShare: number; lit: boolean; band: string | null; nowText: string | null }) {
   const arcY = (s: number) => 34 - Math.sin(clamp01(s) * Math.PI) * 28
-  const ticks: Tick[] = [...(nowShare === null || nowText === null || Math.abs(nowShare - eventShare) < 0.25 ? [] : [{ x: nowShare, text: nowText, tone: 'now' as const }]), { x: eventShare, text: eventText, tone: 'event' as const }]
+  /*
+   * SIMPLE-8d-2, 5 (14 Dec: "the Sky tile says sunrise once"). The tile's line
+   * says the event and its time ("sunset 5:05p · look WSW") and the arc's end
+   * said the time again under its dot. The line says it; the dot marks it on
+   * the arc, and the row under the arc keeps "now" alone.
+   */
+  const ticks: Tick[] = nowShare === null || nowText === null ? [] : [{ x: nowShare, text: nowText, tone: 'now' as const }]
   return (
     <Frame kind="sky" ticks={ticks} top={band === null ? undefined : <span className="hpic__band">{band}</span>} data={{ 'data-sky-art': lit ? 'lit' : 'muted' }}>
       <svg className={`hpic__svg${lit ? ' hpic--lit' : ''}`} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
@@ -87,7 +93,7 @@ export function SkyPic({ nowShare, eventShare, eventText, lit, band, nowText }: 
 /* ------------------------------------------------------------- bars */
 
 /** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
-export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null }) {
+export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null, keys = [] }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null; keys?: readonly { step: number; word: string }[] }) {
   /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), on the row above the bars (SIMPLE-8, 1.1). */
   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
   const w = W / Math.max(1, values.length)
@@ -123,7 +129,7 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
    * line). `note` ("tomorrow") follows the label on the same row.
    */
   const topRow =
-    scale === null && window === null && limitWords === null && note === null ? undefined : (
+    scale === null && window === null && limitWords === null && note === null && keys.length === 0 ? undefined : (
       <>
         {scale === null ? null : (
           <span className="hpic__scale num" data-scale>
@@ -145,6 +151,16 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
         {limitWords === null ? null : (
           <span className="hpic__limitt num" data-limit-words>
             {limitWords}
+          </span>
+        )}
+        {/* SIMPLE-8d-2, 5 ("the surf bars get a key"): the colours on the bars, each with the Surf page legend's word, at the row's right end. */}
+        {keys.length === 0 ? null : (
+          <span className="hpic__keys" data-bars-key>
+            {keys.map((k) => (
+              <span key={k.step} className="hpic__key" data-sq={k.step}>
+                {k.word}
+              </span>
+            ))}
           </span>
         )}
       </>

@@ -32,6 +32,7 @@
 .dsurf__bar[data-sq],
 .dsurf__part[data-sq],
 .sglass__key[data-sq]::before,
+.hpic__key[data-sq]::before,
 .sglass__how[data-sq],
 .sglass__step[data-sq] {
   background: var(--sq);

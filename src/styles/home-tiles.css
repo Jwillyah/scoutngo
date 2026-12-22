@@ -127,8 +127,9 @@
 }
 .homep__stripline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   min-width: 0;
   margin: 0;
 }
@@ -149,17 +150,20 @@
 .homep__stripline.homep__facts::before {
   content: none;
 }
-/* The name gives way before the window (flex-shrink 20 to 1): the time is the point. */
+/*
+ * SIMPLE-8d-2, 5 (14 Dec: "the alert line: wrap it, never past the right
+ * edge"). The name and the window were one line each with an ellipsis (the
+ * name gave way first), so at 320 px "Small Craft Advisory" read "Small
+ * Cr…". The rows stay two, stacked; each row's words wrap between words
+ * instead, the window going under the name when the two do not fit, and the
+ * strip grows a line. Nothing is cut and nothing leaves the strip.
+ */
 .homep__striphead,
 .homep__stripwhen {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .homep__striphead {
-  flex: 0 20 auto;
-  min-width: 4em;
+  flex: 0 1 auto;
 }
 .homep__stripwhen {
   flex: 0 1 auto;
@@ -172,12 +176,10 @@
   color: var(--grey-1);
   font-size: var(--text-sm);
 }
+/* The storm's measured fact (one fact, two parts at most, c0d2bf9) wraps like the rows above it: no ellipsis. */
 .homep__strip .homep__facts {
   display: block;
   margin-top: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* The NWS's own text, a tap away: a sheet over the home, its own scroll. */
 .halerts {
@@ -1269,6 +1271,29 @@
   white-space: nowrap;
   pointer-events: none;
 }
+/* SIMPLE-8d-2, 5: the Surf bars' key, the colours' words at the right end of the row above the bars (the swatch's colour: src/styles/surf-quality.css). */
+.hpic__keys {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.hpic__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: rgb(255 255 255 / 0.85);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.hpic__key::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  content: '';
+}
 /*
  * SIMPLE-8 (9 Dec: "limit 23" over the Drone tile's bars at 390 x 844): the
  * limit's words are on the row ABOVE the drawing (.hpic__top--window), at its
@@ -1364,6 +1389,21 @@
   }
   .hpic__draw {
     min-height: 0;
+  }
+  /*
+   * SIMPLE-8d-2, 5 (14 Dec: "the Tide tile's curve: give it its height back";
+   * the Sky tile's bottom labels cut). Seen by scripts/audit-home-fit.mjs on
+   * 82f36d0: at 390 x 664 with the advisory and fog strip a 19 px picture held
+   * its 13 px words under a 6.3 px curve, a flat line; at 375 x 667 the Sky
+   * tile's line took two rows and its words hung 10 px out of a 24 px picture.
+   * The Tide and Sky pictures are not charts with an axis (F6 is the bars'):
+   * their times are already on the tile's line ("High 12:56p", "sunset
+   * 5:05p"), and the dots mark them. So a short one drops its words and the
+   * curve and the arc take the whole picture. The bars keep theirs.
+   */
+  .hpic--tide .hpic__ticks,
+  .hpic--sky .hpic__ticks {
+    display: none;
   }
 }
 /*
