@@ -1,38 +1,64 @@
-SIMPLE-8d-2 4: the Surf page's week opens with one day: the strip on top (a tap picks the day), the day's header, three part cards, its hours as bars with each hour's wind and a cursor that reads the hour out, and a model-run line at the foot that says a dash because the marine forecast gives no run time
+SIMPLE-8d-2b 4: the Surf page's week opens with one day: the strip on top (a tap picks the day), the day's header, three part cards, its hours as bars with each hour's wind, tide and light, one cursor that moves all three, the picked day's Swell / Tide / Water / Light, and "Updated 9:12 AM" (the time this app fetched the forecast) at the foot
 
-Partly done (see below). Built from the batch's words: the mockup
-surfday.png is not in the repo. Applies on top of SIMPLE-8d-2 3.
+Built from the batch's words and Jwilly's decisions of 21 Dec: the mockup
+surfday.png is not in the repo. Applies on top of SIMPLE-8d-2 3 and the
+section 0 fixes and home fit.
 
-What is here. src/core/surfDayView.ts: partCards (Morning / Midday /
-Afternoon, each the part's step word, from dayParts, and its biggest called
-hour's size words; "—" and "not forecast" with no hour called), dayHeader
-("Tuesday · 2–3 ft · Fair by midday", dayQualityWords), modelRunLine.
-SurfGlass DayView, in the Week card above the range chart: the home's
-strip (the same component and selector, the picked day outlined and
-aria-pressed), the header, the part cards, and the day's hours 5 AM - 8 PM
-(each hour's own callOf, the series the page reads), each bar its size in
-its step colour with its wind under it. One cursor: a tap or a drag across
-the hours (pointer events, touch-action pan-y so an up or down drag stays
-the page's scroll) reads "9a · 2–3 ft · Fair · wind 8 kt" out.
+The day view (src/core/surfDayView.ts; src/components/SurfGlass.tsx
+DayView, in the Week card above the range chart): the home's strip (the
+same component and selector, the picked day outlined and aria-pressed),
+the header ("Wednesday · 2–3 ft · Fair by midday"), the part cards
+(Morning / Midday / Afternoon, each the part's step word and its biggest
+called hour's size; "—" and "not forecast" with no hour called), and the
+day's hours 5 AM - 8 PM (each hour's own callOf, the series the page
+reads), each bar its size in its step colour.
 
-The model-run line. Cause for the dash: the marine series (Open-Meteo
-Marine) carries no run time, and nothing in the app asks for one; the
-fetch time is not the run. modelRunLine says "Forecast from 12:20 AM ·
-next update ~1:20 PM" given a run and a next run, and "Forecast from — ·
-the forecast did not say when it was run" without; the page passes none.
+The picked day's tiles (Jwilly, 1). Before, the page's tiles were now's
+whatever day was picked. Swell: the day's primary swell from the page's
+own selectors (seaNow, swellRows), read now on today and at the day's
+noon hour on any other: height, period, direction. Tide: that day's highs
+and lows by the local date (dayTides; 12:00 AM Wednesday's low is
+Wednesday's, Monday's highs are not); no station within 50 km says "No
+tide station nearby" (tideNoneWords). Water: today's reading on today;
+any other day a dash and "not known", never today's number (dayWater).
+Light: first light, sunrise, sunset, last light of the picked day
+(dayLight, src/core/lastLight.ts civilDawn / civilDusk, read at the day's
+solar noon so suncalc reads that local day).
 
-Not done. Swell / Tide / Water / Light tiles for the picked day (the page's
-tiles are still now's); the cursor driving tide and light rows (only the
-hours' own row follows it); the run time itself (a new host or the model
-meta endpoint needs a fixture in scripts/gate/fixtures.mjs). The 7-day
-range chart stays under the day view (kept, not deleted): Jwilly to say
-whether the strip replaces it.
+One cursor (Jwilly, 2). A tap or a drag across the hours (pointer events,
+touch-action pan-y) sets one cursor state; every row reads it: the wind
+cell under the bar, the tide row (each hour's height, tideAt, straight
+between the curve's samples, none past it) and the light row (each hour
+dark, twilight or daylight, lightAt). The cursor's column lights through
+all three; the read-out says "9a · <size> · <quality> · wind <n> kt ·
+tide <n> ft · in daylight"; the Tide tile says the height at that hour and the
+Light tile moves a marker to where the hour sits between first and last
+light.
 
-Tests. tests/surfDayView.test.ts (new): the part cards, a part not called
-says so, the header, the run line with a run and with none.
+"Updated h:mm" (Jwilly, 3). The old line said "Forecast from — · the
+forecast did not say when it was run": the marine forecast gives no run
+time. It now says the time this app fetched the forecast, the sea's own
+freshness track (src/lib/useSurfSea.ts watchSurfSea dataAt), via
+formatClock; no fetch yet, "Updated —". No next-update estimate:
+modelRunLine is gone with its "next update ~" part.
+
+The 7-day range chart stays under the day view (kept, not deleted):
+Jwilly to say whether the strip replaces it.
+
+Tests. tests/surfDayView.test.ts: the part cards, the header; "Updated
+9:12 AM" and no "Forecast from" or "next update", a dash with none; the
+day's tides by local date; the water today and not known on any other
+day; the day's light in order, on that local day, sunrise and sunset at
+Virginia Beach on 22 Dec; tideAt between samples and null past the curve;
+lightAt's share and before / twilight / daylight / after.
 src/components/surfGlass.test.tsx: the page opened from a home tap is on
-the Week tab with that day's view, the day picked on the strip and
-outlined on the chart, Wednesday's header, three part cards, the bars;
-opened any other way it is today's, and the run line is the dash.
+the Week tab with that day's view; the four tiles are Wednesday's
+(Wednesday's turns, never Monday's 3.1 ft; the swell 8 s E; the water
+"— not known" while today says 54°; first light to last light); no
+station: "No tide station nearby" and no tide row; the cursor on 9 AM
+lights the wind, tide and light cells of that column, the read-out, the
+Tide tile's "9a: <that cell's height> ft" and the light marker, which
+moves back at an earlier hour; "Updated 9:12 AM" from the sea's track. All fail on the old code
+(no tiles, no cursor rows, modelRunLine's line).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

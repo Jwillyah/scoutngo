@@ -1,20 +1,18 @@
-# SIMPLE-8d-2: parked at the 19:07 stop (21 Dec)
+# SIMPLE-8d-2: what is left after 8d-2b (21 Dec, 23:01 stop)
 
-Section 0 landed (9b106ef). Nothing below has been through the gate. Each
-patch is in `docs/patches/` with its message beside it.
+Landed: 0 (9b106ef, then bbd60df), 3 (2f2b542), 5 (adeb0e5), 1–2 (ce6f1eb).
 
 | Section | Patch | Applies on | State |
 |---|---|---|---|
-| 1–2 weather map | `8d2-weather-map.patch` | 9b106ef | Dry run: weather map fails 4 looks, Wind on 7 days at day 6 says "No wind here" (Clouds and Rain draw). Cause not found; wind grid days were raised to 8 and it still fails. Fix or park days 4–7 wind. |
-| 3 surf week strip | `8d2-surf-week.patch` | 9b106ef | Dry run clean (13 audits, home fit on the last run). Ready to gate. |
-| 4 surf day view | `8d2-surf-day.patch` | 9b106ef + surf-week | Partly: day view, hour bars, cursor done; the day's Swell/Tide/Water/Light tiles, the cursor driving tide and light, and the model-run time (no source yet; the line says "Forecast from —") not done. |
-| 5 home fit | `8d2-home-fit.patch` | 9b106ef | Home fit fails 2 checks at 375x667 tab with the advisory + fog strip: the Sky arc is 10.5 px because "sunset 5:05p · look WSW" wraps. Six audits aborted on a mid-build edit and need rerunning. Its message says the fix is complete; amend before committing. |
+| 4 surf day view | `docs/patches/8d2-surf-day.patch` | ce6f1eb | Refused by the gate at 22:50 on the abroad audit: "Bali: the surf page still says "Asking for the tide…" after 8 s". Every other audit passed (gesture on its rerun). Outside the US there is no NOAA station, so the day's Tide tile should say "No tide station nearby" (tideNoneWords), not wait. Fix that, then gate. Full vitest passed (7199). |
 | 6 sky cams | none | | Not started. |
 | 7 settings, day sheet, calendar | none | | Not started. |
 
-Already done by 8d-1, skipped: tiles fade in (270bbc8), the satellite frame
-time (dc5a063), live satellite frames 10 min apart (useSkyFrames), Clouds and
-Rain Live audited at zoom 3/6/9 (270bbc8).
-
-The mockups `surfweek2.png` and `surfday.png` are not in the repo; sections 3
-and 4 were built from the batch text.
+Open from the landed sections, for Jwilly:
+- Sun page: the phase from the −4° glow to sunrise is now called "Dawn glow" (one string, `SUN_PHASE_WORD`).
+- High Surf waves are said in feet as issued, even with metres set.
+- Weather tile at 320 px: "WEATHER" runs into "Now" and "H 59° · L 59°" into the first hour (on the base too; the audit checks clipping, not overlap).
+- Drone tile at 375×667 with advisory + fog: its chart is 11.6 px and drops its scale labels; the line says "limit 23", the chart "limit 23 kt".
+- Weather map: wind days 4–7 come from ECMWF IFS 0.25° (GFS also answered), two requests per block on 7d.
+- Gate fake: `scripts/openMeteoFake.mjs` counts `forecast_days` from its fixed 30 Oct while the weather map audit's clock is 2 Nov, so a `forecast_days` ask there comes up 3 days short.
+- Surf page: the 7-day range chart is still under the new day view. Should the strip replace it?
