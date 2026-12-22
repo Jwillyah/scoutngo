@@ -1,0 +1,587 @@
+diff --git a/api/noaa.ts b/api/noaa.ts
+index 3a81f0b..6cb5008 100644
+--- a/api/noaa.ts
++++ b/api/noaa.ts
+@@ -12,7 +12,7 @@
+  *
+  * WHAT IT RECEIVES, AS A POST BODY (never the URL: Vercel keeps request
+  * paths, query strings included; tests/apiBodies.test.ts): `ask`, one of
+- * five shapes, and a place already snapped by the phone: `at`, the centre of a 0.02° cell (odd hundredths: 36.85,
++ * five shapes with a place (and, SIMPLE-8d-2c 5.3, two with none: `gmgsi`, a world map tile at zoom 0 to 3, and `gmgsi-times`), the place already snapped by the phone: `at`, the centre of a 0.02° cell (odd hundredths: 36.85,
+  * -75.99), or `bbox`, a box on the 0.02° grid (even hundredths). Anything
+  * finer, or off the grid, is refused here, so a precise pin can never be
+  * passed on. The upstream request carries the project's
+@@ -74,9 +74,47 @@ export function upstreamFor(body: unknown): Checked {
+     const p = new URLSearchParams({ service: 'WMS', version: '1.3.0', request: 'GetMap', layers: LIGHTNING_LAYER, styles: '', crs: 'EPSG:4326', bbox: b.join(','), width: LIGHTNING_PX, height: LIGHTNING_PX, format: 'image/png', transparent: 'true', time })
+     return { ok: true, upstream: `${NOWCOAST_WMS}?${p.toString()}`, accept: 'image/png' }
+   }
++  /*
++   * SIMPLE-8d-2c, 5.3: the Clouds layer at world zoom, NOAA/NESDIS's global
++   * mosaic of the geostationary satellites (GMGSI, longwave infrared, hourly)
++   * on nowCOAST. A map tile at zoom 0 to GMGSI_MAX_Z only: a quarter of the
++   * world at its finest, never a place. `gmgsi-times` asks which hours are
++   * published (the capabilities' time dimension), so the tag says the frame
++   * really drawn.
++   */
++  if (ask === 'gmgsi') {
++    const [z, x, y] = [q.z, q.x, q.y].map((v) => (typeof v === 'number' && Number.isInteger(v) ? v : -1))
++    const time = str(q.time) ?? ''
++    if (!(z >= 0 && z <= GMGSI_MAX_Z && x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z)) return { ok: false, status: 400, message: `Expected a map tile at zoom 0 to ${GMGSI_MAX_Z}.` }
++    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(time)) return { ok: false, status: 400, message: 'Expected an hour.' }
++    const p = new URLSearchParams({ service: 'WMS', version: '1.3.0', request: 'GetMap', layers: GMGSI_LAYER, styles: '', crs: 'EPSG:3857', bbox: tileBox3857(z, x, y), width: '256', height: '256', format: 'image/png', transparent: 'true', time })
++    return { ok: true, upstream: `${NOWCOAST_SAT_WMS}?${p.toString()}`, accept: 'image/png' }
++  }
++  if (ask === 'gmgsi-times') return { ok: true, upstream: `${NOWCOAST_SAT_WMS}?service=WMS&version=1.3.0&request=GetCapabilities`, accept: 'application/xml' }
+   return { ok: false, status: 400, message: 'Not a question this app asks.' }
+ }
+ 
++/** nowCOAST's satellite WMS and its GMGSI longwave layer (verified 22 Dec: hourly time dimension, EPSG:3857, grey and alpha PNG). */
++export const NOWCOAST_SAT_WMS = 'https://nowcoast.noaa.gov/geoserver/satellite/wms'
++export const GMGSI_LAYER = 'global_longwave_imagery_mosaic'
++/** The deepest zoom asked: at 4 and in the app draws GOES-East's 10-minute frames. */
++export const GMGSI_MAX_Z = 3
++
++/** A web-mercator tile's box, metres, as a WMS 1.3.0 EPSG:3857 bbox (minx,miny,maxx,maxy). */
++export function tileBox3857(z: number, x: number, y: number): string {
++  const half = 20037508.342789244
++  const size = (2 * half) / 2 ** z
++  return [-half + x * size, half - (y + 1) * size, -half + (x + 1) * size, half - y * size].map((v) => v.toFixed(2)).join(',')
++}
++
++/** The published hours of the GMGSI layer, newest last, from nowCOAST's capabilities. */
++export function gmgsiTimes(xml: string): string[] {
++  const at = xml.indexOf(`<Name>${GMGSI_LAYER}</Name>`)
++  if (at < 0) return []
++  const dim = /<Dimension name="time"[^>]*>([^<]*)<\/Dimension>/.exec(xml.slice(at))
++  return (dim?.[1] ?? '').split(',').map((t) => t.trim().replace(/\.000Z$/, 'Z')).filter((t) => /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(t))
++}
++
+ /*
+  * A Vercel Web Handler. POST is the only export, reading a JSON body; Vercel
+  * answers any other method with 405 before this module is reached.
+@@ -97,6 +135,11 @@ export async function POST(request: Request): Promise<Response> {
+   } catch {
+     return new Response(JSON.stringify({ error: true, reason: 'The weather service did not answer.' }), { status: 504, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+   }
++  if ((body as { ask?: unknown } | null)?.ask === 'gmgsi-times') {
++    /* The hours alone, not the 46 kB capabilities. */
++    const times = r.ok ? gmgsiTimes(await r.text()) : []
++    return new Response(JSON.stringify({ times }), { status: r.ok ? 200 : 502, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
++  }
+   /* A POST is not kept by the CDN; the phone keeps its own answers (a point's office for the session, alerts for minutes). */
+   return new Response(await r.arrayBuffer(), { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream', 'cache-control': 'no-store' } })
+ }
+diff --git a/docs/privacy/requests.md b/docs/privacy/requests.md
+index 1182bf7..966ae63 100644
+--- a/docs/privacy/requests.md
++++ b/docs/privacy/requests.md
+@@ -34,6 +34,7 @@ nothing (`tests/apiNoLogs.test.ts`).
+ | Trees, buildings, hazards, open ground, best-sky spots | overpass.kumi.systems, overpass.private.coffee, overpass-api.de | every box in the query **rounded outward to 0.01°** (about 1 km; was unrounded), in the POST body; the answer is cut back to the precise box on the phone | no | `src/lib/overpassClient.ts:103`, `:124` snapOverpassQuery, `:152` keepInside; callers `src/lib/overpass.ts:45`, `src/lib/trees.ts:30`, `src/lib/place.ts:47`, `src/lib/buildings.ts:43`, `src/lib/openGroundQuery.ts:55`, `src/lib/bestSkyOsm.ts:80` |
+ | Map, terrain, aerial and lidar tiles | server.arcgisonline.com, tiles.openfreemap.org, s3.amazonaws.com, state imagery hosts, imagery.nationalmap.gov, s3-us-west-2…, overturemaps… | a map cell (z/x/y or a tile box): marked as tiles, exempt | no (tiles) | `src/lib/offlineSources.ts:11`, `:17`; `src/data/imagerySources.ts:45` |
+ | Rain and cloud layers | api.librewxr.net, gibs.earthdata.nasa.gov, mesonet.agron.iastate.edu (radar tiles) | map cells: marked as tiles | no (tiles) | `src/lib/worldRain.ts:20`; `src/lib/skyObsData.ts:261` |
++| Clouds at world zoom (0 to 3): NOAA/NESDIS's global geostationary mosaic (GMGSI, longwave, hourly), and its list of published hours | this app (`/api/noaa`), then nowcoast.noaa.gov | a map tile at zoom 0 to 3 (a quarter of the world at its finest) and an hour, in a POST body; the function refuses zoom 4 and finer; no place | yes (since 8d-2c) | `api/noaa.ts` (ask `gmgsi`, `gmgsi-times`); `src/lib/gmgsiLayer.ts`; `src/core/gmgsi.ts` |
+ 
+ ## No coordinates
+ 
+diff --git a/docs/sources-licenses.md b/docs/sources-licenses.md
+index 2523018..f0e02ab 100644
+--- a/docs/sources-licenses.md
++++ b/docs/sources-licenses.md
+@@ -21,6 +21,7 @@ Status: **ok** used within its terms as far as we know · **fix** something to c
+ | NOAA NDBC (buoys) | Buoy wave height, period, direction and water temperature | US public domain | NOAA National Data Buoy Center | No | None published | **ok** |
+ | USGS Water Services (river gauges) | River and estuary water temperature at gauges within 5 km | US public domain | U.S. Geological Survey | No | None published | **ok** |
+ | Aviation Weather Center (METARs, PIREPs) | Airport station reports and pilot reports of cloud | US public domain | NOAA Aviation Weather Center | No | About 100 requests a minute | **ok** |
++| NOAA/NESDIS GMGSI (via nowCOAST) | The global satellite cloud mosaic on the map, zoomed out to the world | US government public domain | Clouds: NOAA/NESDIS GMGSI via nowCOAST | No | None stated | **ok** |
+ | NASA GIBS | Satellite cloud pictures (GOES) on the map and for Sky color | NASA open data; no restrictions | Imagery: NASA EOSDIS GIBS | No | None stated | **ok** |
+ | Iowa Environmental Mesonet | Weather balloon soundings, radar along the sun’s line, station history, SPC watches | Free, public | Iowa Environmental Mesonet, Iowa State University | No | Fair use | **ok** |
+ | LibreWXR | Radar and satellite rain on the map | CC BY 4.0 | Radar: LibreWXR (CC BY 4.0) | No | None stated | **ok** |
+diff --git a/scripts/audit-weather-map.mjs b/scripts/audit-weather-map.mjs
+index 9305971..91125f7 100644
+--- a/scripts/audit-weather-map.mjs
++++ b/scripts/audit-weather-map.mjs
+@@ -104,7 +104,7 @@ const ENTRIES = [
+ const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
+ /* SIMPLE-8c: the card's one tag, by layer. */
+ /* SIMPLE-8d-2, 2: days 4-7 of 7 days are "LESS SURE". */
+-const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST|LESS SURE)$/ }
++const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^((SATELLITE|GOES-EAST|GMGSI) · \d{1,2}:\d{2}[ap]?|(SATELLITE|GOES-EAST|GMGSI) · LIVE|FORECAST|LESS SURE)$/ }
+ /*
+  * SIMPLE-8d-2c, 3: THE GATE'S ONE CLOCK. This page clock was 2 Nov 20:00 while the gate's Open-Meteo stand-in
+  * answers forecast_days from FIXTURE_NOW (30 Oct 11:30): eight days of it ended 6 Nov 23:00, three days short of
+@@ -234,7 +234,7 @@ function todayCheck(where, t) {
+   /* The satellite's frame time is what the big time says on Clouds (bigTimeShown): read its day from the tag's frame only when it is the at. */
+   const named = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time)
+   looked.today = (looked.today ?? 0) + 1
+-  if (named && day(at) === day(t.now) && !/^SATELLITE/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
++  if (named && day(at) === day(t.now) && !/^(SATELLITE|GOES-EAST|GMGSI) ·/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
+   if (!named && !/^Now /.test(t.v3.time) && day(at) !== day(t.now)) fail(`${where}: the big time says "${t.v3.time}" for another day (${t.v3.at}) without its name`)
+ }
+ /*
+@@ -568,10 +568,10 @@ function checkState(name, want, s) {
+      * read off the tag; every other layer keeps "Now 3:00p".
+      */
+     const frames = satelliteFrameClocks(s.now)
+-    if (s.v3.tag !== null && /^SATELLITE · \d/.test(s.v3.tag)) {
++    if (s.v3.tag !== null && /^(SATELLITE|GOES-EAST) · \d/.test(s.v3.tag)) {
+       looked.frameTimes += 1
+       if (s.v3.time === null || !frames.includes(s.v3.time)) fail(`${name}: on a satellite frame the card's time reads "${s.v3.time}", not the frame's (${frames.join(' or ')})`)
+-      if (!frames.some((f) => s.v3.tag === `SATELLITE · ${f}`)) fail(`${name}: the satellite tag "${s.v3.tag}" is not the fixture's frame (${frames.join(' or ')})`)
++      if (!frames.some((f) => s.v3.tag.replace(/^\S+ · /, '') === f)) fail(`${name}: the satellite tag "${s.v3.tag}" is not the fixture's frame (${frames.join(' or ')})`)
+     } else if (s.v3.time === null || !/^(Now|Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}:\d{2}[ap]$/.test(s.v3.time)) fail(`${name}: the card's time reads "${s.v3.time}"`)
+     if (/blend|surface|ecmwf|gfs|hrrr/i.test(`${s.v3.tag} ${s.v3.bubbleText}`)) fail(`${name}: jargon on the card or the bubble: "${s.v3.tag}" / "${s.v3.bubbleText}"`)
+     v3Fit(name, s.v3)
+diff --git a/scripts/gate/fixtures.mjs b/scripts/gate/fixtures.mjs
+index befeada..d0019d2 100644
+--- a/scripts/gate/fixtures.mjs
++++ b/scripts/gate/fixtures.mjs
+@@ -51,6 +51,10 @@ const IMAGERY = await (async () => {
+   return Buffer.from(await encodePng({ width: size, height: size, data }))
+ })()
+ const OVERLAY = Buffer.from(await encodePng({ width: 256, height: 256, data: new Uint8ClampedArray(256 * 256 * 4) }))
++/* SIMPLE-8d-2c, 5.3: a GMGSI tile and the hours its capabilities publish. */
++const GMGSI_TILE = Buffer.from(await encodePng({ width: 256, height: 256, data: new Uint8ClampedArray(256 * 256 * 4).map((_, k) => (k % 4 === 3 ? 128 : 200)) }))
++const GMGSI_HOURS = Array.from({ length: (Date.parse('2027-02-01T00:00:00Z') - Date.parse('2026-10-01T00:00:00Z')) / 3_600_000 }, (_, i) => new Date(Date.parse('2026-10-01T00:00:00Z') + i * 3_600_000).toISOString())
++const GMGSI_CAPS = `<?xml version="1.0"?><WMS_Capabilities><Capability><Layer><Layer queryable="1" opaque="0"><Name>global_longwave_imagery_mosaic</Name><Dimension name="time" units="ISO8601" nearestValue="1">${GMGSI_HOURS.join(',')}</Dimension></Layer></Layer></Capability></WMS_Capabilities>`
+ 
+ /*
+  * RAIN THAT MOVES (Batch SIMPLE-4, Section 2.2). Every LibreWXR frame is a
+@@ -333,6 +337,13 @@ export async function answer(href) {
+   /* The SPC outlooks, watches and discussions: none over anywhere in the fixture's world. */
+   if (host === 'www.spc.noaa.gov' || (host === 'mesonet.agron.iastate.edu' && u.pathname.startsWith('/api/1/'))) return json({ type: 'FeatureCollection', features: [] }, 'no SPC risk')
+   if (host === 'mesonet.agron.iastate.edu' && u.pathname.endsWith('/USCOMP/n0q_0.json')) return json({ meta: { product: 'N0Q', site: 'USCOMP', valid: new Date(Math.floor(FIXTURE_NOW.getTime() / 300_000) * 300_000).toISOString().replace('.000', '') } }, 'radar composite time')
++  /*
++   * SIMPLE-8d-2c, 5.3: GMGSI on nowCOAST, through /api/noaa. Its capabilities list every hour of
++   * the audits' clocks (October 2026 to January 2027) for the longwave mosaic; a tile is an even
++   * pale grey, half clear, so a screenshot shows where the world's mosaic is drawn.
++   */
++  if (host === 'nowcoast.noaa.gov' && u.pathname === '/geoserver/satellite/wms' && /getcapabilities/i.test(u.searchParams.get('request') ?? '')) return text(GMGSI_CAPS, 'application/xml', 'GMGSI hours')
++  if (host === 'nowcoast.noaa.gov' && u.pathname === '/geoserver/satellite/wms' && u.searchParams.get('layers') === 'global_longwave_imagery_mosaic') return { status: 200, type: 'image/png', body: GMGSI_TILE, fixture: 'GMGSI clouds' }
+   /* Lightning: no strikes in the fixture's world (a clear map). */
+   if (host === 'nowcoast.noaa.gov') return { status: 200, type: 'image/png', body: OVERLAY, fixture: 'no lightning' }
+   /* Batch Map, Section 5: the world's rain (LibreWXR, RainViewer v2 API): frames every 10 minutes to the fixture's now, then three nowcast frames (Batch SIMPLE-4, Section 2.2). */
+diff --git a/src/components/MapView.tsx b/src/components/MapView.tsx
+index 7350090..d90c4d6 100644
+--- a/src/components/MapView.tsx
++++ b/src/components/MapView.tsx
+@@ -54,6 +54,8 @@ import {
+ import { GOES_ATTRIBUTION, goesBandFor, GOES_MAX_TILE_ZOOM } from '../core/goes.ts'
+ import { classificationOf } from '../core/lighting.ts'
+ import { goesTileUrl } from '../lib/goesLayer.ts'
++import { GMGSI_PROTOCOL, gmgsiProtocol, gmgsiTemplate } from '../lib/gmgsiLayer.ts'
++import { GMGSI_BELOW_ZOOM, GMGSI_MAX_TILE_ZOOM } from '../core/gmgsi.ts'
+ import { frameTemplate, frameTileUrl, radarTemplate, RADAR_MAX_ZOOM } from '../lib/radarLayer.ts'
+ import {
+   labelDistances,
+@@ -136,6 +138,8 @@ maplibregl.addProtocol(PROTOCOL, loadTile)
+ /* Batch MAP2, Section 3: the world's rain through the phone, with the sources whose terms do not allow reuse cleared (src/lib/worldRain.ts). */
+ maplibregl.addProtocol(RAIN_PROTOCOL, rainMaskProtocol)
+ maplibregl.addProtocol(RAIN_PROTOCOL_ESTIMATE, rainMaskProtocol)
++/* SIMPLE-8d-2c, 5.3: the Clouds layer at world zoom, GMGSI through this app's NOAA function (src/lib/gmgsiLayer.ts). */
++maplibregl.addProtocol(GMGSI_PROTOCOL, gmgsiProtocol)
+ 
+ /**
+  * The map canvas as a JPEG data URL, downscaled if it is over the configured
+@@ -930,6 +934,8 @@ interface MapViewProps {
+    * no satellite image of the future and the layer must not pretend otherwise.
+    */
+   skyFrameAt?: Date | null
++  /** SIMPLE-8d-2c, 5.3: the GMGSI hour drawn under zoom 4 (src/core/gmgsi.ts gmgsiFrame); null, none published yet: nothing drawn there. */
++  gmgsiAt?: Date | null
+   /** The forecast cloud cells, empty unless the scrubber is in the future. */
+   skyForecast?: readonly ForecastCell[]
+   /** How solid to draw them, which falls with how far ahead they are. */
+@@ -1472,6 +1478,7 @@ export function MapView({
+   showBuildings = false,
+   buildings = null,
+   skyFrameAt = null,
++  gmgsiAt = null,
+   skyForecast = [],
+   skyForecastOpacity = 0.5,
+   rainCells = null,
+@@ -1512,6 +1519,8 @@ export function MapView({
+   /* The credits sheet, open with its lines, or null (MapCredits.tsx). */
+   const [credits, setCredits] = useState<string[] | null>(null)
+   const map = useRef<maplibregl.Map | null>(null)
++  /* SIMPLE-8d-2c, 5.3: the GMGSI template the source has, so an effect run for the fade or the band does not retile it. */
++  const gmgsiTiles = useRef<string | null>(null)
+   const venueMarker = useRef<maplibregl.Marker | null>(null)
+   /* SIMPLE-8d-2, 1: the forecast cloud's two images, the one in front and the picture it holds. */
+   const cloudFront = useRef<string>(CLOUD_FIELD_SOURCE)
+@@ -2000,9 +2009,19 @@ export function MapView({
+            * and this app already has a map.
+            */
+           /* SIMPLE-8d-0, 3: each tile fades in as it lands (never a hard blank square popping to picture). */
++          /* SIMPLE-8d-2c, 5.3: from zoom 4; under it the world's mosaic (below). */
++          minzoom: GMGSI_BELOW_ZOOM,
+           paint: { 'raster-opacity': 0.55, 'raster-fade-duration': SAT_FADE_MS },
+         })
+       }
++      /*
++       * SIMPLE-8d-2c, 5.3: zoom 0 to 3, NOAA's global mosaic of the
++       * geostationary satellites (GMGSI, longwave, hourly), so the world has
++       * cloud past GOES-East's disk. Its hour comes with gmgsiAt.
++       */
++      gmgsiTiles.current = null
++      instance.addSource(`${GOES_SOURCE}-global`, { type: 'raster', tiles: [gmgsiTemplate(new Date(0))], tileSize: 256, maxzoom: GMGSI_MAX_TILE_ZOOM, attribution: 'Clouds: NOAA/NESDIS GMGSI via nowCOAST' })
++      instance.addLayer({ id: `${GOES_SOURCE}-global`, type: 'raster', source: `${GOES_SOURCE}-global`, maxzoom: GMGSI_BELOW_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.55, 'raster-fade-duration': SAT_FADE_MS } })
+ 
+       /*
+        * The forecast grid sits with the satellite, under everything this app
+@@ -3707,6 +3726,19 @@ export function MapView({
+       )
+       instance.setPaintProperty(id, 'raster-opacity', skyFrameAt !== null ? 0.55 : 0.55 * (1 - skyFade))
+     }
++    /* SIMPLE-8d-2c, 5.3: under zoom 4 (the layer's own maxzoom), the world's mosaic at its published hour; none published, nothing. */
++    const global = `${GOES_SOURCE}-global`
++    if (instance.getLayer(global) !== undefined) {
++      instance.setLayoutProperty(global, 'visibility', satellite && gmgsiAt !== null ? 'visible' : 'none')
++      instance.setPaintProperty(global, 'raster-opacity', skyFrameAt !== null ? 0.55 : 0.55 * (1 - skyFade))
++      const src = instance.getSource(global) as { setTiles?: (tiles: string[]) => void } | undefined
++      /* Retiled only for a new hour: the same template again drops the tiles it has and asks them all again. */
++      const tpl = satellite && gmgsiAt !== null ? gmgsiTemplate(gmgsiAt) : null
++      if (tpl !== null && gmgsiTiles.current !== tpl) {
++        gmgsiTiles.current = tpl
++        src?.setTiles?.([tpl])
++      }
++    }
+ 
+     /*
+      * RETILED FOR THE FRAME, which is what makes the scrub animate. maplibre
+@@ -3744,7 +3776,7 @@ export function MapView({
+       instance.off('error', onError)
+       instance.off('sourcedata', onData)
+     }
+-  }, [showSky, skyLayer, sunAltitude, skyFrameAt, skyFadeFrameAt?.getTime(), skyFade, ready, satRetry]) // eslint-disable-line react-hooks/exhaustive-deps
++  }, [showSky, skyLayer, sunAltitude, skyFrameAt, skyFadeFrameAt?.getTime(), skyFade, ready, satRetry, gmgsiAt?.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps
+ 
+   /*
+    * THE FORECAST GRID, which is what the future looks like.
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 22c3437..9f49d2f 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -1,3 +1,5 @@
++import { CLOUD_SOURCE_WORD, cloudSource, gmgsiFrame } from '../core/gmgsi.ts'
++import { useGmgsiTimes } from '../lib/gmgsiLayer.ts'
+ import { buildingsBox, type Box as BuildingsBox } from '../core/buildingsBox.ts'
+ import { lazyPage } from '../lib/lazyPage.ts'
+ import { skyWordNowFor } from '../lib/skyWordNow.ts'
+@@ -80,7 +82,7 @@ import { LIGHT_OVER_DEG, nextLight, nightLine } from '../core/afterDark.ts'
+ import { locateOnce, locateWords } from '../lib/locateOnce.ts'
+ import type { SetupTarget } from '../lib/mode.ts'
+ import { GROUND_WIND_METERS, type WindHeight } from '../core/windHeight.ts'
+-import type { SkyLayerKind } from '../core/skyLayer.ts'
++import { satelliteDrawn, type SkyLayerKind } from '../core/skyLayer.ts'
+ import { goesBandFor, zoomAdvice } from '../core/goes.ts'
+ import { boundaryNote } from '../core/skyTime.ts'
+ import { phaseAt } from '../core/nightWindow.ts'
+@@ -2413,14 +2415,19 @@ export function PlanMode({
+   const v3Stops = useMemo(() => (radarLiveOn && radarFrameList !== null ? radarFrameList.map((f) => f.at.getTime()).filter((t) => t >= v3Span.from - 600_000 && t <= v3Span.to + 600_000) : null), [radarLiveOn, radarFrameList, v3Span])
+   /* The frame on show: its own kind from the list; before the list has come, a scan time already past is a scan. */
+   const v3Frame = !radarLiveOn || radarShown === null ? null : (radarFrameList?.find((f) => f.at.getTime() === radarShown.getTime())?.kind ?? (radarShown.getTime() <= Date.now() ? 'radar' : 'nowcast'))
++  /* SIMPLE-8d-2c, 5.3: under zoom 4 the Clouds layer is the world's mosaic (GMGSI, hourly), its hour the newest published at or before the frame (src/core/gmgsi.ts). */
++  const gmgsiTimesList = useGmgsiTimes(satelliteDrawn(showSky, skyLayer, sky.frameAt))
++  const gmgsiAt = useMemo(() => (sky.frameAt === null || gmgsiTimesList === null ? null : gmgsiFrame(sky.frameAt, gmgsiTimesList)), [sky.frameAt, gmgsiTimesList])
++  const cloudSrc = cloudSource(mapZoom)
+   const v3Tag = sourceTag({
+     layer: chipLayer,
+     range: mapRange,
+     radarFrame: v3Frame,
+     /* The wind's number at now leaned to the spot's station (the one wind now): real data. */
+     stationNow: windHeadline !== null && stationObs !== null && v3At !== null && Math.abs(v3At - Date.now()) <= NOW_SLACK_MS,
+-    satellite: sky.source.kind === 'satellite' && sky.frameAt !== null,
+-    satelliteAt: sky.frameAt,
++    satellite: sky.source.kind === 'satellite' && sky.frameAt !== null && (cloudSrc === 'goes' || gmgsiAt !== null),
++    satelliteAt: cloudSrc === 'gmgsi' ? gmgsiAt : sky.frameAt,
++    satelliteWord: CLOUD_SOURCE_WORD[cloudSrc],
+     timeZone: tz,
+     /* SIMPLE-8d-2, 2: days 4-7 say "less sure". */
+     lessSure: v3At !== null && lessSure(v3At, stripNow.getTime()),
+@@ -3502,6 +3509,7 @@ export function PlanMode({
+             showBuildings={showBuildings}
+             buildings={buildingData}
+             skyFrameAt={sky.frameAt}
++            gmgsiAt={gmgsiAt}
+             skyFadeFrameAt={sky.fadeFrameAt}
+             skyFade={sky.fade}
+             skyForecast={sky.cells}
+diff --git a/src/core/credits.ts b/src/core/credits.ts
+index bb4606a..b27b4e8 100644
+--- a/src/core/credits.ts
++++ b/src/core/credits.ts
+@@ -196,6 +196,18 @@ export const CREDITS: readonly Credit[] = [
+     status: 'ok',
+     link: 'https://aviationweather.gov/data/api/',
+   },
++  /* SIMPLE-8d-2c, 5.3: the Clouds layer at world zoom. */
++  {
++    name: 'NOAA/NESDIS GMGSI (via nowCOAST)',
++    hosts: ['nowcoast.noaa.gov', 'this app (/api/noaa)'],
++    use: 'The global satellite cloud mosaic on the map, zoomed out to the world',
++    license: 'US government public domain',
++    attribution: 'Clouds: NOAA/NESDIS GMGSI via nowCOAST',
++    key: 'No',
++    rate: 'None stated',
++    status: 'ok',
++    link: 'https://nowcoast.noaa.gov/',
++  },
+   {
+     name: 'NASA GIBS',
+     hosts: ['gibs.earthdata.nasa.gov'],
+diff --git a/src/core/gmgsi.ts b/src/core/gmgsi.ts
+new file mode 100644
+index 0000000..f30f0c1
+--- /dev/null
++++ b/src/core/gmgsi.ts
+@@ -0,0 +1,44 @@
++/*
++ * THE CLOUDS AT WORLD ZOOM (SIMPLE-8d-2c, 5.3; phone check 22 Dec 10:10 AM).
++ *
++ * GOES-East sees the Americas and the Atlantic. Zoomed out to the world, the
++ * Clouds layer ended at its disk in a dark edge. From zoom 0 to 3 the layer is
++ * NOAA/NESDIS's Global Mosaic of Geostationary Satellite Imagery (GMGSI):
++ * every geostationary satellite stitched into one picture, longwave infrared
++ * (it sees cloud by its temperature, day and night alike: at world zoom half
++ * the world is always dark, where a visible band shows nothing), once an hour,
++ * from nowCOAST through this app's function (api/noaa.ts, ask 'gmgsi': a map
++ * tile only). From zoom 4 GOES-East's 10-minute frames, as before.
++ *
++ * The tag names the source and the frame really drawn: the newest published
++ * hour at or before the time on show, from the service's own list of hours.
++ */
++
++/** Zoom 0 up to (not including) this: GMGSI. From it: GOES-East. */
++export const GMGSI_BELOW_ZOOM = 4
++/** The deepest tile asked of GMGSI (the function refuses deeper). */
++export const GMGSI_MAX_TILE_ZOOM = GMGSI_BELOW_ZOOM - 1
++
++/** Which satellite picture the Clouds layer draws at a map zoom. */
++export const cloudSource = (zoom: number): 'gmgsi' | 'goes' => (zoom < GMGSI_BELOW_ZOOM ? 'gmgsi' : 'goes')
++
++/** The tag's source word for each. */
++export const CLOUD_SOURCE_WORD: Record<'gmgsi' | 'goes', string> = { gmgsi: 'GMGSI', goes: 'GOES-EAST' }
++
++/**
++ * The GMGSI hour to draw for a time on show: the newest published hour
++ * (ISO, on the hour, "2026-12-22T16:00:00Z") at or before it; null when none
++ * is (the list not in yet, or the time before them all: nothing is drawn and
++ * nothing is said).
++ */
++export function gmgsiFrame(at: Date, published: readonly string[]): Date | null {
++  let best: number | null = null
++  for (const t of published) {
++    const ms = Date.parse(t)
++    if (Number.isFinite(ms) && ms <= at.getTime() && (best === null || ms > best)) best = ms
++  }
++  return best === null ? null : new Date(best)
++}
++
++/** A frame's stamp as the function takes it. */
++export const gmgsiStamp = (at: Date): string => `${at.toISOString().slice(0, 13)}:00:00Z`
+diff --git a/src/core/locationGate.ts b/src/core/locationGate.ts
+index eb80fac..b30352c 100644
+--- a/src/core/locationGate.ts
++++ b/src/core/locationGate.ts
+@@ -83,7 +83,7 @@ export const OVERPASS_STEP_DEG = 0.01
+  * launch (docs/privacy/requests.md).
+  */
+ export const NOAA_FN = '/api/noaa'
+-export type NoaaAsk = { ask: 'points' | 'zones-marine' | 'zones-public' | 'alerts'; at: string } | { ask: 'lightning'; bbox: string; time: string }
++export type NoaaAsk = { ask: 'points' | 'zones-marine' | 'zones-public' | 'alerts'; at: string } | { ask: 'lightning'; bbox: string; time: string } | { ask: 'gmgsi'; z: number; x: number; y: number; time: string } | { ask: 'gmgsi-times' }
+ /** weather.gov /points: the forecast office, its grid square and its station list. */
+ export const nwsPointsAsk = (at: { lat: number; lon: number }): NoaaAsk => ({ ask: 'points', at: urlPoint(at) })
+ /** weather.gov /zones?type=marine|public&point=. */
+diff --git a/src/core/weatherMapV3.ts b/src/core/weatherMapV3.ts
+index 7a927c9..916bcdd 100644
+--- a/src/core/weatherMapV3.ts
++++ b/src/core/weatherMapV3.ts
+@@ -172,15 +172,17 @@ export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
+ /* Blue, the forecast's colour; "FORECAST · LESS SURE" did not fit beside the four ranges at 390 px (21 Dec dry run). */
+ export const LESS_SURE_TAG: Tag = { text: 'LESS SURE', kind: 'forecast' }
+ /* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
+-export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string; lessSure?: boolean }): Tag {
++export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; satelliteWord?: string; timeZone?: string; lessSure?: boolean }): Tag {
+   const t = sourceTagOf(i)
+   return t === FORECAST_TAG && i.lessSure === true ? LESS_SURE_TAG : t
+ }
+-function sourceTagOf(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
++function sourceTagOf(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; satelliteWord?: string; timeZone?: string }): Tag {
+   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
+   if (i.satellite !== true) return FORECAST_TAG
+-  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: 'SATELLITE · LIVE', kind: 'live' }
++  /* SIMPLE-8d-2c, 5.3: the source by name ("GOES-EAST · 4:40p", "GMGSI · 4:00p", src/core/gmgsi.ts); unnamed, SATELLITE. */
++  const word = i.satelliteWord ?? 'SATELLITE'
++  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `${word} · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: `${word} · LIVE`, kind: 'live' }
+ }
+ 
+ /*
+diff --git a/src/lib/gmgsiLayer.ts b/src/lib/gmgsiLayer.ts
+new file mode 100644
+index 0000000..2790639
+--- /dev/null
++++ b/src/lib/gmgsiLayer.ts
+@@ -0,0 +1,69 @@
++/*
++ * GMGSI ON THE MAP (SIMPLE-8d-2c, 5.3; the rules are src/core/gmgsi.ts).
++ *
++ * A MapLibre protocol, `gmgsi://<hour>/{z}/{x}/{y}`: each tile is POSTed to
++ * this app's NOAA function as { ask: 'gmgsi', z, x, y, time } (the bare
++ * endpoint, the question in the body: tests/apiBodies.test.ts), which asks
++ * nowCOAST with the project's User-Agent. The list of published hours is
++ * asked the same way ({ ask: 'gmgsi-times' }) and held five minutes.
++ */
++import { useEffect, useState } from 'react'
++import { gmgsiStamp } from '../core/gmgsi.ts'
++import { askNoaa } from './noaaAsk.ts'
++
++export const GMGSI_PROTOCOL = 'gmgsi'
++
++/** The tile template for one hour. */
++export const gmgsiTemplate = (at: Date): string => `${GMGSI_PROTOCOL}://${gmgsiStamp(at)}/{z}/{x}/{y}`
++
++/** A template's tile address back to its question; null for anything else. */
++export function gmgsiAskOf(url: string): { ask: 'gmgsi'; z: number; x: number; y: number; time: string } | null {
++  const m = /^gmgsi:\/\/(\d{4}-\d{2}-\d{2}T\d{2}:00:00Z)\/(\d+)\/(\d+)\/(\d+)$/.exec(url)
++  return m === null ? null : { ask: 'gmgsi', time: m[1], z: Number(m[2]), x: Number(m[3]), y: Number(m[4]) }
++}
++
++export async function gmgsiProtocol(params: { url: string }, abort: AbortController): Promise<{ data: ArrayBuffer }> {
++  const q = gmgsiAskOf(params.url)
++  if (q === null) throw new Error('not a GMGSI tile')
++  const r = await askNoaa(q, fetch, abort.signal)
++  if (!r.ok) throw new Error(`GMGSI tile: HTTP ${r.status}`)
++  return { data: await r.arrayBuffer() }
++}
++
++export const GMGSI_TIMES_HOLD_MS = 5 * 60_000
++let held: { at: number; times: string[] } | null = null
++
++/** The published GMGSI hours, held GMGSI_TIMES_HOLD_MS; [] when the function does not answer. */
++export async function gmgsiTimes(fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<string[]> {
++  if (held !== null && now - held.at < GMGSI_TIMES_HOLD_MS) return held.times
++  try {
++    const r = await askNoaa({ ask: 'gmgsi-times' }, fetchImpl)
++    const list: unknown = r.ok ? ((await r.json()) as { times?: unknown }).times : null
++    const times = Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string') : []
++    if (times.length > 0) held = { at: now, times }
++    return times
++  } catch {
++    return []
++  }
++}
++/** Tests: forget the held list. */
++export const forgetGmgsiTimes = (): void => {
++  held = null
++}
++
++/** The published hours while `on` (asked when it comes on, then held); null until the first answer. */
++export function useGmgsiTimes(on: boolean): string[] | null {
++  const [times, setTimes] = useState<string[] | null>(null)
++  useEffect(() => {
++    if (!on) return
++    let live = true
++    const ask = () => void gmgsiTimes().then((t) => live && setTimes(t))
++    ask()
++    const every = setInterval(ask, GMGSI_TIMES_HOLD_MS)
++    return () => {
++      live = false
++      clearInterval(every)
++    }
++  }, [on])
++  return on ? times : null
++}
+diff --git a/src/lib/hosts.ts b/src/lib/hosts.ts
+index 3b58cf2..e8331d7 100644
+--- a/src/lib/hosts.ts
++++ b/src/lib/hosts.ts
+@@ -60,7 +60,7 @@ export const HOSTS: readonly Host[] = [
+   { host: 'api.librewxr.net', who: 'LibreWXR, open radar and satellite rain (CC BY 4.0)', learns: 'which map tiles: a map cell, and the list of frames', when: 'the Rain layer, while it is on', trigger: 'if-you-tap' },
+   { host: 'www.spc.noaa.gov', who: 'NOAA Storm Prediction Center', learns: 'nothing about you: the national day 1 and day 2 outlooks, whole (which one holds the venue is worked out on the phone)', when: 'Sky › Weather', trigger: 'if-you-tap' },
+   /* SIMPLE-8d-1e, Section 5: every weather.gov and nowCOAST request that carries a place (api/noaa.ts). */
+-  { host: 'this app (/api/noaa)', who: 'this app', learns: 'the centre of the 2 km square (0.02°) the venue is in, never the pin, or the lightning map\u2019s box on that grid; it asks the National Weather Service and nowCOAST and logs nothing', when: 'the forecast office, marine and land zones and alerts at the venue (the home at a beach, Sky › Weather, the Surf page, Sky color); the lightning map', trigger: 'on-pin' },
++  { host: 'this app (/api/noaa)', who: 'this app', learns: 'the centre of the 2 km square (0.02°) the venue is in, never the pin, or the lightning map\u2019s box on that grid, or (SIMPLE-8d-2c, 5.3) a world map tile at zoom 0 to 3 for the clouds and no place at all; it asks the National Weather Service and nowCOAST and logs nothing', when: 'the forecast office, marine and land zones and alerts at the venue (the home at a beach, Sky › Weather, the Surf page, Sky color); the lightning map', trigger: 'on-pin' },
+   { host: 'this app (/api/nhc)', who: 'this app', learns: 'nothing: it asks the National Hurricane Center for the active storms, and a storm\u2019s wind odds by the NHC\u2019s own link', when: 'the Surf page; which storm is near is worked out on the phone', trigger: 'if-you-tap' },
+   { host: 'this app (/api/buoy)', who: 'this app', learns: 'a buoy number, never the venue', when: 'the surf row, and the water temperature at a buoy within 15 km; it reads NOAA NDBC', trigger: 'on-pin' },
+   /* Batch FIX, Section 4: the water's temperature. The satellite only on the sea with no station near; the gauges by site number. */
+diff --git a/tests/gmgsi.test.ts b/tests/gmgsi.test.ts
+new file mode 100644
+index 0000000..5e6d3e3
+--- /dev/null
++++ b/tests/gmgsi.test.ts
+@@ -0,0 +1,75 @@
++/*
++ * SIMPLE-8d-2c, 5.3: THE CLOUDS AT WORLD ZOOM. GOES-East covers the Americas,
++ * so zoomed out the Clouds layer ended in a dark edge. Zoom 0-3 draws NOAA's
++ * global mosaic (GMGSI, hourly) through this app's NOAA function, tiles only;
++ * zoom 4 and in, GOES-East at 10 minutes. The tag names the source and the
++ * frame really drawn.
++ */
++import { describe, expect, it } from 'vitest'
++import { gmgsiTimes, tileBox3857, upstreamFor, GMGSI_LAYER } from '../api/noaa.ts'
++import { CLOUD_SOURCE_WORD, cloudSource, gmgsiFrame, gmgsiStamp, GMGSI_BELOW_ZOOM } from '../src/core/gmgsi.ts'
++import { gmgsiAskOf, gmgsiTemplate } from '../src/lib/gmgsiLayer.ts'
++import { sourceTag } from '../src/core/weatherMapV3.ts'
++
++describe('which picture at which zoom', () => {
++  it('GMGSI under zoom 4, GOES-East from it', () => {
++    expect(GMGSI_BELOW_ZOOM).toBe(4)
++    expect([0, 1.5, 3, 3.99].map(cloudSource)).toEqual(['gmgsi', 'gmgsi', 'gmgsi', 'gmgsi'])
++    expect([4, 6, 12].map(cloudSource)).toEqual(['goes', 'goes', 'goes'])
++  })
++})
++
++describe('the hour drawn', () => {
++  const hours = ['2026-12-22T14:00:00.000Z', '2026-12-22T15:00:00Z', '2026-12-22T16:00:00Z']
++  it('the newest published hour at or before the time on show, never a later one', () => {
++    expect(gmgsiFrame(new Date('2026-12-22T17:34:00Z'), hours)?.toISOString()).toBe('2026-12-22T16:00:00.000Z')
++    expect(gmgsiFrame(new Date('2026-12-22T15:59:00Z'), hours)?.toISOString()).toBe('2026-12-22T15:00:00.000Z')
++    expect(gmgsiFrame(new Date('2026-12-22T15:00:00Z'), hours)?.toISOString()).toBe('2026-12-22T15:00:00.000Z')
++  })
++  it('none published (or the list not in yet): nothing, not a guess', () => {
++    expect(gmgsiFrame(new Date('2026-12-22T13:00:00Z'), hours)).toBeNull()
++    expect(gmgsiFrame(new Date('2026-12-22T17:00:00Z'), [])).toBeNull()
++  })
++  it('the tag names the source and the frame', () => {
++    const at = new Date('2026-12-22T16:00:00Z')
++    expect(sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: at, satelliteWord: CLOUD_SOURCE_WORD.gmgsi, timeZone: 'America/New_York' }).text).toBe('GMGSI · 11:00a')
++    expect(sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: new Date('2026-12-22T17:20:00Z'), satelliteWord: CLOUD_SOURCE_WORD.goes, timeZone: 'America/New_York' }).text).toBe('GOES-EAST · 12:20p')
++  })
++})
++
++describe('the tile asked: a map tile at zoom 0 to 3, through the function', () => {
++  it('a template tile is the function question, round trip', () => {
++    const t = gmgsiTemplate(new Date('2026-12-22T16:00:00Z'))
++    expect(t).toBe('gmgsi://2026-12-22T16:00:00Z/{z}/{x}/{y}')
++    const q = gmgsiAskOf(t.replace('{z}', '2').replace('{x}', '1').replace('{y}', '3'))
++    expect(q).toEqual({ ask: 'gmgsi', time: '2026-12-22T16:00:00Z', z: 2, x: 1, y: 3 })
++    expect(gmgsiStamp(new Date('2026-12-22T16:37:12Z'))).toBe('2026-12-22T16:00:00Z')
++  })
++  it('the function asks nowCOAST for that tile, in web mercator', () => {
++    const c = upstreamFor({ ask: 'gmgsi', z: 1, x: 0, y: 0, time: '2026-12-22T16:00:00Z' })
++    expect(c.ok).toBe(true)
++    if (!c.ok) return
++    const u = new URL(c.upstream)
++    expect(u.host).toBe('nowcoast.noaa.gov')
++    expect(u.pathname).toBe('/geoserver/satellite/wms')
++    expect(u.searchParams.get('layers')).toBe(GMGSI_LAYER)
++    expect(u.searchParams.get('crs')).toBe('EPSG:3857')
++    expect(u.searchParams.get('bbox')).toBe('-20037508.34,0.00,0.00,20037508.34')
++    expect(u.searchParams.get('time')).toBe('2026-12-22T16:00:00Z')
++  })
++  it('refuses zoom 4 and finer, a tile off the grid, and anything but an hour', () => {
++    expect(upstreamFor({ ask: 'gmgsi', z: 4, x: 4, y: 6, time: '2026-12-22T16:00:00Z' }).ok).toBe(false)
++    expect(upstreamFor({ ask: 'gmgsi', z: 2, x: 4, y: 0, time: '2026-12-22T16:00:00Z' }).ok).toBe(false)
++    expect(upstreamFor({ ask: 'gmgsi', z: 2, x: 1.5, y: 0, time: '2026-12-22T16:00:00Z' }).ok).toBe(false)
++    expect(upstreamFor({ ask: 'gmgsi', z: 2, x: 1, y: 0, time: '2026-12-22T16:10:00Z' }).ok).toBe(false)
++    expect(upstreamFor({ ask: 'gmgsi', z: 2, x: 1, y: 0, time: '2026-12-22T16:00:00Z', at: '36.85,-75.99' }).ok).toBe(true)
++  })
++  it('a tile box covers the world at zoom 0', () => {
++    expect(tileBox3857(0, 0, 0)).toBe('-20037508.34,-20037508.34,20037508.34,20037508.34')
++  })
++  it('the published hours come from the longwave layer only', () => {
++    const xml = '<Layer><Name>global_visible_imagery_mosaic</Name><Dimension name="time">2026-12-22T09:00:00.000Z</Dimension></Layer><Layer><Name>global_longwave_imagery_mosaic</Name><Dimension name="time" default="x">2026-12-22T15:00:00.000Z,2026-12-22T16:00:00.000Z</Dimension></Layer>'
++    expect(gmgsiTimes(xml)).toEqual(['2026-12-22T15:00:00Z', '2026-12-22T16:00:00Z'])
++    expect(gmgsiTimes('<nothing/>')).toEqual([])
++  })
++})
