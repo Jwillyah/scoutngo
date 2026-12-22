@@ -25,6 +25,7 @@
 import { AFTERGLOW_FROM, antiSolar, apartDeg, OPPOSITE_SPREAD_DEG, readAfterglow } from './afterglow.ts'
 import { bearingBetween, destinationPoint, distanceMeters, type LatLon } from './geo.ts'
 import { compassPoint } from './field.ts'
+import { SKY_FACE_SUN_ONLY } from '../config/flags.ts'
 
 export const RADII_MI = [5, 15, 30, 60] as const
 export type RadiusMi = (typeof RADII_MI)[number]
@@ -289,8 +290,29 @@ export function compareRanked(a: RankedSpot, b: RankedSpot): number {
   )
 }
 
-export function rankSpots(grid: readonly ScoredPoint[], spots: readonly SpotIn[], sunAzDeg: number, from: LatLon | null = null): RankedSpot[] {
+/*
+ * A SPOT FACES THE EVENT (SIMPLE-8d-2c 2.1; truth 22 Dec: Crab Creek, "faces
+ * SW", and Lynnhaven Inlet, "faces WSW", were the #2 and #3 picks for a
+ * sunrise at 119°). A spot whose facing is known qualifies for a sunrise or
+ * a sunset only when the sun's azimuth at the event (suncalc, the caller's)
+ * is within SUN_FACE_DEG of where its view faces, or inside its own open
+ * view where that is wider (Ft Story faces NE, 45°, open ±90°: the sunrise at
+ * 119° is in its view, 74° off its centre). Its overhead cloud alone never
+ * makes it a pick. A facing not known (a saved spot, a map place with no
+ * coastline) is not ruled out: it is scored on the sky overhead and says
+ * "facing not known". The opposite sky's glow below stays for a spot that
+ * qualifies; a spot facing away no longer reaches it.
+ */
+export const SUN_FACE_DEG = 60
+
+/** Whether a spot's view faces the sun at the event; true when its facing is not known (it is then scored overhead only). */
+export function facesTheSun(s: Pick<SpotIn, 'facing' | 'openDeg'>, sunAzDeg: number): boolean {
+  return s.facing === null || apart(s.facing, sunAzDeg) <= Math.max(SUN_FACE_DEG, s.openDeg)
+}
+
+export function rankSpots(grid: readonly ScoredPoint[], spots: readonly SpotIn[], sunAzDeg: number, from: LatLon | null = null, faceSun: boolean = SKY_FACE_SUN_ONLY): RankedSpot[] {
   return spots
+    .filter((s) => !faceSun || facesTheSun(s, sunAzDeg))
     .flatMap((s) => {
       const g = scoreAt(grid, s.at)
       if (g === null) return []

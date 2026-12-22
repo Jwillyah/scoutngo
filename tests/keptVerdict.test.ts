@@ -23,7 +23,10 @@ describe('a verdict kept per forecast', () => {
     const ctx = { event, kind: 'sunset' as const, venue, facing: 120 }
     const fresh = fireVerdict(pathsAt(data, hour), ctx)
     expect(fresh).not.toBeNull()
-    expect(keptVerdict(data, hour, ctx)).toEqual(fresh)
+    /* SIMPLE-8d-2c 2.4: plus the window's mid and high cloud (src/core/colorWindow.ts), and nothing else. */
+    const { windowUpper, ...rest } = keptVerdict(data, hour, ctx) as NonNullable<typeof fresh>
+    expect(rest).toEqual(fresh)
+    expect(windowUpper === null || typeof windowUpper === 'number').toBe(true)
   })
 
   it('is worked once for every screen that asks, and again for a new forecast', () => {

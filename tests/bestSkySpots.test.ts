@@ -23,8 +23,13 @@ describe('the satellite\'s patch overhead, seen facing away (Section 2)', () => 
 describe('who sees the patch (Section 2)', () => {
   it('11 Nov: Lynnhaven Inlet first of the starter spots; a spot facing away sees only what is overhead', () => {
     const grid = replay('2026-11-11', 'sunset', null)
-    const ranked = rankSpots(grid, STARTER_SPOTS, eventOf('2026-11-11', 'sunset').az)
+    /* SIMPLE-8d-2c 2.1: the 11 Nov ranking with spots facing away kept (src/config/flags.ts SKY_FACE_SUN_ONLY off): what they saw is this case's. */
+    const ranked = rankSpots(grid, STARTER_SPOTS, eventOf('2026-11-11', 'sunset').az, null, false)
     expect(ranked[0].spot.id).toBe('lynnhaven-inlet')
+    /* With the facing rule on, VB Pier (faces E) is no sunset pick at all, and Lynnhaven Inlet is still first. */
+    const faced = rankSpots(grid, STARTER_SPOTS, eventOf('2026-11-11', 'sunset').az)
+    expect(faced[0].spot.id).toBe('lynnhaven-inlet')
+    expect(faced.map((r) => r.spot.id)).not.toContain('vb-pier')
     /* Five spots read 1.00; the tie-break, from code, puts Lynnhaven Inlet first alone: it faces the sun most directly. */
     expect(ranked.filter((r) => r.score === ranked[0].score).length).toBeGreaterThan(1)
     expect(ranked[0].tie.aimDeg).toBeLessThan(ranked[1].tie.aimDeg)

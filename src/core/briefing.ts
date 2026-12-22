@@ -30,6 +30,8 @@ import { windSide, type WindSide } from './coastFacing.ts'
 import { antiSolar } from './afterglow.ts'
 import { compassPoint } from './field.ts'
 import { lookWindow, type FireVerdict } from './fireOutlook.ts'
+import { skyFloor, type SkyFloor } from './skyFloor.ts'
+import { widenWindow, windowEdge } from './colorWindow.ts'
 import type { SatRead } from './goesNowcast.ts'
 import { layerWords, type DeckTruth } from './layerTruth.ts'
 import type { MetarSky } from './metar.ts'
@@ -98,6 +100,8 @@ export interface CallRead {
   meanLit?: boolean
   /** SIMPLE-8d-1, 3.2: why the overcast cap (or the last hour's override down) made this a Skip (src/core/overcastCap.ts); left out: not capped. */
   capped?: string | null
+  /** SIMPLE-8d-2c 2.6: the sky floor under a Skip that was not capped (src/core/skyFloor.ts); left out: none. */
+  floor?: SkyFloor | null
 }
 
 const firing = (v: FireVerdict) => [...v.perLayer].sort((a, b) => b.agree - a.agree)[0]
@@ -236,7 +240,12 @@ const venueOf = (o: CallObs | null) => o?.venue ?? { lat: 0, lon: 0 }
 
 export function eventCall(v: FireVerdict | null, kind: Kind, event: Date, now: Date, sat: SatRead | null = null, obs: CallObs | null = null): CallRead {
   /* SIMPLE-8d-1, 3.2 and 3.3: the overcast cap and the last hour's override down (src/core/overcastCap.ts). */
-  const r = capCall(rawCall(v, kind, event, now, sat, obs), { lineCover: v?.lineCover, sat, station: obs?.sky, lineOpen: obs?.gap?.state === 'open', event, now })
+  const r0 = capCall(rawCall(v, kind, event, now, sat, obs), { lineCover: v?.lineCover, sat, station: obs?.sky, lineOpen: obs?.gap?.state === 'open', event, now })
+  /* SIMPLE-8d-2c 2.6: the floor under a Skip the cap left alone; its why is the floor's, so the word never says more light than its why. */
+  const floor = r0.call === 'Skip' && r0.capped == null && sat?.blocked !== true ? skyFloor(v) : null
+  const r1 = floor === null ? r0 : { ...r0, floor, why: floor.why }
+  /* SIMPLE-8d-2c 2.4: with high or mid cloud present, the window opens (closes) with the sun at −8°. */
+  const r = obs?.venue == null ? r1 : widenWindow(r1, windowEdge(kind, event, obs.venue, v?.windowUpper), SET_UP_BEFORE_MS)
   const sun = obs?.venue == null ? null : getPosition(event, obs.venue.lat, obs.venue.lon).azimuth
   const g = gapTowardSun(obs, sat, sun, now)
   const seen = g.open && gapConfirmed(g.at, now, event) ? g.at : null

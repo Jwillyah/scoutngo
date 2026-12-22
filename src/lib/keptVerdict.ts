@@ -1,5 +1,20 @@
 import { fireVerdict, type FireContext, type FireVerdict } from '../core/fireOutlook.ts'
-import { pathsAt, type FirePaths } from './skyFireData.ts'
+import { upperCloudPct } from '../core/colorWindow.ts'
+import { colorEdge } from '../core/lastLight.ts'
+import { nearestHour, pathsAt, type FirePaths } from './skyFireData.ts'
+
+/*
+ * SIMPLE-8d-2c 2.4: the verdict carries the mid and high cloud of the event's
+ * hour and of the colour edge's hour (the sun at −8°, src/core/lastLight.ts
+ * colorEdge), for the window's early edge (src/core/colorWindow.ts).
+ */
+function withWindowUpper(data: FirePaths, hour: string, ctx: FireContext, v: FireVerdict | null): FireVerdict | null {
+  if (v === null) return null
+  const edge = colorEdge(ctx.kind, ctx.event, ctx.venue.lat, ctx.venue.lon)
+  const hours = edge === null ? [hour] : [hour, nearestHour(edge)]
+  const pcts = hours.map((h) => upperCloudPct(pathsAt(data, h))).filter((x): x is number => x !== null)
+  return { ...v, windowUpper: pcts.length === 0 ? null : Math.max(...pcts) }
+}
 
 /*
  * ONE WALK OF THE LIGHT PER FORECAST, NOT PER SCREEN (Batch SIMPLE-5, C1:
@@ -30,7 +45,7 @@ export function keptVerdict(data: FirePaths, hour: string, ctx: FireContext): Fi
   /* An injected sun (tests) is not part of the key: worked fresh. */
   if (ctx.sunAltitudeDeg !== undefined) {
     const paths = pathsAt(data, hour)
-    return paths.length === 0 ? null : fireVerdict(paths, ctx)
+    return withWindowUpper(data, hour, ctx, paths.length === 0 ? null : fireVerdict(paths, ctx))
   }
   let byKey = kept.get(data)
   if (byKey === undefined) {
@@ -44,7 +59,7 @@ export function keptVerdict(data: FirePaths, hour: string, ctx: FireContext): Fi
   }
   verdictAsked.worked += 1
   const paths = pathsAt(data, hour)
-  const v = paths.length === 0 ? null : fireVerdict(paths, ctx)
+  const v = withWindowUpper(data, hour, ctx, paths.length === 0 ? null : fireVerdict(paths, ctx))
   byKey.set(k, v)
   return v
 }

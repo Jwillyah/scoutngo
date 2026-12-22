@@ -509,3 +509,12 @@ export const PLAN_CHIP_DOORS = true
  * view again, as SIMPLE-8d-2b 4 had it.
  */
 export const SURF_WEEK_RANGE_CHART = false
+
+/**
+ * SIMPLE-8d-2c 2.1 (truth 22 Dec): a sunrise or sunset spot qualifies only
+ * when its view faces the sun at the event (src/core/bestSky.ts facesTheSun:
+ * within ±60°, or inside its own wider open view). OFF: the 7 Dec ranking,
+ * where a spot facing away could be the pick on cloud lit overhead (Rudee
+ * Inlet at sunset, "faces away from the sun").
+ */
+export const SKY_FACE_SUN_ONLY = true

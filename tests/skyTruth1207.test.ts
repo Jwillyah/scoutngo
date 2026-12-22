@@ -166,7 +166,12 @@ describe('S2.9.5: "Better at …" when Color tonight\'s best beats the call here
   /* The model's high 100% everywhere (a lid to the canvas test); the satellite's patch over the oceanfront only, as Color tonight read it ("patch overhead"). */
   const g7 = scoreGrid(gridOf((p) => ({ low: 0, mid: 0, high: 100, satPatch: p.lon > -76.05 })), sunAz(sunset, NEAR), null, { stationCover: null, satAsked: true })
   /* Where Jwilly was: near Norfolk, Rudee Inlet "10 mi E"; the page's default reach, 15 mi (useBestSky DEFAULT_RADIUS). */
-  const ranked: RankedSpot[] = rankSpots(g7, STARTER_SPOTS.filter((x) => distanceMeters(NEAR, x.at) / 1000 <= 15 * 1.609344), sunAz(sunset, NEAR), NEAR)
+  /* SIMPLE-8d-2c 2.1: these are the 7 Dec ranking's, with the 22 Dec facing rule off (src/config/flags.ts SKY_FACE_SUN_ONLY); with it on, Rudee Inlet faces away from this sunset and is no pick (the last case). */
+  const near15 = STARTER_SPOTS.filter((x) => distanceMeters(NEAR, x.at) / 1000 <= 15 * 1.609344)
+  const ranked: RankedSpot[] = rankSpots(g7, near15, sunAz(sunset, NEAR), NEAR, false)
+  it('with the facing rule on (22 Dec), the east-facing Rudee Inlet is not a sunset pick', () => {
+    expect(rankSpots(g7, near15, sunAz(sunset, NEAR), NEAR).map((r) => r.spot.id)).not.toContain('rudee-inlet')
+  })
   it('7 Dec: the best is an east-facing oceanfront spot, Good (Color tonight\'s pick: Rudee Inlet, VB Pier)', () => {
     const best = ranked.find((r) => r.word !== 'Little')
     expect(best?.word).toBe('Likely')

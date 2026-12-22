@@ -27,8 +27,8 @@ import { parseFirePaths, pathsAt } from '../src/lib/skyFireData.ts'
  * THE PAGE: 90 minutes before sunset (an afternoon check), the airport's
  * latest report before it.
  */
-const METARS = readFileSync('measurements/replay/korf-sunset-metars-2026-12-09-14.txt', 'utf8')
-  .split('\n')
+const METARS = ['korf-sunset-metars-2026-12-09-14.txt', 'korf-metars-2026-12-21-22.txt']
+  .flatMap((f) => readFileSync(`measurements/replay/${f}`, 'utf8').split('\n'))
   .filter((l) => l.startsWith('ORF,'))
   .map((l) => {
     const [, t, m] = l.split(',')
@@ -38,15 +38,15 @@ const METARS = readFileSync('measurements/replay/korf-sunset-metars-2026-12-09-1
 
 const LEAD_MIN = 90
 
-function replay(date: string, venueId: 'norfolk' | 'lynnhaven') {
-  const fx = JSON.parse(readFileSync(`measurements/replay/sky-${date}-${venueId}-sunset.json`, 'utf8')) as { payload: unknown; hour: string; event: string; venue: { lat: number; lon: number } }
+function replay(date: string, venueId: 'norfolk' | 'lynnhaven' | 'fortstory', kind: 'sunrise' | 'sunset' = 'sunset') {
+  const fx = JSON.parse(readFileSync(`measurements/replay/sky-${date}-${venueId}-${kind}.json`, 'utf8')) as { payload: unknown; hour: string; event: string; venue: { lat: number; lon: number } }
   const paths = pathsAt(parseFirePaths(fx.payload)!, fx.hour)
   const event = new Date(fx.event)
   const now = new Date(event.getTime() - LEAD_MIN * 60_000)
   const report = METARS.filter((m) => m.at.getTime() <= now.getTime()).sort((a, b) => b.at.getTime() - a.at.getTime())[0] ?? null
   const station = report === null ? null : { sky: report.sky, at: report.at }
-  const verdict = fireVerdict(paths, { event, kind: 'sunset', venue: fx.venue, aod: null, station })
-  const read = eventCall(verdict, 'sunset', event, now, null, { venue: fx.venue, sky: station })
+  const verdict = fireVerdict(paths, { event, kind, venue: fx.venue, aod: null, station })
+  const read = eventCall(verdict, kind, event, now, null, { venue: fx.venue, sky: station })
   return { paths, verdict, read, report, step: skyStep(read) }
 }
 
@@ -117,7 +117,41 @@ describe('the sky replay, 9-14 Dec, sunset', () => {
       expect(r.step, evidence(r)).toBe(1)
     })
   }
+  /*
+   * 21 DEC SUNSET AND 22 DEC SUNRISE (SIMPLE-8d-2c 2.6; docs/design/truth-2026-12-21.md).
+   * The forecast as issued (measurements/2026-12-22-sky-replay-21-22.md) had no
+   * low or mid cloud anywhere on either line, and high cloud only in ECMWF
+   * (0% at 22Z on the 21st; 6-9% at 12Z on the 22nd, 25-35% at 11Z); KORF said
+   * CLR all through. Before the floor: Skip, "No clouds to catch the light",
+   * step 1 at every venue. With it: 2, "a pastel glow".
+   */
+  for (const venue of ['norfolk', 'lynnhaven'] as const) {
+    it(`21 Dec ${venue} sunset: 2-2.5 (pastel on thin high streaks)`, () => {
+      const r = replay('2026-12-21', venue)
+      expect(r.step, evidence(r)).toBe(2)
+    })
+    it(`22 Dec ${venue} sunrise: the headline 2-3`, () => {
+      const r = replay('2026-12-22', venue, 'sunrise')
+      expect(within(r.step, 2, 3), evidence(r)).toBe(true)
+    })
+  }
+  /*
+   * 22 Dec at Ft Story, expect 3 (the Croatan cam's strong pink at 6:32). GOT
+   * 2. The models had nothing there to light: low and mid 0-4% along the
+   * line, high 0-8% at 12Z (ECMWF only). The layered cloud on the cam was not
+   * in any model's forecast; no satellite or grid answer was kept to rebuild
+   * Color tonight's own score there. Not tuned.
+   */
+  it.fails('22 Dec fortstory sunrise: 3', () => {
+    const r = replay('2026-12-22', 'fortstory', 'sunrise')
+    expect(r.step, evidence(r)).toBe(3)
+  })
   it('the inputs are the forecast as issued, from the historical forecast API, and carry no personal identifier', () => {
+    for (const f of ['2026-12-21-norfolk-sunset', '2026-12-21-lynnhaven-sunset', '2026-12-21-fortstory-sunset', '2026-12-22-norfolk-sunrise', '2026-12-22-lynnhaven-sunrise', '2026-12-22-fortstory-sunrise']) {
+      const fx = JSON.parse(readFileSync(`measurements/replay/sky-${f}.json`, 'utf8')) as { url: string }
+      expect(fx.url.startsWith('https://historical-forecast-api.open-meteo.com/v1/forecast?')).toBe(true)
+      expect(fx.url).not.toMatch(/email|user|name=/i)
+    }
     for (const d of ['09', '11', '12', '13', '14']) {
       for (const v of ['norfolk', 'lynnhaven']) {
         const fx = JSON.parse(readFileSync(`measurements/replay/sky-2026-12-${d}-${v}-sunset.json`, 'utf8')) as { url: string; source: string }

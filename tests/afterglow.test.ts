@@ -50,7 +50,9 @@ describe('the afterglow, arithmetic', () => {
 describe('12 Nov sunset, replayed', () => {
   it('Where\'s the color: VB Pier and the oceanfront Possible or better, facing the pink over the ocean', () => {
     const { az } = eventOf('2026-11-12', 'sunset')
-    const ranked = rankSpots(replay('2026-11-12', 'sunset', null, 'sunset'), STARTER_SPOTS, az, VB)
+    /* SIMPLE-8d-2c 2.1: the opposite sky's pick, kept behind src/config/flags.ts SKY_FACE_SUN_ONLY (off here); with the 22 Dec facing rule on, an east-facing spot is no sunset pick. */
+    const ranked = rankSpots(replay('2026-11-12', 'sunset', null, 'sunset'), STARTER_SPOTS, az, VB, false)
+    expect(rankSpots(replay('2026-11-12', 'sunset', null, 'sunset'), STARTER_SPOTS, az, VB).map((r) => r.spot.id)).not.toContain('vb-pier')
     for (const id of ['vb-pier', 'rudee-inlet']) {
       const r = ranked.find((x) => x.spot.id === id)!
       expect(['Likely', 'Possible']).toContain(r.word)

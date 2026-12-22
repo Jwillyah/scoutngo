@@ -45,15 +45,16 @@ export const SKY_STEPS: readonly SkyStep[] = [1, 2, 3, 4, 5]
 export const STEP_WORD: Record<SkyStep, string> = { 1: 'Flat', 2: 'A little', 3: 'Some color', 4: 'Good', 5: 'Fire' }
 
 /** What the step reads from a call; every field the rule above names, nothing else. */
-export type StepEvidence = Pick<CallRead, 'call' | 'agree' | 'of'> & Partial<Pick<CallRead, 'gapAt' | 'glowAgree' | 'meanLit'>>
+export type StepEvidence = Pick<CallRead, 'call' | 'agree' | 'of'> & Partial<Pick<CallRead, 'gapAt' | 'glowAgree' | 'meanLit' | 'floor'>>
 
 /** The call's step; null with no call. */
 export function skyStep(read: StepEvidence | null | undefined): SkyStep | null {
   if (read == null || read.call === null) return null
   if (read.call === 'Maybe') return 3
   if (read.call === 'Go') return read.of >= 3 && read.agree === read.of && read.gapAt != null ? 5 : 4
-  if (read.meanLit === false) return 1
-  return read.agree >= 1 || (read.glowAgree ?? 0) >= 1 || read.meanLit === true ? 2 : 1
+  const skip: SkyStep = read.meanLit === false ? 1 : read.agree >= 1 || (read.glowAgree ?? 0) >= 1 || read.meanLit === true ? 2 : 1
+  /* SIMPLE-8d-2c 2.6: the sky floor (src/core/skyFloor.ts), a clear line and clean air. */
+  return read.floor == null ? skip : (Math.max(skip, read.floor.lo) as SkyStep)
 }
 
 /** "●●●○○". */
@@ -76,7 +77,9 @@ export function modelsSplit(read: StepEvidence): boolean {
 /** The range the call could go when the models split: one step either side, inside 1-5; null when they agree or there is no call. */
 export function stepRange(read: StepEvidence | null | undefined): { lo: SkyStep; hi: SkyStep } | null {
   const step = skyStep(read)
-  if (step === null || read == null || !modelsSplit(read)) return null
+  if (step === null || read == null) return null
+  /* SIMPLE-8d-2c 2.6: thin high cloud over a clear line, "could go 2–3". */
+  if (!modelsSplit(read)) return read.floor != null && read.floor.hi > step ? { lo: step, hi: read.floor.hi } : null
   return { lo: Math.max(1, step - 1) as SkyStep, hi: Math.min(5, step + 1) as SkyStep }
 }
 

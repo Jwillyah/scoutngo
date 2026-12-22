@@ -36,7 +36,10 @@ import { CAM_MAX_KM } from '../core/skyCams.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
 import { gapClosingAt, satFor, useBriefing } from '../lib/useBriefing.ts'
 import { useKeptBestSky } from '../lib/bestSkyKept.ts'
-import { betterAt, pinkOverOcean } from '../core/colorTonightLines.ts'
+import { betterAt, betterHeadline, pinkOverOcean } from '../core/colorTonightLines.ts'
+import { colorWindowOf, windowEdge } from '../core/colorWindow.ts'
+import { freezePhase, freezeWords, frozenStepOf } from '../core/skyFreeze.ts'
+import { freezeCall, frozenCall } from '../lib/frozenCalls.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { stationWord } from '../core/skyWord.ts'
 import { nowHeadline, rareRowShown, skyNow, STATION_FRESH_MS } from '../core/skyNow.ts'
@@ -416,6 +419,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const scene = face.scene
     const pic = SKY_PICTURE_FLAT ? skyPicture({ sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, deck, gap }) : null
     const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude, twilightEdge(kind, event, venue.lat, venue.lon))
+    /* SIMPLE-8d-2c 2.4: with high or mid cloud present, the colour opens (or ends) with the sun at −8° (src/core/colorWindow.ts). */
+    const early = event === null ? null : windowEdge(kind, event, venue, verdict?.windowUpper)
     const segs = event === null ? [] : lightTimeline(kind, event, marks, read?.colorFrom ?? null, read?.colorTo ?? null)
     const seg = (k: 'golden' | 'color' | 'blue') => segs.find((s) => s.key === k) ?? null
     const span = (k: 'golden' | 'color' | 'blue') => {
@@ -436,7 +441,9 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const fogRow: TapInRow | null = !fogHigh || fog === null ? null : { label: 'Fog', value: `${fogSay(fog.hour) === 'now' ? 'Now' : 'Possible'}${fog.hour.coastal && fog.hour.kind === 'sea' ? ', on the water' : ''}`, /* A visibility only when it confirms the fog (2 mi or under): an inland airport's 10 mi says nothing of a bank on the beach (src/core/fogRisk.ts). */ detail: fog.hour.visMi === null || fog.hour.visMi > 2 ? undefined : `vis ${fog.hour.visMi >= 1 ? Math.round(fog.hour.visMi * 10) / 10 : 'under 1'} mi` }
     const golden: TapInRow = { label: 'Golden', value: span('golden'), detail: 'soft light' }
     /* The colour span is the afterglow, sunset to −4° (src/core/sunBand.ts): its peak when the call has one, else which side of the event it is. */
-    const colour: TapInRow = { label: 'Color', value: span('color'), detail: peak !== null ? `peak ${clock(peak)}` : kind === 'sunset' ? 'after sunset' : 'before sunrise' }
+    /* SIMPLE-8d-2c 2.4: the colour window, opened at −8° with high or mid cloud (src/core/colorWindow.ts); The light bar keeps the sun's phases. */
+    const colorWin = colorWindowOf(kind, seg('color'), early)
+    const colour: TapInRow = { label: 'Color', value: colorWin === null ? '—' : `${clock(colorWin.from)}–${clock(colorWin.to)}`, detail: peak !== null ? `peak ${clock(peak)}` : kind === 'sunset' ? 'after sunset' : 'before sunrise' }
     const blue: TapInRow = { label: 'Blue hour', value: span('blue') }
     const shared = { key: kind === soonest ? 'skycall' : 'skycall-picked', value: colorWords(read) ?? '' }
     const actions = [
@@ -459,6 +466,21 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     const sameEvent = kept.event !== null && event !== null && kept.event.kind === kind && Math.abs(kept.event.at.getTime() - event.getTime()) <= 30 * 60_000
     const pink = !sameEvent || kept.event === null || kind !== 'sunset' ? null : pinkOverOcean({ event: kept.event.at, here: kept.here, facing: brief.facing ?? null, at: venue, now: realNow }, (a, b) => `${clock(a)}–${clock(b)}`)
     const better = !sameEvent ? null : betterAt(kept.ranked, skyStep(read), venue, miles)
+    /*
+     * SIMPLE-8d-2c 2.2 and 2.3 (src/core/colorTonightLines.ts betterHeadline, src/core/skyFreeze.ts): the headline
+     * names a better spot near, and once the colour window opens the call is frozen, kept on this phone
+     * (src/lib/frozenCalls.ts) and said as called.
+     */
+    const colorSeg = colorWin
+    const place = skyPlace(venue)
+    const nowStep = skyStep(read)
+    const kept0 = event === null ? null : frozenCall(place, kind, event)
+    const frozen = event === null || colorSeg === null ? null : (kept0?.call ?? frozenStepOf(stepMarks(stepsKey(place, kind, event)), colorSeg.from) ?? (freezePhase(colorSeg, realNow) === 'during' ? nowStep : null))
+    if (event !== null && colorSeg !== null && kept0 === null && frozen !== null && freezePhase(colorSeg, realNow) !== 'before') {
+      freezeCall({ date: new Intl.DateTimeFormat('en-CA', { timeZone }).format(event), event: kind, at: event.getTime(), spot: place, call: frozen, window: { from: colorSeg.from.getTime(), to: colorSeg.to.getTime() } })
+    }
+    const frozenHead = event === null || colorSeg === null ? null : freezeWords(kind, colorSeg, frozen, nowStep, realNow)
+    const headValue = brief.status === 'loading' && read === null ? '…' : (frozenHead ?? betterHeadline(colorHeadline(read), better))
     const whyFrom = face.whyFrom
     /* Batch SIMPLE-6, H12: how the call moved, from the steps this phone showed (src/lib/skyCallSteps.ts); none kept, no strip. */
     const hourStart = (d: Date) => new Date(Math.floor(d.getTime() / 60_000) * 60_000 - (wallClock(d, timeZone)?.minute ?? 0) * 60_000)
@@ -576,7 +598,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       return {
         hero: {
           eyebrow: event === null ? word : `${eventDayWord(kind, event, realNow, timeZone)} · ${word} ${clock(event)}`,
-          value: brief.status === 'loading' && read === null ? '…' : colorHeadline(read),
+          value: headValue,
           /* The cloud the call speaks of, on the line with the peak and the look (never the pink: that is its own line). */
           sub: cloudType === null || event === null ? sub : `${sub} · ${cloudType}`,
           shared,
@@ -605,7 +627,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
     return {
       hero: {
         eyebrow: event === null ? word : `${eventDayWord(kind, event, realNow, timeZone)} · ${word} ${clock(event)}`,
-        value: brief.status === 'loading' && read === null ? '…' : colorHeadline(read),
+        value: headValue,
         sub,
         shared,
         after: <StepMeter read={read} />,

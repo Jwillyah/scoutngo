@@ -88,11 +88,32 @@ export function pinkOverOcean(p: PinkIn, span: (from: Date, to: Date) => string)
 }
 
 /** "Better at Rudee Inlet · 10 mi E · Good", or null. `hereStep`: the call's step where you are (null: no call, nothing said). */
-export function betterAt(ranked: readonly RankedSpot[], hereStep: SkyStep | null, from: LatLon, miles: boolean): { text: string; id: string } | null {
+export interface BetterAt {
+  text: string
+  id: string
+  name: string
+  /** "9 mi NE": straight-line distance and 16-point bearing from you (src/core/bestSky.ts distanceWords). */
+  distance: string
+  /** "Good". */
+  word: string
+}
+
+export function betterAt(ranked: readonly RankedSpot[], hereStep: SkyStep | null, from: LatLon, miles: boolean): BetterAt | null {
   if (hereStep === null) return null
   const best = ranked.find((r) => r.word !== 'Little')
   if (best === undefined) return null
   if (distanceMeters(from, best.spot.at) / 1000 < BETTER_FROM_KM) return null
   if (BEST_STEP[best.word] < hereStep + 1) return null
-  return { text: `Better at ${best.spot.name} · ${distanceWords(from, best.spot.at, miles)} · ${BEST_WORD[best.word]}`, id: best.spot.id }
+  const distance = distanceWords(from, best.spot.at, miles)
+  return { text: `Better at ${best.spot.name} · ${distance} · ${BEST_WORD[best.word]}`, id: best.spot.id, name: best.spot.name, distance, word: BEST_WORD[best.word] }
+}
+
+/*
+ * THE HEADLINE NAMES THE BETTER SPOT (SIMPLE-8d-2c 2.2; truth 22 Dec: "Flat"
+ * in big type with "Good at Ft Story" under it). When a nearby spot beats
+ * here (betterAt's own rule), the headline says both: "Flat here · Good 9 mi
+ * NE at Ft Story". Otherwise the call's word alone, as before.
+ */
+export function betterHeadline(hereWord: string, better: BetterAt | null): string {
+  return better === null ? hereWord : `${hereWord} here · ${better.word} ${better.distance} at ${better.name}`
 }

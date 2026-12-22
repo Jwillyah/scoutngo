@@ -366,6 +366,45 @@ try {
             }
           }
         }
+        /*
+         * SIMPLE-8d-2c 2.5 (truth 22 Dec: "Better at Ft Story 9 mi NE · Good" cut off by the footer). Scrolled to the
+         * end, every line of the page, the "Better at" door included when it shows, ends inside the body, above the
+         * foot, and no card is squashed shorter than its own content.
+         */
+        await ev(`(() => { const b = document.querySelector('.tipage.spage .ppage__body'); if (b) b.scrollTop = b.scrollHeight })()`)
+        await wait(300)
+        const end = JSON.parse(await ev(`JSON.stringify((() => {
+          const root = document.querySelector('.tipage.spage')
+          const body = root?.querySelector('.ppage__body')
+          const foot = root?.querySelector('.ppage__foot')
+          if (!body) return null
+          const bb = body.getBoundingClientRect()
+          const ft = foot ? foot.getBoundingClientRect().top : bb.bottom
+          const swipe = body.querySelector('.tipage__swipe') ?? body
+          const kids = [...swipe.children].filter((e) => e.getBoundingClientRect().height > 0)
+          const last = kids[kids.length - 1]
+          const better = root.querySelector('[data-better-at]')
+          const br = better?.getBoundingClientRect() ?? null
+          return {
+            lastBottom: last ? Math.round(last.getBoundingClientRect().bottom) : null,
+            bodyBottom: Math.round(bb.bottom),
+            footTop: Math.round(ft),
+            squashed: kids.filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map((e) => e.className),
+            better: br === null ? null : { text: better.textContent, top: Math.round(br.top), bottom: Math.round(br.bottom), clipped: better.scrollHeight > better.clientHeight + 1 },
+          }
+        })())`))
+        console.log(`  ${tab.id} at the end of the scroll: ${JSON.stringify(end)}`)
+        if (end === null) fail(`${k}: no page body to scroll`)
+        else {
+          if (end.lastBottom !== null && end.lastBottom > Math.min(end.bodyBottom, end.footTop) + 1) fail(`${k}: the page's last line ends at ${end.lastBottom}, under the foot (${end.footTop})`)
+          if (end.squashed.length > 0) fail(`${k}: cut short of their own content: ${JSON.stringify(end.squashed)}`)
+          if (end.better !== null) {
+            await page.locator('.tipage.spage [data-better-at]').first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {})
+            await wait(200)
+            const bt = JSON.parse(await ev(`JSON.stringify((() => { const e = document.querySelector('.tipage.spage [data-better-at]'); const f = document.querySelector('.tipage.spage .ppage__foot'); const r = e.getBoundingClientRect(); return { bottom: Math.round(r.bottom), footTop: f ? Math.round(f.getBoundingClientRect().top) : null, clipped: e.scrollHeight > e.clientHeight + 1 } })())`))
+            if (bt.clipped || (bt.footTop !== null && bt.bottom > bt.footTop + 1)) fail(`${k}: "${end.better.text}" is cut off by the foot (${JSON.stringify(bt)})`)
+          }
+        }
         await ev(`document.querySelector('.tipage.spage .ppage__body')?.scrollTo({ top: 0 })`)
         await wait(200)
         const wantTicks = tab.id === 'sunset' ? 'golden|sunset|blue|dark' : 'blue|glow|sunrise|golden ends'
