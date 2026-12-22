@@ -3,9 +3,16 @@ import { recordError } from '../lib/errorLog.ts'
 import { shadowWorker } from '../lib/shadowPainter.ts'
 import type { ShadowMap } from '../core/shadowMap.ts'
 import { moonGlyphSvg } from '../lib/moonGlyph.ts'
-import { CLOUD_UNDER_RAIN, cloudFieldPixels, fieldGrid, FIELD_PX, rainFieldPixels } from '../core/mapCloudField.ts'
+import { cloudFieldPixels, fieldGrid, FIELD_PX, forecastRainPicture } from '../core/mapCloudField.ts'
 /* Batch NOW, Section 4: the soft cloud field's image source, and a 1 px clear PNG to start it with. */
 const CLOUD_FIELD_SOURCE = 'cloud-field'
+/*
+ * SIMPLE-8d-2, 1 ("clouds move like radar": the forecast crossfades between steps). The field was one
+ * image swapped whole at each hour, so Play on 24 h jumped from one hour's cloud to the next. Now two
+ * images: each new hour is drawn into the hidden one and the two cross over CLOUD_CROSSFADE_MS.
+ */
+const CLOUD_FIELD_B = 'cloud-field-b'
+const CLOUD_CROSSFADE_MS = 450
 /* SIMPLE-8c, 3: the forecast rain's blue field, over the faint cloud. */
 const RAIN_FIELD_SOURCE = 'rain-field'
 /* SIMPLE-8d-0, 3: how long a satellite or radar tile takes to fade in. */
@@ -20,7 +27,7 @@ import { BAR_DAYS, daysToReach, prefetchWindow, type WindStrip } from '../core/l
 import { preloadRain, RAIN_PROTOCOL, RAIN_PROTOCOL_ESTIMATE, rainHeld, rainMaskProtocol } from '../lib/worldRain.ts'
 import { RADAR_CLOUD_UNDER } from '../config/flags.ts'
 import { nearestFrame, tilesInView, type RadarFrame } from '../core/radarFrames.ts'
-import { fieldAt, useWindViewport, type WindModelChip } from '../lib/useWindViewport.ts'
+import { fieldAt, useWindViewport, WIND_GRID_MAX_DAYS, type WindModelChip } from '../lib/useWindViewport.ts'
 import { loadTile, PROTOCOL, viaProtocol } from '../lib/offlineCache.ts'
 import { RAY_SCREEN_FRACTION } from '../lib/rayLength.ts'
 import { FLOATING_CHROME_SELECTORS, floatingChromeNodes } from '../lib/floatingChrome.ts'
@@ -832,6 +839,8 @@ interface MapViewProps {
    */
   windModel?: WindModelChip
   windAt?: Date | null
+  /** SIMPLE-8d-2b, 2: the Weather map's 7 days: the wind's hours past 72 h from the long-range model, 3-hourly (src/lib/useWindViewport.ts askBlock). */
+  windWeek?: boolean
   windUnit?: WindUnit
   /** Batch FIX, Section 4: the marker's water temperature at sea, in this unit. */
   windTempUnit?: 'F' | 'C'
@@ -928,9 +937,8 @@ interface MapViewProps {
   /**
    * SIMPLE-8c, 3: the Weather map's Rain on a forecast range (24 h, 3 days):
    * the grid's cells for the hour on show (the cloud layer's own request,
-   * src/lib/forecast.ts fetchCloudGrid), drawn as the rain in a blue tint over
-   * their cloud drawn faint (CLOUD_UNDER_RAIN), so grey-but-dry reads apart
-   * from clear. Null: nothing drawn.
+   * src/lib/forecast.ts fetchCloudGrid), drawn as the rain in a blue tint and
+   * nothing else (SIMPLE-8d-2b, 1: no cloud glow under it). Null: nothing drawn.
    */
   rainCells?: readonly ForecastCell[] | null
   /**
@@ -1415,6 +1423,7 @@ export function MapView({
   ratedWindMps = null,
   windModel = 'blend',
   windAt = null,
+  windWeek = false,
   windUnit = 'kt',
   windTempUnit = 'F',
   windSpot = null,
@@ -1504,6 +1513,9 @@ export function MapView({
   const [credits, setCredits] = useState<string[] | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const venueMarker = useRef<maplibregl.Marker | null>(null)
+  /* SIMPLE-8d-2, 1: the forecast cloud's two images, the one in front and the picture it holds. */
+  const cloudFront = useRef<string>(CLOUD_FIELD_SOURCE)
+  const cloudFieldUrl = useRef<string | null>(null)
   const hintMarker = useRef<maplibregl.Marker | null>(null)
   const figureMarkers = useRef(new Map<string, maplibregl.Marker>())
   const rayLabels = useRef<maplibregl.Marker[]>([])
@@ -1999,7 +2011,11 @@ export function MapView({
       instance.addSource(CLOUD_FORECAST_SOURCE, { type: 'geojson', data: emptyCollection() })
       /* Batch NOW, Section 4: the forecast cloud as a soft field (src/core/cloudField.ts), an image drawn on the phone. */
       instance.addSource(CLOUD_FIELD_SOURCE, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
-      instance.addLayer({ id: CLOUD_FIELD_SOURCE, type: 'raster', source: CLOUD_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } })
+      instance.addLayer({ id: CLOUD_FIELD_SOURCE, type: 'raster', source: CLOUD_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 1, 'raster-opacity-transition': { duration: CLOUD_CROSSFADE_MS, delay: 0 } } })
+      instance.addSource(CLOUD_FIELD_B, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
+      instance.addLayer({ id: CLOUD_FIELD_B, type: 'raster', source: CLOUD_FIELD_B, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 0, 'raster-opacity-transition': { duration: CLOUD_CROSSFADE_MS, delay: 0 } } })
+      cloudFront.current = CLOUD_FIELD_SOURCE
+      cloudFieldUrl.current = null
       instance.addSource(RAIN_FIELD_SOURCE, { type: 'image', url: BLANK_PNG, coordinates: [[0, 0.001], [0.001, 0.001], [0.001, 0], [0, 0]] })
       instance.addLayer({ id: RAIN_FIELD_SOURCE, type: 'raster', source: RAIN_FIELD_SOURCE, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } })
       instance.addLayer({
@@ -3754,6 +3770,8 @@ export function MapView({
       /* Not drawn yet (a style still loading): the next run draws it. */
     } else if (field === null) {
       instance.setLayoutProperty(CLOUD_FIELD_SOURCE, 'visibility', 'none')
+      if (instance.getLayer(CLOUD_FIELD_B) !== undefined) instance.setLayoutProperty(CLOUD_FIELD_B, 'visibility', 'none')
+      cloudFieldUrl.current = null
     } else {
       const canvas = document.createElement('canvas')
       canvas.width = FIELD_PX
@@ -3761,9 +3779,25 @@ export function MapView({
       const ctx = canvas.getContext('2d')
       if (ctx !== null) {
         ctx.putImageData(new ImageData(cloudFieldPixels(field.grid, FIELD_PX, Math.min(1, skyForecastOpacity / 0.5) * (skyFadeFrameAt === null ? 1 : skyFade)) as unknown as Uint8ClampedArray<ArrayBuffer>, FIELD_PX, FIELD_PX), 0, 0)
-        const img = instance.getSource(CLOUD_FIELD_SOURCE) as maplibregl.ImageSource | undefined
-        img?.updateImage({ url: canvas.toDataURL('image/png'), coordinates: field.corners })
-        instance.setLayoutProperty(CLOUD_FIELD_SOURCE, 'visibility', 'visible')
+        const url = canvas.toDataURL('image/png')
+        const both = instance.getLayer(CLOUD_FIELD_B) !== undefined
+        const shown = cloudFieldUrl.current !== null && instance.getLayoutProperty(cloudFront.current, 'visibility') === 'visible'
+        if (url !== cloudFieldUrl.current) {
+          /* SIMPLE-8d-2, 1: a new step is drawn into the hidden image, then the two cross over; the first is drawn at once. */
+          const back = !both ? CLOUD_FIELD_SOURCE : cloudFront.current === CLOUD_FIELD_SOURCE ? CLOUD_FIELD_B : CLOUD_FIELD_SOURCE
+          const img = instance.getSource(back) as maplibregl.ImageSource | undefined
+          img?.updateImage({ url, coordinates: field.corners })
+          instance.setLayoutProperty(back, 'visibility', 'visible')
+          if (both && back !== cloudFront.current) {
+            /* The first picture after none fades in too (the tiles' rule); after that, each step crosses over. */
+            instance.setPaintProperty(back, 'raster-opacity', 1)
+            instance.setPaintProperty(cloudFront.current, 'raster-opacity', 0)
+            if (!shown) instance.setLayoutProperty(cloudFront.current, 'visibility', 'none')
+            cloudFront.current = back
+          }
+          cloudFieldUrl.current = url
+          container.current?.setAttribute('data-cloud-steps', String(Number(container.current.getAttribute('data-cloud-steps') ?? '0') + 1))
+        }
       }
     }
     instance.setPaintProperty(
@@ -3793,29 +3827,23 @@ export function MapView({
   }, [showSky, skyForecast, skyForecastOpacity, skyLayer, windMeters, ratedWindMps, ready, skyFade, skyFadeFrameAt?.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
-   * SIMPLE-8c, 3: THE FORECAST RAIN, in one image: the cells' cloud in white,
-   * faint, and their rain in blue over it (src/core/mapCloudField.ts
-   * rainFieldPixels), never the radar's colours.
+   * SIMPLE-8c, 3: THE FORECAST RAIN, in one image: the cells' rain in blue
+   * (src/core/mapCloudField.ts forecastRainPicture), never the radar's
+   * colours, and since SIMPLE-8d-2b, 1 no cloud under it.
    */
   useEffect(() => {
     const instance = map.current
     if (instance === null || !ready || instance.getLayer(RAIN_FIELD_SOURCE) === undefined) return
-    const cloud = rainCells === null ? null : fieldGrid(rainCells)
-    const rain = rainCells === null ? null : fieldGrid(rainCells.map((c) => ({ at: c.at, cover: c.rain ?? null })))
-    if (cloud === null || rain === null) {
+    const rain = rainCells === null ? null : forecastRainPicture(rainCells)
+    if (rain === null) {
       instance.setLayoutProperty(RAIN_FIELD_SOURCE, 'visibility', 'none')
       container.current?.removeAttribute('data-rain-field')
       return
     }
-    const layer = (px: Uint8ClampedArray) => {
-      const c = document.createElement('canvas')
-      c.width = FIELD_PX
-      c.height = FIELD_PX
-      c.getContext('2d')?.putImageData(new ImageData(px as unknown as Uint8ClampedArray<ArrayBuffer>, FIELD_PX, FIELD_PX), 0, 0)
-      return c
-    }
-    const canvas = layer(cloudFieldPixels(cloud.grid, FIELD_PX, CLOUD_UNDER_RAIN))
-    canvas.getContext('2d')?.drawImage(layer(rainFieldPixels(rain.grid, FIELD_PX)), 0, 0)
+    const canvas = document.createElement('canvas')
+    canvas.width = FIELD_PX
+    canvas.height = FIELD_PX
+    canvas.getContext('2d')?.putImageData(new ImageData(rain.pixels as unknown as Uint8ClampedArray<ArrayBuffer>, FIELD_PX, FIELD_PX), 0, 0)
     const img = instance.getSource(RAIN_FIELD_SOURCE) as maplibregl.ImageSource | undefined
     img?.updateImage({ url: canvas.toDataURL('image/png'), coordinates: rain.corners })
     instance.setLayoutProperty(RAIN_FIELD_SOURCE, 'visibility', 'visible')
@@ -4551,9 +4579,9 @@ export function MapView({
     const reach = new Date(Math.max(prefetchWindow(new Date(heldHour * 3_600_000)).to.getTime(), Date.now() + BAR_DAYS * 86_400_000))
     /* As a time on the day the days must reach (gridDays counts the same way). */
     const today = Math.floor(Date.now() / 86_400_000) * 86_400_000
-    return new Date(today + (daysToReach(reach, new Date()) - 1) * 86_400_000)
+    return new Date(today + (daysToReach(reach, new Date(), 3, WIND_GRID_MAX_DAYS) - 1) * 86_400_000)
   }, [heldHour])
-  const windView = useWindViewport(ready ? map.current : null, windOn, windModel, windDaysAt, windMeters > 10 ? '120m' : '10m', windRetry)
+  const windView = useWindViewport(ready ? map.current : null, windOn, windModel, windDaysAt, windMeters > 10 ? '120m' : '10m', windRetry, windWeek)
   const windField = useMemo(() => (windHour === null || windView.series.length === 0 ? null : fieldAt(windView.series, windView.step, new Date(windHour * 3_600_000))), [windView, windHour])
   /* The timeline bar's wind and the half sheet's hours: computed in the wind layer from the readout's own function (src/core/markerWind.ts, Batch 3D 4.1). */
   /* The labels keep off the spot's pin and the marker. */
@@ -4564,7 +4592,7 @@ export function MapView({
       <div className="map__canvas" ref={container} />
       {/* Batch Map, Section 1: the wind layer v3 over the whole screen (the old grid streaks only at a height above the ground). */}
       {/* Batch MAP2, Section 3: the drone's 400 ft in the same look (120 m level), not the old streaks. */}
-      {windOn ? <WindLayerV3 map={ready ? map.current : null} field={windField} unit={windUnit} spot={windSpot} facing={windFacing} headline={windHeadline} status={windView.status} when={windHour === null ? null : new Date(windHour * 3_600_000)} marker={marker} fetchAt={windDaysAt} onRetry={() => setWindRetry((n) => n + 1)} model={windModel} level={windMeters > 10 ? '120m' : '10m'} tempUnit={windTempUnit} series={windView.series} step={windView.step} anchor={windAnchor} onStrip={onWindStrip} bubbleOpen={bubbleOpen} /> : null}
+      {windOn ? <WindLayerV3 map={ready ? map.current : null} field={windField} unit={windUnit} spot={windSpot} facing={windFacing} headline={windHeadline} status={windView.status} when={windHour === null ? null : new Date(windHour * 3_600_000)} marker={marker} fetchAt={windDaysAt} week={windWeek} onRetry={() => setWindRetry((n) => n + 1)} model={windModel} level={windMeters > 10 ? '120m' : '10m'} tempUnit={windTempUnit} series={windView.series} step={windView.step} anchor={windAnchor} onStrip={onWindStrip} bubbleOpen={bubbleOpen} /> : null}
       {/* Batch DRONE, Section 3: with clouds or tide on, the one marker and its readout (the wind layer draws its own above). */}
       {!windOn && markerLayer !== null ? <LayerMarker map={ready ? map.current : null} at={marker} lines={markerLines} layer={markerLayer} atSpot={markerAtSpot} onOpen={bubbleOpen} /> : null}
       {/* Batch Map, Section 3: the map's own labels, in the app's font, never under the marker or the pin. */}

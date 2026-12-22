@@ -61,7 +61,8 @@ export function cloudFieldPixels(grid: readonly (readonly (number | null)[])[], 
       out[i + 1] = 255
       out[i + 2] = 255
       /* SIMPLE-8, 1.5: faded to nothing at the field's own edge, never a square's hard side. */
-      out[i + 3] = Math.round(fieldAlpha(cover) * edgeFeather(x, y, px) * opacity * 255)
+      /* SIMPLE-8d-2, 1: round, so the field has no side and no corner at all (roundFeather). */
+      out[i + 3] = Math.round(fieldAlpha(cover) * roundFeather(x, y, px) * opacity * 255)
     }
   }
   return blurAlpha(out, px, BLUR_PASSES)
@@ -86,6 +87,27 @@ export function edgeFeather(x: number, y: number, px: number, share = FEATHER_SH
   const d = Math.min(x + 0.5, px - x - 0.5, y + 0.5, px - y - 0.5) / px
   const t = Math.max(0, Math.min(1, d / share))
   return t * t * (3 - 2 * t)
+}
+
+/*
+ * THE GREY SQUARE AROUND THE MARKER (SIMPLE-8d-2, 1; 14 Dec, "the lighter
+ * rectangle east of VB"). The 21 Dec dry run's Rain › Live and Rain › 24 h at
+ * zoom 6 (the fixture's overcast grid) drew a lighter square about 300 px a
+ * side centred on the marker: this field, the model's 5 x 5 grid 150 km a
+ * side, faint white under the rain (CLOUD_UNDER_RAIN). edgeFeather fades each
+ * side, but a square faded at its sides is still a square, its corners and
+ * straight sides plain at any zoom where the whole field is on screen; over
+ * the dark sea east of Virginia Beach its east side was the "rectangle".
+ * Now the fade is round: whole within ROUND_INNER of the field's half-width
+ * from its centre, nothing at the half-width, so no side, corner or seam.
+ */
+export const ROUND_INNER = 0.45
+/** 1 within ROUND_INNER of the centre (in half-widths), falling smoothly to 0 at the half-width and past it (the corners). */
+export function roundFeather(x: number, y: number, px: number, inner = ROUND_INNER): number {
+  const h = px / 2
+  const r = Math.hypot(x + 0.5 - h, y + 0.5 - h) / h
+  const t = Math.max(0, Math.min(1, (r - inner) / (1 - inner)))
+  return 1 - t * t * (3 - 2 * t)
 }
 
 /** Box-blur passes over the alpha once interpolated: the soft edge (a canvas filter is not on every phone's Safari). */
@@ -220,5 +242,14 @@ export function rainFieldPixels(grid: readonly (readonly (number | null)[])[], p
   return blurAlpha(out, px, BLUR_PASSES)
 }
 
-/** How faint the cloud is drawn under the rain (SIMPLE-8c, 3: grey-but-dry told from clear, the rain still the subject). */
-export const CLOUD_UNDER_RAIN = 0.4
+/*
+ * SIMPLE-8d-2b, 1: THE RAIN LAYER DRAWS RAIN ONLY. It drew the cells' cloud
+ * faint white under the rain (CLOUD_UNDER_RAIN, 0.4, SIMPLE-8c 3) so
+ * grey-but-dry read apart from clear; that glow is gone (Jwilly, 21 Dec). The
+ * Clouds layer keeps its round-feathered field (cloudFieldPixels).
+ */
+/** The forecast rain's one image: the cells' rain in blue, nothing for their cloud. Null: too few cells for a grid. */
+export function forecastRainPicture(cells: readonly { at: { lat: number; lon: number }; rain?: number | null }[], px = FIELD_PX): { pixels: Uint8ClampedArray; corners: [[number, number], [number, number], [number, number], [number, number]] } | null {
+  const rain = fieldGrid(cells.map((c) => ({ at: c.at, cover: c.rain ?? null })))
+  return rain === null ? null : { pixels: rainFieldPixels(rain.grid, px), corners: rain.corners }
+}

@@ -29,9 +29,9 @@ describe('the flag', () => {
 
 describe('one card, every layer x every range', () => {
   for (const layer of ['wind', 'radar', 'clouds'] as const)
-    for (const range of ['live', '24h', '3d'] as const)
+    for (const range of ['live', '24h', '3d', '7d'] as const)
       for (const live of [true, false])
-        it(`${layer} · ${range} · ${live ? 'real data' : 'model'}: Play, the time, ONE tag, the three ranges, the slider and its ticks`, () => {
+        it(`${layer} · ${range} · ${live ? 'real data' : 'model'}: Play, the time, ONE tag, the four ranges, the slider and its ticks`, () => {
           const h = card(layer, range, live)
           expect(h).toContain('data-play')
           expect(h).toMatch(/data-map-time[^>]*>Now 1:34p</)
@@ -39,7 +39,7 @@ describe('one card, every layer x every range', () => {
           expect(tags.length).toBe(1)
           expect(/LIVE/.test(tags[0][2]) && /FORECAST/.test(tags[0][2])).toBe(false)
           expect(tags[0][1] === 'live').toBe(/LIVE/.test(tags[0][2]))
-          expect([...h.matchAll(/data-range-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['live', '24h', '3d'])
+          expect([...h.matchAll(/data-range-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['live', '24h', '3d', '7d'])
           expect(h).toMatch(new RegExp(`data-range-pick="${range}"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-range-pick="${range}"`))
           const ticks = [...h.matchAll(/class="wmap-tick" data-align="(\w+)"/g)].map((m) => m[1])
           expect(ticks.length).toBeGreaterThanOrEqual(4)
@@ -95,5 +95,21 @@ describe('the bubble (1.4): two plain lines, the dot-and-ring marker, a tap the 
     const h = renderToStaticMarkup(<LayerMarker map={null} at={{ lat: 36.85, lon: -75.98 }} lines={['62% cloud']} layer="clouds" atSpot />)
     expect(h).not.toContain('lmark__open')
     expect(h).toContain('data-marker-readout="clouds"')
+  })
+})
+
+/* SIMPLE-8d-2, 2: 7 days, its last four days hatched and written "less sure"; 1 (two maps rule): Off is a chip that can be the one checked. */
+describe('7 days on the card, and Off checked in place', () => {
+  it('7 days: the hatch starts at day 4 (72 of 168 h) and "less sure" is written under it; no other range has it', () => {
+    const h = card('wind', '7d', false)
+    expect(h).toMatch(/data-less-sure-x="0\.429"/)
+    expect(h).toMatch(/data-less-sure[^>]*>less sure</)
+    for (const r of ['live', '24h', '3d'] as const) expect(card('wind', r, false)).not.toContain('less sure')
+  })
+  it('the chip row with Off picked: Off is the one checked chip, the layers none', () => {
+    const h = renderToStaticMarkup(<WeatherChips layer="off" onPick={() => {}} onOff={() => {}} />)
+    expect([...h.matchAll(/aria-checked="true"[^>]*data-layer-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['off'])
+    const on = renderToStaticMarkup(<WeatherChips layer="radar" onPick={() => {}} onOff={() => {}} />)
+    expect([...on.matchAll(/aria-checked="true"[^>]*data-layer-pick="(\w+)"/g)].map((m) => m[1])).toEqual(['radar'])
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignAt, bigTime, clampTo, cloudBubble, controlsFit, forecastRainBubble, liveRainBubble, openingRange, playNext, rainRate, rangeSpan, sourceTag, windBubble } from '../src/core/weatherMapV3.ts'
+import { alignAt, bigTime, bigTimeShown, clampTo, dayHour, lessSure, lessSureLabelX, MAP_RANGES, PLAY_STEP_MS, weekSnap, cloudBubble, controlsFit, forecastRainBubble, liveRainBubble, openingRange, playNext, rainRate, rangeSpan, sourceTag, windBubble } from '../src/core/weatherMapV3.ts'
 import { rainAlpha, rainFieldPixels, RAIN_FIELD_RGB } from '../src/core/mapCloudField.ts'
 import { destinationPoint } from '../src/core/geo.ts'
 import type { RainNow } from '../src/core/rainNow.ts'
@@ -103,9 +103,20 @@ describe('the tag (1.5; 5: Live shows RADAR, forecast FORECAST, never both)', ()
 })
 
 describe('the big time', () => {
-  it('"Now 1:34p" at now, "Thu 6:00a" off it', () => {
+  it('"Now 1:34p" at now, "Fri 6:00a" on another day', () => {
     expect(bigTime(NOW, NOW, NY)).toBe('Now 1:34p')
-    expect(bigTime(Date.parse('2026-12-10T11:00:00Z'), NOW, NY)).toBe('Thu 6:00a')
+    expect(bigTime(Date.parse('2026-12-11T11:00:00Z'), NOW, NY)).toBe('Fri 6:00a')
+  })
+  /* SIMPLE-8d-2, 1: the 21 Dec dry run's card said "Mon 1:00p" on a Monday and its bubble "Mon 3p". */
+  it('no day name when it is today: "6:00a" this morning, "11:00p" tonight, "Wed 11:00p" yesterday', () => {
+    expect(bigTime(Date.parse('2026-12-10T11:00:00Z'), NOW, NY)).toBe('6:00a')
+    expect(bigTime(Date.parse('2026-12-11T04:00:00Z'), NOW, NY)).toBe('11:00p')
+    expect(bigTime(Date.parse('2026-12-10T04:00:00Z'), NOW, NY)).toBe('Wed 11:00p')
+    expect(dayHour(Date.parse('2026-12-10T20:00:00Z'), NY, NOW)).toBe('3p')
+    expect(dayHour(Date.parse('2026-12-11T20:00:00Z'), NY, NOW)).toBe('Fri 3p')
+    /* The satellite's own frame time keeps the same rule. */
+    expect(bigTimeShown(NOW, NOW, NY, { text: 'SATELLITE · 1:10p', kind: 'live', frameAt: NOW - 24 * 60_000 })).toBe('1:10p')
+    expect(bigTimeShown(NOW, NOW, NY, { text: 'SATELLITE · 11:50p', kind: 'live', frameAt: Date.parse('2026-12-10T04:50:00Z') })).toBe('Wed 11:50p')
   })
 })
 
@@ -187,5 +198,50 @@ describe('the forecast rain rides on the clouds\' own grid request (3): no new c
     } finally {
       setForecastEdge(null)
     }
+  })
+})
+
+/* SIMPLE-8d-2, 2: 7 DAYS ON THE WEATHER MAP. Live · 24 h · 3 days · 7 days; days 4-7 3-hourly, said "less sure". */
+describe('7 days', () => {
+  it('the fourth range, after 3 days', () => {
+    expect(MAP_RANGES.map((r) => r.label)).toEqual(['Live', '24h', '3d', '7d'])
+    expect(MAP_RANGES.map((r) => r.name)).toEqual(['Live', '24 hours', '3 days', '7 days'])
+  })
+  it('168 h from the hour, ticks every other day named by their days, the end ones hung inward, "less sure" from 72 h', () => {
+    const s = rangeSpan('7d', NOW, NY)
+    expect(s.to - s.from).toBe(168 * H)
+    expect(s.ticks.map((t) => t.label)).toEqual(['Thu', 'Sat', 'Mon', 'Wed', 'Thu'])
+    expect(s.ticks[0].align).toBe('start')
+    expect(s.ticks[s.ticks.length - 1].align).toBe('end')
+    expect(s.lessSureX).toBeCloseTo(72 / 168, 6)
+    /* Written midway between Mon and Wed (96 h and 144 h), clear of both. */
+    expect(lessSureLabelX(s)).toBeCloseTo(120 / 168, 6)
+    expect(rangeSpan('3d', NOW, NY).lessSureX).toBeUndefined()
+  })
+  it('days 4-7 are 3-hourly: Play steps 3 h, and a time there is held to its 3-hour slot; days 1-3 are not touched', () => {
+    expect(PLAY_STEP_MS['7d']).toBe(3 * H)
+    const day5 = NOW + 100 * H + 47 * 60_000
+    expect(weekSnap(day5, NOW) % (3 * H)).toBe(0)
+    expect(Math.abs(weekSnap(day5, NOW) - day5)).toBeLessThanOrEqual(1.5 * H)
+    expect(weekSnap(NOW + 30 * H + 47 * 60_000, NOW)).toBe(NOW + 30 * H + 47 * 60_000)
+    expect(playNext(rangeSpan('7d', NOW, NY), rangeSpan('7d', NOW, NY).to - H, '7d')).toBe(rangeSpan('7d', NOW, NY).to)
+  })
+  it('the tag: LESS SURE (blue, the forecast colour) past 72 h, FORECAST before; a live tag is never touched', () => {
+    expect(lessSure(NOW + 73 * H, NOW)).toBe(true)
+    expect(lessSure(NOW + 71 * H, NOW)).toBe(false)
+    expect(sourceTag({ layer: 'wind', range: '7d', lessSure: true })).toEqual({ text: 'LESS SURE', kind: 'forecast' })
+    expect(sourceTag({ layer: 'wind', range: '7d', lessSure: false })).toEqual({ text: 'FORECAST', kind: 'forecast' })
+    expect(sourceTag({ layer: 'clouds', range: '7d', satellite: true, lessSure: true }).kind).toBe('live')
+  })
+  it('the cloud and rain grid answers a day 4-7 time with the same one-day request (no new query shape)', async () => {
+    const asked: string[] = []
+    const fake = (async (u: RequestInfo | URL) => {
+      asked.push(String(u))
+      return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    await fetchCloudGrid(VB, new Date(Date.now() + 150 * H), NY, fake)
+    const u = new URL(asked[0] ?? 'http://x/')
+    expect(u.searchParams.get('start_date')).toBe(u.searchParams.get('end_date'))
+    expect(u.searchParams.get('forecast_days')).toBeNull()
   })
 })

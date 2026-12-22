@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloudFieldPixels, edgeFeather, FEATHER_SHARE, fieldAlpha, FIELD_PX, forecastShare } from '../src/core/mapCloudField.ts'
+import { cloudFieldPixels, edgeFeather, FEATHER_SHARE, fieldAlpha, FIELD_PX, forecastRainPicture, forecastShare, RAIN_FIELD_RGB, roundFeather } from '../src/core/mapCloudField.ts'
 import { cellCover } from '../src/core/cloudGrid.ts'
 import { GIBS_LATENCY_MS, skySourceFor } from '../src/core/skyTime.ts'
 
@@ -80,5 +80,65 @@ describe('the grey square of 8 Dec: no hard edge, thin high cloud a veil', () =>
     const low = fieldAlpha(cellCover({ low: 100, mid: 0, high: 0 }))
     expect(high).toBeGreaterThan(0)
     expect(high).toBeLessThanOrEqual(low / 5)
+  })
+})
+
+/*
+ * SIMPLE-8d-2, 1: THE GREY SQUARE AROUND THE MARKER (14 Dec, "the lighter
+ * rectangle east of VB"; the 21 Dec dry run's Rain at zoom 6 drew a lighter
+ * square ~300 px a side round the marker). A square faded at its sides kept
+ * its corners: the old field drew 0.66 of the deck 6 px in from a corner.
+ */
+describe('the field is round: no side, no corner', () => {
+  const alphaAt = (buf: Uint8ClampedArray, x: number, y: number) => buf[(y * FIELD_PX + x) * 4 + 3]
+  const grid = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => 100))
+  it('near a corner (inside the old square) nothing is drawn', () => {
+    const buf = cloudFieldPixels(grid, FIELD_PX)
+    const centre = alphaAt(buf, 32, 32)
+    for (const [x, y] of [[6, 6], [57, 6], [6, 57], [57, 57], [10, 10]]) expect(alphaAt(buf, x, y)).toBeLessThanOrEqual(Math.ceil(centre * 0.05))
+  })
+  it('the fade depends on the distance from the centre only: the same at the same radius on the axis and the diagonal', () => {
+    const r = 20
+    const d = Math.round(r / Math.SQRT2)
+    expect(Math.abs(roundFeather(31.5 + r - 0.5, 31.5, 64) - roundFeather(31.5 + d - 0.5, 31.5 + d - 0.5, 64))).toBeLessThan(0.05)
+    expect(roundFeather(31.5, 31.5, 64)).toBe(1)
+    expect(roundFeather(63.5, 31.5, 64)).toBeLessThan(0.01)
+  })
+})
+
+/*
+ * SIMPLE-8d-2b, 1: THE RAIN LAYER DRAWS RAIN ONLY. Its one image was the cells'
+ * cloud in faint white (CLOUD_UNDER_RAIN, 0.4) with the rain in blue over it;
+ * under the fixture's overcast, dry grid that was a white glow 150 km a side.
+ */
+describe('the forecast rain draws no cloud', () => {
+  const cells = (rainAt: (r: number, c: number) => number | null) =>
+    Array.from({ length: 25 }, (_, i) => ({ at: { lat: 37 - Math.floor(i / 5) * 0.3, lon: -76.6 + (i % 5) * 0.3 }, cover: 100, rain: rainAt(Math.floor(i / 5), i % 5) }))
+  const painted = (px: Uint8ClampedArray) => {
+    let n = 0
+    let other = 0
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] === 0) continue
+      n += 1
+      if (px[i] !== RAIN_FIELD_RGB[0] || px[i + 1] !== RAIN_FIELD_RGB[1] || px[i + 2] !== RAIN_FIELD_RGB[2]) other += 1
+    }
+    return { n, other }
+  }
+  it('overcast and dry: nothing painted (the old field painted its cloud white)', () => {
+    const pic = forecastRainPicture(cells(() => 0), 64)
+    expect(pic).not.toBeNull()
+    expect(painted(pic!.pixels).n).toBe(0)
+    /* What the old image drew under it, for the record: the same cells' cloud at 0.4. */
+    const grid = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => 100))
+    expect(painted(cloudFieldPixels(grid, 64, 0.4)).n).toBeGreaterThan(0)
+  })
+  it('wet in the middle: every painted pixel is the rain\'s blue, none white', () => {
+    const pic = forecastRainPicture(cells((r, c) => (r === 2 && c === 2 ? 3 : 0)), 64)
+    const p = painted(pic!.pixels)
+    expect(p.n).toBeGreaterThan(0)
+    expect(p.other).toBe(0)
+  })
+  it('too few cells: nothing to draw', () => {
+    expect(forecastRainPicture(cells(() => 1).slice(0, 3), 64)).toBeNull()
   })
 })

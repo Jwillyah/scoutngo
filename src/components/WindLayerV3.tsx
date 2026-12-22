@@ -72,6 +72,8 @@ interface Props {
   onRetry?: () => void
   /** The model and height asked, for the marker's own fine-grid reading (usePointWind). */
   model?: WindModelChip
+  /** SIMPLE-8d-2b, 2: the Weather map's 7 days (the marker's fine grid asks the week's far model too). */
+  week?: boolean
   level?: WindLevel
   /** Batch FIX, Section 4: the water's temperature at the marker, at sea, in this unit. */
   tempUnit?: 'F' | 'C'
@@ -95,7 +97,7 @@ interface Props {
   bubbleOpen?: (() => void) | null
 }
 
-export function WindLayerV3({ map, field, unit, spot, facing, status, when = null, marker, fetchAt = null, onRetry, model = 'blend', level = '10m', tempUnit = 'F', series = [], step = 0.25, anchor = null, onStrip, headline = null, bubbleOpen = null }: Props) {
+export function WindLayerV3({ map, field, unit, spot, facing, status, when = null, marker, fetchAt = null, week = false, onRetry, model = 'blend', level = '10m', tempUnit = 'F', series = [], step = 0.25, anchor = null, onStrip, headline = null, bubbleOpen = null }: Props) {
   const colour = useRef<HTMLCanvasElement>(null)
   const trails = useRef<HTMLCanvasElement>(null)
   /* The screen's velocity grid, rebuilt when the map settles: px/s east and down per CELL_PX cell. */
@@ -304,7 +306,7 @@ export function WindLayerV3({ map, field, unit, spot, facing, status, when = nul
    * the spot standing for the hour that holds now. The hour list under the
    * readout is the same function over the hours (Batch 3D, Section 4.1).
    */
-  const fine = usePointSeries(centre, status !== 'off', model, level, fetchAt ?? when ?? new Date())
+  const fine = usePointSeries(centre, status !== 'off', model, level, fetchAt ?? when ?? new Date(), week)
   const nearSpot = spot !== null && centre !== null && distanceMeters(spot, centre) <= 3000
   const picked = useStationObs(spot)
   const nowMs = Math.floor(new Date().getTime() / 60_000) * 60_000

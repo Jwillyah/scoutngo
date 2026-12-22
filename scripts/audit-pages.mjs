@@ -546,12 +546,24 @@ try {
      * has just used Wind: the Weather map, which has no place pill and no Cloud chip. Off on its
      * bar (More › Off) is the plain map, the way a person gets there.
      */
+    /*
+     * SIMPLE-8d-2, 1 (two maps rule): Off clears the layer in place on the Weather map, never the planner's map.
+     * The plain map is then Back (the home) and the home's Map, which opens the plain map after an Off (B3.2).
+     */
+    const offThenPlain = async () => {
+      if (!(await ev(`document.querySelector('[data-wmap-off]') !== null`))) return
+      await page.locator('.topbar__back').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map with Off has no Back`))
+      for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
+      await page.locator('.home .hbtn--round[aria-label="Open the map"]').click({ timeout: 4000 }).catch(() => fail(`${label}: no map button on the home after Off`))
+      await wait(2000)
+    }
     const plainMap = async () => {
       if (!(await ev(`(() => { const l = document.querySelector('[data-weather-layer]')?.dataset.weatherLayer; return l === 'wind' || l === 'radar' || l === 'clouds' })()`))) return
       /* SIMPLE-8c: the new Weather map's Off is the last chip of its row (Wind · Rain · Clouds · Off). */
       if (await ev(`!!document.querySelector('.wmap-card')`)) {
         await page.locator('.wmap-chips [data-layer-pick="off"]').first().click({ timeout: 4000 }).catch(() => fail(`${label}: the Weather map's chip row has no Off`))
         await wait(1200)
+        await offThenPlain()
         return
       }
       /* SIMPLE-8c decisions, 1: the old bar's Off is its row's last chip, not under More. */
@@ -890,6 +902,11 @@ try {
         noMore = true
         await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")
         await wait(1200)
+        /* SIMPLE-8d-2, 1: Off clears in place on the Weather map; the plain map (its Layers) is Back, then the home's Map. */
+        if (await tap(page.locator('.topbar__back'), "the Weather map's Back after Off")) {
+          for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
+          if (await tap(page.locator('.home .hbtn--round[aria-label="Open the map"]'), "the home's Map after Off")) await wait(2000)
+        }
       } else if (await tap(page.locator('.ltl__more'), "the bar's More")) {
         await noFish("the Weather map bar's More")
         await page.keyboard.press('Escape')

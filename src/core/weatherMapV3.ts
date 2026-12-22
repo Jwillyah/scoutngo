@@ -20,14 +20,20 @@ import { compassPoint, compassPoint8 } from './field.ts'
 import { bearingBetween, distanceMeters, type LatLon } from './geo.ts'
 import { CALM_WORD_KT, gustSaid, HIGH_ONLY_UNDER } from './markerReadout.ts'
 import { mmhIntensity, type Intensity, type RainNow } from './rainNow.ts'
-import { formatShortClock, formatShortHour } from './timezone.ts'
+import { formatShortClock, formatShortHour, zoneDateFormatter } from './timezone.ts'
 
 export type MapLayer = 'wind' | 'radar' | 'clouds'
-export type MapRange = 'live' | '24h' | '3d'
-export const MAP_RANGES: readonly { id: MapRange; label: string }[] = [
-  { id: 'live', label: 'Live' },
-  { id: '24h', label: '24 h' },
-  { id: '3d', label: '3 days' },
+export type MapRange = 'live' | '24h' | '3d' | '7d'
+/* SIMPLE-8d-2, 2: Live · 24 h · 3 days · 7 days. */
+/*
+ * The words on the chips are short ("24h", "3d", "7d"; each says its whole name to a screen reader):
+ * the 21 Dec dry run with "3 days · 7 days" written out cut "SATELLITE · 3:00p" on the card at 390 px.
+ */
+export const MAP_RANGES: readonly { id: MapRange; label: string; name: string }[] = [
+  { id: 'live', label: 'Live', name: 'Live' },
+  { id: '24h', label: '24h', name: '24 hours' },
+  { id: '3d', label: '3d', name: '3 days' },
+  { id: '7d', label: '7d', name: '7 days' },
 ]
 /** The chip row's words, in its order (1.2). 'radar' is the address's name for Rain. */
 export const MAP_CHIPS: readonly { id: MapLayer; label: string }[] = [
@@ -40,8 +46,19 @@ export const MAP_CHIPS: readonly { id: MapLayer; label: string }[] = [
 export const LIVE_PAST_MS = 2 * 3_600_000
 export const LIVE_AHEAD_MS = 3_600_000
 const H = 3_600_000
-/** 3 days is the most the map shows (1.5). */
+/** 3 days: the forecast the map calls sure (1.5). */
 export const MAX_AHEAD_MS = 72 * H
+/** SIMPLE-8d-2, 2: 7 days is the most the map shows; past SURE_AHEAD_MS it is 3-hourly and "less sure". */
+export const WEEK_AHEAD_MS = 168 * H
+export const SURE_AHEAD_MS = MAX_AHEAD_MS
+export const LESS_SURE_STEP_MS = 3 * H
+/** Days 4-7: the forecast is said to be less sure (2). */
+export const lessSure = (at: number, now: number): boolean => at - now > SURE_AHEAD_MS
+/** Days 4-7 step 3-hourly: a time there is held to its 3-hour slot (2: "days 4-7 are 3-hourly"). */
+export function weekSnap(at: number, now: number): number {
+  if (!lessSure(at, now)) return at
+  return Math.round(at / LESS_SURE_STEP_MS) * LESS_SURE_STEP_MS
+}
 
 /** The range a layer opens on: Rain on its radar, Wind and Clouds on the day ahead (map3x, map3w). */
 export const openingRange = (layer: MapLayer): MapRange => (layer === 'radar' ? 'live' : '24h')
@@ -58,6 +75,8 @@ export interface RangeSpan {
   from: number
   to: number
   ticks: Tick[]
+  /** 7 days: where, 0-1 along the slider, the "less sure" days begin. */
+  lessSureX?: number
 }
 
 /** A label within this share of an end is hung inward from its tick, so it cannot be cut. */
@@ -88,31 +107,50 @@ export function rangeSpan(range: MapRange, now: number, timeZone: string): Range
     return { from, to, ticks: [0, 6, 12, 18, 24].map((h) => tick(from, to, from + h * H, formatShortHour(new Date(from + h * H), timeZone))) }
   }
   const from = Math.floor(now / H) * H
+  if (range === '7d') {
+    /* SIMPLE-8d-2, 2: a week, a tick every other day named by its day ("Mon Wed Fri Sun Mon"), the last four days marked less sure. */
+    const to = from + WEEK_AHEAD_MS
+    return { from, to, ticks: [0, 48, 96, 144, 168].map((h) => tick(from, to, from + h * H, weekday(from + h * H, timeZone))), lessSureX: SURE_AHEAD_MS / WEEK_AHEAD_MS }
+  }
   const to = from + MAX_AHEAD_MS
   /* Four ticks a day apart, each this hour on its day, named by the day: "Thu Fri Sat Sun", evenly from end to end (map3r). */
   return { from, to, ticks: [0, 24, 48, 72].map((h) => tick(from, to, from + h * H, weekday(from + h * H, timeZone))) }
+}
+
+/** Where "less sure" is written under the slider: midway between the two ticks past its start that have room between them (7 days: Fri and Sun). */
+export function lessSureLabelX(span: RangeSpan): number {
+  const from = span.lessSureX ?? 1
+  const past = span.ticks.filter((t) => t.x > from)
+  return past.length >= 2 ? (past[0].x + past[1].x) / 2 : (from + 1) / 2
 }
 
 /** A time held inside a range (a layer switch keeps the time when it fits, 5: "Switching layers keeps the selected time"). */
 export const clampTo = (span: RangeSpan, at: number): number => Math.max(span.from, Math.min(span.to, at))
 
 /** The step Play moves by, and its end: a range's own grain (radar frames step themselves). */
-export const PLAY_STEP_MS: Record<MapRange, number> = { live: 10 * 60_000, '24h': H, '3d': 3 * H }
+export const PLAY_STEP_MS: Record<MapRange, number> = { live: 10 * 60_000, '24h': H, '3d': 3 * H, '7d': 3 * H }
 /** Play's next time, or null at the end: it stops there, never wraps (5: "stops at the end"). */
 export function playNext(span: RangeSpan, at: number, range: MapRange): number | null {
   if (at >= span.to) return null
   return Math.min(span.to, at + PLAY_STEP_MS[range])
 }
 
-/** "Thu 6a": the bubble's short day and hour. */
-export const dayHour = (at: number, timeZone: string): string => `${weekday(at, timeZone)} ${formatShortHour(new Date(at), timeZone)}`
+/*
+ * SIMPLE-8d-2, 1 (time label): no day name when it's today. The 21 Dec dry run's Rain › Live card said
+ * "Mon 1:00p" on a Monday, the bubble "Mon 3p". Today's own day (in the place's zone) is the clock alone.
+ */
+const venueDate = (at: number, timeZone: string): string => zoneDateFormatter(timeZone).format(new Date(at))
+export const sameDay = (a: number, b: number, timeZone: string): boolean => venueDate(a, timeZone) === venueDate(b, timeZone)
+/** "6a" today, "Thu 6a" on another day: the bubble's short day and hour. */
+export const dayHour = (at: number, timeZone: string, now: number = Date.now()): string => (sameDay(at, now, timeZone) ? formatShortHour(new Date(at), timeZone) : `${weekday(at, timeZone)} ${formatShortHour(new Date(at), timeZone)}`)
 
 /** Within this of now the big time says "Now". */
 export const NOW_SLACK_MS = 10 * 60_000
-/** "Now 1:34p", or "Thu 6:00a" off now (map3x, map3w). */
+/** "Now 1:34p"; "6:00p" later today; "Thu 6:00a" on another day (map3x, map3w; SIMPLE-8d-2, 1). */
 export function bigTime(at: number, now: number, timeZone: string): string {
   const clock = formatShortClock(new Date(at), timeZone)
-  return Math.abs(at - now) <= NOW_SLACK_MS ? `Now ${clock}` : `${weekday(at, timeZone)} ${clock}`
+  if (Math.abs(at - now) <= NOW_SLACK_MS) return `Now ${clock}`
+  return sameDay(at, now, timeZone) ? clock : `${weekday(at, timeZone)} ${clock}`
 }
 
 /*
@@ -130,8 +168,15 @@ export interface Tag {
   frameAt?: number
 }
 export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
+/** SIMPLE-8d-2, 2: days 4-7 say so on the tag. */
+/* Blue, the forecast's colour; "FORECAST · LESS SURE" did not fit beside the four ranges at 390 px (21 Dec dry run). */
+export const LESS_SURE_TAG: Tag = { text: 'LESS SURE', kind: 'forecast' }
 /* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
-export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
+export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string; lessSure?: boolean }): Tag {
+  const t = sourceTagOf(i)
+  return t === FORECAST_TAG && i.lessSure === true ? LESS_SURE_TAG : t
+}
+function sourceTagOf(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.satellite !== true) return FORECAST_TAG
@@ -147,7 +192,7 @@ export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'r
 export function bigTimeShown(at: number, now: number, timeZone: string, tag: Tag): string {
   if (tag.frameAt === undefined) return bigTime(at, now, timeZone)
   const clock = formatShortClock(new Date(tag.frameAt), timeZone)
-  return weekday(tag.frameAt, timeZone) === weekday(now, timeZone) && Math.abs(tag.frameAt - now) < 86_400_000 ? clock : `${weekday(tag.frameAt, timeZone)} ${clock}`
+  return sameDay(tag.frameAt, now, timeZone) ? clock : `${weekday(tag.frameAt, timeZone)} ${clock}`
 }
 
 /* ---------------------------------------------------------------- the bubble */

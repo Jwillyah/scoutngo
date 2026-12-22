@@ -37,8 +37,10 @@ export function requestShape(href) {
   /* past_days: the series starts that many days back and runs that much longer, as Open-Meteo's does (Batch Pages, Section 2). */
   const past = Number(u.searchParams.get('past_days') ?? 0)
   const days = start && end ? Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1 : Number(u.searchParams.get('forecast_days') ?? 7) + past
+  /* SIMPLE-8d-2b, 2: temporal_resolution=hourly_3 (the week's wind past 72 h) answers every third hour, as Open-Meteo does (asked 21 Dec: 40 rows for 5 days). */
+  const step = Number(/^hourly_(\d)$/.exec(u.searchParams.get('temporal_resolution') ?? '')?.[1] ?? 1)
   const weight = points * Math.max(1, ((vars.length + quarters.length) * Math.max(1, models.length)) / 10) * Math.max(1, days / 14)
-  return { host: u.host, points, vars, quarters, models, days, start, past, weight }
+  return { host: u.host, points, vars, quarters, models, days, start, past, step, weight }
 }
 
 const value = (v) =>
@@ -73,7 +75,7 @@ export function fakeAnswer(href, now = new Date()) {
   const s = requestShape(href)
   const first = s.start ?? now.toISOString().slice(0, 10)
   const t0 = Date.parse(`${first}T00:00:00Z`) - (s.start ? 0 : s.past * 86_400_000)
-  const time = Array.from({ length: s.days * 24 }, (_, i) => new Date(t0 + i * 3_600_000).toISOString().slice(0, 16))
+  const time = Array.from({ length: (s.days * 24) / s.step }, (_, i) => new Date(t0 + i * s.step * 3_600_000).toISOString().slice(0, 16))
   /* One model named: Open-Meteo answers plain names (checked 9 Nov, models=gfs_hrrr); two or more: suffixed by model. */
   const names = s.models.length <= 1 ? s.vars : s.vars.flatMap((v) => s.models.map((m) => `${v}_${m}`))
   const day0 = Date.parse(`${first}T00:00:00Z`)

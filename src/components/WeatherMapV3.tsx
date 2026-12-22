@@ -3,7 +3,7 @@ import { N0Q_PALETTE } from '../data/n0qPalette.ts'
 import { LEGEND_DBZ } from '../core/radarLegend.ts'
 import { legendStops, SCALE } from '../core/windViewport.ts'
 import { RAIN_FIELD_RGB } from '../core/mapCloudField.ts'
-import { bigTime, bigTimeShown, clampTo, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
+import { bigTime, bigTimeShown, clampTo, lessSureLabelX, MAP_CHIPS, MAP_RANGES, playNext, type MapLayer, type MapRange, type RangeSpan, type Tag } from '../core/weatherMapV3.ts'
 import type { WindUnit } from '../lib/units.ts'
 import '../styles/weathermap.css'
 
@@ -28,7 +28,8 @@ import '../styles/weathermap.css'
  * used, B3.2). Without it those were unreachable from the Map button: a fourth, plain chip keeps
  * that door, and sets the Map button to the plain map next time, as the old Off did.
  */
-export function WeatherChips({ layer, onPick, onOff }: { layer: MapLayer; onPick: (l: MapLayer) => void; onOff?: () => void }) {
+/* SIMPLE-8d-2, 1: `layer` 'off' is the Weather map with its layer cleared in place: Off is the checked chip. */
+export function WeatherChips({ layer, onPick, onOff }: { layer: MapLayer | 'off'; onPick: (l: MapLayer) => void; onOff?: () => void }) {
   return (
     <div className="wmap-chips" role="radiogroup" aria-label="Weather layer" data-layer-chips={layer}>
       {MAP_CHIPS.map((c) => (
@@ -37,7 +38,7 @@ export function WeatherChips({ layer, onPick, onOff }: { layer: MapLayer; onPick
         </button>
       ))}
       {onOff === undefined ? null : (
-        <button type="button" role="radio" aria-checked={false} className="wmap-chip wmap-chip--off ltl__chip" data-layer-pick="off" aria-label="Weather layers off: the plain map" onClick={onOff}>
+        <button type="button" role="radio" aria-checked={layer === 'off'} className={`wmap-chip wmap-chip--off ltl__chip${layer === 'off' ? ' wmap-chip--on' : ''}`} data-layer-pick="off" aria-label="Weather layers off" onClick={onOff}>
           Off
         </button>
       )}
@@ -199,7 +200,7 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
         </div>
         <div className="wmap-range" role="radiogroup" aria-label="Range">
           {MAP_RANGES.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={range === r.id} className={`wmap-range__opt${range === r.id ? ' wmap-range__opt--on' : ''}`} data-range-pick={r.id} onClick={() => onRange(r.id)}>
+            <button key={r.id} type="button" role="radio" aria-checked={range === r.id} className={`wmap-range__opt${range === r.id ? ' wmap-range__opt--on' : ''}`} data-range-pick={r.id} aria-label={r.name} onClick={() => onRange(r.id)}>
               {r.label}
             </button>
           ))}
@@ -209,6 +210,8 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
         {/* The bar drawn under the input (a pseudo-element track did not paint in WebKit): green on real data, blue on the forecast. */}
         <span className="wmap-slider__track" aria-hidden="true">
           <span className="wmap-slider__fill" />
+          {/* SIMPLE-8d-2, 2: 7 days: days 4-7 are 3-hourly and less sure, the track hatched from there. */}
+          {span.lessSureX === undefined ? null : <span className="wmap-slider__less" data-less-sure-x={span.lessSureX.toFixed(3)} style={{ left: `${(span.lessSureX * 100).toFixed(2)}%` }} />}
         </span>
         <input
           type="range"
@@ -225,6 +228,11 @@ export function WeatherMapCard({ layer, range, onRange, span, at, now, timeZone,
           onPointerCancel={() => onHold?.(null)}
         />
         <div className="wmap-ticks num" aria-hidden="true">
+          {span.lessSureX === undefined ? null : (
+            <span className="wmap-tick wmap-tick--less" data-less-sure data-align="center" style={{ left: `${(lessSureLabelX(span) * 100).toFixed(2)}%` }}>
+              less sure
+            </span>
+          )}
           {span.ticks.map((t) => (
             <span key={t.at} className="wmap-tick" data-align={t.align} style={{ left: `${(t.x * 100).toFixed(2)}%` }}>
               {t.label}

@@ -85,6 +85,7 @@ const OUT = process.argv[2] ?? join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'weath
 mkdirSync(OUT, { recursive: true })
 await ensureApp()
 
+const SPOT_TZ = 'America/New_York'
 const SPOT = { at: { lat: 36.8435575, lon: -75.9713104 }, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }
 const LOOKS = [
   ['tab 390x844', 'webkit', { width: 390, height: 844 }, { top: 0, bottom: 0 }],
@@ -101,7 +102,8 @@ const ENTRIES = [
 ]
 const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
 /* SIMPLE-8c: the card's one tag, by layer. */
-const TAG = { wind: /^(STATION · LIVE|FORECAST)$/, radar: /^(RADAR · LIVE|FORECAST)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST)$/ }
+/* SIMPLE-8d-2, 2: days 4-7 of 7 days are "LESS SURE". */
+const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST|LESS SURE)$/ }
 const CLOCK = '2026-11-02T20:00:00Z'
 
 let problems = 0
@@ -179,7 +181,10 @@ const READ = (controls) => `JSON.stringify((() => {
         scaleOn: (() => { const q = b(card.querySelector('[data-scale]')); return q !== null && q.l >= 0 && q.r <= innerWidth && q.b <= innerHeight })(),
         /* A tick's label cut: outside the card or the screen, or wider than its box shows. */
         cut: [...card.querySelectorAll('.wmap-tick, .wmap-scale__ticks > span, [data-map-time], [data-source-tag], [data-range-pick]')].filter((e) => { const q = e.getBoundingClientRect(); const c = card.getBoundingClientRect(); return q.left < c.left - 0.5 || q.right > c.right + 0.5 || q.right > innerWidth || q.left < 0 || e.scrollWidth > e.clientWidth + 1 }).map((e) => e.textContent.trim()),
-        ticks: [...card.querySelectorAll('.wmap-tick')].map((e) => e.textContent.trim()),
+        ticks: [...card.querySelectorAll('.wmap-tick:not([data-less-sure])')].map((e) => e.textContent.trim()),
+        /* SIMPLE-8d-2, 2: 7 days' "less sure" under days 4-7, and where its hatch starts. */
+        lessSure: card.querySelector('[data-less-sure]')?.textContent?.trim() ?? null,
+        lessSureX: card.querySelector('[data-less-sure-x]')?.dataset.lessSureX ?? null,
         radarDrawn: vis('radar') !== 'none',
         rainField: document.querySelector('.map__canvas[data-rain-field], [data-rain-field]')?.getAttribute('data-rain-field') ?? null,
         slider: slider === undefined ? null : { l: slider.left, r: slider.right },
@@ -214,13 +219,155 @@ const SET_SLIDER = (f) => {
   set.call(el, String(Math.round(f * 1000)))
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
+/* SIMPLE-8d-2, 1: a time on today's own date (in the spot's zone) is the clock alone; only another day carries its name. */
+function todayCheck(where, t) {
+  if (t.v3?.time == null || t.v3.at == null) return
+  const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: SPOT_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
+  const at = Date.parse(t.v3.at)
+  /* The satellite's frame time is what the big time says on Clouds (bigTimeShown): read its day from the tag's frame only when it is the at. */
+  const named = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time)
+  looked.today = (looked.today ?? 0) + 1
+  if (named && day(at) === day(t.now) && !/^SATELLITE/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
+  if (!named && !/^Now /.test(t.v3.time) && day(at) !== day(t.now)) fail(`${where}: the big time says "${t.v3.time}" for another day (${t.v3.at}) without its name`)
+}
+/*
+ * SIMPLE-8d-2, 2: 7 DAYS. The chip draws the week: 168 h on the slider, "less sure" from day 4, the
+ * slider near the end tagged LESS SURE on a 3-hour slot with the day's name, the layer drawn there.
+ */
+async function v3Week(page, label, name, read) {
+  const wait = (ms) => page.waitForTimeout(ms)
+  for (const L of ['wind', 'clouds', 'radar']) {
+    await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
+    await page.click(`[data-range-pick="7d"]`)
+    await wait(800)
+    await page.evaluate(SET_SLIDER, 0.8)
+    await wait(2500)
+    const t = await read()
+    const where = `${name}, ${L} · 7 days at day 6`
+    looked.week = (looked.week ?? 0) + 1
+    const span = (await page.evaluate(() => document.querySelector('.wmap-card')?.dataset.span ?? '')).split(',').map(Number)
+    const at = t.v3?.at == null ? null : Date.parse(t.v3.at)
+    console.log(`    ${where}: "${t.v3?.time}" ${t.v3?.tag} · span ${Math.round((span[1] - span[0]) / 3_600_000)} h · at ${t.v3?.at}`)
+    if (t.v3 === null || t.v3.range !== '7d') { fail(`${where}: the 7 days chip did not take (${t.v3?.range})`); continue }
+    if (span[1] - span[0] !== 168 * 3_600_000) fail(`${where}: the slider spans ${(span[1] - span[0]) / 3_600_000} h, not 168`)
+    if (t.v3.tag !== 'LESS SURE') fail(`${where}: tagged "${t.v3.tag}", not LESS SURE`)
+    if (at === null || at % (3 * 3_600_000) !== 0) fail(`${where}: the time ${t.v3.at} is not on a 3-hour slot`)
+    if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time ?? '')) fail(`${where}: the big time "${t.v3.time}" has no day name`)
+    v3Fit(where, t.v3)
+    /* The layer is drawn at day 6: the wind's canvas, the cloud field, the rain field. */
+    const drawn = await page.evaluate((L) => {
+      const m = window.__probe?.map ?? null
+      const vis = (id) => { try { return m?.getLayer(id) ? (m.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none' : false } catch { return false } }
+      if (L === 'wind') {
+        /* The wind's colour field has painted pixels (SIMPLE-8d-2b: past 72 h the week asks ECMWF by date, 3-hourly). */
+        const c = document.querySelector('canvas.windv3__field')
+        const g = c?.getContext('2d') ?? null
+        if (c == null || g === null || c.width === 0 || c.height === 0) return false
+        const d = g.getImageData(0, 0, c.width, c.height).data
+        for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true
+        return false
+      }
+      if (L === 'clouds') return vis('cloud-field') || vis('cloud-field-b')
+      return document.querySelector('[data-rain-field]') !== null && vis('rain-field')
+    }, L)
+    if (!drawn) fail(`${where}: the layer is not drawn at day 6`)
+    /* SIMPLE-8d-2b, 2: wind never says "No wind here" inside the range (days 4-7 from the long-range model). */
+    if (L === 'wind') {
+      const said = await page.evaluate(() => /No wind here|Wind didn.t load/.exec(document.body.innerText)?.[0] ?? null)
+      if (said !== null) fail(`${where}: the wind says "${said}" at day 6`)
+    }
+    if (L === 'clouds') {
+      /* SIMPLE-8d-2, 1: the forecast crossfades between steps: a new step is a second image crossing over the first. */
+      const steps = () => page.evaluate(() => Number(document.querySelector('[data-cloud-steps]')?.getAttribute('data-cloud-steps') ?? '0'))
+      /* Within the first 3 h the satellite fades into the forecast, so each hour's picture differs (the fixture's grid is the same all day). */
+      await page.click(`[data-range-pick="24h"]`)
+      await page.evaluate(SET_SLIDER, 0.03)
+      await wait(2500)
+      const s0 = await steps()
+      await page.evaluate(SET_SLIDER, 0.09)
+      await wait(2500)
+      const fade = await page.evaluate(() => {
+        const m = window.__probe?.map ?? null
+        const tr = (id) => { try { return m?.getPaintProperty(id, 'raster-opacity-transition')?.duration ?? null } catch { return null } }
+        const op = (id) => { try { return m?.getPaintProperty(id, 'raster-opacity') ?? null } catch { return null } }
+        return { a: [tr('cloud-field'), op('cloud-field')], b: [tr('cloud-field-b'), op('cloud-field-b')] }
+      })
+      const s1 = await steps()
+      console.log(`    ${where}: cloud steps ${s0} → ${s1}, the two images ${JSON.stringify(fade)}`)
+      looked.crossfades = (looked.crossfades ?? 0) + 1
+      if (!(s1 > s0)) fail(`${where}: a new forecast step drew no new cloud image (${s0} → ${s1})`)
+      if (!(fade.a[0] > 0 && fade.b[0] > 0) || fade.a[1] + fade.b[1] !== 1) fail(`${where}: the cloud steps do not cross over (${JSON.stringify(fade)})`)
+    }
+    await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-7d-day6.png`) })
+  }
+  await page.click(`[data-range-pick="24h"]`)
+  await wait(600)
+}
+
+/*
+ * SIMPLE-8d-2, 1 (two maps rule): Off clears the layer IN PLACE: the same map (its data-map-id), the same
+ * zoom, the chip row with Off checked, no weather layer drawn, never the planner's place pill or sheet.
+ * A chip then draws its layer again on that map at that zoom.
+ */
+async function v3OffInPlace(page, label, name, read) {
+  const wait = (ms) => page.waitForTimeout(ms)
+  await page.click(`.wmap-chips [data-layer-pick="radar"]`)
+  await wait(800)
+  await page.evaluate(() => window.__probe?.map?.jumpTo({ zoom: 7.3 }))
+  await wait(800)
+  const before = await read()
+  await page.click(`.wmap-chips [data-layer-pick="off"]`)
+  await wait(1500)
+  const OFF = () => page.evaluate(() => {
+    const m = window.__probe?.map ?? null
+    const vis = (id) => { try { return m?.getLayer(id) ? (m.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none' : false } catch { return false } }
+    const shown = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+    const layers = (m?.getStyle()?.layers ?? []).filter((l) => /^(radar|goes-sky|cloud-field|rain-field)/.test(l.id) && vis(l.id)).map((l) => l.id)
+    return {
+      off: document.querySelector('[data-wmap-off]') !== null,
+      layer: document.querySelector('[data-weather-layer]')?.dataset.weatherLayer ?? null,
+      checked: [...document.querySelectorAll('.wmap-chips [aria-checked="true"]')].map((e) => e.dataset.layerPick),
+      chips: shown(document.querySelector('.wmap-chips')),
+      pill: shown(document.querySelector('.pill-venue')),
+      card: shown(document.querySelector('.wmap-card')),
+      layers,
+      zoom: m?.getZoom() ?? null,
+      mapId: document.querySelector('[data-map-id]')?.dataset.mapId ?? null,
+      url: location.search,
+      /* The planner's sun and shadow plates, and the map's names. */
+      rays: [...document.querySelectorAll('.ray-label')].filter(shown).length,
+      names: document.querySelectorAll('.mlabel').length,
+    }
+  })
+  const o = await OFF()
+  looked.offs = (looked.offs ?? 0) + 1
+  console.log(`    ${name}: Off in place: ${JSON.stringify(o)}`)
+  const where = `${name}, Off`
+  if (!o.off || o.layer !== 'off') fail(`${where}: Off left the Weather map (off ${o.off}, layer ${o.layer})`)
+  if (!o.chips || JSON.stringify(o.checked) !== '["off"]') fail(`${where}: the chip row is not there with Off checked (${JSON.stringify(o.checked)}, shown ${o.chips})`)
+  if (o.pill) fail(`${where}: the planner's place pill is on screen: a second map`)
+  if (o.card) fail(`${where}: the time card is still on screen with no layer`)
+  if (o.layers.length > 0) fail(`${where}: still drawn: ${o.layers.join(', ')}`)
+  if (o.rays > 0) fail(`${where}: the planner's sun line is on the Weather map (${o.rays} plates)`)
+  if (o.names === 0) fail(`${where}: the map's place names went with the layer`)
+  if (o.mapId !== before.mapId) fail(`${where}: another map was built (${before.mapId} → ${o.mapId})`)
+  if (o.zoom === null || Math.abs(o.zoom - 7.3) > 0.01) fail(`${where}: the zoom went from 7.3 to ${o.zoom}`)
+  await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-off.png`) })
+  await page.click(`.wmap-chips [data-layer-pick="clouds"]`)
+  await wait(1500)
+  const back = await OFF()
+  if (back.off || back.layer !== 'clouds') fail(`${where}, then Clouds: the layer did not come back (${back.layer})`)
+  if (back.mapId !== before.mapId || back.zoom === null || Math.abs(back.zoom - 7.3) > 0.01) fail(`${where}, then Clouds: not the same map at the same zoom (${back.mapId}, ${back.zoom})`)
+  if (!/layer=clouds/.test(back.url)) fail(`${where}, then Clouds: the address says ${back.url}`)
+}
+
 async function v3Walk(page, label, name) {
   const read = async () => JSON.parse(await page.evaluate(READ(MAP_CONTROLS)))
   const wait = (ms) => page.waitForTimeout(ms)
   for (const L of ['wind', 'radar', 'clouds']) {
     await page.click(`.wmap-chips [data-layer-pick="${L}"]`)
     await wait(800)
-    for (const R of ['live', '24h', '3d']) {
+    for (const R of ['live', '24h', '3d', '7d']) {
       await page.click(`[data-range-pick="${R}"]`)
       await wait(1500)
       const t = await read()
@@ -238,6 +385,46 @@ async function v3Walk(page, label, name) {
       if (L === 'radar' && R === 'live' && t.v3.tag !== 'RADAR · LIVE') fail(`${where}: the radar's newest scan tagged "${t.v3.tag}", not RADAR · LIVE`)
       if (L === 'radar' && R !== 'live' && t.v3.radarDrawn) fail(`${where}: the radar draws under the forecast rain`)
       if (L === 'radar' && R !== 'live' && t.v3.rainField === null) fail(`${where}: no forecast rain field drawn (the grid's rain, blue)`)
+      /*
+       * SIMPLE-8d-2b, 1: Rain draws rain only, no cloud glow under it (it drew the cells' cloud faint
+       * white, CLOUD_UNDER_RAIN). The rain field's own image, read back: every painted pixel is the
+       * forecast rain's blue (96,165,230), none white or grey; on Live, no field at all.
+       */
+      if (L === 'radar') {
+        const glow = await page.evaluate(async () => {
+          const m = window.__probe?.map ?? null
+          const vis = (id) => { try { return m?.getLayer(id) ? (m.getLayoutProperty(id, 'visibility') ?? 'visible') !== 'none' : false } catch { return false } }
+          const clouds = ['cloud-field', 'cloud-field-b'].filter(vis)
+          const url = vis('rain-field') ? (m?.getSource('rain-field')?.url ?? null) : null
+          if (typeof url !== 'string' || !url.startsWith('data:')) return { clouds, painted: 0, other: 0, drawn: false }
+          const img = new Image()
+          img.src = url
+          await img.decode()
+          const c = document.createElement('canvas')
+          c.width = img.width
+          c.height = img.height
+          const g = c.getContext('2d')
+          g.drawImage(img, 0, 0)
+          const d = g.getImageData(0, 0, c.width, c.height).data
+          let painted = 0, other = 0
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 8) continue
+            painted += 1
+            if (Math.abs(d[i] - 96) > 24 || Math.abs(d[i + 1] - 165) > 24 || Math.abs(d[i + 2] - 230) > 24) other += 1
+          }
+          return { clouds, painted, other, drawn: true }
+        })
+        looked.rainOnly = (looked.rainOnly ?? 0) + 1
+        console.log(`    ${where}: the rain field ${glow.drawn ? `${glow.painted} px painted, ${glow.other} not the rain's blue` : 'not drawn'}${glow.clouds.length > 0 ? `, cloud layers on: ${glow.clouds.join(', ')}` : ''}`)
+        if (glow.clouds.length > 0) fail(`${where}: the cloud field is drawn under the rain (${glow.clouds.join(', ')})`)
+        if (glow.other > 0) fail(`${where}: the rain field paints ${glow.other} px that are not the rain's blue (the cloud glow under the rain)`)
+        if (R === 'live' && glow.drawn) fail(`${where}: Live draws the forecast grid's field under the radar`)
+      }
+      /* SIMPLE-8d-2, 2: 7 days writes "less sure" from day 4 (72 of 168 h), and no other range does. */
+      if (R === '7d' && (t.v3.lessSure !== 'less sure' || t.v3.lessSureX !== '0.429')) fail(`${where}: no "less sure" from day 4 (${JSON.stringify([t.v3.lessSure, t.v3.lessSureX])})`)
+      if (R !== '7d' && t.v3.lessSure !== null) fail(`${where}: "less sure" on ${R}`)
+      /* SIMPLE-8d-2, 1: no day name when it's today (the card said "Mon 1:00p" on a Monday). */
+      todayCheck(where, t)
       await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-v3-${L}-${R}.png`) })
     }
   }
@@ -302,6 +489,8 @@ async function v3Walk(page, label, name) {
   if (Date.parse(after.at) <= Date.parse(before.at)) fail(`${name}: Play did not move the time (${before.at})`)
   if (Math.abs(Date.parse(after.at) - span[1]) > 60_000) fail(`${name}: Play stopped at ${after.at}, not the range's end ${new Date(span[1]).toISOString()}`)
   if (playing !== 'false') fail(`${name}: Play is still on at the end of the range`)
+  await v3Week(page, label, name, read)
+  await v3OffInPlace(page, label, name, read)
   /* Offline (5): Rain on Live keeps its last frame and says how old it is, "as of 4:10 PM", never LIVE. */
   await page.click(`.wmap-chips [data-layer-pick="radar"]`)
   await page.click(`[data-range-pick="live"]`)

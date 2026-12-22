@@ -478,7 +478,14 @@ try {
         await onMap("wind's Back, then the home's Map")
         if (await ev(`!!document.querySelector('.wmap-card')`)) {
           /* SIMPLE-8c: the new Weather map's Off is its chip row's last. */
-          if (await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")) await wait(800)
+          if (await tap(page.locator('.wmap-chips [data-layer-pick="off"]'), "the chip row's Off")) {
+            await wait(800)
+            /* SIMPLE-8d-2, 1: Off clears in place on the Weather map; the plain map is Back, then the home's Map. */
+            if (await tap(page.locator('.topbar__back'), "the Weather map's Back after Off")) {
+              for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
+              if (await tap(page.getByRole('button', { name: /^open the map$/i }), "the home's Map button after Off")) await wait(1500)
+            }
+          }
         } else if (await tap(page.locator('.ltl__seg [data-layer-pick="off"]'), "the bar's Off chip")) await wait(800)
       }
     }

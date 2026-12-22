@@ -71,15 +71,15 @@ export interface PointSeries {
   filled?: number
 }
 
-export function parseBlock(payload: unknown, points: readonly { lat: number; lon: number }[], level: WindLevel = '10m'): PointSeries[] {
+export function parseBlock(payload: unknown, points: readonly { lat: number; lon: number }[], level: WindLevel = '10m', fill: readonly string[] = HRRR_FILL): PointSeries[] {
   const list = Array.isArray(payload) ? payload : [payload]
   const num = (a: unknown, i: number) => (Array.isArray(a) && typeof a[i] === 'number' ? (a[i] as number) : null)
   return points.flatMap((pt, k) => {
     const h = (list[k] as { hourly?: Record<string, unknown> } | undefined)?.hourly
     const time = Array.isArray(h?.time) ? (h.time as string[]) : []
     if (time.length === 0) return []
-    /* One model asked: plain names. HRRR with the blend: suffixed by model, read in HRRR_FILL's order. */
-    const suffixes = h?.[`wind_speed_${level}`] !== undefined ? [''] : HRRR_FILL.map((m) => `_${m}`).filter((x) => h?.[`wind_speed_${level}${x}`] !== undefined)
+    /* One model asked: plain names. Two (HRRR or the week's model, with the blend): suffixed by model, read in the fill's order. */
+    const suffixes = h?.[`wind_speed_${level}`] !== undefined ? [''] : fill.map((m) => `_${m}`).filter((x) => h?.[`wind_speed_${level}${x}`] !== undefined)
     const sources: WindHours[] = suffixes.map((x) => ({
       speed: time.map((_, i) => num(h?.[`wind_speed_${level}${x}`], i)),
       from: time.map((_, i) => num(h?.[`wind_direction_${level}${x}`], i)),
@@ -88,6 +88,79 @@ export function parseBlock(payload: unknown, points: readonly { lat: number; lon
     const hours = fillHours(sources, time.length)
     return [{ lat: pt.lat, lon: pt.lon, times: time.map((t) => Date.parse(`${t}:00Z`)), speed: hours.speed, from: hours.from, gust: hours.gust, filled: hours.filled }]
   })
+}
+
+/*
+ * SIMPLE-8d-2b, 2: THE WEEK'S WIND. On the Weather map's 7 days the wind
+ * said "No wind here" at day 6 in the gate (8d-2 dry run, 4 looks). The page's
+ * clock there is 2 Nov 20:00 UTC and the Open-Meteo stand-in answers
+ * `forecast_days` from its own now, 30 Oct: eight days from 30 Oct end 6 Nov
+ * 23:00, and day 6 (8 Nov 09:00) was 34 h past the answer's last hour, past
+ * the 90 min the field reads within (src/core/markerWind.ts fieldFromSeries).
+ * The cloud grid asks by date (start_date) and drew. Jwilly's decision
+ * (21 Dec): days 4-7 come from a longer-range model, 3-hourly, under the
+ * map's "less sure" (src/core/weatherMapV3.ts SURE_AHEAD_MS). The week asks
+ * two questions per block, both through the forecast cache: the hours to 72 h
+ * as before (the model on the chip, the days the time reaches), and days 3 to 7 by date from
+ * ECMWF IFS 0.25° (15 days out; 10 m and 120 m answered, asked 21 Dec at
+ * Virginia Beach) with the blend behind it, `temporal_resolution=hourly_3`.
+ */
+export const WEEK_FILL = ['ecmwf_ifs025', 'best_match'] as const
+/** The week's near question asks at least today and the next three days (UTC), which reach 72 h on from any hour of today; the same question as the map's other ranges (the days the time reaches), so one cache entry. */
+export const WEEK_NEAR_DAYS = 4
+/** The week's far question runs from this day after today to the last (today + 7: 168 h on from any hour of today). */
+export const WEEK_FAR_FROM_DAY = 3
+export const WEEK_LAST_DAY = 7
+export const WEEK_STEP_H = 3
+/** Past this, the week's hours are the far model's (the map's "less sure": 72 h). */
+export const WEEK_SURE_MS = 72 * 3_600_000
+
+const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+/** Days 3-7 (UTC) of the week, 3-hourly, from the long-range model with the blend behind it. */
+export function weekFarUrl(points: readonly { lat: number; lon: number }[], level: WindLevel = '10m', now: number = Date.now()): string {
+  const today = Math.floor(now / 86_400_000) * 86_400_000
+  const p = new URLSearchParams({
+    latitude: points.map((x) => x.lat.toFixed(2)).join(','),
+    longitude: points.map((x) => x.lon.toFixed(2)).join(','),
+    hourly: level === '10m' ? 'wind_speed_10m,wind_direction_10m,wind_gusts_10m' : 'wind_speed_120m,wind_direction_120m',
+    wind_speed_unit: 'ms',
+    start_date: ymd(today + WEEK_FAR_FROM_DAY * 86_400_000),
+    end_date: ymd(today + WEEK_LAST_DAY * 86_400_000),
+    timezone: 'GMT',
+    models: WEEK_FILL.join(','),
+    temporal_resolution: `hourly_${WEEK_STEP_H}`,
+  })
+  return `${URL_BASE}?${p.toString()}`
+}
+
+/** One series per point: the near hours to `sureTo`, the far model's after it. A point the far answer lacks keeps its near hours. */
+export function mergeWeek(near: readonly PointSeries[], far: readonly PointSeries[], sureTo: number): PointSeries[] {
+  return near.map((n) => {
+    const f = far.find((x) => x.lat === n.lat && x.lon === n.lon)
+    const keepN = n.times.map((t) => t <= sureTo)
+    const keepF = f === undefined ? [] : f.times.map((t) => t > sureTo)
+    const pick = <T,>(a: readonly T[], b: readonly T[]) => [...a.filter((_, i) => keepN[i]), ...b.filter((_, i) => keepF[i])]
+    return {
+      lat: n.lat,
+      lon: n.lon,
+      times: pick(n.times, f?.times ?? []),
+      speed: pick(n.speed, f?.speed ?? []),
+      from: pick(n.from, f?.from ?? []),
+      gust: pick(n.gust, f?.gust ?? []),
+      filled: (n.filled ?? 0) + (f?.filled ?? 0),
+    }
+  })
+}
+
+/** One block's hours: as before, or on the week the near hours and the far model's after 72 h. Null: the near question failed. */
+export async function askBlock(points: readonly { lat: number; lon: number }[], model: WindModelChip, days: number, level: WindLevel, week: boolean, now: number = Date.now()): Promise<PointSeries[] | null> {
+  const near = weatherJson(blockUrl(points, model, week ? Math.max(days, WEEK_NEAR_DAYS) : days, level), { maxAgeMs: FORECAST_MAX_AGE_MS })
+  const far = week ? weatherJson(weekFarUrl(points, level, now), { maxAgeMs: FORECAST_MAX_AGE_MS }) : null
+  const [n, f] = await Promise.all([near, far])
+  if (!n.ok) return null
+  const nearS = parseBlock(n.payload, points, level)
+  if (f === null || !f.ok) return nearS
+  return mergeWeek(nearS, parseBlock(f.payload, points, level, WEEK_FILL), now + WEEK_SURE_MS)
 }
 
 /** The field at one hour (the nearest the series has); src/core/markerWind.ts fieldFromSeries. */
@@ -112,7 +185,8 @@ const boundsOf = (m: maplibregl.Map): Bounds => {
  * the same answer, so the map hands the thumb's time 24 h ahead, held while a
  * drag lasts (src/core/layerTimeline.ts prefetchWindow).
  */
-export function useWindViewport(map: maplibregl.Map | null, on: boolean, model: WindModelChip, at: Date | null = null, level: WindLevel = '10m', retry = 0): WindViewport {
+/** `week`: the Weather map's 7 days, whose hours past 72 h are the long-range model's (askBlock). */
+export function useWindViewport(map: maplibregl.Map | null, on: boolean, model: WindModelChip, at: Date | null = null, level: WindLevel = '10m', retry = 0, week = false): WindViewport {
   const days = gridDays(at)
   const [view, setView] = useState<{ bounds: Bounds; zoom: number } | null>(null)
   const [got, setGot] = useState<{ key: string; v: WindViewport } | null>(null)
@@ -137,7 +211,7 @@ export function useWindViewport(map: maplibregl.Map | null, on: boolean, model: 
     const step = gridStep(view.bounds, view.zoom)
     return { step, blocks: blocksFor(view.bounds, step) }
   }, [view])
-  const key = plan === null ? null : `${model}|${level}|${days}|${plan.step}|${plan.blocks.map((b) => `${b.south},${b.west}`).join(';')}`
+  const key = plan === null ? null : `${model}|${level}|${days}|${week ? 'week' : ''}|${plan.step}|${plan.blocks.map((b) => `${b.south},${b.west}`).join(';')}`
 
   useEffect(() => {
     if (!on || plan === null || key === null) return
@@ -145,8 +219,7 @@ export function useWindViewport(map: maplibregl.Map | null, on: boolean, model: 
     void Promise.all(
       plan.blocks.map(async (b) => {
         /* Zoomed out, the global blend (GFS, ICON and the rest); HRRR only close in, where it has the ground (Batch TRUTH, Section 7). */
-        const r = await weatherJson(blockUrl(b.points, plan.step >= GLOBAL_FROM_STEP && model === 'hrrr' ? 'blend' : model, days, level), { maxAgeMs: FORECAST_MAX_AGE_MS })
-        return r.ok ? parseBlock(r.payload, b.points, level) : null
+        return askBlock(b.points, plan.step >= GLOBAL_FROM_STEP && model === 'hrrr' ? 'blend' : model, days, level, week)
       }),
     ).then((parts) => {
       if (!live) return
@@ -156,7 +229,7 @@ export function useWindViewport(map: maplibregl.Map | null, on: boolean, model: 
     return () => {
       live = false
     }
-  }, [on, key, plan, model, days, level, retry])
+  }, [on, key, plan, model, days, level, retry, week])
 
   /*
    * ONE OBJECT PER STATE, NOT PER RENDER (Batch MAP2: switching to 400 ft
@@ -185,9 +258,9 @@ export { POINT_STEP }
  * between its points. Asked when the crosshair settles on a new 0.01°.
  */
 /** `daysAt`: the time the days asked for must reach (Batch DRONE, Section 3: the thumb's time held 24 h ahead while a drag lasts, so a new hour never asks again). */
-export function usePointSeries(centre: { lat: number; lon: number } | null, on: boolean, model: WindModelChip, level: WindLevel = '10m', daysAt: Date | null = null): PointSeries[] | null {
+export function usePointSeries(centre: { lat: number; lon: number } | null, on: boolean, model: WindModelChip, level: WindLevel = '10m', daysAt: Date | null = null, week = false): PointSeries[] | null {
   const days = gridDays(daysAt)
-  const key = centre === null || !on ? null : `${centre.lat.toFixed(2)},${centre.lon.toFixed(2)}|${model}|${level}|${days}`
+  const key = centre === null || !on ? null : `${centre.lat.toFixed(2)},${centre.lon.toFixed(2)}|${model}|${level}|${days}|${week ? 'week' : ''}`
   const [got, setGot] = useState<{ key: string; series: PointSeries[] } | null>(null)
   useEffect(() => {
     if (key === null || centre === null) return
@@ -197,10 +270,7 @@ export function usePointSeries(centre: { lat: number; lon: number } | null, on: 
       const lon = ((((Number(centre.lon.toFixed(2)) + 180) % 360) + 360) % 360) - 180
       const blocks = blocksFor({ south: lat, west: lon, north: lat, east: lon }, POINT_STEP)
       void Promise.all(
-        blocks.map(async (b) => {
-          const r = await weatherJson(blockUrl(b.points, model, days, level), { maxAgeMs: FORECAST_MAX_AGE_MS })
-          return r.ok ? parseBlock(r.payload, b.points, level) : []
-        }),
+        blocks.map(async (b) => (await askBlock(b.points, model, days, level, week)) ?? []),
       ).then((parts) => live && setGot({ key, series: parts.flat() }), () => undefined)
     }, 400)
     return () => {
