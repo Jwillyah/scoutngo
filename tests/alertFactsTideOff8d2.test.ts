@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getPosition, getTimes } from 'suncalc'
-import { civilDawn, civilDusk } from '../src/core/lastLight.ts'
+import { getPosition } from 'suncalc'
+import { civilDawn, civilDusk, FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../src/core/lastLight.ts'
 import { MODEL_TIDE_ON } from '../src/core/modelTide.ts'
-import { alertFactKind, alertSheetFacts, stormFactLine } from '../src/core/stormFacts.ts'
-import { sunBoundaries, sunHero } from '../src/core/sunMoonNight.ts'
+import { alertFactKind, alertSheetFacts, alertWaveHeight, alertWaveWords, stormFactLine } from '../src/core/stormFacts.ts'
+import { SUN_PHASE_WORD, sunBoundaries, sunHero, sunTonight } from '../src/core/sunMoonNight.ts'
 import { formatClock } from '../src/core/timezone.ts'
 import { STATIONS_URL } from '../src/lib/noaa.ts'
 import { tideStationLine } from '../src/lib/planChips.ts'
@@ -26,7 +26,7 @@ describe('the alert line says the fact that fits the alert', () => {
   const base = { water, gust, now: T0, wind: kt, clock: clk, started: true }
 
   it('one table: wind alerts the gust, water alerts the level, unknown names nothing', () => {
-    const want: [string, 'gust' | 'water' | null][] = [
+    const want: [string, 'gust' | 'water' | 'waves' | null][] = [
       ['Gale Warning', 'gust'],
       ['Storm Warning', 'gust'],
       ['Hurricane Force Wind Warning', 'gust'],
@@ -40,7 +40,8 @@ describe('the alert line says the fact that fits the alert', () => {
       ['Flood Warning', 'water'],
       ['Flash Flood Warning', 'water'],
       ['Storm Surge Warning', 'water'],
-      ['High Surf Advisory', 'water'],
+      ['High Surf Advisory', 'waves'],
+      ['High Surf Warning', 'waves'],
       ['Winter Storm Warning', null],
       ['Dense Fog Advisory', null],
     ]
@@ -68,6 +69,43 @@ describe('the alert line says the fact that fits the alert', () => {
     expect(alertSheetFacts({ ...f, event: 'Coastal Flood Warning' })).toEqual([water, 'Peak gust 38 kt · Cape Henry 7:50 AM'])
     expect(alertSheetFacts({ ...f, event: 'Gale Warning', water: null, gust: null })).toEqual([])
     for (const l of alertSheetFacts({ ...f, event: 'Gale Warning' })) expect(l).not.toMatch(/\b(clear|safe|calm|fine)\b/i)
+  })
+  /*
+   * SIMPLE-8d-2b, 0 (Jwilly, 21 Dec): a High Surf alert says the waves as the
+   * NWS issued them, from its own text; it said the water level, which read
+   * as the surf's size.
+   */
+  it('a High Surf alert says the waves its own text gives, not the water', () => {
+    const desc = '* WHAT...Large breaking waves of 7 to 8 feet in the surf zone.\n\n* WHERE...Virginia Beach.'
+    const hs = { event: 'High Surf Advisory', headline: 'High Surf Advisory issued December 21 at 3:12PM EST until December 22 at 7:00PM EST by NWS Wakefield VA', description: desc }
+    console.log(`    ${hs.event}: ${JSON.stringify(alertWaveHeight(hs.headline, hs.description))} -> ${alertWaveWords(hs)}`)
+    expect(alertWaveHeight(hs.headline, hs.description)).toEqual({ lo: 7, hi: 8 })
+    expect(alertWaveWords(hs)).toBe('Waves 7–8 ft · NWS')
+    expect(stormFactLine({ ...base, event: 'High Surf Advisory', waves: alertWaveWords(hs) })).toBe('Waves 7–8 ft · NWS')
+    expect(alertSheetFacts({ ...hs, water, gust, wind: kt, clock: clk })).toEqual(['Waves 7–8 ft · NWS', water, 'Peak gust 38 kt · Cape Henry 7:50 AM'])
+  })
+  it('the wave height is the NWS text\'s own: other wordings, and none invented', () => {
+    expect(alertWaveHeight(null, 'Breaking waves 10 to 15 ft expected.')).toEqual({ lo: 10, hi: 15 })
+    expect(alertWaveHeight('', 'Dangerous surf up to 12 feet.')).toEqual({ lo: 12, hi: 12 })
+    expect(alertWaveHeight('Surf of 6-9 ft', null)).toEqual({ lo: 6, hi: 9 })
+    /* Seas are offshore, not the surf; a height in another sentence is not the waves'. */
+    expect(alertWaveHeight(null, 'Seas 10 to 15 ft. Dangerous rip currents.')).toBeNull()
+    expect(alertWaveHeight(null, 'Large breaking waves. Tides 2 feet above normal.')).toBeNull()
+    expect(alertWaveWords({ event: 'Gale Warning', description: 'Waves 7 to 8 feet' })).toBeNull()
+  })
+  it('a High Surf alert with no height in its text keeps the old rule: water, else the gust; never "clear"', () => {
+    const bare = { event: 'High Surf Warning', headline: 'High Surf Warning', description: 'Large breaking waves and strong rip currents.' }
+    expect(alertWaveWords(bare)).toBeNull()
+    expect(stormFactLine({ ...base, event: 'High Surf Warning', waves: alertWaveWords(bare) })).toBe(water)
+    expect(stormFactLine({ ...base, event: 'High Surf Warning', waves: null, water: null })).toBe('Peak gust 38 kt · Cape Henry 7:50 AM')
+    expect(alertSheetFacts({ ...bare, water, gust: null, wind: kt, clock: clk })).toEqual([water])
+    expect(alertSheetFacts({ ...bare, water: null, gust: null, wind: kt, clock: clk })).toEqual([])
+  })
+  it('the home reads the card\'s own alert text for the waves, the sheet each alert\'s', () => {
+    const home = src('src/components/TileHome.tsx')
+    expect(home).toContain('waves: warnWaves')
+    expect(home).toContain('headline: a.headline, description: a.description, water: waterFact')
+    expect(src('src/components/AlertStrip.tsx')).toContain('sheetFacts(l.alert)')
   })
   it('the home passes the warning name and the sheet facts; the sheet puts them over each alert\'s text', () => {
     const home = src('src/components/TileHome.tsx')
@@ -120,6 +158,15 @@ describe('the model tide is off: no request, and "No tide station nearby"', () =
     expect(tideNoneWords({ status: 'unavailable', reason: 'NOAA returned HTTP 500.' }, { waiting: 'w' })).toBe('NOAA returned HTTP 500.')
     expect(tideNoneWords({ status: 'unavailable', reason: 'NOAA returned HTTP 500.' }, { waiting: 'w', reason: false })).toBe('w')
   })
+  /* SIMPLE-8d-2b, 0 (Jwilly, 21 Dec): the Home Tide tile with no station said a dash as its big value over "No tide station nearby". */
+  it('the Home Tide tile with no station says the words alone, no dash over them', () => {
+    const home = src('src/components/TileHome.tsx')
+    const row = home.split('\n').find((l) => l.includes("tideHere.status === 'no-station'") && l.includes("label: 'Tide'"))!
+    expect(row).toContain('noValue: true')
+    expect(row).not.toContain("'—'")
+    expect(home).toContain('{noValue ? null : <span className="htile__value">')
+    expect(home).toContain("(water === undefined && !noValue ? '—' : null)")
+  })
   it('every screen that said a wait or its own no-station words reads the selector', () => {
     for (const f of ['TidePageV2', 'WeatherPanel', 'FishPage', 'SurfGlass', 'SurfTapIn', 'PlanMode', 'TileHome']) {
       const s = src(`src/components/${f}.tsx`)
@@ -130,31 +177,49 @@ describe('the model tide is off: no request, and "No tide station nearby"', () =
 })
 
 /*
- * SIMPLE-8d-2, 0.3 (Jwilly, 21 Dec): the Sun page's First light phase started
- * at the glow's −4°, while its "First light" time is civil dawn, −6°: the hero
- * said "Blue hour" for the first minutes after "First light 6:43 AM".
+ * SIMPLE-8d-2, 0.3 made the morning's First light a phase from civil dawn,
+ * which took the morning Blue hour away. SIMPLE-8d-2b, 0 (Jwilly, 21 Dec):
+ * the phases are the old ones (Blue hour from civil dawn, −6°, to the −4°
+ * glow), and First light and Last light are times on the page, not phases.
  */
-describe('First light starts at civil dawn; the evening mirror ends at last light', () => {
+describe('the morning Blue hour is back; First light and Last light are times, not phases', () => {
   const VB = { lat: 36.84, lon: -75.97 }
   const DAY = new Date('2026-12-21T17:00:00Z')
   const MIN = 60_000
-  it('two minutes after civil dawn the phase is First light (it was Blue hour), and it ends at sunrise', () => {
+  it('two minutes after civil dawn is Blue hour again, ending at the −4° glow', () => {
     const dawn = civilDawn(DAY, VB.lat, VB.lon)!
     const t = new Date(dawn.getTime() + 2 * MIN)
     const alt = getPosition(t, VB.lat, VB.lon).altitude
     const h = sunHero(t, VB.lat, VB.lon)
-    console.log(`    civil dawn ${dawn.toISOString()}, +2 min the sun ${alt.toFixed(2)}° -> ${h.word}, ends ${h.endsAt?.toISOString()}`)
+    const glow = sunBoundaries(new Date(dawn.getTime() - 30 * MIN), new Date(dawn.getTime() + 60 * MIN), VB.lat, VB.lon).find((b) => b.kind === 'glow')!
+    console.log(`    civil dawn ${dawn.toISOString()}, +2 min the sun ${alt.toFixed(2)}° -> ${h.word}, ends ${h.endsAt?.toISOString()} (glow ${glow.at.toISOString()})`)
     expect(alt).toBeLessThan(-4)
-    expect(h.phase).toBe('first-light')
-    expect(Math.abs((h.endsAt?.getTime() ?? 0) - (getTimes(DAY, VB.lat, VB.lon).sunrise as Date).getTime())).toBeLessThan(MIN)
+    expect(h.phase).toBe('blue')
+    expect(h.word).toBe('Blue hour')
+    expect(h.endsAt?.getTime()).toBe(glow.at.getTime())
     const dawnEdge = sunBoundaries(new Date(dawn.getTime() - 30 * MIN), new Date(dawn.getTime() + 30 * MIN), VB.lat, VB.lon).find((b) => b.kind === 'dawn')!
     expect(dawnEdge.at.getTime()).toBe(dawn.getTime())
-    expect(dawnEdge.starts).toBe('first-light')
+    expect(dawnEdge.starts).toBe('blue')
   })
-  it('the evening: Blue hour until last light (civil dusk), Dark from it', () => {
+  it('no phase is named First light or Last light', () => {
+    for (const w of Object.values(SUN_PHASE_WORD)) {
+      expect(w).not.toBe(FIRST_LIGHT_WORD)
+      expect(w).not.toBe(LAST_LIGHT_WORD)
+    }
+  })
+  it('First light is a time on the Sun page: civil dawn before the next sunrise', () => {
+    const dusk = civilDusk(DAY, VB.lat, VB.lon)!
+    const n = sunTonight(new Date(dusk.getTime() - 60 * MIN), VB.lat, VB.lon, 'America/New_York')
+    const want = civilDawn(n.sunrise!.at, VB.lat, VB.lon)!
+    expect(n.firstLight?.getTime()).toBe(want.getTime())
+    expect(src('src/components/SunMoonNightPage.tsx')).toContain('{FIRST_LIGHT_WORD} {clock(tonight.firstLight)}')
+  })
+  it('the evening: Blue hour until last light (civil dusk), Dark from it, and Last light a row', () => {
     const dusk = civilDusk(DAY, VB.lat, VB.lon)!
     expect(sunHero(new Date(dusk.getTime() - 2 * MIN), VB.lat, VB.lon).phase).toBe('blue')
     expect(Math.abs((sunHero(new Date(dusk.getTime() - 2 * MIN), VB.lat, VB.lon).endsAt?.getTime() ?? 0) - dusk.getTime())).toBeLessThan(1000)
     expect(sunHero(new Date(dusk.getTime() + 2 * MIN), VB.lat, VB.lon).phase).toBe('dark')
+    const n = sunTonight(new Date(dusk.getTime() - 60 * MIN), VB.lat, VB.lon, 'America/New_York')
+    expect(n.rows.find((r) => r.kind === 'dark')?.label).toBe(LAST_LIGHT_WORD)
   })
 })

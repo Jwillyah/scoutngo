@@ -162,20 +162,24 @@ export const GUST_NOW_MS = 30 * 60_000
 
 /* ------------------------------------------------ which fact fits which alert */
 
-export type AlertFactKind = 'gust' | 'water'
+export type AlertFactKind = 'gust' | 'water' | 'waves'
 
 /**
  * WHICH READING FITS THE ALERT (SIMPLE-8d-2, 0.1). One table, read from
  * the NWS event name, first match wins (the water's rows first: "Storm Surge
  * Warning" is water, not storm). A wind alert says the gust, a water alert
- * the level against NOAA's prediction. High surf is water: the warning is
- * waves at the shore, and the level is the one measured thing that goes with
- * them. A name in no row keeps the old rule (water when known, else gust).
+ * the level against NOAA's prediction. A name in no row keeps the old rule
+ * (water when known, else gust).
+ *
+ * SIMPLE-8d-2b, 0 (Jwilly, 21 Dec): High Surf says the waves, the height the
+ * NWS issued in the alert's own text ("Breaking waves of 7 to 8 feet":
+ * "Waves 7–8 ft · NWS", alertWaveHeight). The level said under it read as the
+ * surf's size. No height in the text, the old rule (water, else gust).
  */
 export const ALERT_FACT_TABLE: readonly (readonly [RegExp, AlertFactKind])[] = [
   [/\bstorm surge\b/i, 'water'],
   [/\bflood\b/i, 'water'],
-  [/\bhigh surf\b/i, 'water'],
+  [/\bhigh surf\b/i, 'waves'],
   [/\btsunami\b/i, 'water'],
   [/\bgale\b/i, 'gust'],
   [/\bhurricane\b/i, 'gust'],
@@ -194,6 +198,43 @@ export function alertFactKind(event: string | null): AlertFactKind | null {
   return null
 }
 
+/** A wave word, then within the same sentence a height in feet. Seas (offshore) are not the surf. */
+const WAVE_RANGE = /\b(?:waves?|surf|breakers?)\b[^.;\d]{0,40}?(\d{1,2}(?:\.\d)?)\s*(?:to|-|–)\s*(\d{1,2}(?:\.\d)?)\s*(?:feet|foot|ft)\b/i
+const WAVE_ONE = /\b(?:waves?|surf|breakers?)\b[^.;\d]{0,40}?(\d{1,2}(?:\.\d)?)\s*(?:feet|foot|ft)\b/i
+
+/**
+ * The wave height an NWS alert's own text gives, feet, as issued: "Breaking
+ * waves of 7 to 8 feet" is 7 to 8, "surf up to 12 ft" is 12 to 12. The
+ * headline first, then the description. Null when neither says one: never a
+ * height of our own.
+ */
+export function alertWaveHeight(headline: string | null | undefined, description: string | null | undefined): { lo: number; hi: number } | null {
+  for (const t of [headline, description]) {
+    if (typeof t !== 'string' || t === '') continue
+    const flat = t.replace(/\s+/g, ' ')
+    const r = WAVE_RANGE.exec(flat)
+    if (r !== null) {
+      const a = Number(r[1])
+      const b = Number(r[2])
+      if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b >= a) return { lo: a, hi: b }
+    }
+    const o = WAVE_ONE.exec(flat)
+    if (o !== null) {
+      const a = Number(o[1])
+      if (Number.isFinite(a) && a > 0) return { lo: a, hi: a }
+    }
+  }
+  return null
+}
+
+/** "Waves 7–8 ft · NWS" for a High Surf alert whose text gives a height; null for any other alert or no height. */
+export function alertWaveWords(a: { event: string; headline?: string | null; description?: string | null } | null): string | null {
+  if (a === null || alertFactKind(a.event) !== 'waves') return null
+  const h = alertWaveHeight(a.headline, a.description)
+  if (h === null) return null
+  return `Waves ${h.lo === h.hi ? h.lo : `${h.lo}–${h.hi}`} ft · NWS`
+}
+
 /**
  * THE ONE FACTS LINE UNDER THE WARNING (SIMPLE-8d-1d, 6). The strip has two
  * one-line rows, the warning and this, so this says ONE measured fact, at
@@ -210,14 +251,16 @@ export function alertFactKind(event: string | null): AlertFactKind | null {
  * one is not known, the other is said; a name the table does not know keeps
  * the old order, water first.
  */
-export function stormFactLine(i: { event?: string | null; water: string | null; gust: PeakGust | null; started: boolean; now: Date; wind: (mps: number) => string; clock: (d: Date) => string }): string | null {
+export function stormFactLine(i: { event?: string | null; waves?: string | null; water: string | null; gust: PeakGust | null; started: boolean; now: Date; wind: (mps: number) => string; clock: (d: Date) => string }): string | null {
   const gustLine = (): string | null => {
     if (i.gust === null) return null
     if (i.started) return peakGustWords(i.gust, i.wind, i.clock)
     const age = i.now.getTime() - i.gust.at.getTime()
     return age <= GUST_NOW_MS && age >= -10 * 60_000 ? `Now: gusts ${i.wind(i.gust.kt * KT)}` : null
   }
-  if (alertFactKind(i.event ?? null) === 'gust') return gustLine() ?? i.water
+  const kind = alertFactKind(i.event ?? null)
+  if (kind === 'gust') return gustLine() ?? i.water
+  if (kind === 'waves' && (i.waves ?? null) !== null) return i.waves ?? null
   return i.water ?? gustLine()
 }
 
@@ -227,8 +270,8 @@ export function stormFactLine(i: { event?: string | null; water: string | null; 
  * alert first. Empty when none is known: never a word that the water or the
  * wind is fine.
  */
-export function alertSheetFacts(i: { event: string; water: string | null; gust: PeakGust | null; wind: (mps: number) => string; clock: (d: Date) => string }): string[] {
+export function alertSheetFacts(i: { event: string; headline?: string | null; description?: string | null; water: string | null; gust: PeakGust | null; wind: (mps: number) => string; clock: (d: Date) => string }): string[] {
   const gust = i.gust === null ? null : peakGustWords(i.gust, i.wind, i.clock)
-  const order = alertFactKind(i.event) === 'gust' ? [gust, i.water] : [i.water, gust]
+  const order = alertFactKind(i.event) === 'gust' ? [gust, i.water] : [alertWaveWords(i), i.water, gust]
   return order.filter((x): x is string => x !== null)
 }

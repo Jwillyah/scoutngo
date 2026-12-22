@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { StripLine, StripTone } from '../core/alertStrip.ts'
+import type { StripAlertIn, StripLine, StripTone } from '../core/alertStrip.ts'
 
 /*
  * THE HOME'S ONE ALERT STRIP (Addendum 6, G5; the words are src/core/
@@ -10,7 +10,7 @@ import type { StripLine, StripTone } from '../core/alertStrip.ts'
  * In a storm the measured facts (src/core/stormFacts.ts) take the second row,
  * and the sheet says every one known over each alert's text (SIMPLE-8d-2, 0.1).
  */
-export function AlertStrip({ lines, all, tone, facts, sheetFacts, onFog }: { lines: readonly StripLine[]; all: readonly StripLine[]; tone: StripTone | null; facts: string | null; sheetFacts?: (event: string) => string[]; onFog: () => void }) {
+export function AlertStrip({ lines, all, tone, facts, sheetFacts, onFog }: { lines: readonly StripLine[]; all: readonly StripLine[]; tone: StripTone | null; facts: string | null; sheetFacts?: (alert: StripAlertIn) => string[]; onFog: () => void }) {
   const [open, setOpen] = useState(false)
   const alerts = all.filter((l) => l.kind === 'alert')
   const fog = all.find((l) => l.kind === 'fog') ?? null
@@ -60,7 +60,7 @@ export function AlertStrip({ lines, all, tone, facts, sheetFacts, onFog }: { lin
                 <section key={l.words} className="halerts__item" data-tone={l.tone}>
                   <h2 className="halerts__event">{l.words}</h2>
                   {(() => {
-                    const known = l.alert === null || sheetFacts === undefined ? [] : sheetFacts(l.alert.event)
+                    const known = l.alert === null || sheetFacts === undefined ? [] : sheetFacts(l.alert)
                     return known.length === 0 ? null : (
                       <ul className="halerts__facts" data-sheet-facts aria-label="Measured">
                         {known.map((f) => (

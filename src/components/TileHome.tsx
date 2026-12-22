@@ -83,8 +83,8 @@ import { LiveSkyDraw } from './LiveSky.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { SkyIconSvg } from './SkyIconSvg.tsx'
-import { stormNow, stormTiles, surfTileState, warningCard } from '../core/stormWords.ts'
-import { alertSheetFacts, gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
+import { stormNow, stormTiles, stormWarnings, surfTileState, warningCard } from '../core/stormWords.ts'
+import { alertSheetFacts, alertWaveWords, gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
 import { savedTideNear, tideNoneWords, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
@@ -293,8 +293,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   ]
   /* Batch SIMPLE-4, Section 4.1: a storm warning in force is the card, in plain words, with its text a tap away; the tiles speak for the storm (src/core/stormWords.ts). */
   /* SIMPLE-8d-0, 5: with its onset, so a warning that starts tomorrow is not in force today. */
-  const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url })), ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: null }))]
+  const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description })), ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: null, headline: a.headline, description: a.description }))]
   const warn = warningCard(stormAlerts, now, (d) => formatClock(d, timeZone))
+  /* SIMPLE-8d-2b, 0: a High Surf warning says the waves its own text gives (src/core/stormFacts.ts alertWaveWords), the card's own alert. */
+  const warnWaves = warn === null ? null : alertWaveWords(stormWarnings(stormAlerts, now)[0] ?? null)
   /* Batch SIMPLE-4, Section 4.1: in a storm, the water measured against NOAA's prediction at the tide station, and the nearest peak gust, each with its station and time; nothing when not known (src/core/stormFacts.ts). */
   const stormTide = useTide(warn !== null ? venue : null, now)
   const tideOk = stormTide.status === 'ok' && stormTide.predictions.curveSource === 'published' ? stormTide : null
@@ -308,6 +310,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const factClock = (d: Date) => formatClock(d, timeZone)
   const stormLine = stormFactLine({
     event: warn?.what ?? null,
+    waves: warnWaves,
     water: waterFact,
     gust: peak,
     started: warn === null || warn.onset === null || warn.onset.getTime() <= now.getTime(),
@@ -315,7 +318,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     wind: factWind,
     clock: factClock,
   })
-  const sheetFacts = (event: string) => (warn === null ? [] : alertSheetFacts({ event, water: waterFact, gust: peak, wind: factWind, clock: factClock }))
+  const sheetFacts = (a: StripAlertIn) => (warn === null ? [] : alertSheetFacts({ event: a.event, headline: a.headline, description: a.description, water: waterFact, gust: peak, wind: factWind, clock: factClock }))
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */
@@ -901,7 +904,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       if (head === null) {
         if (tideHere.status === 'loading' || tideHere.status === 'idle') return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
         /* SIMPLE-8d-2, 0.2: the one wording (src/lib/useTide.ts tideNoneWords). */
-        if (tideHere.status === 'no-station') return { label: 'Tide', value: { text: '—' }, line: [{ text: tideNoneWords(tideHere, { waiting: '' }) }], pic: null }
+        /* SIMPLE-8d-2b, 0: the words alone, in the value's place: no dash over them. */
+        if (tideHere.status === 'no-station') return { label: 'Tide', value: null, noValue: true, line: [{ text: tideNoneWords(tideHere, { waiting: '' }) }], pic: null }
         return { label: 'Tide', value: null, line: [{ text: "the tide table didn't load" }], pic: null }
       }
       const turns = p.data.turns.map((x) => ({ at: new Date(x.at), feet: x.feet, kind: x.kind }))
@@ -1141,6 +1145,8 @@ interface TileBody {
   tag?: string | null
   /** Null: a dash (the part has answered and there is no value), or the skeleton while it has not. */
   value: Seg | null
+  /** SIMPLE-8d-2b, 0: no value at all, not even the dash: the line takes its place ("No tide station nearby"). */
+  noValue?: boolean
   line: Seg[] | null
   pic: ReactNode
   /** Batch SIMPLE-3, Section 0.5: nothing settled or kept for this part yet: a light skeleton, never "…" or a dash. */
@@ -1243,9 +1249,9 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+function Tile({ kind, label, tag = null, value, noValue = false, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
   /* H12: the sky's dots are read out as "3 of 5". */
-  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
+  const named = skeleton ? `${label}: on its way` : [label, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined && !noValue ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
   return (
     <div className={`htile htile--${kind}${wide ? ' htile--wide' : ''}`} data-tile={kind} data-loading={skeleton ? '' : undefined} data-says={says?.kind} onClick={onOpen}>
       <button type="button" className="htile__open" aria-label={named} />
@@ -1269,7 +1275,7 @@ function Tile({ kind, label, tag = null, value, line, pic, water, skeleton = fal
         </>
       ) : (
         <>
-          <span className="htile__value">{value === null ? '—' : <SegText seg={value} />}</span>
+          {noValue ? null : <span className="htile__value">{value === null ? '—' : <SegText seg={value} />}</span>}
           {line === null || line.length === 0 ? null : (
             <span className={`htile__line${line.some((x) => x.give === true) ? ' htile__line--give' : ''}`}>
               {line.map((x, i) => (x.give === true ? <span key={i} className="htile__give"><SegText seg={x} /></span> : <SegText key={i} seg={x} />))}

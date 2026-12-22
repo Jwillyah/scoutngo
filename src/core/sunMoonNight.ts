@@ -26,7 +26,7 @@ import { moonEventsBetween, moonPass } from './moonPass.ts'
 import { localDate } from './moonTimes.ts'
 import { pickNight } from './moonrisePlan.ts'
 import { moonTurningPoints } from './skyEvents.ts'
-import { LAST_LIGHT_WORD, twilightEdge } from './lastLight.ts'
+import { FIRST_LIGHT_WORD, LAST_LIGHT_WORD, twilightEdge } from './lastLight.ts'
 import { lightMarks } from './skyPage.ts'
 import { normalizeBearing } from './sun.ts'
 import { zonedTimeToUtc } from './timezone.ts'
@@ -47,7 +47,8 @@ export const SUN_PHASE_WORD: Record<SunPhase, string> = {
   afterglow: 'Afterglow',
   blue: 'Blue hour',
   dark: 'Dark',
-  'first-light': 'First light',
+  /* SIMPLE-8d-2b, 0: First light is civil dawn's time (FIRST_LIGHT_WORD), not this phase's name. */
+  'first-light': 'Dawn glow',
 }
 
 export type BoundaryKind = 'golden' | 'sunset' | 'blue' | 'dark' | 'dawn' | 'glow' | 'sunrise' | 'day'
@@ -67,12 +68,11 @@ const sunAlt = (lat: number, lon: number) => (t: Date) => getPosition(t, lat, lo
  * (−6°, first light, civil dawn) · glow (−4°) · sunrise · day (+6°, golden
  * ends). The Sky page's own marks.
  *
- * SIMPLE-8d-2, 0.3: the morning's First light phase starts at dawn, the −6°
- * the page says "First light" for (src/core/lastLight.ts civilDawn); it
- * started at the glow's −4°, so from 6:43 to 6:55 the hero said "Blue hour"
- * under a "First light 6:43 AM". The mirror holds: the evening's Blue hour
- * ends at last light, civil dusk, where Dark starts. The glow stays an edge
- * (the day sheet's colour starts there) but starts no new phase.
+ * SIMPLE-8d-2b, 0 (Jwilly, 21 Dec): the phases are the ones before 8d-2:
+ * the morning's Blue hour runs from dawn to the glow, as the evening's runs
+ * from −4° to dark. "First light" and "Last light" are times on the page
+ * (civil dawn and dusk, src/core/lastLight.ts), never a phase's name: the
+ * glow to sunrise is "Dawn glow", the mirror of the evening's Afterglow.
  */
 export function sunBoundaries(from: Date, to: Date, lat: number, lon: number): Boundary[] {
   const alt = sunAlt(lat, lon)
@@ -96,7 +96,7 @@ export function sunBoundaries(from: Date, to: Date, lat: number, lon: number): B
     }
     if (usable(times.sunrise)) {
       const [dawn, glow, rise, day] = lightMarks('sunrise', times.sunrise, alt, twilightEdge('sunrise', times.sunrise, lat, lon))
-      push('dawn', dawn.at, 'first-light')
+      push('dawn', dawn.at, 'blue')
       push('glow', glow.at, 'first-light')
       push('sunrise', rise.at, 'golden')
       push('day', day.at, 'day')
@@ -110,7 +110,7 @@ function phaseByHeight(alt: number, falling: boolean): SunPhase {
   if (alt >= 6) return 'day'
   if (alt >= -0.833) return 'golden'
   if (alt >= -4) return falling ? 'afterglow' : 'first-light'
-  if (alt >= -6) return falling ? 'blue' : 'first-light'
+  if (alt >= -6) return 'blue'
   return 'dark'
 }
 
@@ -135,8 +135,7 @@ export function sunHero(now: Date, lat: number, lon: number): SunHero {
   const after = b.filter((x) => x.at.getTime() > now.getTime())
   const falling = getPosition(new Date(now.getTime() + MIN), lat, lon).altitude < p.altitude
   const phase = before.length > 0 ? before[before.length - 1].starts : phaseByHeight(p.altitude, falling)
-  /* An edge that starts the same phase (the morning glow, inside First light) does not end it. */
-  const endsAt = after.find((x) => x.starts !== phase)?.at ?? null
+  const endsAt = after[0]?.at ?? null
   const nextEvent = after.find((x) => x.kind === 'sunset' || x.kind === 'sunrise') ?? null
   const nextGolden = after.find((x) => x.kind === 'golden' || x.kind === 'sunrise')?.at ?? null
   return {
@@ -249,6 +248,8 @@ export interface SunTonight {
   sunset: Date | null
   /** Tomorrow's (the next) sunrise after tonight, and where. */
   sunrise: { at: Date; azimuth: number } | null
+  /** SIMPLE-8d-2b, 0: first light before that sunrise, civil dawn (src/core/lastLight.ts), a time on the page; null where the sun does not get 6° down. */
+  firstLight: Date | null
 }
 
 const ROW_LABEL: Record<TimelineRow['kind'], string> = { golden: 'Golden light', sunset: 'Sunset', blue: 'Blue hour', dark: LAST_LIGHT_WORD, moonrise: 'Moonrise' }
@@ -265,7 +266,7 @@ export function sunTonight(now: Date, lat: number, lon: number, timeZone: string
     const dark = b.find((x) => x.kind === 'dark' && x.at.getTime() > s.at.getTime() && x.at.getTime() - s.at.getTime() < 3 * HOUR)
     return (dark?.at.getTime() ?? s.at.getTime() + HOUR) > now.getTime()
   }) ?? null
-  if (evening === null) return { rows: [], date: null, sunset: null, sunrise: null }
+  if (evening === null) return { rows: [], date: null, sunset: null, sunrise: null, firstLight: null }
   const near = (kind: BoundaryKind, after: boolean) =>
     b.find((x) => x.kind === kind && Math.abs(x.at.getTime() - evening.at.getTime()) < 4 * HOUR && (after ? x.at >= evening.at : x.at <= evening.at)) ?? null
   const golden = near('golden', false)
@@ -288,6 +289,7 @@ export function sunTonight(now: Date, lat: number, lon: number, timeZone: string
     date: localDate(evening.at, timeZone),
     sunset: evening.at,
     sunrise: sunrise === null ? null : { at: sunrise.at, azimuth: normalizeBearing(getPosition(sunrise.at, lat, lon).azimuth) },
+    firstLight: sunrise === null ? null : (b.find((x) => x.kind === 'dawn' && x.at.getTime() <= sunrise.at.getTime() && sunrise.at.getTime() - x.at.getTime() < 3 * HOUR)?.at ?? null),
   }
 }
 
@@ -533,7 +535,7 @@ export function nightRead(now: Date, lat: number, lon: number, timeZone: string)
   add('full-dark', 'Full dark', mw.dark?.from)
   add('milky-way', 'Milky Way core up', mw.window?.from)
   for (const e of ev) add(e.kind === 'rise' ? 'moonrise' : 'moonset', e.kind === 'rise' ? 'Moonrise' : 'Moonset', e.at)
-  add('first-light', 'First light', b.find((x) => x.kind === 'dawn' && x.at.getTime() > now.getTime())?.at)
+  add('first-light', FIRST_LIGHT_WORD, b.find((x) => x.kind === 'dawn' && x.at.getTime() > now.getTime())?.at)
   const nextGolden = b.find((x) => (x.kind === 'golden' || x.kind === 'sunrise') && x.at.getTime() > now.getTime())?.at ?? null
   add('golden', 'Golden light', nextGolden)
   next.sort((x, y) => x.at.getTime() - y.at.getTime())

@@ -34,6 +34,7 @@ import {
 } from '../core/sunMoonNight.ts'
 import { milkyWayNight } from '../core/milkyWay.ts'
 import { formatClock } from '../core/timezone.ts'
+import { FIRST_LIGHT_WORD } from '../core/lastLight.ts'
 import { moonPhaseName } from '../lib/moonGlyph.ts'
 import { useBriefing } from '../lib/useBriefing.ts'
 import { MoonGlyph } from './MoonGlyph.tsx'
@@ -142,6 +143,8 @@ export function SunView({ venue, timeZone, now, sunsetCall, sunriseCall }: { ven
               <b className="num">
                 Sunrise {clock(tonight.sunrise.at)} · {compassPoint(tonight.sunrise.azimuth)}
               </b>
+              {/* SIMPLE-8d-2b, 0: first light, civil dawn, a time on the page (the phase from it is Blue hour). */}
+              {tonight.firstLight === null ? null : <span className="num" data-first-light="">{FIRST_LIGHT_WORD} {clock(tonight.firstLight)}</span>}
               {sunriseCall === null ? null : <span>{sunriseCall}</span>}
             </span>
             <MiniCompass bearing={tonight.sunrise.azimuth} kind="sun" />
