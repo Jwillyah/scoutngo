@@ -38,6 +38,7 @@ import { fetchSkyHours, fetchWeatherExtras, hourlyAt, type Hourly } from '../lib
 import { useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
 import { useStationNow } from '../lib/useStationNow.ts'
 import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
+import { MarineAlertLines } from './MarineAlertLines.tsx'
 import { facilityCellAt } from '../lib/uasfm.ts'
 import { aloftHours, calmDirection, droneWindAt, windAt } from '../lib/windNow.ts'
 import { saneAloft } from '../core/windProfile.ts'
@@ -454,6 +455,8 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const sub = `${pointName}${drone === null ? '' : ` · ${drone.name}`}`
   const windPage = (
     <section className="drp__page drp__page--wind" aria-label="Wind" data-drone-page="wind">
+      {/* SIMPLE-8d-2c, 6.1: the marine zones' alerts within 40 km, in plain words (src/components/MarineAlertLines.tsx). */}
+      <MarineAlertLines at={venue} now={now} timeZone={timeZone} units={units} className="drp__marine" />
       <DroneNowView data={nowData} rows={DRONE_WIND_ROWS ? rows : []} />
       <DroneHeightView data={heightData} />
     </section>
@@ -533,6 +536,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
       <div className="drp__track" ref={track} data-sideways>
         {/* Batch SIMPLE-1, Section 1: the Now tab, and By height below it on the one scroll page. */}
         <section className="drp__page drp__page--wind" aria-label="Wind" data-drone-page="wind">
+          <MarineAlertLines at={venue} now={now} timeZone={timeZone} units={units} className="drp__marine" />
           <DroneNowView data={nowData} rows={DRONE_WIND_ROWS ? rows : []} />
           <DroneHeightView data={heightData} />
         </section>

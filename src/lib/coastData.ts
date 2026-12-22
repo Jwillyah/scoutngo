@@ -16,8 +16,9 @@ import { useEffect, useState } from 'react'
 import { destinationPoint, distanceMeters, type LatLon } from '../core/geo.ts'
 import { parseStorms, pwsFor, ripLine, stormsNear, surfZoneFor, tropicsLine } from '../core/coastWx.ts'
 import { TIMEOUT_MS } from './forecast.ts'
-import { nwsPointsAsk, nwsZonesAsk, urlCoord, type NoaaAsk } from '../core/locationGate.ts'
+import { nwsMarineNearAsk, nwsPointsAsk, nwsZonesAsk, urlCoord, type NoaaAsk } from '../core/locationGate.ts'
 import { askNoaa } from './noaaAsk.ts'
+import { pickMarineAlerts, zonesInOrder } from '../core/marineAlerts.ts'
 
 const NWS = 'https://api.weather.gov'
 export const NHC_ENDPOINT = '/api/nhc'
@@ -146,10 +147,15 @@ export async function fetchTropics(venue: LatLon, dist: 'mi' | 'km', fetchImpl: 
 }
 
 /*
- * THE MARINE ZONE'S ALERTS (Batch N E5: a Small Craft Advisory was in force
+ * THE MARINE ZONES' ALERTS (Batch N E5: a Small Craft Advisory was in force
  * on 8 Nov and the home showed no banner; the point alerts are the land
- * zone's). Two questions to weather.gov: which marine zone is off this beach
- * (the beach's 0.02° cell centre, from the location gate), and that zone's alerts in force. Kept 30 min.
+ * zone's). SIMPLE-8d-2c, 6.1: not one zone, the one holding the beach's cell
+ * (a cell on the sand holds none), but every marine zone within 40 km
+ * (one question to this app's NOAA function with the beach's 0.02° cell;
+ * the function asks round it, each point its own cell, src/core/
+ * marineAlerts.ts marineZoneCells), nearest first; then their alerts in
+ * force in one question by id (/alerts/active?zone=ANZ656,ANZ634,…), each
+ * once, one per event (the nearest zone's). Kept 30 min.
  */
 export interface MarineAlert {
   event: string
@@ -161,8 +167,10 @@ export interface MarineAlert {
   headline?: string
   description?: string
   sender?: string
+  /** The zones the NWS names it for (its UGC codes). */
+  zones?: string[]
 }
-type MarineFeature = { id?: unknown; properties?: { event?: string; ends?: string | null; expires?: string | null; onset?: string | null; effective?: string | null; headline?: string | null; description?: string | null; senderName?: string | null } }
+type MarineFeature = { id?: unknown; properties?: { event?: string; ends?: string | null; expires?: string | null; onset?: string | null; effective?: string | null; headline?: string | null; description?: string | null; senderName?: string | null; geocode?: { UGC?: unknown } } }
 const keptAlerts = new Map<string, { at: number; list: Promise<MarineAlert[] | null> }>()
 export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<MarineAlert[] | null> {
   const key = `${r2(beach.lat)},${r2(beach.lon)}`
@@ -171,13 +179,13 @@ export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, 
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', beach.lat, beach.lon)) return Promise.resolve([])
   const list = (async () => {
-    const mar = await nws<Zones>(nwsZonesAsk('marine', beach), fetchImpl)
-    if (mar === null) return null
-    const zone = mar.features?.[0]?.properties?.id ?? null
-    if (zone === null || !/^[A-Z]{3}\d{3}$/.test(zone)) return []
-    const got = await nws<{ features?: MarineFeature[] }>(`/alerts/active/zone/${zone}`, fetchImpl)
+    const near = await nws<Zones>(nwsMarineNearAsk(beach), fetchImpl)
+    if (near === null) return null
+    const zones = zonesInOrder([(near.features ?? []).map((x) => x.properties?.id)])
+    if (zones.length === 0) return []
+    const got = await nws<{ features?: MarineFeature[] }>(`/alerts/active?zone=${zones.join(',')}`, fetchImpl)
     if (got === null) return null
-    return parseMarineAlerts(got, zone)
+    return pickMarineAlerts(parseMarineAlerts(got, zones[0]).map((a) => ({ ...a, id: a.url ?? null, zones: a.zones ?? [] })), zones).map(({ id: _id, ...a }) => a)
   })()
   keptAlerts.set(key, { at: now, list })
   return list
@@ -192,7 +200,9 @@ export function parseMarineAlerts(got: { features?: MarineFeature[] }, zone: str
     const p = f.properties
     if (typeof p?.event !== 'string' || p.event === '') return []
     const url = typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null
-    return [{ event: p.event, ends: when(p.ends) ?? when(p.expires), zone, onset: when(p.onset) ?? when(p.effective), url, headline: p.headline ?? '', description: (p.description ?? '').trim(), sender: p.senderName ?? '' }]
+    const ugc = p.geocode?.UGC
+    const zones = Array.isArray(ugc) ? ugc.filter((z): z is string => typeof z === 'string') : [zone]
+    return [{ event: p.event, ends: when(p.ends) ?? when(p.expires), zone, onset: when(p.onset) ?? when(p.effective), url, headline: p.headline ?? '', description: (p.description ?? '').trim(), sender: p.senderName ?? '', zones }]
   })
 }
 

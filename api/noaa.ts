@@ -12,7 +12,8 @@
  *
  * WHAT IT RECEIVES, AS A POST BODY (never the URL: Vercel keeps request
  * paths, query strings included; tests/apiBodies.test.ts): `ask`, one of
- * five shapes, and a place already snapped by the phone: `at`, the centre of a 0.02° cell (odd hundredths: 36.85,
+ * six shapes (the sixth, zones-marine-near, SIMPLE-8d-2c 6.1, is answered
+ * from 17 weather.gov questions round the cell, merged to zone ids), and a place already snapped by the phone: `at`, the centre of a 0.02° cell (odd hundredths: 36.85,
  * -75.99), or `bbox`, a box on the 0.02° grid (even hundredths). Anything
  * finer, or off the grid, is refused here, so a precise pin can never be
  * passed on. The upstream request carries the project's
@@ -41,13 +42,41 @@ export const onCell = (v: string): boolean => TWO.test(v) && Math.abs(hundredths
 /** On the 0.02° grid: 2 decimals, even hundredths (35.34, -77.50). */
 export const onGrid = (v: string): boolean => TWO.test(v) && Math.abs(hundredths(v)) % 2 === 0
 
-export type Checked = { ok: true; upstream: string; accept: string } | { ok: false; status: number; message: string }
+/** `many`: the questions this one answer is made of (the marine zones near a cell), asked together and merged. */
+export type Checked = { ok: true; upstream: string; accept: string; many?: string[] } | { ok: false; status: number; message: string }
 
 function point(at: string | null): string | null {
   const p = (at ?? '').split(',')
   if (p.length !== 2 || !p.every(onCell)) return null
   if (Math.abs(Number(p[0])) > 90 || Math.abs(Number(p[1])) > 180) return null
   return `${p[0]},${p[1]}`
+}
+
+/*
+ * SIMPLE-8d-2c, 6.1: the points round a cell centre whose marine zones are
+ * asked, each snapped to its own 0.02° cell: the cell, then 8 bearings at
+ * 20 and 40 km, each once. An Edge Function imports nothing from the repo
+ * (tests/apiRuntime.test.ts), so this is src/core/marineAlerts.ts
+ * marineZoneCells written again; tests/marineAlerts.test.ts holds the two
+ * to the same cells.
+ */
+const NEAR_RINGS_M = [20_000, 40_000]
+const EARTH_M = 6371008.8
+const cellOf = (v: number) => (Math.floor(v / 0.02 + 1e-9) * 0.02 + 0.01).toFixed(2)
+export function nearCells(lat: number, lon: number): string[] {
+  const rad = Math.PI / 180
+  const out = [`${cellOf(lat)},${cellOf(lon)}`]
+  for (const m of NEAR_RINGS_M) {
+    for (let b = 0; b < 360; b += 45) {
+      const d = m / EARTH_M
+      const p1 = lat * rad
+      const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b * rad))
+      const l2 = lon * rad + Math.atan2(Math.sin(b * rad) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2))
+      const c = `${cellOf(p2 / rad)},${cellOf(l2 / rad)}`
+      if (!out.includes(c)) out.push(c)
+    }
+  }
+  return out
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length < 64 ? v : null)
@@ -57,11 +86,17 @@ export function upstreamFor(body: unknown): Checked {
   const q = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
   const ask = str(q.ask) ?? ''
   const geo = 'application/geo+json'
-  if (ask === 'points' || ask === 'zones-marine' || ask === 'zones-public' || ask === 'alerts') {
+  if (ask === 'points' || ask === 'zones-marine' || ask === 'zones-public' || ask === 'alerts' || ask === 'zones-marine-near') {
     const at = point(str(q.at))
     if (at === null) return { ok: false, status: 400, message: 'Expected at=lat,lon, each the centre of a 0.02° cell.' }
     if (ask === 'points') return { ok: true, upstream: `${NWS_HOST}/points/${at}`, accept: geo }
     if (ask === 'alerts') return { ok: true, upstream: `${NWS_HOST}/alerts/active?point=${at}`, accept: geo }
+    if (ask === 'zones-marine-near') {
+      /* SIMPLE-8d-2c, 6.1: the marine zones within 40 km of the cell, each point asked snapped to its own cell (src/core/marineAlerts.ts marineZoneCells), nearest first. */
+      const [lat, lon] = at.split(',').map(Number)
+      const many = nearCells(lat, lon).map((c) => `${NWS_HOST}/zones?type=marine&point=${c}`)
+      return { ok: true, upstream: many[0], accept: geo, many }
+    }
     return { ok: true, upstream: `${NWS_HOST}/zones?type=${ask.slice(6)}&point=${at}`, accept: geo }
   }
   if (ask === 'lightning') {
@@ -90,6 +125,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const checked = upstreamFor(body)
   if (!checked.ok) return new Response(JSON.stringify({ error: true, reason: checked.message }), { status: checked.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+  if (checked.many !== undefined) return mergedZones(checked.many)
   let r: Response
   try {
     /* The project's identity and an Accept: nothing from the phone's request. */
@@ -99,4 +135,28 @@ export async function POST(request: Request): Promise<Response> {
   }
   /* A POST is not kept by the CDN; the phone keeps its own answers (a point's office for the session, alerts for minutes). */
   return new Response(await r.arrayBuffer(), { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream', 'cache-control': 'no-store' } })
+}
+
+/*
+ * SIMPLE-8d-2c, 6.1: the marine zones near a cell, as one answer: each
+ * point's /zones?type=marine answer, its zone ids kept in the order met
+ * (nearest first), each once, and nothing else of them. 504 when none
+ * answered; a point that did not answer is left out.
+ */
+async function mergedZones(urls: readonly string[]): Promise<Response> {
+  const got = await Promise.all(
+    urls.map(async (u) => {
+      try {
+        const r = await fetch(u, { headers: { 'user-agent': UA, accept: 'application/geo+json' }, signal: AbortSignal.timeout(9000) })
+        return r.ok ? ((await r.json()) as { features?: { properties?: { id?: unknown } }[] }) : null
+      } catch {
+        return null
+      }
+    }),
+  )
+  const headers = { 'content-type': 'application/geo+json', 'cache-control': 'no-store' }
+  if (got.every((g) => g === null)) return new Response(JSON.stringify({ error: true, reason: 'The weather service did not answer.' }), { status: 504, headers })
+  const ids: string[] = []
+  for (const g of got) for (const f of g?.features ?? []) if (typeof f.properties?.id === 'string' && /^[A-Z]{3}\d{3}$/.test(f.properties.id) && !ids.includes(f.properties.id)) ids.push(f.properties.id)
+  return new Response(JSON.stringify({ type: 'FeatureCollection', features: ids.map((id) => ({ properties: { id } })), asked: urls.length, answered: got.filter((g) => g !== null).length }), { status: 200, headers })
 }

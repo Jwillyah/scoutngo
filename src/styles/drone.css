@@ -893,3 +893,11 @@
   font-size: var(--text-base, 1rem);
   color: var(--glass-ink-2);
 }
+/* SIMPLE-8d-2c, 6.1: a marine zone's alert near the spot, one line each (src/components/MarineAlertLines.tsx). */
+.drp__marine {
+  display: block;
+  margin: 0 0 8px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--white);
+}

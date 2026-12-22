@@ -1,0 +1,16 @@
+# Surf check, 22 Dec 2026 1 PM EST, Virginia Beach oceanfront (SIMPLE-8d-2c, 6.4: a note only, no tuning)
+
+Run: 2026-12-22T18:16:05.238Z · scratch script (SIMPLE-8d-2c agent "marine") calling the app's own src/lib/useSurfNow.ts surfNowFrom on live Open-Meteo answers, house User-Agent · spot 36.8436, -75.9713 (VB Fishing Pier) · facing 100° (fixtures/truth/2026-11-12-vb.json) · beach factor 0.8333333333333334 · no buoy lean (buoy null), no skill samples (spotStats of none) · hour 2026-12-22T18:00Z
+
+Requests: https://marine-api.open-meteo.com/v1/marine?latitude=36.84&longitude=-75.97&hourly=wave_height%2Cwave_direction%2Cwave_period%2Cswell_wave_height%2Cswell_wave_direction%2Cswell_wave_period%2Cswell_wave_peak_period%2Csecondary_swell_wave_height%2Csecondary_swell_wave_period%2Csecondary_swell_wave_direction%2Ctertiary_swell_wave_height%2Ctertiary_swell_wave_period%2Ctertiary_swell_wave_direction%2Cwind_wave_height%2Cwind_wave_period%2Cwind_wave_direction%2Csea_surface_temperature&forecast_days=7&timezone=GMT · https://api.open-meteo.com/v1/forecast?latitude=36.84&longitude=-75.97&hourly=wind_speed_10m%2Cwind_direction_10m%2Cwind_gusts_10m%2Cwind_speed_120m%2Ctemperature_2m%2Cwind_speed_500hPa%2Cwind_direction_500hPa%2Cweather_code%2Cprecipitation%2Ccloud_cover%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Cprecipitation_probability%2Cdew_point_2m%2Cvisibility&minutely_15=precipitation&wind_speed_unit=ms&forecast_days=7&timezone=GMT · https://marine-api.open-meteo.com/v1/marine?latitude=36.84%2C36.83%2C36.82%2C36.81%2C36.80%2C36.80%2C36.79%2C36.78&longitude=-75.92%2C-75.86%2C-75.81%2C-75.75%2C-75.69%2C-75.64%2C-75.58%2C-75.53&hourly=wave_height%2Cwave_direction%2Cwave_period%2Cswell_wave_height%2Cswell_wave_direction%2Cswell_wave_period%2Cswell_wave_peak_period%2Csecondary_swell_wave_height%2Csecondary_swell_wave_period%2Csecondary_swell_wave_direction%2Ctertiary_swell_wave_height%2Ctertiary_swell_wave_period%2Ctertiary_swell_wave_direction%2Cwind_wave_height%2Cwind_wave_period%2Cwind_wave_direction%2Csea_surface_temperature&forecast_days=7&timezone=GMT
+
+Wind at 1 PM (Open-Meteo best match): 8.8 kt from 70°, gusts 13.8 kt
+
+| source | open-sea wave (ft / s / from) | swell (ft / s / from) | wind sea ft | our surf at 1 PM | our call |
+|---|---|---|---|---|---|
+| ours, beach cell | 2.2 / 7.9 / 76° | 1.6 / 9.8 / 83° | 0.7 | 0.3–2.3 ft (centre 1.3, 9.8 s from 83°, wind Onshore) | 1–2 ft Poor |
+| ours, handoff cell (30 km out) | 2.8 / 8.4 / 75° | 2.2 / 9.8 / 82° | 1.1 | 0.7–2.7 ft (centre 1.7, 9.8 s from 82°, wind Onshore) | 1–2 ft Poor |
+| Windy, raw model wave (Jwilly, 22 Dec) | 2.3 / 9.8 / E | — | — | — | — |
+| Surfline, Croatan (truth log) | — | — | — | 1–2 ft knee–thigh | Poor, 10 kt NE onshore |
+
+Hour object as computed (beach cell): {"at":"2026-12-22T18:30:00.000Z","forecastFt":1.3087706112289639,"range":{"centerFt":1.3087706112289639,"lowFt":0.3080173930090637,"highFt":2.309523829448864,"corrected":false},"leanFt":0,"centerFt":1.3087706112289639,"spreadFt":0.07764029308257014,"periodS":9.75,"fromDeg":83,"shape":"Bumpy","side":"Onshore","clean":false,"tag":"Small","windKt":8.844500081641538,"chop":false,"quality":"Poor","windSeaDominant":false,"drivingS":9.75}

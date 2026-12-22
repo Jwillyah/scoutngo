@@ -321,6 +321,7 @@ export async function answer(href) {
   if (host === 'geocoding.geo.census.gov') return json({ result: { input: {}, addressMatches: [] } }, 'Census geocoder fixture')
   /* Batch SIMPLE-5, Section 0.5: the NWS hourly forecast (the US fallback when Open-Meteo fails), a week from the fixture's day. Its /points lookup stays 503 here, as every other NWS path: an audit that wants the fallback answers /points itself (scripts/audit-refresh.mjs). */
   if (host === 'api.weather.gov' && /^\/gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast\/hourly$/.test(u.pathname)) return json(nwsHourlyFixture(FIXTURE_NOW), 'NWS hourly forecast')
+  /* SIMPLE-8d-2c, 6.1: the marine zones' alerts by id (/alerts/active?zone=ANZ656,…) and the NOAA function's 17 zone questions round a cell (/zones?type=marine&point=) are answered here too, 503, as every NWS path; the recorded Gale Watch (tests/data/alerts-2026-12-22-gale-watch.json) is the unit tests' (tests/marineAlerts.test.ts). */
   if (host === 'api.weather.gov') return { status: 503, type: 'application/json', body: Buffer.from('{}'), fixture: 'NWS unavailable' }
   if (host === 'www.ndbc.noaa.gov' && u.pathname.endsWith('.spec')) return text(NDBC_SPEC, 'text/plain', 'NDBC spectral summary')
   if (host === 'www.ndbc.noaa.gov') return text(NDBC_TEXT, 'text/plain', 'NDBC buoy text')

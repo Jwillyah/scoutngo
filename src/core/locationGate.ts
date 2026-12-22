@@ -83,11 +83,13 @@ export const OVERPASS_STEP_DEG = 0.01
  * launch (docs/privacy/requests.md).
  */
 export const NOAA_FN = '/api/noaa'
-export type NoaaAsk = { ask: 'points' | 'zones-marine' | 'zones-public' | 'alerts'; at: string } | { ask: 'lightning'; bbox: string; time: string }
+export type NoaaAsk = { ask: 'points' | 'zones-marine' | 'zones-public' | 'alerts' | 'zones-marine-near'; at: string } | { ask: 'lightning'; bbox: string; time: string }
 /** weather.gov /points: the forecast office, its grid square and its station list. */
 export const nwsPointsAsk = (at: { lat: number; lon: number }): NoaaAsk => ({ ask: 'points', at: urlPoint(at) })
 /** weather.gov /zones?type=marine|public&point=. */
 export const nwsZonesAsk = (type: 'marine' | 'public', at: { lat: number; lon: number }): NoaaAsk => ({ ask: type === 'marine' ? 'zones-marine' : 'zones-public', at: urlPoint(at) })
+/** SIMPLE-8d-2c, 6.1: the marine zones within 40 km of the cell, asked by this app's NOAA function (api/noaa.ts mergedZones), nearest first. */
+export const nwsMarineNearAsk = (at: { lat: number; lon: number }): NoaaAsk => ({ ask: 'zones-marine-near', at: urlPoint(at) })
 /** weather.gov /alerts/active?point=. */
 export const nwsAlertsAsk = (at: { lat: number; lon: number }): NoaaAsk => ({ ask: 'alerts', at: urlPoint(at) })
 /** The lightning map's box: `halfDeg` each way round the pin, snapped outward to the 0.02° cell grid. */

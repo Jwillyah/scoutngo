@@ -30,6 +30,7 @@ import { useBuoyPage } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
 import { callOf, seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import { surfSeaFresh, type SurfSea } from '../lib/useSurfSea.ts'
+import { MarineAlertLines } from './MarineAlertLines.tsx'
 import type { WaterState } from '../lib/waterTemp.ts'
 import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
 import { FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../core/lastLight.ts'
@@ -685,6 +686,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
               {read.watch.words}
             </b>
           )}
+          {/* SIMPLE-8d-2c, 6.1: the marine zones' alerts within 40 km, in plain words (src/components/MarineAlertLines.tsx). */}
+          <MarineAlertLines at={spot} now={now} timeZone={timeZone} units={units} className="sglass__watch" />
         </p>
         <p className="wglass__label sglass__label">Next 24 h · height and quality</p>
         <HourBars series={read.series} now={now} timeZone={timeZone} spot={spot} />

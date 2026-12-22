@@ -739,10 +739,11 @@ try {
     await ctx.route(/\/api\/noaa$/, (r) => {
       const ask = (r.request().postDataJSON() ?? {}).ask
       if (ask === 'alerts') return r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify(nwsAlertFixture(new Date(clock))) })
-      if (ask === 'zones-marine') return r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: [{ properties: { id: 'ANZ656' } }] }) })
+      /* SIMPLE-8d-2c, 6.1: the marine zones near the beach, one ask. */
+      if (ask === 'zones-marine' || ask === 'zones-marine-near') return r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: [{ properties: { id: 'ANZ656' } }] }) })
       return r.fallback()
     })
-    await ctx.route(/^https:\/\/api\.weather\.gov\/alerts\/active(\?point=|\/zone\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify(nwsAlertFixture(new Date(clock))) }))
+    await ctx.route(/^https:\/\/api\.weather\.gov\/alerts\/active(\?point=|\?zone=|\/zone\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify(nwsAlertFixture(new Date(clock))) }))
     await ctx.route(/^https:\/\/api\.weather\.gov\/zones\?type=marine/, (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: [{ properties: { id: 'ANZ656' } }] }) }))
     /* Batch SIMPLE-7, S2.1: the app asks through its forecast cache (/api/forecast?om=api.open-meteo.com/v1/forecast&...). */
     await ctx.route(/(^https:\/\/api\.open-meteo\.com\/v1\/forecast\?|\/api\/forecast\?om=api\.open-meteo\.com\/v1\/forecast&).*minutely_15=/, async (r) => {

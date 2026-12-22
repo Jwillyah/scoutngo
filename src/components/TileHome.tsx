@@ -51,6 +51,7 @@ import { useHomeOnline } from '../lib/useOnline.ts'
 import { sunHiddenAt, useSkyCalls } from '../lib/useSkyCalls.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
+import { marineAlertLine } from '../core/marineAlerts.ts'
 import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
 import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { justWeather, wideTiles, type HomeShow } from '../core/homePicks.ts'
@@ -59,7 +60,7 @@ const WeatherPage = lazy(() => import('./WeatherPage.tsx').then((m) => ({ defaul
 import { shareSkyWordNow } from '../lib/skyWordNow.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { rainChanceAt, rainMmIn } from '../lib/rainChanceHere.ts'
-import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/units.ts'
+import { formatTemperature, windIn, windSayFor, windUnitLabel, type Units } from '../lib/units.ts'
 import { gapClosingAt, satFor, useBriefing, type BriefingDrone } from '../lib/useBriefing.ts'
 import { nowSky } from '../core/skyFace.ts'
 import { betterAt, pinkOverOcean } from '../core/colorTonightLines.ts'
@@ -322,7 +323,13 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     wind: factWind,
     clock: factClock,
   })
-  const sheetFacts = (a: StripAlertIn) => (warn === null ? [] : alertSheetFacts({ event: a.event, headline: a.headline, description: a.description, water: waterFact, gust: peak, wind: factWind, clock: factClock }))
+  /* SIMPLE-8d-2c, 6.1: a marine alert's sheet leads with its own words, window and the wind its text gives (src/core/marineAlerts.ts marineAlertLine). */
+  const marineSay = (a: StripAlertIn) => {
+    const m = (marine ?? []).find((x) => x.url !== null && x.url !== undefined && x.url === a.url)
+    const line = m === undefined ? null : marineAlertLine({ event: m.event, onset: m.onset ?? null, ends: m.ends, description: m.description }, now, timeZone, windSayFor(units.wind))
+    return line === null ? [] : [line]
+  }
+  const sheetFacts = (a: StripAlertIn) => [...marineSay(a), ...(warn === null ? [] : alertSheetFacts({ event: a.event, headline: a.headline, description: a.description, water: waterFact, gust: peak, wind: factWind, clock: factClock }))]
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
   const fr = useFogRain(venue, now, timeZone, { radar: play.now?.radar ?? null, ...(brief.settled.facing ? { facing: brief.facing } : {}) })
   /* Batch SIMPLE-3, Sections 1b.3 and 2b.2: the rain and Supermoon alerts, under the Go alert's switch (src/lib/goAlert.ts). */

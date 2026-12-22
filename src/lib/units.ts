@@ -14,6 +14,7 @@
  */
 
 import { DEFAULT_CLOCK_HOURS, type ClockHours } from '../core/timezone.ts'
+import type { WindSay } from '../core/marineAlerts.ts'
 
 export type WindUnit = 'kt' | 'mph' | 'kmh' | 'ms'
 export type TemperatureUnit = 'F' | 'C'
@@ -114,6 +115,11 @@ export function windIn(mps: number | null, unit: WindUnit): number | null {
 /** The label for the chosen wind unit, as it is written beside a number. */
 export function windUnitLabel(unit: WindUnit): string {
   return unit === 'ms' ? 'm/s' : unit === 'kmh' ? 'km/h' : unit
+}
+
+/** SIMPLE-8d-2c, 6.1: knots (as an NWS alert gives them) into the chosen unit, for src/core/marineAlerts.ts. */
+export function windSayFor(unit: WindUnit): WindSay {
+  return { of: (kt) => windIn(kt / MPS_TO_KT, unit) ?? kt, unit: windUnitLabel(unit) }
 }
 
 /** Distance from metres into the chosen unit. Null stays null. */
