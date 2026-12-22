@@ -500,3 +500,12 @@ export const PLAN_MAP_TRIM = true
  * sun, moon and night page, Cloud the Sky page).
  */
 export const PLAN_CHIP_DOORS = true
+
+/**
+ * SIMPLE-8d-2c 1 (Jwilly, 22 Dec: "the week strip replaces the old 7-day chart
+ * on the Surf page"): the Surf page's Week card is the day view alone, the
+ * strip on top (src/components/SurfGlass.tsx DayView). OFF: the old 7-day
+ * range chart (WeekRange) is hidden, not deleted; true draws it under the day
+ * view again, as SIMPLE-8d-2b 4 had it.
+ */
+export const SURF_WEEK_RANGE_CHART = false

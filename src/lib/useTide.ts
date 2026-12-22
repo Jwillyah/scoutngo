@@ -19,7 +19,8 @@ import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
  */
 export type TideInfo =
   | { status: 'idle' }
-  | { status: 'loading' }
+  /** `waited`: still asking TIDE_WAIT_MS after the ask began (SIMPLE-8d-2c 1): every screen then says NO_TIDE_STATION (tideNoneWords). */
+  | { status: 'loading'; waited?: true }
   | {
       status: 'ok'
       station: TideStation
@@ -36,7 +37,7 @@ export type TideInfo =
   | { status: 'model'; extremes: TideExtreme[]; nearestKm: number | null }
   /** A station exists but is too far to describe this water. */
   | { status: 'no-station'; nearestKm: number; nearestName: string }
-  | { status: 'unavailable'; reason: string }
+  | { status: 'unavailable'; reason: string; waited?: true }
 
 /** The coast's answer is waited on at most this long before the station is chosen. */
 export const COAST_WAIT_MS = 4000
@@ -92,7 +93,17 @@ export function savedTideNear(at: LatLon, stationId: string | null, from: Date):
 const tides = new Map<string, TideInfo>()
 const tideListeners = new Set<() => void>()
 let tideVersion = 0
-function putTide(key: string, info: TideInfo): void {
+/*
+ * SIMPLE-8d-2c 1: THE ONE WAIT. A spot's tide still being asked TIDE_WAIT_MS
+ * after its ask began (or asked again after a failure) is said "No tide
+ * station nearby" on every screen, never "Asking for the tide…" for ever. One
+ * timer per spot and day, here, for every screen: not a timer per screen.
+ */
+export const TIDE_WAIT_MS = 5000
+const waitedKeys = new Set<string>()
+const stillWaiting = (t: TideInfo | undefined): t is Extract<TideInfo, { status: 'loading' | 'unavailable' }> => t !== undefined && (t.status === 'loading' || t.status === 'unavailable')
+function putTide(key: string, given: TideInfo): void {
+  const info = waitedKeys.has(key) && stillWaiting(given) ? { ...given, waited: true as const } : given
   tides.set(key, info)
   if (tides.size > 24) tides.delete(tides.keys().next().value as string)
   tideVersion += 1
@@ -106,6 +117,7 @@ const tideNow = () => tideVersion
 /** For tests. */
 export function clearTides(): void {
   tides.clear()
+  waitedKeys.clear()
   tideVersion += 1
 }
 
@@ -123,6 +135,12 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
   if (tideOutsideUs(lat, lon) !== null) return
   const setInfo = (info: TideInfo) => putTide(key, info)
   setInfo({ status: 'loading' })
+  setTimeout(() => {
+    const t = tides.get(key)
+    if (!stillWaiting(t)) return
+    waitedKeys.add(key)
+    putTide(key, t)
+  }, TIDE_WAIT_MS)
   /* Asked again after a failure (src/lib/retrying.ts): true is finished, false is try again. */
   retrying(async () => {
     const stations = await fetchStations()
@@ -263,17 +281,25 @@ export function useTide(venue: LatLon | null, shootAt: Date | null): TideInfo {
 /** What every screen says where there is no tide station within MODEL_TIDE_KM (SIMPLE-8d-2, 0.2). */
 export const NO_TIDE_STATION = 'No tide station nearby'
 
+/** True when the spot's tide is still being asked (or asked again) TIDE_WAIT_MS after the ask began. */
+export const tideWaited = (tide: TideInfo): boolean => stillWaiting(tide) && tide.waited === true
+
 /**
  * THE WORDS WHERE THERE IS NO TIDE TO SHOW (SIMPLE-8d-2, 0.2), one selector
  * for every screen: no station nearby says so (and, given `away`, how far the
- * closest is); NOAA's own failure says its reason (unless `reason` is false);
- * still asking says the screen's own `waiting` words. A model status (off,
- * src/core/modelTide.ts MODEL_TIDE_ON) has no NOAA station nearby either.
+ * closest is); so does a spot outside the US, where NOAA has no station and is
+ * never asked (SIMPLE-8d-2c 1: Bali's surf page said "Asking for the tide…"
+ * for ever); NOAA's own failure says its reason (unless `reason` is false);
+ * still asking says the screen's own `waiting` words, and "No tide station
+ * nearby" once the wait has passed TIDE_WAIT_MS (tideWaited). A model status
+ * (off, src/core/modelTide.ts MODEL_TIDE_ON) has no NOAA station nearby either.
  */
 export function tideNoneWords(tide: TideInfo, o: { waiting: string; reason?: boolean; away?: (km: number) => string }): string {
   if (tide.status === 'no-station') return o.away === undefined ? NO_TIDE_STATION : `${NO_TIDE_STATION}. The closest, ${tide.nearestName}, is ${o.away(tide.nearestKm)} away.`
   if (tide.status === 'model') return NO_TIDE_STATION
+  if (tide.status === 'unavailable' && tide.reason === OUTSIDE_US_WORDS['noaa-tide']) return NO_TIDE_STATION
   if (tide.status === 'unavailable' && o.reason !== false) return tide.reason
+  if (tideWaited(tide)) return NO_TIDE_STATION
   return o.waiting
 }
 

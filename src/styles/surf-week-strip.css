@@ -121,3 +121,167 @@
     display: none;
   }
 }
+
+/* SIMPLE-8d-2, 4: the same strip on top of the Surf page's day; the picked day outlined. */
+.sglass .hweek {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hweek__day[data-picked='true'] {
+  border-color: var(--white);
+  background: rgb(255 255 255 / 0.08);
+}
+.sglass__dayhead {
+  margin: 10px 0 6px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.sglass__dparts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sglass__dpart {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+  min-width: 0;
+}
+.sglass__dpname,
+.sglass__dpsize {
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.85);
+}
+.sglass__dpword {
+  font-size: var(--text-md);
+}
+.sglass__dcursor {
+  margin: 10px 0 4px;
+  font-size: var(--text-sm);
+  min-height: 1.3em;
+}
+.sglass__dbars {
+  display: flex;
+  gap: 2px;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: crosshair;
+}
+.sglass__dcol {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  border-radius: 4px;
+}
+.sglass__dcol[data-on='true'] {
+  background: rgb(255 255 255 / 0.12);
+}
+.sglass__dbarbox {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 64px;
+  padding: 0 2px;
+}
+.sglass__dbar {
+  width: 100%;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.3);
+}
+.sglass__dwind,
+.sglass__dhour {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.sglass__dhour {
+  min-height: 1.3em;
+  color: rgb(255 255 255 / 0.85);
+}
+.sglass__run {
+  margin: 12px 0 0;
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.85);
+}
+/* SIMPLE-8d-2b, 4: the rows the one cursor moves (the column's own highlight), and the picked day's tiles. */
+.sglass__dtide {
+  position: relative;
+  width: 100%;
+  height: 14px;
+}
+.sglass__dtide i {
+  position: absolute;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.7);
+}
+.sglass__dlight {
+  width: 100%;
+  height: 4px;
+  margin-top: 2px;
+  background: rgb(0 0 0 / 0.35);
+}
+.sglass__dlight[data-light-cell='in-twilight'] {
+  background: rgb(255 255 255 / 0.3);
+}
+.sglass__dlight[data-light-cell='in-daylight'] {
+  background: rgb(255 255 255 / 0.65);
+}
+.sglass__dcol[data-on='true'] .sglass__dwind {
+  font-weight: 700;
+}
+.sglass__dcol[data-on='true'] .sglass__dtide i {
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: rgb(255 255 255 / 1);
+}
+.sglass__dtiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.sglass__dtile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+  min-width: 0;
+}
+.sglass__dtname {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 0.85);
+}
+.sglass__dtsmall {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.sglass__dtlight {
+  position: relative;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.3);
+}
+.sglass__dtlight i {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  background: rgb(255 255 255 / 1);
+}

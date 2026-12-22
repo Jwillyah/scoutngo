@@ -10,7 +10,7 @@ const PART_NAMES = ['morning', 'midday', 'afternoon']
  * works every word and number). A tap on a day opens the Surf page on it;
  * the tap never reaches the tile under it.
  */
-export function SurfWeekStrip({ strip, onDay }: { strip: WeekStrip; onDay: (date: string) => void }) {
+export function SurfWeekStrip({ strip, onDay, picked = null }: { strip: WeekStrip; onDay: (date: string) => void; picked?: string | null }) {
   return (
     <span className="hweek" data-week-strip>
       <span className="hweek__days">
@@ -21,8 +21,10 @@ export function SurfWeekStrip({ strip, onDay }: { strip: WeekStrip; onDay: (date
             className="hweek__day"
             data-strip-day={d.date}
             data-best={d.best ? 'true' : undefined}
+            data-picked={d.date === picked ? 'true' : undefined}
+            aria-pressed={picked === null ? undefined : d.date === picked}
             data-nws={d.advisories.length > 0 ? 'true' : undefined}
-            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. Open the Surf page on this day`}
+            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. ${picked === null ? 'Open the Surf page on this day' : 'Show this day'}`}
             onClick={(e) => {
               e.stopPropagation()
               onDay(d.date)

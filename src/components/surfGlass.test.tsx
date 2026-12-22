@@ -24,7 +24,24 @@ import type { WaterState } from '../lib/waterTemp.ts'
 vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (node: unknown) => node }))
 vi.stubGlobal('document', { body: {} })
 
-const state: { water: WaterState; cams: CamAt[] | null; camsFrom: unknown } = { water: { status: 'none' }, cams: null, camsFrom: null }
+const state: { water: WaterState; cams: CamAt[] | null; camsFrom: unknown; seaAt: number | null; rangeChart: boolean } = { water: { status: 'none' }, cams: null, camsFrom: null, seaAt: null, rangeChart: true }
+/*
+ * SIMPLE-8d-2c 1: the old 7-day range chart is hidden behind
+ * SURF_WEEK_RANGE_CHART (off). This file's older tests hold the hidden chart
+ * to its rules with the flag on; the SIMPLE-8d-2c tests below read the page
+ * as it ships, the flag off.
+ */
+vi.mock('../config/flags.ts', async (orig) => ({
+  ...(await orig<object>()),
+  get SURF_WEEK_RANGE_CHART() {
+    return state.rangeChart
+  },
+}))
+/* SIMPLE-8d-2b, 4: the sea's freshness track, its dataAt the fetch time the "Updated" line says. */
+vi.mock('../lib/freshness.ts', async (orig) => ({
+  ...(await orig<object>()),
+  freshTrack: () => (state.seaAt === null ? null : { askedAt: state.seaAt, dataAt: state.seaAt, asking: false, failed: null, status: 'ok', steady: false }),
+}))
 vi.mock('../lib/waterTemp.ts', async (orig) => ({ ...(await orig<object>()), useWaterTemp: () => state.water }))
 vi.mock('../lib/useSurfCams.ts', () => ({
   useSurfCams: (from: unknown) => {
@@ -34,7 +51,7 @@ vi.mock('../lib/useSurfCams.ts', () => ({
 }))
 vi.mock('../lib/useBuoyPage.ts', () => ({ useBuoyPage: () => ({ board: { kind: 'none', reason: 'x' }, retry: () => undefined, marine: null, marineFailed: false, facing: null }) }))
 
-const { SurfGlass } = await import('./SurfGlass.tsx')
+const { SurfGlass, DayView } = await import('./SurfGlass.tsx')
 const { CamRows } = await import('./SurfCams.tsx')
 const { BarsPic } = await import('./HomePics.tsx')
 const { WeekBars } = await import('./SurfWeekBars.tsx')
@@ -361,5 +378,150 @@ describe('SIMPLE-8c, 6: the week in parts, the watch up top, the swell rows name
     expect(summary).toContain('Big swell possible Thu · models disagree')
     const week = h.slice(h.indexOf('data-sg-card="week"'), h.indexOf('</section>', h.indexOf('data-sg-card="week"')))
     expect(week).not.toContain('data-swell-watch')
+  })
+})
+
+/*
+ * SIMPLE-8d-2, 3 + 4: THE PAGE ON A DAY. A tap on the home's strip asks for a
+ * day (src/lib/surfDayAsk.ts); the page opens on the Week tab with that day's
+ * view: the strip on top with the day picked, its header, three part cards,
+ * its hours, and the model-run line (a dash: the marine forecast gives no run time).
+ */
+describe('SIMPLE-8d-2: the Surf page on the day the home asked for', async () => {
+  const { askSurfDay, clearSurfDay } = await import('../lib/surfDayAsk.ts')
+  it('opens on the Week tab, the asked day picked on the strip and outlined on the range chart', () => {
+    askSurfDay('2026-11-04')
+    const h = page()
+    clearSurfDay()
+    expect(h).toMatch(/aria-selected="true"[^>]*>Week</)
+    expect(h).toContain('data-day-view="2026-11-04"')
+    expect(h).toMatch(/data-strip-day="2026-11-04"[^>]*data-picked="true"/)
+    expect(h).toContain('data-picked-day')
+    expect(h).toMatch(/data-day-head="true">Wednesday · /)
+    expect(h.match(/data-part-card=/g)?.length).toBe(3)
+    expect(h).toContain('data-day-bars')
+  })
+  it('opened any other way: today; no fetch time yet: "Updated —", never a made-up time', () => {
+    const h = page()
+    expect(h).toContain('data-day-view="2026-11-02"')
+    expect(h).toMatch(/data-day-head="true">Today · /)
+    expect(text(h)).toContain('Updated —')
+  })
+})
+
+/*
+ * SIMPLE-8d-2b, 4 (Jwilly, 21 Dec): the picked day's Swell / Tide / Water /
+ * Light tiles; one cursor that moves the wind, tide and light rows; "Updated
+ * h:mm", the fetch time, in place of "Forecast from — · ...". A FIXTURE TIDE,
+ * NOT AN OBSERVATION: Wednesday 4 Nov high 7:10 AM, low 1:20 PM; Monday's
+ * and Tuesday's turns around it.
+ */
+describe('SIMPLE-8d-2b: the picked day\'s tiles, the cursor, the fetch time', () => {
+  const turn = (iso: string, feet: number, kind: 'high' | 'low') => ({ at: new Date(iso), feet, kind })
+  const extremes = [turn('2026-11-02T12:00:00Z', 3.1, 'high'), turn('2026-11-04T05:00:00Z', 0.2, 'low'), turn('2026-11-04T12:10:00Z', 3.4, 'high'), turn('2026-11-04T18:20:00Z', 0.3, 'low')]
+  const curve = Array.from({ length: 72 }, (_, i) => ({ at: new Date(Date.UTC(2026, 10, 2, 0) + i * 3_600_000), feet: 1.5 + Math.sin(i / 2) }))
+  const TIDE_OK = { status: 'ok', station: { id: '8638863', name: 'Chesapeake Bay Bridge Tunnel' }, distanceKm: 12, distant: false, predictions: { extremes, curve, curveSource: 'noaa' } } as never
+  const read = surfNowFrom(sea, NONE, NOW, TZ)
+  const view = (day: string, over: { tide?: never; water?: WaterState; startCursor?: number | null } = {}) =>
+    renderToStaticMarkup(<DayView week={read.week} series={read.series} day={day} onDay={() => undefined} timeZone={TZ} units={UNITS} now={NOW} sea={sea} tide={over.tide ?? TIDE_OK} water={over.water ?? WATER_OK} spot={SPOT} startCursor={over.startCursor ?? null} />)
+  const tile = (h: string, name: string) => text(h.slice(h.indexOf(`data-day-tile="${name}"`), h.indexOf('</div>', h.indexOf(`data-day-tile="${name}"`))))
+  it('the four tiles are the picked day\'s: Wednesday\'s own highs and lows, never Monday\'s', () => {
+    const h = view('2026-11-04')
+    expect(h).toContain('data-day-tiles="2026-11-04"')
+    expect(tile(h, 'tide')).toContain('High 7:10a · 3.4 ft')
+    expect(tile(h, 'tide')).toContain('Low 1:20p · 0.3 ft')
+    /* 05:00Z on the 4th is 12:00 AM Wednesday, its own low; Monday's 7:00 AM high is not Wednesday's. */
+    expect(tile(h, 'tide')).toContain('Low 12:00a')
+    expect(tile(h, 'tide')).not.toContain('3.1 ft')
+  })
+  it('the swell tile: the day\'s primary swell from the page\'s own selectors (seaNow, swellRows)', () => {
+    expect(tile(view('2026-11-04'), 'swell')).toMatch(/\d+\.\d ft 8 s E/)
+  })
+  it('the water: today\'s reading on today; on Wednesday a dash and "not known", never today\'s number', () => {
+    expect(tile(view('2026-11-02'), 'water')).toContain('54°')
+    expect(tile(view('2026-11-04'), 'water')).toContain('— not known')
+    expect(tile(view('2026-11-04'), 'water')).not.toContain('54')
+  })
+  it('the light: first light, sunrise, sunset and last light of the picked day', () => {
+    expect(tile(view('2026-11-04'), 'light')).toMatch(/First light 6:\d\da · sunrise 6:\d\da sunset 5:\d\dp · last light 5:\d\dp/)
+  })
+  it('no NOAA station within 50 km: the tide tile says "No tide station nearby" and the tide row is gone', () => {
+    const h = view('2026-11-04', { tide: { status: 'no-station', nearestName: 'Far', nearestKm: 80 } as never })
+    expect(tile(h, 'tide')).toContain('No tide station nearby')
+    expect(h).not.toContain('data-tide-cell')
+  })
+  it('one cursor moves every row: the wind cell, the tide at that hour, where it sits in the light', () => {
+    const none = view('2026-11-04')
+    expect(none).not.toContain('data-on="true"')
+    expect(none).not.toContain('data-tide-at')
+    expect(none).not.toContain('data-light-at')
+    /* Index 4 is 9 AM (the hours start at 5 AM). */
+    const h = view('2026-11-04', { startCursor: 4 })
+    const on = h.slice(h.indexOf('data-on="true"'), h.indexOf('</span></span>', h.indexOf('data-on="true"')) + 300)
+    expect(on).toContain('data-wind-cell')
+    expect(on).toMatch(/data-tide-cell="\d\.\d"/)
+    expect(on).toContain('data-light-cell="in-daylight"')
+    const ft = /data-on="true"[\s\S]*?data-tide-cell="(\d\.\d)"/.exec(h)![1]
+    expect(text(h)).toContain(`9a: ${ft} ft`)
+    expect(h).toMatch(/data-day-cursor="true"[^>]*>9a · [^<]* · wind [^<]* · tide \d\.\d ft · in daylight</)
+    expect(h).toMatch(/data-light-at="0\.\d\d"/)
+    /* An earlier hour moves the light marker back (the fixture's series ends Wednesday morning). */
+    const later = view('2026-11-04', { startCursor: 2 })
+    expect(text(later)).toContain('7a ·')
+    const share = (x: string) => Number(/data-light-at="([\d.]+)"/.exec(x)![1])
+    expect(share(later)).toBeLessThan(share(h))
+  })
+  it('"Updated h:mm" is the fetch time from the sea\'s own track; no "Forecast from", no next update', () => {
+    state.seaAt = Date.parse('2026-11-02T14:12:00Z')
+    const h = page()
+    state.seaAt = null
+    expect(text(h)).toContain('Updated 9:12 AM')
+    expect(h).not.toMatch(/Forecast from|next update/)
+  })
+})
+
+/*
+ * SIMPLE-8d-2c 1 (Jwilly, 22 Dec): "the week strip replaces the old 7-day
+ * chart on the Surf page. Keep the old chart behind a flag." And "any Tide
+ * tile that's still 'Asking for the tide…' after 5 s, or has no station, says
+ * 'No tide station nearby'" (the abroad audit: "Bali: the surf page still
+ * says "Asking for the tide…" after 8 s").
+ */
+describe('SIMPLE-8d-2c 1: one week view; the Tide tile never waits for ever', async () => {
+  const flags = await vi.importActual<typeof import('../config/flags.ts')>('../config/flags.ts')
+  const { tideOutsideUs, NO_TIDE_STATION } = await import('../lib/useTide.ts')
+  const week = (h: string) => h.slice(h.indexOf('data-sg-card="week"'), h.indexOf('data-sg-card="wind"'))
+  it('the flag ships off', () => {
+    expect(flags.SURF_WEEK_RANGE_CHART).toBe(false)
+  })
+  it('the Week card is the strip and the day: no range chart', () => {
+    state.rangeChart = false
+    const w = week(page())
+    state.rangeChart = true
+    expect(w).toContain('data-week-strip')
+    expect((w.match(/class="hweek__day"/g) ?? []).length).toBe(7)
+    expect(w).toContain('data-day-view="2026-11-02"')
+    expect(w).not.toContain('class="sglass__week"')
+    expect(w).not.toContain('sglass__wbar')
+    expect(w).not.toContain('sglass__wday')
+  })
+  it('the old chart is kept, not deleted: the flag on draws it under the day view', () => {
+    const w = week(page())
+    expect(w).toContain('class="sglass__week"')
+    expect(w.indexOf('data-day-view')).toBeLessThan(w.indexOf('class="sglass__week"'))
+  })
+  const read = surfNowFrom(sea, NONE, NOW, TZ)
+  const dayTide = (tide: never) => {
+    const h = renderToStaticMarkup(<DayView week={read.week} series={read.series} day="2026-11-03" onDay={() => undefined} timeZone={TZ} units={UNITS} now={NOW} sea={sea} tide={tide} water={WATER_OK} spot={SPOT} />)
+    return text(h.slice(h.indexOf('data-day-tile="tide"'), h.indexOf('</div>', h.indexOf('data-day-tile="tide"'))))
+  }
+  it('Bali: outside the US the day\'s Tide tile says "No tide station nearby", never "Asking for the tide…"', () => {
+    const t = dayTide(tideOutsideUs(-8.72, 115.17) as never)
+    expect(t).toContain(NO_TIDE_STATION)
+    expect(t).not.toContain('Asking for the tide')
+  })
+  it('still asking: the waiting words, then after the wait "No tide station nearby"', () => {
+    expect(dayTide({ status: 'loading' } as never)).toContain('Asking for the tide…')
+    expect(dayTide({ status: 'loading', waited: true } as never)).toContain(NO_TIDE_STATION)
   })
 })

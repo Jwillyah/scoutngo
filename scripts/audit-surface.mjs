@@ -56,6 +56,7 @@ import { goToStage, guardAudit, openPlanner, startWatchdog, APP_ORIGIN, openMenu
 import { homeTile } from './preflight.mjs'
 import { AUDIT_KIT_SEED_JS } from './gate/auditKit.mjs'
 import { RADAR_CLOUD_UNDER } from '../src/config/flags.ts'
+import { pinDaytime } from './daytimeClock.mjs'
 
 guardAudit('surface')
 
@@ -94,6 +95,19 @@ await send('Emulation.setDeviceMetricsOverride', {
   deviceScaleFactor: 3,
   mobile: true,
 })
+/*
+ * A FIXED CLOCK, NOT THIS MACHINE'S (SIMPLE-8d-2c, 1). The shoot card says
+ * different things at different hours (the next window, the after-dark
+ * rows), so its height moved with the hour the gate ran: 1610 px at 16:55,
+ * 1665 px at 18:33 on 21 Dec, 1743 px at 08:22 on 22 Dec, over the limit,
+ * on the same commit. A limit that passes in the afternoon and fails in the
+ * morning is shape B in docs/failure-modes.md. The page runs from the
+ * audits' shared daytime instant (scripts/daytimeClock.mjs) and moves on
+ * from there, so timers and "now" still run.
+ */
+/* SCOUTNGO_REAL_CLOCK=1 runs on this machine's clock, to show what a given hour does to the cards. */
+if (process.env.SCOUTNGO_REAL_CLOCK !== '1') await pinDaytime(send)
+else console.log(`  on this machine's clock (SCOUTNGO_REAL_CLOCK=1): ${new Date().toISOString()}`)
 await ev(`localStorage.clear()`)
 await load(`${APP_ORIGIN}/?calibration=1&probe=1`)
 /*
@@ -1374,6 +1388,22 @@ const CARD_HEIGHT = `(() => {
     visible: body === null ? null : Math.round(body.clientHeight),
     strip: strip === null ? null : Math.round(strip.getBoundingClientRect().height),
     /* What the strip is made of, so an over-limit strip says which part grew. */
+    /* What the card is made of, two levels down, so an over-limit card says which section grew (SIMPLE-8d-2c, 1). */
+    rows: (() => {
+      const out = []
+      const walk = (el, depth) => {
+        for (const c of el.children) {
+          const h = Math.round(c.getBoundingClientRect().height)
+          if (h === 0) continue
+          const cls = String(c.className?.baseVal ?? c.className).split(' ')[0] || c.tagName.toLowerCase()
+          out.push('  '.repeat(depth) + cls + ' ' + h + ' · ' + (c.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 70))
+          if (depth < 1 && c.children.length > 1 && h > 200) walk(c, depth + 1)
+        }
+      }
+      const root = card.children.length === 1 ? card.children[0] : card
+      walk(root, 0)
+      return out
+    })(),
     parts: strip === null ? null : [...strip.children].map((c) => (String(c.className?.baseVal ?? c.className).split(' ')[0] || c.tagName) + ' ' + Math.round(c.getBoundingClientRect().height)).join(', ') + ' · ' + getComputedStyle(strip).padding,
   }
 })()`
@@ -1590,6 +1620,11 @@ for (const [name, heights] of [...walked.entries()].sort()) {
   const slider = heights.half?.slider ?? heights.full?.slider ?? false
   if (STRIP_BELONGS.includes(name) && strip === null && !(name === 'tide' && slider)) {
     fail(`the ${name} card has no time strip, and its reading is for a moment`)
+  }
+  /* Over 90 % of the limit, the card's sections and heights, so the next overrun names what grew. */
+  if (worst > 0.9 * LIMIT) {
+    const rows = (full !== null && full >= (half ?? 0) ? heights.full : heights.half)?.rows ?? []
+    for (const r of rows) console.log(`      ${r}`)
   }
   if (over) {
     fail(`the ${name} card is ${worst}px of content, over the ${LIMIT}px limit: split it or cut it`)

@@ -310,23 +310,40 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
     const [st, fill] = f.split('=')
     if (rgb(fill) !== rgb(legend[st] ?? '')) fail(`${key}: step ${st} paints ${fill} on the bars and ${legend[st]} on the legend`)
   }
-  if (g.week !== 7) fail(`${key}: ${g.week} days in the week, not 7`)
-  /* SIMPLE-7b, item 2: one pick when the days differ in quality, none when every day is the same quality. */
-  const sameWeek = new Set(g.wquality).size <= 1
   /*
-   * SIMPLE-8b, 1.4: and a pick only for a day a colour step or a foot better than the one it is read against
-   * (src/core/surfWeekRows.ts bestWeekDay), so a week that differs may have none. The outline and the summary's
-   * pick sentence are one rule: both or neither.
+   * SIMPLE-8d-2c 1: the week strip replaces the 7-day range chart (src/config/flags.ts SURF_WEEK_RANGE_CHART, off).
+   * With the chart gone, the strip in the week card: seven days, each size in a quality step 1-5, one best day at most,
+   * and no day name or size on another.
    */
-  const named = /is the pick:|Maybe [A-Z][a-z]+:/.test(g.sum)
-  if (g.wsteps.length > 0 && (sameWeek ? g.picks !== 0 : g.picks > 1)) fail(`${key}: ${g.picks} days outlined as the pick, not ${sameWeek ? 'none (every day one quality)' : 'one at most'}`)
-  if (g.wsteps.length > 0 && (g.picks === 1) !== named) fail(`${key}: ${g.picks} days outlined as the pick, the summary ${named ? 'names one' : 'names none'}: ${g.sum}`)
-  /* SIMPLE-7b, item 2: a real y axis, every foot to the week's top under 4 ft, and no size label or day name on another. */
-  const top = Number(g.wtop)
-  if (!Number.isFinite(top) || top < 3) fail(`${key}: the week's scale top is ${g.wtop}`)
-  else if (top <= 4 && JSON.stringify(g.yticks) !== JSON.stringify(Array.from({ length: top + 1 }, (_, i) => (i === top ? `${i} ft` : `${i}`)))) fail(`${key}: the week's y axis reads ${JSON.stringify(g.yticks)}, not every foot to ${top} ft`)
-  if (g.wlabels.n < 14) fail(`${key}: ${g.wlabels.n} day names and size labels under the week, not 14`)
-  for (const h of g.wlabels.hit) fail(`${key}: the week's labels meet: ${h}`)
+  if (g.wtop === null) {
+    const st = await ev(`(() => { const c = document.querySelector('.tipage--surf.sglass [data-sg-card="week"]'); const days = [...c.querySelectorAll('[data-week-strip] .hweek__day')]; const ls = [...c.querySelectorAll('[data-week-strip] .hweek__name, [data-week-strip] .hweek__size')].map((t) => [t.textContent, t.getBoundingClientRect()]); const hit = []; for (let i = 0; i < ls.length; i += 1) for (let j = i + 1; j < ls.length; j += 1) { const a = ls[i][1]; const b = ls[j][1]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) hit.push(ls[i][0] + ' on ' + ls[j][0]) } return { days: days.length, steps: days.map((d) => d.querySelector('.hweek__size')?.getAttribute('data-sq') ?? null), best: days.filter((d) => d.hasAttribute('data-best')).length, labels: ls.length, hit, chart: !!c.querySelector('.sglass__week'), dayView: !!c.querySelector('[data-day-view]') } })()`)
+    console.log(`  surf (glass) week strip: ${JSON.stringify(st)}`)
+    if (st.chart) fail(`${key}: the old range chart is still in the week card`)
+    if (!st.dayView) fail(`${key}: no day view in the week card`)
+    if (st.days !== 7) fail(`${key}: ${st.days} days on the week strip, not 7`)
+    for (const x of st.steps) if (x !== null && !/^[1-5]$/.test(x)) fail(`${key}: a strip day's quality step is ${x}, not 1-5`)
+    if (st.best > 1) fail(`${key}: ${st.best} best days on the strip, not one at most`)
+    if (st.labels < 14) fail(`${key}: ${st.labels} day names and sizes on the strip, not 14`)
+    for (const h of st.hit) fail(`${key}: the strip's labels meet: ${h}`)
+  } else {
+    if (g.week !== 7) fail(`${key}: ${g.week} days in the week, not 7`)
+    /* SIMPLE-7b, item 2: one pick when the days differ in quality, none when every day is the same quality. */
+    const sameWeek = new Set(g.wquality).size <= 1
+    /*
+     * SIMPLE-8b, 1.4: and a pick only for a day a colour step or a foot better than the one it is read against
+     * (src/core/surfWeekRows.ts bestWeekDay), so a week that differs may have none. The outline and the summary's
+     * pick sentence are one rule: both or neither.
+     */
+    const named = /is the pick:|Maybe [A-Z][a-z]+:/.test(g.sum)
+    if (g.wsteps.length > 0 && (sameWeek ? g.picks !== 0 : g.picks > 1)) fail(`${key}: ${g.picks} days outlined as the pick, not ${sameWeek ? 'none (every day one quality)' : 'one at most'}`)
+    if (g.wsteps.length > 0 && (g.picks === 1) !== named) fail(`${key}: ${g.picks} days outlined as the pick, the summary ${named ? 'names one' : 'names none'}: ${g.sum}`)
+    /* SIMPLE-7b, item 2: a real y axis, every foot to the week's top under 4 ft, and no size label or day name on another. */
+    const top = Number(g.wtop)
+    if (!Number.isFinite(top) || top < 3) fail(`${key}: the week's scale top is ${g.wtop}`)
+    else if (top <= 4 && JSON.stringify(g.yticks) !== JSON.stringify(Array.from({ length: top + 1 }, (_, i) => (i === top ? `${i} ft` : `${i}`)))) fail(`${key}: the week's y axis reads ${JSON.stringify(g.yticks)}, not every foot to ${top} ft`)
+    if (g.wlabels.n < 14) fail(`${key}: ${g.wlabels.n} day names and size labels under the week, not 14`)
+    for (const h of g.wlabels.hit) fail(`${key}: the week's labels meet: ${h}`)
+  }
   if (!g.tide) fail(`${key}: no tide chart (or its reason) under the bars`)
   if (g.horizon !== 0) fail(`${key}: ${g.horizon} cam horizon drawings on the page`)
   if (key !== '390x844') return

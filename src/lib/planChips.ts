@@ -49,7 +49,11 @@ export function sunriseChipValue(now: Date, lat: number, lon: number, timeZone: 
 export function tideStationLine(tide: TideInfo): string | null {
   if (tide.status === 'model') return `Tide · ${MODEL_TIDE_LABEL}`
   /* SIMPLE-8d-2, 0.2: no station within 50 km says so on the strip too (src/lib/useTide.ts tideNoneWords). */
-  if (tide.status === 'no-station') return tideNoneWords(tide, { waiting: '' })
+  /* SIMPLE-8d-2c 1: and outside the US, and still asking after TIDE_WAIT_MS. */
+  if (tide.status !== 'ok') {
+    const none = tideNoneWords(tide, { waiting: '', reason: false })
+    if (none !== '') return none
+  }
   return tide.status === 'ok' ? `Tide · ${tideStationShort(stationLabel(tide.station))}` : null
 }
 

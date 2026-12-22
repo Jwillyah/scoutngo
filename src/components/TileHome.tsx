@@ -67,7 +67,7 @@ import { useKeptBestSky } from '../lib/bestSkyKept.ts'
 import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
 import { airspaceBlocker } from '../core/droneAirRead.ts'
 import { droneLimitWords, droneScale, droneTileWords } from '../core/droneTile.ts'
-import { isUsOnlySourceAvailableAt, OUTSIDE_US_SHORT } from '../core/usOnly.ts'
+import { isUsOnlySourceAvailableAt } from '../core/usOnly.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { useLiveSky } from '../lib/useLiveSky.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
@@ -88,7 +88,7 @@ import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormNow, stormTiles, stormWarnings, surfTileState, warningCard } from '../core/stormWords.ts'
 import { alertSheetFacts, alertWaveWords, gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
-import { savedTideNear, tideNoneWords, useTide } from '../lib/useTide.ts'
+import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideWaited, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { stationLabel } from '../core/tideWater.ts'
 import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
@@ -896,9 +896,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     }
     if (k === 'tide') {
       /* Batch SIMPLE-5, addendum B1: NOAA's tide stations are the US's; outside it the tile says so, never a skeleton or a lone dash. */
-      if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon)) return { label: 'Tide', value: { text: 'None here' }, line: [{ text: OUTSIDE_US_SHORT['noaa-tide'] }], pic: null }
+      /* SIMPLE-8d-2c 1: outside the US, and still asking after TIDE_WAIT_MS, the one wording, the words alone (src/lib/useTide.ts tideNoneWords). */
+      const noStation = { label: 'Tide', value: null, noValue: true, line: [{ text: NO_TIDE_STATION }], pic: null }
+      if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon)) return noStation
       const p = shown.tide
-      if (p === null) return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
+      if (p === null) return tideWaited(tideHere) ? noStation : { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
       const head = tideTileNext(p.data.turns, now.getTime())
       /*
        * SIMPLE-8, 1.1: no turn to come from any source. While the station is
@@ -906,6 +908,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
        * dash); a station too far, or a table that did not load, says so.
        */
       if (head === null) {
+        if (tideWaited(tideHere)) return noStation
         if (tideHere.status === 'loading' || tideHere.status === 'idle') return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
         /* SIMPLE-8d-2, 0.2: the one wording (src/lib/useTide.ts tideNoneWords). */
         /* SIMPLE-8d-2b, 0: the words alone, in the value's place: no dash over them. */

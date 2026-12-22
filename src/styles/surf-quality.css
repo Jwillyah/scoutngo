@@ -40,11 +40,13 @@
 .dsurf__dq[data-sq] {
   color: var(--sq);
 }
-/* SIMPLE-8d-2, 3: the home's "This week" strip (its parts, its words; on a short tile the size; src/styles/surf-week-strip.css lays it out). */
-.hweek__part[data-sq] {
+/* SIMPLE-8d-2, 3 + 4: the home's "This week" strip (its parts, its words; on a short tile the size) and the Surf page's day (src/styles/surf-week-strip.css lays them out). */
+.hweek__part[data-sq],
+.sglass__dbar[data-sq] {
   background: var(--sq);
 }
-.hweek__word[data-sq] {
+.hweek__word[data-sq],
+.sglass__dpword[data-sq] {
   color: var(--sq);
 }
 @container (max-height: 71px) {

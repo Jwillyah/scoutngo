@@ -9,12 +9,18 @@ import { camRows } from '../core/camRows.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
 import { chartTopFt } from '../core/surfRange.ts'
-import { formatShortClock, formatShortHour } from '../core/timezone.ts'
+import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
 import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
+import { weekStrip } from '../core/surfWeekStrip.ts'
+import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, updatedLine, type ViewHourIn } from '../core/surfDayView.ts'
+import { freshTrack, useFreshnessClock } from '../lib/freshness.ts'
+import { localDate } from '../core/moonTimes.ts'
+import { wallClock } from '../core/timezone.ts'
+import { SurfWeekStrip } from './SurfWeekStrip.tsx'
 import { blowsTo, buoyAgainst, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
 import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
 import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
@@ -22,9 +28,11 @@ import { compass, metresToFeet } from '../lib/tideWords.ts'
 import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
 import { useBuoyPage } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
-import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
-import type { SurfSea } from '../lib/useSurfSea.ts'
+import { callOf, seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
+import { surfSeaFresh, type SurfSea } from '../lib/useSurfSea.ts'
+import type { WaterState } from '../lib/waterTemp.ts'
 import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
+import { FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../core/lastLight.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
 import { FieldReportCard } from './FieldReportCard.tsx'
@@ -36,7 +44,7 @@ import { LEARNING_NOTE, sizeHasFeet, surfBodyWords, surfSizeNote, surfSizeWords 
 import { surfWhy } from '../core/surfWhy.ts'
 import { partKindWord, partRowWords } from '../core/surfReads.ts'
 import { LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
-import { SURF_EMPTY_TILES } from '../config/flags.ts'
+import { SURF_EMPTY_TILES, SURF_WEEK_RANGE_CHART } from '../config/flags.ts'
 import { TideCurve } from './TideCurve.tsx'
 import { LineIcon } from './LineIcons.tsx'
 import '../styles/weather-glass.css'
@@ -55,7 +63,8 @@ import '../styles/surf-glass.css'
  *             bars coloured by quality (0/1/2/3 ft, daylight shaded, now,
  *             3-hour ticks); the tide under them, high and low labelled; the
  *             colour legend
- *   7 days    range bars on the week's scale, coloured, the pick outlined
+ *   7 days    the week strip and the picked day (DayView); the old range
+ *             bars behind src/config/flags.ts SURF_WEEK_RANGE_CHART, off
  *   wind      the coastline (land and sea, by the beach's facing) and the
  *             arrow where the wind blows TO; the side now and its turn
  *   swell     up to three parts, the one that drives the call first
@@ -240,6 +249,187 @@ function WeekRange({ week, picked = null }: { week: SurfRead['week']; picked?: s
   )
 }
 
+/*
+ * SIMPLE-8d-2, 4: ONE DAY (src/core/surfDayView.ts; built from the batch's
+ * words, the mockup surfday.png is not in the repo). The week strip on top
+ * (the home's own, src/components/SurfWeekStrip.tsx; a tap picks the day),
+ * the day's header, its three part cards, its hours as bars with each hour's
+ * wind under it, and one time cursor: a tap or a drag across the hours
+ * (touch-action pan-y: an up or down drag is still the page's scroll) reads
+ * that hour's size, quality and wind out. At the foot the forecast's run.
+ */
+/* One hour's tide on the day view's tide row: a dot at its height between the day's low and high. */
+function TideCell({ ft, lo, hi }: { ft: number | null; lo: number; hi: number }) {
+  return <span className="sglass__dtide" data-tide-cell={ft === null ? '' : ft.toFixed(1)}>{ft === null ? null : <i style={{ bottom: `${(((ft - lo) / Math.max(0.1, hi - lo)) * 80).toFixed(0)}%` }} />}</span>
+}
+
+interface DayViewProps {
+  week: SurfRead['week']
+  series: SurfRead['series']
+  day: string
+  onDay: (date: string) => void
+  timeZone: string
+  units: Units
+  /* SIMPLE-8d-2b, 4: the day's tiles and the rows the cursor moves. */
+  now: Date
+  sea: SurfSea
+  tide: TideInfo
+  water: WaterState
+  spot: LatLon
+  /** The hour the cursor starts on (an index into the day's hours); none: no hour picked. Tests set it. */
+  startCursor?: number | null
+}
+export function DayView({ week, series, day, onDay, timeZone, units, now, sea, tide, water, spot, startCursor = null }: DayViewProps) {
+  const strip = useMemo(() => weekStrip(week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts }))), [week])
+  const dayIndex = Math.max(0, week.findIndex((d) => d.date === day))
+  const picked = week[dayIndex]
+  const hours: ViewHourIn[] = series.flatMap((h) => {
+    const n = wallClock(h.at, timeZone)?.hour ?? null
+    if (n === null || n < 5 || n > 20 || localDate(h.at, timeZone) !== picked?.date) return []
+    const c = callOf(h, dayIndex)
+    return [{ at: h.at, hour: n, centerFt: h.centerFt, windKt: h.windKt, call: c === null ? null : { words: c.words, quality: c.quality } }]
+  })
+  const [cursor, setCursor] = useState<number | null>(startCursor)
+  const barsRef = useRef<HTMLDivElement | null>(null)
+  const pickAt = (clientX: number) => {
+    const el = barsRef.current
+    if (el === null || hours.length === 0) return
+    const r = el.getBoundingClientRect()
+    setCursor(Math.max(0, Math.min(hours.length - 1, Math.floor(((clientX - r.left) / Math.max(1, r.width)) * hours.length))))
+  }
+  if (picked === undefined) return null
+  const name = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${picked.date}T12:00:00Z`))
+  const top = chartTopFt(hours.map((h) => h.centerFt))
+  const cur = cursor === null ? null : (hours[cursor] ?? null)
+  const wind = (kt: number | null) => (kt === null ? '—' : formatWind(kt * 0.514444, units.wind).replace(/ (kt|mph|km\/h|m\/s)$/, ''))
+  /*
+   * SIMPLE-8d-2b, 4 (Jwilly, 21 Dec): the picked day's Swell / Tide / Water / Light. The swell is the page's
+   * own seaNow and swellRows, read now on today and at the day's midday hour on any other; the tide the day's
+   * highs and lows; the water today's reading only; the light src/core/lastLight.ts's first and last light.
+   */
+  const isToday = dayIndex === 0
+  const swellAt = isToday ? now : (hours.find((h) => h.hour === 12)?.at ?? hours[0]?.at ?? null)
+  const dayLead = swellAt === null ? null : (swellRows(seaNow(sea, swellAt, null).parts, sea.facing)[0] ?? null)
+  const turns = tide.status === 'ok' ? dayTides(tide.predictions.extremes, picked.date, timeZone) : []
+  const curve = tide.status === 'ok' ? tide.predictions.curve : []
+  const wat = dayWater(water.status === 'ok' ? water.reading.c : null, isToday)
+  const light = dayLight(picked.date, spot.lat, spot.lon)
+  const clock = (d: Date | null) => (d === null ? '—' : formatShortClock(d, timeZone))
+  /* One cursor; every row reads it: the wind under each bar, the tide's height at the hour, where it sits in the day's light. */
+  const tideFt = hours.map((h) => tideAt(curve, h.at))
+  const known = tideFt.filter((v): v is number => v !== null)
+  const tLo = known.length === 0 ? 0 : Math.min(...known)
+  const tHi = known.length === 0 ? 1 : Math.max(...known)
+  const lit = hours.map((h) => lightAt(light, h.at))
+  const curTide = cursor === null ? null : (tideFt[cursor] ?? null)
+  const curLight = cursor === null ? null : (lit[cursor] ?? null)
+  const curHour = cur === null ? '' : formatShortHour(new Date(cur.at.getTime() - HOUR / 2), timeZone)
+  return (
+    <div className="sglass__dayview" data-day-view={picked.date}>
+      <SurfWeekStrip strip={strip} onDay={onDay} picked={picked.date} />
+      <p className="sglass__dayhead" data-day-head>
+        {dayHeader(dayIndex === 0 ? 'Today' : name, picked.call?.words ?? null, hours)}
+      </p>
+      <div className="sglass__dparts">
+        {partCards(hours).map((p) => (
+          <div key={p.name} className="sglass__dpart" data-part-card={p.name}>
+            <span className="sglass__dpname">{p.name}</span>
+            <b className="sglass__dpword" data-sq={p.step ?? undefined}>
+              {p.word}
+            </b>
+            <span className="sglass__dpsize num">{p.size}</span>
+          </div>
+        ))}
+      </div>
+      {hours.length === 0 ? (
+        <p className="sglass__none">The forecast did not say for this day's hours.</p>
+      ) : (
+        <>
+          <p className="sglass__dcursor num" data-day-cursor aria-live="polite">
+            {cur === null ? `Each hour's size, and its wind in ${units.wind} under it · tap or drag across` : [`${formatShortHour(new Date(cur.at.getTime() - HOUR / 2), timeZone)} · ${cur.call?.words ?? '—'} · ${cur.call?.quality ?? 'not called'} · wind ${wind(cur.windKt)}${cur.windKt === null ? '' : ` ${units.wind}`}`, curTide === null ? null : `tide ${curTide.toFixed(1)} ft`, curLight?.words ?? null].filter((x) => x !== null).join(' · ')}
+          </p>
+          <div
+            className="sglass__dbars"
+            ref={barsRef}
+            data-day-bars
+            role="img"
+            aria-label={`${name}'s hours, 5 AM to 8 PM, each bar its size in its quality colour, its wind under it`}
+            onPointerDown={(e) => pickAt(e.clientX)}
+            onPointerMove={(e) => {
+              if (e.buttons !== 0 || e.pointerType !== 'mouse') pickAt(e.clientX)
+            }}
+          >
+            {hours.map((h, i) => (
+              <span key={h.at.getTime()} className="sglass__dcol" data-on={i === cursor ? 'true' : undefined}>
+                <span className="sglass__dbarbox">
+                  <i className="sglass__dbar" data-sq={h.call === null ? undefined : (surfQualityStep(h.call.quality) ?? undefined)} style={{ height: `${Math.max(6, Math.min(100, (h.centerFt / top) * 100)).toFixed(0)}%` }} />
+                </span>
+                <span className="sglass__dwind num" data-wind-cell>{wind(h.windKt)}</span>
+                {curve.length === 0 ? null : <TideCell ft={tideFt[i] ?? null} lo={tLo} hi={tHi} />}
+                <span className="sglass__dlight" data-light-cell={(lit[i]?.words ?? '').replace(/ /g, '-')} />
+                <span className="sglass__dhour">{h.hour % 3 === 0 ? formatShortHour(new Date(h.at.getTime() - HOUR / 2), timeZone) : ''}</span>
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="sglass__dtiles" data-day-tiles={picked.date}>
+        <div className="sglass__dtile" data-day-tile="swell">
+          <span className="sglass__dtname">Swell</span>
+          {dayLead === null ? (
+            <>
+              <b className="num">—</b>
+              <span className="sglass__dtsmall">the forecast did not say</span>
+            </>
+          ) : (
+            <>
+              <b className="num">{dayLead.ft.toFixed(1)} ft</b>
+              <span className="sglass__dtsmall">{[dayLead.periodS === null ? null : `${Math.round(dayLead.periodS)} s`, dayLead.fromDeg === null ? null : compass(dayLead.fromDeg)].filter((x) => x !== null).join(' ') || '—'}</span>
+            </>
+          )}
+        </div>
+        <div className="sglass__dtile" data-day-tile="tide">
+          <span className="sglass__dtname">Tide</span>
+          {tide.status !== 'ok' ? (
+            <span className="sglass__dtsmall">{tideNoneWords(tide, { waiting: 'Asking for the tide…', reason: false })}</span>
+          ) : turns.length === 0 ? (
+            <span className="sglass__dtsmall">past NOAA’s table for this day</span>
+          ) : (
+            turns.map((t) => (
+              <span key={t.at.getTime()} className="sglass__dtsmall num" data-tide-turn={t.kind}>
+                {`${t.kind === 'high' ? 'High' : 'Low'} ${clock(t.at)} · ${t.feet.toFixed(1)} ft`}
+              </span>
+            ))
+          )}
+          {curTide === null ? null : (
+            <span className="sglass__dtsmall sglass__dtat num" data-tide-at>
+              {`${curHour}: ${curTide.toFixed(1)} ft`}
+            </span>
+          )}
+        </div>
+        <div className="sglass__dtile" data-day-tile="water">
+          <span className="sglass__dtname">Water</span>
+          <b className="num">{wat.c === null ? '—' : formatTemperature(wat.c, units.temperature).replace(/°[FC]$/, '°')}</b>
+          <span className="sglass__dtsmall">{wat.c === null ? wat.words : (wetsuitWords(wat.c) ?? '')}</span>
+        </div>
+        <div className="sglass__dtile" data-day-tile="light">
+          <span className="sglass__dtname">Light</span>
+          <span className="sglass__dtsmall num">{`${FIRST_LIGHT_WORD} ${clock(light.firstLight)} · sunrise ${clock(light.sunrise)}`}</span>
+          <span className="sglass__dtsmall num">{`sunset ${clock(light.sunset)} · ${LAST_LIGHT_WORD.toLowerCase()} ${clock(light.lastLight)}`}</span>
+          {curLight === null ? null : (
+            <span className="sglass__dtlight" role="img" aria-label={`${curHour}, ${curLight.words}`} data-light-at={curLight.share.toFixed(2)}>
+              <i style={{ left: `${(curLight.share * 100).toFixed(0)}%` }} />
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* SIMPLE-8d-2, 4: the week card opens with the day view (the strip on top, then the day); SIMPLE-8d-2c 1: the range chart under it only with SURF_WEEK_RANGE_CHART. */
+const WEEK_AS_DAY_VIEW = true
+
 /* The week's pick (bestWeekDay), as an index. */
 const summaryPick = (week: SurfRead['week']): number | null => weekPick(week)?.index ?? null
 
@@ -301,6 +491,11 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   /* SIMPLE-8d-2, 3: the day a tap on the home's "This week" strip asked for (src/lib/surfDayAsk.ts); null: today. */
   const [askedDay] = useState(() => peekSurfDay())
   const [tab, setTab] = useState<Tab>(askedDay === null ? 'Surf' : 'Week')
+  /* SIMPLE-8d-2, 4: the day the page shows below the week; today until one is picked. */
+  const [day, setDay] = useState<string | null>(askedDay)
+  /* SIMPLE-8d-2b, 4: the forecast's fetch time, the sea's own freshness track (src/lib/useSurfSea.ts watchSurfSea dataAt). */
+  useFreshnessClock()
+  const seaAt = freshTrack(surfSeaFresh(spot))?.dataAt ?? null
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
   const read = given ?? (worked as SurfRead)
   const miles = units.distance === 'ft'
@@ -510,7 +705,9 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
 
       <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
         <p className="wglass__label sglass__label">7 days</p>
-        {noForecast ? <p className="sglass__none">{why}</p> : <WeekRange week={read.week} picked={askedDay} />}
+        {noForecast || !WEEK_AS_DAY_VIEW || read.week.length === 0 ? null : <DayView week={read.week} series={read.series} day={day ?? read.week[0].date} onDay={setDay} timeZone={timeZone} units={units} now={now} sea={sea} tide={tide} water={water} spot={spot} />}
+        {/* SIMPLE-8d-2c 1: the strip replaces the range chart; kept behind src/config/flags.ts SURF_WEEK_RANGE_CHART (off). */}
+        {noForecast ? <p className="sglass__none">{why}</p> : SURF_WEEK_RANGE_CHART || !WEEK_AS_DAY_VIEW || read.week.length === 0 ? <WeekRange week={read.week} picked={day ?? askedDay} /> : null}
       </section>
 
       <div className="sglass__tiles">
@@ -672,6 +869,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
       <button type="button" className="sglass__more tipage__more" onClick={onMore}>
         More details ›
       </button>
+      {/* SIMPLE-8d-2b, 4 (Jwilly, 21 Dec): when this app fetched the forecast, "Updated 9:12 AM"; no run time, no next-update estimate. */}
+      <p className="sglass__run" data-updated>
+        {updatedLine(seaAt === null ? null : new Date(seaAt), (d) => formatClock(d, timeZone))}
+      </p>
       <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
     </>
   )
