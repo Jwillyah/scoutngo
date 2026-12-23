@@ -12,8 +12,10 @@
  *
  * WHAT IT RECEIVES, AS A POST BODY (never the URL: Vercel keeps request
  * paths, query strings included; tests/apiBodies.test.ts): `ask`, one of
- * six shapes (the sixth, zones-marine-near, SIMPLE-8d-2c 6.1, is answered
- * from 17 weather.gov questions round the cell, merged to zone ids), and a place already snapped by the phone: `at`, the centre of a 0.02° cell (odd hundredths: 36.85,
+ * six shapes with a place (the sixth, zones-marine-near, SIMPLE-8d-2c 6.1, is answered
+ * from 17 weather.gov questions round the cell, merged to zone ids) and, SIMPLE-8d-2c 5.3,
+ * two with none (`gmgsi`, a world map tile at zoom 0 to 3, and `gmgsi-times`); the place
+ * already snapped by the phone: `at`, the centre of a 0.02° cell (odd hundredths: 36.85,
  * -75.99), or `bbox`, a box on the 0.02° grid (even hundredths). Anything
  * finer, or off the grid, is refused here, so a precise pin can never be
  * passed on. The upstream request carries the project's
@@ -109,7 +111,45 @@ export function upstreamFor(body: unknown): Checked {
     const p = new URLSearchParams({ service: 'WMS', version: '1.3.0', request: 'GetMap', layers: LIGHTNING_LAYER, styles: '', crs: 'EPSG:4326', bbox: b.join(','), width: LIGHTNING_PX, height: LIGHTNING_PX, format: 'image/png', transparent: 'true', time })
     return { ok: true, upstream: `${NOWCOAST_WMS}?${p.toString()}`, accept: 'image/png' }
   }
+  /*
+   * SIMPLE-8d-2c, 5.3: the Clouds layer at world zoom, NOAA/NESDIS's global
+   * mosaic of the geostationary satellites (GMGSI, longwave infrared, hourly)
+   * on nowCOAST. A map tile at zoom 0 to GMGSI_MAX_Z only: a quarter of the
+   * world at its finest, never a place. `gmgsi-times` asks which hours are
+   * published (the capabilities' time dimension), so the tag says the frame
+   * really drawn.
+   */
+  if (ask === 'gmgsi') {
+    const [z, x, y] = [q.z, q.x, q.y].map((v) => (typeof v === 'number' && Number.isInteger(v) ? v : -1))
+    const time = str(q.time) ?? ''
+    if (!(z >= 0 && z <= GMGSI_MAX_Z && x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z)) return { ok: false, status: 400, message: `Expected a map tile at zoom 0 to ${GMGSI_MAX_Z}.` }
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(time)) return { ok: false, status: 400, message: 'Expected an hour.' }
+    const p = new URLSearchParams({ service: 'WMS', version: '1.3.0', request: 'GetMap', layers: GMGSI_LAYER, styles: '', crs: 'EPSG:3857', bbox: tileBox3857(z, x, y), width: '256', height: '256', format: 'image/png', transparent: 'true', time })
+    return { ok: true, upstream: `${NOWCOAST_SAT_WMS}?${p.toString()}`, accept: 'image/png' }
+  }
+  if (ask === 'gmgsi-times') return { ok: true, upstream: `${NOWCOAST_SAT_WMS}?service=WMS&version=1.3.0&request=GetCapabilities`, accept: 'application/xml' }
   return { ok: false, status: 400, message: 'Not a question this app asks.' }
+}
+
+/** nowCOAST's satellite WMS and its GMGSI longwave layer (verified 22 Dec: hourly time dimension, EPSG:3857, grey and alpha PNG). */
+export const NOWCOAST_SAT_WMS = 'https://nowcoast.noaa.gov/geoserver/satellite/wms'
+export const GMGSI_LAYER = 'global_longwave_imagery_mosaic'
+/** The deepest zoom asked: at 4 and in the app draws GOES-East's 10-minute frames. */
+export const GMGSI_MAX_Z = 3
+
+/** A web-mercator tile's box, metres, as a WMS 1.3.0 EPSG:3857 bbox (minx,miny,maxx,maxy). */
+export function tileBox3857(z: number, x: number, y: number): string {
+  const half = 20037508.342789244
+  const size = (2 * half) / 2 ** z
+  return [-half + x * size, half - (y + 1) * size, -half + (x + 1) * size, half - y * size].map((v) => v.toFixed(2)).join(',')
+}
+
+/** The published hours of the GMGSI layer, newest last, from nowCOAST's capabilities. */
+export function gmgsiTimes(xml: string): string[] {
+  const at = xml.indexOf(`<Name>${GMGSI_LAYER}</Name>`)
+  if (at < 0) return []
+  const dim = /<Dimension name="time"[^>]*>([^<]*)<\/Dimension>/.exec(xml.slice(at))
+  return (dim?.[1] ?? '').split(',').map((t) => t.trim().replace(/\.000Z$/, 'Z')).filter((t) => /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(t))
 }
 
 /*
@@ -132,6 +172,11 @@ export async function POST(request: Request): Promise<Response> {
     r = await fetch(checked.upstream, { headers: { 'user-agent': UA, accept: checked.accept }, signal: AbortSignal.timeout(9000) })
   } catch {
     return new Response(JSON.stringify({ error: true, reason: 'The weather service did not answer.' }), { status: 504, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+  }
+  if ((body as { ask?: unknown } | null)?.ask === 'gmgsi-times') {
+    /* The hours alone, not the 46 kB capabilities. */
+    const times = r.ok ? gmgsiTimes(await r.text()) : []
+    return new Response(JSON.stringify({ times }), { status: r.ok ? 200 : 502, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
   }
   /* A POST is not kept by the CDN; the phone keeps its own answers (a point's office for the session, alerts for minutes). */
   return new Response(await r.arrayBuffer(), { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream', 'cache-control': 'no-store' } })

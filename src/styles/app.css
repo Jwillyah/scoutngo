@@ -18357,6 +18357,23 @@ canvas.rstrip__radar {
   text-align: center;
   opacity: 0.75;
 }
+/* SIMPLE-8d-2c, 6.3: the freshness line (src/components/FreshLine.tsx), the same on every forecast page, at the end of the scroll. */
+.freshline {
+  margin: 14px 0 0;
+  font-size: var(--text-xs);
+  text-align: center;
+  color: var(--white);
+  opacity: 0.75;
+}
+/* SIMPLE-8d-2e: the tap that shows the exact time; the line's own look, a full-size target. */
+.freshline__tap {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
 .dpage__link {
   min-height: 44px;
   padding: 0;

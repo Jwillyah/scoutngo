@@ -1903,3 +1903,24 @@
 .homep[data-columns='one'] .htile {
   height: 9rem;
 }
+
+/*
+ * SIMPLE-8d-2c, 5.1: the Just weather Home's header is the Weather page's
+ * (.ppage__titles, src/styles/one-style.css): the spot button keeps its
+ * .homep__spot name for the audits, and the page's subtitle look here.
+ */
+.homep .homep__head--page .homep__spot {
+  display: flex;
+  gap: 2px;
+  min-height: 44px;
+  margin: -18px 0 -8px -8px;
+  padding: 18px 8px 8px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  color: var(--glass-ink-2);
+  align-self: auto;
+}
+.homep__head--page .ppage__titles {
+  flex: 1;
+  min-width: 0;
+}

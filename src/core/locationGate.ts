@@ -83,7 +83,7 @@ export const OVERPASS_STEP_DEG = 0.01
  * launch (docs/privacy/requests.md).
  */
 export const NOAA_FN = '/api/noaa'
-export type NoaaAsk = { ask: 'points' | 'zones-marine' | 'zones-public' | 'alerts' | 'zones-marine-near'; at: string } | { ask: 'lightning'; bbox: string; time: string }
+export type NoaaAsk = { ask: 'points' | 'zones-marine' | 'zones-public' | 'alerts' | 'zones-marine-near'; at: string } | { ask: 'lightning'; bbox: string; time: string } | { ask: 'gmgsi'; z: number; x: number; y: number; time: string } | { ask: 'gmgsi-times' }
 /** weather.gov /points: the forecast office, its grid square and its station list. */
 export const nwsPointsAsk = (at: { lat: number; lon: number }): NoaaAsk => ({ ask: 'points', at: urlPoint(at) })
 /** weather.gov /zones?type=marine|public&point=. */

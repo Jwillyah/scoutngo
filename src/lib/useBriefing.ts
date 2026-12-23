@@ -21,6 +21,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { getPosition, getTimes } from 'suncalc'
 import { windsNear } from '../core/deckMotion.ts'
+import { FIRE_MODELS } from '../core/skyFire.ts'
+import { windAnswer } from '../core/freshLine.ts'
 import { certainty, dayCall, eventCall, kt, moonOn, surfLine, surfTag, tideDay, windLevel, windTag, type CallRead, type Kind, type MoonDay, type SurfBar, type TideDay, type WindHourIn } from '../core/briefing.ts'
 import { calmDirection } from './windNow.ts'
 import { factorHere } from './beachFactorHere.ts'
@@ -48,6 +50,9 @@ import { dramaNow, loadStationPlaces } from './dramaNow.ts'
 import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
 import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
 import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
+
+/** SIMPLE-8d-2d, 6.3: the service the briefing's wind came from. */
+export type WindFrom = 'open-meteo' | 'nws'
 
 /** The drone the home and the menu read the wind against: the kit's, the lowest wind rating. */
 export interface BriefingDrone {
@@ -92,6 +97,11 @@ export interface Briefing {
   facing: number | null
   /** When the newest forecast in it arrived, ms; null before any did. */
   checkedAt: number | null
+  /** SIMPLE-8d-2d, 6.3: which service answered `wx` (Open-Meteo, or the NWS fallback) and when this phone fetched it, ms; null not known. */
+  wxFrom?: WindFrom | null
+  wxAt?: number | null
+  /** SIMPLE-8d-2c, 6.3: the models the sky's answer holds numbers from (src/lib/skyFireData.ts byModel keeps only those), FIRE_MODELS order; absent before it arrived. */
+  skyModels?: string[]
   /** The next event's observations are due and not in yet: its call is not settled (Batch J, Section 6). */
   obsPending?: boolean
   /** The week by the hour (wind, air, the sky's code, rain): the home's weather block (Batch M). */
@@ -139,7 +149,8 @@ function eventsOn(iso: string, venue: LatLon, timeZone: string): Record<Kind, Da
  */
 interface BriefInputs {
   fire?: { week: Record<Kind, FirePaths | null> }
-  sea?: { marine: Hourly | null; wind: Hourly | null }
+  /** `windFrom`/`windAt` (SIMPLE-8d-2d, 6.3): which service answered the wind (Open-Meteo, or the NWS fallback) and when this phone fetched it. */
+  sea?: { marine: Hourly | null; wind: Hourly | null; windFrom?: WindFrom | null; windAt?: number | null }
   /** The beach's facing; undefined until the map's sea polygons have answered. */
   facing?: number | null
   stations?: StationSky[]
@@ -327,7 +338,8 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
       const w = nws ?? omWind
       const nwsAt = nws === null ? null : Date.now()
       const had = inputs.get(key)?.sea
-      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null } })
+      /* SIMPLE-8d-2d, 6.3: which service answered is kept with the wind, so the Drone page's freshness line names it; a kept older answer keeps its own. */
+      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null, ...windAnswer(nwsAt, omWind !== null, omAt, had) } })
       /*
        * Batch SIMPLE-5, Section 0: the beach's facing is asked beside the
        * forecast, not inside its answer: it reads the map's sea polygons, which
@@ -596,6 +608,7 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
     }
     const times = [f, s].filter((x) => x !== null)
     const fetched = f === null ? [] : [f.week.sunrise, f.week.sunset].map((x) => x?.fetchedAt).filter((t): t is number => typeof t === 'number')
+    const skyModels = f === null ? [] : FIRE_MODELS.filter((m) => [f.week.sunrise, f.week.sunset].some((x) => (x?.byModel[m]?.length ?? 0) > 0))
     const obsMissing = obs === null && !obsFailed
     const obsPending = obsDue(nextEvent, now) && (obsMissing || (soon && got?.stations === undefined))
     /* Section 0: whether each part has answered (or said why not), so a screen can wait for a whole answer rather than draw half of one. */
@@ -619,7 +632,7 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
       tide: stationId === null ? [] : [freshKey('brief-tides', `${key}@${stationId}`)],
     }
     const drama = !sky || nextEvent === null ? null : dramaNow(at, now, st, { read: satFor(lat, lon, nextEvent.getTime())?.read ?? null, event: nextEvent }, obs?.profile?.windsByHour ?? null)
-    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), obsPending, wx: s?.wind ?? null, turns: ext ?? [], settled, fresh, drama }
+    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), skyModels, obsPending, wx: s?.wind ?? null, wxFrom: s?.windFrom ?? null, wxAt: s?.windAt ?? null, turns: ext ?? [], settled, fresh, drama }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, lat, lon, got, version, stationList, satEvent, tideNone, obs, nextEvent, soon, sky, today, timeZone, now, scope, stationId, stationsEvent, obsKey, obsFailed])
 }

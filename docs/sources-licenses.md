@@ -21,6 +21,7 @@ Status: **ok** used within its terms as far as we know · **fix** something to c
 | NOAA NDBC (buoys) | Buoy wave height, period, direction and water temperature | US public domain | NOAA National Data Buoy Center | No | None published | **ok** |
 | USGS Water Services (river gauges) | River and estuary water temperature at gauges within 5 km | US public domain | U.S. Geological Survey | No | None published | **ok** |
 | Aviation Weather Center (METARs, PIREPs) | Airport station reports and pilot reports of cloud | US public domain | NOAA Aviation Weather Center | No | About 100 requests a minute | **ok** |
+| NOAA/NESDIS GMGSI (via nowCOAST) | The global satellite cloud mosaic on the map, zoomed out to the world | US government public domain | Clouds: NOAA/NESDIS GMGSI via nowCOAST | No | None stated | **ok** |
 | NASA GIBS | Satellite cloud pictures (GOES) on the map and for Sky color | NASA open data; no restrictions | Imagery: NASA EOSDIS GIBS | No | None stated | **ok** |
 | Iowa Environmental Mesonet | Weather balloon soundings, radar along the sun’s line, station history, SPC watches | Free, public | Iowa Environmental Mesonet, Iowa State University | No | Fair use | **ok** |
 | LibreWXR | Radar and satellite rain on the map | CC BY 4.0 | Radar: LibreWXR (CC BY 4.0) | No | None stated | **ok** |

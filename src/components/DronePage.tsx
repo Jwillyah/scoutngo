@@ -26,6 +26,7 @@ import { windAtFeet } from '../core/homeCards.ts'
 import { shortPlace } from '../core/spotName.ts'
 import { formatClock, formatDayTime, formatShortClock, formatShortHour, formatSpan } from '../core/timezone.ts'
 import { coordinateLabel } from '../core/venueName.ts'
+import { windModels } from '../core/freshLine.ts'
 import { airspaceAtPoint } from '../lib/airspaceAtPoint.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 import { forgetFlight, keepFlight, readKeptFlight, type KeptFlight } from '../lib/flightLogStore.ts'
@@ -453,6 +454,8 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
         </>
   )
   const sub = `${pointName}${drone === null ? '' : ` · ${drone.name}`}`
+  /* SIMPLE-8d-2d, 6.3: the briefing's wind, its fetch time and the service that answered it (Open-Meteo, or the NWS fallback); the Airspace tab is no forecast. */
+  const freshWind = tab === 'airspace' ? null : { fetchedAt: brief.wxAt ?? null, models: windModels(brief.wxFrom), now }
   const windPage = (
     <section className="drp__page drp__page--wind" aria-label="Wind" data-drone-page="wind">
       {/* SIMPLE-8d-2c, 6.1: the marine zones' alerts within 40 km, in plain words (src/components/MarineAlertLines.tsx). */}
@@ -485,6 +488,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
         onBack={onBack}
         how={howNode}
         safety={tab === 'airspace' ? null : AIR_FOOT}
+        fresh={freshWind}
         tabs={DRONE_TABS}
         initialTab={startAt}
         tab={tab}
@@ -517,6 +521,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
     <PageShell
       /* Batch FIX, Section 6.6: one footer per page; on Airspace the sheet's own line is the one disclaimer. */
       footNote={tab === 'airspace' ? null : AIR_FOOT}
+      fresh={freshWind}
       kind="drpage"
       title="Drone"
       sub={`${pointName}${drone === null ? '' : ` · ${drone.name}`} · now`}

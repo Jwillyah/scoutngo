@@ -10,7 +10,10 @@ import { useBriefWind } from './useBriefWind.ts'
 import { useStationObs, type StationNow } from './useStationObs.ts'
 import { spotWater, type SpotWater } from './waterNear.ts'
 import { droneWindAt, oneWindPage, type WindNow } from './windNow.ts'
-import { fetchMeasuredWind, fetchWindModels, WIND_MODELS, type Measured, type WindModels } from './windModelsData.ts'
+import { fetchMeasuredWind, fetchWindModels, WIND_MODELS, windModelsUrl, type Measured, type WindModels } from './windModelsData.ts'
+import { briefWindUrl } from './tideSheetData.ts'
+import { weatherFetchedAt } from './weatherStore.ts'
+import { windModels } from '../core/freshLine.ts'
 
 /*
  * THE ONE WIND PAGE'S NUMBERS (SIMPLE-8, 4.12): what Wind › Charts and Surf ›
@@ -45,6 +48,8 @@ export interface WindPageData {
   facing: FacingState
   stationObs: StationNow | null
   asking: boolean
+  /** SIMPLE-8d-2d, 6.3: the freshness line's inputs for the series drawn (src/core/freshLine.ts): when this phone fetched it, ms, and the model ids it holds numbers from. */
+  fresh: { fetchedAt: number | null; models: string[] }
 }
 
 const facingOf = (w: SpotWater | null): FacingState => (w === null ? null : w.kind === 'ocean' || w.kind === 'bay' ? w.facing : w.kind === 'unknown' ? 'unavailable' : 'inland')
@@ -97,6 +102,13 @@ export function useWindPage(venue: LatLon, strip: WindStrip | null = null): Wind
         ? { id: measured.source, label: measured.source, mps: measured.mps, fromDeg: measured.fromDeg, at: measured.at, heightM: null }
         : null
   const agree = models === null || i0 < 0 ? null : modelsAgreeing(WIND_MODELS.map((m) => models.perModel[m]?.[i0] ?? null), models.byLevel.ground[i0]?.median ?? null)
-  return { now, span, shared, hours: picked.hours, source: picked.from ?? 'models', aloft, station, agree, water: w, loaded, facing: facingOf(w), stationObs, asking: brief === undefined && loaded === null }
+  /* The forecast is Open-Meteo's own pick (briefWindUrl asks no models=); the models' median names the ones that said this hour; the map's strip has no fetch time here. */
+  const fresh =
+    picked.from === 'forecast'
+      ? { fetchedAt: weatherFetchedAt(briefWindUrl(venue)), models: windModels('open-meteo') }
+      : picked.from === 'models' && models !== null
+        ? { fetchedAt: weatherFetchedAt(windModelsUrl(venue)), models: WIND_MODELS.filter((m) => (models.perModel[m] ?? []).some((v) => v !== null)) }
+        : { fetchedAt: null, models: [] }
+  return { now, span, shared, hours: picked.hours, source: picked.from ?? 'models', aloft, station, agree, water: w, loaded, facing: facingOf(w), stationObs, asking: brief === undefined && loaded === null, fresh }
 }
 

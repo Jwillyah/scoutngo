@@ -368,6 +368,8 @@ export async function fetchPredictions(
     const curveSource: CurveSource = publishedAll.length > 0 ? 'published' : 'derived'
     const extremesAll = extremesWide
     const curveAll = publishedAll.length > 0 ? publishedAll : curveFromExtremes(extremesAll)
+    /* SIMPLE-8d-2d, 6.3: when this phone fetched the table, for the Tide page's freshness line. */
+    const live: Provenance = { kind: 'live', fetchedAt: new Date().toISOString() }
     /*
      * SAVED AHEAD (Batch CORE, Section 3.1; 15 Nov 5:22 PM on 5G: "Could not
      * reach NOAA for tide predictions, and none is saved for this date"). One
@@ -381,7 +383,7 @@ export async function fetchPredictions(
       const ex = extremesAll.filter((e) => e.at.getTime() >= w.from && e.at.getTime() < w.to)
       const cv = curveAll.filter((c) => c.at.getTime() >= w.from && c.at.getTime() < w.to)
       if (ex.length < 2 || cv.length < 2) continue
-      cache.set(`${stationId}|${w.begin}|${w.end}`, { status: 'ok', predictions: { extremes: ex, curve: cv, curveSource, provenance: { kind: 'live' } } })
+      cache.set(`${stationId}|${w.begin}|${w.end}`, { status: 'ok', predictions: { extremes: ex, curve: cv, curveSource, provenance: live } })
       saveForecast(tideKey(stationId, w.begin, w.end), { extremes: ex, curve: cv, curveSource })
     }
     const w0 = windowOf(at)
@@ -399,7 +401,7 @@ export async function fetchPredictions(
 
     const result: PredictionsResult = {
       status: 'ok',
-      predictions: { extremes, curve, curveSource, provenance: { kind: 'live' } },
+      predictions: { extremes, curve, curveSource, provenance: live },
     }
     cache.set(key, result)
     reportNetwork(true)

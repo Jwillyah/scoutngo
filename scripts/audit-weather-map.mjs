@@ -104,7 +104,7 @@ const ENTRIES = [
 const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
 /* SIMPLE-8c: the card's one tag, by layer. */
 /* SIMPLE-8d-2, 2: days 4-7 of 7 days are "LESS SURE". */
-const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST|LESS SURE)$/ }
+const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^((SATELLITE|GOES-EAST|GLOBAL SATELLITE · INFRARED) · \d{1,2}:\d{2}[ap]?|(SATELLITE|GOES-EAST|GLOBAL SATELLITE · INFRARED) · LIVE|FORECAST|LESS SURE)$/ }
 /*
  * SIMPLE-8d-2c, 3: THE GATE'S ONE CLOCK. This page clock was 2 Nov 20:00 while the gate's Open-Meteo stand-in
  * answers forecast_days from FIXTURE_NOW (30 Oct 11:30): eight days of it ended 6 Nov 23:00, three days short of
@@ -234,7 +234,7 @@ function todayCheck(where, t) {
   /* The satellite's frame time is what the big time says on Clouds (bigTimeShown): read its day from the tag's frame only when it is the at. */
   const named = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time)
   looked.today = (looked.today ?? 0) + 1
-  if (named && day(at) === day(t.now) && !/^SATELLITE/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
+  if (named && day(at) === day(t.now) && !/^(SATELLITE|GOES-EAST|GLOBAL SATELLITE · INFRARED) ·/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
   if (!named && !/^Now /.test(t.v3.time) && day(at) !== day(t.now)) fail(`${where}: the big time says "${t.v3.time}" for another day (${t.v3.at}) without its name`)
 }
 /*
@@ -568,10 +568,10 @@ function checkState(name, want, s) {
      * read off the tag; every other layer keeps "Now 3:00p".
      */
     const frames = satelliteFrameClocks(s.now)
-    if (s.v3.tag !== null && /^SATELLITE · \d/.test(s.v3.tag)) {
+    if (s.v3.tag !== null && /^(SATELLITE|GOES-EAST) · \d/.test(s.v3.tag)) {
       looked.frameTimes += 1
       if (s.v3.time === null || !frames.includes(s.v3.time)) fail(`${name}: on a satellite frame the card's time reads "${s.v3.time}", not the frame's (${frames.join(' or ')})`)
-      if (!frames.some((f) => s.v3.tag === `SATELLITE · ${f}`)) fail(`${name}: the satellite tag "${s.v3.tag}" is not the fixture's frame (${frames.join(' or ')})`)
+      if (!frames.some((f) => s.v3.tag.replace(/^\S+ · /, '') === f)) fail(`${name}: the satellite tag "${s.v3.tag}" is not the fixture's frame (${frames.join(' or ')})`)
     } else if (s.v3.time === null || !/^(Now|Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}:\d{2}[ap]$/.test(s.v3.time)) fail(`${name}: the card's time reads "${s.v3.time}"`)
     if (/blend|surface|ecmwf|gfs|hrrr/i.test(`${s.v3.tag} ${s.v3.bubbleText}`)) fail(`${name}: jargon on the card or the bubble: "${s.v3.tag}" / "${s.v3.bubbleText}"`)
     v3Fit(name, s.v3)

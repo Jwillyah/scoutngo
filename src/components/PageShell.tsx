@@ -3,6 +3,7 @@ import { versionLine } from '../lib/build.ts'
 import { openCredits } from '../lib/creditsRoute.ts'
 import { createPortal } from 'react-dom'
 import { NetDebug } from './NetDebug.tsx'
+import { FreshLine, type Fresh } from './FreshLine.tsx'
 
 /*
  * A PAGE OF ITS OWN (Batch Pages, Sections 2 and 3; boards WeatherPage and
@@ -18,6 +19,8 @@ interface PageShellProps {
   footInScroll?: boolean
   /** Batch DRONE, Section 0.3: a safety line at the end of the scroll (src/core/safetyWords.ts). */
   safety?: string | null
+  /** SIMPLE-8d-2c, 6.3: a forecast page's freshness line (src/components/FreshLine.tsx), at the end of the scroll before the safety line. Absent: none. */
+  fresh?: Fresh | null
   /** Its class: `wpage`, `spage`. */
   kind: string
   title: string
@@ -42,7 +45,7 @@ interface PageShellProps {
   children: ReactNode
 }
 
-export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, footNote = null, howLines }: PageShellProps) {
+export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, fresh = null, footNote = null, howLines }: PageShellProps) {
   const [howOpen, setHowOpen] = useState(false)
   const [howAll, setHowAll] = useState(false)
   const [debug, setDebug] = useState(false)
@@ -79,20 +82,7 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, 
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
-        <div className="ppage__titles">
-          <p className="ppage__title">{title}</p>
-          {onSub === undefined ? (
-            <p className="ppage__sub">{sub}</p>
-          ) : (
-            /* SIMPLE-8b (10 Dec): the header's spot name stays the way to change the spot (the hero's tap went with its name, 1.11); 44 px tall, its words the same subtitle. */
-            <button type="button" className="ppage__sub ppage__subbtn" data-spot-change aria-label={`${sub}: change the spot`} onClick={onSub}>
-              <span className="ppage__subwords">{sub}</span>
-              <svg className="ppage__chev" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 10l5 5 5-5" />
-              </svg>
-            </button>
-          )}
-        </div>
+        <PageTitles title={title} sub={sub} onSub={onSub} />
         {onMap === undefined ? null : <MapButton onMap={onMap} />}
       </div>
       <div
@@ -103,6 +93,7 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, 
         }}
       >
         {children}
+        {fresh === null ? null : <FreshLine fresh={fresh} />}
         {safety === null ? null : <p className="dsafety">{safety}</p>}
         {footInScroll ? footer : null}
       </div>
@@ -134,6 +125,29 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, 
       ) : null}
     </div>,
     document.body,
+  )
+}
+
+/**
+ * The page's title and its subtitle ("Weather" over "Norfolk · now ⌄"). SIMPLE-8d-2c, 5.1: the Just
+ * weather Home wears the Weather page's own header, this one, so the two pages read as one.
+ */
+export function PageTitles({ title, sub, onSub }: { title: string; sub: string; onSub?: () => void }) {
+  return (
+    <div className="ppage__titles">
+      <p className="ppage__title">{title}</p>
+      {onSub === undefined ? (
+        <p className="ppage__sub">{sub}</p>
+      ) : (
+        /* SIMPLE-8b (10 Dec): the header's spot name stays the way to change the spot (the hero's tap went with its name, 1.11); 44 px tall, its words the same subtitle. */
+        <button type="button" className="ppage__sub ppage__subbtn" data-spot-change aria-label={`${sub}: change the spot`} onClick={onSub}>
+          <span className="ppage__subwords">{sub}</span>
+          <svg className="ppage__chev" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 10l5 5 5-5" />
+          </svg>
+        </button>
+      )}
+    </div>
   )
 }
 

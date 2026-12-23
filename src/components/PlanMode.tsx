@@ -1,3 +1,5 @@
+import { CLOUD_SOURCE_WORD, cloudSource, gmgsiFrame } from '../core/gmgsi.ts'
+import { useGmgsiTimes } from '../lib/gmgsiLayer.ts'
 import { buildingsBox, type Box as BuildingsBox } from '../core/buildingsBox.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { skyWordNowFor } from '../lib/skyWordNow.ts'
@@ -80,7 +82,7 @@ import { LIGHT_OVER_DEG, nextLight, nightLine } from '../core/afterDark.ts'
 import { locateOnce, locateWords } from '../lib/locateOnce.ts'
 import type { SetupTarget } from '../lib/mode.ts'
 import { GROUND_WIND_METERS, type WindHeight } from '../core/windHeight.ts'
-import type { SkyLayerKind } from '../core/skyLayer.ts'
+import { satelliteDrawn, type SkyLayerKind } from '../core/skyLayer.ts'
 import { goesBandFor, zoomAdvice } from '../core/goes.ts'
 import { boundaryNote } from '../core/skyTime.ts'
 import { phaseAt } from '../core/nightWindow.ts'
@@ -2413,14 +2415,19 @@ export function PlanMode({
   const v3Stops = useMemo(() => (radarLiveOn && radarFrameList !== null ? radarFrameList.map((f) => f.at.getTime()).filter((t) => t >= v3Span.from - 600_000 && t <= v3Span.to + 600_000) : null), [radarLiveOn, radarFrameList, v3Span])
   /* The frame on show: its own kind from the list; before the list has come, a scan time already past is a scan. */
   const v3Frame = !radarLiveOn || radarShown === null ? null : (radarFrameList?.find((f) => f.at.getTime() === radarShown.getTime())?.kind ?? (radarShown.getTime() <= Date.now() ? 'radar' : 'nowcast'))
+  /* SIMPLE-8d-2c, 5.3: under zoom 4 the Clouds layer is the world's mosaic (GMGSI, hourly), its hour the newest published at or before the frame (src/core/gmgsi.ts). */
+  const gmgsiTimesList = useGmgsiTimes(satelliteDrawn(showSky, skyLayer, sky.frameAt))
+  const gmgsiAt = useMemo(() => (sky.frameAt === null || gmgsiTimesList === null ? null : gmgsiFrame(sky.frameAt, gmgsiTimesList)), [sky.frameAt, gmgsiTimesList])
+  const cloudSrc = cloudSource(mapZoom)
   const v3Tag = sourceTag({
     layer: chipLayer,
     range: mapRange,
     radarFrame: v3Frame,
     /* The wind's number at now leaned to the spot's station (the one wind now): real data. */
     stationNow: windHeadline !== null && stationObs !== null && v3At !== null && Math.abs(v3At - Date.now()) <= NOW_SLACK_MS,
-    satellite: sky.source.kind === 'satellite' && sky.frameAt !== null,
-    satelliteAt: sky.frameAt,
+    satellite: sky.source.kind === 'satellite' && sky.frameAt !== null && (cloudSrc === 'goes' || gmgsiAt !== null),
+    satelliteAt: cloudSrc === 'gmgsi' ? gmgsiAt : sky.frameAt,
+    satelliteWord: CLOUD_SOURCE_WORD[cloudSrc],
     timeZone: tz,
     /* SIMPLE-8d-2, 2: days 4-7 say "less sure". */
     lessSure: v3At !== null && lessSure(v3At, stripNow.getTime()),
@@ -3502,6 +3509,7 @@ export function PlanMode({
             showBuildings={showBuildings}
             buildings={buildingData}
             skyFrameAt={sky.frameAt}
+            gmgsiAt={gmgsiAt}
             skyFadeFrameAt={sky.fadeFrameAt}
             skyFade={sky.fade}
             skyForecast={sky.cells}

@@ -65,6 +65,10 @@ const IMAGERY = await (async () => {
   return Buffer.from(await encodePng({ width: size, height: size, data }))
 })()
 const OVERLAY = Buffer.from(await encodePng({ width: 256, height: 256, data: new Uint8ClampedArray(256 * 256 * 4) }))
+/* SIMPLE-8d-2c, 5.3: a GMGSI tile and the hours its capabilities publish. */
+const GMGSI_TILE = Buffer.from(await encodePng({ width: 256, height: 256, data: new Uint8ClampedArray(256 * 256 * 4).map((_, k) => (k % 4 === 3 ? 128 : 200)) }))
+const GMGSI_HOURS = Array.from({ length: (Date.parse('2027-02-01T00:00:00Z') - Date.parse('2026-10-01T00:00:00Z')) / 3_600_000 }, (_, i) => new Date(Date.parse('2026-10-01T00:00:00Z') + i * 3_600_000).toISOString())
+const GMGSI_CAPS = `<?xml version="1.0"?><WMS_Capabilities><Capability><Layer><Layer queryable="1" opaque="0"><Name>global_longwave_imagery_mosaic</Name><Dimension name="time" units="ISO8601" nearestValue="1">${GMGSI_HOURS.join(',')}</Dimension></Layer></Layer></Capability></WMS_Capabilities>`
 
 /*
  * RAIN THAT MOVES (Batch SIMPLE-4, Section 2.2). Every LibreWXR frame is a
@@ -348,6 +352,13 @@ export async function answer(href) {
   /* The SPC outlooks, watches and discussions: none over anywhere in the fixture's world. */
   if (host === 'www.spc.noaa.gov' || (host === 'mesonet.agron.iastate.edu' && u.pathname.startsWith('/api/1/'))) return json({ type: 'FeatureCollection', features: [] }, 'no SPC risk')
   if (host === 'mesonet.agron.iastate.edu' && u.pathname.endsWith('/USCOMP/n0q_0.json')) return json({ meta: { product: 'N0Q', site: 'USCOMP', valid: new Date(Math.floor(FIXTURE_NOW.getTime() / 300_000) * 300_000).toISOString().replace('.000', '') } }, 'radar composite time')
+  /*
+   * SIMPLE-8d-2c, 5.3: GMGSI on nowCOAST, through /api/noaa. Its capabilities list every hour of
+   * the audits' clocks (October 2026 to January 2027) for the longwave mosaic; a tile is an even
+   * pale grey, half clear, so a screenshot shows where the world's mosaic is drawn.
+   */
+  if (host === 'nowcoast.noaa.gov' && u.pathname === '/geoserver/satellite/wms' && /getcapabilities/i.test(u.searchParams.get('request') ?? '')) return text(GMGSI_CAPS, 'application/xml', 'GMGSI hours')
+  if (host === 'nowcoast.noaa.gov' && u.pathname === '/geoserver/satellite/wms' && u.searchParams.get('layers') === 'global_longwave_imagery_mosaic') return { status: 200, type: 'image/png', body: GMGSI_TILE, fixture: 'GMGSI clouds' }
   /* Lightning: no strikes in the fixture's world (a clear map). */
   if (host === 'nowcoast.noaa.gov') return { status: 200, type: 'image/png', body: OVERLAY, fixture: 'no lightning' }
   /* Batch Map, Section 5: the world's rain (LibreWXR, RainViewer v2 API): frames every 10 minutes to the fixture's now, then three nowcast frames (Batch SIMPLE-4, Section 2.2). */

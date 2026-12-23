@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { getMoonIllumination, getMoonPosition, getPosition, getTimes } from 'suncalc'
 import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
 import type { LatLon } from '../core/geo.ts'
@@ -22,6 +23,7 @@ import { readForcedGlass } from '../lib/liveSkySetting.ts'
 import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, nwsGustWords, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { useBlend } from '../lib/blendData.ts'
+import { blendWords } from '../core/freshLine.ts'
 import { useNowcast } from '../lib/stormData.ts'
 import { fetchBriefWindKept, fetchWeatherExtras, hourlyAt, type BriefWindKept, type Hourly } from '../lib/tideSheetData.ts'
 import { forecastSays, type ForecastLoad } from '../core/offlineForecast.ts'
@@ -200,6 +202,12 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
   /* ------------------------------------------------ the sky behind */
   const minute = Math.floor(now.getTime() / 60_000)
+  /* SIMPLE-8d-2c, 5.1: the Home this page is the body of, where its sky is drawn (below). */
+  const homeRef = useRef<HTMLDivElement | null>(null)
+  const [homeEl, setHomeEl] = useState<Element | null>(null)
+  useLayoutEffect(() => {
+    if (layout === 'home') setHomeEl(homeRef.current?.closest('.home') ?? null)
+  }, [layout])
   const scene = useMemo(() => {
     const forced = readForcedGlass()
     if (forced !== null && forced in SKY_GLASS_STATES) return skyGlassScene(SKY_GLASS_STATES[forced as keyof typeof SKY_GLASS_STATES])
@@ -581,8 +589,16 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
 
   if (layout === 'home') {
     return (
-      <div className="wpage wpage--home wglass wglass--home" data-weather-home data-weather-glass={scene.band}>
-        <SkyGlass scene={scene} />
+      <div ref={homeRef} className="wpage wpage--home wglass wglass--home" data-weather-home data-weather-glass={scene.band}>
+        {/*
+         * SIMPLE-8d-2c, 5.1 (the box behind the temperature): the sky is drawn on the Home itself, full-bleed
+         * behind the whole page, not inside the scrolling body. Inside it (WebKit: the body's
+         * -webkit-overflow-scrolling: touch, a stacking context of its own) the fixed canvas was painted in the
+         * body's layer, over the header, and on the phone as a dark box behind the big temperature that scrolled
+         * with it. As a child of .home it sits under everything on it, as every other home's sky does. With no
+         * Home round it (before the first layout, a test's render), here as before.
+         */}
+        {homeEl === null ? <SkyGlass scene={scene} /> : createPortal(<SkyGlass scene={scene} />, homeEl)}
         {view === 'days' && state !== null ? (
           <PageShell kind="wpage wglass-days" title="7 days" sub={`${placeName} · now`} ground="night" how={null} onBack={() => setView('main')}>
             <DaysPage state={daysState ?? state} venue={venue} timeZone={timeZone} units={units} risk={null} />
@@ -606,6 +622,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
       how={how}
       howLines={5}
       footNote="Forecasts can be wrong · look first"
+      /* SIMPLE-8d-2c, 6.3: fetched at load.fetchedAt; SIMPLE-8d-2e: the days and the agreement are the blend's (useBlend), said as how many of its models answered ("6 models blended"). */
+      fresh={{ fetchedAt: load.state === 'ok' ? load.fetchedAt : null, models: [], words: blendWords(state?.models ?? []), now, timeZone }}
       foot={
         forecasts === null || state === null ? <span /> : (
           <button type="button" className="dpage__link" data-forecasts onClick={() => setView('models')}>

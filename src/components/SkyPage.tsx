@@ -295,6 +295,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
       how={how}
       /* SIMPLE-5 addendum 4, E4.4: the first 5 lines of "How we got this", the rest behind "Read all". */
       howLines={5}
+      /* SIMPLE-8d-2c, 6.3: the sky call's forecast, its fetch time and the models it holds (src/lib/useBriefing.ts skyModels); Night is the phone's own sums. */
+      fresh={tab === 'night' ? null : { fetchedAt: brief.checkedAt, models: brief.skyModels ?? [], now: realNow }}
       tabs={tabs}
       initialTab={tab}
       onTab={(id) => {

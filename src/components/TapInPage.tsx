@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { capRows, MAX_ROWS, openTab, swipeTarget, type TapInTab } from '../lib/tapIn.ts'
 import { PageShell } from './PageShell.tsx'
+import type { Fresh } from './FreshLine.tsx'
 import '../styles/tapin.css'
 
 /*
@@ -62,6 +63,8 @@ export interface TapInPageProps {
   /** The page's safety line, right of "How we got this ›". */
   /** null: no footer line (Drone's Airspace tab, whose sheet carries its own disclaimer). */
   safety: string | null
+  /** SIMPLE-8d-2c, 6.3: the freshness line, PageShell's own place for it. */
+  fresh?: Fresh | null
   tabs?: readonly TapInTab[]
   initialTab?: string
   onTab?: (id: string) => void
@@ -90,7 +93,7 @@ export interface TapInPageProps {
 
 const warned = new Set<string>()
 
-export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, onMap, rowsFirst = false }: TapInPageProps) {
+export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, onMap, fresh = null, rowsFirst = false }: TapInPageProps) {
   const [own, setTab] = useState<string>(openTab(tabs, initialTab))
   const tab = controlled ?? own
   const go = (id: string) => {
@@ -142,7 +145,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
   )
 
   return (
-    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines} onMap={onMap}>
+    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines} onMap={onMap} fresh={fresh}>
       <div
         className="tipage__swipe"
         onTouchStart={(e) => {

@@ -86,6 +86,8 @@ export const AUDITS = [
   { name: 'wind', script: 'audit-wind.mjs', summary: /WIND PROBLEMS/ },
   { name: 'map layers', script: 'audit-map-layers.mjs', summary: /MAP LAYERS PROBLEMS/ },
   { name: 'weather', script: 'audit-weather.mjs', summary: /WEATHER PROBLEMS/ },
+  /* SIMPLE-8d-2c, 5.1 + 5.2: the Just weather Home and the Weather page scroll their last row clear of the Map button and the foot, at 375 x 667 and 390 x 844, tab and standalone; the temperature on no box. */
+  { name: 'weather scroll', script: 'audit-weather-scroll.mjs', summary: /WEATHER SCROLL PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   /* Batch SIMPLE-5, B3: every way into the Weather map opens its layer, regional, on the dark map, labels clear of the controls, one map across layer switches, Back home. */
   { name: 'weather map', script: 'audit-weather-map.mjs', summary: /WEATHER MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   /* SIMPLE-8c, 3: a measurement, not a check: named only by hand (dry run), never in the gate's list (.githooks/pre-commit). */

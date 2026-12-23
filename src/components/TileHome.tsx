@@ -709,6 +709,34 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       )}
       {/* SIMPLE-7 W1: the Just weather home draws its own sky (src/components/SkyGlass.tsx), not this one under it. */}
       {live === null || play.inPlay || (weatherHome && WEATHER_GLASS) ? null : HOME_SKY_GLASS ? <SkyGlass scene={glassSky} /> : <LiveSkyDraw sky={live} />}
+      {weatherHome ? (
+        /*
+         * SIMPLE-8d-2c, 5.1: the Just weather Home wears the Weather page's header (src/components/PageShell.tsx
+         * PageTitles' look): "Weather" over "the spot · now ⌄", the ⌄ the spot picker. No hero box: the sky
+         * is the page's own, full-bleed (src/components/SkyGlass.tsx).
+         */
+        <header className="homep__head homep__head--page" data-shared-head>
+          <div className="ppage__titles">
+            <p className="ppage__title">Weather</p>
+            <button type="button" className="ppage__sub ppage__subbtn homep__spot" data-spot-change onClick={onSwitchSpot} disabled={onSwitchSpot === undefined} aria-label={`${headName.shown} · now: change the spot`}>
+              <span className="ppage__subwords">
+                <span className="homep__spotname" data-spot-name>
+                  {headName.shown}
+                </span>
+                {' · now'}
+              </span>
+              <svg className="ppage__chev" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 10l5 5 5-5" />
+              </svg>
+            </button>
+          </div>
+          {onStar === undefined ? null : (
+            <button type="button" className="homep__star" data-star={starred ? 'on' : 'off'} aria-pressed={starred} aria-label={starred ? `${placeName} is in Your spots: take it out` : `Keep ${placeName} in Your spots`} onClick={onStar}>
+              {starred ? '★' : '☆'}
+            </button>
+          )}
+        </header>
+      ) : (
       <header className="homep__head">
         <button
           type="button"
@@ -736,6 +764,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
           </button>
         )}
       </header>
+      )}
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
       <RefreshLine online={online} timeZone={timeZone} now={now} />
       {toast === null ? null : (

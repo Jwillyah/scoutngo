@@ -34,6 +34,7 @@ nothing (`tests/apiNoLogs.test.ts`).
 | Trees, buildings, hazards, open ground, best-sky spots | overpass.kumi.systems, overpass.private.coffee, overpass-api.de | every box in the query **rounded outward to 0.01°** (about 1 km; was unrounded), in the POST body; the answer is cut back to the precise box on the phone | no | `src/lib/overpassClient.ts:103`, `:124` snapOverpassQuery, `:152` keepInside; callers `src/lib/overpass.ts:45`, `src/lib/trees.ts:30`, `src/lib/place.ts:47`, `src/lib/buildings.ts:43`, `src/lib/openGroundQuery.ts:55`, `src/lib/bestSkyOsm.ts:80` |
 | Map, terrain, aerial and lidar tiles | server.arcgisonline.com, tiles.openfreemap.org, s3.amazonaws.com, state imagery hosts, imagery.nationalmap.gov, s3-us-west-2…, overturemaps… | a map cell (z/x/y or a tile box): marked as tiles, exempt | no (tiles) | `src/lib/offlineSources.ts:11`, `:17`; `src/data/imagerySources.ts:45` |
 | Rain and cloud layers | api.librewxr.net, gibs.earthdata.nasa.gov, mesonet.agron.iastate.edu (radar tiles) | map cells: marked as tiles | no (tiles) | `src/lib/worldRain.ts:20`; `src/lib/skyObsData.ts:261` |
+| Clouds at world zoom (0 to 3): NOAA/NESDIS's global geostationary mosaic (GMGSI, longwave, hourly), and its list of published hours | this app (`/api/noaa`), then nowcoast.noaa.gov | a map tile at zoom 0 to 3 (a quarter of the world at its finest) and an hour, in a POST body; the function refuses zoom 4 and finer; no place | yes (since 8d-2c) | `api/noaa.ts` (ask `gmgsi`, `gmgsi-times`); `src/lib/gmgsiLayer.ts`; `src/core/gmgsi.ts` |
 
 ## No coordinates
 

@@ -29,6 +29,13 @@ import { DCard, DetailShell } from './DetailShell.tsx'
 import { saneTide } from '../core/sanity.ts'
 import { stationLabel, waterOf } from '../core/tideWater.ts'
 import { modelTideWords } from '../core/modelTide.ts'
+import type { Provenance } from '../lib/savedForecast.ts'
+
+/** When this phone fetched a tide table, ms; null when its answer did not say. */
+const tideFetchedAt = (p: Provenance): number | null => {
+  const t = p.fetchedAt === undefined ? NaN : Date.parse(p.fetchedAt)
+  return Number.isNaN(t) ? null : t
+}
 
 /*
  * TIDE, v2 (Batch N, Section 2; board docs/mockups/Detail2T.png). The new
@@ -181,6 +188,8 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
       onBack={onBack}
       how={howNode}
       safety={WATER_SAFETY_LINE}
+      /* SIMPLE-8d-2d, 6.3: NOAA's table for the day, and when this phone fetched it (a live answer's or a saved one's own time); the week and a day from it are other asks, so the line is on this page only. */
+      fresh={{ fetchedAt: tideFetchedAt(tide.predictions.provenance), models: ['noaa_tides'], now }}
       hero={{
         eyebrow: model.eyebrow,
         value: model.value,

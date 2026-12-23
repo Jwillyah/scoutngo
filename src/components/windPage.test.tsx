@@ -42,6 +42,7 @@ const data = (over: Partial<WindPageData> = {}): WindPageData => ({
   facing: 90,
   stationObs: null,
   asking: false,
+  fresh: { fetchedAt: null, models: [] },
   ...over,
 })
 const body = (d: WindPageData, beachFirst = false, droneMps: number | null = null) => renderToStaticMarkup(<WindPageBody d={d} venue={VENUE} timeZone={NY} units={UNITS} beachFirst={beachFirst} droneMps={droneMps} droneName="Air 3S" />)

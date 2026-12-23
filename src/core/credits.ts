@@ -196,6 +196,18 @@ export const CREDITS: readonly Credit[] = [
     status: 'ok',
     link: 'https://aviationweather.gov/data/api/',
   },
+  /* SIMPLE-8d-2c, 5.3: the Clouds layer at world zoom. */
+  {
+    name: 'NOAA/NESDIS GMGSI (via nowCOAST)',
+    hosts: ['nowcoast.noaa.gov', 'this app (/api/noaa)'],
+    use: 'The global satellite cloud mosaic on the map, zoomed out to the world',
+    license: 'US government public domain',
+    attribution: 'Clouds: NOAA/NESDIS GMGSI via nowCOAST',
+    key: 'No',
+    rate: 'None stated',
+    status: 'ok',
+    link: 'https://nowcoast.noaa.gov/',
+  },
   {
     name: 'NASA GIBS',
     hosts: ['gibs.earthdata.nasa.gov'],

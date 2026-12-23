@@ -4,19 +4,20 @@ import type { LatLon } from '../core/geo.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import type { SpotStats } from '../core/spotSkill.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
+import { surfWords } from '../core/freshLine.ts'
 import { forecastRangeWord } from '../core/buoyHeadline.ts'
 import { camRows } from '../core/camRows.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
 import { chartTopFt } from '../core/surfRange.ts'
-import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
+import { formatShortClock, formatShortHour } from '../core/timezone.ts'
 import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
 import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
 import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
 import { weekStrip } from '../core/surfWeekStrip.ts'
-import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, updatedLine, type ViewHourIn } from '../core/surfDayView.ts'
+import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
 import { freshTrack, useFreshnessClock } from '../lib/freshness.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { wallClock } from '../core/timezone.ts'
@@ -872,10 +873,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
       <button type="button" className="sglass__more tipage__more" onClick={onMore}>
         More details ›
       </button>
-      {/* SIMPLE-8d-2b, 4 (Jwilly, 21 Dec): when this app fetched the forecast, "Updated 9:12 AM"; no run time, no next-update estimate. */}
-      <p className="sglass__run" data-updated>
-        {updatedLine(seaAt === null ? null : new Date(seaAt), (d) => formatClock(d, timeZone))}
-      </p>
+      {/*
+        SIMPLE-8d-2b, 4 (Jwilly, 21 Dec) said "Updated 9:12 AM" here (src/core/surfDayView.ts updatedLine); SIMPLE-8d-2c, 6.3
+        (22 Dec): every forecast page says the one freshness line instead, PageShell's `fresh` below ("Updated 40 min ago · …").
+      */}
       <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
     </>
   )
@@ -897,6 +898,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
       }}
       how={how}
       footNote={SAFETY}
+      /* SIMPLE-8d-2c, 6.3: the sea's fetch time (the older of the marine and the wind answers); SIMPLE-8d-2e: said as the wave model and the buoy whose reading this page shows. */
+      fresh={{ fetchedAt: seaAt, models: [], words: surfWords(sea.marine !== null, buoyName), now, timeZone }}
     >
       {tabs}
       {view === 'buoys' ? (

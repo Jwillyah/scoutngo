@@ -172,15 +172,17 @@ export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
 /* Blue, the forecast's colour; "FORECAST · LESS SURE" did not fit beside the four ranges at 390 px (21 Dec dry run). */
 export const LESS_SURE_TAG: Tag = { text: 'LESS SURE', kind: 'forecast' }
 /* SIMPLE-8d-0, 3: a satellite frame is tagged with its own time, "SATELLITE · 4:40p" (GIBS runs 10-40 min behind, so "LIVE" said a time it was not). */
-export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string; lessSure?: boolean }): Tag {
+export function sourceTag(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; satelliteWord?: string; timeZone?: string; lessSure?: boolean }): Tag {
   const t = sourceTagOf(i)
   return t === FORECAST_TAG && i.lessSure === true ? LESS_SURE_TAG : t
 }
-function sourceTagOf(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; timeZone?: string }): Tag {
+function sourceTagOf(i: { layer: MapLayer; range: MapRange; radarFrame?: 'radar' | 'nowcast' | null; stationNow?: boolean; satellite?: boolean; satelliteAt?: Date | null; satelliteWord?: string; timeZone?: string }): Tag {
   if (i.layer === 'radar') return i.range === 'live' && i.radarFrame === 'radar' ? { text: 'RADAR · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
   if (i.satellite !== true) return FORECAST_TAG
-  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: 'SATELLITE · LIVE', kind: 'live' }
+  /* SIMPLE-8d-2c, 5.3: the source by name ("GOES-EAST · 4:40p", "GLOBAL SATELLITE · INFRARED · 4:00p", src/core/gmgsi.ts; 8d-2e wording); unnamed, SATELLITE. */
+  const word = i.satelliteWord ?? 'SATELLITE'
+  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `${word} · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: `${word} · LIVE`, kind: 'live' }
 }
 
 /*

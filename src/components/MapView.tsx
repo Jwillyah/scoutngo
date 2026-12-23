@@ -54,6 +54,8 @@ import {
 import { GOES_ATTRIBUTION, goesBandFor, GOES_MAX_TILE_ZOOM } from '../core/goes.ts'
 import { classificationOf } from '../core/lighting.ts'
 import { goesTileUrl } from '../lib/goesLayer.ts'
+import { GMGSI_PROTOCOL, gmgsiProtocol, gmgsiTemplate } from '../lib/gmgsiLayer.ts'
+import { GMGSI_BELOW_ZOOM, GMGSI_MAX_TILE_ZOOM } from '../core/gmgsi.ts'
 import { frameTemplate, frameTileUrl, radarTemplate, RADAR_MAX_ZOOM } from '../lib/radarLayer.ts'
 import {
   labelDistances,
@@ -136,6 +138,8 @@ maplibregl.addProtocol(PROTOCOL, loadTile)
 /* Batch MAP2, Section 3: the world's rain through the phone, with the sources whose terms do not allow reuse cleared (src/lib/worldRain.ts). */
 maplibregl.addProtocol(RAIN_PROTOCOL, rainMaskProtocol)
 maplibregl.addProtocol(RAIN_PROTOCOL_ESTIMATE, rainMaskProtocol)
+/* SIMPLE-8d-2c, 5.3: the Clouds layer at world zoom, GMGSI through this app's NOAA function (src/lib/gmgsiLayer.ts). */
+maplibregl.addProtocol(GMGSI_PROTOCOL, gmgsiProtocol)
 
 /**
  * The map canvas as a JPEG data URL, downscaled if it is over the configured
@@ -930,6 +934,8 @@ interface MapViewProps {
    * no satellite image of the future and the layer must not pretend otherwise.
    */
   skyFrameAt?: Date | null
+  /** SIMPLE-8d-2c, 5.3: the GMGSI hour drawn under zoom 4 (src/core/gmgsi.ts gmgsiFrame); null, none published yet: nothing drawn there. */
+  gmgsiAt?: Date | null
   /** The forecast cloud cells, empty unless the scrubber is in the future. */
   skyForecast?: readonly ForecastCell[]
   /** How solid to draw them, which falls with how far ahead they are. */
@@ -1472,6 +1478,7 @@ export function MapView({
   showBuildings = false,
   buildings = null,
   skyFrameAt = null,
+  gmgsiAt = null,
   skyForecast = [],
   skyForecastOpacity = 0.5,
   rainCells = null,
@@ -1512,6 +1519,8 @@ export function MapView({
   /* The credits sheet, open with its lines, or null (MapCredits.tsx). */
   const [credits, setCredits] = useState<string[] | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
+  /* SIMPLE-8d-2c, 5.3: the GMGSI template the source has, so an effect run for the fade or the band does not retile it. */
+  const gmgsiTiles = useRef<string | null>(null)
   const venueMarker = useRef<maplibregl.Marker | null>(null)
   /* SIMPLE-8d-2, 1: the forecast cloud's two images, the one in front and the picture it holds. */
   const cloudFront = useRef<string>(CLOUD_FIELD_SOURCE)
@@ -2000,9 +2009,19 @@ export function MapView({
            * and this app already has a map.
            */
           /* SIMPLE-8d-0, 3: each tile fades in as it lands (never a hard blank square popping to picture). */
+          /* SIMPLE-8d-2c, 5.3: from zoom 4; under it the world's mosaic (below). */
+          minzoom: GMGSI_BELOW_ZOOM,
           paint: { 'raster-opacity': 0.55, 'raster-fade-duration': SAT_FADE_MS },
         })
       }
+      /*
+       * SIMPLE-8d-2c, 5.3: zoom 0 to 3, NOAA's global mosaic of the
+       * geostationary satellites (GMGSI, longwave, hourly), so the world has
+       * cloud past GOES-East's disk. Its hour comes with gmgsiAt.
+       */
+      gmgsiTiles.current = null
+      instance.addSource(`${GOES_SOURCE}-global`, { type: 'raster', tiles: [gmgsiTemplate(new Date(0))], tileSize: 256, maxzoom: GMGSI_MAX_TILE_ZOOM, attribution: 'Clouds: NOAA/NESDIS GMGSI via nowCOAST' })
+      instance.addLayer({ id: `${GOES_SOURCE}-global`, type: 'raster', source: `${GOES_SOURCE}-global`, maxzoom: GMGSI_BELOW_ZOOM, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.55, 'raster-fade-duration': SAT_FADE_MS } })
 
       /*
        * The forecast grid sits with the satellite, under everything this app
@@ -3707,6 +3726,19 @@ export function MapView({
       )
       instance.setPaintProperty(id, 'raster-opacity', skyFrameAt !== null ? 0.55 : 0.55 * (1 - skyFade))
     }
+    /* SIMPLE-8d-2c, 5.3: under zoom 4 (the layer's own maxzoom), the world's mosaic at its published hour; none published, nothing. */
+    const global = `${GOES_SOURCE}-global`
+    if (instance.getLayer(global) !== undefined) {
+      instance.setLayoutProperty(global, 'visibility', satellite && gmgsiAt !== null ? 'visible' : 'none')
+      instance.setPaintProperty(global, 'raster-opacity', skyFrameAt !== null ? 0.55 : 0.55 * (1 - skyFade))
+      const src = instance.getSource(global) as { setTiles?: (tiles: string[]) => void } | undefined
+      /* Retiled only for a new hour: the same template again drops the tiles it has and asks them all again. */
+      const tpl = satellite && gmgsiAt !== null ? gmgsiTemplate(gmgsiAt) : null
+      if (tpl !== null && gmgsiTiles.current !== tpl) {
+        gmgsiTiles.current = tpl
+        src?.setTiles?.([tpl])
+      }
+    }
 
     /*
      * RETILED FOR THE FRAME, which is what makes the scrub animate. maplibre
@@ -3744,7 +3776,7 @@ export function MapView({
       instance.off('error', onError)
       instance.off('sourcedata', onData)
     }
-  }, [showSky, skyLayer, sunAltitude, skyFrameAt, skyFadeFrameAt?.getTime(), skyFade, ready, satRetry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showSky, skyLayer, sunAltitude, skyFrameAt, skyFadeFrameAt?.getTime(), skyFade, ready, satRetry, gmgsiAt?.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
    * THE FORECAST GRID, which is what the future looks like.

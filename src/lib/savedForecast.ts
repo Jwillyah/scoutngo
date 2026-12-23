@@ -124,7 +124,8 @@ export const tideKey = (stationId: string, begin: string, end: string): string =
  * `live` needs no qualifier. `saved` always carries its age, and the age
  * decides how loudly it is said.
  */
-export type Provenance = { kind: 'live' } | { kind: 'saved'; fetchedAt: string }
+/** `fetchedAt` on a live answer (SIMPLE-8d-2d, 6.3): when this phone fetched it, ISO; absent where a caller did not say. */
+export type Provenance = { kind: 'live'; fetchedAt?: string } | { kind: 'saved'; fetchedAt: string }
 
 export type AgeMark = 'plain' | 'marked' | 'dimmed'
 

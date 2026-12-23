@@ -471,11 +471,13 @@ describe('SIMPLE-8d-2b: the picked day\'s tiles, the cursor, the fetch time', ()
     const share = (x: string) => Number(/data-light-at="([\d.]+)"/.exec(x)![1])
     expect(share(later)).toBeLessThan(share(h))
   })
-  it('"Updated h:mm" is the fetch time from the sea\'s own track; no "Forecast from", no next update', () => {
+  /* SIMPLE-8d-2d, 6.3: the line is the shared freshness line now, an age ("Updated 58 min ago"), not the clock ("Updated 9:12 AM"). */
+  it('"Updated 58 min ago" is the fetch time from the sea\'s own track, as an age; no "Forecast from", no next update', () => {
     state.seaAt = Date.parse('2026-11-02T14:12:00Z')
     const h = page()
     state.seaAt = null
-    expect(text(h)).toContain('Updated 9:12 AM')
+    expect(text(h)).toContain('Updated 58 min ago')
+    expect(text(h)).not.toContain('Updated 9:12 AM')
     expect(h).not.toMatch(/Forecast from|next update/)
   })
 })

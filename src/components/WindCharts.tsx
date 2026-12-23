@@ -103,6 +103,8 @@ function WindChartsOne({ venue, placeName, timeZone, units, ground, onBack, onMa
         if (id === 'map') onMap()
       }}
       onMore={WIND_CHARTS_MORE ? onMore : undefined}
+      /* SIMPLE-8d-2d, 6.3: the series the page draws, its fetch time and models (src/lib/useWindPage.ts fresh). */
+      fresh={{ ...d.fresh, now: d.now }}
     >
       <WindPageBody d={d} venue={venue} timeZone={timeZone} units={units} droneMps={droneMps} droneName={droneName} />
     </TapInPage>
