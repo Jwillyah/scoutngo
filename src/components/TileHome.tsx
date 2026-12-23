@@ -35,7 +35,7 @@ import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
 import { HOME_PARTS, useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
 import { markHomeNumber, markHomeTiles } from '../lib/homeSpeed.ts'
-import { freshnessOf, nudgeFresh, requestRefresh, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
+import { freshnessOf, requestRefresh, tapNudges, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
 import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
 import { homeOneColumn } from '../core/homeColumns.ts'
 import { RefreshLine } from './RefreshLine.tsx'
@@ -695,7 +695,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       style={slide === undefined ? undefined : ({ '--pull-y': `${Math.round(pulled.state.offset)}px` } as CSSProperties)}
       {...pullHandlers}
       onClickCapture={(e) => {
-        void nudgeFresh()
+        /* A passive tap (inside the weather back-off); a tap on Retry is Retry's alone (src/lib/freshness.ts tapNudges). */
+        void tapNudges(e.target)
         /* E6: the first tap on a tile ends the hint for good (SIMPLE-8b 1.12: the Weather-first home's tiles too, src/lib/tileHint.ts tileHintTap). */
         if (hint && tileHintTap(e.target)) onHintDone?.()
       }}

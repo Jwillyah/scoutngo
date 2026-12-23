@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearWeatherStore, retryAfterMs, weatherBusy, weatherJson } from './weatherStore.ts'
-import { agoWords, ASK_DEADLINE_MS, engineView, lineSays, freshKey, freshnessOf, freshTrack, keepFresh, nudgeFresh, partFreshness, REFRESH_EVERY_MS, requestRefresh, resetFreshness, tileSays, viewOf, type Answer, type Track } from './freshness.ts'
+import { agoWords, ASK_DEADLINE_MS, engineView, lineSays, freshKey, freshnessOf, freshTrack, keepFresh, nudgeFresh, partFreshness, tapNudges, REFRESH_EVERY_MS, requestRefresh, resetFreshness, tileSays, viewOf, type Answer, type Track } from './freshness.ts'
 
 /*
  * BATCH SIMPLE-5, SECTION 0: THE ONE REFRESH ENGINE (src/lib/freshness.ts).
@@ -174,6 +174,141 @@ describe('the one refresh engine', () => {
     expect(at).toEqual([0, 20_000])
     expect(freshTrack(freshKey('test', 'spot'))?.status).toBe('ok')
     stop()
+  })
+
+  it('a stale tap on the home asks inside the weather back-off: nothing reaches the network while it refuses (SIMPLE-8d-2f, 8d-2g)', async () => {
+    page()
+    await clearWeatherStore()
+    let sent = 0
+    vi.stubGlobal('fetch', async () => {
+      sent += 1
+      return new Response('{"reason":"Daily API request limit exceeded."}', { status: 429 })
+    })
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=1&longitude=2&hourly=x'
+    const stop = keepFresh('test', 'spot', async () => {
+      const got = await weatherJson(url, { maxAgeMs: 0 })
+      return got.ok ? { ok: true, dataAt: got.fetchedAt } : { ok: false, reason: got.reason }
+    })
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(weatherBusy(), 'refused: backing off').not.toBeNull()
+    const before = sent
+    expect(before).toBeGreaterThan(0)
+    /* Nine hours of nothing shown: the tap finds the home stale and asks again. */
+    vi.setSystemTime(Date.now() + 11 * MIN)
+    expect(nudgeFresh()).toBe(true)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(weatherBusy(), 'the tap did not forgive the back-off').not.toBeNull()
+    expect(sent - before, 'requests sent by the tap during the back-off').toBe(0)
+    stop()
+    await clearWeatherStore()
+  })
+
+  /*
+   * SIMPLE-8d-2g, Section 1: only the explicit actions (Retry, pull) lift the back-off, and they lift it FIRST.
+   * Two weather sources as the home has them (src/lib/useBriefing.ts FRESH: wait for the answer, reuse under 30 min),
+   * each holding a copy 2 h old, then refused with Open-Meteo answering 429 (the refresh audit's "failed" case).
+   */
+  const SKY = 'https://api.open-meteo.com/v1/forecast?latitude=1&longitude=2&hourly=cloud_cover'
+  const SEA = 'https://marine-api.open-meteo.com/v1/marine?latitude=1&longitude=2&hourly=wave_height'
+  async function refusedHome(): Promise<{ sent: string[]; open: () => void; stop: () => void }> {
+    const p = page()
+    await clearWeatherStore()
+    const state = { refuse: false }
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (u: string | URL) => {
+      const href = String(u)
+      sent.push(href.includes('marine') ? 'sea' : 'sky')
+      return state.refuse ? new Response('{"reason":"Too many concurrent requests"}', { status: 429 }) : new Response('{"ok":1}', { status: 200 })
+    })
+    const ask = (url: string) => async (): Promise<Answer> => {
+      const got = await weatherJson(url, { maxAgeMs: 30 * MIN, wait: true })
+      if (!got.ok) return { ok: false, reason: got.reason }
+      return got.stale === true ? { ok: false, reason: 'stale', dataAt: got.fetchedAt } : { ok: true, dataAt: got.fetchedAt }
+    }
+    const stops = [keepFresh('sky', 'spot', ask(SKY), { weather: true }), keepFresh('sea', 'spot', ask(SEA), { weather: true })]
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(engineView().state, 'the home answered').toBe('ok')
+    /* Two hours on, Open-Meteo refusing: the return is refused and the store backs off. */
+    vi.setSystemTime(Date.now() + 2 * H)
+    state.refuse = true
+    p.show()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(weatherBusy(), 'refused: backing off').not.toBeNull()
+    expect(engineView().state, "the line says Couldn't refresh").toBe('failed')
+    return { sent, open: () => (state.refuse = false), stop: () => stops.forEach((s) => s()) }
+  }
+
+  it('Retry during the back-off lifts it first, then sends exactly one fresh request per source, and the home is fresh (SIMPLE-8d-2g)', async () => {
+    const home = await refusedHome()
+    home.open()
+    const before = home.sent.length
+    requestRefresh()
+    expect(weatherBusy(), 'Retry lifted the back-off at once').toBeNull()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(home.sent.slice(before).sort(), 'one request per source').toEqual(['sea', 'sky'])
+    expect(engineView().state).toBe('ok')
+    expect(engineView().oldestAt).toBeGreaterThan(Date.now() - 5_000)
+    home.stop()
+    await clearWeatherStore()
+  })
+
+  it('a stale passive tap during the back-off sends nothing, and leaves the back-off on (SIMPLE-8d-2g)', async () => {
+    const home = await refusedHome()
+    const before = home.sent.length
+    expect(nudgeFresh(), 'the home is stale: the tap asks').toBe(true)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(weatherBusy(), 'the tap did not lift the back-off').not.toBeNull()
+    expect(home.sent.length - before, 'requests sent by the tap').toBe(0)
+    home.stop()
+    await clearWeatherStore()
+  })
+
+  it('a Retry tap that the home also sees as a stale tap (the capture first) still ends fresh, one request per source (SIMPLE-8d-2g)', async () => {
+    const home = await refusedHome()
+    home.open()
+    const before = home.sent.length
+    /* The home's onClickCapture runs first (src/components/TileHome.tsx); a real tap drains the microtasks before the button's onClick. */
+    nudgeFresh()
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    requestRefresh()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(home.sent.slice(before).sort(), 'one request per source').toEqual(['sea', 'sky'])
+    expect(engineView().state, 'Retry ended fresh').toBe('ok')
+    /* And with no pause between the two (a synthetic click). */
+    vi.setSystemTime(Date.now() + 2 * H)
+    const again = home.sent.length
+    nudgeFresh()
+    requestRefresh()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(home.sent.slice(again).sort()).toEqual(['sea', 'sky'])
+    expect(engineView().state).toBe('ok')
+    home.stop()
+    await clearWeatherStore()
+  })
+
+  it('a tap on Retry is not also a passive tap: the home leaves the explicit control alone (SIMPLE-8d-2g, the cause)', async () => {
+    const home = await refusedHome()
+    home.open()
+    const before = home.sent.length
+    const on = (explicit: boolean) => ({ closest: (sel: string) => (explicit && sel === '[data-explicit-refresh]' ? {} : null) }) as unknown as EventTarget
+    /*
+     * The cause, printed 23 Dec in the refresh audit: the home's capture nudged first, the line redrew to
+     * "refreshing", and the Retry button was gone before its onClick: forgiveBusy never ran, every weather
+     * ask found the back-off on. A tap on Retry now starts nothing passive, so nothing redraws under it.
+     */
+    expect(tapNudges(on(true)), 'a tap on Retry: no passive nudge').toBe(false)
+    expect(engineView().state, 'nothing redrew under the button').toBe('failed')
+    expect(home.sent.length).toBe(before)
+    requestRefresh()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(home.sent.slice(before).sort()).toEqual(['sea', 'sky'])
+    expect(engineView().state).toBe('ok')
+    /* A tap anywhere else on a stale home is the passive nudge. */
+    vi.setSystemTime(Date.now() + 2 * H)
+    expect(tapNudges(on(false))).toBe(true)
+    expect(tapNudges(null), 'asking already: once').toBe(false)
+    home.stop()
+    await clearWeatherStore()
   })
 
   it('pull and Retry get one attempt past the weather back-off, and fresh answers (a person asked)', async () => {

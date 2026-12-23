@@ -60,6 +60,8 @@ export function RefreshLine({ online, timeZone, now }: { online: boolean; timeZo
               <button
                 type="button"
                 className="homep__retry"
+                /* The explicit action: the home's passive tap leaves it alone (src/lib/freshness.ts tapNudges, EXPLICIT_REFRESH_ATTR). */
+                data-explicit-refresh=""
                 onClick={(e) => {
                   e.stopPropagation()
                   /* F1: the app's own check looks again too, so a check that failed while the sources answered is not kept. */

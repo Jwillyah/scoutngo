@@ -181,6 +181,8 @@ describe('F1: the drawn line, one state at a time', () => {
     expect(d.html).toContain('data-refresh-line="failed"')
     expect(d.html).toContain("Couldn&#x27;t refresh · showing 8:59 AM")
     expect(d.retry).toBe(true)
+    /* SIMPLE-8d-2g, Section 1: Retry is marked the explicit action, so the home's passive tap (src/lib/freshness.ts tapNudges) leaves it alone. */
+    expect(d.html).toMatch(/<button[^>]*class="homep__retry"[^>]*data-explicit-refresh=""[^>]*>Retry</)
     expect(d.refreshing).toBe(false)
     expect(d.html).not.toContain('Offline')
   })

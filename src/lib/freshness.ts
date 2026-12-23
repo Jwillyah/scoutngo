@@ -31,8 +31,10 @@ import { forgiveBusy, onWeatherChange, weatherBusy, weatherEpoch } from './weath
  *   - on return: visibilitychange to visible, pageshow (persisted or not), focus;
  *   - when the network comes back (online);
  *   - every REFRESH_EVERY_MS while the app is in front;
- *   - on a tap on the home when what it shows is older than TAP_STALE_MS (nudgeFresh);
- *   - on pull to refresh and the one Retry (requestRefresh): every source, Sky's too;
+ *   - on a tap on the home when what it shows is older than TAP_STALE_MS (nudgeFresh): a
+ *     passive ask, inside the weather back-off;
+ *   - on pull to refresh and the one Retry (requestRefresh): every source, Sky's too, the
+ *     back-off lifted first (the only two that lift it, SIMPLE-8d-2g Section 1);
  *   - when the weather service's back-off ends (opts.weather).
  *
  * RELIABLE ASKING:
@@ -108,6 +110,8 @@ interface Source extends Track {
   failures: number
   retry: ReturnType<typeof setTimeout> | null
   deadline: ReturnType<typeof setTimeout> | null
+  /** The ask out now began inside the weather back-off: it is answered from the kept copy, never the network. */
+  underBusy: boolean
 }
 
 const sources = new Map<string, Source>()
@@ -190,6 +194,7 @@ function run(s: Source, fresh: boolean): void {
   s.token += 1
   const token = s.token
   s.asking = true
+  s.underBusy = s.weather && weatherBusy() !== null
   s.askedAt = Date.now()
   s.status = 'refreshing'
   s.deadline = setTimeout(() => {
@@ -294,7 +299,7 @@ export function keepFresh(id: string, spot: string, ask: () => Promise<Answer>, 
   const k = freshKey(id, spot)
   let s = sources.get(k)
   if (s === undefined) {
-    s = { id, spot, ask, users: 0, weather: opts.weather === true, steady: opts.steady === true, token: 0, failures: 0, retry: null, deadline: null, askedAt: null, dataAt: null, asking: false, failed: null, status: 'idle' }
+    s = { id, spot, ask, users: 0, weather: opts.weather === true, steady: opts.steady === true, token: 0, failures: 0, retry: null, deadline: null, underBusy: false, askedAt: null, dataAt: null, asking: false, failed: null, status: 'idle' }
     sources.set(k, s)
   }
   s.ask = ask
@@ -316,21 +321,52 @@ export function keepFresh(id: string, spot: string, ask: () => Promise<Answer>, 
   }
 }
 
-/** Pull to refresh and the one Retry: every source on show, Sky's too, asked now. */
+/*
+ * THE BACK-OFF RULE (SIMPLE-8d-2g, Section 1, decided by Jwilly): passive taps and page opens never lift the
+ * weather back-off; they respect it, and nothing extra goes out. Only an explicit action lifts it, the Retry
+ * button or pull to refresh, and it lifts it FIRST, then asks.
+ *
+ * Why the order (printed 23 Dec, the refresh audit's "failed" case with the tap made passive): the Retry
+ * button sits inside the home, whose onClickCapture ran nudgeFresh first. Its bump set every source
+ * refreshing, the line redrew from "Couldn't refresh · Retry" to the thin refreshing line, and the Retry
+ * button was gone before its own onClick: requestRefresh and forgiveBusy never ran, every weather ask found
+ * the back-off on (busy=true) and each source failed for 5 min. So a tap on an explicit control is not a
+ * passive tap (tapNudges, the data-explicit-refresh mark), and requestRefresh takes over any ask that began
+ * inside the back-off, so the explicit action always ends in one fresh ask per source.
+ */
+
+/** Pull to refresh and the one Retry: the back-off lifted, then every source on show, Sky's too, asked now. */
 export function requestRefresh(): void {
-  /* A person asked: one attempt now, past any back-off (the refusal count stays). */
+  /* A person asked: one attempt now, past any back-off (the refusal count stays). First, before anything asks. */
   forgiveBusy()
+  /* An ask that began inside the back-off gets only the kept copy: it is dropped (a late answer is ignored) and asked again now. */
+  for (const s of sources.values()) {
+    if (s.users === 0 || !s.asking || !s.underBusy) continue
+    clearTimers(s)
+    s.token += 1
+    s.asking = false
+  }
   bump()
 }
 
-/** A tap on the home: when what it shows is older than TAP_STALE_MS (or a source has nothing), everything is asked again. */
+/** A tap on the home: when what it shows is older than TAP_STALE_MS (or a source has nothing), everything is asked again, inside the back-off. */
 export function nudgeFresh(now: number = Date.now()): boolean {
   const on = [...sources.values()].filter((s) => s.users > 0 && !s.steady)
   if (on.length === 0 || on.some((s) => s.asking)) return false
   const stale = on.some((s) => s.dataAt === null || now - s.dataAt > TAP_STALE_MS)
-  /* A tap is a person asking: as pull and Retry (requestRefresh), one attempt past any back-off. */
-  if (stale) requestRefresh()
+  /* A passive ask: it never lifts the weather back-off (only pull and Retry do), so during one nothing reaches the network. */
+  if (stale) bump()
   return stale
+}
+
+/** The mark on an explicit refresh control (Retry): a tap on it is the explicit action, not also a passive tap. */
+export const EXPLICIT_REFRESH_ATTR = 'data-explicit-refresh'
+
+/** The home's tap (src/components/TileHome.tsx onClickCapture): a passive nudge, unless the tap is on an explicit refresh control. */
+export function tapNudges(target: EventTarget | null, now: number = Date.now()): boolean {
+  const el = target as { closest?: (sel: string) => unknown } | null
+  if (el !== null && typeof el.closest === 'function' && el.closest(`[${EXPLICIT_REFRESH_ATTR}]`) !== null) return false
+  return nudgeFresh(now)
 }
 
 export function freshTrack(key: string): Track | null {
