@@ -1,0 +1,82 @@
+LEDGER-0: the public record starts: an hourly workflow freezes the six public spots' calls at 72, 24 and 6 h through the app's own code into public/record/calls/, a nightly one fetches the truth and grades it in code into scores.json and scores.csv; by-eye grades wait 7 days in a gitignored queue; 11-22 Dec backfilled apart
+
+Why now (docs/batches/batch-ledger0.md): a record that starts at launch
+launches empty. docs/design/our-record-engine.md, which the batch names, is
+not in the repo; this is built from the batch text alone.
+
+1, freeze. .github/workflows/record.yml: cron '7 * * * *' (freeze) and
+'40 6 * * *' (truth and scores), plus workflow_dispatch; permissions
+contents: write only, no secret. scripts/record/freeze.ts runs headless
+Node (node runs the .ts directly, no new dependency) over the app's own
+functions: the sky through fireVerdict, eventCall, skyStep and recordSteps on
+fetchFirePaths; surf through rangeHourAt; wind, temperature and rain from
+briefWindUrl; the tide from NOAA's predictions at the station
+tideStationOrder picks; moonrise from ephemeris2, suncalc and moonSeenFor.
+One file per spot per event, calls/YYYY-MM-DD/<spot>-<event>.json, every
+lead it has so far, the commit sha and Open-Meteo's model run times. A lead
+is a bucket (72 to 24 h, 24 to 6, 6 to the event) frozen the first run
+inside it, with its real hoursAhead; mergeLead never rewrites one, and
+scripts/record/check-frozen.ts fails the run when a frozen lead would
+change. A source that did not answer freezes nothing (the next run asks
+again), so no lead is frozen with a hole. Open-Meteo is paced 4 s apart:
+the second by-hand run was throttled and froze nulls, which is how this
+was found. Spots: five from the app's lists by id (1st St Jetty, Sandbridge,
+Lynnhaven Inlet, Kitty Hawk Pier, Outer Banks Pier); LBI is record-only
+(src/core/record/spots.ts), the Ship Bottom cam's coordinate at 2
+decimals. A sky call only where the view faces within 60 degrees of the
+sun, so Lynnhaven is a sunset spot and the beaches sunrise spots.
+
+The path check: scripts/record/check-paths.sh reads every change in the
+tree, staged, unstaged or new, and fails naming any path outside
+public/record/; the workflow stages public/record only after it passes.
+Run on this tree it refused, listing all 24 changed files outside
+public/record/; tests/recordPaths.test.ts proves pass and fail in scratch
+repos.
+
+2, truth (scripts/record/truth.ts): the airport the app picks
+(stationNear.ts, 15 km; past it the nearest in 50 km, marked inland) from
+the IEM ASOS archive; NDBC through buoyFaceFt, "buoy-derived"; moon
+pending; sky manual. The tide: NOAA measures no water at two of the record
+spots' own stations, the two checked (Rudee Inlet 8639208: "No data was found"; Lynnhaven 8638888:
+"There is no MLLW"), so where it measures none the tide stays ungraded with NOAA's words, never
+read off another station's water.
+
+3, Addendum A: npm run grade queues in docs/private/grade-queue.json
+(gitignored); npm run grade:publish moves entries 7 or more days old into
+public/record/grades/manual.json sorted by date, only date, spot, event,
+what, grade, note, source "by eye". The backfill (scripts/record/backfill.ts,
+6 Lynnhaven sunsets, 11-14, 21, 22 Dec, backfilled: true, scored apart) is
+held the same way: 4 rows public now, 21 Dec on the 28th, 22 Dec on the 29th.
+
+4, grades in code (src/core/record/grade.ts): sky by the app's callGrade
+(within one step, exact, "worth going" 3+ against 3+), surf (ft error, one
+size step, bias, skill against the raw model), wind (kt, class), temp
+(within 3 F), rain (Brier), tide (minutes, ft); cause tags by rule; 30-day
+hit %, n and bias split by lead (src/core/record/scores.ts).
+
+Tests: tests/recordGrade, recordCalls, recordQueue, recordPrivacy,
+recordPaths; workflowPermissions now pins record.yml as the second writer
+(CLAUDE.md, Pushing, says so). The privacy scan fails on an email, a
+coordinate finer than 2 decimals, a time-of-grading field or a denylist
+word (skipped without docs/private/denylist.txt), in public/record/ and its
+commit messages.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+Includes the privacy-scan fix (a noreply address names no person):
+
+LEDGER-0: the record's privacy scan lets a noreply address through, as the docs check does
+
+Cause: tests/recordPrivacy.test.ts scans every commit message that touched
+public/record/. The ledger's own commit carries the Co-Authored-By line with
+a noreply address, which src/core/record/privacy.ts counted as an email, so
+the pre-push run of 65c7730 failed (1 test). The pre-commit gate could not see
+it: the commit message did not exist yet.
+
+Fix: scanText skips addresses that name no person (noreply@, no-reply@,
+example domains, users.noreply.github.com), the same rule as
+scripts/gate/docs-check.mjs EMAIL_OK. Any other email still fails.
+
+Test: tests/recordPrivacy.test.ts, a noreply Co-Authored-By line and GitHub's
+bot address scan clean; a placeholder tester address at scoutngo.local still counts.
+

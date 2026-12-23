@@ -15,9 +15,13 @@ Landed in 8d-2g:
 - 2, the sky floor: a no-cloud 1 reads "could be 2", graded 1–2 (abdecf8);
 - 3, the Weather page header, world-zoom clouds and the freshness line (2de8b0e).
 
+Landed on 23 Dec: 8d-2g 4+5 and 8d-2h 1-4 (5eb815a). The run's report: docs/reports/2026-12-23.md.
+
 | Item | Patch | State |
 |---|---|---|
-| 4 + 5 section 0 answers, best-sky clock, gesture holds | `docs/patches/8d2g-45-answers.patch` + `.msg.txt` (against 51011c0; applies cleanly on top of 2 and 3, checked) | Ready. Suite 7336 passed; tsc and lint clean; dry runs passed (home fit, briefing, one surface, tap in, best sky, gesture). Not gated: no gate slot before the stop. Marine "near" uses the NWS marine-zone polygons, shipped as src/data/marineZones.json (183 KB, 57 KB gzipped, its own chunk). |
+| LEDGER-0 (with the privacy-scan fix) | `docs/patches/ledger0.patch.gz` (gunzip first) + `ledger0.msg.txt` | Ready to regate; it applies on 5eb815a. Its gate passed, but the pre-push suite refused it, the fix was refused once, and its last gate stalled. |
+| BRAND | `docs/patches/brand.patch` + `.msg.txt` (against 2dff3bf) | Never gated. Put it on branch brand and open a PR after the ledger lands. 5 contact-sheet frames still need taking. |
+| 8d-2h 5 and 6 | none | Not started. |
 | 5.4 radar feathered edges | `docs/patches/8d2e-2-radar.patch` | Polish batch. |
 | GOES-West, satellite cirrus check | none / `docs/design/sky-satellite-cirrus.md` | After launch. |
 | 4 cams, settings, day sheet, calendar | none | Polish batch. |

@@ -1,0 +1,17 @@
+BRAND 1-4: the eye on the orange tile is the app's mark everywhere, Deep Ocean #09264D replaces the indigo navy, and the wordmark is "ScoutNGo" in a self-hosted Manrope ExtraBold cut to its seven letters
+
+Cause: the app still wore the placeholder pin (a white pin with a setting sun on a gold to plum tile, in public/favicon.svg, the icon script, Icon.tsx 'app' and the cover's land__pin) and the old indigo navy #1c2a5e in the night sky, the manifest, the theme colour and the launch images. Batch BRAND (decided 13 Dec) replaces both.
+
+1 Tokens: src/styles/tokens.css gains --brand-orange #ff7900, --brand-gold #ffbf38, --brand-navy #09264d, --brand-sky #168bd2, --brand-white, --brand-midnight #08111f. --d-night-top is now #09264d, mid #071d3b, low #05122a (ocean blue, not indigo); src/core/skyGlass.ts night, blue and golden start from it. index.html theme colour and first-paint line, public/manifest.json theme and background follow. Day, overcast, rain, fog and the surfaces are untouched. White on every night stop is 15:1 or more; brand orange on the navy 5.7:1.
+
+2 One master: src/assets/brand/eye.svg is the draft eye, one file. src/lib/brandMark.ts holds the tiles (orange #ffb13b to #e8620f to #b8410a; blue #2a9be0 to #0e5fa8 to #09264d), the layout (rx 22.5%, eye at 82%, 30% gloss) and the small eye. scripts/make-icons.mjs draws every icon and the four marks (tile-orange, tile-blue, mark-white, mark-navy) from it; scripts/measure-icon-contrast.mjs reports white on the tiles (orange 3.40:1, blue 6.52:1).
+
+3 The pin replaced: favicon.svg (small eye) + favicon-32.png, apple-touch-icon 180, manifest 192 and 512, maskable 512 (eye at 72%, inside the safe zone, full bleed), ten iOS launch images (eye tile on #09264d, scripts/make-splash.mjs). One <BrandMark> and one <Wordmark> on the cover, the activity picker, About, How it works, and the Settings and Data & credits headers. Manrope ExtraBold (Google Fonts' ofl/manrope, OFL 1.1, licence in src/assets/brand/) subset with hb-subset to S c o u t N G at wght 800, wrapped as WOFF2 by scripts/make-wordmark-font.mjs, preloaded, cached by the service worker. The old pin glyph, its 'app' tile and the gold to plum gradient are deleted.
+
+4 Copy: the tagline "Everything outside. Free. Open source. No ads. No tracking." on the cover under the wordmark. docs/launch-checklist.md: "Real logo" is a draft vector, refined vector and trademark check still open.
+
+Proof: whole suite 816 of 817 files green on the first run, the one red (tests/aboutRoute.test.ts reads the Settings <Page> line as text) fixed by moving the brand prop after back and re-run green with the brand tests and tsc; lint clean; dry run with style, home fit, standalone, safari tab, overflow, service worker, offline, venue pack, briefing, android, menu, sky page: 0 problems.
+
+Test: tests/brand.test.ts (tokens, navy everywhere, night stops ocean blue and AA, no #1c2a5e or old pin left, icons drawn from the master at their sizes, the font is a local WOFF2 with no font host, the tagline's words) and src/components/brandMark.test.tsx (the mark draws the master, the small eye under 48 px, the wordmark's exact capitals, where it shows).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
