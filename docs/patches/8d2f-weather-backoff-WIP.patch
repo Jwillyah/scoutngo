@@ -1,0 +1,58 @@
+diff --git a/src/lib/freshness.test.ts b/src/lib/freshness.test.ts
+index 70bb3ff..bbf4052 100644
+--- a/src/lib/freshness.test.ts
++++ b/src/lib/freshness.test.ts
+@@ -176,6 +176,33 @@ describe('the one refresh engine', () => {
+     stop()
+   })
+ 
++  it('a stale tap on the home asks inside the weather back-off: nothing reaches the network while it refuses (SIMPLE-8d-2f)', async () => {
++    page()
++    await clearWeatherStore()
++    let sent = 0
++    vi.stubGlobal('fetch', async () => {
++      sent += 1
++      return new Response('{"reason":"Daily API request limit exceeded."}', { status: 429 })
++    })
++    const url = 'https://api.open-meteo.com/v1/forecast?latitude=1&longitude=2&hourly=x'
++    const stop = keepFresh('test', 'spot', async () => {
++      const got = await weatherJson(url, { maxAgeMs: 0 })
++      return got.ok ? { ok: true, dataAt: got.fetchedAt } : { ok: false, reason: got.reason }
++    })
++    await vi.advanceTimersByTimeAsync(20_000)
++    expect(weatherBusy(), 'refused: backing off').not.toBeNull()
++    const before = sent
++    expect(before).toBeGreaterThan(0)
++    /* Nine hours of nothing shown: the tap finds the home stale and asks again. */
++    vi.setSystemTime(Date.now() + 11 * MIN)
++    expect(nudgeFresh()).toBe(true)
++    await vi.advanceTimersByTimeAsync(20_000)
++    expect(weatherBusy(), 'the tap did not forgive the back-off').not.toBeNull()
++    expect(sent - before, 'requests sent by the tap during the back-off').toBe(0)
++    stop()
++    await clearWeatherStore()
++  })
++
+   it('pull and Retry get one attempt past the weather back-off, and fresh answers (a person asked)', async () => {
+     page()
+     await clearWeatherStore()
+diff --git a/src/lib/freshness.ts b/src/lib/freshness.ts
+index d458680..1c2ac55 100644
+--- a/src/lib/freshness.ts
++++ b/src/lib/freshness.ts
+@@ -328,8 +328,13 @@ export function nudgeFresh(now: number = Date.now()): boolean {
+   const on = [...sources.values()].filter((s) => s.users > 0 && !s.steady)
+   if (on.length === 0 || on.some((s) => s.asking)) return false
+   const stale = on.some((s) => s.dataAt === null || now - s.dataAt > TAP_STALE_MS)
+-  /* A tap is a person asking: as pull and Retry (requestRefresh), one attempt past any back-off. */
+-  if (stale) requestRefresh()
++  /*
++   * A tap asks again what is due, inside the weather back-off (SIMPLE-8d-2f, the weather audit's "1 requests sent
++   * during the back-off"): a tap on a tile is going somewhere, not a Retry, and it forgave the daily limit, so
++   * the home's Sky tile sent the marine forecast while the service refused. Only pull and Retry (requestRefresh)
++   * get the one attempt past it.
++   */
++  if (stale) bump()
+   return stale
+ }
+ 

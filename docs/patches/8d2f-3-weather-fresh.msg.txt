@@ -1,4 +1,4 @@
-SIMPLE-8d-2e 2: the Just weather Home wears the Weather page's header with its sky full-bleed (8d-2c 5.1-5.2); the Clouds layer at world zoom is NOAA's global mosaic, tagged "GLOBAL SATELLITE · INFRARED" (5.3); every forecast page ends with one freshness line, "Updated 40 min ago · 6 models blended", a tap for the exact time (6.3)
+SIMPLE-8d-2f 3: the Just weather Home wears the Weather page's header with its sky full-bleed (8d-2c 5.1-5.2); the Clouds layer at world zoom is NOAA's global mosaic, tagged "GLOBAL SATELLITE · INFRARED" (5.3); every forecast page ends with one freshness line, "Updated 40 min ago · 6 models blended", a tap for the exact time (6.3)
 
 5.1-5.3. the Just weather Home wears the Weather page's header with its sky full-bleed, not a box in the scroller; an audit holds both pages' last row clear of Map and the foot; and the Clouds layer at world zoom is NOAA's GMGSI mosaic through our function (GOES-East from zoom 4), the tag naming the source and frame
 5.1, the box. Cause: the Just weather Home's drawn sky (src/components/SkyGlass.tsx,

@@ -1,0 +1,82 @@
+SIMPLE-8d-2f 4 and 5: marine alerts only near marine water, the nearest zone's window first, the moon yields to a sunset of 3+, ocean spots read an open-coast tide station, the best-sky audit on the fixtures' day, and each gesture test holds only where the gesture does
+
+Diff base: main fba54c3 (section 1, the gate patch, landed).
+
+4a. Marine alerts only within about 40 km of marine water, Drone included.
+- Cause: every screen that showed marine lines asked weather.gov for the
+  zones round the spot (src/lib/coastData.ts marineAlertsFor), inland or
+  not; the Drone page asks for any venue. On cd05f16 Charlottesville asked
+  the zones (tests/marineAlerts.test.ts had it asking, answered none).
+- Fix: src/core/marineReach.ts nearMarineZone, on the phone, no request:
+  within MARINE_NEAR_KM (40, the rings' own reach) of a point the app ships
+  on marine water: the NOAA CO-OPS stations with wind (315) and with water
+  temperature (236), the NDBC buoys (277) and the surf spots. marineAlertsFor
+  asks nothing when it is false, so the Home, the Surf glass and the Drone
+  page all follow.
+
+4b. The nearest zone's window is the headline; a farther zone's earlier
+start is in the sheet.
+- 22 Dec: ANZ656 (coastal waters, nearest to VB) Gale Watch Wed 7 PM to Thu
+  1 PM; ANZ686 (20-40 nm out) the same event from Wed 4 PM.
+- pickMarineAlerts keeps the nearest zone's alert per event and carries
+  earlierOnset; earlierOffshoreLine says "Starts earlier offshore: Wed 4 PM"
+  under the headline in the home's alert sheet (TileHome marineSay).
+
+4c. The moon card outranks the sunset only when the sunset call is 2 or lower.
+- Cause: the full moon's card is `always` (src/core/fullMoonHeadline.ts), and
+  pickMoment returned any `always` card before the persona's rank, so it beat
+  a Go sunset (step 4-5).
+- Fix: sky cards carry their step; pickMoment gives a sky card at
+  MOON_YIELDS_FROM (3) or more the card over the moon. The home has one
+  moment card, so "the moon second" is its line on the Sky page.
+
+4d. Ocean spots read an open-coast tide station.
+- An ocean spot, in code: its beach faces the open sea (src/lib/coast.ts
+  coastFacing side 'open', or 'island'; a surf spot is 'open'). An open-coast
+  station: on the ocean family's water (REFERENCE_WATER 'ocean', Duck), or on
+  a water the table does not know, a name with no inland word. For an ocean
+  spot the nearest local one goes first when within OCEAN_PULL_KM (6) of the
+  nearest station; harbour, bay and inland pins keep their own station, named
+  (homeTideStation). useTide reads the coast answer once for both.
+- Evidence (tests/data/tide-stations-hampton-roads.json): every VB-area surf
+  and sky spot already read an ocean station first, Lynnhaven and Chic's
+  Beach a bay one; the rule bites where a creek is nearer than the ocean
+  station by more than the 3 km open-coast slack.
+
+5a. The best-sky audit's page clock is the fixtures' day.
+- It was 11 Nov 21:00Z, the one clock tests/gateClock.test.ts listed as not
+  yet on FIXTURE_NOW's day. The kept 11 Nov grid is replayed on the fixtures'
+  day instead of re-recorded: scripts/gate/replayDay.mjs moves every hourly
+  time by the whole days between, and the sunset's nearest hour is 22Z on
+  both days (suncalc), so the patch over Lynnhaven stands at the same hour.
+
+5b. Gesture hold-before-release follows the app.
+- The app reads a release's speed from the moves alone
+  (src/components/BottomSheet.tsx pushes a sample on start and on each move,
+  none on the release; src/core/sheetMotion.ts releaseVelocity), so a hold
+  never makes a drag slow; sheetMotion.ts's "a pull held still before letting
+  go is 0" said what the code never did and now says what it does.
+- scripts/sheetFlicks.mjs touchDrag (the audit's drag, moved there to be
+  tested) takes a hold. Flicks (the sheet's, the ruler's coasting swipe, a
+  drag up the sheet) and the slow sheet pulls (slow by speed) have none; the
+  two drag-to-scrubs (the Tide curve, the tide card's curve) hold
+  SCRUB_HOLD_MS (250) before letting go.
+
+Tests.
+- tests/marineAlerts.test.ts: near or not for beaches, the bay, the harbour,
+  Chicago, Tampa, Seattle against Richmond, Charlottesville, Denver,
+  Asheville; an inland spot sends nothing (it asked on cd05f16); 22 Dec's
+  real answer gives ANZ656's window and "Starts earlier offshore: Wed 4 PM";
+  none for the same start, a nearest already in force, another event.
+- src/core/fullMoonHeadline.test.ts: a Go (4) and a 3 beat the moon (the
+  moon won on cd05f16), a 2 and a 1 do not, a warning beats both.
+- tests/tideWater.test.ts: which stations are open coast; a creek 4 km off
+  first for a pin, the ocean station first for an ocean spot (the creek on
+  cd05f16); Lynnhaven keeps its own even read as open; Norfolk keeps Sewells
+  Point.
+- tests/gateClock.test.ts: the best-sky audit's clock is the fixtures'; the
+  shift moves whole days and nothing else; 22Z on both days.
+- tests/syntheticDrag.test.ts: a hold changes no release speed; in the
+  audit only the two scrubs hold, the slow pulls have none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

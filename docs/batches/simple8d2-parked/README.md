@@ -1,63 +1,35 @@
-# SIMPLE-8d-2: what is left after 8d-2e (22 Dec, 20:19 stop)
+# SIMPLE-8d-2: what is left after 8d-2f (22 Dec night, 00:04 stop)
 
 Landed in 8d-2c:
 - 1, the surf day view (0cbf08f);
 - 3, the found fixes (c820429);
 - 2, sky (5056315);
-- 6.1, marine alerts, with the 6.4 surf check in measurements/2026-12-22-surf-check.md (ca21ecf);
+- 6.1, marine alerts (ca21ecf);
 - 6.2, the full moon line (cb54523).
 
-Nothing in code landed in 8d-2d or 8d-2e. Every patch below is made against 6ed3e63. Checked: 3 applies on top of 1, and so does 2a.
+Landed in 8d-2f:
+- 1, the gate (a timing audit runs once, alone; a failure reruns up to 3 times, on the median; gates in /tmp; deterministic gesture drags; pinned audit clocks) and tap paint (the page clock kept for the minute, the nowcast after first paint) (fba54c3);
 
-| # | Patch | State |
+Everything below applies on fba54c3. The stack 2 → 3 → 4/5 applies cleanly; its suite has 7371 passed (with the back-off WIP).
+
+| Item | Patch | State |
 |---|---|---|
-| 1 | `docs/patches/8d2e-1-gate.patch` + `.msg.txt` | **Ready.** Its gate (19:09) was stopped at 19:48 by the orchestrator's own 40 min watchdog, which was set too short. Nothing had failed: every pool audit passed, and so did 6 of the 10 timing audits, each on its first run alone (reachability 99 s, gesture 244 s, buildings 48 s, tap paint 240 s, one surface 277 s, overflow 69 s). Projection, refresh, speed and service worker had not run. Regate with a 60 min limit. |
-| 3 | `docs/patches/8d2e-3-sky.patch` + `.msg.txt` | Ready. Suite, tsc and lint pass; sky fire, sky page, briefing, best sky and home fit audits pass. Not gated (no time after 1). |
-| 2a | `docs/patches/8d2e-2-weather-fresh.patch` + `.msg.txt` | Ready: 5.1–5.3 plus 6.3 with the 8d-2e wording. Suite 7310, tsc and lint pass; 11 audits pass, including the 9 that 6.3 had never run. Not gated. |
-| 2b | `docs/patches/8d2e-2-radar.patch` + `.msg.txt` | **Not ready.** On today's real tiles the straight cuts go from 5 to 0. But its own new test (tests/radarSeams.test.ts) fails 11 of its edge checks at zooms 2–4, and the whole suite has not run. |
-| — | 4 cams, settings, day sheet, calendar | Moves to the polish batch. |
+| 2 sky floor | `docs/patches/8d2f-2-sky.patch` + `.msg.txt` | Ready: suite, tsc, lint and its own dry run pass. Its gate (21:40) failed the weather audit on a flake that is on main too (below), so I stopped it. |
+| 3 Weather page, world-zoom clouds, freshness line | `docs/patches/8d2f-3-weather-fresh.patch` + `.msg.txt` | Ready. 11 audits pass. |
+| 4 + 5 section 0 answers, best-sky clock, gesture holds | `docs/patches/8d2f-45-answers.patch` + `.msg.txt` | Ready: suite 7330, and its dry run passes (home fit, briefing, one surface, tap in, best sky, gesture). |
+| weather back-off flake | `docs/patches/8d2f-weather-backoff-WIP.patch` | **Wrong as is.** Cause: tapping a stale Home calls requestRefresh, which clears the back-off, so the next source (the marine forecast) sends one request. The weather audit fails 2 of 5 runs alone on fba54c3, against 0 of 3 on cd05f16. The WIP makes a tap go through the back-off, but it breaks Retry: the refresh audit fails 3 of 3 with it and passes on main. That refused the combined 2–5 gate at 23:16; every other audit passed. Retry probably goes through the same tap first. Fix the order, then gate 2, 3 and 4/5. |
+| 5.4 radar feathered edges | `docs/patches/8d2e-2-radar.patch` + `.msg.txt` | On today's real tiles the straight cuts go from 5 to 0, but tests/radarSeams.test.ts fails 11 box-edge checks at zooms 2–4. Polish batch. |
+| GOES-West | none | It needs a second GIBS layer plus a longitude split and its own frame times, not just another tile URL. Parked until after launch. |
+| Satellite cirrus check | `docs/design/sky-satellite-cirrus.md` | An idea, not built. Parked until after launch. |
+| 4 cams, settings, day sheet, calendar | none | Polish batch. |
 
-## Gate numbers (8d-2e section 1 gate, 19:09–19:48)
-
-| | before (sky gate, 12:40) | 8d-2d run (16:33) | 8d-2e run (19:09) |
-|---|---|---|---|
-| pool | 29m17s, all audits plus reruns | about 26 min | about 25 min |
-| load peak / mean | 22.8 / 10.9 | 13.5 / 6.0 | 11.1 / 5.4 |
-| timing audits | inside the pool, rerun once on a fail | median of 3, about 50 min | once each alone, about 19 min (est.) |
-
-Gesture: each touch now carries its own timestamp. The runner was wrong, not the app: every dispatch was a 35 ms round trip, so flicks arrived as 3 slow moves. The final code passed 3 runs alone and its first run in the gate.
-
-## Tap paint (Weather tile, Chromium 4x CPU, alone)
-
-| | run 1 | run 2 |
-|---|---|---|
-| before | 242 ms (rerun 108) | 238 ms (rerun 226) |
-| after | 211 ms | 114 ms |
-
-- **Fixed:** the page's own nowcast decoded 160 ms of PNG in its first render's effect; it now waits until after the first paint.
-- **Not fixed:** a 100–115 ms task, probably style or layout, still starts in the shell's frame, so the time is bimodal (about 110 or 210–250 ms).
-- **Next:** a Chromium trace with the rendering categories.
-- The ceiling is unchanged.
-
-## Sky replay (the sky patch)
-
-| day | event | expected | before | after |
-|---|---|---|---|---|
-| 22 Dec | sunset (3 venues) | 1 | 2 | 1 |
-| 21 Dec | sunset | 2–2.5 | 2 | 1 (it.fails) |
-| 22 Dec | sunrise | 2–3 | 2 | 1 (it.fails) |
-| 11 Dec | sunset | 4+ | 3 / 3 | 3 / 3 |
-| 12 Dec | sunset | 3 | 3 / 1 | 3 / 1 |
-| 13 Dec | sunset | 1–2 | 3 / 3 | 3 / 3 |
-
-The 22 Dec "thin cloud band" came from ICON's low cloud at the spot's own point (26–44%). KORF reported CLR all afternoon.
-
-## For Jwilly
-- **Sky:** under the rule, 21 Dec sunset and 22 Dec sunrise drop to 1: no model had any cloud there (your photo's thin streaks weren't forecast). Accept 1, or read something else, such as the satellite?
-- **Sky:** should a clear airport report also cancel high cloud? It can't see above 12,000 ft, so high cloud is kept.
-- **Sky:** haze from AOD 0.2 to under 0.5 counts as 2; 0.5 or more stays muted. Right?
-- **Gate clocks:** best sky replays the 11 Nov grid, so pinning it to the fixtures' 30 Oct means re-recording that replay. 22 more audits use their own day; they're listed in tests/gateClock.test.ts.
-- **Gesture:** a 160 ms hold before release doesn't make a drag slow in the app, because a still finger sends no moves. That contradicts sheetMotion.ts ("a pull held still before letting go is 0"). The app is unchanged.
-- **6.3:** the source detail isn't in "How we got this" yet. The tap shows the exact time on Weather and Surf only.
-- **5.3:** GOES-West needs more than another tile URL (a second layer, a longitude split, its own frame times), so it waits until after launch.
-- **Not started:** the section 0 answers for marine (ask only within 40 km of a marine zone, plus "Starts earlier offshore"), moon (outranks sunset only at a sunset call of 2 or lower) and the ocean tide station.
+For Jwilly:
+- **Haze:** real haze (a known AOD from 0.25 to under 0.5) still lifts a no-cloud call to 2, as 8d-2e said. 8d-2f says "only when the aerosol data shows real haze". Should it be a line only, never lifting the score? "Real haze" moved from 0.2 to 0.25 to match the air line.
+- **Graded as a range:** only the no-cloud 1 is graded 1–2. Should the thin-high "could go 2–3" call be graded as a range too?
+- **12 Dec Lynnhaven:** called 1 against a real 3. It's the one replay row more than one step off.
+- **Moon:** only a Go (4–5) makes a home sky card, so the moon stays first at a 3. The home has one moment card, so "the moon second" isn't a second card; its line stays on the Sky page. Is a second card wanted?
+- **Marine "near":** within 40 km of a shipped station, buoy or surf spot. A coast with none of those gets no marine lines. Accept that, or ship coastline data?
+- **Ocean spot:** coastFacing says "open" or "island". The nearest open-coast station wins if it's within 6 km of the nearest station. OK?
+- **A tap no longer lifts the weather back-off:** only pull-to-refresh and Retry get one try past it. This was the weather audit's intermittent failure. The old comment said a tap was "a person asking" like a pull.
+- **Tap paint:** the Weather tile's first try still reads 149–159 ms, over its 150 ms budget but under its 230 ms ceiling. The Wind, Tide and Surf tiles are still 312–320 ms against their known ceilings.
+- **Gate clocks:** 22 audits still use their own day; they're listed in tests/gateClock.test.ts.

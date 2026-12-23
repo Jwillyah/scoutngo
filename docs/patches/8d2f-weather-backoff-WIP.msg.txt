@@ -1,0 +1,26 @@
+SIMPLE-8d-2f 1: a tap on a stale home asks again inside the weather back-off; only pull and Retry ask past it
+
+Cause (code read; the unit test reproduces the one request).
+- The weather audit, step 3 "Quiet while it refuses", failed now and then
+  on "1 requests sent during the back-off": the marine forecast
+  (/api/forecast, hourly=wave_height,...), 12.4 s into the window, while
+  every Open-Meteo request was answered 429 "Daily API request limit".
+- The step taps the home's Sky tile (preflight homeTile). TileHome's
+  onClickCapture calls nudgeFresh(). After the audit's 9 h clock jump the
+  home is stale, so it called requestRefresh(), and that calls forgiveBusy():
+  busy = null, then every source on show asked again. The first ask (the
+  surf hook's marine forecast) went out and its 429 set the back-off again
+  before the rest passed the busy check, so exactly one request.
+- Intermittent: nudgeFresh does nothing while any source is still asking.
+  The home's sources ask as it mounts after goHome, so the tap either lands
+  during those asks (no request) or after them (one request). Section 1's
+  timing changes can move which way it falls.
+Fix. src/lib/freshness.ts nudgeFresh: a stale tap asks again with bump(),
+inside the back-off (weatherJson's weatherBusy check still holds). Pull to
+refresh and the one Retry (requestRefresh) keep their one attempt past it.
+Test: src/lib/freshness.test.ts "a stale tap on the home asks inside the
+weather back-off". A source refused with a daily 429, the home 11 min stale,
+a tap: the back-off stands and no request is sent. On the old code it sends
+1 request (the audit's count).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

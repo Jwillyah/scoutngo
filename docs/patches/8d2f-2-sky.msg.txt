@@ -1,0 +1,72 @@
+SIMPLE-8d-2f 2: the sky floor needs thin cloud or real haze, a no-cloud 1 says "Could be 2 if thin high cloud shows up" and the record grades it 1-2, and a clear airport report never cancels high cloud
+
+Cause (22 Dec sunset: completely clear, a clean gradient, 1; called "A little" 2).
+- The forecast as issued (measurements/2026-12-22-sky-replay-22-sunset.md)
+  had no mid or high cloud on the line in any model at 22 GMT. 5056315's
+  floor (src/core/skyFloor.ts) lifted any Skip with a clear line and clean air
+  to 2, "a pastel glow", so it fired on a sky with nothing in it.
+- "Only a thin cloud band low on the horizon" came from icon_seamless
+  cloud_cover_low at the spot's own point: 26% at Norfolk, 44% at Lynnhaven
+  and Ft Story (ECMWF had 1-6% low 70-110 km out). In the models' mean that
+  is 1.7-4.7%, under the scene's 10% drawing line and over 0. KORF reported
+  CLR in every report from 16:51 to 22:51 GMT.
+- The 21 Dec sunset (2-2.5, thin high streaks) and the 22 Dec sunrise (2-3)
+  had the same forecast as the 22 Dec sunset: no model had the cirrus. No
+  rule that reads the forecast can give one 2 and the other 1. Jwilly
+  (batch-simple8d2f.md 2): a data miss, not a rule miss.
+
+Fix.
+- skyFloor: 2 only with thin high cloud (mean 10%+ at a point of the line:
+  2, could go 2-3), thin mid cloud (mean 10%+), or real haze. With none of
+  them it is 1, "Clear toward the sun: a clean gradient", and that is
+  applied only to a Skip with nothing lit. AOD 0.5+ is still no floor.
+  FireVerdict carries lineMid.
+- The no-cloud 1 carries a second line, NO_CLOUD_NOTE, "Could be 2 if thin
+  high cloud shows up · look at the sky", said in place of "could go 1–2"
+  (skyStep.ts confidenceLine), and is graded 1-2: recordSteps/stepRecorded
+  store it in the fire log as "Flat · 1–2/5" and stepsOfWords reads the
+  range back, so a rating of 2 is a hit and 3 within one step. Every other
+  call is still graded by its step alone.
+- Haze only from a known aerosol figure: verdict.aod null (no answer; the
+  light's colour assumed 0.1) is no haze line and lifts nothing. "Real haze"
+  is the air line's own haze, vivid.ts MUTED_AOD 0.25 (it was CLEAN_AOD 0.2,
+  where the air line still said "normal").
+- An airport report saying clear (CLR or SKC) in the last 2 h wins over a
+  model's mid cloud for the floor (briefing.ts stationSaysClear), and over a
+  model's thin low or mid band in the scene's sentence (skyScene.ts
+  thinLayers; SkyPage passes stationClear through eventFace). It never wins
+  over high cloud: the ceilometer sees to about 12,000 ft.
+- bestSky.ts: the Belt of Venus keeps its own line ("Belt of Venus ENE")
+  and its glow, but only pink on cloud (glowFires) enters a score.
+- docs/design/sky-satellite-cirrus.md: the satellite check for thin high
+  cloud toward the sun, from the GOES Band 13 tiles already loaded, computed
+  in code. An idea, parked for after launch, not built.
+
+The replay (tests/skyReplay.test.ts, page 90 min before the event; graded
+by recordSteps, within one step of what the sky did):
+  21 Dec sunset  norfolk, lynnhaven   expect 2-2.5  call 1  graded 1-2  yes
+  22 Dec sunrise norfolk, lynnhaven   expect 2-3    call 1  graded 1-2  yes
+  22 Dec sunrise fortstory            expect 3      call 1  graded 1-2  yes
+  22 Dec sunset  norfolk, lynn., FtS  expect 1      call 1  graded 1    yes
+  11 Dec sunset  norfolk, lynnhaven   expect 4+     call 3  graded 3    yes
+  12 Dec sunset  norfolk              expect 3      call 3  graded 3    yes
+  12 Dec sunset  lynnhaven            expect 3      call 1  graded 1    no (2 off)
+  13 Dec sunset  norfolk, lynnhaven   expect 1-2    call 3  graded 3    yes
+Before (6ed3e63's floor) the 21st and the 22nd's sunrise were 2 and the 22nd's
+sunset 2 (expect 1). Not tuned to the rows.
+
+Tests.
+- tests/skyReplay.test.ts: every row above asserts its step and its grade
+  within one step; the it.fails on the exact step for 9, 11, 13, 21 Dec and
+  the 22nd's sunrise are gone with the one-step grade. 12 Dec Lynnhaven
+  stays it.fails (two steps off: the forecast's, not the rule's). A table
+  test pins the one miss; SKY_REPLAY_TABLE=1 prints the table.
+- tests/skyStep.test.ts: the note in place of "could go 1–2", the 1-2 grade
+  stored and read back, a rating of 2 a hit and 3 one step off, splits and
+  thin high graded by the step, haze only from a known AOD (0.22 none, 0.3
+  haze), a clear report leaves high cloud alone.
+- tests/skyTruth1222.test.ts: no cloud gives 1 graded 1-2 with the note;
+  thin mid or haze 2; a clear report removes the mid, never the high;
+  stationSaysClear's 2 h edge; the scene's thin band; the Belt alone 0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
