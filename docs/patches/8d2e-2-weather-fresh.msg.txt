@@ -1,5 +1,6 @@
-SIMPLE-8d-2c 5.1-5.3: the Just weather Home wears the Weather page's header with its sky full-bleed, not a box in the scroller; an audit holds both pages' last row clear of Map and the foot; and the Clouds layer at world zoom is NOAA's GMGSI mosaic through our function (GOES-East from zoom 4), the tag naming the source and frame
+SIMPLE-8d-2e 2: the Just weather Home wears the Weather page's header with its sky full-bleed (8d-2c 5.1-5.2); the Clouds layer at world zoom is NOAA's global mosaic, tagged "GLOBAL SATELLITE · INFRARED" (5.3); every forecast page ends with one freshness line, "Updated 40 min ago · 6 models blended", a tap for the exact time (6.3)
 
+5.1-5.3. the Just weather Home wears the Weather page's header with its sky full-bleed, not a box in the scroller; an audit holds both pages' last row clear of Map and the foot; and the Clouds layer at world zoom is NOAA's GMGSI mosaic through our function (GOES-East from zoom 4), the tag naming the source and frame
 5.1, the box. Cause: the Just weather Home's drawn sky (src/components/SkyGlass.tsx,
 a position: fixed canvas at z-index -1) was rendered by WeatherGlass inside
 the Home's scrolling body (.homep__body--weather, overflow-y auto with
@@ -64,7 +65,7 @@ audit-weather-map accepts the named tags.
 
 Evidence (scratch probe, dry run 13:14, the probe not in this patch): Clouds
 at zoom 1.3, 2.4, 3.5: goes-sky-global drawn (z2 x9, z3 x8, z3 x4 tiles),
-GOES none, tag "GMGSI · 1:00p"; at 4.5: GOES-East visible z6 x24, GMGSI none,
+GOES none, tag then "GMGSI · 1:00p"; at 4.5: GOES-East visible z6 x24, GMGSI none,
 tag "GOES-EAST · 1:10p". The 13:42 dry run with this code in the tree passed
 weather map, map layers, clean map, api url.
 
@@ -83,6 +84,66 @@ Tap paint, which refused 5.1-5.2 at 15:10 (the Weather tile's page shell
 clean b243d13 as well (weather 246 ms, sky 256 ms, then sky 236 ms), and with
 5.1-5.2 read 231 ms then passed. The ceiling sits inside one run's noise;
 section 1 (8d-2d) decides timed audits by the median of 3. No ceiling raised.
+8d-2e wording (Jwilly): zoomed out the tag reads "GLOBAL SATELLITE · INFRARED · <frame>", zoomed in "GOES-EAST · <frame>", in the tags' capitals and clock (src/core/gmgsi.ts CLOUD_SOURCE_WORD; tests/gmgsi.test.ts; the weather-map audit's tag patterns). GOES-West is not added: it is a second GIBS layer plus a longitude split, its own frame times and a fixture, more than another tile URL, so it waits until after launch.
 Rebased onto 6.1's api/noaa.ts and locationGate.ts (both added asks; kept both).
+
+6.3. every forecast page ends with the same quiet line, an age a tap turns into the exact time: "Updated 40 min ago · 6 models blended" on Weather, "· wave model + Cape Henry buoy" on Surf, the models on Sky, NWS when the fallback answered the Drone wind, NOAA tides on Tide; Surf's "Updated 9:12 AM" becomes the age too
+
+Cause: 8d-2c 6.3 asks for one freshness line on every forecast page, from one
+selector. Only Surf had one ("Updated 9:12 AM", a clock, src/core/surfDayView.ts
+updatedLine); the parked draft (docs/patches/8d2c-fresh-wip.patch) was never
+type-checked and did not cover Drone, Wind or Tide. Type-checking it found one
+error: FreshLine.test.tsx imported node:fs, which the app's tsconfig has no
+types for (TS2591). Three things the pages could not say: which service
+answered the Drone page's wind (useBriefing swapped in the NWS hourly forecast
+when Open-Meteo failed and kept no note of it), when the Wind page's series was
+fetched, and when the Tide table was fetched (a live NOAA answer kept no time).
+
+Fix:
+- src/core/freshLine.ts is the one selector: the age ("just now", "40 min ago",
+  "3 h ago", "3 days ago", "—" when not known) and the models, named only from
+  the ids the page holds numbers for. windModels() gives the ids for the wind's
+  service; windAnswer() decides which service answered (NWS when it did, else
+  Open-Meteo, else whatever was kept with the wind already in hand).
+- SIMPLE-8d-2e (Jwilly): say what the app does. Weather says how many of the
+  blend's models answered ("6 models blended", blendWords over useBlend's
+  state.models: the 7 days and the agreement are the blend's); Surf the wave
+  model and the buoy whose reading the page shows ("wave model + Cape Henry
+  buoy", surfWords). Open-Meteo's own pick is not named at all, never as a
+  model centre (it was "Open-Meteo best match"). Its answer names no model; a live answer on 22 Dec had only these
+  keys: latitude, longitude, generationtime_ms, utc_offset_seconds, timezone,
+  timezone_abbreviation, elevation, hourly_units, hourly.
+- src/components/FreshLine.tsx is the one place the line is drawn. Given the
+  spot's zone, it is a button: a tap shows the exact time ("Updated 4:52 PM",
+  formatClock), a second tap the age (Weather and Surf pass the zone). PageShell puts
+  it in one place, after the page and before the safety line. TapInPage passes
+  it on, so Drone, Wind and Tide get the same place.
+- useBriefing keeps windFrom/windAt with the wind and puts them on the Briefing
+  as wxFrom/wxAt. The Drone page shows them on every tab except Airspace, which
+  is not a forecast.
+- useWindPage returns `fresh` for the series it draws. For the forecast that is
+  the forecast cache's fetch time, with no source named. For the models'
+  median it names each model that said a value. For the map's strip it is
+  "Updated —".
+- noaa.ts stamps a live table with fetchedAt (Provenance live gets an optional
+  fetchedAt). The Tide page shows "Updated … · NOAA tides". The line is on its
+  main view only: the week and a day from it come from other requests.
+- Surf: the clock line is hidden and the freshness line is shown instead
+  (updatedLine is kept, not deleted).
+
+Test: src/core/freshLine.test.ts covers the age, the model names, blendWords and
+surfWords, windAnswer
+(NWS over Open-Meteo, a failed re-ask keeps its source and time) and the
+Wind/Tide words. src/components/FreshLine.test.tsx covers the drawn line, the
+NWS line, Open-Meteo's pick unnamed, the blend and surf words and the tap, the shell's one place, every page handing it
+`fresh=`, no page drawing its own, and Surf's clock line gone.
+src/components/surfGlass.test.tsx expected Surf's old "Updated 9:12 AM"; it now
+expects "Updated 58 min ago" (the same fetch time, as an age) and not the clock.
+TapInPage keeps `rowsFirst = false` last in its props, the position
+tests/skyAnswerFirst.test.ts reads it at.
+
+Dry run of this tree (5.1-5.3 + 6.3 on 6ed3e63, 18:19-18:27): sky page, tap in, style,
+weather, overflow, wind, safari tab, airspace, standalone, weather scroll,
+home fit all 0 problems; tsc, lint, suite 7310 passed.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

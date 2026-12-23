@@ -1,0 +1,66 @@
+SIMPLE-8d-2e 5.4: with the satellite estimate off, radar rain fades out inside each radar box's edge over a feather scaled to the zoom, and nothing is drawn past radar's reach; no more ruler-straight cut at a box line
+
+Cause (docs/design/2026-12-22-radar-seams.md, proven on today's real z2
+tiles): with the estimate off (the default) clearEstimate wiped every pixel
+whose estimate weight was above 0. The boxed networks' weight is 0 up to
+the box line and above 0 just past it, so LibreWXR's rain stopped on a
+straight edge at Europe's -11° and 71°N, Canada's -140° and 49.5°N and
+Japan's 127°. FEATHER_DEG's ramp did nothing in that mode. It was also
+1.5°, which is 4 px of a 256 px tile at zoom 2 and reads as a line.
+
+Fix (src/lib/worldRain.ts, src/core/nexradCoverage.ts).
+- The estimate-off path keeps alpha × (1 − weight), with a new weight,
+  radarOnlyWeights(). It is 1 past every radar's reach, so nothing is drawn
+  there at all, never a cut-off rain field. It is 0 well inside, and it
+  ramps inside the edge:
+  - Boxes: over featherDeg(z) by depth from the nearest box edge, capped
+    at half the box's short side so its middle stays whole.
+  - NEXRAD: over the last NEXRAD_FEATHER_KM (60 km) inside its 230 km
+    range (nexradRadarOnlyShare).
+  The feather is inside coverage because Jwilly wants nothing drawn
+  outside it.
+- featherDeg(z) = max(FEATHER_DEG, an eighth of a tile's width), the
+  choice made here:
+  - zoom 1: 22.5°; zoom 2: 11.25°; zoom 3: 5.6°; zoom 4: 2.8°.
+  - Zoom 5 on: 1.5°, as before.
+  - In painted pixels it is 64 px of 512 at every zoom up to 4, so the
+    ramp is never a line at world zoom.
+  - The cost: Canada's box is only 10.5° tall, so at zooms 1-2 its ramp is
+    capped at 5.25° and its radar rain is whole only along 54.75°N, fading
+    toward every edge. Europe's ramp is 11.25° at zoom 2.
+- The estimate-on path (softenEstimate) uses featherDeg(z) outside the box
+  in place of FEATHER_DEG. Zoom 5 and up is unchanged.
+
+Written, not yet run:
+- Unit tests on the painter (tests/radarSeams.test.ts) use an even rain
+  field (alpha 200) at zooms 2, 3 and 4, read across Canada's four edges
+  and Europe's west and north edges. At each edge, no step is larger than
+  the ramp's step one feather-width in. Every step there is under 50.
+  Across the line, out to two feathers, nothing is drawn. The old rule
+  makes the whole alpha, 200, in one step at every one of those edges.
+- NOT RUN YET: the tests above, tsc, lint, and the painter on today's real
+  z1/z2 tiles before and after (r54-scr/seams-after.mjs). The lock was
+  held by the section 1 gate from 19:09 to past 19:45.
+
+Not proven:
+- The lighter, different-zoom block over Canada and the North Atlantic.
+  The design note narrows it to two causes: the Canada box kept whole at
+  full strength, or a basemap tile that failed. Both need a browser run
+  (the probe is in the scratchpad, r54-scr/probe-radar54.mjs). The lock
+  was held by gates, so no browser was run.
+  - If the block is the box, this patch changes what is drawn inside the
+    box: it now fades in from every edge.
+  - If it is a basemap tile, this patch does nothing for it.
+- No screen was looked at. Whether the zoom-2 ramp looks right on a phone
+  is Jwilly's to judge.
+- The boxes still stand in for the networks' real reach. Building site
+  lists (MSC, OPERA, JMA) with range rings, as NEXRAD has, is the proper
+  fix and is not done.
+
+Tests: tests/radarSeams.test.ts (new). Updated for the new rule:
+tests/rainEstimate.test.ts (under NEXRAD deeper than the feather the pixel
+is untouched; in the last 60 km it is never brighter; past the range it is
+nothing; alpha × (1 − weight)) and tests/rainPaint.test.ts (the painter's
+radar-only weights).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

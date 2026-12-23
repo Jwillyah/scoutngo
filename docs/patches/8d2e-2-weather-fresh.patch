@@ -100,7 +100,7 @@ index 2523018..f0e02ab 100644
  | Iowa Environmental Mesonet | Weather balloon soundings, radar along the sun’s line, station history, SPC watches | Free, public | Iowa Environmental Mesonet, Iowa State University | No | Fair use | **ok** |
  | LibreWXR | Radar and satellite rain on the map | CC BY 4.0 | Radar: LibreWXR (CC BY 4.0) | No | None stated | **ok** |
 diff --git a/scripts/audit-weather-map.mjs b/scripts/audit-weather-map.mjs
-index 9305971..91125f7 100644
+index 9305971..b1c0f93 100644
 --- a/scripts/audit-weather-map.mjs
 +++ b/scripts/audit-weather-map.mjs
 @@ -104,7 +104,7 @@ const ENTRIES = [
@@ -108,7 +108,7 @@ index 9305971..91125f7 100644
  /* SIMPLE-8c: the card's one tag, by layer. */
  /* SIMPLE-8d-2, 2: days 4-7 of 7 days are "LESS SURE". */
 -const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^(SATELLITE · \d{1,2}:\d{2}[ap]?|SATELLITE · LIVE|FORECAST|LESS SURE)$/ }
-+const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^((SATELLITE|GOES-EAST|GMGSI) · \d{1,2}:\d{2}[ap]?|(SATELLITE|GOES-EAST|GMGSI) · LIVE|FORECAST|LESS SURE)$/ }
++const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR · LIVE|FORECAST|LESS SURE)$/, clouds: /^((SATELLITE|GOES-EAST|GLOBAL SATELLITE · INFRARED) · \d{1,2}:\d{2}[ap]?|(SATELLITE|GOES-EAST|GLOBAL SATELLITE · INFRARED) · LIVE|FORECAST|LESS SURE)$/ }
  /*
   * SIMPLE-8d-2c, 3: THE GATE'S ONE CLOCK. This page clock was 2 Nov 20:00 while the gate's Open-Meteo stand-in
   * answers forecast_days from FIXTURE_NOW (30 Oct 11:30): eight days of it ended 6 Nov 23:00, three days short of
@@ -117,7 +117,7 @@ index 9305971..91125f7 100644
    const named = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(t.v3.time)
    looked.today = (looked.today ?? 0) + 1
 -  if (named && day(at) === day(t.now) && !/^SATELLITE/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
-+  if (named && day(at) === day(t.now) && !/^(SATELLITE|GOES-EAST|GMGSI) ·/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
++  if (named && day(at) === day(t.now) && !/^(SATELLITE|GOES-EAST|GLOBAL SATELLITE · INFRARED) ·/.test(t.v3.tag ?? '')) fail(`${where}: the big time says "${t.v3.time}" for today (${t.v3.at}); today is the clock alone`)
    if (!named && !/^Now /.test(t.v3.time) && day(at) !== day(t.now)) fail(`${where}: the big time says "${t.v3.time}" for another day (${t.v3.at}) without its name`)
  }
  /*
@@ -396,6 +396,146 @@ index 3d6aa19..609aee6 100644
    /* Batch SIMPLE-5, B3: every way into the Weather map opens its layer, regional, on the dark map, labels clear of the controls, one map across layer switches, Back home. */
    { name: 'weather map', script: 'audit-weather-map.mjs', summary: /WEATHER MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
    /* SIMPLE-8c, 3: a measurement, not a check: named only by hand (dry run), never in the gate's list (.githooks/pre-commit). */
+diff --git a/src/components/DronePage.tsx b/src/components/DronePage.tsx
+index 5102ee9..83f314c 100644
+--- a/src/components/DronePage.tsx
++++ b/src/components/DronePage.tsx
+@@ -26,6 +26,7 @@ import { windAtFeet } from '../core/homeCards.ts'
+ import { shortPlace } from '../core/spotName.ts'
+ import { formatClock, formatDayTime, formatShortClock, formatShortHour, formatSpan } from '../core/timezone.ts'
+ import { coordinateLabel } from '../core/venueName.ts'
++import { windModels } from '../core/freshLine.ts'
+ import { airspaceAtPoint } from '../lib/airspaceAtPoint.ts'
+ import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
+ import { forgetFlight, keepFlight, readKeptFlight, type KeptFlight } from '../lib/flightLogStore.ts'
+@@ -453,6 +454,8 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
+         </>
+   )
+   const sub = `${pointName}${drone === null ? '' : ` · ${drone.name}`}`
++  /* SIMPLE-8d-2d, 6.3: the briefing's wind, its fetch time and the service that answered it (Open-Meteo, or the NWS fallback); the Airspace tab is no forecast. */
++  const freshWind = tab === 'airspace' ? null : { fetchedAt: brief.wxAt ?? null, models: windModels(brief.wxFrom), now }
+   const windPage = (
+     <section className="drp__page drp__page--wind" aria-label="Wind" data-drone-page="wind">
+       {/* SIMPLE-8d-2c, 6.1: the marine zones' alerts within 40 km, in plain words (src/components/MarineAlertLines.tsx). */}
+@@ -485,6 +488,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
+         onBack={onBack}
+         how={howNode}
+         safety={tab === 'airspace' ? null : AIR_FOOT}
++        fresh={freshWind}
+         tabs={DRONE_TABS}
+         initialTab={startAt}
+         tab={tab}
+@@ -517,6 +521,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
+     <PageShell
+       /* Batch FIX, Section 6.6: one footer per page; on Airspace the sheet's own line is the one disclaimer. */
+       footNote={tab === 'airspace' ? null : AIR_FOOT}
++      fresh={freshWind}
+       kind="drpage"
+       title="Drone"
+       sub={`${pointName}${drone === null ? '' : ` · ${drone.name}`} · now`}
+diff --git a/src/components/FreshLine.test.tsx b/src/components/FreshLine.test.tsx
+new file mode 100644
+index 0000000..9f13188
+--- /dev/null
++++ b/src/components/FreshLine.test.tsx
+@@ -0,0 +1,51 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it } from 'vitest'
++import { FreshLine } from './FreshLine.tsx'
++import SHELL from './PageShell.tsx?raw'
++import TAPIN from './TapInPage.tsx?raw'
++import WEATHER from './WeatherGlass.tsx?raw'
++import SURF from './SurfGlass.tsx?raw'
++import SKY from './SkyPage.tsx?raw'
++import DRONE from './DronePage.tsx?raw'
++import WIND from './WindCharts.tsx?raw'
++import TIDE from './TidePageV2.tsx?raw'
++
++const NOW = new Date('2026-12-22T15:00:00Z')
++
++describe('the freshness line, drawn once (SIMPLE-8d-2c/2d, 6.3)', () => {
++  it('draws the selector\'s words in one quiet line', () => {
++    const h = renderToStaticMarkup(<FreshLine fresh={{ fetchedAt: NOW.getTime() - 40 * 60_000, models: ['ecmwf_ifs025', 'gfs_hrrr'], now: NOW }} />)
++    expect(h).toBe('<p class="freshline" data-fresh="true">Updated 40 min ago · ECMWF + HRRR</p>')
++  })
++
++  it('the Drone page says which service answered its wind: the NWS fallback, or Open-Meteo\'s own pick', () => {
++    expect(renderToStaticMarkup(<FreshLine fresh={{ fetchedAt: NOW.getTime() - 12 * 60_000, models: ['nws'], now: NOW }} />)).toContain('Updated 12 min ago · NWS<')
++    /* SIMPLE-8d-2e: Open-Meteo's own pick is not named (which centre it chose is not in its answer). */
++    expect(renderToStaticMarkup(<FreshLine fresh={{ fetchedAt: NOW, models: ['best_match'], now: NOW }} />)).toContain('>Updated just now<')
++    expect(renderToStaticMarkup(<FreshLine fresh={{ fetchedAt: null, models: [], now: NOW }} />)).toContain('>Updated —<')
++  })
++
++  it('PageShell places it in one place, after the page and before the safety line; every forecast page hands it its forecast', () => {
++    const at = SHELL.indexOf('<FreshLine fresh={fresh} />')
++    expect(at).toBeGreaterThan(SHELL.indexOf('{children}'))
++    expect(at).toBeLessThan(SHELL.indexOf('<p className="dsafety">'))
++    /* The tap-in skeleton hands it on to the shell, so Drone, Wind and Tide get the same place. */
++    expect(TAPIN).toMatch(/<PageShell [^>]*fresh=\{fresh\}/)
++    for (const [name, src] of Object.entries({ WEATHER, SURF, SKY, DRONE, WIND, TIDE })) expect(src, name).toMatch(/\bfresh=\{/)
++    /* No page draws its own: the one component is the only place the class is written. */
++    for (const [name, src] of Object.entries({ SHELL, TAPIN, WEATHER, SURF, SKY, DRONE, WIND, TIDE })) expect(src, name).not.toMatch(/className="freshline"/)
++    /* The Surf page's own "Updated 9:12 AM" is gone: one line, not two, and an age, not a clock. */
++    expect(SURF).not.toMatch(/data-updated/)
++    /* The Drone page's line follows the briefing's wind source, not a fixed name. */
++    expect(DRONE).toMatch(/windModels\(brief\.wxFrom\)/)
++  })
++
++  it('says the blend and the surf sources in words, and a tap shows the exact time (SIMPLE-8d-2e)', () => {
++    const blend = renderToStaticMarkup(<FreshLine fresh={{ fetchedAt: NOW.getTime() - 40 * 60_000, models: [], words: '6 models blended', now: NOW, timeZone: 'America/New_York' }} />)
++    expect(blend).toContain('<button type="button" class="freshline__tap" aria-pressed="false">Updated 40 min ago · 6 models blended</button>')
++    expect(renderToStaticMarkup(<FreshLine fresh={{ fetchedAt: null, models: [], words: 'wave model', now: NOW, timeZone: 'America/New_York' }} />)).not.toContain('<button')
++    expect(WEATHER).toMatch(/words: blendWords\(state\?\.models \?\? \[\]\)/)
++    expect(SURF).toMatch(/words: surfWords\(sea\.marine !== null, buoyName\)/)
++    expect(`${WEATHER}${SURF}`).not.toMatch(/'best_match'|marine_best_match/)
++  })
++})
+diff --git a/src/components/FreshLine.tsx b/src/components/FreshLine.tsx
+new file mode 100644
+index 0000000..a4196c6
+--- /dev/null
++++ b/src/components/FreshLine.tsx
+@@ -0,0 +1,40 @@
++import { useState } from 'react'
++import { freshLine } from '../core/freshLine.ts'
++import { formatClock } from '../core/timezone.ts'
++
++/** What a forecast page knows of its forecast: when this phone fetched it (ms or a Date; null not known), the model ids it holds numbers from, and, when the page says its source in words (src/core/freshLine.ts blendWords, surfWords), those words. */
++export interface Fresh {
++  fetchedAt: number | Date | null
++  models: readonly string[]
++  words?: string | null
++  now: Date
++  /** The spot's zone, for the exact time a tap shows. */
++  timeZone?: string
++}
++
++/*
++ * THE FRESHNESS LINE (SIMPLE-8d-2c, 6.3): "Updated 40 min ago · 6 models
++ * blended", src/core/freshLine.ts's words, drawn once, here, and placed by
++ * PageShell (its `fresh` prop) at the end of every forecast page's scroll,
++ * before the safety line: the same quiet line in the same place on every
++ * page. SIMPLE-8d-2e: a tap shows the exact time ("Updated 4:52 PM"), a
++ * second tap the age again.
++ */
++export function FreshLine({ fresh }: { fresh: Fresh }) {
++  const [exact, setExact] = useState(false)
++  const at = fresh.fetchedAt === null ? null : fresh.fetchedAt instanceof Date ? fresh.fetchedAt : new Date(fresh.fetchedAt)
++  const line = freshLine(at, fresh.models, fresh.now, fresh.words)
++  const canExact = at !== null && fresh.timeZone !== undefined
++  const shown = exact && canExact ? line.replace(/^Updated [^·]*?(?= ·|$)/, `Updated ${formatClock(at, fresh.timeZone as string)}`) : line
++  return (
++    <p className="freshline" data-fresh>
++      {canExact ? (
++        <button type="button" className="freshline__tap" onClick={() => setExact((e) => !e)} aria-pressed={exact}>
++          {shown}
++        </button>
++      ) : (
++        shown
++      )}
++    </p>
++  )
++}
 diff --git a/src/components/MapView.tsx b/src/components/MapView.tsx
 index 7350090..d90c4d6 100644
 --- a/src/components/MapView.tsx
@@ -494,10 +634,36 @@ index 7350090..d90c4d6 100644
    /*
     * THE FORECAST GRID, which is what the future looks like.
 diff --git a/src/components/PageShell.tsx b/src/components/PageShell.tsx
-index f3fc6e8..5cb68e6 100644
+index f3fc6e8..3a9719e 100644
 --- a/src/components/PageShell.tsx
 +++ b/src/components/PageShell.tsx
-@@ -79,20 +79,7 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot,
+@@ -3,6 +3,7 @@ import { versionLine } from '../lib/build.ts'
+ import { openCredits } from '../lib/creditsRoute.ts'
+ import { createPortal } from 'react-dom'
+ import { NetDebug } from './NetDebug.tsx'
++import { FreshLine, type Fresh } from './FreshLine.tsx'
+ 
+ /*
+  * A PAGE OF ITS OWN (Batch Pages, Sections 2 and 3; boards WeatherPage and
+@@ -18,6 +19,8 @@ interface PageShellProps {
+   footInScroll?: boolean
+   /** Batch DRONE, Section 0.3: a safety line at the end of the scroll (src/core/safetyWords.ts). */
+   safety?: string | null
++  /** SIMPLE-8d-2c, 6.3: a forecast page's freshness line (src/components/FreshLine.tsx), at the end of the scroll before the safety line. Absent: none. */
++  fresh?: Fresh | null
+   /** Its class: `wpage`, `spage`. */
+   kind: string
+   title: string
+@@ -42,7 +45,7 @@ interface PageShellProps {
+   children: ReactNode
+ }
+ 
+-export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, footNote = null, howLines }: PageShellProps) {
++export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot, inner, onMap, children, backdrop = null, footInScroll = false, safety = null, fresh = null, footNote = null, howLines }: PageShellProps) {
+   const [howOpen, setHowOpen] = useState(false)
+   const [howAll, setHowAll] = useState(false)
+   const [debug, setDebug] = useState(false)
+@@ -79,20 +82,7 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot,
              <path d="M15 5l-7 7 7 7" />
            </svg>
          </button>
@@ -519,7 +685,15 @@ index f3fc6e8..5cb68e6 100644
          {onMap === undefined ? null : <MapButton onMap={onMap} />}
        </div>
        <div
-@@ -137,6 +124,29 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot,
+@@ -103,6 +93,7 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot,
+         }}
+       >
+         {children}
++        {fresh === null ? null : <FreshLine fresh={fresh} />}
+         {safety === null ? null : <p className="dsafety">{safety}</p>}
+         {footInScroll ? footer : null}
+       </div>
+@@ -137,6 +128,29 @@ export function PageShell({ kind, title, sub, onSub, ground, onBack, how, foot,
    )
  }
  
@@ -598,6 +772,136 @@ index 22c3437..9f49d2f 100644
              skyFadeFrameAt={sky.fadeFrameAt}
              skyFade={sky.fade}
              skyForecast={sky.cells}
+diff --git a/src/components/SkyPage.tsx b/src/components/SkyPage.tsx
+index c4e9908..fb4029a 100644
+--- a/src/components/SkyPage.tsx
++++ b/src/components/SkyPage.tsx
+@@ -294,6 +294,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+       how={how}
+       /* SIMPLE-5 addendum 4, E4.4: the first 5 lines of "How we got this", the rest behind "Read all". */
+       howLines={5}
++      /* SIMPLE-8d-2c, 6.3: the sky call's forecast, its fetch time and the models it holds (src/lib/useBriefing.ts skyModels); Night is the phone's own sums. */
++      fresh={tab === 'night' ? null : { fetchedAt: brief.checkedAt, models: brief.skyModels ?? [], now: realNow }}
+       tabs={tabs}
+       initialTab={tab}
+       onTab={(id) => {
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+index 78cc51f..e708057 100644
+--- a/src/components/SurfGlass.tsx
++++ b/src/components/SurfGlass.tsx
+@@ -4,19 +4,20 @@ import type { LatLon } from '../core/geo.ts'
+ import type { StationObs } from '../core/nowcast.ts'
+ import type { SpotStats } from '../core/spotSkill.ts'
+ import { buoyFaceFt } from '../core/spotSkill.ts'
++import { surfWords } from '../core/freshLine.ts'
+ import { forecastRangeWord } from '../core/buoyHeadline.ts'
+ import { camRows } from '../core/camRows.ts'
+ import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
+ import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
+ import { chartTopFt } from '../core/surfRange.ts'
+-import { formatClock, formatShortClock, formatShortHour } from '../core/timezone.ts'
++import { formatShortClock, formatShortHour } from '../core/timezone.ts'
+ import { readingAge, wetsuitWords } from '../core/waterTemp.ts'
+ import { nextTurns } from '../core/tideWindow.ts'
+ import { heldHomeLine } from '../lib/homeLine.ts'
+ import { readForcedGlass } from '../lib/liveSkySetting.ts'
+ import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
+ import { weekStrip } from '../core/surfWeekStrip.ts'
+-import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, updatedLine, type ViewHourIn } from '../core/surfDayView.ts'
++import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
+ import { freshTrack, useFreshnessClock } from '../lib/freshness.ts'
+ import { localDate } from '../core/moonTimes.ts'
+ import { wallClock } from '../core/timezone.ts'
+@@ -872,10 +873,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+       <button type="button" className="sglass__more tipage__more" onClick={onMore}>
+         More details ›
+       </button>
+-      {/* SIMPLE-8d-2b, 4 (Jwilly, 21 Dec): when this app fetched the forecast, "Updated 9:12 AM"; no run time, no next-update estimate. */}
+-      <p className="sglass__run" data-updated>
+-        {updatedLine(seaAt === null ? null : new Date(seaAt), (d) => formatClock(d, timeZone))}
+-      </p>
++      {/*
++        SIMPLE-8d-2b, 4 (Jwilly, 21 Dec) said "Updated 9:12 AM" here (src/core/surfDayView.ts updatedLine); SIMPLE-8d-2c, 6.3
++        (22 Dec): every forecast page says the one freshness line instead, PageShell's `fresh` below ("Updated 40 min ago · …").
++      */}
+       <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
+     </>
+   )
+@@ -897,6 +898,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
+       }}
+       how={how}
+       footNote={SAFETY}
++      /* SIMPLE-8d-2c, 6.3: the sea's fetch time (the older of the marine and the wind answers); SIMPLE-8d-2e: said as the wave model and the buoy whose reading this page shows. */
++      fresh={{ fetchedAt: seaAt, models: [], words: surfWords(sea.marine !== null, buoyName), now, timeZone }}
+     >
+       {tabs}
+       {view === 'buoys' ? (
+diff --git a/src/components/TapInPage.tsx b/src/components/TapInPage.tsx
+index 115b987..99ba6ca 100644
+--- a/src/components/TapInPage.tsx
++++ b/src/components/TapInPage.tsx
+@@ -1,6 +1,7 @@
+ import { useRef, useState, type ReactNode } from 'react'
+ import { capRows, MAX_ROWS, openTab, swipeTarget, type TapInTab } from '../lib/tapIn.ts'
+ import { PageShell } from './PageShell.tsx'
++import type { Fresh } from './FreshLine.tsx'
+ import '../styles/tapin.css'
+ 
+ /*
+@@ -62,6 +63,8 @@ export interface TapInPageProps {
+   /** The page's safety line, right of "How we got this ›". */
+   /** null: no footer line (Drone's Airspace tab, whose sheet carries its own disclaimer). */
+   safety: string | null
++  /** SIMPLE-8d-2c, 6.3: the freshness line, PageShell's own place for it. */
++  fresh?: Fresh | null
+   tabs?: readonly TapInTab[]
+   initialTab?: string
+   onTab?: (id: string) => void
+@@ -90,7 +93,7 @@ export interface TapInPageProps {
+ 
+ const warned = new Set<string>()
+ 
+-export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, onMap, rowsFirst = false }: TapInPageProps) {
++export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how, safety, tabs, initialTab, onTab, tab: controlled, hero, chart, rows = [], maxRows = MAX_ROWS, onMore, actions = [], after, children, howLines, onMap, fresh = null, rowsFirst = false }: TapInPageProps) {
+   const [own, setTab] = useState<string>(openTab(tabs, initialTab))
+   const tab = controlled ?? own
+   const go = (id: string) => {
+@@ -142,7 +145,7 @@ export function TapInPage({ title, spot, when = 'now', ground, kind, onBack, how
+   )
+ 
+   return (
+-    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines} onMap={onMap}>
++    <PageShell kind={`tipage ${kind}`} title={title} sub={sub} ground={ground} onBack={onBack} how={how} footNote={safety} howLines={howLines} onMap={onMap} fresh={fresh}>
+       <div
+         className="tipage__swipe"
+         onTouchStart={(e) => {
+diff --git a/src/components/TidePageV2.tsx b/src/components/TidePageV2.tsx
+index 8449d92..21e4701 100644
+--- a/src/components/TidePageV2.tsx
++++ b/src/components/TidePageV2.tsx
+@@ -29,6 +29,13 @@ import { DCard, DetailShell } from './DetailShell.tsx'
+ import { saneTide } from '../core/sanity.ts'
+ import { stationLabel, waterOf } from '../core/tideWater.ts'
+ import { modelTideWords } from '../core/modelTide.ts'
++import type { Provenance } from '../lib/savedForecast.ts'
++
++/** When this phone fetched a tide table, ms; null when its answer did not say. */
++const tideFetchedAt = (p: Provenance): number | null => {
++  const t = p.fetchedAt === undefined ? NaN : Date.parse(p.fetchedAt)
++  return Number.isNaN(t) ? null : t
++}
+ 
+ /*
+  * TIDE, v2 (Batch N, Section 2; board docs/mockups/Detail2T.png). The new
+@@ -181,6 +188,8 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+       onBack={onBack}
+       how={howNode}
+       safety={WATER_SAFETY_LINE}
++      /* SIMPLE-8d-2d, 6.3: NOAA's table for the day, and when this phone fetched it (a live answer's or a saved one's own time); the week and a day from it are other asks, so the line is on this page only. */
++      fresh={{ fetchedAt: tideFetchedAt(tide.predictions.provenance), models: ['noaa_tides'], now }}
+       hero={{
+         eyebrow: model.eyebrow,
+         value: model.value,
 diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
 index 7e9ce47..9ffaa34 100644
 --- a/src/components/TileHome.tsx
@@ -646,7 +950,7 @@ index 7e9ce47..9ffaa34 100644
        <RefreshLine online={online} timeZone={timeZone} now={now} />
        {toast === null ? null : (
 diff --git a/src/components/WeatherGlass.tsx b/src/components/WeatherGlass.tsx
-index bf0592d..e302688 100644
+index bf0592d..453c6b7 100644
 --- a/src/components/WeatherGlass.tsx
 +++ b/src/components/WeatherGlass.tsx
 @@ -1,4 +1,5 @@
@@ -656,7 +960,15 @@ index bf0592d..e302688 100644
  import { getMoonIllumination, getMoonPosition, getPosition, getTimes } from 'suncalc'
  import { moonTimesOnLocalDay } from '../core/moonTimes.ts'
  import type { LatLon } from '../core/geo.ts'
-@@ -200,6 +201,12 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+@@ -22,6 +23,7 @@ import { readForcedGlass } from '../lib/liveSkySetting.ts'
+ import { blowsToward, compassTicks, GAUGE_SWEEP_DEG, conditionWords, dayPrecipMm, feelsWhy, fullMoonWords, gaugeAngle, onRing, nwsGustWords, pastRainMm, PAST_RAIN_HOURS, precipWords, rainTileBig, summarySentences, sunArc, trendArrow, visibilityWords, weekBar, windTrend, GLASS_TILE_OPENS, type GlassTile } from '../core/weatherGlass.ts'
+ import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
+ import { useBlend } from '../lib/blendData.ts'
++import { blendWords } from '../core/freshLine.ts'
+ import { useNowcast } from '../lib/stormData.ts'
+ import { fetchBriefWindKept, fetchWeatherExtras, hourlyAt, type BriefWindKept, type Hourly } from '../lib/tideSheetData.ts'
+ import { forecastSays, type ForecastLoad } from '../core/offlineForecast.ts'
+@@ -200,6 +202,12 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
  
    /* ------------------------------------------------ the sky behind */
    const minute = Math.floor(now.getTime() / 60_000)
@@ -669,7 +981,7 @@ index bf0592d..e302688 100644
    const scene = useMemo(() => {
      const forced = readForcedGlass()
      if (forced !== null && forced in SKY_GLASS_STATES) return skyGlassScene(SKY_GLASS_STATES[forced as keyof typeof SKY_GLASS_STATES])
-@@ -581,8 +588,16 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+@@ -581,8 +589,16 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
  
    if (layout === 'home') {
      return (
@@ -688,6 +1000,60 @@ index bf0592d..e302688 100644
          {view === 'days' && state !== null ? (
            <PageShell kind="wpage wglass-days" title="7 days" sub={`${placeName} · now`} ground="night" how={null} onBack={() => setView('main')}>
              <DaysPage state={daysState ?? state} venue={venue} timeZone={timeZone} units={units} risk={null} />
+@@ -606,6 +622,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+       how={how}
+       howLines={5}
+       footNote="Forecasts can be wrong · look first"
++      /* SIMPLE-8d-2c, 6.3: fetched at load.fetchedAt; SIMPLE-8d-2e: the days and the agreement are the blend's (useBlend), said as how many of its models answered ("6 models blended"). */
++      fresh={{ fetchedAt: load.state === 'ok' ? load.fetchedAt : null, models: [], words: blendWords(state?.models ?? []), now, timeZone }}
+       foot={
+         forecasts === null || state === null ? <span /> : (
+           <button type="button" className="dpage__link" data-forecasts onClick={() => setView('models')}>
+diff --git a/src/components/WindCharts.tsx b/src/components/WindCharts.tsx
+index 43d2936..cf8ee95 100644
+--- a/src/components/WindCharts.tsx
++++ b/src/components/WindCharts.tsx
+@@ -103,6 +103,8 @@ function WindChartsOne({ venue, placeName, timeZone, units, ground, onBack, onMa
+         if (id === 'map') onMap()
+       }}
+       onMore={WIND_CHARTS_MORE ? onMore : undefined}
++      /* SIMPLE-8d-2d, 6.3: the series the page draws, its fetch time and models (src/lib/useWindPage.ts fresh). */
++      fresh={{ ...d.fresh, now: d.now }}
+     >
+       <WindPageBody d={d} venue={venue} timeZone={timeZone} units={units} droneMps={droneMps} droneName={droneName} />
+     </TapInPage>
+diff --git a/src/components/surfGlass.test.tsx b/src/components/surfGlass.test.tsx
+index 39116da..885b946 100644
+--- a/src/components/surfGlass.test.tsx
++++ b/src/components/surfGlass.test.tsx
+@@ -471,11 +471,13 @@ describe('SIMPLE-8d-2b: the picked day\'s tiles, the cursor, the fetch time', ()
+     const share = (x: string) => Number(/data-light-at="([\d.]+)"/.exec(x)![1])
+     expect(share(later)).toBeLessThan(share(h))
+   })
+-  it('"Updated h:mm" is the fetch time from the sea\'s own track; no "Forecast from", no next update', () => {
++  /* SIMPLE-8d-2d, 6.3: the line is the shared freshness line now, an age ("Updated 58 min ago"), not the clock ("Updated 9:12 AM"). */
++  it('"Updated 58 min ago" is the fetch time from the sea\'s own track, as an age; no "Forecast from", no next update', () => {
+     state.seaAt = Date.parse('2026-11-02T14:12:00Z')
+     const h = page()
+     state.seaAt = null
+-    expect(text(h)).toContain('Updated 9:12 AM')
++    expect(text(h)).toContain('Updated 58 min ago')
++    expect(text(h)).not.toContain('Updated 9:12 AM')
+     expect(h).not.toMatch(/Forecast from|next update/)
+   })
+ })
+diff --git a/src/components/windPage.test.tsx b/src/components/windPage.test.tsx
+index d7b2bf8..d7ad448 100644
+--- a/src/components/windPage.test.tsx
++++ b/src/components/windPage.test.tsx
+@@ -42,6 +42,7 @@ const data = (over: Partial<WindPageData> = {}): WindPageData => ({
+   facing: 90,
+   stationObs: null,
+   asking: false,
++  fresh: { fetchedAt: null, models: [] },
+   ...over,
+ })
+ const body = (d: WindPageData, beachFirst = false, droneMps: number | null = null) => renderToStaticMarkup(<WindPageBody d={d} venue={VENUE} timeZone={NY} units={UNITS} beachFirst={beachFirst} droneMps={droneMps} droneName="Air 3S" />)
 diff --git a/src/core/credits.ts b/src/core/credits.ts
 index bb4606a..b27b4e8 100644
 --- a/src/core/credits.ts
@@ -711,9 +1077,199 @@ index bb4606a..b27b4e8 100644
    {
      name: 'NASA GIBS',
      hosts: ['gibs.earthdata.nasa.gov'],
+diff --git a/src/core/freshLine.test.ts b/src/core/freshLine.test.ts
+new file mode 100644
+index 0000000..f86a6e2
+--- /dev/null
++++ b/src/core/freshLine.test.ts
+@@ -0,0 +1,65 @@
++import { describe, expect, it } from 'vitest'
++import { ageWords, blendWords, freshLine, modelWords, surfWords, windAnswer, windModels } from './freshLine.ts'
++
++const NOW = new Date('2026-12-22T15:00:00Z')
++const ago = (min: number) => new Date(NOW.getTime() - min * 60_000)
++
++describe('the freshness line (SIMPLE-8d-2c, 6.3): one selector for every forecast page', () => {
++  it('says the batch\'s own line', () => {
++    expect(freshLine(ago(40), ['ecmwf_ifs025', 'gfs_hrrr'], NOW)).toBe('Updated 40 min ago · ECMWF + HRRR')
++  })
++
++  it('the age: just now, minutes, hours, days; a dash when the fetch time is not known', () => {
++    expect(ageWords(ago(0.5), NOW)).toBe('just now')
++    expect(ageWords(ago(59), NOW)).toBe('59 min ago')
++    expect(ageWords(ago(61), NOW)).toBe('1 h ago')
++    expect(ageWords(ago(47 * 60), NOW)).toBe('47 h ago')
++    expect(ageWords(ago(72 * 60), NOW)).toBe('3 days ago')
++    expect(ageWords(null, NOW)).toBe('—')
++    expect(freshLine(null, ['gfs_hrrr'], NOW)).toBe('Updated — · HRRR')
++  })
++
++  it('never names a model it was not given, and never guesses one it cannot name', () => {
++    expect(freshLine(ago(5), [], NOW)).toBe('Updated 5 min ago')
++    expect(modelWords(['some_new_model'])).toBeNull()
++    expect(modelWords(['gfs_hrrr', 'gfs_hrrr', 'gfs_seamless', 'gfs_global'])).toBe('HRRR + GFS')
++    /* Open-Meteo's own pick: which centre it chose is not in the answer, so no centre is named. */
++    expect(freshLine(ago(5), ['best_match'], NOW)).toBe('Updated 5 min ago')
++    expect(freshLine(ago(5), ['best_match'], NOW)).not.toMatch(/HRRR|GFS|ECMWF/)
++  })
++
++  it('the briefing\'s wind: the NWS fallback when it answered, else Open-Meteo; a failed re-ask keeps the old source and time (SIMPLE-8d-2d)', () => {
++    const t = NOW.getTime()
++    expect(windAnswer(t, false, null, undefined)).toEqual({ windFrom: 'nws', windAt: t })
++    expect(windAnswer(t, true, t - 9 * 3_600_000, undefined)).toEqual({ windFrom: 'nws', windAt: t })
++    expect(windAnswer(null, true, t - 60_000, { windFrom: 'nws', windAt: t - 3_600_000 })).toEqual({ windFrom: 'open-meteo', windAt: t - 60_000 })
++    expect(windAnswer(null, false, null, { windFrom: 'nws', windAt: t - 3_600_000 })).toEqual({ windFrom: 'nws', windAt: t - 3_600_000 })
++    expect(windAnswer(null, false, null, undefined)).toEqual({ windFrom: null, windAt: null })
++    expect(freshLine(ago(12), windModels('nws'), NOW)).toBe('Updated 12 min ago · NWS')
++    expect(freshLine(ago(12), windModels('open-meteo'), NOW)).toBe('Updated 12 min ago')
++    expect(freshLine(null, windModels(null), NOW)).toBe('Updated —')
++  })
++
++  it('the Wind page names the models that said the hour; the Tide page says NOAA', () => {
++    expect(freshLine(ago(3 * 60), ['gfs_seamless', 'gfs_hrrr', 'ecmwf_ifs025', 'icon_seamless', 'gem_seamless'], NOW)).toBe('Updated 3 h ago · GFS + HRRR + ECMWF + ICON + GEM')
++    expect(freshLine(ago(20), ['noaa_tides'], NOW)).toBe('Updated 20 min ago · NOAA tides')
++  })
++})
++
++describe('the sources in words (SIMPLE-8d-2e)', () => {
++  const N = new Date('2026-12-22T15:00:00Z')
++  it('the blend says how many of its models answered; Surf the wave model and the buoy', () => {
++    expect(blendWords(['ncep_nbm_conus', 'gfs_hrrr', 'ecmwf_ifs025', 'ecmwf_aifs025_single', 'gfs_global', 'icon_seamless'])).toBe('6 models blended')
++    expect(blendWords(['gfs_hrrr', 'ecmwf_ifs025'])).toBe('2 models blended')
++    expect(blendWords(['gfs_hrrr'])).toBe('HRRR')
++    expect(blendWords([])).toBeNull()
++    expect(surfWords(true, 'Cape Henry')).toBe('wave model + Cape Henry buoy')
++    expect(surfWords(true, null)).toBe('wave model')
++    expect(surfWords(false, null)).toBeNull()
++    expect(freshLine(new Date(N.getTime() - 40 * 60_000), [], N, blendWords(['gfs_hrrr', 'ecmwf_ifs025', 'icon_seamless', 'gfs_global', 'ecmwf_aifs025_single', 'ncep_nbm_conus']))).toBe('Updated 40 min ago · 6 models blended')
++  })
++  it('never names Open-Meteo\'s own pick', () => {
++    expect(modelWords(['best_match', 'marine_best_match'])).toBeNull()
++    expect(freshLine(N, ['best_match'], N)).toBe('Updated just now')
++  })
++})
+diff --git a/src/core/freshLine.ts b/src/core/freshLine.ts
+new file mode 100644
+index 0000000..ce6bc86
+--- /dev/null
++++ b/src/core/freshLine.ts
+@@ -0,0 +1,113 @@
++/*
++ * THE FRESHNESS LINE (Batch SIMPLE-8d-2c, 6.3; Jwilly, 22 Dec 10:34 AM):
++ * every forecast page says, in the same quiet line in the same place, how old
++ * its forecast is and which models made it:
++ *
++ *   "Updated 40 min ago · ECMWF + HRRR"
++ *
++ * ONE SELECTOR, src/components/FreshLine.tsx its one drawing. It replaces the
++ * Surf page's "Updated 9:12 AM" (src/core/surfDayView.ts updatedLine, from
++ * 0cbf08f), which said a clock where this says an age.
++ *
++ *   the age     when THIS PHONE fetched the answer (weatherStore's
++ *               fetchedAt), never a model's run time (SIMPLE-8d-2b, 4,
++ *               Jwilly 21 Dec: no run time, no next-update estimate);
++ *               unknown -> "Updated —"
++ *   the models  only those whose numbers the page holds: the caller passes
++ *               the Open-Meteo ids it asked for AND got values back for; an
++ *               id this table does not name is left out, never guessed.
++ *               Open-Meteo's own pick ("best_match", no models= in the
++ *               request) is not named (8d-2e; it was "Open-Meteo best match"), because which
++ *               centre's run it chose is not in the answer: naming GFS or
++ *               HRRR there would name a model that may not have been used.
++ */
++
++const MIN = 60_000
++const HOUR = 60 * MIN
++
++/** Open-Meteo model ids to the short names the app already says (src/core/modelSkill.ts, skyFire.ts, windModelsData.ts agree). */
++export const FRESH_MODEL_NAME: Readonly<Record<string, string>> = {
++  gfs_hrrr: 'HRRR',
++  gfs_seamless: 'GFS',
++  gfs_global: 'GFS',
++  ncep_nbm_conus: 'NBM',
++  ecmwf_ifs025: 'ECMWF',
++  ecmwf_aifs025_single: 'AIFS',
++  icon_seamless: 'ICON',
++  gem_seamless: 'GEM',
++  ecmwf_wam025: 'ECMWF WAM',
++  nws: 'NWS',
++  noaa_tides: 'NOAA tides',
++}
++
++/**
++ * SIMPLE-8d-2d, 6.3: the ids for a wind that came from one service or the
++ * other (src/lib/useBriefing.ts WindFrom): Open-Meteo's own pick, or the NWS
++ * hourly forecast it falls back to; nothing when which one is not known.
++ * Open-Meteo's answer names no model (22 Dec, a live answer's keys: latitude,
++ * longitude, generationtime_ms, utc_offset_seconds, timezone,
++ * timezone_abbreviation, elevation, hourly_units, hourly), so its pick is
++ * not named (8d-2e), never a centre.
++ */
++export function windModels(from: 'open-meteo' | 'nws' | null | undefined): string[] {
++  return from === 'nws' ? ['nws'] : from === 'open-meteo' ? ['best_match'] : []
++}
++
++/** "just now", "40 min ago", "3 h ago", "2 days ago". Negative or unknown ages are not said. */
++export function ageWords(fetchedAt: Date | null, now: Date): string {
++  if (fetchedAt === null || Number.isNaN(fetchedAt.getTime())) return '—'
++  const ms = now.getTime() - fetchedAt.getTime()
++  if (ms < MIN) return 'just now'
++  if (ms < HOUR) return `${Math.floor(ms / MIN)} min ago`
++  if (ms < 48 * HOUR) return `${Math.floor(ms / HOUR)} h ago`
++  return `${Math.floor(ms / (24 * HOUR))} days ago`
++}
++
++/** The models said, in the order given, each once; ids the table does not name are left out. */
++export function modelWords(used: readonly string[]): string | null {
++  const names: string[] = []
++  for (const id of used) {
++    const n = FRESH_MODEL_NAME[id]
++    if (n !== undefined && !names.includes(n)) names.push(n)
++  }
++  return names.length === 0 ? null : names.join(' + ')
++}
++
++/*
++ * SIMPLE-8d-2e (Jwilly, 22 Dec evening): say what the app does, not a
++ * service's name. Open-Meteo's own pick ("best_match") is not named at all
++ * (which centre it chose is not in its answer); the detail lives in "How we
++ * got this". The Weather page says how many of the blend's models answered
++ * (src/lib/blendData.ts, state.models), Surf the wave model and the buoy
++ * whose reading the page shows.
++ */
++/** "6 models blended" for the blend's models that answered; one model, its name; none, nothing. */
++export function blendWords(models: readonly string[]): string | null {
++  if (models.length >= 2) return `${models.length} models blended`
++  return models.length === 1 ? modelWords(models) : null
++}
++
++/** "wave model + Cape Henry buoy": the marine answer, and the buoy whose reading is on the page; neither, nothing. */
++export function surfWords(wave: boolean, buoyName: string | null): string | null {
++  const parts = [...(wave ? ['wave model'] : []), ...(buoyName === null || buoyName === '' ? [] : [`${buoyName} buoy`])]
++  return parts.length === 0 ? null : parts.join(' + ')
++}
++
++/** "Updated 40 min ago · ECMWF + HRRR"; "Updated —" with no fetch time; no " · …" with no source said. `words`, when given, says the source in place of the model names. */
++export function freshLine(fetchedAt: Date | null, used: readonly string[], now: Date, words?: string | null): string {
++  const models = words !== undefined ? words : modelWords(used)
++  return `Updated ${ageWords(fetchedAt, now)}${models === null ? '' : ` · ${models}`}`
++}
++
++/**
++ * SIMPLE-8d-2d, 6.3: which service the briefing's wind is from, and when this
++ * phone fetched it. The NWS fallback when it answered (`nwsAt`, its fetch
++ * time), else Open-Meteo when it answered (at `omAt`, the forecast cache's
++ * fetch time), else what was kept with the wind already in hand: a failed
++ * re-ask keeps the old wind, so it keeps that wind's source and time too.
++ */
++export function windAnswer(nwsAt: number | null, omAnswered: boolean, omAt: number | null, had: { windFrom?: 'open-meteo' | 'nws' | null; windAt?: number | null } | undefined): { windFrom: 'open-meteo' | 'nws' | null; windAt: number | null } {
++  if (nwsAt !== null) return { windFrom: 'nws', windAt: nwsAt }
++  if (omAnswered) return { windFrom: 'open-meteo', windAt: omAt }
++  return { windFrom: had?.windFrom ?? null, windAt: had?.windAt ?? null }
++}
 diff --git a/src/core/gmgsi.ts b/src/core/gmgsi.ts
 new file mode 100644
-index 0000000..f30f0c1
+index 0000000..4dab12d
 --- /dev/null
 +++ b/src/core/gmgsi.ts
 @@ -0,0 +1,44 @@
@@ -742,7 +1298,7 @@ index 0000000..f30f0c1
 +export const cloudSource = (zoom: number): 'gmgsi' | 'goes' => (zoom < GMGSI_BELOW_ZOOM ? 'gmgsi' : 'goes')
 +
 +/** The tag's source word for each. */
-+export const CLOUD_SOURCE_WORD: Record<'gmgsi' | 'goes', string> = { gmgsi: 'GMGSI', goes: 'GOES-EAST' }
++export const CLOUD_SOURCE_WORD: Record<'gmgsi' | 'goes', string> = { gmgsi: 'GLOBAL SATELLITE · INFRARED', goes: 'GOES-EAST' }
 +
 +/**
 + * The GMGSI hour to draw for a time on show: the newest published hour
@@ -775,7 +1331,7 @@ index b7c3950..8a131c9 100644
  export const nwsPointsAsk = (at: { lat: number; lon: number }): NoaaAsk => ({ ask: 'points', at: urlPoint(at) })
  /** weather.gov /zones?type=marine|public&point=. */
 diff --git a/src/core/weatherMapV3.ts b/src/core/weatherMapV3.ts
-index 7a927c9..916bcdd 100644
+index 7a927c9..f8e4286 100644
 --- a/src/core/weatherMapV3.ts
 +++ b/src/core/weatherMapV3.ts
 @@ -172,15 +172,17 @@ export const FORECAST_TAG: Tag = { text: 'FORECAST', kind: 'forecast' }
@@ -793,7 +1349,7 @@ index 7a927c9..916bcdd 100644
    if (i.layer === 'wind') return i.stationNow === true ? { text: 'STATION · LIVE', kind: 'live' } : FORECAST_TAG
    if (i.satellite !== true) return FORECAST_TAG
 -  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `SATELLITE · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: 'SATELLITE · LIVE', kind: 'live' }
-+  /* SIMPLE-8d-2c, 5.3: the source by name ("GOES-EAST · 4:40p", "GMGSI · 4:00p", src/core/gmgsi.ts); unnamed, SATELLITE. */
++  /* SIMPLE-8d-2c, 5.3: the source by name ("GOES-EAST · 4:40p", "GLOBAL SATELLITE · INFRARED · 4:00p", src/core/gmgsi.ts; 8d-2e wording); unnamed, SATELLITE. */
 +  const word = i.satelliteWord ?? 'SATELLITE'
 +  return i.satelliteAt != null && i.timeZone !== undefined ? { text: `${word} · ${formatShortClock(i.satelliteAt, i.timeZone)}`, kind: 'live', frameAt: i.satelliteAt.getTime() } : { text: `${word} · LIVE`, kind: 'live' }
  }
@@ -887,6 +1443,191 @@ index 3b58cf2..e8331d7 100644
    { host: 'this app (/api/nhc)', who: 'this app', learns: 'nothing: it asks the National Hurricane Center for the active storms, and a storm\u2019s wind odds by the NHC\u2019s own link', when: 'the Surf page; which storm is near is worked out on the phone', trigger: 'if-you-tap' },
    { host: 'this app (/api/buoy)', who: 'this app', learns: 'a buoy number, never the venue', when: 'the surf row, and the water temperature at a buoy within 15 km; it reads NOAA NDBC', trigger: 'on-pin' },
    /* Batch FIX, Section 4: the water's temperature. The satellite only on the sea with no station near; the gauges by site number. */
+diff --git a/src/lib/noaa.ts b/src/lib/noaa.ts
+index ff210e4..4a17548 100644
+--- a/src/lib/noaa.ts
++++ b/src/lib/noaa.ts
+@@ -368,6 +368,8 @@ export async function fetchPredictions(
+     const curveSource: CurveSource = publishedAll.length > 0 ? 'published' : 'derived'
+     const extremesAll = extremesWide
+     const curveAll = publishedAll.length > 0 ? publishedAll : curveFromExtremes(extremesAll)
++    /* SIMPLE-8d-2d, 6.3: when this phone fetched the table, for the Tide page's freshness line. */
++    const live: Provenance = { kind: 'live', fetchedAt: new Date().toISOString() }
+     /*
+      * SAVED AHEAD (Batch CORE, Section 3.1; 15 Nov 5:22 PM on 5G: "Could not
+      * reach NOAA for tide predictions, and none is saved for this date"). One
+@@ -381,7 +383,7 @@ export async function fetchPredictions(
+       const ex = extremesAll.filter((e) => e.at.getTime() >= w.from && e.at.getTime() < w.to)
+       const cv = curveAll.filter((c) => c.at.getTime() >= w.from && c.at.getTime() < w.to)
+       if (ex.length < 2 || cv.length < 2) continue
+-      cache.set(`${stationId}|${w.begin}|${w.end}`, { status: 'ok', predictions: { extremes: ex, curve: cv, curveSource, provenance: { kind: 'live' } } })
++      cache.set(`${stationId}|${w.begin}|${w.end}`, { status: 'ok', predictions: { extremes: ex, curve: cv, curveSource, provenance: live } })
+       saveForecast(tideKey(stationId, w.begin, w.end), { extremes: ex, curve: cv, curveSource })
+     }
+     const w0 = windowOf(at)
+@@ -399,7 +401,7 @@ export async function fetchPredictions(
+ 
+     const result: PredictionsResult = {
+       status: 'ok',
+-      predictions: { extremes, curve, curveSource, provenance: { kind: 'live' } },
++      predictions: { extremes, curve, curveSource, provenance: live },
+     }
+     cache.set(key, result)
+     reportNetwork(true)
+diff --git a/src/lib/savedForecast.ts b/src/lib/savedForecast.ts
+index 345fbc4..933df61 100644
+--- a/src/lib/savedForecast.ts
++++ b/src/lib/savedForecast.ts
+@@ -124,7 +124,8 @@ export const tideKey = (stationId: string, begin: string, end: string): string =
+  * `live` needs no qualifier. `saved` always carries its age, and the age
+  * decides how loudly it is said.
+  */
+-export type Provenance = { kind: 'live' } | { kind: 'saved'; fetchedAt: string }
++/** `fetchedAt` on a live answer (SIMPLE-8d-2d, 6.3): when this phone fetched it, ISO; absent where a caller did not say. */
++export type Provenance = { kind: 'live'; fetchedAt?: string } | { kind: 'saved'; fetchedAt: string }
+ 
+ export type AgeMark = 'plain' | 'marked' | 'dimmed'
+ 
+diff --git a/src/lib/useBriefing.ts b/src/lib/useBriefing.ts
+index dd1ce8b..2be010b 100644
+--- a/src/lib/useBriefing.ts
++++ b/src/lib/useBriefing.ts
+@@ -21,6 +21,8 @@
+ import { useEffect, useMemo, useSyncExternalStore } from 'react'
+ import { getPosition, getTimes } from 'suncalc'
+ import { windsNear } from '../core/deckMotion.ts'
++import { FIRE_MODELS } from '../core/skyFire.ts'
++import { windAnswer } from '../core/freshLine.ts'
+ import { certainty, dayCall, eventCall, kt, moonOn, surfLine, surfTag, tideDay, windLevel, windTag, type CallRead, type Kind, type MoonDay, type SurfBar, type TideDay, type WindHourIn } from '../core/briefing.ts'
+ import { calmDirection } from './windNow.ts'
+ import { factorHere } from './beachFactorHere.ts'
+@@ -49,6 +51,9 @@ import { obsDue, skyObsFailed, skyObsKey, useSkyObs } from './useSkyObs.ts'
+ import { freshKey, keepFresh, STALE_AFTER_MS, type Answer } from './freshness.ts'
+ import { weatherFetchedAt, weatherMiss } from './weatherStore.ts'
+ 
++/** SIMPLE-8d-2d, 6.3: the service the briefing's wind came from. */
++export type WindFrom = 'open-meteo' | 'nws'
++
+ /** The drone the home and the menu read the wind against: the kit's, the lowest wind rating. */
+ export interface BriefingDrone {
+   name: string
+@@ -92,6 +97,11 @@ export interface Briefing {
+   facing: number | null
+   /** When the newest forecast in it arrived, ms; null before any did. */
+   checkedAt: number | null
++  /** SIMPLE-8d-2d, 6.3: which service answered `wx` (Open-Meteo, or the NWS fallback) and when this phone fetched it, ms; null not known. */
++  wxFrom?: WindFrom | null
++  wxAt?: number | null
++  /** SIMPLE-8d-2c, 6.3: the models the sky's answer holds numbers from (src/lib/skyFireData.ts byModel keeps only those), FIRE_MODELS order; absent before it arrived. */
++  skyModels?: string[]
+   /** The next event's observations are due and not in yet: its call is not settled (Batch J, Section 6). */
+   obsPending?: boolean
+   /** The week by the hour (wind, air, the sky's code, rain): the home's weather block (Batch M). */
+@@ -139,7 +149,8 @@ function eventsOn(iso: string, venue: LatLon, timeZone: string): Record<Kind, Da
+  */
+ interface BriefInputs {
+   fire?: { week: Record<Kind, FirePaths | null> }
+-  sea?: { marine: Hourly | null; wind: Hourly | null }
++  /** `windFrom`/`windAt` (SIMPLE-8d-2d, 6.3): which service answered the wind (Open-Meteo, or the NWS fallback) and when this phone fetched it. */
++  sea?: { marine: Hourly | null; wind: Hourly | null; windFrom?: WindFrom | null; windAt?: number | null }
+   /** The beach's facing; undefined until the map's sea polygons have answered. */
+   facing?: number | null
+   stations?: StationSky[]
+@@ -327,7 +338,8 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
+       const w = nws ?? omWind
+       const nwsAt = nws === null ? null : Date.now()
+       const had = inputs.get(key)?.sea
+-      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null } })
++      /* SIMPLE-8d-2d, 6.3: which service answered is kept with the wind, so the Drone page's freshness line names it; a kept older answer keeps its own. */
++      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null, ...windAnswer(nwsAt, omWind !== null, omAt, had) } })
+       /*
+        * Batch SIMPLE-5, Section 0: the beach's facing is asked beside the
+        * forecast, not inside its answer: it reads the map's sea polygons, which
+@@ -596,6 +608,7 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
+     }
+     const times = [f, s].filter((x) => x !== null)
+     const fetched = f === null ? [] : [f.week.sunrise, f.week.sunset].map((x) => x?.fetchedAt).filter((t): t is number => typeof t === 'number')
++    const skyModels = f === null ? [] : FIRE_MODELS.filter((m) => [f.week.sunrise, f.week.sunset].some((x) => (x?.byModel[m]?.length ?? 0) > 0))
+     const obsMissing = obs === null && !obsFailed
+     const obsPending = obsDue(nextEvent, now) && (obsMissing || (soon && got?.stations === undefined))
+     /* Section 0: whether each part has answered (or said why not), so a screen can wait for a whole answer rather than draw half of one. */
+@@ -619,7 +632,7 @@ export function useBriefing(venue: LatLon | null, timeZone: string, now: Date, o
+       tide: stationId === null ? [] : [freshKey('brief-tides', `${key}@${stationId}`)],
+     }
+     const drama = !sky || nextEvent === null ? null : dramaNow(at, now, st, { read: satFor(lat, lon, nextEvent.getTime())?.read ?? null, event: nextEvent }, obs?.profile?.windsByHour ?? null)
+-    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), obsPending, wx: s?.wind ?? null, turns: ext ?? [], settled, fresh, drama }
++    return { status: times.length === (sky ? 2 : 1) ? 'ready' : 'loading', days, facing, checkedAt: fetched.length === 0 ? null : Math.max(...fetched), skyModels, obsPending, wx: s?.wind ?? null, wxFrom: s?.windFrom ?? null, wxAt: s?.windAt ?? null, turns: ext ?? [], settled, fresh, drama }
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [key, lat, lon, got, version, stationList, satEvent, tideNone, obs, nextEvent, soon, sky, today, timeZone, now, scope, stationId, stationsEvent, obsKey, obsFailed])
+ }
+diff --git a/src/lib/useWindPage.ts b/src/lib/useWindPage.ts
+index 16537cc..d85ef9e 100644
+--- a/src/lib/useWindPage.ts
++++ b/src/lib/useWindPage.ts
+@@ -10,7 +10,10 @@ import { useBriefWind } from './useBriefWind.ts'
+ import { useStationObs, type StationNow } from './useStationObs.ts'
+ import { spotWater, type SpotWater } from './waterNear.ts'
+ import { droneWindAt, oneWindPage, type WindNow } from './windNow.ts'
+-import { fetchMeasuredWind, fetchWindModels, WIND_MODELS, type Measured, type WindModels } from './windModelsData.ts'
++import { fetchMeasuredWind, fetchWindModels, WIND_MODELS, windModelsUrl, type Measured, type WindModels } from './windModelsData.ts'
++import { briefWindUrl } from './tideSheetData.ts'
++import { weatherFetchedAt } from './weatherStore.ts'
++import { windModels } from '../core/freshLine.ts'
+ 
+ /*
+  * THE ONE WIND PAGE'S NUMBERS (SIMPLE-8, 4.12): what Wind › Charts and Surf ›
+@@ -45,6 +48,8 @@ export interface WindPageData {
+   facing: FacingState
+   stationObs: StationNow | null
+   asking: boolean
++  /** SIMPLE-8d-2d, 6.3: the freshness line's inputs for the series drawn (src/core/freshLine.ts): when this phone fetched it, ms, and the model ids it holds numbers from. */
++  fresh: { fetchedAt: number | null; models: string[] }
+ }
+ 
+ const facingOf = (w: SpotWater | null): FacingState => (w === null ? null : w.kind === 'ocean' || w.kind === 'bay' ? w.facing : w.kind === 'unknown' ? 'unavailable' : 'inland')
+@@ -97,6 +102,13 @@ export function useWindPage(venue: LatLon, strip: WindStrip | null = null): Wind
+         ? { id: measured.source, label: measured.source, mps: measured.mps, fromDeg: measured.fromDeg, at: measured.at, heightM: null }
+         : null
+   const agree = models === null || i0 < 0 ? null : modelsAgreeing(WIND_MODELS.map((m) => models.perModel[m]?.[i0] ?? null), models.byLevel.ground[i0]?.median ?? null)
+-  return { now, span, shared, hours: picked.hours, source: picked.from ?? 'models', aloft, station, agree, water: w, loaded, facing: facingOf(w), stationObs, asking: brief === undefined && loaded === null }
++  /* The forecast is Open-Meteo's own pick (briefWindUrl asks no models=); the models' median names the ones that said this hour; the map's strip has no fetch time here. */
++  const fresh =
++    picked.from === 'forecast'
++      ? { fetchedAt: weatherFetchedAt(briefWindUrl(venue)), models: windModels('open-meteo') }
++      : picked.from === 'models' && models !== null
++        ? { fetchedAt: weatherFetchedAt(windModelsUrl(venue)), models: WIND_MODELS.filter((m) => (models.perModel[m] ?? []).some((v) => v !== null)) }
++        : { fetchedAt: null, models: [] }
++  return { now, span, shared, hours: picked.hours, source: picked.from ?? 'models', aloft, station, agree, water: w, loaded, facing: facingOf(w), stationObs, asking: brief === undefined && loaded === null, fresh }
+ }
+ 
+diff --git a/src/styles/app.css b/src/styles/app.css
+index 112b3fd..12a4f1c 100644
+--- a/src/styles/app.css
++++ b/src/styles/app.css
+@@ -18357,6 +18357,23 @@ canvas.rstrip__radar {
+   text-align: center;
+   opacity: 0.75;
+ }
++/* SIMPLE-8d-2c, 6.3: the freshness line (src/components/FreshLine.tsx), the same on every forecast page, at the end of the scroll. */
++.freshline {
++  margin: 14px 0 0;
++  font-size: var(--text-xs);
++  text-align: center;
++  color: var(--white);
++  opacity: 0.75;
++}
++/* SIMPLE-8d-2e: the tap that shows the exact time; the line's own look, a full-size target. */
++.freshline__tap {
++  min-height: 44px;
++  padding: 0 8px;
++  border: 0;
++  background: transparent;
++  color: inherit;
++  font: inherit;
++}
+ .dpage__link {
+   min-height: 44px;
+   padding: 0;
 diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
 index b362061..8ed9316 100644
 --- a/src/styles/home-tiles.css
@@ -918,7 +1659,7 @@ index b362061..8ed9316 100644
 +}
 diff --git a/tests/gmgsi.test.ts b/tests/gmgsi.test.ts
 new file mode 100644
-index 0000000..5e6d3e3
+index 0000000..8eeedfb
 --- /dev/null
 +++ b/tests/gmgsi.test.ts
 @@ -0,0 +1,75 @@
@@ -956,7 +1697,7 @@ index 0000000..5e6d3e3
 +  })
 +  it('the tag names the source and the frame', () => {
 +    const at = new Date('2026-12-22T16:00:00Z')
-+    expect(sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: at, satelliteWord: CLOUD_SOURCE_WORD.gmgsi, timeZone: 'America/New_York' }).text).toBe('GMGSI · 11:00a')
++    expect(sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: at, satelliteWord: CLOUD_SOURCE_WORD.gmgsi, timeZone: 'America/New_York' }).text).toBe('GLOBAL SATELLITE · INFRARED · 11:00a')
 +    expect(sourceTag({ layer: 'clouds', range: 'live', satellite: true, satelliteAt: new Date('2026-12-22T17:20:00Z'), satelliteWord: CLOUD_SOURCE_WORD.goes, timeZone: 'America/New_York' }).text).toBe('GOES-EAST · 12:20p')
 +  })
 +})
