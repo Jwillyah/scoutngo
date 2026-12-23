@@ -13,7 +13,7 @@
 import { yoursChanged } from './backup.ts'
 import type { PhotoFacts } from '../core/exif.ts'
 import { zonedTimeToUtc } from '../core/timezone.ts'
-import { stepMiss, stepsOfWords, STEP_WORD, type SkyStep } from '../core/skyStep.ts'
+import { callGrade, GRADE_WORD, stepMiss, stepsOfWords, stepsShown, STEP_WORD, type SkyStep } from '../core/skyStep.ts'
 
 export const FIRE_LOG_KEY = 'scoutngo.fireLog.v1'
 
@@ -52,6 +52,18 @@ export const forecastSteps = stepsOfWords
 /** A hit: the rating's step inside the forecast's steps (an old "Color unlikely" is 1-2, so either is a hit). */
 export function ratingHit(rating: SkyRating, said: { lo: SkyStep; hi: SkyStep }): boolean {
   return stepMiss(RATING_STEP[rating], said) === 0
+}
+
+/**
+ * A rated entry's graded call, for the log (SIMPLE-8d-2g 2): "called 1–2 ·
+ * within one step", the call's range as it was kept, never rounded to one
+ * number; null with no rating or no call kept.
+ */
+export function entryGraded(e: Pick<FireEntry, 'rating' | 'forecast'>): string | null {
+  const said = stepsOfWords(e.forecast)
+  if (e.rating == null || said === null) return null
+  const r = RATING_STEP[e.rating]
+  return `called ${stepsShown(said)} · ${GRADE_WORD[callGrade(said, { lo: r, hi: r })]}`
 }
 
 /** When the photo was taken, ms: its own offset when the camera wrote one, else its wall clock read in the spot's zone; null when it did not say. */

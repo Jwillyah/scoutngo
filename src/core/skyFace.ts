@@ -73,6 +73,8 @@ export interface EventFaceIn {
   clock: (d: Date) => string
   /** The page's clock: with it, a gap nothing can read yet is said as when the satellite looks (SIMPLE-8, 4.4). */
   now?: Date
+  /** SIMPLE-8d-2e 3: the airport reported clear in the last 2 h (src/core/briefing.ts stationSaysClear); it wins over a model's thin low or mid band. */
+  stationClear?: boolean
 }
 
 export interface EventFace {
@@ -108,7 +110,7 @@ export function eventFace(f: EventFaceIn): EventFace {
   const gap = read?.confirmed === true ? 'open' : (lead?.gap ?? null)
   const fogAtEvent = fog === null ? null : { level: fog.hour.level, kind: fog.hour.kind }
   const callWhy = plainReason(read?.why ?? null)
-  const scene = skyScene({ kind: f.kind, sunAzDeg: f.sun?.azimuth ?? null, sunAltDeg: f.sun?.altitude ?? null, call, why: callWhy, layers, gap, fog: fogAtEvent, facingDeg: f.facingDeg, miles: f.miles })
+  const scene = skyScene({ kind: f.kind, sunAzDeg: f.sun?.azimuth ?? null, sunAltDeg: f.sun?.altitude ?? null, call, why: callWhy, layers, gap, fog: fogAtEvent, facingDeg: f.facingDeg, miles: f.miles, stationClear: f.stationClear === true })
   /* ONE why line: the fog's drop, else the gap the call was refused on, else the station's doubt, else the picture's own sentence (the call's). */
   const gapRaw = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
   /*

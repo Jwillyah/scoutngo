@@ -78,20 +78,40 @@ export function modelsSplit(read: StepEvidence): boolean {
 export function stepRange(read: StepEvidence | null | undefined): { lo: SkyStep; hi: SkyStep } | null {
   const step = skyStep(read)
   if (step === null || read == null) return null
-  /* SIMPLE-8d-2c 2.6: thin high cloud over a clear line, "could go 2–3". */
+  /* SIMPLE-8d-2c 2.6: thin high cloud over a clear line, "could go 2–3"; SIMPLE-8d-2f 2: no cloud at all, 1-2, said as the floor's note. */
   if (!modelsSplit(read)) return read.floor != null && read.floor.hi > step ? { lo: step, hi: read.floor.hi } : null
   return { lo: Math.max(1, step - 1) as SkyStep, hi: Math.min(5, step + 1) as SkyStep }
 }
 
-/** "could go 2–4"; null when the models agree. */
+/** "could go 2–4"; the floor's own note when it has one and the models agree (SIMPLE-8d-2f 2); null when they agree and no floor widens it. */
 export function confidenceLine(read: StepEvidence | null | undefined): string | null {
   const r = stepRange(read)
-  return r === null ? null : `could go ${r.lo}–${r.hi}`
+  if (r === null || read == null) return null
+  return read.floor?.note != null && !modelsSplit(read) ? read.floor.note : `could go ${r.lo}–${r.hi}`
 }
 
-/** What a fire-log entry stores for the call: "Good · 4/5" (stepsOfWords reads it back). */
-export function stepStored(step: SkyStep): string {
-  return `${STEP_WORD[step]} · ${step}/5`
+/** What a fire-log entry stores for the call: "Good · 4/5", a range "Flat · 1–2/5" (stepsOfWords reads both back). */
+export function stepStored(step: SkyStep, hi: SkyStep = step): string {
+  return hi > step ? `${STEP_WORD[step]} · ${step}–${hi}/5` : `${STEP_WORD[step]} · ${step}/5`
+}
+
+/**
+ * The steps the record grades a call by (SIMPLE-8d-2f 2): its step, except
+ * the no-cloud 1 (the floor with a note, src/core/skyFloor.ts), graded 1-2:
+ * the thin high cloud no model had. Model splits ("could go 2–4") are still
+ * graded by the step alone.
+ */
+export function recordSteps(read: StepEvidence | null | undefined): { lo: SkyStep; hi: SkyStep } | null {
+  const step = skyStep(read)
+  if (step === null || read == null) return null
+  const r = read.floor?.note != null && !modelsSplit(read) ? stepRange(read) : null
+  return r ?? { lo: step, hi: step }
+}
+
+/** The call as the fire log keeps it ("Flat · 1–2/5"); null with no call. */
+export function stepRecorded(read: StepEvidence | null | undefined): string | null {
+  const r = recordSteps(read)
+  return r === null ? null : stepStored(r.lo, r.hi)
 }
 
 /**
@@ -102,10 +122,11 @@ export function stepStored(step: SkyStep): string {
  */
 export function stepsOfWords(words: string | null | undefined): { lo: SkyStep; hi: SkyStep } | null {
   if (words == null) return null
-  const n = /·\s*([1-5])\/5\s*$/.exec(words)
+  const n = /·\s*([1-5])(?:\s*[–-]\s*([1-5]))?\/5\s*$/.exec(words)
   if (n !== null) {
     const s = Number(n[1]) as SkyStep
-    return { lo: s, hi: s }
+    const hi = n[2] === undefined ? s : (Number(n[2]) as SkyStep)
+    return { lo: s, hi: hi >= s ? hi : s }
   }
   if (/\bunlikely\b/i.test(words)) return { lo: 1, hi: 2 }
   if (/\blikely\b/i.test(words)) return { lo: 4, hi: 4 }
@@ -116,7 +137,29 @@ export function stepsOfWords(words: string | null | undefined): { lo: SkyStep; h
 
 /** How far a rated step sits from a forecast's steps: 0 inside the range, else the steps to its nearer end. */
 export function stepMiss(rated: SkyStep, said: { lo: SkyStep; hi: SkyStep }): number {
-  return rated < said.lo ? said.lo - rated : rated > said.hi ? rated - said.hi : 0
+  return rangeMiss(said, { lo: rated, hi: rated })
+}
+
+/** How far what the sky did (a range, "2-2.5") sits from the call's steps: 0 when they overlap, else the gap. */
+export function rangeMiss(said: { lo: number; hi: number }, truth: { lo: number; hi: number }): number {
+  return Math.max(0, said.lo - truth.hi, truth.lo - said.hi)
+}
+
+/**
+ * THE GRADE (SIMPLE-8d-2g 2; Jwilly, 23 Dec): a hit when the truth is inside
+ * the call's steps (a ranged call, "1, could be 2", is 1-2), within one step
+ * when it is one outside, else a miss.
+ */
+export type CallGrade = 'hit' | 'near' | 'miss'
+export const GRADE_WORD: Record<CallGrade, string> = { hit: 'called right', near: 'within one step', miss: 'missed' }
+export function callGrade(said: { lo: number; hi: number }, truth: { lo: number; hi: number }): CallGrade {
+  const m = rangeMiss(said, truth)
+  return m === 0 ? 'hit' : m <= 1 ? 'near' : 'miss'
+}
+
+/** The call's steps as the record shows them, the range as it is: "1–2", "3". */
+export function stepsShown(said: { lo: SkyStep; hi: SkyStep }): string {
+  return said.hi > said.lo ? `${said.lo}–${said.hi}` : `${said.lo}`
 }
 
 /*

@@ -22,7 +22,7 @@
  *
  * Words are facts on a scale: Likely, Possible, Little. Never a promise.
  */
-import { AFTERGLOW_FROM, antiSolar, apartDeg, OPPOSITE_SPREAD_DEG, readAfterglow } from './afterglow.ts'
+import { AFTERGLOW_FROM, antiSolar, apartDeg, BELT_SCORE, OPPOSITE_SPREAD_DEG, readAfterglow } from './afterglow.ts'
 import { bearingBetween, destinationPoint, distanceMeters, type LatLon } from './geo.ts'
 import { compassPoint } from './field.ts'
 import { SKY_FACE_SUN_ONLY } from '../config/flags.ts'
@@ -172,8 +172,9 @@ export function scoreGrid(points: readonly PointSky[], sunAzDeg: number, farLow:
     const opposite = points.filter((q) => q !== p && distanceMeters(p, q) / 1000 <= CANVAS_REACH_KM && apartDeg(bearingBetween(p, q), anti) <= OPPOSITE_SPREAD_DEG)
     const observed = seen === null || (seen.satAsked && (p.satPatch === true || opposite.some((q) => q.satPatch === true))) || (seen.stationCover ?? 0) >= AFTERGLOW_FROM
     const ag = blocked || !observed ? null : readAfterglow({ opposite: [p, ...opposite], sunLow: lows.length === 0 ? [p.low] : lows })
+    /* SIMPLE-8d-2e 3: the Belt of Venus is its own line and never raises the score; only pink on cloud does. */
     const glow = ag?.score ?? 0
-    const score = Math.max(sunScore, glow)
+    const score = Math.max(sunScore, ag?.fires === true ? glow : 0)
     const word: ColorWord = score >= LIKELY_FROM ? 'Likely' : score >= POSSIBLE_FROM ? 'Possible' : 'Little'
     const sunWhy = [
       blocked ? 'low deck overhead' : patch || overhead >= 0.8 ? 'patch overhead' : nearBest >= 0.8 ? `patch to the ${toward}` : upper(p) < 10 && nearBest < 0.3 ? ((seen?.stationCover ?? 0) >= CANVAS_FROM && seen?.stationLine ? seen.stationLine : 'clear sky') : 'thin cloud',
@@ -323,7 +324,7 @@ export function rankSpots(grid: readonly ScoredPoint[], spots: readonly SpotIn[]
       /* Facing the opposite half of the sky (Batch NOW, Section 0): its pink, water in front a little more. */
       const anti = antiSolar(sunAzDeg)
       const facesAway = s.facing !== null && apart(s.facing, anti) <= AWAY_HALF_DEG
-      const glow = facesAway && g.glow > 0 ? g.glow + (s.water && g.glowFires ? WATER_BONUS : 0) : 0
+      const glow = facesAway && g.glowFires && g.glow > 0 ? g.glow + (s.water ? WATER_BONUS : 0) : 0
       const byGlow = glow > base + bonus
       const score = Math.min(1, byGlow ? glow : base + bonus)
       const word: ColorWord = score >= LIKELY_FROM ? 'Likely' : score >= POSSIBLE_FROM ? 'Possible' : 'Little'
@@ -335,7 +336,9 @@ export function rankSpots(grid: readonly ScoredPoint[], spots: readonly SpotIn[]
         km: from === null ? null : distanceMeters(from, s.at) / 1000,
       }
       const look = compassPoint(anti)
-      const why = byGlow
+      /* SIMPLE-8d-2e 3: the Belt of Venus a line of its own for a spot facing it, its score untouched. */
+      const belt = !byGlow && facesAway && g.belt && base + bonus < BELT_SCORE
+      const why = byGlow || belt
         ? [g.glowFires ? `pink on the clouds ${look}` : `Belt of Venus ${look}`, s.water ? 'over the water' : 'facing that way']
         : word === 'Little'
           ? /* Batch LIVE, Section 8.2: a Little says why. */

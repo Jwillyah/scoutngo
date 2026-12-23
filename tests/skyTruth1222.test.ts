@@ -2,15 +2,16 @@ import { readFileSync } from 'node:fs'
 import { getPosition, getTimes } from 'suncalc'
 import { describe, expect, it } from 'vitest'
 import { facesTheSun, offset, rankSpots, scoreGrid, type PointSky, type RankedSpot } from '../src/core/bestSky.ts'
-import { eventCall, type CallRead } from '../src/core/briefing.ts'
+import { eventCall, stationSaysClear, type CallRead } from '../src/core/briefing.ts'
 import { betterAt, betterHeadline } from '../src/core/colorTonightLines.ts'
 import { colorWindowOf, upperCloudPct, UPPER_PRESENT_PCT, widenWindow, windowEdge } from '../src/core/colorWindow.ts'
 import type { FireVerdict } from '../src/core/fireOutlook.ts'
 import { colorEdge, COLOR_EDGE_DEG, twilightEdge } from '../src/core/lastLight.ts'
-import { skyFloor } from '../src/core/skyFloor.ts'
+import { CLEAN_GRADIENT, HAZE_NOTE, HAZE_WHY, NO_CLOUD_NOTE, skyFloor } from '../src/core/skyFloor.ts'
 import { freezeWords, frozenStepOf } from '../src/core/skyFreeze.ts'
 import { lightMarks, lightTimeline } from '../src/core/skyPage.ts'
-import { confidenceLine, skyStep } from '../src/core/skyStep.ts'
+import { confidenceLine, recordSteps, skyStep, stepRecorded, type StepEvidence } from '../src/core/skyStep.ts'
+import { skyScene } from '../src/core/skyScene.ts'
 import { formatClock } from '../src/core/timezone.ts'
 import { STARTER_SPOTS } from '../src/data/bestSkySpots.ts'
 import { SURF_SPOTS } from '../src/data/surfSpots.ts'
@@ -164,24 +165,53 @@ describe('2.4: with high or mid cloud, the window opens at the sun −8° (mirro
 /* ------------------------------------------------------------------ 2.6 */
 describe('2.6: the sky floor', () => {
   const clear = Array(8).fill(0)
-  it('clear low and mid toward the sun, clean air: at least 2 ("a pastel glow")', () => {
-    expect(skyFloor({ lineCover: clear, lineHigh: clear, aod: null })).toMatchObject({ lo: 2, hi: 2 })
+  /* SIMPLE-8d-2e 3 (22 Dec sunset, clear, called 2): no cloud at all is 1, "Clean gradient"; it was 2 on 6ed3e63. */
+  it('clear toward the sun with no thin cloud and clean air: 1, a clean gradient (no longer 2)', () => {
+    /* SIMPLE-8d-2f 2: the 1 is graded 1-2 and carries its second line. */
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: null })).toMatchObject({ lo: 1, hi: 2, why: CLEAN_GRADIENT, note: NO_CLOUD_NOTE })
+    expect(skyFloor({ lineCover: clear, lineHigh: [5, 9, 0, 0, 0, 0, 0, 0], aod: 0.1 })?.lo).toBe(1)
+  })
+  it('thin mid cloud toward the sun: 2, a pastel glow', () => {
+    expect(skyFloor({ lineCover: [12, 0, 0, 0, 0, 0, 0, 0], lineHigh: clear, lineMid: [12, 0, 0, 0, 0, 0, 0, 0] })).toMatchObject({ lo: 2, hi: 2 })
+  })
+  /* SIMPLE-8d-2g 2 (Jwilly, 23 Dec): haze lifts a no-cloud call to "1, could be 2" only above about 0.3, never to a plain 2. It was 2 from 0.25. */
+  it('real haze (a known AOD over 0.3) with no cloud: 1, could be 2, graded 1-2, never a plain 2', () => {
+    for (const aod of [0.31, 0.4, 0.49]) expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod })).toEqual({ lo: 1, hi: 2, why: HAZE_WHY, note: HAZE_NOTE })
+    for (const aod of [0.25, 0.28, 0.3]) expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod })).toMatchObject({ lo: 1, why: CLEAN_GRADIENT })
+    const hazy: StepEvidence = { call: 'Skip', agree: 0, of: 5, meanLit: false, floor: skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: 0.35 }) }
+    expect(skyStep(hazy)).toBe(1)
+    expect(confidenceLine(hazy)).toBe(HAZE_NOTE)
+    expect(recordSteps(hazy)).toEqual({ lo: 1, hi: 2 })
+    expect(stepRecorded(hazy)).toBe('Flat · 1–2/5')
+  })
+  it('an airport clear report in the last 2 h wins over a model\'s mid cloud, never over high cloud (above what it sees)', () => {
+    const mid = { lineCover: [12, 0, 0, 0, 0, 0, 0, 0], lineHigh: clear, lineMid: [12, 0, 0, 0, 0, 0, 0, 0] }
+    expect(skyFloor(mid, true)?.lo).toBe(1)
+    expect(skyFloor({ ...mid, lineHigh: [30, 0, 0, 0, 0, 0, 0, 0] }, true)?.lo).toBe(2)
+    const at = new Date('2026-12-22T20:51:00Z')
+    const clr = { sky: { station: 'KORF', clear: true, groups: [] }, at }
+    expect(stationSaysClear(clr, new Date(at.getTime() + 119 * 60_000))).toBe(true)
+    expect(stationSaysClear(clr, new Date(at.getTime() + 121 * 60_000))).toBe(false)
+    expect(stationSaysClear({ ...clr, sky: { station: 'KORF', clear: false, groups: [{ amount: 'FEW', baseFt: 9000 }] } } as never, at)).toBe(false)
   })
   it('thin high cloud overhead or toward the sun: 2, could go 2-3', () => {
     expect(skyFloor({ lineCover: clear, lineHigh: [30, 20, 0, 0, 0, 0, 0, 0], aod: 0.08 })).toMatchObject({ lo: 2, hi: 3 })
   })
-  it('a deck on the line, or hazy air, or nothing said: no floor', () => {
+  it('a deck on the line, or murky air, or nothing said: no floor', () => {
     expect(skyFloor({ lineCover: [10, 90, 90, 90, 90, 90, 90, 90], lineHigh: clear })).toBeNull()
     expect(skyFloor({ lineCover: clear, lineHigh: clear, aod: 0.5 })).toBeNull()
     expect(skyFloor({ lineCover: Array(8).fill(null) })).toBeNull()
   })
   const verdict = (lineCover: number[], lineHigh: number[]): FireVerdict =>
     ({ word: 'unlikely', line: 'Color unlikely: no clouds to catch the light', agree: 0, of: 5, perLayer: [], models: [], sky: { model: 'sky', layers: [] }, why: 'none', station: null, afterglow: null, lineCover, lineHigh, aod: null }) as unknown as FireVerdict
-  it('through the call: a clear Skip is 2 (it was 1 on the old code), the why says the glow', () => {
+  it('through the call: a clear Skip with nothing thin is 1, "clean gradient"; thin high is 2, the why says the glow', () => {
     const r = eventCall(verdict(clear, clear), 'sunset', sunset21, new Date(sunset21.getTime() - 90 * 60_000), null, { venue: OCEANFRONT } as never)
     expect(r.call).toBe('Skip')
-    expect(skyStep(r)).toBe(2)
-    expect(r.why).toMatch(/pastel glow/)
+    expect(skyStep(r)).toBe(1)
+    expect(r.why).toMatch(/clean gradient/)
+    const high = eventCall(verdict(clear, [25, 0, 0, 0, 0, 0, 0, 0]), 'sunset', sunset21, new Date(sunset21.getTime() - 90 * 60_000), null, { venue: OCEANFRONT } as never)
+    expect(skyStep(high)).toBe(2)
+    expect(high.why).toMatch(/pastel glow/)
     const thin = eventCall(verdict(clear, [25, 0, 0, 0, 0, 0, 0, 0]), 'sunset', sunset21, new Date(sunset21.getTime() - 90 * 60_000), null, { venue: OCEANFRONT } as never)
     expect(confidenceLine(thin)).toBe('could go 2–3')
   })
@@ -190,5 +220,28 @@ describe('2.6: the sky floor', () => {
     const r: CallRead = eventCall(verdict(lid, clear), 'sunset', sunset21, new Date(sunset21.getTime() - 30 * 60_000), null, { venue: OCEANFRONT, sky: { sky: { station: 'KORF', groups: [{ amount: 'OVC', baseFt: 1200 }] }, at: new Date(sunset21.getTime() - 40 * 60_000) } } as never)
     expect(r.floor ?? null).toBeNull()
     expect(skyStep(r)).toBe(1)
+  })
+})
+
+/* ------------------------------------------------------------ 8d-2e 3 */
+describe('SIMPLE-8d-2e 3: the thin band and the Belt of Venus', () => {
+  const base = { kind: 'sunset' as const, sunAzDeg: 241, sunAltDeg: -1, gap: null, fog: null, facingDeg: null, miles: true }
+  const icon = { layer: 'low' as const, baseFt: 3000, cover: 6, lit: false, measured: false, by: null }
+  it('a model\'s thin low band is answered by an airport clear report in the last 2 h; thin high is not (above what it sees)', () => {
+    expect(skyScene({ ...base, call: 'Skip', layers: [icon] })!.sentence).toBe('Only a thin cloud band low on the horizon.')
+    expect(skyScene({ ...base, call: 'Skip', layers: [icon], stationClear: true })!.sentence).toBe('No cloud to light.')
+    const high = { ...icon, layer: 'high' as const, baseFt: 25000 }
+    expect(skyScene({ ...base, call: 'Skip', layers: [high], stationClear: true })!.sentence).toBe('Only a thin cloud band low on the horizon.')
+  })
+  it('the Belt of Venus alone never raises a point\'s score; pink on cloud still does', () => {
+    /* A clear sky everywhere, the light in: the opposite sky is the Belt. */
+    const pts = [0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2, 3, 4].map((j) => ({ lat: 36.8 + i * 0.05, lon: -76.2 + j * 0.05, low: 0, mid: 0, high: 0 })))
+    const g = scoreGrid(pts, 241, null, null)
+    const mid = g[12]
+    expect(mid.belt).toBe(true)
+    /* Its own line ("Belt of Venus …"), its glow kept for the pink-over-the-ocean line; the score is the sun side's alone (0.2 on 6ed3e63). */
+    expect(mid.why[0]).toMatch(/^Belt of Venus /)
+    expect(mid.score).toBe(mid.sunScore)
+    expect(mid.score).toBe(0)
   })
 })

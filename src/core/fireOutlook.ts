@@ -358,6 +358,8 @@ export interface FireVerdict {
   lineCover?: (number | null)[]
   /** SIMPLE-8d-2c 2.6: the models' mean high cloud at each point of the sun's line (the sky floor, src/core/skyFloor.ts). */
   lineHigh?: (number | null)[]
+  /** SIMPLE-8d-2e 3: the models' mean mid cloud at each point of the sun's line (the sky floor's thin mid). */
+  lineMid?: (number | null)[]
   /** The aerosol the verdict was worked with; null: the clean-air 0.1, assumed. */
   aod?: number | null
   /** SIMPLE-8d-2c 2.4: the most mid or high cloud any model has at the event's hour or the colour edge's (src/core/colorWindow.ts), set by src/lib/keptVerdict.ts. */
@@ -399,7 +401,7 @@ export function fireVerdict(paths: readonly ModelPath[], ctx: FireContext): Fire
       : skyLayer !== undefined
         ? `Color unlikely: only ${perLayer.find((x) => x.layer === skyLayer.layer)?.agree ?? 0} of ${of} models see lit ${LAYER_WORD[skyLayer.layer]}`
         : `Color unlikely: ${WHY_WORDS[why ?? 'none']}`
-  return { word, line, agree, of, perLayer, models, sky, why, station: stationRead(ctx.station, ctx.event), afterglow: glow, lineCover: mp.samples.map((s) => lowMid(s.low, s.mid)), lineHigh: mp.samples.map((s) => s.high ?? null), aod: ctx.aod ?? null }
+  return { word, line, agree, of, perLayer, models, sky, why, station: stationRead(ctx.station, ctx.event), afterglow: glow, lineCover: mp.samples.map((s) => lowMid(s.low, s.mid)), lineHigh: mp.samples.map((s) => s.high ?? null), lineMid: mp.samples.map((s) => s.mid ?? null), aod: ctx.aod ?? null }
 }
 
 function verdictAfterglow(paths: readonly ModelPath[], models: readonly ModelRead[], mp: ModelPath, ctx: FireContext): FireAfterglow | null {

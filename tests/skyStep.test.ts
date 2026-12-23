@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { callStrip, confidenceLine, skyStep, stepDots, stepMiss, stepRange, stepsOfWords, stepStored, STEP_WORD, type SkyStep, type StepEvidence } from '../src/core/skyStep.ts'
+import { callGrade, callStrip, confidenceLine, recordSteps, skyStep, stepDots, stepMiss, stepRange, stepRecorded, stepsOfWords, stepStored, STEP_WORD, type SkyStep, type StepEvidence } from '../src/core/skyStep.ts'
+import { NO_CLOUD_NOTE, skyFloor } from '../src/core/skyFloor.ts'
+import { entryGraded, ratingHit } from '../src/lib/fireLog.ts'
 import { markStep, MARK_EVERY_MS, SKY_STEPS_KEY, stepMarks, stepsKey } from '../src/lib/skyCallSteps.ts'
 import { parseFireLog, RATING_LABEL, RATING_STEP, RATINGS } from '../src/lib/fireLog.ts'
 import { formatShortHour, wallClock } from '../src/core/timezone.ts'
@@ -214,5 +216,60 @@ describe('the logged evenings on the 5-step scale', () => {
     expect(graded.filter((g) => g.miss === 0).length).toBe(2)
     expect(graded.filter((g) => g.miss <= 1).length).toBe(8)
     expect(graded.filter((g) => g.miss > 1).map((g) => g.day)).toEqual(['2026-12-04 sunset Norfolk'])
+  })
+})
+
+/* SIMPLE-8d-2f 2 (Jwilly, 22 Dec): with no cloud in any model, 1 with a second line, graded 1-2. */
+describe('the no-cloud 1: its second line and the record\'s 1-2', () => {
+  const clear = Array(8).fill(0)
+  const floor = skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: null })!
+  const read = r('Skip', 0, 5, { meanLit: false, floor })
+  it('the step stays 1; the second line is the note, not "could go 1–2"', () => {
+    expect(skyStep(read)).toBe(1)
+    expect(confidenceLine(read)).toBe(NO_CLOUD_NOTE)
+    expect(NO_CLOUD_NOTE).toBe('Could be 2 if thin high cloud shows up · look at the sky')
+  })
+  it('the record grades it 1-2, kept as "Flat · 1–2/5" and read back; a rating of 2 is a hit, 3 within one step', () => {
+    expect(recordSteps(read)).toEqual({ lo: 1, hi: 2 })
+    expect(stepRecorded(read)).toBe('Flat · 1–2/5')
+    expect(stepsOfWords('Flat · 1–2/5')).toEqual({ lo: 1, hi: 2 })
+    expect(ratingHit('little', stepsOfWords(stepRecorded(read))!)).toBe(true)
+    expect(stepMiss(3, stepsOfWords(stepRecorded(read))!)).toBe(1)
+  })
+  it('every other call is graded by its step alone (a split, thin high\'s 2-3)', () => {
+    expect(recordSteps(r('Maybe', 2, 5))).toEqual({ lo: 3, hi: 3 })
+    expect(stepRecorded(r('Maybe', 2, 5))).toBe('Some color · 3/5')
+    const thin = skyFloor({ lineCover: clear, lineHigh: [30, 0, 0, 0, 0, 0, 0, 0], aod: null })!
+    expect(recordSteps(r('Skip', 0, 5, { floor: thin }))).toEqual({ lo: 2, hi: 2 })
+    expect(confidenceLine(r('Skip', 0, 5, { floor: thin }))).toBe('could go 2–3')
+    expect(stepRecorded(null)).toBeNull()
+  })
+  it('haze only from a known aerosol figure: none (null) is no haze line and lifts nothing', () => {
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: null })?.why).not.toMatch(/haze/)
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear })?.lo).toBe(1)
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: 0.1 })?.why).not.toMatch(/haze/)
+    /* SIMPLE-8d-2g 2: real haze is above about 0.3 (Jwilly, 23 Dec); 0.22 and 0.3 are no haze line. */
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: 0.22 })?.lo).toBe(1)
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: 0.3 })?.why).not.toMatch(/haze/)
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: 0.32 })?.why).toMatch(/haze/)
+    expect(skyFloor({ lineCover: clear, lineHigh: clear, lineMid: clear, aod: 0.32 })?.lo).toBe(1)
+  })
+  /* SIMPLE-8d-2g 2 (Jwilly, 23 Dec): hit inside the range, within one step one outside, else a miss; the log shows the range as it was kept. */
+  it('the grade: a 1-2 call is a hit at 1 or 2, within one step at 3, a miss at 4; the log says the range', () => {
+    expect(callGrade({ lo: 1, hi: 2 }, { lo: 2, hi: 2 })).toBe('hit')
+    expect(callGrade({ lo: 1, hi: 2 }, { lo: 1, hi: 1 })).toBe('hit')
+    expect(callGrade({ lo: 1, hi: 2 }, { lo: 3, hi: 3 })).toBe('near')
+    expect(callGrade({ lo: 1, hi: 2 }, { lo: 4, hi: 4 })).toBe('miss')
+    expect(callGrade({ lo: 1, hi: 1 }, { lo: 3, hi: 3 })).toBe('miss')
+    expect(entryGraded({ rating: 'some', forecast: 'Flat · 1–2/5' })).toBe('called 1–2 · within one step')
+    expect(entryGraded({ rating: 'little', forecast: 'Flat · 1–2/5' })).toBe('called 1–2 · called right')
+    expect(entryGraded({ rating: 'good', forecast: 'Some color · 3/5' })).toBe('called 3 · within one step')
+    expect(entryGraded({ rating: null, forecast: 'Flat · 1–2/5' })).toBeNull()
+    expect(entryGraded({ rating: 'good', forecast: null })).toBeNull()
+  })
+  it('an airport clear report never takes the high cloud away', () => {
+    const high = { lineCover: clear, lineHigh: [12, 0, 0, 0, 0, 0, 0, 0], lineMid: clear }
+    expect(skyFloor(high, true)).toEqual(skyFloor(high, false))
+    expect(skyFloor(high, true)?.lo).toBe(2)
   })
 })

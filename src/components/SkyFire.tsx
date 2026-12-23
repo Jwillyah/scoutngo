@@ -16,14 +16,14 @@ import { useSkyCalls } from '../lib/useSkyCalls.ts'
 import { eventCall } from '../core/briefing.ts'
 import { colorWords } from '../core/homeDay.ts'
 import { colorHeadline } from '../core/skyPage.ts'
-import { skyStep, stepStored } from '../core/skyStep.ts'
+import { skyStep, stepRecorded } from '../core/skyStep.ts'
 import { litUntilDeg } from '../core/underLight.ts'
 import { showGuide, useBestView } from '../lib/useBestView.ts'
 import { bestViewOnMap, bestViewPlace } from '../core/bestView.ts'
 import { SKY_AGREE_BADGE } from '../config/flags.ts'
 import { useForecastDetails } from '../lib/forecastDetailsSetting.ts'
 import { formatClock } from '../core/timezone.ts'
-import { FIRST_ENTRY, OUTCOME_LABEL, OUTCOME_OF_RATING, photoTakenAt, RATING_LABEL, RATINGS, readFireLog, trackRecord, withEntry, writeFireLog, type FireEntry, type SkyRating } from '../lib/fireLog.ts'
+import { entryGraded, FIRST_ENTRY, OUTCOME_LABEL, OUTCOME_OF_RATING, photoTakenAt, RATING_LABEL, RATINGS, readFireLog, trackRecord, withEntry, writeFireLog, type FireEntry, type SkyRating } from '../lib/fireLog.ts'
 import { readPhotoFacts } from '../core/exif.ts'
 import { TruthLoop } from './TruthLoop.tsx'
 import { useOnline } from '../lib/useOnline.ts'
@@ -174,8 +174,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
       place: placeName,
       outcome: OUTCOME_OF_RATING[rating],
       rating,
-      /* What the page said for that event, when it is the one on it. Stored as the step, "Good · 4/5" (Batch SIMPLE-6 H12; src/core/skyStep.ts stepsOfWords reads it back, and the old words too). */
-      forecast: event !== null && Math.abs(event.getTime() - toLog.at.getTime()) < 60_000 ? (step === null ? (verdict?.line ?? null) : stepStored(step)) : (had?.forecast ?? null),
+      /* What the page said for that event, when it is the one on it. Stored as the step, "Good · 4/5", the no-cloud 1 as "Flat · 1–2/5" (SIMPLE-8d-2f 2; Batch SIMPLE-6 H12; src/core/skyStep.ts stepsOfWords reads it back, and the old words too). */
+      forecast: event !== null && Math.abs(event.getTime() - toLog.at.getTime()) < 60_000 ? (step === null ? (verdict?.line ?? null) : stepRecorded(callRead)) : (had?.forecast ?? null),
       photo: photo?.data ?? had?.photo ?? null,
       photoAt: photo === undefined ? (had?.photoAt ?? null) : photo.at,
     }
@@ -279,6 +279,8 @@ export function SkyFire({ venue, timeZone, placeName, at, now = () => new Date()
           <li key={e.id}>
             {e.photo === null ? null : <img src={e.photo} alt="" className="fire__thumb" />}
             {e.date} {e.event} · {e.place}: {e.rating == null ? OUTCOME_LABEL[e.outcome] : RATING_LABEL[e.rating]}
+            {/* SIMPLE-8d-2g 2: the graded call, its range as kept ("called 1–2 · within one step"). */}
+            {entryGraded(e) === null ? '' : ` · ${entryGraded(e)}`}
             {e.photo === null || e.photoAt == null ? '' : ` · photo ${formatClock(new Date(e.photoAt), timeZone)}`}
             {e.id === FIRST_ENTRY.id ? ' (entry #1)' : ''}
           </li>

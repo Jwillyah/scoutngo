@@ -69,6 +69,12 @@ export interface SkySceneIn {
   /** The call's own reason, plain (src/core/skyPage.ts plainReason): the sentence when the call refused a sky the models light. */
   why?: string | null
   layers: readonly SceneLayerIn[]
+  /**
+   * SIMPLE-8d-2e 3: the airport reported clear (CLR, SKC) in the last 2 h
+   * (src/core/briefing.ts stationSaysClear). It wins over a model's thin low
+   * or mid cloud for the sentence; high cloud is above what it can see.
+   */
+  stationClear?: boolean
   gap: 'open' | 'partial' | 'closed' | null
   /** The fog at the event; null when it could not be said. */
   fog: { level: FogLevel | null; kind: FogKind | null } | null
@@ -210,6 +216,20 @@ export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog
  */
 const callLights = (call: Call | null): boolean => call === 'Go' || call === 'Maybe'
 
+/*
+ * THE THIN BAND, AND WHO SAID IT (SIMPLE-8d-2e 3; 22 Dec sunset: "Only a thin
+ * cloud band low on the horizon" under a sky with none). It was ICON's
+ * cloud_cover_low at the spot's own point at 22 GMT (26% Norfolk, 44%
+ * Lynnhaven; ECMWF 1-6% low 70-110 km out), 4-7% in the models' mean, while
+ * KORF said CLR in every report from 16:51 to 22:51 GMT
+ * (measurements/2026-12-22-sky-replay-22-sunset.md). The layers some cover
+ * under the drawing line, less any low or mid one a clear airport report in
+ * the last 2 h has answered.
+ */
+export function thinLayers(s: Pick<SkySceneIn, 'layers' | 'stationClear'>, drawn: readonly SceneLayerIn[]): SceneLayerIn[] {
+  return s.layers.filter((l) => l.cover !== null && l.cover > 0 && !drawn.includes(l) && !(s.stationClear === true && !l.measured && (l.layer === 'low' || l.layer === 'mid')))
+}
+
 export function skyScene(s: SkySceneIn): SkySceneOut | null {
   const base = skyPicture({ sunAzDeg: s.sunAzDeg, sunAltDeg: s.sunAltDeg, deck: null, gap: null })
   if (base === null) return null
@@ -238,6 +258,6 @@ export function skyScene(s: SkySceneIn): SkySceneOut | null {
     fog,
     ground,
     glint,
-    sentence: refused ? (s.why ?? 'Not expected to light') : sceneSentence(s, layers, s.layers.some((l) => l.cover !== null && l.cover > 0 && !drawn.includes(l))),
+    sentence: refused ? (s.why ?? 'Not expected to light') : sceneSentence(s, layers, thinLayers(s, drawn).length > 0),
   }
 }

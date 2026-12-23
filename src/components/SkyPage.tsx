@@ -1,4 +1,5 @@
 import '../styles/sky.css'
+import { stationSaysClear } from '../core/briefing.ts'
 import { twilightEdge } from '../core/lastLight.ts'
 import { colourNowWords } from '../core/skyCall.ts'
 import { fogSay, fogWords as fogWords_ } from '../core/fogRisk.ts'
@@ -58,7 +59,7 @@ import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { lightBar } from '../core/skyLightBar.ts'
 import { darkOf, nightHead } from '../core/skyNightHead.ts'
 import { tonightDate } from '../core/moonNights.ts'
-import { stepStored } from '../core/skyStep.ts'
+import { stepRecorded } from '../core/skyStep.ts'
 import { LAYER_WORD } from '../core/skyColour.ts'
 import { MoonDrawing } from './MoonDrawing.tsx'
 import { ColorTonightCard, HowWasIt, LightBarCard, SkyTiles, type SkyTile } from './SkyGlassParts.tsx'
@@ -437,7 +438,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
      * ONE STATE (Batch SIMPLE-6, H13; src/core/skyFace.ts): the picture, its sentence, the why line and the
      * opposite sky's line all come from the one call. A layer is lit only under a call that stands.
      */
-    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d), now: realNow })
+    const face = eventFace({ kind, event, read, verdict, doubt, fog, sun: sun === null ? null : { azimuth: sun.azimuth, altitude: sun.altitude }, station: near === null || fresh === null ? null : { sky: fresh.sky }, stationClear: stationSaysClear(fresh, realNow), facingDeg: brief.facing ?? null, miles, loading: brief.status === 'loading', clock: (d) => clock(d), now: realNow })
     const scene = face.scene
     const pic = SKY_PICTURE_FLAT ? skyPicture({ sunAzDeg: az, sunAltDeg: sun?.altitude ?? null, deck, gap }) : null
     const marks = event === null ? [] : lightMarks(kind, event, (t) => getPosition(t, venue.lat, venue.lon).altitude, twilightEdge(kind, event, venue.lat, venue.lon))
@@ -636,7 +637,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
             )}
             <LightBarCard bar={bar} clock={(d) => clock(d)} />
             <SkyTiles label={`The ${kind}`} tiles={tiles.filter((t): t is SkyTile => t !== null)} callsKept={strip.length} />
-            <HowWasIt venue={venue} timeZone={timeZone} placeName={placeName} kind={kind} event={event} now={realNow} forecast={skyStep(read) === null ? null : stepStored(skyStep(read)!)} />
+            <HowWasIt venue={venue} timeZone={timeZone} placeName={placeName} kind={kind} event={event} now={realNow} forecast={stepRecorded(read)} />
           </>
         ),
         rows: [],
