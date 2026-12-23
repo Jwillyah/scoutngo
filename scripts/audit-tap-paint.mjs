@@ -91,10 +91,16 @@ const ENGINES = [
 ]
 
 let problems = 0
+/* The problems that are a time over its budget or ceiling: the gate's timing pass judges those by the median of 3 runs (scripts/gate/timingPass.mjs judgeTapPaint). */
+let timedProblems = 0
 let measured = 0
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
   problems += 1
+}
+const failTime = (why) => {
+  fail(why)
+  timedProblems += 1
 }
 const rows = []
 
@@ -289,19 +295,19 @@ for (const engine of ENGINES.filter((e) => ONLY_ENGINES === null || ONLY_ENGINES
       const long = tries.map((t) => Math.max(0, ...t.long.map(([, d]) => d)))
       measured += 1
       watchdog.note(`${engine.type} ${tile}`)
-      const row = { engine: engine.name, tile, pressed, shell, long: Math.min(...long) }
+      const row = { engine: engine.name, type: engine.type, tile, pressed, shell, long: Math.min(...long) }
       rows.push(row)
       console.log(`  ${tile.padEnd(8)} (handler +${tries.map((t) => t.downLag?.toFixed(0)).join('/')} ms after the finger; frames at ${tries[0].frames?.join(' ')}; quiet after ${tries.map((t) => t.quietAfter).join('/')} ms more)`)
       console.log(`  ${tile.padEnd(8)} pressed ${pressed === null ? 'never' : pressed.toFixed(0) + ' ms'}, page shell ${shell === null ? 'never' : shell.toFixed(0) + ' ms'} (tries: ${tries.map((t) => `${t.pressed?.toFixed(0) ?? '—'}/${t.shell?.toFixed(0) ?? '—'}`).join(', ')}; longest task ${row.long} ms)`)
       if (pressed === null) fail(`${engine.name} ${tile}: the tile never drew pressed`)
-      else if (pressed >= PRESSED_BUDGET_MS) fail(`${engine.name} ${tile}: pressed after ${pressed.toFixed(0)} ms, budget ${PRESSED_BUDGET_MS} ms`)
+      else if (pressed >= PRESSED_BUDGET_MS) failTime(`${engine.name} ${tile}: pressed after ${pressed.toFixed(0)} ms, budget ${PRESSED_BUDGET_MS} ms`)
       if (shell === null) fail(`${engine.name} ${tile}: its page (${PAGE[tile]}) never opened`)
       else if (shell >= SHELL_BUDGET_MS) {
         const known = KNOWN_OVER[`${engine.type} ${tile}`]
         if (known !== undefined && shell < known) {
           overKnown.push(`${engine.name} ${tile} ${shell.toFixed(0)} ms`)
           console.log(`      OVER BUDGET, KNOWN: ${engine.name} ${tile}: page shell after ${shell.toFixed(0)} ms, budget ${SHELL_BUDGET_MS} ms (held under ${known} ms until fixed)`)
-        } else fail(`${engine.name} ${tile}: page shell after ${shell.toFixed(0)} ms, budget ${SHELL_BUDGET_MS} ms${known === undefined ? '' : ` (and over its known ceiling ${known} ms)`}`)
+        } else failTime(`${engine.name} ${tile}: page shell after ${shell.toFixed(0)} ms, budget ${SHELL_BUDGET_MS} ms${known === undefined ? '' : ` (and over its known ceiling ${known} ms)`}`)
       }
       if (wrong.length > 0) fail(`${engine.name} ${tile}: another page was up (${[...new Set(wrong)].join(', ')})`)
       if (tries.some((t) => !t.up.includes(PAGE[tile]))) fail(`${engine.name} ${tile}: its own page (${PAGE[tile]}) was not up after the tap`)
@@ -322,7 +328,7 @@ watchdog.stop()
 console.log(`\n| Engine | Tile | Pressed (< ${PRESSED_BUDGET_MS} ms) | Page shell (< ${SHELL_BUDGET_MS} ms) | Longest task |`)
 console.log('|---|---|---|---|---|')
 for (const r of rows) console.log(`| ${r.engine} | ${r.tile} | ${r.pressed === null ? '—' : r.pressed.toFixed(0)} | ${r.shell === null ? '—' : r.shell.toFixed(0)} | ${r.long} |`)
-writeFileSync(join(OUT, 'tap-paint.json'), JSON.stringify({ clock: CLOCK, cpu: CPU_SLOWDOWN, tries: TRIES, rows }, null, 2))
+writeFileSync(join(OUT, 'tap-paint.json'), JSON.stringify({ clock: CLOCK, cpu: CPU_SLOWDOWN, tries: TRIES, budgets: { pressed: PRESSED_BUDGET_MS, shell: SHELL_BUDGET_MS }, knownOver: KNOWN_OVER, problems, timedProblems, measured, rows }, null, 2))
 if (measured === 0) {
   console.log('\n=== TAP PAINT AUDIT ABORTED: no tile was measured ===')
   process.exit(2)

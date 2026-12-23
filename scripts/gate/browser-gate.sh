@@ -11,7 +11,11 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 RED=$'\033[31m'; GREEN=$'\033[32m'; DIM=$'\033[2m'; OFF=$'\033[0m'
-OUT="${SCOUTNGO_OUT:-$(mktemp -d)}"
+# Under /tmp, not $TMPDIR: Spotlight indexes $TMPDIR (/var/folders/…/T; on
+# 22 Dec it held 58,644 files from these runs' logs and Chrome profiles) and
+# not /tmp. A .metadata_never_index file did not keep a folder there out
+# (SIMPLE-8d-2d, 1; measurements/2026-12-22-gate-load-after.md).
+OUT="${SCOUTNGO_OUT:-$(mktemp -d /tmp/scoutngo-gate.XXXXXX)}"
 mkdir -p "$OUT"
 export SCOUTNGO_OUT="$OUT"
 export SCOUTNGO_APP=http://127.0.0.1:5180

@@ -4,6 +4,8 @@
  * Usage:  node scripts/gate/run-audits.mjs [name ...]     (the gate runs it with none: all)
  * Env:    SCOUTNGO_APP, SCOUTNGO_CDP, SCOUTNGO_PROXY   set by .githooks/pre-commit
  *         SCOUTNGO_GATE_JOBS                         how many at once (default 4)
+ *         SCOUTNGO_TIMING_RUNS                       runs per timing audit before a failure (default 1; 3 nightly)
+ *         SCOUTNGO_GATE_NIGHTLY=1                    the nightly mode: every timing audit median of 3 (docs/gate.md)
  *         SCOUTNGO_OUT                               where the logs go
  *
  * WHY. Run one after another against a dev server and live services, the
@@ -15,24 +17,26 @@
  *
  * LONGEST FIRST, by last run's times, so the tail is short.
  *
- * THE TIMED LANE: the gesture audit times flicks, the projection audit frames,
- * the reachability audit waits on scrolls settling and the service worker
- * audit on a worker taking over. They run one after another in a lane of
- * their own, on a Chrome of their own at normal priority, beside the rest,
- * which run under nice.
+ * THE TIMING PASS: the audits that time things (flicks, frames, scrolls
+ * settling, a worker taking over, a tap's paint) run after the rest have
+ * finished, one at a time, on a Chrome of their own at normal priority, and
+ * each one's verdict is the median of up to 3 runs (scripts/gate/timingPass.mjs).
  *
  * EVERY AUDIT RUNS, even after one fails, and every failure is printed with
  * the tail of its log: one gate run says everything that is wrong. Then the
  * network guard reads the proxy's ledger (scripts/audit-network-guard.mjs).
  */
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { judgeTapPaint, lanes, RERUN_CAP, tapPaintClean, tapPaintMore, timingRuns, timingVerdict } from './timingPass.mjs'
 
 const RED = '\x1b[31m', GREEN = '\x1b[32m', YELLOW = '\x1b[33m', DIM = '\x1b[2m', OFF = '\x1b[0m'
 const OUT = process.env.SCOUTNGO_OUT ?? tmpdir()
-const JOBS = Math.max(1, Number(process.env.SCOUTNGO_GATE_JOBS ?? 6))
+const JOBS = Math.max(1, Number(process.env.SCOUTNGO_GATE_JOBS ?? 4))
+/* The timing pass: each timing audit runs this many times alone (1; 3 nightly), and a failure up to RERUN_CAP in all, the median deciding (scripts/gate/timingPass.mjs). */
+const TIMING_RUNS = timingRuns()
 /* How long each took last time on this machine, so the longest start first. */
 const TIMES = join(tmpdir(), 'scoutngo-audit-times.json')
 
@@ -63,7 +67,7 @@ export const AUDITS = [
   { name: 'menu', script: 'audit-menu.mjs', summary: /MENU PROBLEMS/ },
   /* Batch SIMPLE-2, Section 2: taps from a fresh install for seven tasks (surf now, tonight's color, can I fly, the tide, plan a shoot, a spot by name, by address), each held to its budget. */
   /* Batch SIMPLE-5, C1: every home tile pressed < 100 ms and its page shell < 150 ms from the finger, Chromium at 4x CPU and WebKit; a double tap opens one page. Timed: its own lane. */
-  { name: 'tap paint', script: 'audit-tap-paint.mjs', summary: /TAP PAINT PROBLEMS/, pattern: /PROBLEM|ABORTED|\| /, alone: true, timing: true },
+  { name: 'tap paint', script: 'audit-tap-paint.mjs', summary: /TAP PAINT PROBLEMS/, pattern: /PROBLEM|ABORTED|\| /, alone: true, timing: true, medianOf: 'tap-paint' },
   { name: 'taps', script: 'audit-taps.mjs', summary: /TAPS PROBLEMS/, pattern: /PROBLEM|ABORTED|\| / },
   { name: 'clean map', script: 'audit-clean-map.mjs', summary: /CLEAN MAP PROBLEMS/, pattern: /PROBLEM|ABORTED/ },
   /* Batch SIMPLE-3, Section 6.2: the map's Near-you banner covers no control, at every size and standalone. */
@@ -109,7 +113,7 @@ export const AUDITS = [
   { name: 'call sheet', script: 'audit-callsheet.mjs', summary: /CALL SHEET PROBLEMS/ },
   { name: 'clock screen', script: 'audit-clock-screen.mjs', summary: /CLOCK SCREEN PROBLEMS/ },
   /* Batch SIMPLE-5, Section 0.10: the one refresh engine in WebKit: a 2 h return fresh in 10 s, a 429, a drop mid-fetch, offline and back, slow 3G, a persisted pageshow, Sky on pull, one failure line. */
-  /* SIMPLE-8d-1c: it times things (a line held back 400 ms, a fetch's length, a saved time before going offline), and it failed two gates on 19 Dec at load 8-13 (21:14 "the line showed before 400 ms", 23:23 "forecast from --:--") on builds whose refresh passed at load 2 (the sky3 probes: 1802-1848 ms, opacity 0 in the first 350 ms, patched and clean). So it is a timing audit: one second run, alone, at the end. */
+  /* SIMPLE-8d-1c: it times things (a line held back 400 ms, a fetch's length, a saved time before going offline), and it failed two gates on 19 Dec at load 8-13 (21:14 "the line showed before 400 ms", 23:23 "forecast from --:--") on builds whose refresh passed at load 2 (the sky3 probes: 1802-1848 ms, opacity 0 in the first 350 ms, patched and clean). So it is a timing audit: in the timing pass, alone, at the end. */
   { name: 'refresh', script: 'audit-refresh.mjs', summary: /REFRESH PROBLEMS/, timing: true },
   /* Batch SIMPLE-7, H7: the speed budget, the home's first number on slow 4G at 4x CPU, cold <= 2.5 s and warm <= 1 s (median of 3). Timed: its own lane. */
   { name: 'speed', script: 'audit-speed.mjs', summary: /SPEED PROBLEMS/, pattern: /PROBLEM|ABORTED|ok: /, alone: true, timing: true },
@@ -131,35 +135,74 @@ const ROOT = new URL('../..', import.meta.url).pathname
 const results = new Map()
 
 /*
- * ONE RE-RUN FOR A TIMING AUDIT, SAID OUT LOUD (Batch E). The audits that
- * time flicks, scrolls, sheets and a worker's takeover can fail on a busy
- * machine with nothing wrong in the code. Each waits on a settled state now;
- * if one still fails, it runs once more, in the same slot, and the gate prints that
- * it did and keeps the first run's log beside the second. A second failure
- * fails the gate. Only these: an audit that does not time anything gets no
- * second chance, because a re-run there could only hide something.
+ * THE TIMING PASS, LAST AND ALONE (SIMPLE-8d-2d, 1; scripts/gate/timingPass.mjs).
+ * It used to be: a timed lane beside the rest, and a timing audit that failed
+ * ran once more, alone, at the end. On 22 Dec that second look cost 4-9 min a
+ * gate (gesture 213 s, tap paint 239 s, refresh 99 s;
+ * measurements/2026-12-22-gate-load.md), because the first look was taken
+ * beside five others at load 10-22. Now every timing audit waits until the
+ * rest have finished and runs with nothing beside it. A normal gate runs each
+ * once; one that fails runs again alone, up to RERUN_CAP runs in all, and the
+ * median of those decides (SIMPLE-8d-2e, 1). The nightly mode
+ * (SCOUTNGO_GATE_NIGHTLY=1) takes the median of TIMING_RUNS (3) for every
+ * one: the third run only when the first two disagree. Each audit's own
+ * budgets and ceilings are unchanged; the median is of its pass/fail verdicts
+ * against them.
  */
-/*
- * SIMPLE-8: THE SECOND RUN IS ALONE, AT THE END. It used to start at once, in
- * the same slot, while up to five other audits were still running beside it
- * (quiet mode only stops new ones starting): a second look taken under the
- * same load as the first. On 7-8 Dec the gesture audit failed its first run
- * in most gates and, twice, its second, then passed alone on the same build
- * every time. Now a timing audit that fails is run again only after every
- * other audit has finished, with nothing beside it. A second failure there is
- * the code, and fails the gate.
- */
-async function run(audit) {
-  const first = await runOnce(audit)
-  if (first.code === 0 || audit.timing !== true) return first
-  const firstLog = first.log.replace(/\.log$/, '.first.log')
-  writeFileSync(firstLog, first.text)
-  const reasons = first.text.split('\n').filter((l) => /PROBLEM|ABORTED/.test(l)).slice(0, 3).map((l) => l.trim()).join(' | ')
-  console.log(`${YELLOW}↻ ${audit.name} failed its first run; it runs once more, alone, when the rest have finished. First run: ${reasons || 'see ' + firstLog}${OFF}`)
-  retried.push({ name: audit.name, reasons, firstLog, audit })
-  return first
+async function runTimed(audit) {
+  if (audit.medianOf === 'tap-paint') return runTapPaint(audit)
+  const codes = []
+  let r
+  for (let i = 1; timingVerdict(codes, TIMING_RUNS) === 'more'; i++) {
+    r = await runOnce({ ...audit, try: i })
+    codes.push(r.code)
+    if (r.code !== 0) writeFileSync(r.log.replace(/\.log$/, `.run${i}.log`), r.text)
+  }
+  const verdict = timingVerdict(codes, TIMING_RUNS)
+  const final = { ...r, code: verdict === 'pass' ? 0 : r.code === 0 ? 1 : r.code, codes }
+  results.set(audit.name, final)
+  timed.push({ name: audit.name, codes })
+  const said = codes.map((c) => (c === 0 ? 'pass' : 'fail')).join(', ')
+  if (codes.length > 1) console.log(`${verdict === 'pass' ? GREEN : RED}${verdict === 'pass' ? '✓' : '✗'} ${audit.name}: median of ${codes.length} runs alone (${said}) ${verdict === 'pass' ? 'passes' : 'fails'}${OFF}`)
+  return final
 }
-const retried = []
+const timed = []
+const run = runOnce
+
+/*
+ * Tap paint: the median of each tile's numbers, not of whole runs
+ * (timingPass.mjs judgeTapPaint), taken once it has failed a run. A normal
+ * gate: one clean run passes, a failure takes up to RERUN_CAP runs. Nightly:
+ * two clean runs settle it (every median is at most the larger of two passing
+ * numbers); otherwise all TIMING_RUNS.
+ */
+async function runTapPaint(audit) {
+  const json = join(OUT, 'tap-paint', 'tap-paint.json')
+  const runs = []
+  const codes = []
+  let r
+  for (let i = 1; tapPaintMore(codes, TIMING_RUNS); i++) {
+    rmSync(json, { force: true })
+    r = await runOnce({ ...audit, try: i })
+    codes.push(r.code)
+    let numbers = null
+    try {
+      numbers = JSON.parse(readFileSync(json, 'utf8'))
+      writeFileSync(json.replace(/\.json$/, `.run${i}.json`), JSON.stringify(numbers, null, 2))
+    } catch {
+      /* No numbers from this run: judged as a run that could not look. */
+    }
+    runs.push(numbers)
+    if (r.code !== 0) writeFileSync(r.log.replace(/\.log$/, `.run${i}.log`), r.text)
+  }
+  const verdict = tapPaintClean(codes, TIMING_RUNS) ? { ok: true, lines: [] } : judgeTapPaint(runs)
+  const text = `${r.text}\n${verdict.lines.map((l) => `MEDIAN PROBLEM: ${l}`).join('\n')}\n`
+  const final = { ...r, text, code: verdict.ok ? 0 : 1, codes }
+  results.set(audit.name, final)
+  timed.push({ name: audit.name, codes, median: verdict })
+  if (codes.length > 1) console.log(`${verdict.ok ? GREEN + '✓' : RED + '✗'} ${audit.name}: each tile's median of ${codes.length} runs alone (runs: ${codes.map((c) => (c === 0 ? 'pass' : 'fail')).join(', ')}) ${verdict.ok ? 'passes' : 'fails: ' + verdict.lines.join('; ')}${OFF}`)
+  return final
+}
 
 function runOnce(audit) {
   const log = join(OUT, `${audit.script.replace(/^audit-|\.mjs$/g, '')}.log`)
@@ -173,7 +216,7 @@ function runOnce(audit) {
      * failed the gesture audit; one at a time passed every run).
      */
     const node = [process.execPath, '--import', join(ROOT, 'scripts/gate/nodeGuard.mjs'), join(ROOT, 'scripts', audit.script)]
-    const high = audit.alone === true
+    const high = audit.try !== undefined
     const [cmd, ...args] = high ? node : ['nice', '-n', '15', ...node]
     const cdp = high && process.env.SCOUTNGO_CDP_TIMED ? { SCOUTNGO_CDP: process.env.SCOUTNGO_CDP_TIMED } : {}
     const child = spawn(cmd, args, {
@@ -189,10 +232,10 @@ function runOnce(audit) {
       writeFileSync(log, text)
       const seconds = Math.round((Date.now() - began) / 1000)
       const line = text.split('\n').filter((l) => audit.summary.test(l)).pop()?.replace(/=+/g, '').trim() ?? '(no summary line)'
-      const r = { audit, code, seconds, text, log, line, retried: audit.retried === true }
+      const r = { audit, code, seconds, text, log, line, try: audit.try }
       results.set(audit.name, r)
-      if (code === 0) console.log(`${GREEN}✓ ${line}${OFF} ${DIM}${audit.name}, ${seconds}s${r.retried ? ', on its second run' : ''}${OFF}`)
-      else console.log(`${RED}✗ ${audit.name} (exit ${code}, ${seconds}s)${OFF} ${DIM}${log}${OFF}`)
+      if (code === 0) console.log(`${GREEN}✓ ${line}${OFF} ${DIM}${audit.name}, ${seconds}s${r.try ? `, run ${r.try} alone` : ''}${OFF}`)
+      else console.log(`${r.try ? YELLOW : RED}✗ ${audit.name} (exit ${code}, ${seconds}s${r.try ? `, run ${r.try} alone` : ''})${OFF} ${DIM}${log}${OFF}`)
       resolve(r)
     })
   })
@@ -205,54 +248,30 @@ try {
 } catch {
   /* No history: the gate's order. */
 }
-const shared = todo.filter((a) => !a.alone).sort((a, b) => (last[b.name] ?? 60) - (last[a.name] ?? 60))
-const alone = todo.filter((a) => a.alone)
-console.log(`${DIM}· ${todo.length} audits, ${JOBS} at a time; one at a time in their own lane: ${alone.map((a) => a.name).join(', ') || 'none'}${OFF}`)
+const { pool, timed: timedAudits } = lanes(todo)
+const shared = pool.sort((a, b) => (last[b.name] ?? 60) - (last[a.name] ?? 60))
+console.log(`${DIM}· ${todo.length} audits, ${JOBS} at a time; then, alone, one at a time, ${TIMING_RUNS === 1 ? `once each (a failure up to ${RERUN_CAP} runs, the median deciding)` : `median of ${TIMING_RUNS} runs (nightly)`}: ${timedAudits.map((a) => a.name).join(', ') || 'none'}${OFF}`)
 
-/*
- * Two lanes at once: the timed audits one after another in a lane of their
- * own, never two of them together, and the rest JOBS - 1 at a time beside it.
- */
-/*
- * QUIET WHILE THE FLICKS ARE TIMED: while a `quiet` audit runs (the gesture
- * audit), only QUIET_JOBS of the rest run beside it. With five beside it, a
- * pinch "held still" read undefined once in three runs (1 Nov); with one or
- * two it has not failed.
- */
-const QUIET_JOBS = 2
+/* The side-by-side pool, JOBS at a time, longest first. */
 let next = 0
-let quiet = false
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-await Promise.all([
-  (async () => {
-    for (const a of alone) {
-      quiet = a.quiet === true
-      await run(a)
-      quiet = false
-    }
-  })(),
-  ...Array.from({ length: Math.max(1, Math.min(JOBS - (alone.length > 0 ? 1 : 0), shared.length)) }, async (_, worker) => {
+await Promise.all(
+  Array.from({ length: Math.max(1, Math.min(JOBS, shared.length)) }, async () => {
     while (next < shared.length) {
-      if (quiet && worker >= QUIET_JOBS) {
-        await sleep(500)
-        continue
-      }
       const a = shared[next]
       next += 1
       await run(a)
     }
   }),
-])
+)
 
-/* The second runs, one at a time, with nothing else running. */
-for (const r of retried) await runOnce({ ...r.audit, retried: true })
+/* Then the timing pass: nothing else running. */
+for (const a of timedAudits) await runTimed(a)
 
 /* Last, when the whole set ran: what reached the proxy, and proof the browsers were behind it. */
 if (only.length === 0) await run({ name: 'network guard', script: 'audit-network-guard.mjs', summary: /NETWORK GUARD PROBLEMS/ })
 
-if (retried.length > 0) {
-  console.log(`${YELLOW}↻ re-run once: ${retried.map((r) => `${r.name} (${results.get(r.name)?.code === 0 ? 'passed the second time' : 'failed again'})`).join(', ')}${OFF}`)
-}
+const split = timed.filter((t) => t.codes.some((c) => c !== 0))
+if (split.length > 0) console.log(`${YELLOW}↻ timing pass, more than one run: ${split.map((t) => `${t.name} (${t.codes.map((c) => (c === 0 ? 'pass' : 'fail')).join(', ')})`).join('; ')}${OFF}`)
 const failed = [...results.values()].filter((r) => r.code !== 0)
 for (const r of failed) {
   console.log(`${YELLOW}  --- what ${r.audit.name} actually printed (last 25 lines) ---${OFF}`)
@@ -268,7 +287,7 @@ const slowest = [...results.values()].sort((a, b) => b.seconds - a.seconds).slic
 console.log(`${DIM}· browser audits took ${Math.floor(total / 60)}m${String(total % 60).padStart(2, '0')}s; slowest: ${slowest}${OFF}`)
 const timesJson = JSON.stringify({ total, jobs: JOBS, audits: [...results.values()].map((r) => ({ name: r.audit.name, seconds: r.seconds, code: r.code })) }, null, 2)
 writeFileSync(join(OUT, 'audit-times.json'), timesJson)
-writeFileSync(join(OUT, 'audit-retries.json'), JSON.stringify(retried, null, 2))
+writeFileSync(join(OUT, 'audit-timing-pass.json'), JSON.stringify({ runs: TIMING_RUNS, audits: timed }, null, 2))
 if (only.length === 0) writeFileSync(TIMES, timesJson)
 if (failed.length > 0) {
   console.log(`${RED}✗ ${failed.length} of ${results.size} audits failed: ${failed.map((r) => r.audit.name).join(', ')}${OFF}`)

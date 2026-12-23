@@ -17,6 +17,7 @@
  * at nothing.
  */
 import { mkdirSync } from 'node:fs'
+import { fixtureClock } from './gate/fixtures.mjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { webkit, devices } from './gate/playwright.mjs'
@@ -80,7 +81,8 @@ try {
       Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
     })
     const page = await ctx.newPage()
-    await page.clock.install({ time: new Date('2026-11-21T22:08:00Z') })
+    /* SIMPLE-8d-2e, 1: on the fixtures' day, the day the forecast stand-in answers from, just after sunset as on 21 Nov (5:08 PM, sunset 4:52): 6:24 PM EDT, sunset about 6:07. */
+    await page.clock.install({ time: fixtureClock('22:24') })
     await page.clock.resume()
     await page.goto(`${APP_ORIGIN}/`)
     for (let i = 0; i < 20 && !(await page.evaluate(`!!document.querySelector('.home')`)); i += 1) await page.waitForTimeout(500)

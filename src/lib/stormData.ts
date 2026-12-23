@@ -35,6 +35,7 @@ import { parseMotion, upstream, type Motion, type Upstream } from '../core/warnU
 import { TIMEOUT_MS } from './forecast.ts'
 import { lightningAsk, lightningBox, nwsAlertsAsk, type NoaaAsk } from '../core/locationGate.ts'
 import { askNoaa } from './noaaAsk.ts'
+import { afterPaint } from './tapGuard.ts'
 
 export const RADAR_VALID_URL = 'https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json'
 export const RADAR_TILES = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0'
@@ -312,12 +313,35 @@ export function useNowcast(venue: LatLon | null, on: boolean): Nowcast | null {
       const [radar, strikes, alerts, hrrr, warnings] = await Promise.all([fetchRadar(at).catch(() => null), fetchStrikes(at, now).catch(() => null), fetchAlerts(at), fetchHrrr(at, now), isUsOnlySourceAvailableAt('nws', at.lat, at.lon) ? fetchWarnings() : Promise.resolve([])])
       if (live) setGot({ radar, hrrr, strikes, alerts, warnings, at: now })
     }
-    void ask()
-    const t = setInterval(() => void ask(), REFRESH_MS)
-    return () => {
+    return startNowcast(ask, () => live, () => {
       live = false
-      clearInterval(t)
-    }
+    })
   }, [on, lat, lon, generation])
   return got
+}
+
+/*
+ * THE PAGE FIRST, THE RADAR AFTER (SIMPLE-8d-2e 1, tap paint). The Weather
+ * tile's page asked its nowcast in the effect of its first render: 27 radar
+ * tiles (3 scans x 9), the HRRR's 9 and the lightning frames, each a PNG
+ * decoded on the main thread (src/lib/png.ts, then the palette loop in
+ * fetchGrid). At 4x CPU that decode was 160 ms of the tap's CPU profile
+ * (scripts/audit-tap-paint.mjs, 22 Dec), racing the page's first paint. Now
+ * the first ask waits for the frame after the page's first paint
+ * (src/lib/tapGuard.ts afterPaint): the profile then put all of the decode
+ * after the shell's paint. Nothing is asked if the page closed before it;
+ * then every REFRESH_MS. NOT the whole of the Weather tile's over-budget
+ * shell: a ~100 ms task in the frame the page first shows stays (8d-2e 1).
+ */
+export function startNowcast(ask: () => Promise<void>, live: () => boolean, stop: () => void, refreshMs: number = REFRESH_MS): () => void {
+  let t: ReturnType<typeof setInterval> | null = null
+  afterPaint(() => {
+    if (!live()) return
+    void ask()
+    t = setInterval(() => void ask(), refreshMs)
+  })
+  return () => {
+    stop()
+    if (t !== null) clearInterval(t)
+  }
 }

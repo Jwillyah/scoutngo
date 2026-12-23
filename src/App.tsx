@@ -10,6 +10,7 @@ import { type ConeMode } from './lib/coneMode.ts'
 import type { MapHandle } from './components/MapView.tsx'
 import { NewBuildNotice } from './components/NewBuildNotice.tsx'
 import { NUMERALS_DEFAULT } from './core/numerals.ts'
+import { keepMinute } from './core/clockMinute.ts'
 import { NumeralsProvider } from './lib/numerals.tsx'
 import type { LatLon } from './core/geo.ts'
 import { planFramePoints } from './core/planFrame.ts'
@@ -1776,15 +1777,16 @@ function App() {
   const dayFogAt = useCallback((spot: { lat: number; lon: number }, hourStart: Date) => (centre !== null && Math.abs(spot.lat - centre.lat) < 1e-6 && Math.abs(spot.lon - centre.lon) < 1e-6 ? dayFog.fogHigh(hourStart) : null), [dayFog, centre])
   useEffect(() => {
     if (!briefOpen && !weatherOpen && !skyOpen && !droneOpen && !fishOpen) return
-    setBriefNow(new Date())
-    const t = setInterval(() => setBriefNow(new Date()), 60_000)
+    /* SIMPLE-8d-2f 1: put right only when the minute has turned (src/core/clockMinute.ts); the same Date otherwise, so the home behind a page does not run its memos again in the page's first frames. */
+    setBriefNow((was) => keepMinute(was, new Date()))
+    const t = setInterval(() => setBriefNow((was) => keepMinute(was, new Date())), 60_000)
     /*
      * Batch Flow, Section 4 (field 9 Nov 8:31 PM: the Sky page showed the
      * sunset that had passed): a phone in the background pauses the minute
      * timer; back in front, the clock is put right at once.
      */
     const wake = () => {
-      if (document.visibilityState === 'visible') setBriefNow(new Date())
+      if (document.visibilityState === 'visible') setBriefNow((was) => keepMinute(was, new Date()))
     }
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('focus', wake)

@@ -77,7 +77,7 @@ import { MAP_CONTROLS } from '../src/core/mapLabels.ts'
 import { snapToFrame } from '../src/lib/goesLayer.ts'
 import { GOES_FRAME_STEP_MINUTES } from '../src/core/goes.ts'
 import { formatShortClock } from '../src/core/timezone.ts'
-import { FIXTURE_NOW } from './gate/fixtures.mjs'
+import { FIXTURE_NOW, fixtureClock } from './gate/fixtures.mjs'
 import { STREET_ZOOM, viewSpanKm, LAST_LAYER_KEY } from '../src/core/weatherMapRoute.ts'
 
 guardAudit('weather map')
@@ -705,8 +705,9 @@ try {
    * the bar on this minute, and it is still there once everything has come in.
    */
   {
-    const MORNING = '2026-12-06T14:18:00Z'
-    const WANT = 'Sun 9:18 AM'
+    /* SIMPLE-8d-2e, 1: on the fixtures' day (Fri 30 Oct, EDT), the day the forecast stand-in answers from; it was Sun 6 Dec 14:18Z. */
+    const MORNING = fixtureClock('13:18').toISOString()
+    const WANT = 'Fri 9:18 AM'
     const WANT_V3 = 'Now 9:18a'
     const name = 'tab 390x844, wind tile at 9:18 AM'
     watchdog.note(name)
@@ -836,7 +837,10 @@ try {
   {
     const name = 'tab 390x844, dry day radar (H8)'
     watchdog.note(name)
-    const NEWEST = Date.parse('2026-12-06T21:10:00Z') / 1000
+    /* SIMPLE-8d-2e, 1: on the fixtures' day (5:20 PM EDT, daylight), the day the forecast stand-in answers from; it was 6 Dec 21:20Z. Every time below is this clock's, as on 6 Dec: the newest scan 10 min before it, the radar composite's last scan 50 min before. */
+    const H8_CLOCK = fixtureClock('21:20')
+    const NEWEST = (H8_CLOCK.getTime() - 10 * 60_000) / 1000
+    const COMPOSITE = new Date(H8_CLOCK.getTime() - 50 * 60_000).toISOString()
     const VB = { lat: 36.85, lon: -75.98 }
     const GOES_IR = readFileSync(new URL('./gate/tiles/goes/2026-12-06T2030Z-ir-6-18-24.png', import.meta.url))
     const estTiles = new Map()
@@ -856,7 +860,7 @@ try {
       return estTiles.get(key)
     }
     const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
-    /* In by the Map button with Radar the layer kept: the forecast's fixture days end before 6 Dec, so the Weather tile has no rain line to tap. */
+    /* In by the Map button with Radar the layer kept (written when this ran on 6 Dec, past the forecast's fixture days, with no Weather tile rain line to tap; the Map button is still the way in). */
     await ctx.addInitScript(([spot, key]) => {
       Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
       try {
@@ -870,7 +874,7 @@ try {
       }
     }, [SPOT, LAST_LAYER_KEY])
     await ctx.route(/^https:\/\/gibs\.earthdata\.nasa\.gov\//, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: GOES_IR }))
-    await ctx.route(/^https:\/\/mesonet\.agron\.iastate\.edu\/data\/gis\/images\/4326\/USCOMP\/n0q_0\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { product: 'N0Q', site: 'USCOMP', valid: '2026-12-06T20:30:00Z' } }) }))
+    await ctx.route(/^https:\/\/mesonet\.agron\.iastate\.edu\/data\/gis\/images\/4326\/USCOMP\/n0q_0\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { product: 'N0Q', site: 'USCOMP', valid: COMPOSITE.replace('.000', '') } }) }))
     await ctx.route(/^https:\/\/api\.librewxr\.net\/public\/weather-maps\.json/, (r) => {
       const past = Array.from({ length: 12 }, (_, i) => ({ time: NEWEST - (11 - i) * 600, path: `/v2/radar/${NEWEST - (11 - i) * 600}` }))
       const nowcast = Array.from({ length: 6 }, (_, i) => ({ time: NEWEST + (i + 1) * 600, path: `/v2/radar/${NEWEST + (i + 1) * 600}` }))
@@ -882,7 +886,7 @@ try {
     })
     let page = await ctx.newPage()
     try {
-      await page.clock.install({ time: new Date('2026-12-06T21:20:00Z') })
+      await page.clock.install({ time: H8_CLOCK })
       await page.clock.resume()
       await page.goto(`${APP_ORIGIN}/`)
       await page.waitForSelector('.home.homep', { timeout: 20_000 })
@@ -922,9 +926,9 @@ try {
       }, V3)
       console.log(`    ${name}: opened on ${opened.frame} "${opened.words}" (frame ${opened.index} of ${opened.n}) · tiles …${String(opened.tiles).slice(-42)} · chip "${opened.chip}"`)
       if (opened.frame !== new Date(NEWEST * 1000).toISOString()) fail(`${name}: the radar opened on ${opened.frame}, not the newest scan ${new Date(NEWEST * 1000).toISOString()}`)
-      if (!(V3 ? /^Now 4:10p RADAR · LIVE$/ : /radar, latest/).test(opened.words ?? '')) fail(`${name}: the slider reads "${opened.words}", not ${V3 ? '"Now 4:10p RADAR · LIVE"' : '"radar, latest"'}`)
+      if (!(V3 ? /^Now 5:10p RADAR · LIVE$/ : /radar, latest/).test(opened.words ?? '')) fail(`${name}: the slider reads "${opened.words}", not ${V3 ? '"Now 5:10p RADAR · LIVE"' : '"radar, latest"'}`)
       if (!String(opened.tiles).includes(`/v2/radar/${NEWEST}/`)) fail(`${name}: the map draws ${opened.tiles}, not the newest scan's tiles (the slider and the map disagree)`)
-      if (!(V3 ? /4:10p/ : /4:10\s?PM/).test(opened.chip ?? '')) fail(`${name}: the ${V3 ? 'card' : 'chip'} reads "${opened.chip}", not the newest scan's time (4:10 PM)`)
+      if (!(V3 ? /5:10p/ : /5:10\s?PM/).test(opened.chip ?? '')) fail(`${name}: the ${V3 ? 'card' : 'chip'} reads "${opened.chip}", not the newest scan's time (5:10 PM EDT, H8_CLOCK less 10 min)`)
       if (opened.estimateKey) fail(`${name}: the legend shows the satellite estimate's key with the estimate off`)
       await page.screenshot({ path: join(OUT, 'tab-390x844-radar-dry-opened.png') })
       /* The whole 100 mi round the pier on the glass. */
@@ -975,7 +979,7 @@ try {
         looked.dryFrames = (looked.dryFrames ?? 0) + 1
         if (d.sat !== 'none') fail(`${name}: on ${f} the satellite's infrared picture is drawn under the radar`)
         if (d.inside > worst.inside) worst = { inside: d.inside, frame: f }
-        if (f === '2026-12-06T20:30:00.000Z') await page.screenshot({ path: join(OUT, 'tab-390x844-radar-dry-3-30.png') })
+        if (f === COMPOSITE) await page.screenshot({ path: join(OUT, 'tab-390x844-radar-dry-3-30.png') })
       }
       console.log(`    ${name}: ${looked.dryFrames ?? 0} frames, most radar pixels within 100 mi of the pier ${worst.inside}${worst.frame ? ` (${worst.frame})` : ''}`)
       if ((looked.dryFrames ?? 0) < opened.n || opened.n === 0) fail(`${name}: could not look: ${looked.dryFrames ?? 0} of ${opened.n} frames looked at`)
@@ -990,7 +994,7 @@ try {
         /* A new tab (this one resumes the planner it left, the session's own), the phone's storage shared: in by the Map button, Radar kept. */
         await page.close()
         page = await ctx.newPage()
-        await page.clock.install({ time: new Date('2026-12-06T21:20:00Z') })
+        await page.clock.install({ time: H8_CLOCK })
         await page.clock.resume()
         await page.goto(`${APP_ORIGIN}/`)
         await page.waitForSelector('.home.homep', { timeout: 20_000 })

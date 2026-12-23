@@ -30,6 +30,20 @@ export const TILE_DIR = join(ROOT, 'scripts/gate/tiles')
 /** The day the fixtures pretend it is, when a request names no date. */
 export const FIXTURE_NOW = new Date('2026-10-30T11:30:00Z')
 
+/**
+ * A PAGE CLOCK ON THE FIXTURES' OWN DAY (SIMPLE-8d-2e, 1): FIXTURE_NOW's date
+ * at `hhmm` UTC. The Open-Meteo stand-in answers from FIXTURE_NOW, so a page
+ * clock on another day reads a forecast that starts and ends on the wrong
+ * days (SIMPLE-8d-2c, 3: the weather map's "No wind here"). An audit that
+ * needs a morning or an evening takes it here, on the fixtures' day, never a
+ * date of its own (tests/gateClock.test.ts). 04:00 UTC and later: the same
+ * date at the coast (EDT on 30 Oct).
+ */
+export function fixtureClock(hhmm) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm) || hhmm < '04:00') throw new Error(`fixtureClock: ${hhmm} is not a UTC time from 04:00 on the fixtures' day`)
+  return new Date(`${FIXTURE_NOW.toISOString().slice(0, 10)}T${hhmm}:00Z`)
+}
+
 /*
  * Imagery: a fixed speckle of green-greys, the same on every tile, so nothing
  * in a screenshot can be mistaken for a real place and there is still detail

@@ -51,27 +51,54 @@ const STARTS = `JSON.stringify((() => {
 
 const detentNow = (ev) => ev(`document.querySelector('.sheet')?.dataset.detent ?? null`)
 
+/** A touch step, ms: the moves of a drag are this far apart in the event's own time (a phone's touch rate is 60-120 Hz). */
+export const STEP_MS = 8
+
+/**
+ * When each move of a drag happens, ms after the finger came down, and the
+ * share of the way it has gone: `duration` ms at an even speed, in steps of at
+ * most STEP_MS, at least two, the last exactly at the end.
+ */
+export function dragSteps(duration) {
+  const n = Math.max(2, Math.ceil(duration / STEP_MS))
+  return Array.from({ length: n }, (_, i) => ({ at: (duration * (i + 1)) / n, share: (i + 1) / n }))
+}
+
 /**
  * One vertical drag: `dy` total px (negative is up), at `speed` px/ms, with
  * an optional still hold before release.
  *
- * PACED BY THE CLOCK, NOT BY STEPS. Each dispatch is a round trip to the
- * browser, so "a step every 8 ms" delivered a third of the speed asked for:
- * every flick asked at 1.2 px/ms or less arrived as a slow drag (28 Oct).
- * Each move now goes where the finger would be by now.
+ * TIMED BY THE EVENTS' OWN STAMPS, NOT THE RUNNER'S CLOCK (SIMPLE-8d-2e, 1).
+ * The page reads a flick's speed from the touch events' timeStamp
+ * (src/components/BottomSheet.tsx, releaseVelocity). Paced by the runner's
+ * clock, each move went where the finger "would be by now", and each dispatch
+ * is a round trip of about 35 ms: a 90 px flick at 2.4 px/ms went out as
+ * moves at 5, 36 and 71 ms, nearly all of it in the first, and the page read
+ * its last 2-4 px over 35 ms as 0.035 to 0.2 px/ms, a slow drag. How many did
+ * depended on the runner's round trips: 3 of 6 one run, 4 the next. Now every
+ * move carries its own timestamp (Input.dispatchTouchEvent `timestamp`,
+ * seconds since the epoch), STEP_MS apart at the speed asked, so the page sees
+ * the same speeds every run whatever the runner's latency. The runner still
+ * waits until each move's time has come, so no event is stamped ahead of the
+ * page's clock.
  */
 export async function verticalDrag(send, at, dy, speed, holdMs = 0) {
   const duration = Math.abs(dy) / speed
-  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 0 }] })
-  const start = performance.now()
-  for (;;) {
-    await sleep(4)
-    const share = Math.min(1, (performance.now() - start) / duration)
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + dy * share, id: 0 }] })
-    if (share >= 1) break
+  const t0 = Date.now()
+  const stamp = (ms) => (t0 + ms) / 1000
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 0 }], timestamp: stamp(0) })
+  const sent = []
+  for (const step of dragSteps(duration)) {
+    const late = t0 + step.at - Date.now()
+    if (late > 0) await sleep(late)
+    sent.push(Math.round(Date.now() - t0))
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + dy * step.share, id: 0 }], timestamp: stamp(step.at) })
   }
-  if (holdMs > 0) await sleep(holdMs)
-  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  const endAt = duration + holdMs
+  const late = t0 + endAt - Date.now()
+  if (late > 0) await sleep(late)
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: stamp(Math.max(endAt, Date.now() - t0)) })
+  return { sent }
 }
 
 /** The speed the page saw over the last 80 ms before release, px/ms (negative is up). Installed once per page. */
@@ -85,6 +112,7 @@ export const SPEED_PROBE = `(() => {
     let first = s[0]
     for (let i = s.length - 1; i >= 0; i--) { if (last[0] - s[i][0] > 80) break; first = s[i] }
     F.last = last[0] === first[0] ? 0 : (last[1] - first[1]) / (last[0] - first[0])
+    F.gaps = s.slice(1).map((x, i) => Math.round(x[0] - s[i][0]))
   }, { capture: true, passive: true })
   return 'ok'
 })()`
@@ -115,12 +143,14 @@ async function settleAt(ev, wait, want) {
   return (await detentNow(ev)) === want
 }
 
-const FLICKS = [
+export const FLICKS = [
   /* [length px, speed px/ms]: a thumb's flicks, short to long. */
   [24, 1.2], [40, 0.9], [60, 1.6], [90, 2.4], [120, 1.8],
   [30, 2], [48, 1], [70, 0.8], [100, 1.4], [16, 1.5],
 ]
 export const MIN_REAL_FLICKS = 12
+/** A slow drag's speed, px/ms: well under FLICK_PX_PER_MS. */
+export const SLOW_PX_PER_MS = 0.15
 
 /**
  * Runs the flicks and slow drags; returns one row per drag with what it should
@@ -182,10 +212,12 @@ export async function runSheetFlicks({ send, ev, wait }, perDirection = 20, flow
           }
           await ev(SPEED_PROBE)
           if (flow !== null) await flow()
-          await verticalDrag(send, at, dir === 'up' ? -len : len, speed)
+          const d = await verticalDrag(send, at, dir === 'up' ? -len : len, speed)
           await settled(ev, wait)
           got = await detentNow(ev)
           seen = await ev(`window.__flick?.last ?? null`)
+          const gaps = await ev(`JSON.stringify(window.__flick?.gaps ?? null)`)
+          if (process.env.SCOUTNGO_FLICK_DIAG && !(typeof seen === 'number' && Math.abs(seen) >= FLICK_PX_PER_MS)) console.log(`  DIAG ${from} ${dir} ${len}px@${speed}: page saw ${typeof seen === 'number' ? seen.toFixed(3) : seen} px/ms; page move gaps ms ${gaps}; runner sent moves at ms ${JSON.stringify(d?.sent)}`)
           if (typeof seen !== 'number' || Math.abs(seen) >= 0.005) break
         }
         const i = ORDER.indexOf(from)
@@ -214,11 +246,24 @@ export async function runSheetFlicks({ send, ev, wait }, perDirection = 20, flow
     }
     await wait(350)
     const s0 = JSON.parse(await ev(STARTS))
-    await verticalDrag(send, s0.handle, -grow, 0.25, 160)
+    /*
+     * SLOW IS UNDER THE FLICK SPEED (SIMPLE-8d-2e, 1). These were asked at
+     * 0.25 px/ms, the flick speed itself (src/core/sheetMotion.ts
+     * FLICK_PX_PER_MS), and passed when the runner's clock paced them.
+     * Stamped at the speed asked, the page read 0.25 and, by its rule (under
+     * 0.25 is slow), flicks: 4 of 8 landed a detent on (22 Dec, first stamped
+     * run alone).
+     * The 160 ms hold does not make them slow either: the page's speed is
+     * the moves' (releaseVelocity), and a finger held still sends none (for
+     * Jwilly: sheetMotion.ts says "a pull held still before letting go is 0").
+     * So a slow drag is 0.15 px/ms, the "deliberate slow pull under 150" a
+     * second there.
+     */
+    await verticalDrag(send, s0.handle, -grow, SLOW_PX_PER_MS, 160)
     await settled(ev, wait)
     const got = await detentNow(ev)
     const want = nearest(heights[from] + grow)
-    rows.push({ from, kind: 'slow drag', on: 'handle', len: Math.abs(grow), speed: 0.25, want, got, wrong: got !== want })
+    rows.push({ from, kind: 'slow drag', on: 'handle', len: Math.abs(grow), speed: SLOW_PX_PER_MS, want, got, wrong: got !== want })
   }
   rows.heights = heights
   return rows

@@ -29,7 +29,7 @@ fail() { echo "${RED}✗ $1${OFF}"; echo "${DIM}  commit refused${OFF}"; exit 1;
 ok()   { echo "${GREEN}✓ $1${OFF}"; }
 step() { echo "${DIM}· $1${OFF}"; }
 
-SCRATCH="$(mktemp -d)"
+SCRATCH="$(mktemp -d /tmp/scoutngo-commit.XXXXXX)"  # /tmp: Spotlight indexes $TMPDIR, not /tmp (scripts/gate/browser-gate.sh)
 trap 'rm -rf "$SCRATCH"' EXIT
 GATE_BEGAN=$(date +%s)
 took() { local s=$(( $(date +%s) - GATE_BEGAN )); printf '%dm%02ds' $((s / 60)) $((s % 60)); }

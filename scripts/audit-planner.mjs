@@ -26,6 +26,7 @@
  * examined, or the planner it asked for could not be found).
  */
 import { mkdirSync } from 'node:fs'
+import { fixtureClock } from './gate/fixtures.mjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { webkit, devices } from './gate/playwright.mjs'
@@ -94,7 +95,8 @@ async function context({ lastSetup = true, spots = null } = {}) {
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
   }, [PIER, lastSetup, spots])
   const page = await ctx.newPage()
-  await page.clock.install({ time: new Date('2026-11-19T19:00:00Z') })
+  /* SIMPLE-8d-2e, 1: on the fixtures' day (3 PM at the coast), the day the forecast stand-in answers from; it was 19 Nov. */
+  await page.clock.install({ time: fixtureClock('19:00') })
   await page.clock.resume()
   const wait = (ms) => page.waitForTimeout(ms)
   const ev = (x) => page.evaluate(x)
@@ -596,7 +598,7 @@ try {
 
   console.log('\n### an old phone: the landing seen, no last setup kept, a spot saved')
   {
-    const spots = JSON.stringify([{ id: 's1', name: 'Croatan', venue: { name: null, latitude: '36.8170', longitude: '-75.9730', date: '2026-11-19', startTime: '16:00', endTime: '17:30', eventDescription: '', desiredOutcome: '', laanc: false, laancCeilingFeet: '', subjectAcrossMeters: '' }, positions: [], marks: [] }])
+    const spots = JSON.stringify([{ id: 's1', name: 'Croatan', venue: { name: null, latitude: '36.8170', longitude: '-75.9730', date: fixtureClock('19:00').toISOString().slice(0, 10), startTime: '16:00', endTime: '17:30', eventDescription: '', desiredOutcome: '', laanc: false, laancCeilingFeet: '', subjectAcrossMeters: '' }, positions: [], marks: [] }])
     const a = await context({ lastSetup: false, spots })
     const { page, tap, wait, ev, back, onMap } = a
     await page.goto(`${APP_ORIGIN}/`)

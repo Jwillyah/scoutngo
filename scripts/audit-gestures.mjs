@@ -100,14 +100,22 @@ const story = async (c, why) => {
   }
 }
 
+/*
+ * A drag through `pts`, one point every 16 ms of the events' own time
+ * (SIMPLE-8d-2e, 1: each event carries its timestamp, so the speed the page
+ * reads is the one asked, not the runner's round trips; scripts/sheetFlicks.mjs
+ * verticalDrag).
+ */
 const drag = async (send, pts, wait) => {
-  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...pts[0], id: 0 }] })
-  for (const p of pts.slice(1)) {
+  const t0 = Date.now()
+  const stamp = (i) => (t0 + i * 16) / 1000
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...pts[0], id: 0 }], timestamp: stamp(0) })
+  for (const [i, p] of pts.slice(1).entries()) {
     await wait(16)
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...p, id: 0 }] })
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...p, id: 0 }], timestamp: stamp(i + 1) })
   }
   await wait(16)
-  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Math.max(stamp(pts.length), Date.now() / 1000) })
 }
 
 try {
@@ -273,10 +281,19 @@ try {
      * stop (docs/gestures.md); a slow machine still had it coasting when the
      * drag up below began, and the time it moved read as the drag's (29 Oct).
      */
-    for (let i = 0; i < 20; i += 1) {
+    /*
+     * Held still for three reads in a row, 250 ms apart, at most 8 s
+     * (SIMPLE-8d-2e, 1): stamped at its own 16 ms steps the swipe arrives at
+     * the speed asked, faster than the runner's round trips let it before, and
+     * coasts further, and in the first stamped run alone (22 Dec) the drag up
+     * below "moved the time". A coast still running when one read matched the
+     * last is the likely cause, not a proven one: if it fails with this wait,
+     * the drag up moved it.
+     */
+    for (let i = 0, still = 0; i < 32 && still < 3; i += 1) {
       await wait(250)
       const c2 = JSON.parse(await ev(state))
-      if (c2.at === b.at) break
+      still = c2.at === b.at ? still + 1 : 0
       b = c2
     }
     if (b.sheet !== a.sheet) fail(`a sideways swipe on the ruler moved the sheet (${a.sheet} to ${b.sheet})`)

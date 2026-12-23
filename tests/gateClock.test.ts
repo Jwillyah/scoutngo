@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error a .mjs script without types
 import { fakeAnswer } from '../scripts/openMeteoFake.mjs'
-import { FIXTURE_NOW } from '../scripts/gate/fixtures.mjs'
+import { FIXTURE_NOW, fixtureClock } from '../scripts/gate/fixtures.mjs'
+// @ts-expect-error a .mjs script without types
+import { DAYTIME } from '../scripts/daytimeClock.mjs'
 
 /*
  * THE GATE'S ONE CLOCK (SIMPLE-8d-2c, 3; the real cause of 8d-2's "No wind here"). The gate's Open-Meteo
@@ -30,7 +32,7 @@ const pageClocks = (file: string) => {
 describe("the gate's one clock", () => {
   it('the weather-map audit reads its page clock from FIXTURE_NOW, not a date of its own', () => {
     expect(pageClocks('scripts/audit-weather-map.mjs')).toBe('FIXTURE_NOW.toISOString()')
-    expect(readFileSync('scripts/audit-weather-map.mjs', 'utf8')).toMatch(/import \{ FIXTURE_NOW \} from '\.\/gate\/fixtures\.mjs'/)
+    expect(readFileSync('scripts/audit-weather-map.mjs', 'utf8')).toMatch(/import \{ FIXTURE_NOW(, fixtureClock)? \} from '\.\/gate\/fixtures\.mjs'/)
   })
 
   it('at that clock every forecast_days answer reaches the last hour Open-Meteo would give (1 to 16 days)', () => {
@@ -45,5 +47,96 @@ describe("the gate's one clock", () => {
     expect(new Date(answered).toISOString()).toBe('2026-11-06T23:00:00.000Z')
     expect(new Date(wanted).toISOString()).toBe('2026-11-09T23:00:00.000Z')
     expect((wanted - answered) / DAY).toBe(3)
+  })
+})
+
+/*
+ * EVERY AUDIT'S PAGE CLOCK, ON THE FIXTURES' DAY (SIMPLE-8d-2e, 1). Best sky, the near banner, the planner
+ * and two weather-map sections (G7's morning, H8's dry radar) set a page clock the forecast stand-in does
+ * not share (8d-2c's README: 11 Nov, 21 Nov, 19 Nov, 6 Dec twice). The planner, the near banner and the
+ * two weather-map sections now take fixtureClock(), FIXTURE_NOW's day. Every page clock an audit sets
+ * (page.clock.install, pinDaytime) is read here; one on another day fails unless it is listed below,
+ * by file, with the dates it had when this test was written, so a new audit or a new section cannot
+ * set a clock of its own unseen.
+ */
+const NOT_YET_ON_THE_FIXTURES_DAY: Record<string, string[]> = {
+  /* Replays the kept 11 Nov grid answers and their truth file (sunset 4:57 PM, Lynnhaven Inlet); its clock is that day's. */
+  'audit-bestsky.mjs': ['2026-11-11'],
+  /* Not named in 8d-2c's list; found by this test, left for Jwilly. */
+  'audit-3d-five.mjs': ['2026-11-01'],
+  'audit-3d-context.mjs': ['2026-11-01'],
+  'audit-3d-guard.mjs': ['2026-11-01'],
+  'audit-abroad.mjs': ['2026-11-02'],
+  'audit-android.mjs': ['2026-11-02'],
+  'audit-briefing.mjs': ['2026-11-02'],
+  'audit-buildings-3d.mjs': ['2026-11-01'],
+  'audit-clean-map.mjs': ['2026-11-02'],
+  'audit-day-sheet.mjs': ['2026-11-21'],
+  'audit-ground-seams.mjs': ['2026-11-01'],
+  'audit-home-fit.mjs': ['2026-11-02'],
+  'audit-menu.mjs': ['2026-11-02'],
+  'audit-offline.mjs': ['2026-11-02'],
+  'audit-pages.mjs': ['2026-11-02', '2026-12-06'],
+  'audit-projection.mjs': ['2026-11-02'],
+  'audit-refresh.mjs': ['2026-12-04'],
+  'audit-sky.mjs': ['2026-11-19'],
+  'audit-surface.mjs': ['2026-11-02'],
+  'audit-swipe-back.mjs': ['2026-11-02'],
+  'audit-tap-paint.mjs': ['2026-11-02'],
+  'audit-taps.mjs': ['2026-11-02'],
+  'audit-test-flight.mjs': ['2026-11-01'],
+}
+const FIXTURE_DAY = FIXTURE_NOW.toISOString().slice(0, 10)
+const ISO = /'(\d{4}-\d\d-\d\d)T[\d:.]+Z'/g
+/** The days of every page clock a script sets: an ISO literal's date, 'fixtures' for one from FIXTURE_NOW or fixtureClock(), 'unresolved:<name>' for a name with no const. */
+function clockDays(src: string): string[] {
+  const days: string[] = []
+  const resolve = (expr: string, depth = 0): void => {
+    if (/fixtureClock\(|FIXTURE_NOW/.test(expr)) return void days.push('fixtures')
+    const literal = [...expr.matchAll(ISO)].map((m) => m[1])
+    if (literal.length > 0) return void days.push(...literal)
+    const name = /([A-Za-z_$][\w$]*)(?:\[\d+\])?\s*\)?\s*$/.exec(expr.replace(/^new Date\(/, ''))?.[1]
+    const def = name === undefined ? null : new RegExp(`const ${name} = (.+)$`, 'm').exec(src)
+    if (name === undefined || def === null || depth > 2) return void days.push(`unresolved:${name ?? expr}`)
+    resolve(def[1], depth + 1)
+  }
+  for (const m of src.matchAll(/clock\.install\(\{ time: ([^}]+?) \}\)/g)) resolve(m[1])
+  for (const m of src.matchAll(/pinDaytime\(send(?:, ([^)]+))?\)/g)) {
+    if (m[1] === undefined) days.push(String(DAYTIME).slice(0, 10))
+    else resolve(m[1])
+  }
+  return days
+}
+
+describe("every audit's page clock is the fixtures' day", () => {
+  const audits = readdirSync('scripts').filter((f) => /^audit-.*\.mjs$/.test(f))
+  it('fixtureClock() is FIXTURE_NOW\'s day, at the coast too, and refuses a time that is the day before there', () => {
+    expect(fixtureClock('19:00').toISOString()).toBe('2026-10-30T19:00:00.000Z')
+    expect(fixtureClock('04:00').toISOString().slice(0, 10)).toBe(FIXTURE_DAY)
+    expect(() => fixtureClock('03:59')).toThrow()
+    expect(() => fixtureClock('7:00')).toThrow()
+  })
+  it('the planner, the near banner and both weather-map sections take their clock from the fixtures', () => {
+    for (const f of ['audit-planner.mjs', 'audit-near-banner.mjs', 'audit-weather-map.mjs']) {
+      const days = clockDays(readFileSync(`scripts/${f}`, 'utf8'))
+      expect(days.length, f).toBeGreaterThan(0)
+      expect(days.filter((d) => d !== 'fixtures' && d !== FIXTURE_DAY), f).toEqual([])
+    }
+  })
+  it('the reader sees an off clock: the old planner, near banner and weather-map lines read as their own days', () => {
+    expect(clockDays("await page.clock.install({ time: new Date('2026-11-19T19:00:00Z') })")).toEqual(['2026-11-19'])
+    expect(clockDays("const MORNING = '2026-12-06T14:18:00Z'\nawait page.clock.install({ time: new Date(MORNING) })")).toEqual(['2026-12-06'])
+    expect(clockDays("const NOW = new Date('2026-11-11T21:00:00Z')\nawait page.clock.install({ time: NOW })")).toEqual(['2026-11-11'])
+    expect(clockDays('await pinDaytime(send)')).toEqual(['2026-11-02'])
+    expect(clockDays("await page.clock.install({ time: fixtureClock('22:24') })")).toEqual(['fixtures'])
+  })
+  it('no audit sets a page clock off the fixtures\' day but those listed, and each listed one still does', () => {
+    const off: Record<string, string[]> = {}
+    for (const f of audits) {
+      const days = [...new Set(clockDays(readFileSync(`scripts/${f}`, 'utf8')).filter((d) => d !== 'fixtures' && d !== FIXTURE_DAY))].sort()
+      if (days.length > 0) off[f] = days
+    }
+    const listed = Object.fromEntries(Object.entries(NOT_YET_ON_THE_FIXTURES_DAY).map(([f, d]) => [f, [...d].sort()]))
+    expect(off).toEqual(listed)
   })
 })

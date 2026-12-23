@@ -63,7 +63,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /* ------------------------------------------------------------- two builds */
 
-const root = mkdtempSync(join(tmpdir(), 'scoutngo-sw-'))
+/* In the gate's own folder when there is one: Spotlight indexes $TMPDIR (scripts/gate/browser-gate.sh). */
+const root = mkdtempSync(join(process.env.SCOUTNGO_OUT ?? tmpdir(), 'scoutngo-sw-'))
 const BUILDS = { A: 'aaaaaaa', B: 'bbbbbbb' }
 const entryOf = {}
 for (const [name, id] of Object.entries(BUILDS)) {
