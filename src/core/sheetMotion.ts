@@ -11,8 +11,10 @@ import { SHEET_DETENTS, type SheetDetent } from './sheetDetent.ts'
  * A FLICK IS SPEED, NOT DISTANCE. Released faster than this, the sheet goes
  * one detent on in the direction of the flick, however short the flick was;
  * slower, it settles on the nearest. 0.25 px/ms is 250 px a second: a quick
- * flick on a phone runs 800 to 2000, a deliberate slow pull under 150, and a
- * pull held still before letting go is 0.
+ * flick on a phone runs 800 to 2000, a deliberate slow pull under 150.
+ * The speed is the last moves' (releaseVelocity): a finger held still sends
+ * no moves, so a pull held before letting go reads as fast or slow as it was
+ * moving (SIMPLE-8d-2f 5b; this said "is 0", which the code never did).
  */
 export const FLICK_PX_PER_MS = 0.25
 

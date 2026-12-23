@@ -7,7 +7,7 @@ import { oneSkyCall } from '../core/oneSkyCall.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, rainLineOnTile, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
-import { cleanLine, cleanMoment, fogMoment, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+import { cleanLine, cleanMoment, fogMoment, homeMoments, moonRowLine, SHORT_HOME_PX, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
 import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainCellWords, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
@@ -33,7 +33,7 @@ import { nearestStrike } from '../core/lightning.ts'
 import { wetsuitWords } from '../core/waterTemp.ts'
 import type { Intensity } from '../core/rainNow.ts'
 import { useGoAlert, useRainMoonAlerts } from '../lib/goAlert.ts'
-import { HOME_PARTS, useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
+import { cachedPaintAt, HOME_PARTS, useHomeParts, type HomePart, type Shown } from '../lib/homeSnapshot.ts'
 import { markHomeNumber, markHomeTiles } from '../lib/homeSpeed.ts'
 import { freshnessOf, requestRefresh, tapNudges, tileSays, useEngineView, useFreshnessClock, type Freshness, type TileSays } from '../lib/freshness.ts'
 import { forecastAge, nowcastValid, oldForecastWords, sunMoonWords } from '../core/offlineForecast.ts'
@@ -46,13 +46,13 @@ import { TILE_HINT_WORDS, tileHintTap, tipClock } from '../lib/tileHint.ts'
 import { AlertStrip } from './AlertStrip.tsx'
 import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
 import { fogSay, type FogSay } from '../core/fogRisk.ts'
-import { stationObsFresh } from '../lib/useStationObs.ts'
+import { stationObsAnswered, stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
 import { useHomeOnline } from '../lib/useOnline.ts'
 import { sunHiddenAt, useSkyCalls } from '../lib/useSkyCalls.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
-import { marineAlertLine } from '../core/marineAlerts.ts'
+import { earlierOffshoreLine, marineAlertLine } from '../core/marineAlerts.ts'
 import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
 import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { justWeather, wideTiles, type HomeShow } from '../core/homePicks.ts'
@@ -75,7 +75,7 @@ import { useLiveSky } from '../lib/useLiveSky.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { useStormPlay } from '../lib/useStormPlay.ts'
-import { callOf, funOf, sideWord, surfDayHours, surfLine, useSurfNow } from '../lib/useSurfNow.ts'
+import { callOf, funOf, sideWord, surfDayHours, surfLine, todayRating, useSurfNow } from '../lib/useSurfNow.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
 import { keepHomeLine } from '../lib/homeLine.ts'
@@ -92,7 +92,7 @@ import { alertSheetFacts, alertWaveWords, gustSources, nearestPeakGust, stormFac
 import type { TideExtreme } from '../core/tide.ts'
 import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideWaited, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
-import { homeTideStation, stationLabel } from '../core/tideWater.ts'
+import { borrowedTideWords, homeTideStation, noTideLine, stationLabel } from '../core/tideWater.ts'
 import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
 import { headerPlace } from '../core/placeWords.ts'
 
@@ -328,7 +328,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const marineSay = (a: StripAlertIn) => {
     const m = (marine ?? []).find((x) => x.url !== null && x.url !== undefined && x.url === a.url)
     const line = m === undefined ? null : marineAlertLine({ event: m.event, onset: m.onset ?? null, ends: m.ends, description: m.description }, now, timeZone, windSayFor(units.wind))
-    return line === null ? [] : [line]
+    /* SIMPLE-8d-2f 4b: the nearest zone's window is the headline; a farther zone's earlier start, under it. */
+    const earlier = m === undefined || line === null ? null : earlierOffshoreLine(m, now, timeZone)
+    return line === null ? [] : earlier === null ? [line] : [line, earlier]
   }
   const sheetFacts = (a: StripAlertIn) => [...marineSay(a), ...(warn === null ? [] : alertSheetFacts({ event: a.event, headline: a.headline, description: a.description, water: waterFact, gust: peak, wind: factWind, clock: factClock }))]
   /* Batch SIMPLE-3, Sections 1 and 1b: the fog and the rain here, from the one hook (the storm play's radar scan, the briefing's facing: nothing asked twice). */
@@ -372,7 +374,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   })
   const strikeNear = play.now?.strikes == null ? null : nearestStrike(venue, play.now.strikes)
   const stormOn = stormNow({ now, hours: stormHours, strike: strikeNear, rain: fr.rain === null ? null : { state: fr.rain.state, intensity: fr.rain.intensity, startsAt: fr.rain.startsAt } })
-  const storm = stormTiles(stormOn, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone))
+  /* SIMPLE-8d-2h, 2: each tile its own gate: the sky only thunder or heavy rain, the surf only inside a gale or storm warning's hours. */
+  const storm = stormTiles(stormOn, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone), stormAlerts)
   /* SIMPLE-8, 4.2: this hour's calls and the station's readings go on the phone's scoreboard (src/lib/scoreboardStore.ts); nothing is sent. */
   useScoreboard(venue, wx, obs, now)
   const short = (d: Date) => formatShortClock(d, timeZone)
@@ -383,7 +386,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const winHour = surfWin === null ? null : windowHour(surf.series, surfWin, now)
   const surfCall = surf.week[0]?.call ?? null
   /* SIMPLE-8d-0, 5: the badge, the "clean until" line and the "Clean now" card from the one surf state. */
-  const surfState = surfTileState(storm, surfCall === null ? null : (surfCall.quality ?? surfCall.size), surfWin)
+  /* SIMPLE-8d-2h, 4: the chip's rating is the Surf page's Today (src/lib/useSurfNow.ts todayRating). */
+  const surfState = surfTileState(storm, todayRating(surf.week), surfWin)
   const surfTag = surfState.tag
   const surfPart: SurfPart = {
     /* SIMPLE-8, 4.13: under a foot of face, "Flat" / "Ankle high", the Surf header's words (src/core/surfSizeWords.ts). */
@@ -451,7 +455,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* SIMPLE-7, S2.5: on the spot's own surf beach, the surf read's side (one surf object). */
   const side = windSideAt(wind?.fromDeg ?? null, brief.facing, beachKm === null || surf.away === null ? null : { km: beachKm, facing: surf.sea.facing ?? null, name: shortBeach(surf.away.name) }, surf.away === null && surf.now !== null ? sideWord(surf.now) : null)
   /* SIMPLE-5 addendum 6, G4: these same words, held for the spot picker's live line under this spot (src/core/spotLiveLine.ts); settled only, nothing asked. */
-  const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm === null ? surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall?.words) : null
+  const lineSurf = surf.settled && brief.settled.facing && surf.away === null && storm.surf === null ? surfSizeWords(surf.week[0]?.hour?.centerFt, surfCall?.words) : null
   const lineQuality = lineSurf === null ? null : (surfCall?.quality ?? null)
   const lineWind = !(brief.settled.sea && brief.settled.facing) || wind === null ? null : windIn(wind.mps, units.wind) === null ? null : said === 'Calm' ? 'Calm' : `${Math.round(windIn(wind.mps, units.wind) ?? 0)} ${windUnitLabel(units.wind)}`
   useEffect(() => {
@@ -543,6 +547,18 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const st = brief.settled
   const skySettled = st.sky && stationNowAnswered(venue, now, online)
   /*
+   * ONE HOME, NOT TWO (SIMPLE-8d-2h, 1). 23 Dec 12:23, VB, the same minute: State A, 65°, "High cloud", no
+   * station, gusts 37 kt, "Storm surf", "storm · no color call"; State B, 68° "Oceana 11:56 AM", gusts 22 kt.
+   * State A was the forecast alone: the weather, wind, surf, fish and drone parts settled on the forecast
+   * (st.sea) while the station's report (useStationObs) was still out, so temperature, sky word and wind were
+   * the models' (gusts 34.6 kt at noon, 36.5 at 1 PM) and stormNow's wind clause turned the surf and the sky
+   * over; that state was then kept (holdPart) and painted first on the next open. Only the Sky part waited
+   * for a station. Now every part that reads the station is `waiting` until it has answered (a report or
+   * none): what the phone showed stays until then, and nothing forecast-only is kept (src/lib/homeSnapshot.ts
+   * Keep.waiting). With nothing held the forecast is drawn at once (the cold first number, the speed audit).
+   */
+  const stationIn = !online || stationObsAnswered(venue)
+  /*
    * Batch SIMPLE-4, Section 1.1: each part's stores, kept fresh by the one rule
    * (src/lib/freshness.ts), and what they say: fresh, loading, or failed and
    * why. The part carries its data's own time, so the age a tile says is the
@@ -572,14 +588,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const shown = useHomeParts(
     `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`,
     {
-      weather: { live: weatherPart, settled: st.sea && fr.settled, dataAt: freshOf.weather.dataAt, ...lastSaved<WeatherPart>((d) => d.tempC === null && d.hiC === null && (d.strip == null || d.strip.length === 0)) },
+      weather: { live: weatherPart, settled: st.sea && fr.settled, waiting: !stationIn, dataAt: freshOf.weather.dataAt, ...lastSaved<WeatherPart>((d) => d.tempC === null && d.hiC === null && (d.strip == null || d.strip.length === 0)) },
       sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt },
-      surf: { live: surfPart, settled: surf.settled && st.facing, dataAt: freshOf.surf.dataAt, ...lastSaved<SurfPart>((d) => d.value === null && d.bars.length === 0) },
+      surf: { live: surfPart, settled: surf.settled && st.facing, waiting: !stationIn, dataAt: freshOf.surf.dataAt, ...lastSaved<SurfPart>((d) => d.value === null && d.bars.length === 0) },
       /* SIMPLE-8, 1.1: a table with a turn to come is an answer, whichever source it came from; one with none never covers the turns this phone last showed. */
       tide: { live: tidePart, settled: st.tide || tideLive(tidePart, now.getTime()), valid: tideLive, dataAt: freshOf.tide.dataAt, empty: (d: TidePart) => !tideLive(d, now.getTime()), maxMs: SAVED_TODAY_MS },
-      wind: { live: windPart, settled: st.sea && st.facing, dataAt: freshOf.wind.dataAt, ...lastSaved<WindPart>((d) => d.value === null && d.steps === null) },
-      fish: { live: fishPart, settled: st.sea, dataAt: freshOf.fish.dataAt },
-      drone: { live: dronePart, settled: st.sea, dataAt: freshOf.drone.dataAt, ...lastSaved<DronePart>((d) => d.value === null && d.bars.length === 0) },
+      wind: { live: windPart, settled: st.sea && st.facing, waiting: !stationIn, dataAt: freshOf.wind.dataAt, ...lastSaved<WindPart>((d) => d.value === null && d.steps === null) },
+      fish: { live: fishPart, settled: st.sea, waiting: !stationIn, dataAt: freshOf.fish.dataAt },
+      drone: { live: dronePart, settled: st.sea, waiting: !stationIn, dataAt: freshOf.drone.dataAt, ...lastSaved<DronePart>((d) => d.value === null && d.bars.length === 0) },
     },
     now,
   )
@@ -612,7 +628,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const nextTurn = tideShown === null ? null : (tideShown.turns.find((x) => x.at > now.getTime()) ?? null)
   const surfShown = shown.surf?.data ?? null
   const wShown = shown.weather?.data ?? null
-  const moment = useMemo<Moment | null>(() => {
+  const shortHome = useShortHome()
+  const { moment, moonRow } = useMemo<{ moment: Moment | null; moonRow: string | null }>(() => {
     const coast = surfShown?.coast === true
     const w = surfShown?.window ?? null
     const clean = coast && w !== null ? cleanMoment({ from: new Date(w.from), to: new Date(w.to), words: w.words, size: w.size, dark: w.dark }, now, timeZone) : null
@@ -634,8 +651,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     /* Batch SIMPLE-4, 3.6: an NWS warning here (the point's or the marine zone's) beats every other card. */
     const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
-    return pickMoment([warnM, skyM, clean, swell, moon, rainM, fogM], persona, now)
-  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold, rainAway.away]) // eslint-disable-line react-hooks/exhaustive-deps
+    const found = homeMoments([warnM, skyM, clean, swell, moon, rainM, fogM], shortHome)
+    const picked = pickMoment(found, persona, now)
+    /* SIMPLE-8d-2h step 1: a sunset of 3 or more has the card; the full moon is its one-line row under it. */
+    return { moment: picked, moonRow: moonRowLine(found, picked) }
+  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold, rainAway.away, shortHome]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
   const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
@@ -766,7 +786,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       </header>
       )}
       {/* Batch SIMPLE-5, Section 0.8: the one line about the data (src/components/RefreshLine.tsx). */}
-      <RefreshLine online={online} timeZone={timeZone} now={now} />
+      <RefreshLine online={online} timeZone={timeZone} now={now} cachedAt={cachedPaintAt(shown, now.getTime())} />
       {toast === null ? null : (
         /* SIMPLE-8, 3.1: it floats over the foot, never over the spot ⌄, never pushing the home down (src/lib/homeToast.ts). */
         <p className="homep__toast homep__toast--float" role="status" data-home-toast>
@@ -826,6 +846,12 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               {/* SIMPLE-8d-2c, 6.2: the full moon headline is its line alone (src/core/homeTiles.ts Moment.oneLine). */}
               {moment.oneLine === true ? null : <span className="hmoment__eyebrow">{moment.eyebrow}</span>}
               <span className="hmoment__line">{moment.line}</span>
+              {/* SIMPLE-8d-2h step 1: under a sunset of 3 or more, the full moon's line, one quiet row in the card. */}
+              {moonRow === null ? null : (
+                <span className="hmoment__moon" data-moon-row>
+                  {moonRow}
+                </span>
+              )}
             </span>
             <Chev />
           </button>
@@ -935,6 +961,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       }
     }
     if (k === 'tide') {
+      /* SIMPLE-8d-2h step 1: Back Bay has no tide card, its one line (src/core/tideWater.ts noTideLine). */
+      const noTide = noTideLine(venue)
+      if (noTide !== null) return { label: 'Tide', value: null, noValue: true, line: [{ text: noTide }], pic: null }
       /* Batch SIMPLE-5, addendum B1: NOAA's tide stations are the US's; outside it the tile says so, never a skeleton or a lone dash. */
       /* SIMPLE-8d-2c 1: outside the US, and still asking after TIDE_WAIT_MS, the one wording, the words alone (src/lib/useTide.ts tideNoneWords). */
       const noStation = { label: 'Tide', value: null, noValue: true, line: [{ text: NO_TIDE_STATION }], pic: null }
@@ -973,7 +1002,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         station: tideHere.status === 'ok' && !modelTide ? homeTideStation(tideHere.station) : null,
         value: { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
         /* SIMPLE-8d-1e 4: the model's turns say so, as the whole line (shorter than "then falling · low 10:41p", so it fits the tile at 390 px). */
-        line: [{ text: modelTide ? MODEL_TIDE_LABEL : `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}` }],
+        /* SIMPLE-8d-2h step 1: Rudee Inlet on the Virginia Beach station says so, as the line. */
+        line: [{ text: modelTide ? MODEL_TIDE_LABEL : ((tideHere.status === 'ok' ? borrowedTideWords(venue, tideHere.station.id) : null) ?? `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}`) }],
         pic: curve.length < 2 ? null : <TidePic curve={curve} now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }} turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))} />,
       }
     }
@@ -1001,7 +1031,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     }
     if (k === 'sky') {
       /* Batch SIMPLE-4, Section 4.1: in a storm the Sky tile makes no colour call; it says a clearing only when the app computed one (src/core/stormWords.ts stormTiles). */
-      if (storm !== null) return { label: 'Sky', value: storm.sky === null ? null : { text: storm.sky }, line: [{ text: storm.sky === null ? 'storm · no color call' : 'storm' }], pic: null }
+      if (storm.sky !== null) return { label: 'Sky', value: storm.sky.clearing === null ? null : { text: storm.sky.clearing }, line: [{ text: storm.sky.clearing === null ? 'storm · no color call' : 'storm' }], pic: null }
       const p = shown.sky
       if (p === null) return { label: 'Sky', value: null, line: null, pic: null, skeleton: true }
       const c = sky
@@ -1042,7 +1072,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       return {
         label: 'Fish',
         /* Section 7.1: the next tide turn (and the moon) until a real computed window exists; "None today" by the Wind tile's own wind. */
-        value: storm !== null ? { text: storm.fish } : windy ? { text: 'None today' } : turn === null ? null : { text: `${turn.kind === 'high' ? 'High' : 'Low'} ${short(turn.at)}` },
+        value: storm.fish !== null ? { text: storm.fish } : windy ? { text: 'None today' } : turn === null ? null : { text: `${turn.kind === 'high' ? 'High' : 'Low'} ${short(turn.at)}` },
         line: windy ? [{ text: 'wind 10 kt+' }] : [{ text: turn === null ? '' : 'tide turn' }, ...(moonWords === null ? [] : [{ text: `${turn === null ? '' : ' · '}${moonWords}` }])].filter((s) => s.text !== ''),
         pic:
           p.data.noWind && turn === null ? null : (
@@ -1100,6 +1130,19 @@ type PullState = 'pulling' | 'ready' | 'refreshing'
  * width and the root's font size as drawn; read again on a resize (Safari's
  * text zoom is one: the screen gets fewer CSS px wide).
  */
+/** SIMPLE-8d-2h step 1: the home is short (src/core/homeTiles.ts SHORT_HOME_PX); read again on a resize. No layout (a server render): not short. */
+function useShortHome(): boolean {
+  const read = () => typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0 && window.innerHeight < SHORT_HOME_PX
+  const [short, setShort] = useState(read)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
+    const again = () => setShort(read())
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
+  }, [])
+  return short
+}
+
 function useOneColumn(): boolean {
   /* A render with no layout (a server render, a test with a bare window) keeps the default two. */
   const read = () => (typeof window === 'undefined' || typeof getComputedStyle !== 'function' || typeof document === 'undefined' ? false : homeOneColumn(window.innerWidth, Number.parseFloat(getComputedStyle(document.documentElement).fontSize)))

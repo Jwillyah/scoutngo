@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearWeatherStore, retryAfterMs, weatherBusy, weatherJson } from './weatherStore.ts'
-import { agoWords, ASK_DEADLINE_MS, engineView, lineSays, freshKey, freshnessOf, freshTrack, keepFresh, nudgeFresh, partFreshness, tapNudges, REFRESH_EVERY_MS, requestRefresh, resetFreshness, tileSays, viewOf, type Answer, type Track } from './freshness.ts'
+import { agoWords, ASK_DEADLINE_MS, BACK_ONLINE_GAP_MS, backOnline, resetBackOnline, engineView, lineSays, freshKey, freshnessOf, freshTrack, keepFresh, nudgeFresh, partFreshness, tapNudges, REFRESH_EVERY_MS, requestRefresh, resetFreshness, tileSays, viewOf, type Answer, type Track } from './freshness.ts'
 
 /*
  * BATCH SIMPLE-5, SECTION 0: THE ONE REFRESH ENGINE (src/lib/freshness.ts).
@@ -248,6 +248,29 @@ describe('the one refresh engine', () => {
     expect(home.sent.slice(before).sort(), 'one request per source').toEqual(['sea', 'sky'])
     expect(engineView().state).toBe('ok')
     expect(engineView().oldestAt).toBeGreaterThan(Date.now() - 5_000)
+    home.stop()
+    await clearWeatherStore()
+  })
+
+  it('back online clears the back-off once, debounced 30 s: a flapping connection asks once (SIMPLE-8d-2h step 1)', async () => {
+    resetBackOnline()
+    const home = await refusedHome()
+    home.open()
+    const before = home.sent.length
+    expect(BACK_ONLINE_GAP_MS).toBe(30_000)
+    expect(backOnline()).toBe(true)
+    expect(weatherBusy(), 'back online lifted the back-off').toBeNull()
+    await vi.advanceTimersByTimeAsync(2_000)
+    const once = home.sent.length
+    expect(home.sent.slice(before).sort()).toEqual(['sea', 'sky'])
+    /* Off and on again inside 30 s: nothing more. */
+    expect(backOnline()).toBe(false)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(backOnline()).toBe(false)
+    expect(home.sent.length).toBe(once)
+    /* After 30 s it is a return again. */
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(backOnline()).toBe(true)
     home.stop()
     await clearWeatherStore()
   })

@@ -35,7 +35,7 @@ const WX: Hourly = {
 const input: { obs: Record<string, unknown> | null; sat: { read: SatRead; event: Date } | null; wx: Hourly | null } = { obs: null, sat: null, wx: null }
 const stationAt = (m: number) => ({ sky: KORF, skyAt: minAgo(m), skyId: 'KORF', id: 'KORF', label: 'KORF', visMi: 10, at: minAgo(m), mps: 5.7, gustMps: null, fromDeg: 30, rawMps: 5.7, rawGustMps: null })
 
-vi.mock('../lib/useStationObs.ts', async (orig) => ({ ...(await orig<object>()), useStationObs: () => input.obs, stationObsFresh: () => null }))
+vi.mock('../lib/useStationObs.ts', async (orig) => ({ ...(await orig<object>()), useStationObs: () => input.obs, stationObsFresh: () => null, stationObsAnswered: () => true }))
 vi.mock('../lib/useBriefing.ts', async (orig) => {
   const o = await orig<typeof import('../lib/useBriefing.ts')>()
   return {

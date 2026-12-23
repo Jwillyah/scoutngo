@@ -29,7 +29,7 @@ import { compass, metresToFeet } from '../lib/tideWords.ts'
 import { formatTemperature, formatWind, type Units } from '../lib/units.ts'
 import { useBuoyPage } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
-import { callOf, seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
+import { callOf, seaNow, sideWord, surfNowFrom, todayRating, type SurfRead } from '../lib/useSurfNow.ts'
 import { surfSeaFresh, type SurfSea } from '../lib/useSurfSea.ts'
 import { MarineAlertLines } from './MarineAlertLines.tsx'
 import type { WaterState } from '../lib/waterTemp.ts'
@@ -330,7 +330,8 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
     <div className="sglass__dayview" data-day-view={picked.date}>
       <SurfWeekStrip strip={strip} onDay={onDay} picked={picked.date} />
       <p className="sglass__dayhead" data-day-head>
-        {dayHeader(dayIndex === 0 ? 'Today' : name, picked.call?.words ?? null, hours)}
+        {/* SIMPLE-8d-2h, 4: today's rating is the home chip's (todayRating), the hour now's call. */}
+        {dayHeader(dayIndex === 0 ? 'Today' : name, picked.call?.words ?? null, hours, dayIndex === 0 ? todayRating(week) : null)}
       </p>
       <div className="sglass__dparts">
         {partCards(hours).map((p) => (

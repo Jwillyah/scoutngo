@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { fakeAnswer } from '../scripts/openMeteoFake.mjs'
 import { FIXTURE_NOW, fixtureClock } from '../scripts/gate/fixtures.mjs'
 // @ts-expect-error a .mjs script without types
+import { shiftReplayDay } from '../scripts/gate/replayDay.mjs'
+import { getTimes } from 'suncalc'
+// @ts-expect-error a .mjs script without types
 import { DAYTIME } from '../scripts/daytimeClock.mjs'
 
 /*
@@ -60,8 +63,6 @@ describe("the gate's one clock", () => {
  * set a clock of its own unseen.
  */
 const NOT_YET_ON_THE_FIXTURES_DAY: Record<string, string[]> = {
-  /* Replays the kept 11 Nov grid answers and their truth file (sunset 4:57 PM, Lynnhaven Inlet); its clock is that day's. */
-  'audit-bestsky.mjs': ['2026-11-11'],
   /* Not named in 8d-2c's list; found by this test, left for Jwilly. */
   'audit-3d-five.mjs': ['2026-11-01'],
   'audit-3d-context.mjs': ['2026-11-01'],
@@ -138,5 +139,31 @@ describe("every audit's page clock is the fixtures' day", () => {
     }
     const listed = Object.fromEntries(Object.entries(NOT_YET_ON_THE_FIXTURES_DAY).map(([f, d]) => [f, [...d].sort()]))
     expect(off).toEqual(listed)
+  })
+})
+
+/* SIMPLE-8d-2f 5a: the best-sky audit replays the kept 11 Nov grid on the fixtures' day. */
+describe('the best-sky replay, moved to the fixtures\' day', () => {
+  const PIER = { lat: 36.8435575, lon: -75.9713104 }
+  const DAY = FIXTURE_NOW.toISOString().slice(0, 10)
+  it('its page clock is the fixtures\' (it was 11 Nov 21:00Z on cd05f16)', () => {
+    expect(clockDays(readFileSync('scripts/audit-bestsky.mjs', 'utf8'))).toEqual(['fixtures'])
+  })
+  it('every hour of a kept tile moves by whole days and nothing else changes', () => {
+    const kept = readFileSync('tests/data/bestsky-2026-11-11/tile-0.05-36.75--76.json', 'utf8')
+    const moved = shiftReplayDay(kept, '2026-11-11', DAY)
+    const a = JSON.parse(kept) as { hourly: { time: string[]; cloud_cover_low: number[] } }[]
+    const b = JSON.parse(moved) as typeof a
+    expect(b[0].hourly.time[0]).toBe(`${DAY}T00:00`)
+    expect(b[0].hourly.time.length).toBe(a[0].hourly.time.length)
+    expect(b.map((x) => x.hourly.cloud_cover_low)).toEqual(a.map((x) => x.hourly.cloud_cover_low))
+    expect(moved.replace(/"\d{4}-\d\d-\d\dT/g, '"T')).toBe(kept.replace(/"\d{4}-\d\d-\d\dT/g, '"T'))
+    expect(() => shiftReplayDay(kept, '2026-11-11', 'never')).toThrow()
+  })
+  it('the sunset\'s nearest hour is 22Z on both days, so the patch stands at the same hour', () => {
+    const hourOf = (day: string) => new Date(Math.round(getTimes(new Date(`${day}T17:00:00Z`), PIER.lat, PIER.lon).sunset!.getTime() / 3_600_000) * 3_600_000).toISOString().slice(11, 13)
+    expect(hourOf('2026-11-11')).toBe('22')
+    expect(hourOf(DAY)).toBe('22')
+    expect(fixtureClock('21:00').getTime()).toBeLessThan(getTimes(new Date(`${DAY}T17:00:00Z`), PIER.lat, PIER.lon).sunset!.getTime() - 3_600_000)
   })
 })

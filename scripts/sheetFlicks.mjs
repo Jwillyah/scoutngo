@@ -101,6 +101,40 @@ export async function verticalDrag(send, at, dy, speed, holdMs = 0) {
   return { sent }
 }
 
+/*
+ * WHICH GESTURES HOLD BEFORE LETTING GO (SIMPLE-8d-2f 5b; Jwilly: "follow
+ * the app, not the test. A flick has no hold and a drag-to-scrub does").
+ * The app reads a release's speed from the moves alone (src/core/sheetMotion.ts
+ * releaseVelocity): a still finger sends none, so a hold never makes a drag
+ * slow. So each drag here is the gesture it tests:
+ *
+ *   flick            no hold: let go while moving (the sheet's flicks, the
+ *                    ruler's sideways swipe that coasts, a drag up the sheet)
+ *   slow sheet pull  no hold: slow by its speed, SLOW_PX_PER_MS
+ *   drag-to-scrub    SCRUB_HOLD_MS still on the time it wants, then let go
+ *                    (the Tide curve, the tide card's curve)
+ *   tap              one point, no move
+ */
+export const SCRUB_HOLD_MS = 250
+
+/**
+ * A touch drag through `pts`, one point every 16 ms of the events' own time
+ * (SIMPLE-8d-2e, 1: each event carries its timestamp, so the speed the page
+ * reads is the one asked, not the runner's round trips), then `holdMs` still
+ * before the release (a scrub's; a flick's is 0).
+ */
+export async function touchDrag(send, pts, wait, holdMs = 0) {
+  const t0 = Date.now()
+  const stamp = (i) => (t0 + i * 16) / 1000
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...pts[0], id: 0 }], timestamp: stamp(0) })
+  for (const [i, p] of pts.slice(1).entries()) {
+    await wait(16)
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...p, id: 0 }], timestamp: stamp(i + 1) })
+  }
+  await wait(16 + holdMs)
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Math.max(stamp(pts.length) + holdMs / 1000, Date.now() / 1000) })
+}
+
 /** The speed the page saw over the last 80 ms before release, px/ms (negative is up). Installed once per page. */
 export const SPEED_PROBE = `(() => {
   if (window.__flick) return 'ok'
@@ -229,7 +263,7 @@ export async function runSheetFlicks({ send, ev, wait }, perDirection = 20, flow
       }
     }
   }
-  /* Slow drags, held still before release: they settle on the detent nearest where they were let go. */
+  /* Slow drags (no hold: slow by their speed, SIMPLE-8d-2f 5b): they settle on the detent nearest where they were let go. */
   /* For each detent, drags that end a little past it, and two-thirds of the way to each neighbour. */
   const slow = []
   for (const from of ORDER) {
@@ -253,13 +287,13 @@ export async function runSheetFlicks({ send, ev, wait }, perDirection = 20, flow
      * Stamped at the speed asked, the page read 0.25 and, by its rule (under
      * 0.25 is slow), flicks: 4 of 8 landed a detent on (22 Dec, first stamped
      * run alone).
-     * The 160 ms hold does not make them slow either: the page's speed is
-     * the moves' (releaseVelocity), and a finger held still sends none (for
-     * Jwilly: sheetMotion.ts says "a pull held still before letting go is 0").
-     * So a slow drag is 0.15 px/ms, the "deliberate slow pull under 150" a
-     * second there.
+     * The 160 ms hold did not make them slow either: the page's speed is
+     * the moves' (releaseVelocity), and a finger held still sends none. So a
+     * slow drag is 0.15 px/ms, the "deliberate slow pull under 150" a second
+     * there, and (SIMPLE-8d-2f 5b, following the app) it has no hold: a hold
+     * is a scrub's (SCRUB_HOLD_MS, above).
      */
-    await verticalDrag(send, s0.handle, -grow, SLOW_PX_PER_MS, 160)
+    await verticalDrag(send, s0.handle, -grow, SLOW_PX_PER_MS)
     await settled(ev, wait)
     const got = await detentNow(ev)
     const want = nearest(heights[from] + grow)

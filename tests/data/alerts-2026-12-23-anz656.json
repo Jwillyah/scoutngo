@@ -1,0 +1,55 @@
+{
+ "source": "https://api.weather.gov/alerts/active?zone=ANZ656, fetched 23 Dec 2026 about 12:50 PM EST (house User-Agent), properties trimmed",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d609408ab91fdb6e9e24f9e40369ddc3f149d404.001.1",
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.d609408ab91fdb6e9e24f9e40369ddc3f149d404.001.1",
+    "event": "Small Craft Advisory",
+    "sent": "2026-12-23T09:44:00-05:00",
+    "effective": "2026-12-23T09:44:00-05:00",
+    "onset": "2026-12-23T10:00:00-05:00",
+    "ends": "2026-12-23T19:00:00-05:00",
+    "expires": "2026-12-23T17:45:00-05:00",
+    "messageType": "Alert",
+    "headline": "Small Craft Advisory issued December 23 at 9:44AM EST until December 23 at 7:00PM EST by NWS Wakefield VA",
+    "areaDesc": "Coastal Waters from Cape Charles Light to Virginia-North Carolina border out 20 NM; Coastal waters from NC VA border to Currituck Beach Light NC out 20 NM",
+    "geocode": {
+     "SAME": [
+      "073656",
+      "073658"
+     ],
+     "UGC": [
+      "ANZ656",
+      "ANZ658"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d609408ab91fdb6e9e24f9e40369ddc3f149d404.001.2",
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.d609408ab91fdb6e9e24f9e40369ddc3f149d404.001.2",
+    "event": "Gale Warning",
+    "sent": "2026-12-23T09:44:00-05:00",
+    "effective": "2026-12-23T09:44:00-05:00",
+    "onset": "2026-12-23T19:00:00-05:00",
+    "ends": "2026-12-24T13:00:00-05:00",
+    "expires": "2026-12-23T17:45:00-05:00",
+    "messageType": "Alert",
+    "headline": "Gale Warning issued December 23 at 9:44AM EST until December 24 at 1:00PM EST by NWS Wakefield VA",
+    "areaDesc": "Coastal Waters from Cape Charles Light to Virginia-North Carolina border out 20 NM; Coastal waters from NC VA border to Currituck Beach Light NC out 20 NM",
+    "geocode": {
+     "SAME": [
+      "073656",
+      "073658"
+     ],
+     "UGC": [
+      "ANZ656",
+      "ANZ658"
+     ]
+    }
+   }
+  }
+ ]
+}

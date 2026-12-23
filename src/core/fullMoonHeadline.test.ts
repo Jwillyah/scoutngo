@@ -1,7 +1,7 @@
 import { getMoonIllumination, getTimes } from 'suncalc'
 import { describe, expect, it } from 'vitest'
 import { FULL_MOON_MIN_LIT, FULL_MOON_SUNSET_MIN, fullMoonHeadline, fullMoonMoment, sunsetLeadWords } from './fullMoonHeadline.ts'
-import { pickMoment, type Moment } from './homeTiles.ts'
+import { homeMoments, MOON_YIELDS_FROM, moonRowLine, pickMoment, skyMoment, type Moment } from './homeTiles.ts'
 import { moonHomeMoment } from './moonMoment.ts'
 import { moonTimesOnLocalDay } from './moonTimes.ts'
 import { zonedTimeToUtc } from './timezone.ts'
@@ -98,5 +98,38 @@ describe('the full moon headline (SIMPLE-8d-2c, 6.2)', () => {
     const moon = moonHomeMoment(now, VB.lat, VB.lon, TZ)
     expect(fullMoonMoment(null, moon, now)).toBe(moon)
     expect(fullMoonMoment(null, null, now)).toBeNull()
+  })
+
+  /* SIMPLE-8d-2f 4c (Jwilly, 8d-2e section 0): the moon outranks the sunset only at a sunset call of 2 or lower. */
+  it('the moon card yields to the sunset card at a call of 3 or more, and beats it at 2 or lower', () => {
+    const now = at('2026-12-23', '15:00')
+    const card = fullMoonMoment(fullMoonHeadline(now, VB.lat, VB.lon, TZ), moonHomeMoment(now, VB.lat, VB.lon, TZ), now)!
+    expect(MOON_YIELDS_FROM).toBe(3)
+    const sunset = getTimes(at('2026-12-23', '12:00'), VB.lat, VB.lon).sunset as Date
+    /* A Go, Good (4), from the home's own builder: the sunset first (on cd05f16 the moon's always won). */
+    const go = skyMoment({ kind: 'sunset', event: sunset, call: 'Go', from: null, sunDeg: 241, step: 4 }, now, TZ)!
+    expect(go.step).toBe(4)
+    expect(pickMoment([go, card], 'surf', now)).toBe(go)
+    expect(pickMoment([card, go], 'shoot', now)).toBe(go)
+    const base: Moment = { kind: 'sky', at: sunset, eyebrow: 'Sunset', line: 'x', target: 'sky' }
+    expect(pickMoment([{ ...base, step: 3 }, card], 'surf', now)?.kind).toBe('sky')
+    expect(pickMoment([{ ...base, step: 2 }, card], 'surf', now)).toBe(card)
+    expect(pickMoment([{ ...base, step: 1 }, card], 'shoot', now)).toBe(card)
+    /* SIMPLE-8d-2h step 1: the home builds a sunset card at 3 (Some color), not only for a Go; the moon is its row. */
+    const three = skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, sunDeg: 241, step: 3 }, now, TZ)
+    expect(three?.step).toBe(3)
+    expect(three?.line).toMatch(/Some color/)
+    expect(pickMoment([three, card], 'surf', now)).toBe(three)
+    expect(moonRowLine([three, card], three)).toBe(card.line)
+    expect(skyMoment({ kind: 'sunset', event: sunset, call: 'Maybe', from: null, sunDeg: 241, step: 2 }, now, TZ)).toBeNull()
+    expect(moonRowLine([card], card)).toBeNull()
+    expect(moonRowLine([go], go)).toBeNull()
+    /* A short home (under 700 px) gives a 3's card back to the moon; a Go keeps it. */
+    expect(pickMoment(homeMoments([three, card], true), 'surf', now)).toBe(card)
+    expect(pickMoment(homeMoments([go, card], true), 'surf', now)).toBe(go)
+    expect(pickMoment(homeMoments([three, card], false), 'surf', now)).toBe(three)
+    /* A warning still beats them both. */
+    const warn: Moment = { kind: 'warning', at: now, eyebrow: 'NWS · Gale Warning', line: 'In force now', target: 'weather' }
+    expect(pickMoment([go, card, warn], 'surf', now)).toBe(warn)
   })
 })

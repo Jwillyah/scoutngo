@@ -119,8 +119,9 @@ describe('the home in a storm (src/components/TileHome.tsx)', () => {
   })
   it('the Sky tile makes no colour call in a storm: only the computed clearing', () => {
     const sky = src.slice(src.indexOf("if (k === 'sky') {"))
-    expect(sky.indexOf('if (storm !== null)')).toBeLessThan(sky.indexOf('const p = shown.sky'))
-    expect(sky).toMatch(/if \(storm !== null\) return \{ label: 'Sky', value: storm\.sky === null \? null : \{ text: storm\.sky \}/)
+    expect(sky.indexOf('if (storm.sky !== null)')).toBeLessThan(sky.indexOf('const p = shown.sky'))
+    /* SIMPLE-8d-2h, 2: the sky's own gate (thunder or heavy rain), never the wind or an alert. */
+    expect(sky).toMatch(/if \(storm\.sky !== null\) return \{ label: 'Sky', value: storm\.sky\.clearing === null \? null : \{ text: storm\.sky\.clearing \}/)
   })
 })
 

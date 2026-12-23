@@ -8,10 +8,11 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nearCells, onCell, POST, upstreamFor } from '../api/noaa.ts'
-import { alertWindKt, marineAlertLine, marineAlertLines, marineZoneCells, pickMarineAlerts } from '../src/core/marineAlerts.ts'
+import { alertWindKt, earlierOffshoreLine, marineAlertLine, marineAlertLines, marineZoneCells, pickMarineAlerts } from '../src/core/marineAlerts.ts'
+import { MARINE_NEAR_KM, nearestMarineZone, nearMarineZone, zoneDistanceKm, zoneRings, type MarineZonesFile } from '../src/core/marineReach.ts'
 import { setClockHours } from '../src/core/timezone.ts'
 import { NOAA_FN } from '../src/core/locationGate.ts'
-import { marineAlertsFor, parseMarineAlerts } from '../src/lib/coastData.ts'
+import { marineAlertsFor, marineZonesReads, parseMarineAlerts } from '../src/lib/coastData.ts'
 import { windSayFor } from '../src/lib/units.ts'
 
 const GALE = JSON.parse(readFileSync(new URL('./data/alerts-2026-12-22-gale-watch.json', import.meta.url), 'utf8')) as { features: { id: string; properties: { geocode: { UGC: string[] } } }[] }
@@ -90,6 +91,7 @@ describe('the marine zones near the spot (SIMPLE-8d-2c, 6.1)', () => {
     expect(picked.map((a) => a.zone)).toEqual(['ANZ656'])
     const inland = nws(() => null)
     expect(await marineAlertsFor({ lat: 38.03, lon: -78.48 }, inland.f, fresh())).toEqual([])
+    /* SIMPLE-8d-2h step 1: the zone list comes first again (this app's function); none there, so weather.gov is never asked. */
     expect(inland.asked.some((a) => a.url !== NOAA_FN)).toBe(false)
     expect(marineAlertLines([], NOW, TZ)).toEqual([])
     expect(marineAlertLines(null, NOW, TZ)).toEqual([])
@@ -134,5 +136,89 @@ describe('the marine zones near the spot (SIMPLE-8d-2c, 6.1)', () => {
     expect(cells).toEqual(expect.arrayContaining(Object.keys(LIVE_ZONES)))
     /* The function's own copy (an Edge Function imports nothing from the repo) asks the same cells, here and along the coast. */
     for (const [la, lo] of [[36.93, -75.99], [35.25, -75.53], [27.95, -82.47], [47.61, -122.33], [21.31, -157.85]]) expect(nearCells(la, lo), `${la},${lo}`).toEqual(marineZoneCells({ lat: la, lon: lo }).map((c) => `${c.lat.toFixed(2)},${c.lon.toFixed(2)}`))
+  })
+})
+
+/* ------------------------------------------------------------------ SIMPLE-8d-2f 4a, 4b; SIMPLE-8d-2g 4a */
+const ZONES_FILE = JSON.parse(readFileSync('src/data/marineZones.json', 'utf8')) as MarineZonesFile
+const ZONES = zoneRings(ZONES_FILE)
+const nearest = (lat: number, lon: number) => nearestMarineZone({ lat, lon }, ZONES, 500)
+describe('only near a marine zone\'s edge, decided on the phone (SIMPLE-8d-2g 4a)', () => {
+  it('the file is the NWS coastal and Great Lakes set, simplified, its error said', () => {
+    expect(ZONES_FILE.source).toMatch(/^NWS marine zones, mz16ap26 /)
+    expect(ZONES.length).toBe(569)
+    for (const z of ZONES) expect(z.id).toMatch(/^(AM|AN|GM|LC|LE|LH|LM|LO|LS|PH|PK|PM|PS|PZ|SL)Z\d{3}$/)
+    /* SIMPLE-8d-2h step 1: 5 km tolerance, holes dropped, every zone kept; under 60 KiB (it was 183 KB at 1 km). */
+    expect(ZONES_FILE.errorKm).toBeLessThan(6)
+    expect(readFileSync('src/data/marineZones.json').length).toBeLessThan(61_440)
+  })
+  it('the beaches, the bay, the harbour and the lakes are near; inland pins are not', () => {
+    expect(MARINE_NEAR_KM).toBe(40)
+    for (const [name, lat, lon] of [['VB North End', 36.87, -75.98], ['Norfolk', 36.85, -76.29], ['Lynnhaven Inlet', 36.9, -76.09], ['Kill Devil Hills', 36.03, -75.66], ['Chicago lakefront', 41.88, -87.62], ['Tampa', 27.95, -82.47], ['Seattle', 47.61, -122.33]] as const) {
+      expect(nearMarineZone({ lat, lon }, ZONES), `${name} ${JSON.stringify(nearest(lat, lon))}`).toBe(true)
+    }
+    for (const [name, lat, lon] of [['Richmond', 37.54, -77.44], ['Charlottesville', 38.03, -78.48], ['Denver', 39.74, -104.99], ['Asheville', 35.6, -82.55]] as const) {
+      expect(nearMarineZone({ lat, lon }, ZONES), `${name} ${JSON.stringify(nearest(lat, lon))}`).toBe(false)
+    }
+  })
+  it('on the water is inside a zone (0 km); a pin ashore is its distance to the nearest edge', () => {
+    /* Off the VB oceanfront: the coastal waters, ANZ656 or ANZ658. */
+    expect(nearest(36.85, -75.9)).toMatchObject({ km: 0 })
+    expect(nearest(36.85, -75.9)?.id).toMatch(/^ANZ65[68]$/)
+    /* Suffolk, VA: ashore, about 20 km from the Nansemond and James. */
+    const suffolk = nearest(36.73, -76.58)!
+    expect(suffolk.km).toBeGreaterThan(5)
+    expect(suffolk.km).toBeLessThanOrEqual(MARINE_NEAR_KM)
+  })
+  it('the distance is to the polygon\'s edge, not its centre', () => {
+    /* A zone 400 km long, 20 km wide: a pin 30 km off its long side is near; its centre is 200 km away. */
+    const long = zoneRings({ source: 't', toleranceKm: 0, decimals: 2, errorKm: 0, zones: [{ id: 'ANZ999', rings: [[-7600, 3500, 0, 18, 438, 0, 0, -18, -438, 0]] }] })[0]
+    const pin = { lat: 35.18 + 30 / 110.57, lon: -73.8 }
+    expect(zoneDistanceKm(pin, long)).toBeGreaterThan(28)
+    expect(zoneDistanceKm(pin, long)).toBeLessThan(32)
+    expect(nearMarineZone(pin, [long])).toBe(true)
+    expect(nearMarineZone({ lat: 35.18 + 50 / 110.57, lon: -73.8 }, [long])).toBe(false)
+    expect(zoneDistanceKm({ lat: 35.09, lon: -74 }, long)).toBe(0)
+  })
+  it('the polygons load only when an alert came back, and then decide near (SIMPLE-8d-2h step 1)', async () => {
+    /* No alert for the coast's zones: the polygons are never asked for. */
+    const before = marineZonesReads()
+    const calm = nws((at) => LIVE_ZONES[at] ?? null, { features: [] })
+    expect(await marineAlertsFor({ lat: 36.92, lon: -76.0 }, calm.f, fresh())).toEqual([])
+    expect(marineZonesReads()).toBe(before)
+    /* An alert for a pin the zone list put near but over 40 km from every zone's edge (Richmond): the polygons say no. */
+    const inland = nws(() => 'ANZ656')
+    expect(await marineAlertsFor({ lat: 37.54, lon: -77.44 }, inland.f, fresh())).toEqual([])
+    expect(marineZonesReads()).toBe(before + 1)
+    /* The coast with the gale: the polygons say near, the alert stands. */
+    const coast = nws((at) => LIVE_ZONES[at] ?? null)
+    expect(await marineAlertsFor({ lat: 36.92, lon: -76.0 }, coast.f, fresh())).toHaveLength(1)
+    expect(marineZonesReads()).toBe(before + 2)
+  })
+  it('the polygons are not in the first load: only coastData imports them, and only dynamically', () => {
+    const src = readFileSync('src/lib/coastData.ts', 'utf8')
+    expect(src).toMatch(/import\('..\/data\/marineZones\.json'\)/)
+    expect(src).not.toMatch(/^import .*marineZones\.json/m)
+  })
+})
+
+describe('the nearest zone\'s window is the headline; an earlier start farther out, in the sheet (SIMPLE-8d-2f 4b)', () => {
+  it('22 Dec: ANZ656 (coastal, nearest) Wed 7 PM to Thu 1 PM; ANZ686 (20-40 nm out) starts Wed 4 PM', async () => {
+    const { f } = nws((at) => LIVE_ZONES[at] ?? null)
+    const got = await marineAlertsFor({ lat: 36.92, lon: -76.0 }, f, fresh())
+    expect(got?.map((a) => a.zone)).toEqual(['ANZ656'])
+    expect(marineAlertLines(got, NOW, TZ)).toEqual(['Gale Watch, Wed 7 PM to Thu 1 PM: south winds 25 to 30 kt, gusts to 40 kt'])
+    expect(got?.[0].earlierOnset?.toISOString()).toBe('2026-12-23T21:00:00.000Z')
+    expect(earlierOffshoreLine(got![0], NOW, TZ)).toBe('Starts earlier offshore: Wed 4 PM')
+  })
+  it('nothing when no farther zone starts earlier, or the nearest is already in force', () => {
+    const a = (id: string, zones: string[], onset: string) => ({ id, event: 'Gale Watch', zones, onset: new Date(onset) })
+    const same = pickMarineAlerts([a('1', ['ANZ656'], '2026-12-23T19:00:00-05:00'), a('2', ['ANZ639'], '2026-12-23T19:00:00-05:00'), a('3', ['ANZ634'], '2026-12-23T22:00:00-05:00')], ['ANZ656', 'ANZ634', 'ANZ639'])
+    expect(same.map((x) => [x.zone, x.earlierOnset])).toEqual([['ANZ656', null]])
+    expect(earlierOffshoreLine(same[0], NOW, TZ)).toBeNull()
+    expect(earlierOffshoreLine({ onset: new Date('2026-12-22T10:00:00-05:00'), earlierOnset: new Date('2026-12-22T08:00:00-05:00') }, NOW, TZ)).toBeNull()
+    /* A different event farther out never counts. */
+    const other = pickMarineAlerts([a('1', ['ANZ656'], '2026-12-23T19:00:00-05:00'), { ...a('2', ['ANZ686'], '2026-12-23T10:00:00-05:00'), event: 'Small Craft Advisory' }], ['ANZ656', 'ANZ686'])
+    expect(other.find((x) => x.event === 'Gale Watch')?.earlierOnset).toBeNull()
   })
 })

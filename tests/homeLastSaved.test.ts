@@ -103,3 +103,21 @@ describe('S2.6 the last saved numbers, never a skeleton over them (S0: one line 
     for (const k of ['weather', 'surf', 'wind', 'drone']) expect(src).toMatch(new RegExp(`\\b${k}: \\{ live: ${k}Part, [^\\n]*\\.\\.\\.lastSaved<\\w+>\\(`))
   })
 })
+
+/* SIMPLE-8d-2h, 1: one home, not two (the drawn checks: src/components/homeOneState.test.tsx). */
+describe('one home: the station-reading parts wait for the station', () => {
+  it('waiting: the held value stays until the station is in, the forecast-only answer is never kept; nothing held, it is drawn', () => {
+    const held = { data: { tempC: 20 }, at: NOW.getTime() - 20 * 60_000 }
+    const forecastOnly = { tempC: 18.3 }
+    expect(choosePart(forecastOnly, true, held, false, NOW.getTime(), undefined, null, { waiting: true })?.data).toBe(held.data)
+    expect(choosePart(forecastOnly, true, undefined, false, NOW.getTime(), undefined, null, { waiting: true })?.data).toBe(forecastOnly)
+    expect(choosePart(forecastOnly, true, held, false, NOW.getTime(), undefined, null, { waiting: false })?.data).toBe(forecastOnly)
+    expect(keepsLive({ live: forecastOnly, settled: true, waiting: true })).toBe(false)
+    expect(keepsLive({ live: forecastOnly, settled: true, waiting: false })).toBe(true)
+  })
+  it('every part that reads the station is waiting until it answers (State A was the forecast alone)', () => {
+    const src = readFileSync('src/components/TileHome.tsx', 'utf8')
+    expect(src).toMatch(/const stationIn = !online \|\| stationObsAnswered\(venue\)/)
+    for (const k of ['weather', 'surf', 'wind', 'fish', 'drone']) expect(src).toMatch(new RegExp(`\\b${k}: \\{ live: ${k}Part, settled: [^,]*, waiting: !stationIn,`))
+  })
+})

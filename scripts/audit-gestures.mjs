@@ -25,7 +25,7 @@
  */
 import { connect } from './cdp.mjs'
 import { frameNudge, framesFlowing, guardAudit, setSheet, startWatchdog, APP_ORIGIN } from './preflight.mjs'
-import { runSheetFlicks, MIN_REAL_FLICKS } from './sheetFlicks.mjs'
+import { runSheetFlicks, MIN_REAL_FLICKS, SCRUB_HOLD_MS, touchDrag } from './sheetFlicks.mjs'
 import { HELD_DRIFT_PX, MAP_AREA, PROBE, pinch, recordGesture } from './pinchGestures.mjs'
 
 guardAudit('gestures')
@@ -100,23 +100,8 @@ const story = async (c, why) => {
   }
 }
 
-/*
- * A drag through `pts`, one point every 16 ms of the events' own time
- * (SIMPLE-8d-2e, 1: each event carries its timestamp, so the speed the page
- * reads is the one asked, not the runner's round trips; scripts/sheetFlicks.mjs
- * verticalDrag).
- */
-const drag = async (send, pts, wait) => {
-  const t0 = Date.now()
-  const stamp = (i) => (t0 + i * 16) / 1000
-  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...pts[0], id: 0 }], timestamp: stamp(0) })
-  for (const [i, p] of pts.slice(1).entries()) {
-    await wait(16)
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...p, id: 0 }], timestamp: stamp(i + 1) })
-  }
-  await wait(16)
-  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Math.max(stamp(pts.length), Date.now() / 1000) })
-}
+/* A drag through `pts`, its events stamped 16 ms apart, then a hold for a scrub (scripts/sheetFlicks.mjs touchDrag, SIMPLE-8d-2f 5b). */
+const drag = touchDrag
 
 try {
   /* ------------------------------------------------ targets and overlays */
@@ -268,7 +253,7 @@ try {
     const y0 = box.top + box.height / 2
     await c.flow()
     let a = JSON.parse(await ev(state))
-    /* A thumb's sideways swipe: hooks up 12 px, then across. */
+    /* A thumb's sideways swipe: hooks up 12 px, then across, let go moving (a flick: no hold, so it coasts). */
     await drag(c.send, [{ x: x0, y: y0 }, { x: x0 + 1, y: y0 - 4 }, { x: x0 + 2, y: y0 - 8 }, { x: x0 + 3, y: y0 - 12 }, ...Array.from({ length: 10 }, (_, i) => ({ x: x0 + 3 - (i + 1) * 9, y: y0 - 12 }))], wait)
     await wait(1600)
     let b = JSON.parse(await ev(state))
@@ -336,7 +321,8 @@ try {
       const before = JSON.parse(await ev(read))
       const cy = v2box.top + v2box.height / 2
       const x0 = v2box.left + v2box.width * 0.2
-      await drag(c.send, Array.from({ length: 14 }, (_, i) => ({ x: x0 + i * v2box.width * 0.04, y: cy })), wait)
+      /* A drag-to-scrub: held on the time it wants, then let go (SIMPLE-8d-2f 5b). */
+      await drag(c.send, Array.from({ length: 14 }, (_, i) => ({ x: x0 + i * v2box.width * 0.04, y: cy })), wait, SCRUB_HOLD_MS)
       await wait(300)
       const during = JSON.parse(await ev(read))
       await wait(3700)
@@ -352,7 +338,8 @@ try {
       const ta = JSON.parse(await ev(tideState))
       const cx = curve.left + curve.width * 0.3
       const cy = curve.top + curve.height / 2
-      await drag(c.send, [{ x: cx, y: cy }, { x: cx + 1, y: cy - 4 }, { x: cx + 2, y: cy - 8 }, ...Array.from({ length: 10 }, (_, i) => ({ x: cx + 2 + (i + 1) * 12, y: cy - 8 }))], wait)
+      /* A drag-to-scrub with a thumb's hook: held on the time, then let go (SIMPLE-8d-2f 5b). */
+      await drag(c.send, [{ x: cx, y: cy }, { x: cx + 1, y: cy - 4 }, { x: cx + 2, y: cy - 8 }, ...Array.from({ length: 10 }, (_, i) => ({ x: cx + 2 + (i + 1) * 12, y: cy - 8 }))], wait, SCRUB_HOLD_MS)
       await wait(1200)
       const tb = JSON.parse(await ev(tideState))
       if (tb.at === ta.at) fail('a sideways drag on the tide curve did not move the time')

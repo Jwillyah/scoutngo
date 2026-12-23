@@ -49,7 +49,7 @@ describe('an NWS warning beats everything', () => {
   it('the home builds it from the point’s and the marine zone’s alerts and hands it to pickMoment', () => {
     const src = readFileSync('src/components/TileHome.tsx', 'utf8')
     expect(src).toMatch(/warningMoment\(\[\.\.\.\(play\.now\?\.alerts \?\? \[\]\), \.\.\.\(marine \?\? \[\]\)\]/)
-    expect(src).toMatch(/pickMoment\(\[warnM,/)
+    expect(src).toMatch(/const found = homeMoments\(\[warnM, [^\n]*\n\s*const picked = pickMoment\(found,/)
   })
 })
 

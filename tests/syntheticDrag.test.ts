@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error a .mjs script without types
-import { dragSteps, FLICKS, STEP_MS, verticalDrag } from '../scripts/sheetFlicks.mjs'
+import { dragSteps, FLICKS, SCRUB_HOLD_MS, STEP_MS, touchDrag, verticalDrag } from '../scripts/sheetFlicks.mjs'
 import { FLICK_PX_PER_MS, releaseVelocity } from '../src/core/sheetMotion.ts'
 
 /*
@@ -53,5 +54,36 @@ describe('the synthetic drag', () => {
     const end = log.at(-1)!
     expect(end.type).toBe('touchEnd')
     expect(end.timestamp! * 1000 - moves.at(-1)!.timestamp! * 1000).toBeGreaterThanOrEqual(160 - 1e-6)
+  })
+})
+
+/* SIMPLE-8d-2f 5b (Jwilly: "follow the app, not the test. A flick has no hold and a drag-to-scrub does"). */
+describe('each drag is the gesture it tests', () => {
+  const noWait = async () => {}
+  it('the app reads a release\'s speed from its moves: a hold before letting go changes nothing (src/components/BottomSheet.tsx keeps no sample at the release)', async () => {
+    const pts = Array.from({ length: 8 }, (_, i) => ({ x: 100, y: 400 - i * 10 }))
+    const speedOf = async (hold: number) => {
+      const log: Sent[] = []
+      await touchDrag(async (_m: string, p: Sent) => void log.push(p), pts, noWait, hold)
+      const end = log.at(-1)!
+      const moves = log.filter((e) => e.type !== 'touchEnd')
+      return { v: releaseVelocity(moves.map((e) => [e.timestamp! * 1000, e.touchPoints[0].y] as const)), held: end.timestamp! * 1000 - moves.at(-1)!.timestamp! * 1000 }
+    }
+    const flick = await speedOf(0)
+    const scrub = await speedOf(SCRUB_HOLD_MS)
+    expect(flick.v).toBeCloseTo(-10 / 16, 6)
+    expect(scrub.v).toBe(flick.v)
+    expect(flick.held).toBeLessThan(SCRUB_HOLD_MS)
+    expect(scrub.held).toBeGreaterThanOrEqual(SCRUB_HOLD_MS)
+  })
+  it('in the gesture audit, the scrubs hold and nothing else does; the slow sheet pulls are slow by speed, with no hold', () => {
+    const audit = readFileSync('scripts/audit-gestures.mjs', 'utf8')
+    const drags = [...audit.matchAll(/await drag\(c\.send, .*$/gm)].map((m) => m[0])
+    expect(drags).toHaveLength(5)
+    const held = drags.filter((d) => /SCRUB_HOLD_MS\)$/.test(d))
+    expect(held).toHaveLength(2)
+    for (const d of held) expect(audit.slice(0, audit.indexOf(d)).split('\n').slice(-2).join(' ')).toMatch(/drag-to-scrub/)
+    const flicks = readFileSync('scripts/sheetFlicks.mjs', 'utf8')
+    expect([...flicks.matchAll(/await verticalDrag\(send, [^\n]*\)/g)].map((m) => m[0])).toEqual(['await verticalDrag(send, at, dir === \'up\' ? -len : len, speed)', 'await verticalDrag(send, s0.handle, -grow, SLOW_PX_PER_MS)'])
   })
 })

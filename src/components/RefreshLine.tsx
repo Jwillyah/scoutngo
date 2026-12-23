@@ -1,7 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { savedTimeWords } from '../core/offlineForecast.ts'
+import { cachedPaintWords } from '../lib/homeSnapshot.ts'
 import { formatClock } from '../core/timezone.ts'
-import { CANT_REACH_WORDS, cantReachSays, lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
+import { backOnline, CANT_REACH_WORDS, cantReachSays, lineSays, requestRefresh, useEngineView } from '../lib/freshness.ts'
 import { connectivity } from '../lib/connectivity.ts'
 import { isInstalled } from '../lib/displayMode.ts'
 import { noAnswerRun, onNet } from '../lib/netLog.ts'
@@ -31,12 +32,12 @@ const noAnswerNow = () => noAnswerRun()
  * "showing 4:02 PM" is the time the oldest source that failed last answered;
  * with no answer ever, the line says nothing about a time it does not know.
  */
-export function RefreshLine({ online, timeZone, now }: { online: boolean; timeZone: string; now: Date }) {
+export function RefreshLine({ online, timeZone, now, cachedAt = null }: { online: boolean; timeZone: string; now: Date; cachedAt?: number | null }) {
   const view = useEngineView()
   const was = useRef(online)
-  /* Back online (the app's own check, src/lib/connectivity.ts, not only the browser's event): everything is asked again. */
+  /* Back online (the app's own check, src/lib/connectivity.ts, not only the browser's event): everything is asked again, the back-off lifted, once in 30 s (src/lib/freshness.ts backOnline). */
   useEffect(() => {
-    if (online && !was.current) requestRefresh()
+    if (online && !was.current) backOnline()
     was.current = online
   }, [online])
   const noAnswer = useSyncExternalStore(onNet, noAnswerNow, noAnswerNow)
@@ -73,6 +74,10 @@ export function RefreshLine({ online, timeZone, now }: { online: boolean; timeZo
               </button>
             </>
           ) : null}
+        </p>
+      ) : cachedAt !== null ? (
+        <p className="homep__alert homep__status" role="status" data-refresh-line="cached">
+          <span className="homep__statuswords">{cachedPaintWords(cachedAt, now, timeZone)}</span>
         </p>
       ) : null}
     </>

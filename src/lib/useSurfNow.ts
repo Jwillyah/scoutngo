@@ -15,6 +15,7 @@ import { spotKey, spotStats, type SpotStats } from '../core/spotSkill.ts'
 import { surfBodyWords, surfSizeWords } from '../core/surfSizeWords.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { surfBand, surfCall, surfFun, type SurfCall, type SurfQuality } from '../core/surfCall.ts'
+import { stepWord, surfQualityStep } from '../core/surfWeekRows.ts'
 import { bestPart, bestWhen, dayParts, type DayPart, type PartHourIn } from '../core/surfDayParts.ts'
 import { buoySeaKinds } from '../core/surfTransform.ts'
 import { obsFresh, type StationObs } from '../core/nowcast.ts'
@@ -107,6 +108,24 @@ export function dayCall(call: SurfCall | null, parts: readonly DayPart[], dayInd
   if (call === null || dayIndex === 0) return call
   const b = bestPart(parts)
   return b === null || b.part.quality === null ? call : { ...call, quality: b.part.quality as SurfQuality }
+}
+
+/*
+ * TODAY'S SURF RATING, ONE ANSWER (SIMPLE-8d-2h, 4). 23 Dec 12:24, VB: the
+ * home's chip said "Poor · choppy" and the Surf page's Today "Very poor". The
+ * chip read the hour now's call; the page's Today header read the day's best
+ * part by step (src/core/surfDayParts.ts dayQualityWords), and step 1 is worded
+ * "Very poor" though it also holds "Poor · choppy" (src/core/surfWeekRows.ts).
+ * Both now read this: the hour now's call, as the week strip already did,
+ * in the scale's word for its step (the strip's and the legend's: "Poor ·
+ * choppy" is step 1, "Very poor"); a word off the scale as it is.
+ */
+export function todayRating(week: readonly { call: SurfCall | null }[]): string | null {
+  const c = week[0]?.call ?? null
+  if (c === null) return null
+  const q = c.quality ?? c.size
+  const step = surfQualityStep(q)
+  return step === null ? q : stepWord(step)
 }
 
 /** The day's hours as the parts read them: each one's local clock hour and its call's quality. */

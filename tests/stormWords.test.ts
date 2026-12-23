@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fogAt, fogPhrase, LOW_VIS_RAIN, LOW_VIS_WIND, stationFog, type FogSpot } from '../src/core/fogRisk.ts'
-import { STORM_AHEAD_MS, STORM_FISH_WORDS, STORM_SURF_WORDS, stormNow, stormTiles, stormWarnings, surfTileState, warningCard, type StormHourIn } from '../src/core/stormWords.ts'
+import { STORM_AHEAD_MS, STORM_FISH_WORDS, STORM_SURF_WORDS, skyStormGate, stormNow, stormSurfAt, stormTiles, stormWarnings, surfTileState, warningCard, type StormHourIn } from '../src/core/stormWords.ts'
 import { readFileSync } from 'node:fs'
 import { formatClock } from '../src/core/timezone.ts'
 
@@ -72,12 +72,15 @@ describe('the warning card and the storm tiles', () => {
     expect(warningCard([advisory], now, clock)).toBeNull()
     expect(warningCard([{ ...gale, ends: new Date('2026-11-29T20:00:00Z') }], now, clock)).toBeNull()
   })
-  it('storm-safe tiles; the sky only with a computed clearing', () => {
-    const on = { why: 'wind' as const }
-    expect(stormTiles(null, now, null, clock)).toBeNull()
-    expect(stormTiles(on, now, null, clock)).toEqual({ surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky: null })
-    expect(stormTiles(on, now, new Date('2026-11-29T22:30:00Z'), clock)!.sky).toBe('Clearing ~5:30 PM')
-    expect(stormTiles(on, now, now, clock)!.sky).toBeNull()
+  it('storm-safe tiles, each by its own gate; the sky only with a computed clearing (SIMPLE-8d-2h, 2)', () => {
+    const rain = { why: 'heavy rain' as const }
+    expect(stormTiles(null, now, null, clock)).toEqual({ surf: null, fish: null, sky: null })
+    /* Storm surf inside the gale's hours; the sky gated by the heavy rain, the fish by storm mode. */
+    expect(stormTiles(rain, now, null, clock, [gale])).toEqual({ surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky: { clearing: null } })
+    expect(stormTiles(rain, now, new Date('2026-11-29T22:30:00Z'), clock)!.sky).toEqual({ clearing: 'Clearing ~5:30 PM' })
+    expect(stormTiles(rain, now, now, clock)!.sky).toEqual({ clearing: null })
+    /* Wind alone never gates the sky, and is no storm surf without a warning's hours. */
+    expect(stormTiles({ why: 'wind' }, now, null, clock)).toEqual({ surf: null, fish: STORM_FISH_WORDS, sky: null })
   })
 })
 
@@ -106,7 +109,7 @@ describe('storm mode only for a storm now or within 3 h', () => {
     expect(stormWarnings(inForce, at937)).toEqual([])
     expect(warningCard(inForce, at937, clock)).toBeNull()
     expect(stormNow({ now: at937, hours: calm, strike: null, rain: null })).toBeNull()
-    expect(stormTiles(stormNow({ now: at937, hours: calm, strike: null, rain: null }), at937, null, clock)).toBeNull()
+    expect(stormTiles(stormNow({ now: at937, hours: calm, strike: null, rain: null }), at937, null, clock, inForce)).toEqual({ surf: null, fish: null, sky: null })
   })
   it('the same warning within 3 h of its onset is in force', () => {
     const before = new Date(Date.parse('2026-12-14T15:00:00Z') - STORM_AHEAD_MS + 60_000)
@@ -137,5 +140,54 @@ describe('storm mode only for a storm now or within 3 h', () => {
     const w = { to: 1 }
     expect(surfTileState({ surf: STORM_SURF_WORDS }, 'Fair', w)).toEqual({ tag: STORM_SURF_WORDS, window: null })
     expect(surfTileState(null, 'Fair', w)).toEqual({ tag: 'Fair', window: w })
+  })
+})
+
+/*
+ * SIMPLE-8d-2h, 2: a marine alert is not a storm sky. 23 Dec, VB, the NWS's
+ * own record for ANZ656 (tests/data/alerts-2026-12-23-anz656.json): a Small
+ * Craft Advisory 10 AM to 7 PM, a Gale Warning 7 PM to Thu 1 PM. Sunset
+ * 4:52 PM. The forecast's gusts (Open-Meteo best match, VB oceanfront,
+ * fetched 23 Dec about 12:50 PM, kt): noon 34.6, 1 PM 36.5, 2 PM 36.0,
+ * 3 PM 36.2, 4 PM 34.0, 5 PM 28.2; no thunder code, no rain before 10 PM.
+ * On 2dff3bf that tripped stormNow's wind clause (gusts over 34 kt within
+ * 3 h) and the home said "Storm surf · blown out" and "storm · no color
+ * call" at 12:23 PM (State A).
+ */
+describe('23 Dec: the gale starts at 7 PM; the sunset and the afternoon surf are not a storm (SIMPLE-8d-2h, 2)', () => {
+  type P = { event: string; onset: string | null; effective: string; ends: string | null }
+  const rec = JSON.parse(readFileSync('tests/data/alerts-2026-12-23-anz656.json', 'utf8')) as { features: { properties: P }[] }
+  const alerts = rec.features.map((f) => f.properties).map((p) => ({ event: p.event, onset: new Date(p.onset ?? p.effective), ends: p.ends === null ? null : new Date(p.ends), url: null }))
+  const KT = 1.943844
+  const GUST_KT: Record<number, number> = { 12: 34.6, 13: 36.5, 14: 36.0, 15: 36.2, 16: 34.0, 17: 28.2, 18: 29.7, 19: 29.5, 20: 28.0 }
+  const hours = (from: Date): StormHourIn[] =>
+    [0, 1, 2, 3].map((k) => {
+      const at = new Date(from.getTime() + k * 3_600_000)
+      /* EST, UTC-5 in December. */
+      const h = (at.getUTCHours() + 19) % 24
+      return { at, mps: 15 / KT, gustMps: (GUST_KT[h] ?? 30) / KT, code: 3, rainMm: 0 }
+    })
+  const at1p = new Date('2026-12-23T18:00:00Z')
+  const sunset = new Date('2026-12-23T21:52:00Z')
+  it('the record: the Gale Warning from 7 PM, a Small Craft Advisory before it', () => {
+    expect(alerts.map((a) => `${a.event} ${a.onset.toISOString()}`).sort()).toEqual(['Gale Warning 2026-12-24T00:00:00.000Z', 'Small Craft Advisory 2026-12-23T15:00:00.000Z'])
+  })
+  it('the surf chip at 1 PM is not "Storm surf"; at 8 PM, inside the gale, it is', () => {
+    const on = stormNow({ now: at1p, hours: hours(at1p), strike: null, rain: null })
+    /* The forecast's gale-force gusts still make it storm mode (the fish), by wind: */
+    expect(on).toEqual({ why: 'wind' })
+    expect(stormTiles(on, at1p, null, clock, alerts).surf).toBeNull()
+    expect(surfTileState(stormTiles(on, at1p, null, clock, alerts), 'Poor', null).tag).toBe('Poor')
+    expect(stormSurfAt(alerts, new Date('2026-12-24T01:00:00Z'))).toBe(true)
+    expect(stormSurfAt(alerts, new Date('2026-12-23T23:59:00Z'))).toBe(false)
+  })
+  it('the sky call at 4:52 PM is not gated: no thunder, no heavy rain; the gale and the gusts never gate it', () => {
+    const before = new Date(sunset.getTime() - 30 * 60_000)
+    const on = stormNow({ now: before, hours: hours(before), strike: null, rain: null })
+    expect(skyStormGate(on)).toBe(false)
+    expect(stormTiles(on, before, null, clock, alerts).sky).toBeNull()
+    expect(stormTiles(on, sunset, null, clock, alerts).sky).toBeNull()
+    /* Thunder would. */
+    expect(skyStormGate({ why: 'thunder' })).toBe(true)
   })
 })

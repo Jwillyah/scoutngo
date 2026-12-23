@@ -411,6 +411,13 @@
   font-size: var(--text-md);
 }
 
+/* SIMPLE-8d-2h step 1: the full moon's line as one quiet row in a sunset card of 3 or more. */
+.hmoment__moon {
+  color: var(--grey-1);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
 /* ------------------------------------------------------------ the weather */
 /*
  * Batch SIMPLE-3, Sections 2.2 and 2.5: the temperature at the left, the

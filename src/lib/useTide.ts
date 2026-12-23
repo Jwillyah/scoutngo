@@ -2,7 +2,7 @@ import { retrying } from './retrying.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import { nearestStation, STATION_USABLE_KM, type TideExtreme, type TideStation } from '../core/tide.ts'
-import { tideStationOrder } from '../core/tideWater.ts'
+import { isOceanSpot, tideStationOrder } from '../core/tideWater.ts'
 import { fetchPredictions, fetchStations, storedStations, type TidePredictions } from './noaa.ts'
 import { fetchModelTide, savedMonthExtremes } from './tideSheetData.ts'
 import { MODEL_TIDE_ON, modelTideTurns, modelTideWanted, MODEL_TIDE_NAME } from '../core/modelTide.ts'
@@ -179,7 +179,8 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
     const from = beach ?? { lat, lon }
     const spot = spotKey({ lat, lon })
     /* SIMPLE-7b, item 4: then the station on the same water (src/core/tideWater.ts): Sewells Point for the Norfolk harbour. */
-    const ordered = tideStationOrder(from, stations.stations, STATION_ATTEMPTS)
+    /* SIMPLE-8d-2g 4d: an ocean spot (a surf spot or an east-facing beach, src/core/tideWater.ts isOceanSpot) reads an open-coast station when one is near. */
+    const ordered = tideStationOrder(from, stations.stations, STATION_ATTEMPTS, isOceanSpot({ lat, lon }))
     const was = chosen.get(spot)
     const candidates = was === undefined ? ordered : [...ordered.filter((c) => c.station.id === was), ...ordered.filter((c) => c.station.id !== was)]
     const nearest = candidates[0]

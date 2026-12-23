@@ -349,6 +349,25 @@ export function requestRefresh(): void {
   bump()
 }
 
+/*
+ * BACK ONLINE (SIMPLE-8d-2h step 1; Jwilly, run 23 Dec: "Back online" stays a back-off clear): the connection
+ * coming back is an explicit refresh, requestRefresh, the back-off lifted, but once per BACK_ONLINE_GAP_MS: a
+ * connection that flaps (a lift, a tunnel) clears the back-off once, not on every return.
+ */
+export const BACK_ONLINE_GAP_MS = 30_000
+let backOnlineAt = -Infinity
+/** The connection came back: requestRefresh, at most once in BACK_ONLINE_GAP_MS. True when it asked. */
+export function backOnline(now: number = Date.now()): boolean {
+  if (now - backOnlineAt < BACK_ONLINE_GAP_MS) return false
+  backOnlineAt = now
+  requestRefresh()
+  return true
+}
+/** Tests: forget the last return. */
+export const resetBackOnline = (): void => {
+  backOnlineAt = -Infinity
+}
+
 /** A tap on the home: when what it shows is older than TAP_STALE_MS (or a source has nothing), everything is asked again, inside the back-off. */
 export function nudgeFresh(now: number = Date.now()): boolean {
   const on = [...sources.values()].filter((s) => s.users > 0 && !s.steady)

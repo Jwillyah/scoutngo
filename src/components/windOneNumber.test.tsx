@@ -31,7 +31,7 @@ const KT = 1.943844
 const STATION = { id: 'CHYV2', label: 'Cape Henry', kind: 'coast', km: 9, why: 'nearest', sky: null, visMi: null, skyAt: null, skyId: null, at: new Date(NOW.getTime() - 20 * 60_000), mps: 4, gustMps: 5, fromDeg: 300, rawMps: 4, rawGustMps: 5 }
 
 const input: { obs: unknown } = { obs: null }
-vi.mock('../lib/useStationObs.ts', async (orig) => ({ ...(await orig<object>()), useStationObs: () => input.obs, stationObsFresh: () => null }))
+vi.mock('../lib/useStationObs.ts', async (orig) => ({ ...(await orig<object>()), useStationObs: () => input.obs, stationObsFresh: () => null, stationObsAnswered: () => true }))
 vi.mock('../lib/useBriefWind.ts', () => ({ useBriefWind: () => WX }))
 vi.mock('../lib/useBriefing.ts', async (orig) => {
   const o = await orig<typeof import('../lib/useBriefing.ts')>()

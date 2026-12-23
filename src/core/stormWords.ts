@@ -148,11 +148,49 @@ export function stormNow(i: StormNowIn): { why: StormWhy } | null {
   return null
 }
 
-/** The tiles' words in a storm; null when storm mode is off (stormNow). `clearsAt`: the computed clearing, or null. */
-export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt: Date | null, clock: (d: Date) => string): { surf: string; fish: string; sky: string | null } | null {
-  if (storm === null) return null
-  const sky = clearsAt !== null && clearsAt.getTime() - now.getTime() >= 60_000 ? `Clearing ~${clock(clearsAt)}` : null
-  return { surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky }
+/*
+ * A MARINE ALERT IS NOT A STORM SKY (SIMPLE-8d-2h, section 2). 23 Dec 12:23,
+ * VB: the home said "Storm surf · blown out" and "storm · no color call"
+ * under a Gale Warning that starts at 7 PM, the sunset at 4:52 PM. The cause
+ * was not the alert: stormNow's wind clause fired on the forecast's gusts,
+ * 34.6 kt at noon and 36.5 kt at 1 PM (Open-Meteo, fetched 23 Dec), before
+ * the station's 22 kt was in; one switch then turned the surf, the fish and
+ * the sky over together. Now each tile has its own gate:
+ *   sky   thunder or heavy rain only (stormNow's 'thunder' and 'heavy rain');
+ *         never wind, never an alert on its own
+ *   surf  "Storm surf" only inside the hours of a gale or storm warning
+ *         (STORM_SURF_EVENTS, onset to end), at the hour asked
+ *   fish  storm mode as before (stormNow)
+ */
+/** The warnings whose hours are storm surf: gale force or more over the water. */
+export const STORM_SURF_EVENTS: readonly string[] = ['Gale Warning', 'Storm Warning', 'Hurricane Force Wind Warning', 'Hurricane Warning', 'Tropical Storm Warning']
+
+/** A gale or storm warning covers this hour: from its onset (none given: in force) to its end (none given: no end). */
+export function stormSurfAt(alerts: readonly StormAlertIn[], at: Date): boolean {
+  const t = at.getTime()
+  return alerts.some((a) => STORM_SURF_EVENTS.includes(a.event) && (a.onset == null || a.onset.getTime() <= t) && (a.ends === null || a.ends.getTime() > t))
+}
+
+/** The sky's storm gate: thunder or heavy rain at the spot (stormNow); wind and alerts never gate the sky call. */
+export const skyStormGate = (storm: { why: StormWhy } | null): boolean => storm !== null && storm.why !== 'wind'
+
+export interface StormTiles {
+  /** "Storm surf · blown out" inside a gale or storm warning's hours; else null (the surf's own words). */
+  surf: string | null
+  /** "Not today · storm" in storm mode; else null. */
+  fish: string | null
+  /** The sky's gate: null, the sky call stands; else the clearing the app computed, or null inside (no colour call). */
+  sky: { clearing: string | null } | null
+}
+
+/** The tiles' words, each by its own gate (above). `clearsAt`: the computed clearing, or null. `alerts`: the NWS alerts here, the point's and the marine zone's. */
+export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt: Date | null, clock: (d: Date) => string, alerts: readonly StormAlertIn[] = []): StormTiles {
+  const clearing = clearsAt !== null && clearsAt.getTime() - now.getTime() >= 60_000 ? `Clearing ~${clock(clearsAt)}` : null
+  return {
+    surf: stormSurfAt(alerts, now) ? STORM_SURF_WORDS : null,
+    fish: storm === null ? null : STORM_FISH_WORDS,
+    sky: skyStormGate(storm) ? { clearing } : null,
+  }
 }
 
 /**
@@ -160,6 +198,6 @@ export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt:
  * until" line and the home's "Clean now" card all read this, so they cannot
  * disagree. In storm mode the badge is the storm's and there is no clean window.
  */
-export function surfTileState<W>(storm: { surf: string } | null, tag: string | null, window: W | null): { tag: string | null; window: W | null } {
-  return storm !== null ? { tag: storm.surf, window: null } : { tag, window }
+export function surfTileState<W>(storm: { surf: string | null } | null, tag: string | null, window: W | null): { tag: string | null; window: W | null } {
+  return storm !== null && storm.surf !== null ? { tag: storm.surf, window: null } : { tag, window }
 }

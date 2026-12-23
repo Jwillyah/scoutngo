@@ -57,13 +57,23 @@ export interface ZoneAlertIn {
   event: string
   /** The zones the alert names (its UGC codes). */
   zones: readonly string[]
+  /** When it starts; null or left out: in force, or the NWS gave no time. */
+  onset?: Date | null
 }
+
+/*
+ * THE NEAREST ZONE'S WINDOW IS THE HEADLINE (SIMPLE-8d-2f 4b; Jwilly). Six
+ * Gale Watches came back for VB on 22 Dec, one per stretch of water, each
+ * with its own window. The one kept is the nearest zone's; when a farther
+ * zone's same event starts earlier, the sheet adds "Starts earlier
+ * offshore: Wed 4 PM" (`earlierOnset`). Never later, never the same hour.
+ */
 
 /**
  * Each alert once (the NWS's id), then one per event: the one naming the
  * nearest zone. `zones` nearest first. The kept alerts in that order.
  */
-export function pickMarineAlerts<T extends ZoneAlertIn>(alerts: readonly T[], zones: readonly string[]): (T & { zone: string })[] {
+export function pickMarineAlerts<T extends ZoneAlertIn>(alerts: readonly T[], zones: readonly string[]): (T & { zone: string; earlierOnset: Date | null })[] {
   const rank = (a: T) => {
     const r = a.zones.map((z) => zones.indexOf(z)).filter((i) => i >= 0)
     return r.length === 0 ? Infinity : Math.min(...r)
@@ -80,7 +90,26 @@ export function pickMarineAlerts<T extends ZoneAlertIn>(alerts: readonly T[], zo
     const had = best.get(a.event)
     if (had === undefined || r < had.r) best.set(a.event, { a, r })
   }
-  return [...best.values()].sort((x, y) => x.r - y.r).map(({ a, r }) => ({ ...a, zone: zones[r] }))
+  /* The earliest start among the farther zones' alerts of the same event, when it is before the nearest one's (a nearest one already in force has nothing earlier to say). */
+  const earlier = (a: T): Date | null => {
+    const own = a.onset ?? null
+    if (own === null) return null
+    let first: Date | null = null
+    for (const b of byId.values()) {
+      if (b === a || b.event !== a.event || rank(b) === Infinity) continue
+      const o = b.onset ?? null
+      if (o !== null && o.getTime() < own.getTime() && (first === null || o.getTime() < first.getTime())) first = o
+    }
+    return first
+  }
+  return [...best.values()].sort((x, y) => x.r - y.r).map(({ a, r }) => ({ ...a, zone: zones[r], earlierOnset: earlier(a) }))
+}
+
+/** "Starts earlier offshore: Wed 4 PM" for the sheet; null when no farther zone starts earlier, or that start has passed. */
+export function earlierOffshoreLine(a: { earlierOnset?: Date | null; onset?: Date | null }, now: Date, timeZone: string): string | null {
+  const e = a.earlierOnset ?? null
+  if (e === null || a.onset == null || a.onset.getTime() <= now.getTime()) return null
+  return `${e.getTime() <= now.getTime() ? 'Started' : 'Starts'} earlier offshore: ${alertTimeWords(e, now, timeZone)}`
 }
 
 /**

@@ -11,7 +11,7 @@
  *   privacy   every grid question names a tile (25 points on the 0.05° grid)
  *             and the day, never the spot; one question per tile; a radius
  *             changed and changed back asks nothing again (each kept an hour)
- *   page 1    "Color tonight · sunset 4:57 PM", a dot per page, the imagery (at most 16
+ *   page 1    "Color tonight · sunset <time>" (the fixtures' day since SIMPLE-8d-2f 5a), a dot per page, the imagery (at most 16
  *             tiles), the wash, pin 1 Lynnhaven Inlet, the sheet's "Best:"
  *             and its word, the four radii
  *   cold home asks the grid nothing and shows no row; the page opens from
@@ -36,6 +36,8 @@ import { goHome } from './preflight.mjs'
 import { shareLink } from '../src/lib/planShare.ts'
 import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
 import { placeKey } from '../src/core/venueName.ts'
+import { FIXTURE_NOW, fixtureClock } from './gate/fixtures.mjs'
+import { shiftReplayDay } from './gate/replayDay.mjs'
 
 guardAudit('best sky')
 const watchdog = startWatchdog('best sky', 300_000)
@@ -44,21 +46,31 @@ mkdirSync(OUT, { recursive: true })
 
 const PIER = { lat: 36.8435575, lon: -75.9713104 }
 const DIR = 'tests/data/bestsky-2026-11-11'
+const REPLAY_DAY = '2026-11-11'
+const FIXTURE_DAY = FIXTURE_NOW.toISOString().slice(0, 10)
+/** The kept answer with every hourly time moved to the fixtures' day (scripts/gate/replayDay.mjs). */
+const shiftReplay = (text) => shiftReplayDay(text, REPLAY_DAY, FIXTURE_DAY)
 /* tile-<spacing>-<south>-<west>.json: a tile's first point is its south-west corner. */
 const KEPT = new Map(
   readdirSync(DIR)
     .filter((f) => f.startsWith('tile-'))
     .map((f) => {
       const m = /^tile-([\d.]+)-([-\d.]+)-(-[\d.]+)\.json$/.exec(f)
-      return [`${Number(m[2]).toFixed(2)},${Number(m[3]).toFixed(2)}`, readFileSync(join(DIR, f), 'utf8')]
+      return [`${Number(m[2]).toFixed(2)},${Number(m[3]).toFixed(2)}`, shiftReplay(readFileSync(join(DIR, f), 'utf8'))]
     }),
 )
-/* An hour before the 11 Nov sunset (4:57 PM EST). */
-const NOW = new Date('2026-11-11T21:00:00Z')
+/*
+ * THE FIXTURES' DAY (SIMPLE-8d-2f 5a; tests/gateClock.test.ts). The page clock was 11 Nov 21:00Z, a day
+ * the gate's forecast stand-in does not share (it answers from FIXTURE_NOW, 30 Oct). The kept 11 Nov grid
+ * is replayed on the fixtures' day instead: every hour in it moved by the whole days between the two
+ * (shiftReplay), so its cloud stands at the same UTC hour: the sunset's nearest hour is 22Z on both days
+ * (tests/gateClock.test.ts holds it, by suncalc). The clock, an hour and more before that sunset.
+ */
+const NOW = fixtureClock('21:00')
 
 await ensureApp()
-const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(PIER.lat), String(PIER.lon)), name: 'Virginia Beach Fishing Pier' }, latitude: String(PIER.lat), longitude: String(PIER.lon), date: '2026-11-11', startTime: '16:00', endTime: '17:30' }
-const url = await shareLink(`${APP_ORIGIN}/`, { id: 'bestsky', name: 'Best sky check', savedAt: '2026-11-11T00:00:00Z', venue, kit: { bodyIds: [], lensIds: [], droneIds: [], styleNotes: '' }, positions: [] })
+const venue = { ...CALIBRATION_VENUE, name: { key: placeKey(String(PIER.lat), String(PIER.lon)), name: 'Virginia Beach Fishing Pier' }, latitude: String(PIER.lat), longitude: String(PIER.lon), date: FIXTURE_DAY, startTime: '17:15', endTime: '18:45' }
+const url = await shareLink(`${APP_ORIGIN}/`, { id: 'bestsky', name: 'Best sky check', savedAt: `${FIXTURE_DAY}T00:00:00Z`, venue, kit: { bodyIds: [], lensIds: [], droneIds: [], styleNotes: '' }, positions: [] })
 let problems = 0
 let looked = 0
 const fail = (why) => {

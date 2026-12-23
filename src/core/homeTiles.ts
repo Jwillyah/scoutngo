@@ -79,6 +79,41 @@ export interface Moment {
   oneLine?: boolean
   /** Batch SIMPLE-3, Section 0.6: when its window ends; from then the card is gone (pickMoment with a clock). Absent: it stands until the builder drops it. */
   until?: Date
+  /** SIMPLE-8d-2f 4c: a sky card's step (src/core/skyStep.ts), what a full moon's card yields to at MOON_YIELDS_FROM. */
+  step?: SkyStep
+}
+
+/**
+ * THE MOON AND THE SUNSET (SIMPLE-8d-2f 4c; Jwilly, 8d-2e section 0): the
+ * full moon's card (`always`, src/core/fullMoonHeadline.ts) outranks the
+ * sunset's only when the sunset call is 2 or lower. At this step or more the
+ * sunset's colour is the card; the moon's line stays on the Sky page.
+ */
+export const MOON_YIELDS_FROM: SkyStep = 3
+
+/**
+ * A SHORT HOME KEEPS ITS PICTURES (SIMPLE-8d-2h step 1). Under SHORT_HOME_PX
+ * of height (the short-screen rules in src/styles/home-tiles.css: 390 x 664
+ * with Safari's bars, 375 x 667) a card over five tiles left them under 4.75rem
+ * and their pictures went (the home fit audit, 23 Dec: content 63-74 px). There
+ * a sunset of 3 gives its card back: the Sky tile already says the same call
+ * ("Some color · sunset 5:05p · look WSW"), and the moon keeps its card as
+ * before. A Go (4-5) keeps its card on every screen.
+ */
+export const SHORT_HOME_PX = 700
+export function homeMoments(found: readonly (Moment | null)[], short: boolean): (Moment | null)[] {
+  return short ? found.map((m) => (m !== null && m.kind === 'sky' && (m.step ?? 4) < 4 ? null : m)) : [...found]
+}
+
+/**
+ * THE MOON AS A ROW (SIMPLE-8d-2h step 1): when a sky card at MOON_YIELDS_FROM
+ * or more took the card from a full moon's, the moon's line shows under it as
+ * one row; null otherwise (the moon has the card, or there is no moon card).
+ */
+export function moonRowLine(found: readonly (Moment | null)[], picked: Moment | null): string | null {
+  if (picked === null || picked.kind !== 'sky' || (picked.step ?? 0) < MOON_YIELDS_FROM) return null
+  const moon = found.find((m): m is Moment => m !== null && m.kind === 'moonrise' && m.always === true)
+  return moon === undefined ? null : moon.line
 }
 
 /** How far ahead each moment counts (Batch SIMPLE-2, Section 2.3). */
@@ -120,6 +155,9 @@ export function pickMoment(found: readonly (Moment | null)[], persona: Persona |
   const warning = have.filter((m) => m.kind === 'warning').sort((a, b) => a.at.getTime() - b.at.getTime())[0]
   if (warning !== undefined) return warning
   const always = have.filter((m) => m.always === true).sort((a, b) => a.at.getTime() - b.at.getTime())[0]
+  /* SIMPLE-8d-2f 4c: a moon card yields to a sky card at MOON_YIELDS_FROM or more. */
+  const brightSky = have.filter((m) => m.kind === 'sky' && (m.step ?? 0) >= MOON_YIELDS_FROM).sort((a, b) => a.at.getTime() - b.at.getTime())[0]
+  if (always !== undefined && always.kind === 'moonrise' && brightSky !== undefined) return brightSky
   if (always !== undefined) return always
   for (const k of rank) {
     const m = have.filter((x) => x.kind === k).sort((a, b) => a.at.getTime() - b.at.getTime())[0]
@@ -177,7 +215,9 @@ export function leadWords(ms: number): string {
  * - Look is the sun's azimuth at the event (`sunDeg`), always (A2).
  */
 export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'Go' | 'Maybe' | 'Skip' | null; from: Date | null; to?: Date | null; sunDeg: number; gapAt?: Date | null; read?: StepEvidence | { gapAt?: Date | null } | null; step?: SkyStep | null } | null, now: Date, timeZone: string): Moment | null {
-  if (c === null || c.call !== 'Go') return null
+  if (c === null) return null
+  /* SIMPLE-8d-2h step 1 (Jwilly, run 23 Dec): a sunset of 3 (Some color) keeps the card too, not only a Go (4-5). */
+  if (c.call !== 'Go' && !(c.call === 'Maybe' && (c.step ?? 0) >= MOON_YIELDS_FROM)) return null
   const start = c.from ?? c.event
   const lead = c.event.getTime() - now.getTime()
   if (lead > MOMENT_AHEAD_MS.sky) return null
@@ -192,7 +232,7 @@ export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'G
   const gapAt = c.gapAt ?? c.read?.gapAt ?? null
   /* Batch SIMPLE-6, H12: the Go's step, 4 or 5 (src/core/skyStep.ts); with neither the step nor the read, Go's lower step, Good. */
   const step = c.step ?? (c.read != null && 'call' in c.read ? skyStep(c.read) : null) ?? 4
-  if (on && !gapConfirmed(gapAt, now, c.event)) return { kind: 'sky', at: c.event, eyebrow: windowNow(c.kind), line: `${windowWord({ call: c.call, event: c.event, gapAt, step }, now)} · ${look}`, target: 'sky', until }
+  if (on && !gapConfirmed(gapAt, now, c.event)) return { kind: 'sky', at: c.event, eyebrow: windowNow(c.kind), line: `${windowWord({ call: c.call, event: c.event, gapAt, step }, now)} · ${look}`, target: 'sky', until, step }
   return {
     kind: 'sky',
     at: c.event,
@@ -200,6 +240,9 @@ export function skyMoment(c: { kind: 'sunrise' | 'sunset'; event: Date; call: 'G
     line: passed ? `${name} was ${clock(c.event, timeZone)} · ${look}` : `${name} ${clock(c.event, timeZone)} · ${STEP_WORD[step]} · ${look}`,
     target: 'sky',
     until,
+    step,
+    /* SIMPLE-8d-2h step 1: a 3 (Some color) is the line alone, its time in it ("Sunset 4:52 PM · Some color · look WSW"): it fits the short homes. */
+    ...(step < 4 && !on ? { oneLine: true } : {}),
   }
 }
 

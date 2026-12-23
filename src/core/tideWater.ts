@@ -1,6 +1,8 @@
 import { distanceMeters, type LatLon } from './geo.ts'
 import { shortStationName } from './weatherMapRoute.ts'
-import { nearestStations, openCoastFirst, STATION_LOCAL_KM, type NearestStation, type TideStation } from './tide.ts'
+import { STARTER_SPOTS, type StarterSpot } from '../data/bestSkySpots.ts'
+import { SURF_SPOTS } from '../data/surfSpots.ts'
+import { inlandWaterName, nearestStations, stationProximity, openCoastFirst, STATION_LOCAL_KM, type NearestStation, type TideStation } from './tide.ts'
 
 /*
  * THE STATION ON THE SAME WATER (SIMPLE-7b, item 4; SIMPLE-5 addendum D3,
@@ -176,8 +178,103 @@ export function mouthLast(order: readonly NearestStation[]): NearestStation[] {
 /** How many of the nearest are looked at before the order is made (the reference is looked up in the whole list). */
 export const ORDER_POOL = 6
 
-/** The one station order for a spot, for every screen that reads a tide: nearest, open coast first, then the same water (above). */
-export function tideStationOrder(from: LatLon, stations: readonly TideStation[], count: number): NearestStation[] {
+/*
+ * AN OCEAN SPOT READS AN OPEN-COAST STATION (SIMPLE-8d-2f 4d; Jwilly, 8d-2e
+ * section 0: "Ocean spots use an open-coast tide station. Harbor or inland
+ * pins may use their harbor station, named"; measurements/2026-12-22-tide-
+ * norfolk.md: the Buchanan Creek entrance's high is 2 h 45 min after NOAA's
+ * Virginia Beach ocean station).
+ *
+ * AN OCEAN SPOT (SIMPLE-8d-2g 4d; Jwilly, 23 Dec: "a spot whose beach faces
+ * open ocean, from the beach-facing data we already have (surf spots and
+ * E-facing beaches). Spots inside a bay, inlet or river are harbor
+ * spots."), decided on the phone from shipped data, no request:
+ *   - within OCEAN_SPOT_M of a surf spot (src/data/surfSpots.ts: every one is
+ *     an ocean beach, its facing the coastline's), or
+ *   - within OCEAN_SPOT_M of a starter beach on the water (src/data/
+ *     bestSkySpots.ts) whose view faces east, OCEAN_FACING_FROM to
+ *     OCEAN_FACING_TO: VB Pier 100, Rudee Inlet 110, Sandbridge 100, Ft Story
+ *     45. Lynnhaven Inlet 250, Lesner Bridge 270, Chic's Beach 330, First
+ *     Landing 300, Crab Creek 220 and Back Bay 270 face the bay, the inlet or
+ *     the sound: harbour spots.
+ * Every other pin is a harbour spot and keeps the order above: its harbour or
+ * creek station, named on the tile (homeTideStation) and the Tide page. (The
+ * shipped beaches are the Virginia and North Carolina ocean coast, where the
+ * open ocean is to the east.)
+ *
+ * AN OPEN-COAST STATION: on the open ocean's water (REFERENCE_WATER 'ocean',
+ * Duck's family), or, on a water the table does not know, a name that says
+ * no inland water (src/core/tide.ts inlandWaterName). Never one on a bay or
+ * harbour family. For an ocean spot the nearest such station that is local
+ * goes first, when it is within OCEAN_PULL_KM of the nearest station: an
+ * ocean spot with a creek station much nearer than any ocean one is not sent
+ * 12 km off.
+ */
+export const OCEAN_PULL_KM = 6
+/** A spot this close to a shipped ocean beach is that beach (src/lib/coast.ts SPOT_SNAP_M, the surf spots' own snap). */
+export const OCEAN_SPOT_M = 500
+/** An east-facing starter beach: its view's bearing within 60° of due east. */
+export const OCEAN_FACING_FROM = 30
+export const OCEAN_FACING_TO = 150
+
+/** The spot is an ocean spot (above): a surf spot, or an east-facing starter beach on the water. */
+export function isOceanSpot(at: LatLon, surf: readonly { at: LatLon }[] = SURF_SPOTS, starters: readonly StarterSpot[] = STARTER_SPOTS): boolean {
+  const near = (p: LatLon) => distanceMeters(at, p) <= OCEAN_SPOT_M
+  return surf.some((s) => near(s.at)) || starters.some((s) => s.water && s.facing >= OCEAN_FACING_FROM && s.facing <= OCEAN_FACING_TO && near(s.at))
+}
+
+/** On the open ocean's water: Duck's family, or a water the table does not know with no inland word in its name. */
+export function openCoastStation(s: TideStation): boolean {
+  const w = waterOf(s)
+  return w !== null ? w.water === 'ocean' : !inlandWaterName(s.name)
+}
+
+/** The order with the nearest local open-coast station first, for an ocean spot. */
+export function oceanFirst(order: readonly NearestStation[]): NearestStation[] {
+  const first = order[0]
+  if (first === undefined || openCoastStation(first.station)) return [...order]
+  const k = order.findIndex((c) => openCoastStation(c.station) && c.distanceKm <= STATION_LOCAL_KM && c.distanceKm <= first.distanceKm + OCEAN_PULL_KM)
+  if (k < 0) return [...order]
+  return [order[k], ...order.filter((_, j) => j !== k)]
+}
+
+/*
+ * RUDEE INLET AND BACK BAY (SIMPLE-8d-2h step 1; Jwilly, run 23 Dec):
+ *   - Rudee Inlet reads its own CO-OPS prediction station, Rudee Inlet
+ *     entrance (8639208), when NOAA's station list has it; else the Virginia
+ *     Beach station (8639168), said as "using Virginia Beach tide".
+ *   - Back Bay has no tide card: "Back Bay: almost no tide, water level
+ *     follows the wind." (a sound behind the barrier, wind-driven).
+ * The spot is the starter beach (src/data/bestSkySpots.ts) within OCEAN_SPOT_M.
+ */
+export const RUDEE_OWN_STATION = '8639208'
+export const VB_STATION = '8639168'
+export const RUDEE_BORROWED_WORDS = 'using Virginia Beach tide'
+export const BACK_BAY_TIDE_LINE = 'Back Bay: almost no tide, water level follows the wind.'
+const starterNear = (id: string, at: LatLon, starters: readonly StarterSpot[] = STARTER_SPOTS) => {
+  const s = starters.find((x) => x.id === id)
+  return s !== undefined && distanceMeters(at, s.at) <= OCEAN_SPOT_M
+}
+/** Back Bay's one line in the tide card's place; null for every other spot. */
+export const noTideLine = (at: LatLon): string | null => (starterNear('back-bay', at) ? BACK_BAY_TIDE_LINE : null)
+/** "using Virginia Beach tide" when Rudee Inlet reads the Virginia Beach station (its own was not in the list); else null. */
+export const borrowedTideWords = (at: LatLon, stationId: string): string | null => (starterNear('rudee-inlet', at) && stationId === VB_STATION ? RUDEE_BORROWED_WORDS : null)
+/** Rudee Inlet's station first: its own when listed, else Virginia Beach's; every other spot's order as it is. */
+export function rudeeFirst(at: LatLon, order: readonly NearestStation[], stations: readonly TideStation[]): NearestStation[] {
+  if (!starterNear('rudee-inlet', at)) return [...order]
+  const pick = stations.find((s) => s.id === RUDEE_OWN_STATION) ?? stations.find((s) => s.id === VB_STATION)
+  if (pick === undefined) return [...order]
+  const first = order.find((c) => c.station.id === pick.id) ?? ((km: number) => ({ station: pick, distanceKm: km, proximity: stationProximity(km) }))(distanceMeters(at, pick.at) / 1000)
+  return [first, ...order.filter((c) => c.station.id !== pick.id)]
+}
+
+/**
+ * The one station order for a spot, for every screen that reads a tide: nearest, open coast first, then the same
+ * water (above). `ocean`: the spot is an ocean spot (above, isOceanSpot of `from` unless said); its first station is an
+ * open-coast one when one is near. Every caller (useTide, the saved month, the venue pack, special light) gets the same order.
+ */
+export function tideStationOrder(from: LatLon, stations: readonly TideStation[], count: number, ocean = isOceanSpot(from)): NearestStation[] {
   const near = openCoastFirst(nearestStations(from, [...stations], Math.max(count, ORDER_POOL)))
-  return mouthLast(sameWaterOrder((s) => distanceMeters(from, s.at) / 1000, near, stations)).slice(0, count)
+  const order = mouthLast(sameWaterOrder((s) => distanceMeters(from, s.at) / 1000, near, stations))
+  return rudeeFirst(from, ocean ? oceanFirst(order) : order, stations).slice(0, count)
 }

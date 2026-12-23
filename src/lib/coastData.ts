@@ -19,6 +19,7 @@ import { TIMEOUT_MS } from './forecast.ts'
 import { nwsMarineNearAsk, nwsPointsAsk, nwsZonesAsk, urlCoord, type NoaaAsk } from '../core/locationGate.ts'
 import { askNoaa } from './noaaAsk.ts'
 import { pickMarineAlerts, zonesInOrder } from '../core/marineAlerts.ts'
+import { nearMarineZone, zoneRings, type MarineZone, type MarineZonesFile } from '../core/marineReach.ts'
 
 const NWS = 'https://api.weather.gov'
 export const NHC_ENDPOINT = '/api/nhc'
@@ -169,9 +170,33 @@ export interface MarineAlert {
   sender?: string
   /** The zones the NWS names it for (its UGC codes). */
   zones?: string[]
+  /** SIMPLE-8d-2f 4b: a farther zone's same event starts before this one (src/core/marineAlerts.ts pickMarineAlerts). */
+  earlierOnset?: Date | null
 }
 type MarineFeature = { id?: unknown; properties?: { event?: string; ends?: string | null; expires?: string | null; onset?: string | null; effective?: string | null; headline?: string | null; description?: string | null; senderName?: string | null; geocode?: { UGC?: unknown } } }
 const keptAlerts = new Map<string, { at: number; list: Promise<MarineAlert[] | null> }>()
+
+let zonesLoaded: Promise<MarineZone[] | null> | null = null
+let zonesReads = 0
+/**
+ * The NWS marine zones the app ships (src/data/marineZones.json, its own chunk), read once; null when the chunk
+ * did not load (tried again next time). SIMPLE-8d-2h step 1 (23 Dec): asked only when a marine alert came back
+ * for the spot's zones, never in the first load.
+ */
+export function loadMarineZones(): Promise<MarineZone[] | null> {
+  zonesReads += 1
+  zonesLoaded ??= import('../data/marineZones.json').then(
+    (m) => zoneRings(m.default as MarineZonesFile),
+    () => {
+      zonesLoaded = null
+      return null
+    },
+  )
+  return zonesLoaded
+}
+/** How many times the zones were asked for (tests: never without an alert). */
+export const marineZonesReads = (): number => zonesReads
+
 export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<MarineAlert[] | null> {
   const key = `${r2(beach.lat)},${r2(beach.lon)}`
   const k = keptAlerts.get(key)
@@ -179,13 +204,25 @@ export function marineAlertsFor(beach: LatLon, fetchImpl: typeof fetch = fetch, 
   /* Batch SIMPLE-5, addendum B1: the NWS covers the US only (src/core/usOnly.ts); outside it nothing is asked. */
   if (!isUsOnlySourceAvailableAt('nws', beach.lat, beach.lon)) return Promise.resolve([])
   const list = (async () => {
+    /*
+     * SIMPLE-8d-2h step 1 (23 Dec), the order: the zone list first (this app's own NOAA function answers the
+     * marine zones within 40 km of the spot's cell, nearest first), then their alerts. Only when an alert came
+     * back are the shipped polygons loaded, to decide "near" as Jwilly defined it (8d-2g 4a: within 40 km of
+     * the EDGE of a zone, src/core/marineReach.ts). No alert: the polygons are never loaded. An inland pin asks
+     * the zone list (as before 8d-2g) and gets none; weather.gov itself is not asked.
+     */
     const near = await nws<Zones>(nwsMarineNearAsk(beach), fetchImpl)
     if (near === null) return null
     const zones = zonesInOrder([(near.features ?? []).map((x) => x.properties?.id)])
     if (zones.length === 0) return []
     const got = await nws<{ features?: MarineFeature[] }>(`/alerts/active?zone=${zones.join(',')}`, fetchImpl)
     if (got === null) return null
-    return pickMarineAlerts(parseMarineAlerts(got, zones[0]).map((a) => ({ ...a, id: a.url ?? null, zones: a.zones ?? [] })), zones).map(({ id: _id, ...a }) => a)
+    const alerts = pickMarineAlerts(parseMarineAlerts(got, zones[0]).map((a) => ({ ...a, id: a.url ?? null, zones: a.zones ?? [] })), zones).map(({ id: _id, ...a }) => a)
+    if (alerts.length === 0) return []
+    /* Polygons that did not load: the alerts stand (the zone list already put them within 40 km of the cell); a warning is never hidden for a chunk. */
+    const marine = await loadMarineZones()
+    if (marine !== null && !nearMarineZone(beach, marine)) return []
+    return alerts
   })()
   keptAlerts.set(key, { at: now, list })
   return list

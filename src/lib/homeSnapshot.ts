@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { agoWords } from './freshness.ts'
+import { savedTimeWords } from '../core/offlineForecast.ts'
 
 /*
  * ONE RESOLVED SNAPSHOT PER SPOT (Batch SIMPLE-3, Section 0.1).
@@ -52,6 +53,24 @@ export interface Shown<T> {
   at: number
   /** Older than AGE_SAY_MS: its age is said. */
   aged: boolean
+  /** SIMPLE-8d-2h, 1: drawn from what this phone kept (the cached first paint), not from this load's answer. */
+  held?: true
+}
+
+/** SIMPLE-8d-2h, 1: a cached first paint older than this says its age (one line at the top of the home). */
+export const CACHED_SAY_MS = 15 * 60_000
+
+/** The age line for a cached first paint (cachedPaintAt): "Showing 11:43 AM · 40 min ago · updating". */
+export function cachedPaintWords(cachedAt: number, now: Date, timeZone: string): string {
+  return `Showing ${savedTimeWords(cachedAt, now, timeZone)} · ${agoWords(now.getTime() - cachedAt)} · updating`
+}
+
+/** The oldest time among the parts drawn from what was kept, when it is older than CACHED_SAY_MS; else null (fresh, or all live). */
+export function cachedPaintAt(shown: Readonly<Record<string, Shown<unknown> | null>>, now: number): number | null {
+  const ats = Object.values(shown).flatMap((p) => (p !== null && p.held === true ? [p.at] : []))
+  if (ats.length === 0) return null
+  const oldest = Math.min(...ats)
+  return now - oldest > CACHED_SAY_MS ? oldest : null
 }
 
 /**
@@ -68,7 +87,8 @@ export interface Shown<T> {
  */
 export function choosePart<T>(live: T, settled: boolean, held: Held<T> | undefined, waited: boolean, now: number, valid: (data: T, now: number, at: number) => boolean = () => true, dataAt: number | null = null, keep: Keep<T> = {}): Shown<T> | null {
   const usable = held !== undefined && now - held.at <= (keep.maxMs ?? SAVED_MAX_MS) && valid(held.data, now, held.at)
-  const fromHeld = (h: Held<T>): Shown<T> => ({ data: h.data, at: h.at, aged: now - h.at > AGE_SAY_MS })
+  const fromHeld = (h: Held<T>): Shown<T> => ({ data: h.data, at: h.at, aged: now - h.at > AGE_SAY_MS, held: true })
+  if (settled && keep.waiting === true && usable) return fromHeld(held)
   if (settled) {
     /* Batch SIMPLE-7, S2.6: an answer with nothing in it (every source failed) never covers the last saved numbers; the one line at the top says the refresh failed and the time shown. */
     if (usable && keep.empty?.(live) === true) return fromHeld(held)
@@ -90,6 +110,13 @@ export function choosePart<T>(live: T, settled: boolean, held: Held<T> | undefin
 export interface Keep<T> {
   empty?: (data: T) => boolean
   maxMs?: number
+  /**
+   * SIMPLE-8d-2h, 1: an input the live value leans on is still out (the station's report). Settled or not,
+   * a usable held value stays on screen until it is in, and the live value is not kept: a forecast-only
+   * answer never covers what the phone showed, and is never saved to be painted first next time. With
+   * nothing held the live value is drawn (a first number, not a skeleton).
+   */
+  waiting?: boolean
 }
 
 /** "12 min ago", "2 h ago" (src/lib/freshness.ts, the one way it is said). */
@@ -160,7 +187,7 @@ export interface PartIn<T> extends Keep<T> {
 
 /** Whether a part's live value is kept on this phone: settled, and not an empty answer (S2.6: the last numbers stay). */
 export function keepsLive<T>(p: PartIn<T>): boolean {
-  return p.settled && p.empty?.(p.live) !== true
+  return p.settled && p.waiting !== true && p.empty?.(p.live) !== true
 }
 
 /**
@@ -190,7 +217,7 @@ export function useHomeParts<M extends Record<HomePart, unknown>>(spot: string |
   const all = parts as Record<HomePart, PartIn<unknown>>
   for (const k of HOME_PARTS) {
     const p = all[k]
-    out[k] = choosePart(p.live, p.settled, held[k], waited, t, p.valid, p.dataAt ?? null, { empty: p.empty, maxMs: p.maxMs })
+    out[k] = choosePart(p.live, p.settled, held[k], waited, t, p.valid, p.dataAt ?? null, { empty: p.empty, maxMs: p.maxMs, waiting: p.waiting })
   }
   /* What settled is kept, after the draw. */
   const keeps = (k: HomePart) => keepsLive(all[k])

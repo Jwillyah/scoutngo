@@ -57,9 +57,12 @@ export function partCards(hours: readonly ViewHourIn[]): PartCard[] {
   })
 }
 
-/** The day's header: the day's name, its size words and its quality with when it comes. */
-export function dayHeader(dayName: string, words: string | null, hours: readonly ViewHourIn[]): string {
-  const q = dayQualityWords(dayParts(hours.map((h) => ({ hour: h.hour, quality: h.call?.quality ?? null }))))
+/**
+ * The day's header: the day's name, its size words and its quality with when it comes. `rating`: today's, the
+ * one the home's chip says (src/lib/useSurfNow.ts todayRating, SIMPLE-8d-2h 4), in place of the parts' word.
+ */
+export function dayHeader(dayName: string, words: string | null, hours: readonly ViewHourIn[], rating: string | null = null): string {
+  const q = rating ?? dayQualityWords(dayParts(hours.map((h) => ({ hour: h.hour, quality: h.call?.quality ?? null }))))
   return [dayName, words ?? 'the forecast did not say', q].filter((x) => x !== null).join(' · ')
 }
 
