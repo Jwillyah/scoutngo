@@ -5,6 +5,41 @@
  "date": "2026-12-25",
  "at": "2026-12-25T12:15Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-24T16:22Z",
+   "hoursAhead": 19.9,
+   "sha": "19f3554f4b66b9162fa7b9ee0ba2293b25890af0",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T14:00Z",
+    "gfs_seamless": "2026-12-24T06:00Z",
+    "ecmwf_ifs025": "2026-12-24T06:00Z",
+    "icon_seamless": "2026-12-24T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 9.3,
+    "gustKt": 15.4,
+    "fromDeg": 322,
+    "cls": "Cross-onshore"
+   },
+   "tempF": 39,
+   "rainPct": 100,
+   "tide": {
+    "station": {
+     "id": "8638888",
+     "name": "Lynnhaven Inlet, Virginia Pilots Dock"
+    },
+    "high": {
+     "at": "2026-12-25T14:35Z",
+     "ft": 2.83
+    },
+    "low": {
+     "at": "2026-12-25T20:56Z",
+     "ft": -0.57
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-23T18:28Z",
    "hoursAhead": 41.8,

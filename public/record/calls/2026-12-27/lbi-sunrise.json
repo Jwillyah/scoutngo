@@ -1,0 +1,71 @@
+{
+ "v": 1,
+ "spot": "lbi",
+ "event": "sunrise",
+ "date": "2026-12-27",
+ "at": "2026-12-27T12:16Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-24T16:22Z",
+   "hoursAhead": 67.9,
+   "sha": "19f3554f4b66b9162fa7b9ee0ba2293b25890af0",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T14:00Z",
+    "gfs_seamless": "2026-12-24T06:00Z",
+    "ecmwf_ifs025": "2026-12-24T06:00Z",
+    "icon_seamless": "2026-12-24T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 3,
+    "of": 4,
+    "why": "Likely: 2 of 4 models see lit high cloud. Final call within the hour, from the stations.",
+    "colorFrom": "2026-12-27T11:46Z",
+    "colorTo": "2026-12-27T11:57Z",
+    "facing": 120,
+    "sunAzimuth": 120.1,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 13.4,
+    "gustKt": 24.7,
+    "fromDeg": 199,
+    "cls": "Cross-onshore"
+   },
+   "tempF": 47.3,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 1,
+    "highFt": 3,
+    "centerFt": 2,
+    "rating": "Poor · choppy",
+    "tag": "Small",
+    "periodS": 7.9,
+    "fromDeg": 131,
+    "rawFt": 2.8
+   },
+   "tide": {
+    "station": {
+     "id": "8533935",
+     "name": "Manahawkin Drawbridge"
+    },
+    "high": {
+     "at": "2026-12-27T17:55Z",
+     "ft": 1.47
+    },
+    "low": {
+     "at": "2026-12-27T12:34Z",
+     "ft": -0.15
+    }
+   }
+  }
+ }
+}

@@ -5,6 +5,51 @@
  "date": "2026-12-24",
  "at": "2026-12-24T21:53Z",
  "leads": {
+  "6": {
+   "frozenAt": "2026-12-24T16:22Z",
+   "hoursAhead": 5.5,
+   "sha": "19f3554f4b66b9162fa7b9ee0ba2293b25890af0",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T14:00Z",
+    "gfs_seamless": "2026-12-24T06:00Z",
+    "ecmwf_ifs025": "2026-12-24T06:00Z",
+    "icon_seamless": "2026-12-24T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 3.6,
+    "gustKt": 5.1,
+    "fromDeg": 230,
+    "cls": "Offshore"
+   },
+   "tempF": 63.3,
+   "rainPct": 75,
+   "surf": {
+    "lowFt": 1.6,
+    "highFt": 3.6,
+    "centerFt": 2.6,
+    "rating": "Fair",
+    "tag": "Fun",
+    "periodS": 8.4,
+    "fromDeg": 117,
+    "rawFt": 4.5
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2026-12-25T00:29Z",
+     "ft": 3.11
+    },
+    "low": {
+     "at": "2026-12-25T06:30Z",
+     "ft": -1.05
+    }
+   }
+  },
   "24": {
    "frozenAt": "2026-12-24T01:31Z",
    "hoursAhead": 20.4,
