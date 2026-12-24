@@ -1,0 +1,55 @@
+/*
+ * THE BRAND'S TYPE AND LOCKUP (batch BRAND). The face is Manrope ExtraBold cut
+ * to S c o u t N G, from public/fonts (preloaded in index.html, cached by the
+ * service worker with the icon). Nothing else in the app uses it: Archivo
+ * stays the app's font (one-style.css).
+ */
+@font-face {
+  font-family: 'ScoutNGo Wordmark';
+  src: url('/fonts/manrope-wordmark.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0047, U+004E, U+0053, U+0063, U+006F, U+0074-0075;
+}
+.wordmark {
+  font-family: 'ScoutNGo Wordmark', var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--brand-white);
+  white-space: nowrap;
+  text-transform: none;
+}
+.wordmark__go {
+  color: var(--brand-orange);
+}
+/* The mark and the name side by side. */
+.brandlock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brandmark {
+  display: block;
+  flex: none;
+}
+
+/* Where the mark sits (batch BRAND). */
+.page__mark {
+  display: inline-block;
+  vertical-align: -4px;
+  margin-right: 8px;
+}
+.astory__brand {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.how__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.how__back .wordmark {
+  font-size: 15px;
+  letter-spacing: 0;
+}

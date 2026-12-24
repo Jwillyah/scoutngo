@@ -5,20 +5,21 @@
  * Usage:  node scripts/make-splash.mjs        (Playwright's Chromium; no live host: the page is a data: URL)
  * Writes: public/splash/ios-<w>x<h>.png, and prints the <link> lines for index.html.
  *
- * ONE MARK, ONE NAVY. The mark is public/favicon.svg, the same tile the Home
- * Screen icon is cut from (scripts/make-icons.mjs); the ground is --d-night-top
- * read out of src/styles/tokens.css, the colour the manifest and the page's
- * first paint already use. The tile is a quarter of the width, a little above
- * the middle (where the eye rests under a status bar). No animation.
+ * ONE MARK, ONE NAVY (batch BRAND). The mark is src/assets/brand/tile-orange.svg,
+ * the eye on the orange tile the Home Screen icon is cut from (scripts/make-icons.mjs,
+ * run that first); the ground is --brand-navy read out of src/styles/tokens.css,
+ * the Deep Ocean the manifest, the night sky's top and the page's first paint
+ * use. The tile is a quarter of the width, a little above the middle (where
+ * the eye rests under a status bar). No animation.
  */
 import { mkdirSync, readFileSync, statSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { findChrome } from './preflight.mjs'
 import { SPLASHES, splashFile, splashLink } from '../src/lib/splashScreens.ts'
 
-const navy = /--d-night-top:\s*(#[0-9a-f]{6})/i.exec(readFileSync('src/styles/tokens.css', 'utf8'))?.[1]
-if (!navy) throw new Error('--d-night-top not found in src/styles/tokens.css')
-const mark = readFileSync('public/favicon.svg')
+const navy = /--brand-navy:\s*(#[0-9a-f]{6})/i.exec(readFileSync('src/styles/tokens.css', 'utf8'))?.[1]
+if (!navy) throw new Error('--brand-navy not found in src/styles/tokens.css')
+const mark = readFileSync('src/assets/brand/tile-orange.svg')
 mkdirSync('public/splash', { recursive: true })
 
 const browser = await chromium.launch({ executablePath: findChrome() })

@@ -30,16 +30,15 @@
   align-items: center;
   gap: 10px;
 }
-.land__pin {
-  fill: var(--d-glow);
-}
-.land__pinhole {
-  fill: var(--d-night-low);
-}
 .land__name {
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.1;
+}
+.land__tagline {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  color: rgb(255 255 255 / 0.85);
 }
 .land__head {
   margin: 4px 0 0;

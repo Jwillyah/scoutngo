@@ -41,7 +41,7 @@ export function netKind(status: number | string, deviceOnline: boolean): NetKind
  */
 export type NetSw = 'sw' | 'net' | 'none'
 /** The worker's public files, the same list as src/sw/shellRoutes.ts SHELL_PUBLIC. */
-export const SW_PUBLIC: readonly string[] = ['/favicon.svg', '/icons.svg', '/manifest.json', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/home/band-light.webp', '/home/band-tide.webp', '/home/band-surf.webp', '/home/band-wind.webp']
+export const SW_PUBLIC: readonly string[] = ['/favicon.svg', '/icons.svg', '/manifest.json', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/fonts/manrope-wordmark.woff2', '/home/band-light.webp', '/home/band-tide.webp', '/home/band-surf.webp', '/home/band-wind.webp']
 export function swPart(url: string, origin: string, controlled: boolean, method = 'GET'): NetSw {
   if (!controlled) return 'none'
   try {

@@ -48,9 +48,9 @@ export const SCRIM_MIN = 0.08
 
 /** The palette, each one a token in src/styles/tokens.css. */
 export const SKY_PALETTE = {
-  night: ['#1c2a5e', '#131c46', '#0c1230'], // --d-night-top/mid/low
-  blue: ['#1c2a5e', '#3b4088', '#6c5aa8'], // --d-night-top, --d-nautical, --d-glow-violet
-  golden: ['#1c2a5e', '#8e4f7a', '#d98559'], // --d-night-top, --sg-golden-mid, --sg-golden-low
+  night: ['#09264d', '#071d3b', '#05122a'], // --d-night-top/mid/low (--d-night-top is --brand-navy)
+  blue: ['#09264d', '#3b4088', '#6c5aa8'], // --d-night-top, --d-nautical, --d-glow-violet
+  golden: ['#09264d', '#8e4f7a', '#d98559'], // --d-night-top, --sg-golden-mid, --sg-golden-low
   day: ['#1f4c94', '#2b62ad', '#3a78c0'], // --d-day-top/mid/low
   /* S2.3: the Surf page by day, sky into sea (mockup surf_A.png). */
   ocean: ['#6f86a8', '#2f6487', '#173a57'], // --sg-ocean-top/mid/low

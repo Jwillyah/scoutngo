@@ -13,10 +13,14 @@
  */
 import { writeFileSync } from 'node:fs'
 import { ICON_IDS, GLYPH_MIN_CONTRAST, tileContrast } from '../src/lib/iconPalette.ts'
+import { BRAND_TILES, EYE_MIN_CONTRAST, eyeContrast } from '../src/lib/brandMark.ts'
 
 const today = new Date().toISOString().slice(0, 10)
 const rows = ICON_IDS.map(tileContrast)
 const bad = rows.filter((r) => r.shippedRatio < GLYPH_MIN_CONTRAST)
+/* Batch BRAND: the white eye on the app icon's tiles. Orange is the logo and holds the decision's 3.4:1; blue is the alternate. */
+const brand = Object.keys(BRAND_TILES).map((t) => ({ t, middle: BRAND_TILES[t].middle, ratio: eyeContrast(t) }))
+const brandBad = brand.filter((b) => b.t === 'orange' && Math.round(b.ratio * 10) / 10 < EYE_MIN_CONTRAST)
 const fmt = (n) => n.toFixed(2)
 
 const lines = [
@@ -33,9 +37,17 @@ const lines = [
   `Deepened: ${rows.filter((r) => r.deepened).map((r) => r.id).join(', ') || 'none'}.`,
   `Under ${GLYPH_MIN_CONTRAST}:1 after deepening: ${bad.map((r) => r.id).join(', ') || 'none'}.`,
   '',
+  `## The app icon: white eye on the brand tiles (src/lib/brandMark.ts)`,
+  '',
+  `Floor for the orange logo tile: ${EYE_MIN_CONTRAST}:1 on its middle stop (batch BRAND).`,
+  '',
+  '| tile | middle stop | white ratio |',
+  '|---|---|---|',
+  ...brand.map((b) => `| ${b.t} | ${b.middle} | ${fmt(b.ratio)} |`),
+  '',
 ]
 const out = `measurements/${today}-icon-contrast.md`
 writeFileSync(out, lines.join('\n'))
 console.log(lines.join('\n'))
 console.log(`wrote ${out}`)
-process.exit(bad.length === 0 ? 0 : 1)
+process.exit(bad.length === 0 && brandBad.length === 0 ? 0 : 1)

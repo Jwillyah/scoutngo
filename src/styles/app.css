@@ -18688,8 +18688,8 @@ canvas.rstrip__radar {
 }
 .actpick__brand {
   margin: 0;
-  font-size: var(--text-sm);
-  color: rgb(255 255 255 / 0.85);
+  font-size: 18px;
+  color: var(--brand-white);
 }
 .actpick--sheet .actpick__title {
   font-size: 30px;
