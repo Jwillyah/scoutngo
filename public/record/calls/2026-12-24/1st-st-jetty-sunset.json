@@ -5,6 +5,51 @@
  "date": "2026-12-24",
  "at": "2026-12-24T21:52Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-24T01:31Z",
+   "hoursAhead": 20.3,
+   "sha": "e6b1f6ddf712288a930632aeb40a24246af33070",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T23:00Z",
+    "gfs_seamless": "2026-12-23T18:00Z",
+    "ecmwf_ifs025": "2026-12-23T18:00Z",
+    "icon_seamless": "2026-12-23T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 9.8,
+    "gustKt": 15,
+    "fromDeg": 242,
+    "cls": "Offshore"
+   },
+   "tempF": 64.9,
+   "rainPct": 92,
+   "surf": {
+    "lowFt": 1.1,
+    "highFt": 3.2,
+    "centerFt": 2.2,
+    "rating": "Fair",
+    "tag": "Small",
+    "periodS": 7.6,
+    "fromDeg": 131,
+    "rawFt": 4.3
+   },
+   "tide": {
+    "station": {
+     "id": "8639208",
+     "name": "Rudee Inlet entrance"
+    },
+    "high": {
+     "at": "2026-12-25T00:32Z",
+     "ft": 3.11
+    },
+    "low": {
+     "at": "2026-12-25T06:30Z",
+     "ft": -0.63
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-23T18:28Z",
    "hoursAhead": 27.4,

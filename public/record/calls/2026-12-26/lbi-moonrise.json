@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "spot": "lbi",
+ "event": "moonrise",
+ "date": "2026-12-26",
+ "at": "2026-12-27T00:59Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-24T01:31Z",
+   "hoursAhead": 71.5,
+   "sha": "e6b1f6ddf712288a930632aeb40a24246af33070",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T23:00Z",
+    "gfs_seamless": "2026-12-23T18:00Z",
+    "ecmwf_ifs025": "2026-12-23T18:00Z",
+    "icon_seamless": "2026-12-23T18:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2026-12-27T00:59Z",
+    "azimuth": 69.1,
+    "litPct": 87,
+    "cloud": "likely"
+   }
+  }
+ }
+}

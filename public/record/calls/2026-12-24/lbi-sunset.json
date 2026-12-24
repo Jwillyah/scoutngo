@@ -5,6 +5,51 @@
  "date": "2026-12-24",
  "at": "2026-12-24T21:37Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-24T01:31Z",
+   "hoursAhead": 20.1,
+   "sha": "e6b1f6ddf712288a930632aeb40a24246af33070",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T23:00Z",
+    "gfs_seamless": "2026-12-23T18:00Z",
+    "ecmwf_ifs025": "2026-12-23T18:00Z",
+    "icon_seamless": "2026-12-23T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 30.3,
+    "gustKt": 40.6,
+    "fromDeg": 183,
+    "cls": "Cross-onshore"
+   },
+   "tempF": 52.5,
+   "rainPct": 71,
+   "surf": {
+    "lowFt": 5.6,
+    "highFt": 8,
+    "centerFt": 6.8,
+    "rating": "Poor · choppy",
+    "tag": "Fun",
+    "periodS": 8.2,
+    "fromDeg": 162,
+    "rawFt": 9.7
+   },
+   "tide": {
+    "station": {
+     "id": "8533935",
+     "name": "Manahawkin Drawbridge"
+    },
+    "high": {
+     "at": "2026-12-25T03:47Z",
+     "ft": 1.27
+    },
+    "low": {
+     "at": "2026-12-24T22:50Z",
+     "ft": -0.24
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-23T18:28Z",
    "hoursAhead": 27.1,
