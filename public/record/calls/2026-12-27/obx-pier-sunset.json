@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "spot": "obx-pier",
+ "event": "sunset",
+ "date": "2026-12-27",
+ "at": "2026-12-27T21:55Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-24T21:56Z",
+   "hoursAhead": 72,
+   "sha": "ec2328352b14390282ae9686dce3c069a0f26f29",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T20:00Z",
+    "gfs_seamless": "2026-12-24T12:00Z",
+    "ecmwf_ifs025": "2026-12-24T12:00Z",
+    "icon_seamless": "2026-12-24T12:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 11.6,
+    "gustKt": 26.6,
+    "fromDeg": 252,
+    "cls": "Offshore"
+   },
+   "tempF": 48.4,
+   "rainPct": 61,
+   "surf": {
+    "lowFt": 0.5,
+    "highFt": 2.5,
+    "centerFt": 1.5,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 7.6,
+    "fromDeg": 110,
+    "rawFt": 2.4
+   },
+   "tide": {
+    "station": {
+     "id": "8652226",
+     "name": "Jennettes Pier, Nags Head (ocean)"
+    },
+    "high": {
+     "at": "2026-12-28T03:15Z",
+     "ft": 3.31
+    },
+    "low": {
+     "at": "2026-12-28T09:25Z",
+     "ft": -0.39
+    }
+   }
+  }
+ }
+}

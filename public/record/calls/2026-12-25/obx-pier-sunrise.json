@@ -5,6 +5,68 @@
  "date": "2026-12-25",
  "at": "2026-12-25T12:10Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-24T21:56Z",
+   "hoursAhead": 14.2,
+   "sha": "ec2328352b14390282ae9686dce3c069a0f26f29",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T20:00Z",
+    "gfs_seamless": "2026-12-24T12:00Z",
+    "ecmwf_ifs025": "2026-12-24T12:00Z",
+    "icon_seamless": "2026-12-24T12:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 2,
+    "of": 5,
+    "why": "Possible: 2 of 5 models see lit mid deck.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 65,
+    "sunAzimuth": 118.7,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 15.8,
+    "gustKt": 28,
+    "fromDeg": 290,
+    "cls": "Offshore"
+   },
+   "tempF": 44.4,
+   "rainPct": 43,
+   "surf": {
+    "lowFt": 1.7,
+    "highFt": 3.8,
+    "centerFt": 2.8,
+    "rating": "Fair",
+    "tag": "Fun",
+    "periodS": 8.2,
+    "fromDeg": 123,
+    "rawFt": 4.5
+   },
+   "tide": {
+    "station": {
+     "id": "8652226",
+     "name": "Jennettes Pier, Nags Head (ocean)"
+    },
+    "high": {
+     "at": "2026-12-25T12:54Z",
+     "ft": 4.47
+    },
+    "low": {
+     "at": "2026-12-25T19:29Z",
+     "ft": -0.84
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-23T18:28Z",
    "hoursAhead": 41.7,

@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "spot": "lbi",
+ "event": "sunset",
+ "date": "2026-12-27",
+ "at": "2026-12-27T21:39Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-24T21:56Z",
+   "hoursAhead": 71.7,
+   "sha": "ec2328352b14390282ae9686dce3c069a0f26f29",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T20:00Z",
+    "gfs_seamless": "2026-12-24T12:00Z",
+    "ecmwf_ifs025": "2026-12-24T12:00Z",
+    "icon_seamless": "2026-12-24T12:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 5.2,
+    "gustKt": 6.2,
+    "fromDeg": 239,
+    "cls": "Cross-offshore"
+   },
+   "tempF": 45.9,
+   "rainPct": 24,
+   "surf": {
+    "lowFt": 0.8,
+    "highFt": 2.9,
+    "centerFt": 1.8,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 7.5,
+    "fromDeg": 133,
+    "rawFt": 2.6
+   },
+   "tide": {
+    "station": {
+     "id": "8533935",
+     "name": "Manahawkin Drawbridge"
+    },
+    "high": {
+     "at": "2026-12-28T06:38Z",
+     "ft": 1.28
+    },
+    "low": {
+     "at": "2026-12-28T01:19Z",
+     "ft": -0.22
+    }
+   }
+  }
+ }
+}
