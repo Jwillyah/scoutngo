@@ -21,6 +21,10 @@ import { LEAN_BUOY_MAX_AGE_MS, type RangeHour } from './surfPageData.ts'
 import { BARS_BEFORE_H, BARS_HOURS, stretchWords, type BestStretch } from './surfTapIn.ts'
 import { compass } from './tideWords.ts'
 import { callOf, sideWord, type SurfDay } from './useSurfNow.ts'
+import type { SurfSea } from './useSurfSea.ts'
+import { buoyFaceFt } from '../core/spotSkill.ts'
+import { buoyVerdict, type BuoyVerdict } from '../core/buoyHeadline.ts'
+import { surfSizeWords } from '../core/surfSizeWords.ts'
 
 const HOUR = 3_600_000
 
@@ -210,10 +214,32 @@ export function windTileWords(windKt: number | null, speed: string | null, side:
  * as before. Null when neither is known.
  */
 export function buoyAgainst(week: readonly SurfDay[], series: readonly RangeHour[], buoyAt: Date, now: Date): { lowFt: number; highFt: number } | null {
+  const a = buoyAgainstCall(week, series, buoyAt, now)
+  return a === null ? null : { lowFt: a.lowFt, highFt: a.highFt }
+}
+
+/** buoyAgainst's range with its size said as the header says it (src/core/surfSizeWords.ts surfSizeWords): "2–3 ft". */
+function buoyAgainstCall(week: readonly SurfDay[], series: readonly RangeHour[], buoyAt: Date, now: Date): { lowFt: number; highFt: number; words: string | null } | null {
   const head = week[0]?.call ?? null
   const age = now.getTime() - buoyAt.getTime()
-  if (head !== null && Number.isFinite(age) && age <= LEAN_BUOY_MAX_AGE_MS && age >= -HOUR) return { lowFt: head.lowFt, highFt: head.highFt }
+  if (head !== null && Number.isFinite(age) && age <= LEAN_BUOY_MAX_AGE_MS && age >= -HOUR) return { lowFt: head.lowFt, highFt: head.highFt, words: surfSizeWords(week[0]?.hour?.centerFt, head.words) }
   const there = series.find((h) => Math.abs(h.at.getTime() - buoyAt.getTime()) <= HOUR / 2) ?? null
   const c = callOf(there, 0)
-  return c === null ? null : { lowFt: c.lowFt, highFt: c.highFt }
+  return c === null ? null : { lowFt: c.lowFt, highFt: c.highFt, words: surfSizeWords(there?.centerFt, c.words) }
+}
+
+/*
+ * THE BUOY AGAINST THE FORECAST, ONE ANSWER (SIMPLE-8d-2h, 5). The Surf page's
+ * buoy tile, its "More details" buoy card and the Buoys page all print this:
+ * the read's own buoy at the read's own facing and factor (the Surf page's
+ * reckoning), against buoyAgainst's range, the verdict decided once in
+ * src/core/buoyHeadline.ts buoyVerdict. Null with no buoy reading or no beach
+ * number (no facing, no period).
+ */
+export function buoyVsForecastNow(read: { week: readonly SurfDay[]; series: readonly RangeHour[]; sea: Pick<SurfSea, 'buoy' | 'facing' | 'factor'> }, now: Date): (BuoyVerdict & { buoyId: string }) | null {
+  const b = read.sea.buoy
+  if (b === null || b.status !== 'ok') return null
+  const face = buoyFaceFt(b, read.sea.facing, read.sea.factor ?? undefined)
+  if (face === null) return null
+  return { ...buoyVerdict(face, buoyAgainstCall(read.week, read.series, b.at, now)), buoyId: b.buoy.id }
 }

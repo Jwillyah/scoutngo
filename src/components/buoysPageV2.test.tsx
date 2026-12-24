@@ -121,7 +121,9 @@ describe('the Buoys page v2', () => {
     expect(headText.split(`${ft} ft`).length - 1).toBe(1)
     const text = render({ facing: 80, marine: parts })
     expect(text.split(`≈ ${ft} ft`).length - 1).toBe(1)
-    expect(text).toMatch(/forecast ≈ \d+\.\d ft at this beach/)
+    /* SIMPLE-8d-2h, 5: the forecast line is the Surf page's one answer (src/lib/surfGlass.ts buoyVsForecastNow, held in src/components/surfGlass.test.tsx); with no Surf read passed, no line, never the raw model's hour beside it. */
+    expect(text).not.toMatch(/forecast ≈/)
+    expect(h).not.toContain('dbuoy__vs')
     /* Header, then the map, then the list. */
     const iHead = h.indexOf('dbuoy__headline')
     const iMap = h.indexOf('dbuoy__mapcard')

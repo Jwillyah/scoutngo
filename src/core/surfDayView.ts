@@ -8,7 +8,8 @@
  *   header   "Tuesday · 3–4 ft · Fair by midday"
  *   parts    Morning / Midday / Afternoon: the part's step word, and the
  *            biggest hour's size words in it; "—" and "not forecast" when no
- *            hour in it was called
+ *            hour in it was called; on today, a part already over says
+ *            "passed" (SIMPLE-8d-2h, 6: it said a dash and "not forecast")
  *   tiles    the picked day's Swell / Tide / Water / Light (dayTides,
  *            dayWater, dayLight; the swell is the page's own seaNow and
  *            swellRows, read at that day)
@@ -38,18 +39,24 @@ export interface ViewHourIn {
 export interface PartCard {
   name: 'Morning' | 'Midday' | 'Afternoon'
   step: QualityStep | null
-  /** The step's word, "—" with no step. */
+  /** The step's word, a dash with no step, "passed" for a part of today already over. */
   word: string
-  /** The part's biggest hour's size words ("2–3 ft"), "not forecast" with no hour called. */
+  /** The part's biggest hour's size words ("2–3 ft"), "not forecast" with no hour called, "" for a part already over. */
   size: string
 }
 
 const NAMES = ['Morning', 'Midday', 'Afternoon'] as const
+/** A part of today already over. */
+export const PART_PASSED = 'passed'
 
-/** The three part cards of one day, in order. */
-export function partCards(hours: readonly ViewHourIn[]): PartCard[] {
+/**
+ * The three part cards of one day, in order. `nowHour`: on today, the local clock hour now (null any other day); a
+ * part whose last hour is before it has passed, and says so (SIMPLE-8d-2h, 6), never "not forecast".
+ */
+export function partCards(hours: readonly ViewHourIn[], nowHour: number | null = null): PartCard[] {
   const parts = dayParts(hours.map((h) => ({ hour: h.hour, quality: h.call?.quality ?? null })))
   return DAY_PARTS.map((p, i) => {
+    if (nowHour !== null && nowHour > p.to) return { name: NAMES[i], step: null, word: PART_PASSED, size: '' }
     const inPart = hours.filter((h) => h.hour >= p.from && h.hour <= p.to && h.call !== null)
     const big = inPart.reduce<ViewHourIn | null>((b, h) => (b === null || h.centerFt > b.centerFt ? h : b), null)
     const step = parts[i].step

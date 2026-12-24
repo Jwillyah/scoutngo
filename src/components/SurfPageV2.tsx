@@ -15,7 +15,6 @@ import { type LatLon } from '../core/geo.ts'
 import { camDistanceKnown, camsNear, type SkyCam } from '../core/skyCams.ts'
 import { distanceMeters } from '../core/geo.ts'
 import { BAND_FLOOR_FT, skillLine, UNTESTED_ERROR_FT, type SkillSample, type SpotStats } from '../core/spotSkill.ts'
-import { forecastRangeWord } from '../core/buoyHeadline.ts'
 import { BUOY_MATCH_FT, camDistance, chartTopFt, cleanRuns, SURF_SPREAD_SOURCE } from '../core/surfRange.ts'
 import { bestWindow, faceLight, type FaceLight } from '../core/surfShoot.ts'
 import { buoyParts, partWords, rangeSizeWords } from '../core/surfReads.ts'
@@ -28,7 +27,7 @@ import type { BuoyReading } from '../lib/buoy.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { readSkillBook } from '../lib/spotSkillStore.ts'
 import { seaNow, surfNowFrom, surfObs, useSurfNow, type SurfRead } from '../lib/useSurfNow.ts'
-import { buoyAgainst } from '../lib/surfGlass.ts'
+import { buoyVsForecastNow } from '../lib/surfGlass.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import { spotKey } from '../core/spotSkill.ts'
@@ -393,10 +392,10 @@ function BuoyCard({ buoy, facing, factor, read, now, clock }: { buoy: BuoyReadin
         <p className="dsurf__line">{buoy.reason === "The buoy didn't load." ? "The buoy didn't load · retrying" : buoy.reason}</p>
       </DCard>
     )
-  const face = buoyFaceFt(buoy, facing, factor)
-  /* SIMPLE-8, 1.2: the buoy against a range, as the Sky Glass page says it (src/core/buoyHeadline.ts forecastRangeWord); SIMPLE-8b, 1.12: the range the head prints while the reading is fresh (src/lib/surfGlass.ts buoyAgainst). */
-  const there = buoyAgainst(read.week, read.series, buoy.at, now)
-  const vsRange = there === null || face === null ? null : forecastRangeWord(face, there.lowFt, there.highFt)
+  /* SIMPLE-8d-2h, 5: the one buoy-against-forecast answer, the Surf tile's and the Buoys page's (src/lib/surfGlass.ts buoyVsForecastNow). */
+  const verdict = buoyVsForecastNow({ week: read.week, series: read.series, sea: { facing, factor, buoy } }, now)
+  const face = verdict?.faceFt ?? null
+  const vsRange = verdict?.word ?? null
   const name = buoy.buoy.name
     .replace(/\s*\(\d+\)\s*$/, '')
     .replace(/,\s*[A-Z]{2}$/, '')
@@ -414,7 +413,7 @@ function BuoyCard({ buoy, facing, factor, read, now, clock }: { buoy: BuoyReadin
         </p>
         {face === null ? null : (
           <p className="dsurf__small" data-buoy-faces>
-            As faces at this beach ≈ {face.toFixed(1)} ft{there === null ? ' · the forecast did not say for that hour' : vsRange === null || vsRange === 'matches the forecast' ? '' : ` · ${vsRange}`}
+            As faces at this beach ≈ {face.toFixed(1)} ft{vsRange === null ? ' · the forecast did not say for that hour' : ` · ${vsRange}`}
           </p>
         )}
         {split.length === 0 ? null : <p className="dsurf__small">{split.map((p) => `${p.name.toLowerCase()} ${partWords(p)}${p.fromDeg === null ? '' : ` ${compass(p.fromDeg)}`}`).join(' · ')}</p>}

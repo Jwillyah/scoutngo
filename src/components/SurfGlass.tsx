@@ -5,7 +5,6 @@ import type { StationObs } from '../core/nowcast.ts'
 import type { SpotStats } from '../core/spotSkill.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
 import { surfWords } from '../core/freshLine.ts'
-import { forecastRangeWord } from '../core/buoyHeadline.ts'
 import { camRows } from '../core/camRows.ts'
 import { SKY_GLASS_STATES, skyGlassScene } from '../core/skyGlass.ts'
 import { SURF_QUALITY_STEPS, stepWord, surfQualityStep, weekScale } from '../core/surfWeekRows.ts'
@@ -17,12 +16,12 @@ import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
 import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
 import { weekStrip } from '../core/surfWeekStrip.ts'
-import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
+import { dayHeader, dayLight, dayTides, dayWater, lightAt, PART_PASSED, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
 import { freshTrack, useFreshnessClock } from '../lib/freshness.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { wallClock } from '../core/timezone.ts'
 import { SurfWeekStrip } from './SurfWeekStrip.tsx'
-import { blowsTo, buoyAgainst, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
+import { blowsTo, buoyVsForecastNow, footTicks, glassHours, summaryWords, swellRows, tabAtScroll, weekLabelFit, weekPick, windTileWords, windTurn } from '../lib/surfGlass.ts'
 import { daylightAt, surfSub, surfWindow, windFromNow, windowHour } from '../lib/surfTapIn.ts'
 import { fetchBriefWind, hourlyAt, type Hourly } from '../lib/tideSheetData.ts'
 import { compass, metresToFeet } from '../lib/tideWords.ts'
@@ -334,8 +333,8 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
         {dayHeader(dayIndex === 0 ? 'Today' : name, picked.call?.words ?? null, hours, dayIndex === 0 ? todayRating(week) : null)}
       </p>
       <div className="sglass__dparts">
-        {partCards(hours).map((p) => (
-          <div key={p.name} className="sglass__dpart" data-part-card={p.name}>
+        {partCards(hours, isToday ? (wallClock(now, timeZone)?.hour ?? null) : null).map((p) => (
+          <div key={p.name} className="sglass__dpart" data-part-card={p.name} data-part-passed={p.word === PART_PASSED ? '' : undefined}>
             <span className="sglass__dpname">{p.name}</span>
             <b className="sglass__dpword" data-sq={p.step ?? undefined}>
               {p.word}
@@ -592,10 +591,10 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   /* SIMPLE-8b, 1.12: and calm claims no side, "Calm · light W" (windTileWords' `side` is null under 5 kt). */
   const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom, windStation)
   const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
-  const face = buoy === null ? null : buoyFaceFt(buoy, sea.facing, sea.factor ?? undefined)
-  /* SIMPLE-8, 1.2: against a range (src/core/buoyHeadline.ts forecastRangeWord), never a centre; SIMPLE-8b, 1.12: the range the header prints while the reading is fresh (src/lib/surfGlass.ts buoyAgainst). */
-  const against = buoy === null ? null : buoyAgainst(read.week, read.series, buoy.at, now)
-  const vsForecast = face === null || against === null ? null : forecastRangeWord(face, against.lowFt, against.highFt)
+  /* SIMPLE-8d-2h, 5: the one buoy-against-forecast answer the Buoys page prints too (src/lib/surfGlass.ts buoyVsForecastNow). */
+  const verdict = buoyVsForecastNow({ week: read.week, series: read.series, sea }, now)
+  const face = verdict?.faceFt ?? null
+  const vsForecast = verdict?.word ?? null
   const buoyName = buoy === null ? null : buoy.buoy.name.replace(/\s*\(\d+\)\s*$/, '').replace(/,\s*[A-Z]{2}$/, '').trim()
   const rows = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
 
@@ -813,7 +812,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
                 {face === null ? 'no period or direction: not set against the beach' : `≈ ${face.toFixed(1)} ft at this beach`}
               </p>
               {vsForecast === null ? null : (
-                <p className={`sglass__small sglass__vs${vsForecast === 'matches the forecast' ? ' sglass__vs--ok' : ''}`} data-buoy-vs>
+                <p className={`sglass__small sglass__vs${vsForecast === 'matches the forecast' ? ' sglass__vs--ok' : ''}`} data-buoy-vs={vsForecast} data-buoy-forecast={verdict?.forecast ?? ''}>
                   {vsForecast}
                 </p>
               )}
@@ -905,7 +904,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
       {tabs}
       {view === 'buoys' ? (
         <section className="wglass__card sglass__card" data-surf-buoys>
-          <BuoysBody venue={spot} placeName={placeName} timeZone={timeZone} units={units} board={buoyPage.board} onRetry={buoyPage.retry} marine={buoyPage.marine} marineFailed={buoyPage.marineFailed} facing={sea.facing ?? buoyPage.facing} focusId={buoyFocus} />
+          <BuoysBody venue={spot} placeName={placeName} timeZone={timeZone} units={units} board={buoyPage.board} onRetry={buoyPage.retry} marine={buoyPage.marine} marineFailed={buoyPage.marineFailed} facing={sea.facing ?? buoyPage.facing} focusId={buoyFocus} now={now} surf={{ week: read.week, series: read.series, sea }} />
         </section>
       ) : view === 'report' ? (
         <FieldReportCard spot={spotKey(spot)} at={spot} name={placeName} timeZone={timeZone} buoyFt={buoy !== null && now.getTime() - buoy.at.getTime() <= LEAN_BUOY_MAX_AGE_MS ? buoyFaceFt(buoy, sea.facing, BEACH_CAP) : null} now={() => Date.now()} startOpen

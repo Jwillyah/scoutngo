@@ -47,3 +47,27 @@ export function forecastRangeWord(faceFt: number | null, lowFt: number | null, h
   if (f < lowFt) return 'smaller than forecast'
   return 'matches the forecast'
 }
+
+/*
+ * ONE VERDICT FOR BOTH SCREENS (SIMPLE-8d-2h, 5; 23 Dec 12:24, Virginia
+ * Beach: the Surf page's buoy tile said "≈ 2.3 ft at this beach · matches the
+ * forecast" while the Buoys page said "Bigger than forecast · forecast ≈ 1.4 ft
+ * at this beach", under a header of 2–3 ft). The Buoys page set the buoy
+ * against the raw model's hour at the reading (not the leaned call the header
+ * prints) and by a centre with BUOY_MATCH_FT either way, the tile against the
+ * header's range. Now both take this: the buoy's beach face against one range
+ * (src/lib/surfGlass.ts buoyVsForecastNow picks it), the range's ends the one
+ * threshold (forecastRangeWord), and the forecast said as the header says it.
+ */
+export interface BuoyVerdict {
+  /** The buoy's reading as faces at this beach, feet. */
+  faceFt: number
+  /** Null when no forecast range is known for the hour. */
+  word: RangeWord | null
+  /** The forecast's size as the header prints it ("2–3 ft"); null when not known. */
+  forecast: string | null
+}
+export function buoyVerdict(faceFt: number, against: { lowFt: number; highFt: number; words: string | null } | null): BuoyVerdict {
+  if (against === null) return { faceFt, word: null, forecast: null }
+  return { faceFt, word: forecastRangeWord(faceFt, against.lowFt, against.highFt), forecast: against.words }
+}

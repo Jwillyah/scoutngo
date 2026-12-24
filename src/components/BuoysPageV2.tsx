@@ -1,10 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import '../styles/surf.css'
 import type { LatLon } from '../core/geo.ts'
 import { factorHere } from '../lib/beachFactorHere.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
-import { forecastSeaParts, seaFaceFt } from '../core/surfTransform.ts'
-import { blowingOut, forecastWord } from '../core/buoyHeadline.ts'
+import { blowingOut, type BuoyVerdict } from '../core/buoyHeadline.ts'
 import { buoyParts, partWords } from '../core/surfReads.ts'
 import { placePills } from '../core/pillPlace.ts'
 import { feetToMeters } from '../core/reachScale.ts'
@@ -22,6 +21,9 @@ import { tileUrl } from '../lib/tileRange.ts'
 import { compass } from '../lib/tideWords.ts'
 import { formatRange, type Units } from '../lib/units.ts'
 import { useBuoyPage } from '../lib/useBuoyPage.ts'
+import { buoyVsForecastNow } from '../lib/surfGlass.ts'
+import { useStationObs } from '../lib/useStationObs.ts'
+import { useSurfNow, type SurfNow } from '../lib/useSurfNow.ts'
 import { DCard, DetailShell } from './DetailShell.tsx'
 
 /*
@@ -57,14 +59,25 @@ export interface BuoysPageV2Props {
 
 export function BuoysPageV2({ venue, placeName, timeZone, units, ground, onBack, onSwitch, onMap }: BuoysPageV2Props) {
   const data = useBuoyPage(venue)
+  /* SIMPLE-8d-2h, 5: the Surf page's own read (the hook the home and the Surf page read), so the buoy against the forecast is its one answer. */
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  const station = useStationObs(venue)
+  const surf = useSurfNow(venue, now, timeZone, units.distance === 'ft', placeName, station)
   return (
     <DetailShell id="buoys" ground={ground} onBack={onBack} onSwitch={onSwitch} onMap={onMap} how={<BuoysHow venue={venue} buoys={boardReadings(data.board)} units={units} />}>
-      <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={data.board} onRetry={data.retry} marine={data.marine} marineFailed={data.marineFailed} facing={data.facing} />
+      <BuoysBody venue={venue} placeName={placeName} timeZone={timeZone} units={units} board={data.board} onRetry={data.retry} marine={data.marine} marineFailed={data.marineFailed} facing={data.facing} now={now} surf={surf} />
     </DetailShell>
   )
 }
 
 /* ------------------------------------------------------------------ body */
+
+/** What the forecast line needs of the Surf page's read. */
+export type SurfAgainst = Pick<SurfNow, 'week' | 'series' | 'sea'>
 
 interface BodyProps {
   venue: LatLon
@@ -79,11 +92,13 @@ interface BodyProps {
   /** The beach's facing (src/lib/useBuoyPage.ts); null while asking or not known. */
   facing?: number | null
   now?: Date
+  /** SIMPLE-8d-2h, 5: the Surf page's read (src/lib/useSurfNow.ts); the forecast line is its answer (src/lib/surfGlass.ts buoyVsForecastNow). */
+  surf?: SurfAgainst | null
   /** SIMPLE-8, 3.2: the buoy the Surf page's tile was tapped for: its row is scrolled into view and marked. */
   focusId?: string | null
 }
 
-export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, marine, marineFailed, facing = null, now = new Date(), focusId = null }: BodyProps) {
+export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, marine, marineFailed, facing = null, now = new Date(), focusId = null, surf = null }: BodyProps) {
   const rows = buoyRows(boardReadings(board), venue)
   /* SIMPLE-8, 3.2 and 4.6: opened from the Buoy tile, scrolled to that buoy once its row is drawn. */
   const listRef = useRef<HTMLUListElement | null>(null)
@@ -124,7 +139,9 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
    * own buoy→beach function at the beach's facing (buoyFaceFt, Batch Beach,
    * Section 2); no facing, no beach number, never one made up.
    */
-  const faceHere = facing === null ? null : buoyFaceFt(top.b, facing, factorHere(venue))
+  /* SIMPLE-8d-2h, 5: the nearest buoy against the forecast by the Surf page's own selector, its beach number the header's too. */
+  const verdict = surf === null ? null : buoyVsForecastNow({ week: surf.week, series: surf.series, sea: { buoy: rows[0].b, facing: surf.sea.facing ?? facing, factor: surf.sea.factor } }, now)
+  const faceHere = verdict !== null && top.b.buoy.id === rows[0].b.buoy.id ? verdict.faceFt : facing === null ? null : buoyFaceFt(top.b, facing, factorHere(venue))
   return (
     <>
       <div className="dbuoy__head" data-buoy-state="data">
@@ -133,7 +150,7 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
           <span className="dbuoy__hname">{shortBuoyName(top.b)}</span> <span className="dbuoy__hft">{waveHeight(top.b.waveM, units)}</span>
           {faceHere === null ? null : (
             <span className="dbuoy__hbeach" data-buoy-faces>
-              {' · '}≈ {waveHeight(feetToMeters(faceHere), units)} at this beach
+              {' · '}≈ {beachHeight(faceHere, units)} at this beach
             </span>
           )}
         </p>
@@ -142,7 +159,7 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
           {/* SIMPLE-8, 3.4: the name above already says which buoy; its number only in the rows and How we got this, never "44099" here. */}
           {how === '' ? "The forecast's buoy" : `The forecast's buoy · ${how}`}
         </p>
-        <ForecastLine venue={venue} nearest={rows[0].b} marine={marine} marineFailed={marineFailed} facing={facing} timeZone={timeZone} units={units} />
+        <ForecastLine nearest={rows[0].b} marine={marine} marineFailed={marineFailed} facing={facing} timeZone={timeZone} units={units} verdict={verdict} hasRead={surf !== null} asking={surf !== null && surf.week.length === 0} />
       </div>
       <section className="dbuoy__mapcard" aria-label="Where the buoys are">
         <BuoyMap venue={venue} rows={rows} units={units} />
@@ -186,25 +203,31 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
   )
 }
 
+/** The beach's faces as the Surf page prints them, to a tenth of a foot from the feet themselves (never a round trip through metres, which put 0.4 here beside the Surf page's 0.5); metres for metric. */
+const beachHeight = (ft: number, units: Units): string => (units.distance === 'ft' ? `${ft.toFixed(1)} ft` : waveHeight(feetToMeters(ft), units))
+
 /** "Running smaller than forecast", from the nearest buoy against the spot's own wave forecast at the hour it read. */
-function ForecastLine({ venue, nearest, marine, marineFailed, facing, timeZone, units }: { venue: LatLon; nearest: OkBuoy; marine: Hourly | 'inland' | null; marineFailed: boolean; facing: number | null; timeZone: string; units: Units }) {
+function ForecastLine({ nearest, marine, marineFailed, facing, timeZone, units, verdict, hasRead, asking }: { nearest: OkBuoy; marine: Hourly | 'inland' | null; marineFailed: boolean; facing: number | null; timeZone: string; units: Units; verdict: BuoyVerdict | null; hasRead: boolean; asking: boolean }) {
   let line: string
+  let said: { word: string; forecast: string } | null = null
   if (marine === 'inland') line = 'No sea forecast here to compare'
-  else if (marine === null) line = marineFailed ? 'The sea forecast didn’t load · retrying' : 'Asking the sea forecast…'
-  else if (facing !== null) {
-    /* Batch NOW, Section 2.3: the Surf page's word, as faces against as faces (src/core/buoyHeadline.ts). */
-    const sea = (n: string) => hourlyAt(marine, n, nearest.at)
-    const fWave = sea('wave_height')
-    /* Batch DRONE, Section 1: the forecast part by part, the Surf page's own transform (src/core/surfTransform.ts). */
-    const fFace = fWave === null ? null : seaFaceFt(forecastSeaParts(sea), facing, factorHere(venue))
-    const face = buoyFaceFt(nearest, facing, factorHere(venue))
-    const word = forecastWord(face, fFace)
-    line =
-      face === null || fFace === null
-        ? `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
-        : /* S2.4: the beach's number is the header's; this line says only the forecast's beside it. */
-          `${word === null ? '' : `${word.charAt(0).toUpperCase()}${word.slice(1)} · `}forecast ≈ ${waveHeight(feetToMeters(fFace), units)} at this beach`
-  } else {
+  else if (verdict !== null || facing !== null) {
+    /*
+     * SIMPLE-8d-2h, 5 (23 Dec 12:24: "Bigger than forecast · forecast ≈ 1.4 ft at this beach" here while the Surf
+     * page's tile said "matches the forecast" under 2–3 ft): this line set the buoy against the raw model's hour,
+     * by a centre. Now it is the Surf page's one answer (src/lib/surfGlass.ts buoyVsForecastNow): the same word,
+     * and the forecast as the Surf header prints it. S2.4: the beach's number is the header's.
+     */
+    /* Without the Surf page's read (a caller that passes none) the line is left out: no second answer, no false "did not say". */
+    if (verdict === null && !hasRead) return null
+    if (verdict === null) line = asking ? 'Asking the sea forecast…' : `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
+    else if (verdict.word === null || verdict.forecast === null) line = `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
+    else {
+      said = { word: verdict.word, forecast: verdict.forecast }
+      line = `${verdict.word.charAt(0).toUpperCase()}${verdict.word.slice(1)} · forecast ${verdict.forecast} at this beach`
+    }
+  } else if (marine === null) line = marineFailed ? 'The sea forecast didn’t load · retrying' : 'Asking the sea forecast…'
+  else {
     const f = hourlyAt(marine, 'wave_height', nearest.at)
     const v = versusForecast(nearest.waveM, f)
     line =
@@ -213,7 +236,11 @@ function ForecastLine({ venue, nearest, marine, marineFailed, facing, timeZone, 
         : /* Batch Polish, Section 3: under half a foot apart, the numbers and no verdict. */
           `${v === 'smaller' ? 'Smaller than forecast · ' : v === 'bigger' ? 'Bigger than forecast · ' : ''}${shortBuoyName(nearest)} ${waveHeight(nearest.waveM, units)}, forecast ${waveHeight(f, units)}`
   }
-  return <p className="dhead__line dbuoy__vs">{line}</p>
+  return (
+    <p className="dhead__line dbuoy__vs" data-buoy-vs={said?.word} data-buoy-forecast={said?.forecast}>
+      {line}
+    </p>
+  )
 }
 
 /* ------------------------------------------------------------------ map */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayHeader, dayLight, dayTides, dayWater, lightAt, partCards, tideAt, updatedLine, type ViewHourIn } from '../src/core/surfDayView.ts'
+import { dayHeader, dayLight, dayTides, dayWater, lightAt, PART_PASSED, partCards, tideAt, updatedLine, type ViewHourIn } from '../src/core/surfDayView.ts'
 import { formatClock } from '../src/core/timezone.ts'
 
 /*
@@ -93,5 +93,18 @@ describe('the picked day: Swell / Tide / Water / Light, and one cursor', () => {
     expect(lightAt(l, new Date(l.lastLight!.getTime() + 60_000))).toEqual({ share: 1, words: 'after last light' })
     expect(lightAt(l, new Date(l.sunrise!.getTime() - 60_000))!.words).toBe('in twilight')
     expect(lightAt({ firstLight: null, sunrise: null, sunset: null, lastLight: null }, mid)).toBeNull()
+  })
+})
+
+/* SIMPLE-8d-2h, 6: on today, a part already over says "passed" (it said a dash and "not forecast"); any other day, the old words. */
+describe('partCards: a part already over', () => {
+  const DASH = '\u2014'
+  it('passed once its last hour is behind the clock, never "not forecast"', () => {
+    expect(partCards([], 11).map((p) => p.word)).toEqual([PART_PASSED, DASH, DASH])
+    expect(partCards([], 11)[0]).toEqual({ name: 'Morning', step: null, word: 'passed', size: '' })
+    expect(partCards([], 15).map((p) => p.word)).toEqual(['passed', 'passed', DASH])
+    expect(partCards([], 10).map((p) => p.word)).toEqual([DASH, DASH, DASH])
+    /* No clock (another day): the old words, "not forecast" where no hour was called. */
+    expect(partCards([])[0].size).toBe('not forecast')
   })
 })

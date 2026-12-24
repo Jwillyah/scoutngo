@@ -527,3 +527,60 @@ describe('SIMPLE-8d-2c 1: one week view; the Tide tile never waits for ever', as
     expect(dayTide({ status: 'loading', waited: true } as never)).toContain(NO_TIDE_STATION)
   })
 })
+
+/*
+ * SIMPLE-8d-2h, 5 (23 Dec 12:24, Virginia Beach: the Surf page's buoy tile
+ * said "≈ 2.3 ft at this beach · matches the forecast", the Buoys page "Bigger
+ * than forecast · forecast ≈ 1.4 ft at this beach", the header 2–3 ft). The
+ * Buoys page set the buoy against the raw model's hour at the reading by a
+ * centre; the tile against the header's range. Now one selector
+ * (src/lib/surfGlass.ts buoyVsForecastNow) for both, one threshold (the
+ * range's ends, src/core/buoyHeadline.ts buoyVerdict).
+ */
+describe('SIMPLE-8d-2h, 5: the buoy against the forecast, one answer on both screens', () => {
+  const vsOf = (h: string, cls: string) => {
+    const m = new RegExp(`class="${cls}[^"]*" data-buoy-vs="([^"]*)" data-buoy-forecast="([^"]*)"`).exec(h)
+    return m === null ? null : { word: m[1], forecast: m[2] }
+  }
+  it('the same data gives the same verdict and the same forecast figure on the Surf tile and the Buoys page', async () => {
+    const { BuoysBody } = await import('./BuoysPageV2.tsx')
+    const words = new Set<string>()
+    for (const waveM of [0.2, 0.6, 1.5, 3]) {
+      const b = { ...buoy, waveM } as Extract<BuoyReading, { status: 'ok' }>
+      const s: SurfSea = { ...sea, buoy: b }
+      const read = surfNowFrom(s, NONE, NOW, TZ)
+      const surfH = page({ sea: s, read })
+      const head = /data-shared="surf" data-value="([^"]*)"/.exec(surfH)?.[1] ?? null
+      const tile = vsOf(surfH, 'sglass__small sglass__vs')
+      const buoysH = renderToStaticMarkup(
+        <BuoysBody venue={SPOT} placeName="Sandbridge" timeZone={TZ} units={UNITS} board={{ kind: 'data', readings: [b] }} marine={marine} marineFailed={false} facing={FACING} now={NOW} surf={{ week: read.week, series: read.series, sea: s }} />,
+      )
+      const onPage = vsOf(buoysH, 'dhead__line dbuoy__vs')
+      expect(tile).not.toBeNull()
+      expect(onPage).toEqual(tile)
+      /* The forecast figure is the Surf header's own. */
+      expect(tile?.forecast).toBe(head)
+      expect(text(buoysH)).toContain(`forecast ${head} at this beach`)
+      /* The beach number is one too. */
+      const face = /≈ (\d+\.\d) ft at this beach/.exec(text(surfH))?.[1]
+      expect(text(buoysH)).toContain(`≈ ${face} ft at this beach`)
+      words.add(tile?.word ?? '')
+    }
+    /* The fixture walks the verdict across more than one word. */
+    expect(words.size).toBeGreaterThan(1)
+  })
+})
+
+describe('SIMPLE-8d-2h, 6: a part of today already over says "passed"', () => {
+  it('at 1:10 PM the morning card says passed, never "not forecast"; midday and afternoon keep their words', () => {
+    const read = surfNowFrom(sea, NONE, NOW, TZ)
+    const at = new Date('2026-11-02T18:10:00Z')
+    const h = renderToStaticMarkup(<DayView week={read.week} series={read.series} day={read.week[0].date} onDay={() => undefined} timeZone={TZ} units={UNITS} now={at} sea={sea} tide={{ status: 'loading' } as never} water={WATER_OK} spot={SPOT} />)
+    const card = (name: string) => text(h.slice(h.indexOf(`data-part-card="${name}"`), h.indexOf('</div>', h.indexOf(`data-part-card="${name}"`))))
+    expect(card('Morning')).toContain('passed')
+    expect(card('Morning')).not.toContain('not forecast')
+    expect(h).toMatch(/data-part-card="Morning" data-part-passed=""/)
+    expect(card('Midday')).not.toContain('passed')
+    expect(card('Afternoon')).not.toContain('passed')
+  })
+})
