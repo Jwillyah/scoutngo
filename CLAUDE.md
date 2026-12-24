@@ -83,10 +83,13 @@ formatting problem.
 
 ## Pushing
 
-Pushing stays a thing the user asks for. Never add an auto-push. One exception,
-decided 9 Nov: the nightly model-skill workflow
+Pushing stays a thing the user asks for. Never add an auto-push. Two
+exceptions. Decided 9 Nov: the nightly model-skill workflow
 (`.github/workflows/model-skill.yml`) may commit and push `public/skill/` and
-nothing else. It is the only workflow with `contents: write`; the repo's
-default workflow permission stays read-only. Nothing else auto-pushes. Every report
+nothing else. Decided 23 Dec (docs/batches/batch-ledger0.md): the public record
+workflow (`.github/workflows/record.yml`) may commit and push `public/record/`
+and nothing else; a check step fails its run on any other change. They are the
+only workflows with `contents: write`; the repo's default workflow permission
+stays read-only. Nothing else auto-pushes. Every report
 ends with the push state, and if anything is unpushed that goes in the first
 line.

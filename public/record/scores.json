@@ -1,0 +1,102 @@
+{
+ "v": 1,
+ "date": "2026-12-23",
+ "window": {
+  "from": "2026-11-24",
+  "to": "2026-12-23"
+ },
+ "frozen": {},
+ "backfilled": {
+  "sky": {
+   "n": 4,
+   "hitPct": 75,
+   "bias": -0.5,
+   "meanAbsError": 1,
+   "exactPct": 25,
+   "worthGoingPct": 50
+  }
+ },
+ "causes": {},
+ "rows": [
+  {
+   "date": "2026-12-11",
+   "spot": "lynnhaven",
+   "event": "sunset",
+   "lead": null,
+   "backfilled": true,
+   "category": "sky",
+   "call": "3",
+   "truth": "4-5",
+   "hit": true,
+   "grade": "near",
+   "error": -1,
+   "extra": {
+    "exact": false,
+    "goCall": true,
+    "goTruth": true,
+    "goRight": true
+   },
+   "cause": "missing data"
+  },
+  {
+   "date": "2026-12-12",
+   "spot": "lynnhaven",
+   "event": "sunset",
+   "lead": null,
+   "backfilled": true,
+   "category": "sky",
+   "call": "1",
+   "truth": "3",
+   "hit": false,
+   "grade": "miss",
+   "error": -2,
+   "extra": {
+    "exact": false,
+    "goCall": false,
+    "goTruth": true,
+    "goRight": false
+   },
+   "cause": "missing data"
+  },
+  {
+   "date": "2026-12-13",
+   "spot": "lynnhaven",
+   "event": "sunset",
+   "lead": null,
+   "backfilled": true,
+   "category": "sky",
+   "call": "3",
+   "truth": "1-2",
+   "hit": true,
+   "grade": "near",
+   "error": 1,
+   "extra": {
+    "exact": false,
+    "goCall": true,
+    "goTruth": false,
+    "goRight": false
+   },
+   "cause": "missing data"
+  },
+  {
+   "date": "2026-12-14",
+   "spot": "lynnhaven",
+   "event": "sunset",
+   "lead": null,
+   "backfilled": true,
+   "category": "sky",
+   "call": "1",
+   "truth": "1",
+   "hit": true,
+   "grade": "hit",
+   "error": 0,
+   "extra": {
+    "exact": true,
+    "goCall": false,
+    "goTruth": false,
+    "goRight": true
+   },
+   "cause": null
+  }
+ ]
+}

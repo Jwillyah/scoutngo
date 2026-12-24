@@ -1,0 +1,16 @@
+ScoutNGo public record (public/record/)
+
+Everything in this folder (the frozen calls, the truth files, the by-eye
+grades and the scores) is licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0):
+
+  https://creativecommons.org/licenses/by/4.0/
+
+You may share and adapt it for any purpose, including commercially, as long
+as you give credit ("ScoutNGo public record"), link to the license, and say
+if you changed it.
+
+The rest of the repository keeps its own license (MIT, package.json). The
+observations the truth files are built from come from public sources (NOAA
+CO-OPS, NOAA NDBC, Iowa State University's ASOS archive) and the forecasts
+from Open-Meteo (CC BY 4.0); their own terms still apply to the raw data.

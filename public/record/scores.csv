@@ -1,0 +1,5 @@
+date,spot,event,category,lead_h,backfilled,call,truth,grade,hit,error,cause
+2026-12-11,lynnhaven,sunset,sky,,true,3,4-5,near,true,-1,missing data
+2026-12-12,lynnhaven,sunset,sky,,true,1,3,miss,false,-2,missing data
+2026-12-13,lynnhaven,sunset,sky,,true,3,1-2,near,true,1,missing data
+2026-12-14,lynnhaven,sunset,sky,,true,1,1,hit,true,0,

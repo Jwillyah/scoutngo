@@ -1,0 +1,68 @@
+# THE PUBLIC RECORD (LEDGER-0, docs/batches/batch-ledger0.md).
+#
+# Every hour: freeze the calls due for the six public record spots
+# (src/core/record/spots.ts), 72, 24 and 6 hours before each sunrise, sunset
+# and moonrise, through the app's own forecast code (scripts/record/freeze.ts).
+# Each night: fetch what really happened (scripts/record/truth.ts) and grade
+# it in code (scripts/record/score.ts).
+#
+# PUBLIC DATA ONLY: public spots' coordinates to Open-Meteo, NOAA and Iowa
+# State's ASOS archive, with the house User-Agent
+# "ScoutNGo (+https://github.com/Jwillyah/scoutngo)" on every request
+# (scripts/record/common.ts houseFetch). Nothing about any user is read.
+# By-eye grades never come through here: they wait in a local, gitignored
+# queue and are published by hand once a week (npm run grade:publish).
+#
+# It commits ONLY public/record/: the check step fails the run when the
+# change touches anything else, and another fails it when a frozen lead
+# would change. The token has contents: write and nothing more, and no secret is used.
+name: record
+
+on:
+  schedule:
+    # Hourly: a lead is frozen within the hour of its moment.
+    - cron: '7 * * * *'
+    # Nightly, 1:40 AM Eastern standard time: yesterday's truth, then the scores.
+    - cron: '40 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Freeze the calls due
+        run: node scripts/record/freeze.ts public/record
+      - name: Yesterday's truth and the scores
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '40 6 * * *'
+        run: |
+          node scripts/record/truth.ts public/record
+          node scripts/record/score.ts public/record
+      - name: No frozen lead changed
+        run: node scripts/record/check-frozen.ts
+      - name: Commit public/record only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The check reads every change in the tree, staged or not, so a
+          # file a script wrote anywhere else stops the run; only
+          # public/record is staged either way.
+          sh scripts/record/check-paths.sh
+          git add public/record
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "record: calls $(date -u +%F)"
+          git pull --rebase
+          git push

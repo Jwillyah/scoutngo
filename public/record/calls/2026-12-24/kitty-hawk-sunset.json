@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunset",
+ "date": "2026-12-24",
+ "at": "2026-12-24T21:53Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-23T18:28Z",
+   "hoursAhead": 27.4,
+   "sha": "2dff3bf8cbade96e292773b367d0cf3801d1ed10-dirty",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T16:00Z",
+    "gfs_seamless": "2026-12-23T12:00Z",
+    "ecmwf_ifs025": "2026-12-23T06:00Z",
+    "icon_seamless": "2026-12-23T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 16.7,
+    "gustKt": 26.6,
+    "fromDeg": 178,
+    "cls": "Cross-offshore"
+   },
+   "tempF": 68.7,
+   "rainPct": 100,
+   "surf": {
+    "lowFt": 1.4,
+    "highFt": 3.5,
+    "centerFt": 2.5,
+    "rating": "Poor-Fair",
+    "tag": "Small",
+    "periodS": 7.9,
+    "fromDeg": 121,
+    "rawFt": 4.3
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2026-12-25T00:29Z",
+     "ft": 3.11
+    },
+    "low": {
+     "at": "2026-12-25T06:30Z",
+     "ft": -1.05
+    }
+   }
+  }
+ }
+}

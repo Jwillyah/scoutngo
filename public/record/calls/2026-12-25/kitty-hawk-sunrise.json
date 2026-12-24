@@ -1,0 +1,71 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunrise",
+ "date": "2026-12-25",
+ "at": "2026-12-25T12:11Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-23T18:28Z",
+   "hoursAhead": 41.7,
+   "sha": "2dff3bf8cbade96e292773b367d0cf3801d1ed10-dirty",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T16:00Z",
+    "gfs_seamless": "2026-12-23T12:00Z",
+    "ecmwf_ifs025": "2026-12-23T06:00Z",
+    "icon_seamless": "2026-12-23T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 0,
+    "of": 5,
+    "why": "Possible: pink on the clouds to the WNW (behind you) before the sunrise (2 of 5 models).",
+    "colorFrom": "2026-12-25T11:56Z",
+    "colorTo": "2026-12-25T12:11Z",
+    "facing": 66,
+    "sunAzimuth": 118.7,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 21.8,
+    "gustKt": 31.2,
+    "fromDeg": 289,
+    "cls": "Offshore"
+   },
+   "tempF": 42.3,
+   "rainPct": 99,
+   "surf": {
+    "lowFt": 1.5,
+    "highFt": 3.5,
+    "centerFt": 2.5,
+    "rating": "Poor-Fair",
+    "tag": "Fun",
+    "periodS": 8.2,
+    "fromDeg": 113,
+    "rawFt": 3.7
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2026-12-25T12:58Z",
+     "ft": 4.34
+    },
+    "low": {
+     "at": "2026-12-25T19:30Z",
+     "ft": -0.84
+    }
+   }
+  }
+ }
+}

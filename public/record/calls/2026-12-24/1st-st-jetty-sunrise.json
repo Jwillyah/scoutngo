@@ -1,0 +1,71 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "sunrise",
+ "date": "2026-12-24",
+ "at": "2026-12-24T12:14Z",
+ "leads": {
+  "24": {
+   "frozenAt": "2026-12-23T18:28Z",
+   "hoursAhead": 17.8,
+   "sha": "2dff3bf8cbade96e292773b367d0cf3801d1ed10-dirty",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T16:00Z",
+    "gfs_seamless": "2026-12-23T12:00Z",
+    "ecmwf_ifs025": "2026-12-23T06:00Z",
+    "icon_seamless": "2026-12-23T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 1,
+    "words": "Flat · 1/5",
+    "confidence": null,
+    "call": "Skip",
+    "agree": 0,
+    "of": 5,
+    "why": "A lid of cloud.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 80,
+    "sunAzimuth": 119.1,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 17.5,
+    "gustKt": 32.5,
+    "fromDeg": 176,
+    "cls": "Cross"
+   },
+   "tempF": 66.2,
+   "rainPct": 70,
+   "surf": {
+    "lowFt": 1,
+    "highFt": 3,
+    "centerFt": 2,
+    "rating": "Poor · choppy",
+    "tag": "Small",
+    "periodS": 8.1,
+    "fromDeg": 116,
+    "rawFt": 5.2
+   },
+   "tide": {
+    "station": {
+     "id": "8639208",
+     "name": "Rudee Inlet entrance"
+    },
+    "high": {
+     "at": "2026-12-25T00:32Z",
+     "ft": 3.11
+    },
+    "low": {
+     "at": "2026-12-24T18:39Z",
+     "ft": -0.48
+    }
+   }
+  }
+ }
+}

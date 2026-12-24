@@ -1,0 +1,61 @@
+{
+ "v": 1,
+ "spot": "lynnhaven",
+ "event": "sunset",
+ "date": "2026-12-25",
+ "at": "2026-12-25T21:53Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-23T18:28Z",
+   "hoursAhead": 51.4,
+   "sha": "2dff3bf8cbade96e292773b367d0cf3801d1ed10-dirty",
+   "runs": {
+    "gfs_hrrr": "2026-12-23T16:00Z",
+    "gfs_seamless": "2026-12-23T12:00Z",
+    "ecmwf_ifs025": "2026-12-23T06:00Z",
+    "icon_seamless": "2026-12-23T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 2,
+    "words": "Flat · 1–2/5",
+    "confidence": "Could be 2 if thin high cloud shows up · look at the sky",
+    "call": "Skip",
+    "agree": 0,
+    "of": 4,
+    "why": "Clear toward the sun: a clean gradient, no cloud to catch the color.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 250,
+    "sunAzimuth": 241,
+    "floor": true,
+    "capped": false,
+    "anyModelCloud": false
+   },
+   "wind": {
+    "kt": 12.9,
+    "gustKt": 21.4,
+    "fromDeg": 254,
+    "cls": "Onshore"
+   },
+   "tempF": 41.9,
+   "rainPct": 0,
+   "tide": {
+    "station": {
+     "id": "8638888",
+     "name": "Lynnhaven Inlet, Virginia Pilots Dock"
+    },
+    "high": {
+     "at": "2026-12-26T02:58Z",
+     "ft": 2.11
+    },
+    "low": {
+     "at": "2026-12-26T08:52Z",
+     "ft": -0.74
+    }
+   }
+  }
+ }
+}
