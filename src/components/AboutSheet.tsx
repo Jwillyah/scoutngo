@@ -4,6 +4,8 @@ import { openCredits } from '../lib/creditsRoute.ts'
 import { openPrivacy } from '../lib/privacyRoute.ts'
 import { ABOUT_DIFFERENT, ABOUT_HEAD, ABOUT_STORY } from '../core/aboutWords.ts'
 import { SERVICES } from '../core/locationGate.ts'
+import { BrandMark } from './BrandMark.tsx'
+import { Wordmark } from './Wordmark.tsx'
 
 /*
  * ABOUT, THE STORY (Batch DRONE, Section 5; board docs/mockups/About_Story.png):
@@ -31,6 +33,10 @@ const Chev = () => (
 export function AboutSheet({ onHow }: AboutSheetProps) {
   return (
     <div className="astory">
+      <p className="astory__brand brandlock">
+        <BrandMark size={32} />
+        <Wordmark />
+      </p>
       <h2 className="astory__head">{ABOUT_HEAD}</h2>
       <p className="astory__story">{ABOUT_STORY}</p>
       <section className="astory__card" aria-label="How it's different">

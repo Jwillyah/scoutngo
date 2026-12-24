@@ -4,6 +4,8 @@ import { activitiesShown, ACTIVITY_LINES, ACTIVITY_WORDS } from '../lib/activiti
 import { ActivityIcon } from './ActivityIcon.tsx'
 import { personasShown, PERSONA_LINES, PERSONA_WORDS, type Persona } from '../lib/persona.ts'
 import { pickerTap, type Pick, type PickerRow } from '../core/homePicks.ts'
+import { BrandMark } from './BrandMark.tsx'
+import { Wordmark } from './Wordmark.tsx'
 
 /*
  * "WHAT DO YOU DO OUTSIDE?" (Batch M, Section 2; board "HOME 8 Nov ·
@@ -64,7 +66,10 @@ export function ActivityPicker({ variant, value, onDone, onLater }: ActivityPick
   return (
     <div className="actpick actpick--sheet" role="dialog" aria-label="What do you do outside?">
       <div className="actpick__panel">
-        <p className="actpick__brand">ScoutNGo</p>
+        <p className="actpick__brand brandlock">
+          <BrandMark size={24} />
+          <Wordmark />
+        </p>
         <h2 className="actpick__title">What do you do outside?</h2>
         <p className="actpick__sub">Pick any. Your home screen shows these first. Change anytime.</p>
         {list}
@@ -110,7 +115,10 @@ export function PicksPicker({ value, onDone, onEverything, onBack }: { value: re
         </button>
       )}
       <div className="actpick__panel">
-        <p className="actpick__brand">ScoutNGo</p>
+        <p className="actpick__brand brandlock">
+          <BrandMark size={24} />
+          <Wordmark />
+        </p>
         <h2 className="actpick__title">What do you do outside?</h2>
         <p className="actpick__sub">Pick all that apply. Weather is always on. Change it anytime in Settings.</p>
         <ul className="actpick__list" role="group" aria-label="What do you do outside?">
@@ -161,7 +169,10 @@ export function PersonaPicker({ value, onPick, onLater }: { value: Persona | nul
   return (
     <div className="actpick actpick--sheet actpick--persona" role="dialog" aria-label="What do you do outside?">
       <div className="actpick__panel">
-        <p className="actpick__brand">ScoutNGo</p>
+        <p className="actpick__brand brandlock">
+          <BrandMark size={24} />
+          <Wordmark />
+        </p>
         <h2 className="actpick__title">What do you do outside?</h2>
         <p className="actpick__sub">One tap. Your home leads with it. Change it anytime in Settings.</p>
         <ul className="actpick__list" role="group" aria-label="What do you do outside?">

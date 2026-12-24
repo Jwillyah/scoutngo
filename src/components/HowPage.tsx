@@ -4,6 +4,8 @@ import { COLOR_RULE } from '../core/colorRole.ts'
 import { ESRI_ATTRIBUTION } from '../lib/mapConstants.ts'
 import { SKILL_WINDOW_DAYS } from '../core/spotSkill.ts'
 import { SKILL_DAYS } from '../core/modelSkill.ts'
+import { BrandMark } from './BrandMark.tsx'
+import { Wordmark } from './Wordmark.tsx'
 
 /**
  * /how — THE PAGE BEHIND THE LINK.
@@ -28,7 +30,9 @@ export function HowPage({ onBack }: { onBack: () => void }) {
       <div className="how__scroll">
         <p className="how__backline">
           <button type="button" className="how__back" onClick={onBack}>
-            ← ScoutNGo
+            <span aria-hidden="true">←</span>
+            <BrandMark size={20} />
+            <Wordmark />
           </button>
         </p>
 

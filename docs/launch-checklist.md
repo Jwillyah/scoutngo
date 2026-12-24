@@ -108,3 +108,9 @@ Automated by: sky page (audit-sky.mjs), one number; the 4 Dec Norfolk case is a 
 Do: Find a spot: type "Zekes restaurant Virginia beach". Then type a street address with no commas. Then paste a Google Maps link to any place (long form, from Share › Copy link opened in a browser).
 Pass: Zeke's is found with its type and town. The address lands on the right street. The pasted link moves the app to that place, and nothing but the search query leaves the phone. A short maps.app.goo.gl link says it can't be read here.
 Automated by: unit tests on recorded answers (tests/searchPlaces.test.ts: 24 of 30 measured, the bar of 27 not met; five local restaurants are not in OpenStreetMap). The live run is scripts/measure-search-places.mjs.
+
+---
+
+## Still open before launch (not a phone check)
+
+- **Real logo** (batch BRAND, 23 Dec): the draft vector is in place, one file, src/assets/brand/eye.svg, and every icon, launch image and in-app mark is drawn from it (scripts/make-icons.mjs, scripts/make-splash.mjs). Still open: the final refined vector, and a trademark check on the name and the mark.

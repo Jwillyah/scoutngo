@@ -1,13 +1,17 @@
 import { useState, type ReactNode } from 'react'
 import { openPrivacy } from '../lib/privacyRoute.ts'
+import { BRAND_TAGLINE } from '../lib/brandMark.ts'
+import { BrandMark } from './BrandMark.tsx'
 import { HowPage } from './HowPage.tsx'
+import { Wordmark } from './Wordmark.tsx'
 import '../styles/landing-e.css'
 
 /**
  * THE LANDING (Batch CORE, Section 6; board docs/mockups/Landing_E.png,
  * Jwilly's pick, 16 Nov). It replaces "Four apps in one":
  *
- *   the brand        the pin and the name
+ *   the brand        the eye on the orange tile, the wordmark, the tagline
+ *                    (batch BRAND)
  *   the headline     Know before you go outside.
  *   one line         what it does, and "Free and open source. Your spots
  *                    stay on your phone." (never "no account")
@@ -80,13 +84,13 @@ function Cover({ onDismiss, onBestSky }: { onDismiss: () => void; onBestSky: () 
   return (
     <div className="land">
       <div className="land__in">
-        <div className="land__brand">
-          <svg className="land__pin" width="22" height="26" viewBox="0 0 24 28" aria-hidden="true">
-            <path d="M12 27s-9-8-9-15a9 9 0 0 1 18 0c0 7-9 15-9 15z" />
-            <circle cx="12" cy="12" r="3.4" className="land__pinhole" />
-          </svg>
-          <h1 className="land__name">ScoutNGo</h1>
+        <div className="land__brand brandlock">
+          <BrandMark size={40} />
+          <h1 className="land__name">
+            <Wordmark />
+          </h1>
         </div>
+        <p className="land__tagline">{BRAND_TAGLINE}</p>
         <p className="land__head">Know before you go outside.</p>
         <p className="land__sub">Surf, light, drone, tide and wind for any spot. Free and open source. Your spots stay on your phone.</p>
         <section className="land__card" aria-label="Example: what you'll see">

@@ -247,14 +247,6 @@ const glyphs = (dark: string): Record<GlyphId, ReactNode> => ({
       <path d="M12 8.5V12l2.6 1.6" fill="none" stroke="#FFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
-  /* The app's own mark: a white pin with the sun setting inside it. */
-  app: (
-    <>
-      <path d="M12 22s-7.2-6.1-7.2-12a7.2 7.2 0 0 1 14.4 0c0 5.9-7.2 12-7.2 12z" fill="#FFF" />
-      <path d="M8.4 11.6a3.6 3.6 0 0 1 7.2 0z" fill="#F68B2E" />
-      <rect x="7.6" y="12.4" width="8.8" height="1.4" rx="0.7" fill="#C2508A" />
-    </>
-  ),
 })
 
 interface IconProps {

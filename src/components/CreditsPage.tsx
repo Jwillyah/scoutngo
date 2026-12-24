@@ -9,7 +9,7 @@ import { Page } from './Page.tsx'
  */
 export function CreditsPage({ onClose }: { onClose: () => void }) {
   return (
-    <Page title="Data & credits" className="credits" onClose={onClose}>
+    <Page title="Data & credits" brand className="credits" onClose={onClose}>
       <CreditsBody />
     </Page>
   )

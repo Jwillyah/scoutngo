@@ -1,5 +1,6 @@
 import { useContext, useEffect, type ReactNode } from 'react'
 import { PageGroup } from '../lib/pageGroup.ts'
+import { BrandMark } from './BrandMark.tsx'
 import { createPortal } from 'react-dom'
 
 /*
@@ -20,6 +21,8 @@ export const PAGE_CLOSE_WORD = false
 
 interface PageProps {
   title: string
+  /** Batch BRAND: the eye beside the title (Settings, Data & credits). */
+  brand?: boolean
   /** e.g. Simple / Advanced. */
   tabs?: { id: string; label: string }[]
   tab?: string
@@ -33,7 +36,7 @@ interface PageProps {
   children: ReactNode
 }
 
-export function Page({ title, tabs, tab, onTab, onClose, back: backAsked = false, className = '', seeOnMap = false, children }: PageProps) {
+export function Page({ title, brand = false, tabs, tab, onTab, onClose, back: backAsked = false, className = '', seeOnMap = false, children }: PageProps) {
   const back = backAsked || !PAGE_CLOSE_WORD
   const group = useContext(PageGroup)
   useEffect(() => {
@@ -60,7 +63,10 @@ export function Page({ title, tabs, tab, onTab, onClose, back: backAsked = false
             <span aria-hidden="true">‹</span>
           </button>
         ) : null}
-        <p className="page__title">{title}</p>
+        <p className="page__title">
+          {brand ? <BrandMark size={22} className="page__mark" /> : null}
+          {title}
+        </p>
         {tabs === undefined ? null : (
           <div className="seg page__tabs" role="tablist" aria-label={`${title} views`}>
             {tabs.map((t) => (

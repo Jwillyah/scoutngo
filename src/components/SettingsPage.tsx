@@ -325,7 +325,7 @@ export function SettingsPage(props: Props) {
   if (debug) return <DebugPage {...props} onBack={() => setDebug(false)} />
 
   return (
-    <Page title="Settings" className="setpage set2" back onClose={props.onClose}>
+    <Page title="Settings" className="setpage set2" back brand onClose={props.onClose}>
       <Group title="What I do">
         {ACTIVITY_MULTI ? <WhatIDo /> : PICKER_ONE_TAP ? <MyPersona /> : <MyPicks />}
       </Group>

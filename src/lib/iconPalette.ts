@@ -32,7 +32,6 @@ export type IconId =
   | 'lens'
   | 'layers'
   | 'now'
-  | 'app'
   | 'offline'
   /* The layer tiles (src/components/tileArt.tsx). Cones borrow 'lens'. */
   | 'satellite'
@@ -78,8 +77,7 @@ export const DESIGN_TILES: Readonly<Record<IconId, TileStops>> = {
   lens: { light: '#86dbf0', middle: '#198cba', dark: '#073e5c' },
   layers: { light: '#9bc0ff', middle: '#4473db', dark: '#152e76' },
   now: { light: '#b6aeff', middle: '#5e51dc', dark: '#231a7d' },
-  /* The app icon: gold to orange to plum (design/home-golden.html). */
-  app: { light: '#ffe58a', middle: '#f68b2e', dark: '#8d1f5a' },
+  /* The app icon is the brand's eye on the orange tile: src/lib/brandMark.ts, not a tile here. */
   /* Works offline, on the home page: the Settings blue in the design. */
   offline: { light: '#a9bbff', middle: '#5270df', dark: '#1f2f86' },
   /*

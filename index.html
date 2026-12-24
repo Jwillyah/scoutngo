@@ -12,6 +12,9 @@
     <!-- The main address (6 Dec): www.scoutngo.com and scoutngo.vercel.app 308 to it (Vercel's domain settings). tests/mainAddress.test.ts. -->
     <link rel="canonical" href="https://scoutngo.com/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <!-- Batch BRAND: the wordmark's face, Manrope ExtraBold cut to its seven letters, from this origin only (src/styles/brand.css). -->
+    <link rel="preload" href="/fonts/manrope-wordmark.woff2" as="font" type="font/woff2" crossorigin />
 
     <!--
       Add to Home Screen. manifest.json gives Android a standalone app; the
@@ -26,7 +29,7 @@
       every tile that happens to scroll past.
     -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#1c2a5e" />
+    <meta name="theme-color" content="#09264d" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <!-- C3, Batch SIMPLE-5: the launch image iOS shows from the icon tap to the first paint: the mark on the navy, one per screen (src/lib/splashScreens.ts; scripts/make-splash.mjs draws them). Android uses the manifest background_color and icon. -->
     <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/ios-1320x2868.png" />
@@ -81,7 +84,7 @@
   </head>
   <body>
     <!-- Batch QA, Section 5: on a slow first open (no cache, 3G) the page was blank for 15 s and more while the app came down. This line says what is happening until the app draws over it. -->
-    <div id="root"><p style="position: fixed; inset: 0; margin: 0; padding: 60% 24px 0; background: rgb(28 42 94); text-align: center; font: 600 17px/1.4 -apple-system, system-ui, sans-serif; color: rgb(255 255 255 / 0.9)">Opening ScoutNGo…<br /><span style="font-weight: 400; font-size: 14px">A slow connection: the app is still coming down.</span></p></div>
+    <div id="root"><p style="position: fixed; inset: 0; margin: 0; padding: 60% 24px 0; background: rgb(9 38 77); text-align: center; font: 600 17px/1.4 -apple-system, system-ui, sans-serif; color: rgb(255 255 255 / 0.9)">Opening ScoutNGo…<br /><span style="font-weight: 400; font-size: 14px">A slow connection: the app is still coming down.</span></p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

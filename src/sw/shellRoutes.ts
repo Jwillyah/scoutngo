@@ -55,6 +55,8 @@ export const SHELL_PUBLIC: readonly string[] = [
   '/manifest.json',
   '/icons/apple-touch-icon.png',
   '/icons/icon-192.png',
+  /* Batch BRAND: the wordmark's face, so the cover's name reads the same offline. */
+  '/fonts/manrope-wordmark.woff2',
   /* The home page's four band photos (Batch F), so it opens whole offline. */
   '/home/band-light.webp',
   '/home/band-tide.webp',
