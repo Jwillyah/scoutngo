@@ -5,6 +5,68 @@
  "date": "2026-12-24",
  "at": "2026-12-24T12:13Z",
  "leads": {
+  "6": {
+   "frozenAt": "2026-12-24T08:42Z",
+   "hoursAhead": 3.5,
+   "sha": "2bc05ecb65d99f920ffc5d990336db8367a9dcd7",
+   "runs": {
+    "gfs_hrrr": "2026-12-24T07:00Z",
+    "gfs_seamless": "2026-12-24T00:00Z",
+    "ecmwf_ifs025": "2026-12-24T00:00Z",
+    "icon_seamless": "2026-12-23T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 1,
+    "words": "Flat · 1/5",
+    "confidence": null,
+    "call": "Skip",
+    "agree": 0,
+    "of": 5,
+    "why": "A lid of cloud.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 73,
+    "sunAzimuth": 119,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 15.6,
+    "gustKt": 27.6,
+    "fromDeg": 172,
+    "cls": "Cross"
+   },
+   "tempF": 65.7,
+   "rainPct": 100,
+   "surf": {
+    "lowFt": 1,
+    "highFt": 3,
+    "centerFt": 2,
+    "rating": "Poor · choppy",
+    "tag": "Small",
+    "periodS": 8.1,
+    "fromDeg": 122,
+    "rawFt": 5.1
+   },
+   "tide": {
+    "station": {
+     "id": "8639428",
+     "name": "Sandbridge"
+    },
+    "high": {
+     "at": "2026-12-25T00:37Z",
+     "ft": 3.2
+    },
+    "low": {
+     "at": "2026-12-24T18:44Z",
+     "ft": -0.58
+    }
+   }
+  },
   "24": {
    "frozenAt": "2026-12-23T18:28Z",
    "hoursAhead": 17.8,
