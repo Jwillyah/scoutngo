@@ -44,7 +44,7 @@ import { usePullRefresh } from '../lib/usePullRefresh.ts'
 import { isInstalled } from '../lib/displayMode.ts'
 import { TILE_HINT_WORDS, tileHintTap, tipClock } from '../lib/tileHint.ts'
 import { AlertStrip } from './AlertStrip.tsx'
-import { alertStrip, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
+import { alertStrip, alertTimeWords, fogStripLine, type StripAlertIn } from '../core/alertStrip.ts'
 import { fogSay, type FogSay } from '../core/fogRisk.ts'
 import { stationObsAnswered, stationObsFresh } from '../lib/useStationObs.ts'
 import { daylightAt, stretchWords, surfWindow, windowHour } from '../lib/surfTapIn.ts'
@@ -52,6 +52,7 @@ import { useHomeOnline } from '../lib/useOnline.ts'
 import { sunHiddenAt, useSkyCalls } from '../lib/useSkyCalls.ts'
 import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
+import { alertList, offshoreLines } from '../core/beachAlerts.ts'
 import { earlierOffshoreLine, marineAlertLine } from '../core/marineAlerts.ts'
 import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
 import { surfSizeWords } from '../core/surfSizeWords.ts'
@@ -77,7 +78,7 @@ import { useScoreboard } from '../lib/scoreboardStore.ts'
 import { useStormPlay } from '../lib/useStormPlay.ts'
 import { callOf, funOf, sideWord, surfDayHours, surfLine, todayRating, useSurfNow } from '../lib/useSurfNow.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
-import { droneWindAt, gustWords, windAt, windWords } from '../lib/windNow.ts'
+import { droneWindAt, gustWords, modelWindAt, windAt, windWords } from '../lib/windNow.ts'
 import { keepHomeLine } from '../lib/homeLine.ts'
 import { surfBarsKey } from '../core/surfBarsKey.ts'
 import { fitWords, hasShortForm, lineFitsRow, skyLookPiece } from '../core/tileLineFit.ts'
@@ -293,14 +294,15 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const play = useStormPlay(venue, timeZone, units, true)
   const marine = useMarineAlerts(brief.facing !== null ? venue : null)
   /* Addendum 6, G5: the point's and the marine zone's alerts, each with the NWS's own window and text, for the one strip (src/core/alertStrip.ts). */
-  const stripAlerts: StripAlertIn[] = [
-    ...(play.now?.alerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description, sender: a.sender })),
-    ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url ?? null, headline: a.headline, description: a.description, sender: a.sender })),
-  ]
+  /* SIMPLE-8d-2i, 1: the one alert list (src/core/beachAlerts.ts alertList): the beach's own (the point's and the nearshore zone's), and the water further out apart, one quiet line each. */
+  const listed = alertList(play.now?.alerts ?? [], (marine ?? []).map((a) => ({ ...a, onset: a.onset ?? null, url: a.url ?? null })))
+  const offshore = offshoreLines(listed.offshore, now, timeZone)
+  const stripAlerts: StripAlertIn[] = listed.beach.map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description, sender: a.sender }))
   /* Batch SIMPLE-4, Section 4.1: a storm warning in force is the card, in plain words, with its text a tap away; the tiles speak for the storm (src/core/stormWords.ts). */
   /* SIMPLE-8d-0, 5: with its onset, so a warning that starts tomorrow is not in force today. */
-  const stormAlerts = [...(play.now?.alerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description })), ...(marine ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: null, headline: a.headline, description: a.description }))]
-  const warn = warningCard(stormAlerts, now, (d) => formatClock(d, timeZone))
+  const stormAlerts = listed.beach.map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description }))
+  /* SIMPLE-8d-2i, 1: "until Sat 4 AM" when the end is not today (src/core/alertStrip.ts alertTimeWords). */
+  const warn = warningCard(stormAlerts, now, (d) => alertTimeWords(d, now, timeZone))
   /* SIMPLE-8d-2b, 0: a High Surf warning says the waves its own text gives (src/core/stormFacts.ts alertWaveWords), the card's own alert. */
   const warnWaves = warn === null ? null : alertWaveWords(stormWarnings(stormAlerts, now)[0] ?? null)
   /* Batch SIMPLE-4, Section 4.1: in a storm, the water measured against NOAA's prediction at the tide station, and the nearest peak gust, each with its station and time; nothing when not known (src/core/stormFacts.ts). */
@@ -375,7 +377,9 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const strikeNear = play.now?.strikes == null ? null : nearestStrike(venue, play.now.strikes)
   const stormOn = stormNow({ now, hours: stormHours, strike: strikeNear, rain: fr.rain === null ? null : { state: fr.rain.state, intensity: fr.rain.intensity, startsAt: fr.rain.startsAt } })
   /* SIMPLE-8d-2h, 2: each tile its own gate: the sky only thunder or heavy rain, the surf only inside a gale or storm warning's hours. */
-  const storm = stormTiles(stormOn, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone), stormAlerts)
+  /* SIMPLE-8d-2i, 2: "storm surf" only with the beach's own zone under a gale or storm warning AND the beach's wind (the surf's, coastal station first, src/core/beachWind.ts) 25 kt or more. */
+  const beachWindMps = modelWindAt(surf.sea.wind, now)?.mps ?? null
+  const storm = stormTiles(stormOn, now, call?.clearsAt ?? null, (d) => formatClock(d, timeZone), stormAlerts, beachWindMps === null ? null : beachWindMps / 0.514444)
   /* SIMPLE-8, 4.2: this hour's calls and the station's readings go on the phone's scoreboard (src/lib/scoreboardStore.ts); nothing is sent. */
   useScoreboard(venue, wx, obs, now)
   const short = (d: Date) => formatShortClock(d, timeZone)
@@ -649,13 +653,13 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     /* Addendum 6, G5: the fog and a warning are the alert strip's lines, not cards (src/config/flags.ts HOME_FOG_MOMENT, HOME_WARNING_MOMENT). */
     const fogM = !HOME_FOG_MOMENT || f == null ? null : fogMoment({ line: f.line, now: { say: f.say ?? null }, windows: f.windows.map((x) => ({ from: new Date(x.from), to: new Date(x.to), level: x.level })) }, now)
     /* Batch SIMPLE-4, 3.6: an NWS warning here (the point's or the marine zone's) beats every other card. */
-    const warnM = !HOME_WARNING_MOMENT ? null : warningMoment([...(play.now?.alerts ?? []), ...(marine ?? [])], now, timeZone)
+    const warnM = !HOME_WARNING_MOMENT ? null : warningMoment(listed.beach, now, timeZone)
     /* Section 7.1: no fish moment until a real computed window exists (the calm-water run said "7 AM–9 PM"). */
     const found = homeMoments([warnM, skyM, clean, swell, moon, rainM, fogM], shortHome)
     const picked = pickMoment(found, persona, now)
     /* SIMPLE-8d-2h step 1: a sunset of 3 or more has the card; the full moon is its one-line row under it. */
     return { moment: picked, moonRow: moonRowLine(found, picked) }
-  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, rainHold, rainAway.away, shortHome]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sky, surfShown, wShown, now, timeZone, venue, persona, play.now?.alerts, marine, listed.beach.length, rainHold, rainAway.away, shortHome]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Batch SIMPLE-6, H4.3: only what was picked, in the order picked (src/core/homePicks.ts); never asked, every tile in the one order. */
   const order: TileKind[] = show === null ? tileOrder(persona, HOME_FISH_TILE) : [...show.tiles]
@@ -700,7 +704,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   const stripFog = shown.weather?.data.fog?.strip ?? null
   /* SIMPLE-8c, decision 8: at the largest text, one tile to a row (src/core/homeColumns.ts). */
   const oneColumn = useOneColumn()
-  const strip = alertStrip(stripAlerts, stripFog === null ? null : { words: stripFog, now: shown.weather?.data.fog?.say === 'now' }, now, timeZone)
+  const strip = alertStrip(stripAlerts, stripFog === null ? null : { words: stripFog, now: shown.weather?.data.fog?.say === 'now' }, now, timeZone, offshore)
 
   return (
     <div

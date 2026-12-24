@@ -59,7 +59,7 @@ describe('the lines that said the id (10 Dec), by name', () => {
     const obs = { label: 'Cape Henry', km: 4, at: new Date(T.getTime() - 6 * 60_000), rawGustMps: null, reports: [{ id: 'KNTU', km: 9, at: new Date(T.getTime() - 9 * 60_000), raw: 'KNTU 232051Z 25030G41KT 10SM OVC020 RMK AO2 PK WND 25046/2040' }] }
     const g = nearestPeakGust(gustSources(obs), T)!
     const clock = (d: Date) => formatClock(d, 'America/New_York')
-    expect(peakGustWords(g, (mps) => `${Math.round(mps / 0.514444)} kt`, clock)).toBe('Peak gust 41 kt · Oceana airport 3:36 PM')
+    expect(peakGustWords(g, (mps) => `${Math.round(mps / 0.514444)} kt`, clock)).toBe('Gust 41 kt at Oceana airport, 3:36 PM')
   })
   it('a call change: "from Oceana airport", not "from KNTU"', () => {
     const at = new Date('2026-12-09T21:52:00Z').getTime()

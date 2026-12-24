@@ -48,7 +48,9 @@ describe('an NWS warning beats everything', () => {
 
   it('the home builds it from the point’s and the marine zone’s alerts and hands it to pickMoment', () => {
     const src = readFileSync('src/components/TileHome.tsx', 'utf8')
-    expect(src).toMatch(/warningMoment\(\[\.\.\.\(play\.now\?\.alerts \?\? \[\]\), \.\.\.\(marine \?\? \[\]\)\]/)
+    /* SIMPLE-8d-2i, 1: through the one alert list, the beach's own (src/core/beachAlerts.ts alertList). */
+    expect(src).toMatch(/const listed = alertList\(play\.now\?\.alerts \?\? \[\], \(marine \?\? \[\]\)/)
+    expect(src).toMatch(/warningMoment\(listed\.beach, now, timeZone\)/)
     expect(src).toMatch(/const found = homeMoments\(\[warnM, [^\n]*\n\s*const picked = pickMoment\(found,/)
   })
 })

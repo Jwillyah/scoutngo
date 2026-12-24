@@ -48,7 +48,7 @@ describe('the alert line says the fact that fits the alert', () => {
     for (const [event, kind] of want) expect(alertFactKind(event), event).toBe(kind)
   })
   it('a Gale Warning says the gust, not the water (it said the water)', () => {
-    expect(stormFactLine({ ...base, event: 'Gale Warning' })).toBe('Peak gust 38 kt · Cape Henry 7:50 AM')
+    expect(stormFactLine({ ...base, event: 'Gale Warning' })).toBe('Gust 38 kt at Cape Henry, 7:50 AM')
     expect(stormFactLine({ ...base, event: 'Small Craft Advisory', started: false })).toBe('Now: gusts 38 kt')
   })
   it('a Coastal Flood Warning says the water', () => {
@@ -56,17 +56,17 @@ describe('the alert line says the fact that fits the alert', () => {
   })
   it('an unknown name keeps the old rule: water if known, else the gust', () => {
     expect(stormFactLine({ ...base, event: 'Winter Storm Warning' })).toBe(water)
-    expect(stormFactLine({ ...base, event: 'Winter Storm Warning', water: null })).toBe('Peak gust 38 kt · Cape Henry 7:50 AM')
+    expect(stormFactLine({ ...base, event: 'Winter Storm Warning', water: null })).toBe('Gust 38 kt at Cape Henry, 7:50 AM')
   })
   it('the fitting fact unknown, the other is said; neither known, nothing (never "clear")', () => {
     expect(stormFactLine({ ...base, event: 'Gale Warning', gust: null })).toBe(water)
-    expect(stormFactLine({ ...base, event: 'Coastal Flood Warning', water: null })).toBe('Peak gust 38 kt · Cape Henry 7:50 AM')
+    expect(stormFactLine({ ...base, event: 'Coastal Flood Warning', water: null })).toBe('Gust 38 kt at Cape Henry, 7:50 AM')
     expect(stormFactLine({ ...base, event: 'Gale Warning', gust: null, water: null })).toBeNull()
   })
   it('the sheet says every fact known, each with station and time, the fitting one first', () => {
     const f = { water, gust, wind: kt, clock: clk }
-    expect(alertSheetFacts({ ...f, event: 'Gale Warning' })).toEqual(['Peak gust 38 kt · Cape Henry 7:50 AM', water])
-    expect(alertSheetFacts({ ...f, event: 'Coastal Flood Warning' })).toEqual([water, 'Peak gust 38 kt · Cape Henry 7:50 AM'])
+    expect(alertSheetFacts({ ...f, event: 'Gale Warning' })).toEqual(['Gust 38 kt at Cape Henry, 7:50 AM', water])
+    expect(alertSheetFacts({ ...f, event: 'Coastal Flood Warning' })).toEqual([water, 'Gust 38 kt at Cape Henry, 7:50 AM'])
     expect(alertSheetFacts({ ...f, event: 'Gale Warning', water: null, gust: null })).toEqual([])
     for (const l of alertSheetFacts({ ...f, event: 'Gale Warning' })) expect(l).not.toMatch(/\b(clear|safe|calm|fine)\b/i)
   })
@@ -82,7 +82,7 @@ describe('the alert line says the fact that fits the alert', () => {
     expect(alertWaveHeight(hs.headline, hs.description)).toEqual({ lo: 7, hi: 8 })
     expect(alertWaveWords(hs)).toBe('Waves 7–8 ft · NWS')
     expect(stormFactLine({ ...base, event: 'High Surf Advisory', waves: alertWaveWords(hs) })).toBe('Waves 7–8 ft · NWS')
-    expect(alertSheetFacts({ ...hs, water, gust, wind: kt, clock: clk })).toEqual(['Waves 7–8 ft · NWS', water, 'Peak gust 38 kt · Cape Henry 7:50 AM'])
+    expect(alertSheetFacts({ ...hs, water, gust, wind: kt, clock: clk })).toEqual(['Waves 7–8 ft · NWS', water, 'Gust 38 kt at Cape Henry, 7:50 AM'])
   })
   it('the wave height is the NWS text\'s own: other wordings, and none invented', () => {
     expect(alertWaveHeight(null, 'Breaking waves 10 to 15 ft expected.')).toEqual({ lo: 10, hi: 15 })
@@ -97,7 +97,7 @@ describe('the alert line says the fact that fits the alert', () => {
     const bare = { event: 'High Surf Warning', headline: 'High Surf Warning', description: 'Large breaking waves and strong rip currents.' }
     expect(alertWaveWords(bare)).toBeNull()
     expect(stormFactLine({ ...base, event: 'High Surf Warning', waves: alertWaveWords(bare) })).toBe(water)
-    expect(stormFactLine({ ...base, event: 'High Surf Warning', waves: null, water: null })).toBe('Peak gust 38 kt · Cape Henry 7:50 AM')
+    expect(stormFactLine({ ...base, event: 'High Surf Warning', waves: null, water: null })).toBe('Gust 38 kt at Cape Henry, 7:50 AM')
     expect(alertSheetFacts({ ...bare, water, gust: null, wind: kt, clock: clk })).toEqual([water])
     expect(alertSheetFacts({ ...bare, water: null, gust: null, wind: kt, clock: clk })).toEqual([])
   })

@@ -76,7 +76,10 @@ describe('the warning card and the storm tiles', () => {
     const rain = { why: 'heavy rain' as const }
     expect(stormTiles(null, now, null, clock)).toEqual({ surf: null, fish: null, sky: null })
     /* Storm surf inside the gale's hours; the sky gated by the heavy rain, the fish by storm mode. */
-    expect(stormTiles(rain, now, null, clock, [gale])).toEqual({ surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky: { clearing: null } })
+    expect(stormTiles(rain, now, null, clock, [gale], 30)).toEqual({ surf: STORM_SURF_WORDS, fish: STORM_FISH_WORDS, sky: { clearing: null } })
+    /* SIMPLE-8d-2i, 2: the beach's wind under 25 kt, or not known, adds no storm word. */
+    expect(stormTiles(rain, now, null, clock, [gale], 24).surf).toBeNull()
+    expect(stormTiles(rain, now, null, clock, [gale]).surf).toBeNull()
     expect(stormTiles(rain, now, new Date('2026-11-29T22:30:00Z'), clock)!.sky).toEqual({ clearing: 'Clearing ~5:30 PM' })
     expect(stormTiles(rain, now, now, clock)!.sky).toEqual({ clearing: null })
     /* Wind alone never gates the sky, and is no storm surf without a warning's hours. */
@@ -138,7 +141,8 @@ describe('storm mode only for a storm now or within 3 h', () => {
   })
   it('one surf state: in storm mode the badge is the storm\'s and there is no clean window; else the call and its window', () => {
     const w = { to: 1 }
-    expect(surfTileState({ surf: STORM_SURF_WORDS }, 'Fair', w)).toEqual({ tag: STORM_SURF_WORDS, window: null })
+    expect(surfTileState({ surf: STORM_SURF_WORDS }, 'Fair', w)).toEqual({ tag: 'Fair · storm surf', window: null })
+    expect(surfTileState({ surf: STORM_SURF_WORDS }, null, w)).toEqual({ tag: 'Storm surf', window: null })
     expect(surfTileState(null, 'Fair', w)).toEqual({ tag: 'Fair', window: w })
   })
 })

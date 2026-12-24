@@ -115,6 +115,8 @@ export interface PeakGust {
   label: string
   kt: number
   at: Date
+  /** SIMPLE-8d-2i, 1: 'peak' from the METAR's peak wind remark, 'latest' the report's own gust group. Absent: 'latest'. */
+  kind?: 'peak' | 'latest'
 }
 
 /** The nearest station with a gust in a report under GUST_FRESH_MS old: its peak (remark) or its gust, and when. Null when none has one. */
@@ -125,16 +127,24 @@ export function nearestPeakGust(sources: readonly GustSource[], now: Date): Peak
     if (age > GUST_FRESH_MS || age < -10 * 60_000) continue
     const pk = s.raw === undefined ? null : parsePeakWind(s.raw, s.at)
     const pkFresh = pk !== null && now.getTime() - pk.at.getTime() <= GUST_FRESH_MS ? pk : null
-    const best = pkFresh !== null && (s.gustKt === null || pkFresh.kt >= s.gustKt) ? { kt: pkFresh.kt, at: pkFresh.at } : s.gustKt === null ? null : { kt: s.gustKt, at: s.at }
+    const best = pkFresh !== null && (s.gustKt === null || pkFresh.kt >= s.gustKt) ? { kt: pkFresh.kt, at: pkFresh.at, kind: 'peak' as const } : s.gustKt === null ? null : { kt: s.gustKt, at: s.at, kind: 'latest' as const }
     if (best !== null) out.push({ label: s.label, km: s.km, ...best })
   }
   const n = out.sort((a, b) => a.km - b.km)[0]
-  return n === undefined ? null : { label: n.label, kt: n.kt, at: n.at }
+  return n === undefined ? null : { label: n.label, kt: n.kt, at: n.at, kind: n.kind }
 }
 
-/** "Peak gust 41 kt · Norfolk airport 3:36 PM", in the user's wind unit (SIMPLE-8, 3.4: the station by name). */
+/*
+ * SAY WHAT THE GUST IS (SIMPLE-8d-2i, 1). 24 Dec 12:49: "Peak gust 13 kt ·
+ * Oceana 11:56 AM" was the latest report's gust group, not a peak. Now the
+ * latest is "Gust 24 kt at Oceana, 11:56 AM" and only the METAR's peak wind
+ * remark is a peak: "Peak 44 kt at Oceana, 7:08 AM". The remark is the peak
+ * since the station's last routine report, not the day's, so it is not
+ * called "today's".
+ */
+/** "Gust 24 kt at Oceana, 11:56 AM" (latest) or "Peak 44 kt at Oceana, 7:08 AM" (peak remark), in the user's wind unit. */
 export function peakGustWords(g: PeakGust, wind: (mps: number) => string, clock: (d: Date) => string): string {
-  return `Peak gust ${wind(g.kt * KT)} · ${g.label} ${clock(g.at)}`
+  return `${g.kind === 'peak' ? 'Peak' : 'Gust'} ${wind(g.kt * KT)} at ${g.label}, ${clock(g.at)}`
 }
 
 /** The station store's answer (src/lib/useStationObs.ts StationNow), as much of it as the gust needs. */
@@ -242,7 +252,7 @@ export function alertWaveWords(a: { event: string; headline?: string | null; des
  * two facts joined made four, past the right edge at 390 px.
  *
  * Before the warning starts (shown from 3 h ahead, src/core/stormWords.ts
- * STORM_AHEAD_MS), "Peak gust 9 kt · Cape Henry 9:30 AM" under it read as
+ * STORM_AHEAD_MS), a gust of 9 kt at Cape Henry at 9:30 AM under it read as
  * the warning's gust. Then the gust is "Now: gusts 9 kt", only while the
  * reading is GUST_NOW_MS old or less, else nothing.
  *

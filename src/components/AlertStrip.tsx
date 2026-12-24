@@ -14,6 +14,8 @@ export function AlertStrip({ lines, all, tone, facts, sheetFacts, onFog }: { lin
   const [open, setOpen] = useState(false)
   const alerts = all.filter((l) => l.kind === 'alert')
   const fog = all.find((l) => l.kind === 'fog') ?? null
+  /* SIMPLE-8d-2i, 1: the water further out, the strip's own quiet lines, said in the sheet too (src/core/beachAlerts.ts). */
+  const offshore = all.filter((l) => l.kind === 'offshore')
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -83,6 +85,11 @@ export function AlertStrip({ lines, all, tone, facts, sheetFacts, onFog }: { lin
                     ) : null}
                   </p>
                 </section>
+              ))}
+              {offshore.map((l) => (
+                <p key={l.words} className="halerts__headline" data-offshore-alert>
+                  {l.words}
+                </p>
               ))}
               {fog === null ? null : (
                 <button

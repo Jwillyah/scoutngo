@@ -1,0 +1,47 @@
+{
+ "note": "api.weather.gov/alerts/active?zone=ANZ656,ANZ658,ANZ686,ANZ688 fetched 24 Dec 2026 ~14:30 EST (SIMPLE-8d-2i, 1): the beach's Small Craft Advisory (out 20 NM) and the Gale Warning 20 to 60 NM offshore. Trimmed to the fields the app reads.",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.3d8254a6d31fe280f8b903c464f8b2696693b488.003.1",
+   "properties": {
+    "event": "Gale Warning",
+    "onset": "2026-12-24T12:44:00-05:00",
+    "effective": "2026-12-24T12:44:00-05:00",
+    "ends": "2026-12-24T22:00:00-05:00",
+    "expires": "2026-12-24T20:45:00-05:00",
+    "headline": "Gale Warning issued December 24 at 12:44PM EST until December 24 at 10:00PM EST by NWS Wakefield VA",
+    "description": "* WHAT...South winds 30 to 35 kt with gusts up to 40 kt and seas\n14 to 19 ft.\n\n* WHERE...Waters from Cape Charles Light to Virginia  -North\nCarolina Border from 20 to 60 NM and Waters from NC VA border\nto Currituck Beach Light NC from 20 to 60 NM.\n\n* WHEN...Until 10 PM EST this evening.\n\n* IMPACTS...Strong winds will cause hazardous seas which could\ncapsize or damage vessels and reduce visibility.",
+    "senderName": "NWS Wakefield VA",
+    "areaDesc": "Waters from Cape Charles Light to Virginia - North Carolina Border from 20 to 60 NM; Waters from NC VA border to Currituck Beach Light NC from 20 to 60 NM",
+    "geocode": {
+     "UGC": [
+      "ANZ686",
+      "ANZ688"
+     ]
+    },
+    "sent": "2026-12-24T12:44:00-05:00"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.3d8254a6d31fe280f8b903c464f8b2696693b488.008.1",
+   "properties": {
+    "event": "Small Craft Advisory",
+    "onset": "2026-12-24T12:44:00-05:00",
+    "effective": "2026-12-24T12:44:00-05:00",
+    "ends": "2026-12-26T04:00:00-05:00",
+    "expires": "2026-12-24T20:45:00-05:00",
+    "headline": "Small Craft Advisory issued December 24 at 12:44PM EST until December 26 at 4:00AM EST by NWS Wakefield VA",
+    "description": "* WHAT...South to then west winds 20 to 25 kt with gusts up to 30\nkt and seas 8 to 13 ft.\n\n* WHERE...Coastal Waters from Cape Charles Light to Virginia-\nNorth Carolina border out 20 NM and Coastal waters from NC VA\nborder to Currituck Beach Light NC out 20 NM.\n\n* WHEN...Until 4 AM EST Saturday.\n\n* IMPACTS...Conditions will be hazardous to small craft.",
+    "senderName": "NWS Wakefield VA",
+    "areaDesc": "Coastal Waters from Cape Charles Light to Virginia-North Carolina border out 20 NM; Coastal waters from NC VA border to Currituck Beach Light NC out 20 NM",
+    "geocode": {
+     "UGC": [
+      "ANZ656",
+      "ANZ658"
+     ]
+    },
+    "sent": "2026-12-24T12:44:00-05:00"
+   }
+  }
+ ]
+}

@@ -153,6 +153,8 @@ export interface CauseIn {
   timing?: boolean
   /** The observing station is away from the spot's water (src/core/tide.ts inlandWaterName, or an airport over STATION_KM away). */
   inlandStation?: boolean
+  /** SIMPLE-8d-2i, 3: the call's own wind was read at an inland station (src/core/beachWind.ts), not at the coast or the beach cell. */
+  callWindInland?: boolean
   /** The model's beach cell was a handoff between grids. Not known yet: no source says so. */
   handoffCell?: boolean
 }
@@ -172,6 +174,8 @@ export function causeTag(c: CauseIn): Cause | null {
   if (c.category === 'sky' && c.sky != null && c.sky.of !== null && c.sky.agree !== null && c.sky.of >= 2 && c.sky.agree > 0 && c.sky.agree < c.sky.of) return 'models disagreed'
   if (c.timing === true) return 'timing'
   if (c.inlandStation === true) return 'inland station'
+  /* SIMPLE-8d-2i, 3: a surf or wind miss whose call read the inland airport's wind (24 Dec: Oceana 8 kt, the beach 12 kt). */
+  if (c.callWindInland === true && (c.category === 'surf' || c.category === 'wind')) return 'inland station'
   if (c.handoffCell === true) return 'handoff cell'
   return null
 }

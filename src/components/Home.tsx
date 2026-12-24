@@ -40,6 +40,7 @@ import { formatTemperature, windIn, windUnitLabel, type Units } from '../lib/uni
 import { useBriefing, type Briefing, type BriefingDrone, type DayBrief } from '../lib/useBriefing.ts'
 import { useStormPlay } from '../lib/useStormPlay.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
+import { alertList } from '../core/beachAlerts.ts'
 import { NetDebug } from './NetDebug.tsx'
 import { refreshLine, useWeatherRefreshing } from '../lib/useWeatherStatus.ts'
 import { MoonGlyph } from './MoonGlyph.tsx'
@@ -173,8 +174,10 @@ export function Home({ venue, placeName, timeZone, units, drone, now, onClose, o
    */
   const marineAlerts = useMarineAlerts(brief.facing !== null ? venue : null)
   const until = (d: Date | null) => (d === null ? '' : ` until ${formatClock(d, timeZone).replace(/:00 /, ' ')} ${new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(d)}`)
-  const land = (play.now?.alerts ?? []).map((a) => `${a.event}${until(a.ends)}`)
-  const sea = (marineAlerts ?? []).map((a) => `${a.event}${until(a.ends)}`)
+  /* SIMPLE-8d-2i, 1: the one alert list (src/core/beachAlerts.ts): an alert for the water 20 to 60 NM out is not the beach's banner. */
+  const listed = alertList(play.now?.alerts ?? [], marineAlerts ?? [])
+  const land = (play.now?.alerts ?? []).filter((a) => listed.beach.includes(a)).map((a) => `${a.event}${until(a.ends)}`)
+  const sea = (marineAlerts ?? []).filter((a) => listed.beach.includes(a)).map((a) => `${a.event}${until(a.ends)}`)
   const banner = [...new Set(order.includes('fish') ? [...sea, ...land] : [...land, ...sea])].slice(0, 2)
   const alert = banner.length === 0 ? null : { event: banner.join(' · ') }
   const openRadar = () => {

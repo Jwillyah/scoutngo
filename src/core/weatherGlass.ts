@@ -74,10 +74,12 @@ export interface SummaryIn {
  */
 const NWS_GUST = /\bgusts?\s+(?:up\s+to|to|as\s+high\s+as|of|around|near)\s+(\d{2,3})\s*(mph|kt|knots)\b/i
 /** The first alert's gust as the NWS wrote it ("gusts up to 45 mph"); null when no alert in force here says one. */
-export function nwsGustWords(alerts: readonly { headline?: string | null; description?: string | null }[] | null | undefined): string | null {
+/** A marine alert's numbers are for the open water, not the beach (SIMPLE-8d-2i, 3): said "at sea". */
+export const MARINE_EVENT = /\b(small craft|gale|storm warning|hurricane force wind|special marine|hazardous seas|marine)\b/i
+export function nwsGustWords(alerts: readonly { event?: string | null; headline?: string | null; description?: string | null }[] | null | undefined): string | null {
   for (const a of alerts ?? []) {
     const m = NWS_GUST.exec(`${a.headline ?? ''} ${a.description ?? ''}`)
-    if (m !== null) return `gusts up to ${m[1]} ${/^k/i.test(m[2]) ? 'kt' : 'mph'}`
+    if (m !== null) return `gusts up to ${m[1]} ${/^k/i.test(m[2]) ? 'kt' : 'mph'}${MARINE_EVENT.test(a.event ?? '') ? ' at sea' : ''}`
   }
   return null
 }

@@ -95,10 +95,10 @@ describe('the nearest peak gust, with its station and time', () => {
       ],
     }
     const g = nearestPeakGust(gustSources(obs), now)!
-    expect(g).toEqual({ label: 'Cape Henry', kt: 38, at: new Date(T.getTime() - 6 * 60_000) })
+    expect(g).toEqual({ label: 'Cape Henry', kt: 38, at: new Date(T.getTime() - 6 * 60_000), kind: 'latest' })
     const noCoast = nearestPeakGust(gustSources({ ...obs, rawGustMps: null }), now)!
-    expect(noCoast).toEqual({ label: 'KNTU', kt: 46, at: new Date('2026-11-23T20:40:00Z') })
-    expect(peakGustWords(noCoast, (mps) => `${Math.round(mps / 0.514444)} kt`, clock)).toBe('Peak gust 46 kt · KNTU 3:40 PM')
+    expect(noCoast).toEqual({ label: 'KNTU', kt: 46, at: new Date('2026-11-23T20:40:00Z'), kind: 'peak' })
+    expect(peakGustWords(noCoast, (mps) => `${Math.round(mps / 0.514444)} kt`, clock)).toBe('Peak 46 kt at KNTU, 3:40 PM')
   })
   it('nothing when no fresh report has a gust', () => {
     expect(nearestPeakGust(gustSources(null), T)).toBeNull()
@@ -136,7 +136,7 @@ describe('the one facts line under the warning', () => {
   const gust = { label: 'Cape Henry', kt: 9, at: new Date(T0.getTime() - 10 * 60_000) }
   const base = { water: null, gust, now: T0, wind: kt, clock: clk }
   it('started: the peak gust with its station and time', () => {
-    expect(stormFactLine({ ...base, started: true })).toBe('Peak gust 9 kt · Cape Henry 7:50 AM')
+    expect(stormFactLine({ ...base, started: true })).toBe('Gust 9 kt at Cape Henry, 7:50 AM')
   })
   it('not started: "Now: gusts 9 kt", never the peak line', () => {
     expect(stormFactLine({ ...base, started: false })).toBe('Now: gusts 9 kt')

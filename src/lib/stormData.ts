@@ -221,6 +221,8 @@ export interface Alert {
   polygon: GeoJSON.Polygon | null
   /** The storm's motion as the warning gives it (Batch L): for upstream. */
   motion: Motion | null
+  /** SIMPLE-8d-2i, 1: the NWS's area words, so a band further out is said apart (src/core/beachAlerts.ts). */
+  areaDesc?: string
 }
 
 export function parseAlerts(payload: unknown): Alert[] {
@@ -233,7 +235,7 @@ export function parseAlerts(payload: unknown): Alert[] {
     const end = s(p.ends) || s(p.expires)
     const start = s(p.onset) || s(p.effective)
     const onset = start === '' ? null : new Date(start)
-    return [{ event: s(p.event), headline: s(p.headline), description: s(p.description).trim(), severity: s(p.severity), ends: end === '' ? null : new Date(end), onset: onset !== null && Number.isFinite(onset.getTime()) ? onset : null, sender: s(p.senderName), url: typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null, polygon: (f.geometry as { type?: unknown } | null)?.type === 'Polygon' ? (f.geometry as GeoJSON.Polygon) : null, motion: parseMotion(((p.parameters as Record<string, unknown> | undefined)?.eventMotionDescription as unknown[] | undefined)?.[0] as string | undefined) }]
+    return [{ event: s(p.event), headline: s(p.headline), description: s(p.description).trim(), severity: s(p.severity), ends: end === '' ? null : new Date(end), onset: onset !== null && Number.isFinite(onset.getTime()) ? onset : null, sender: s(p.senderName), areaDesc: s(p.areaDesc), url: typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null, polygon: (f.geometry as { type?: unknown } | null)?.type === 'Polygon' ? (f.geometry as GeoJSON.Polygon) : null, motion: parseMotion(((p.parameters as Record<string, unknown> | undefined)?.eventMotionDescription as unknown[] | undefined)?.[0] as string | undefined) }]
   })
 }
 

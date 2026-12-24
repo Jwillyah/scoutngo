@@ -38,7 +38,11 @@ import { seaSettled, surfSeaFresh, useSurfSea, type SurfSea } from './useSurfSea
 import { fetchWaveModels, type ModelSea } from './waveModels.ts'
 import { stationObsAnswered, stationObsFresh, useStationObs } from './useStationObs.ts'
 import { useCoastCams } from './coastCamsLazy.ts'
-import { leanHourly } from './windNow.ts'
+import { leanHourly, modelWindAt } from './windNow.ts'
+import { surfMayLean } from '../core/beachWind.ts'
+
+/** Knots to m/s. */
+const KT_MPS = 0.514444
 import { keepWeek } from './weekBiasStore.ts'
 
 export interface SurfNow {
@@ -327,7 +331,14 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
    * set back from the beach asked the store about itself, with no facing, so the coast-first order never ran and
    * the beach's wind leaned to the airport inland (Oceana) while Cape Henry was 10 km from the 1st St jetty.
    */
-  const near = useStationObs(spot)
+  const nearAny = useStationObs(spot)
+  /*
+   * SIMPLE-8d-2i, 3: the surf leans to a coastal station first, then reads the model at the beach cell; the
+   * inland airport only when neither is known, and never under 60% of either (src/core/beachWind.ts). 24 Dec
+   * 11:56 Oceana's 8 kt was the Surf page's "SSW 8 kt cross-offshore" on a 12 kt S day at the beach.
+   */
+  const modelKt = modelWindAt(seaRaw.wind, now)?.mps ?? null
+  const near = nearAny === null || surfMayLean({ kind: nearAny.kind, kt: nearAny.rawMps / KT_MPS }, nearAny.coast?.rawKt ?? null, modelKt === null ? null : modelKt / KT_MPS) ? nearAny : null
   const camsIn = useCoastCams() !== null
   const answered = camsIn && seaSettled(seaOwn) && stationObsAnswered(spot)
   const sea = useMemo(() => {
@@ -346,7 +357,7 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
    * the one picked) is the call's measured wind. The buoy's split reads alike.
    */
   /* SIMPLE-8d-1d 1: read away from the pin, the beach's own station, never the pin's the caller passes. */
-  const measured = sea !== seaRaw ? null : spot === venue ? (station ?? near) : near
+  const measured = sea !== seaRaw ? null : spot === venue && nearAny === null ? station : near
   const read = useMemo(() => surfNowFrom(sea, use, now, timeZone, measured), [sea, use, now, timeZone, measured])
   /* Batch DRONE, Section 1.7: the week's calls, kept on this phone for the week's bias (src/core/weekBias.ts); written when a call changes, not each minute. */
   const spotK = spot === null ? null : spotKey(spot)
@@ -373,7 +384,7 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
     watch: read.watch,
     settled: answered,
     measured,
-    windStation: obsFresh(near, now) ? near.label : null,
+    windStation: obsFresh(near, now) ? (near.kind === 'airport' ? `${near.label}, inland` : near.label) : null,
     fresh: [...(spot === null ? [] : [surfSeaFresh(spot), stationObsFresh(spot)])],
   }
 }

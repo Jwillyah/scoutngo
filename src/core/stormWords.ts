@@ -11,7 +11,7 @@
  *   the card   first, in plain words: what, until when (the NWS's own end;
  *              "no end time given" when it gave none, never a guess), "NWS",
  *              and its text a tap away (the alert's weather.gov page)
- *   surf       "Storm surf · blown out"
+ *   surf       the beach's rating, "· storm surf" after it (SIMPLE-8d-2i, 2)
  *   fish       "Not today · storm"
  *   sky        only a clearing the app computed (src/core/skyCall.ts
  *              modelsClearBy), "Clearing ~5:30 PM"; else no sky call at all
@@ -51,7 +51,14 @@ export const STORM_EVENTS: readonly string[] = [
   'Flash Flood Warning',
 ]
 
-export const STORM_SURF_WORDS = 'Storm surf · blown out'
+/*
+ * SIMPLE-8d-2i, 2: "Storm surf" is an extra word after the beach's own rating, never in its place. 24 Dec
+ * 12:49 the chip said "Storm surf · blown out" under the offshore Gale Warning while the Surf page said
+ * "Good · Clean" for the same hour: the chip did not read the beach.
+ */
+export const STORM_SURF_WORDS = 'storm surf'
+/** The beach's own wind at or over this, inside a gale or storm warning on the beach's own zone, and the chip adds "storm surf". */
+export const STORM_SURF_WIND_KT = 25
 export const STORM_FISH_WORDS = 'Not today · storm'
 
 export interface StormAlertIn {
@@ -175,7 +182,7 @@ export function stormSurfAt(alerts: readonly StormAlertIn[], at: Date): boolean 
 export const skyStormGate = (storm: { why: StormWhy } | null): boolean => storm !== null && storm.why !== 'wind'
 
 export interface StormTiles {
-  /** "Storm surf · blown out" inside a gale or storm warning's hours; else null (the surf's own words). */
+  /** "storm surf", the chip's extra word, inside a gale or storm warning's hours with the beach's wind 25 kt or more; else null. */
   surf: string | null
   /** "Not today · storm" in storm mode; else null. */
   fish: string | null
@@ -184,10 +191,12 @@ export interface StormTiles {
 }
 
 /** The tiles' words, each by its own gate (above). `clearsAt`: the computed clearing, or null. `alerts`: the NWS alerts here, the point's and the marine zone's. */
-export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt: Date | null, clock: (d: Date) => string, alerts: readonly StormAlertIn[] = []): StormTiles {
+export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt: Date | null, clock: (d: Date) => string, alerts: readonly StormAlertIn[] = [], beachWindKt: number | null = null): StormTiles {
   const clearing = clearsAt !== null && clearsAt.getTime() - now.getTime() >= 60_000 ? `Clearing ~${clock(clearsAt)}` : null
+  /* SIMPLE-8d-2i, 2: `alerts` the beach's own (src/core/beachAlerts.ts alertList), and the beach's wind 25 kt or more; a wind not known adds nothing. */
+  const windy = beachWindKt !== null && Number.isFinite(beachWindKt) && beachWindKt >= STORM_SURF_WIND_KT
   return {
-    surf: stormSurfAt(alerts, now) ? STORM_SURF_WORDS : null,
+    surf: windy && stormSurfAt(alerts, now) ? STORM_SURF_WORDS : null,
     fish: storm === null ? null : STORM_FISH_WORDS,
     sky: skyStormGate(storm) ? { clearing } : null,
   }
@@ -199,5 +208,7 @@ export function stormTiles(storm: { why: StormWhy } | null, now: Date, clearsAt:
  * disagree. In storm mode the badge is the storm's and there is no clean window.
  */
 export function surfTileState<W>(storm: { surf: string | null } | null, tag: string | null, window: W | null): { tag: string | null; window: W | null } {
-  return storm !== null && storm.surf !== null ? { tag: storm.surf, window: null } : { tag, window }
+  if (storm === null || storm.surf === null) return { tag, window }
+  /* SIMPLE-8d-2i, 2: the beach's rating stays, the storm is the extra word. */
+  return { tag: tag === null ? `${storm.surf.charAt(0).toUpperCase()}${storm.surf.slice(1)}` : `${tag} · ${storm.surf}`, window: null }
 }

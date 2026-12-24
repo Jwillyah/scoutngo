@@ -25,6 +25,9 @@ import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
 import { useBlend } from '../lib/blendData.ts'
 import { blendWords } from '../core/freshLine.ts'
 import { useNowcast } from '../lib/stormData.ts'
+import { useMarineAlerts } from '../lib/coastData.ts'
+import { alertList, offshoreLines } from '../core/beachAlerts.ts'
+import { alertTimeWords } from '../core/alertStrip.ts'
 import { fetchBriefWindKept, fetchWeatherExtras, hourlyAt, type BriefWindKept, type Hourly } from '../lib/tideSheetData.ts'
 import { forecastSays, type ForecastLoad } from '../core/offlineForecast.ts'
 import { useRefreshGeneration } from '../lib/freshness.ts'
@@ -95,6 +98,9 @@ const NOT_SAID = 'the forecast did not say'
 export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, at: openAt = null, onBack, onMap, onRadar, onTile, onSpot, alerts = null, skyCall = null, details }: WeatherGlassProps) {
   const { state, reason } = useBlend(venue, timeZone, true)
   const nowcast = useNowcast(venue, true)
+  /* SIMPLE-8d-2i, 1: the marine zones' alerts, the home's own question (kept 30 min, src/lib/coastData.ts), read through the one list. */
+  const marine = useMarineAlerts(venue)
+  const listed = alertList(nowcast?.alerts ?? [], (marine ?? []).map((a) => ({ ...a, onset: a.onset ?? null, url: a.url ?? null })))
   const obs = useStationObs(venue)
   /* SIMPLE-8b, 1.8: the NWS UV forecast for the spot's ZIP (US only; src/lib/uvHere.ts). */
   const uvNws = useUvNws(venue)
@@ -249,7 +255,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
     clock: hourWord,
     speed,
     deg: (c) => deg(c),
-    nwsGust: nwsGustWords(nowcast?.alerts),
+    nwsGust: nwsGustWords(listed.beach),
   })
   const sun48 = [0, 1, 2]
     .flatMap((k) => {
@@ -483,16 +489,24 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
         )}
       </section>
       {alerts}
-      {(nowcast?.alerts ?? []).slice(0, layout === 'home' ? 0 : 1).map((a) => (
-        <details key={a.event + a.headline} className="wpage__alert">
+      {/* SIMPLE-8d-2i, 1: the home's one alert list (src/core/beachAlerts.ts alertList): the beach's alert, then the water further out as one quiet line. */}
+      {listed.beach.slice(0, layout === 'home' ? 0 : 1).map((a) => (
+        <details key={a.event + a.headline} className="wpage__alert" data-beach-alert>
           <summary>
             {a.event}
-            {a.ends === null ? '' : ` · until ${clock(a.ends)}`} ›
+            {a.ends === null ? '' : ` · until ${alertTimeWords(a.ends, now, timeZone)}`} ›
           </summary>
           <p>{a.headline}</p>
           <p>{a.sender}, as issued.</p>
         </details>
       ))}
+      {layout === 'home'
+        ? null
+        : offshoreLines(listed.offshore, now, timeZone).map((l) => (
+            <p key={l} className="wglass__src" data-offshore-alert>
+              {l}
+            </p>
+          ))}
 
       <section className="wglass__card wglass__summary" data-summary>
         <p className="wglass__words" data-fog-rain={fr.rainLine ?? undefined}>

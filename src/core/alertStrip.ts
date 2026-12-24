@@ -47,10 +47,11 @@ export interface StripAlertIn {
   sender?: string
 }
 
-export type StripTone = 'warn' | 'amber' | 'fog'
+/** 'quiet': a band of water further out than the beach's (SIMPLE-8d-2i, 1, src/core/beachAlerts.ts offshoreLine), never the red header. */
+export type StripTone = 'warn' | 'amber' | 'fog' | 'quiet'
 
 export interface StripLine {
-  kind: 'alert' | 'fog'
+  kind: 'alert' | 'fog' | 'offshore'
   tone: StripTone
   words: string
   /** The words in two for the strip: the event's name (or the fog's line) and its window in the narrow clock ("starts 8:30p → Wed 7:30a"); `when` null for fog. */
@@ -108,7 +109,7 @@ export function fogStripLine(f: { line: string | null; now: FogHour | null; wind
   return soon ? f.line : null
 }
 
-const ORDER = (l: StripLine, fogNow: boolean): number => (l.tone === 'warn' ? 0 : l.kind === 'fog' ? (fogNow ? 1 : 4) : l.state === 'active' ? 2 : 3)
+const ORDER = (l: StripLine, fogNow: boolean): number => (l.kind === 'offshore' ? 5 : l.tone === 'warn' ? 0 : l.kind === 'fog' ? (fogNow ? 1 : 4) : l.state === 'active' ? 2 : 3)
 
 /**
  * The strip's lines, at most STRIP_MAX_LINES: warnings in force first, then
@@ -117,7 +118,7 @@ const ORDER = (l: StripLine, fogNow: boolean): number => (l.tone === 'warn' ? 0 
  * zone's same event and window) said once. `more`: how many did not fit;
  * `all`: every line in that order (the sheet lists them all).
  */
-export function alertStrip(alerts: readonly StripAlertIn[], fog: { words: string; now: boolean } | null, now: Date, timeZone: string): { lines: StripLine[]; all: StripLine[]; more: number; tone: StripTone | null } {
+export function alertStrip(alerts: readonly StripAlertIn[], fog: { words: string; now: boolean } | null, now: Date, timeZone: string, offshore: readonly string[] = []): { lines: StripLine[]; all: StripLine[]; more: number; tone: StripTone | null } {
   const seen = new Set<string>()
   const lines: StripLine[] = []
   const byStart = [...alerts].sort((a, b) => (a.onset?.getTime() ?? 0) - (b.onset?.getTime() ?? 0))
@@ -128,9 +129,11 @@ export function alertStrip(alerts: readonly StripAlertIn[], fog: { words: string
     lines.push(l)
   }
   if (fog !== null) lines.push({ kind: 'fog', tone: 'fog', words: fog.words, head: fog.words, when: null, state: fog.now ? 'active' : null, alert: null })
+  /* SIMPLE-8d-2i, 1: the water further out, one quiet line each, after everything the beach has. */
+  for (const w of offshore) lines.push({ kind: 'offshore', tone: 'quiet', words: w, head: w, when: null, state: null, alert: null })
   const fogNow = fog?.now === true
   const sorted = lines.map((l, i) => ({ l, i })).sort((a, b) => ORDER(a.l, fogNow) - ORDER(b.l, fogNow) || a.i - b.i).map((x) => x.l)
   const shown = sorted.slice(0, STRIP_MAX_LINES)
-  const tone: StripTone | null = shown.some((l) => l.tone === 'warn') ? 'warn' : shown.some((l) => l.tone === 'amber') ? 'amber' : shown.length > 0 ? 'fog' : null
+  const tone: StripTone | null = shown.some((l) => l.tone === 'warn') ? 'warn' : shown.some((l) => l.tone === 'amber') ? 'amber' : shown.some((l) => l.tone === 'fog') ? 'fog' : shown.length > 0 ? 'quiet' : null
   return { lines: shown, all: sorted, more: sorted.length - shown.length, tone }
 }

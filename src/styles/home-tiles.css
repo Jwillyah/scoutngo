@@ -125,6 +125,14 @@
   border-color: var(--d-edge);
   background: var(--d-card);
 }
+/* SIMPLE-8d-2i, 1: water further out than the beach's, one quiet line (src/core/beachAlerts.ts offshoreLine). */
+.homep__strip[data-tone='quiet'] {
+  border-color: var(--d-edge);
+  background: var(--d-card);
+}
+.homep__stripline[data-kind='offshore'] {
+  font-weight: 400;
+}
 .homep__stripline {
   display: flex;
   flex-wrap: wrap;

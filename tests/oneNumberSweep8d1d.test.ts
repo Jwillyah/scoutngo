@@ -76,7 +76,8 @@ describe('gusts: under an NWS alert, the NWS first, and our number says whose it
   it('"NWS: gusts up to 45 mph. Forecast model: 46 kt around 3 PM."; with no alert, as before', () => {
     expect(sum('gusts up to 45 mph')).toContain('NWS: gusts up to 45 mph. Forecast model: 46 kt around 3 PM.')
     expect(sum(null)).toContain('Gusts to 46 kt around 3 PM.')
-    expect(src('src/components/WeatherGlass.tsx')).toMatch(/nwsGust: nwsGustWords\(nowcast\?\.alerts\)/)
+    /* SIMPLE-8d-2i, 1: the beach's alerts from the one list (src/core/beachAlerts.ts). */
+    expect(src('src/components/WeatherGlass.tsx')).toMatch(/nwsGust: nwsGustWords\(listed\.beach\)/)
   })
 })
 

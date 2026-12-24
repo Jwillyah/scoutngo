@@ -23,6 +23,7 @@
  * said with its window only. Nothing here ever says the water is clear.
  */
 import { alertTimeWords } from './alertStrip.ts'
+import { offshoreBand } from './beachAlerts.ts'
 import { destinationPoint, type LatLon } from './geo.ts'
 import { cellCentre } from './locationGate.ts'
 
@@ -166,9 +167,11 @@ export function marineAlertLine(a: MarineAlertSay, now: Date, timeZone: string, 
 }
 
 /** Every alert's line, in the order given; an ended one left out. Nothing for none, or none read. */
-export function marineAlertLines(list: readonly { event: string; onset?: Date | null; ends: Date | null; description?: string }[] | null, now: Date, timeZone: string, wind: WindSay = KNOTS): string[] {
+export function marineAlertLines(list: readonly { event: string; onset?: Date | null; ends: Date | null; description?: string; areaDesc?: string | null; zones?: readonly string[] }[] | null, now: Date, timeZone: string, wind: WindSay = KNOTS): string[] {
   return (list ?? []).flatMap((a) => {
     const l = marineAlertLine({ event: a.event, onset: a.onset ?? null, ends: a.ends, description: a.description }, now, timeZone, wind)
-    return l === null ? [] : [l]
+    /* SIMPLE-8d-2i, 1: water further out than the beach's says so (src/core/beachAlerts.ts offshoreBand). */
+    const band = l === null ? null : offshoreBand(a)
+    return l === null ? [] : [band === null ? l : `Offshore (${band.from}–${band.to} NM): ${l}`]
   })
 }

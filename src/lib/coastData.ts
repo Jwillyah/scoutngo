@@ -168,12 +168,14 @@ export interface MarineAlert {
   headline?: string
   description?: string
   sender?: string
+  /** SIMPLE-8d-2i, 1: the NWS's area words ("... out 20 NM", "... from 20 to 60 NM"), so the offshore band is said apart (src/core/beachAlerts.ts). */
+  areaDesc?: string
   /** The zones the NWS names it for (its UGC codes). */
   zones?: string[]
   /** SIMPLE-8d-2f 4b: a farther zone's same event starts before this one (src/core/marineAlerts.ts pickMarineAlerts). */
   earlierOnset?: Date | null
 }
-type MarineFeature = { id?: unknown; properties?: { event?: string; ends?: string | null; expires?: string | null; onset?: string | null; effective?: string | null; headline?: string | null; description?: string | null; senderName?: string | null; geocode?: { UGC?: unknown } } }
+type MarineFeature = { id?: unknown; properties?: { event?: string; ends?: string | null; expires?: string | null; onset?: string | null; effective?: string | null; headline?: string | null; description?: string | null; senderName?: string | null; areaDesc?: string | null; geocode?: { UGC?: unknown } } }
 const keptAlerts = new Map<string, { at: number; list: Promise<MarineAlert[] | null> }>()
 
 let zonesLoaded: Promise<MarineZone[] | null> | null = null
@@ -239,7 +241,7 @@ export function parseMarineAlerts(got: { features?: MarineFeature[] }, zone: str
     const url = typeof f.id === 'string' && /^https:\/\/api\.weather\.gov\/alerts\//.test(f.id) ? f.id : null
     const ugc = p.geocode?.UGC
     const zones = Array.isArray(ugc) ? ugc.filter((z): z is string => typeof z === 'string') : [zone]
-    return [{ event: p.event, ends: when(p.ends) ?? when(p.expires), zone, onset: when(p.onset) ?? when(p.effective), url, headline: p.headline ?? '', description: (p.description ?? '').trim(), sender: p.senderName ?? '', zones }]
+    return [{ event: p.event, ends: when(p.ends) ?? when(p.expires), zone, onset: when(p.onset) ?? when(p.effective), url, headline: p.headline ?? '', description: (p.description ?? '').trim(), sender: p.senderName ?? '', areaDesc: p.areaDesc ?? '', zones }]
   })
 }
 
