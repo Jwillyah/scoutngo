@@ -1,0 +1,552 @@
+diff --git a/src/components/PlanMode.tsx b/src/components/PlanMode.tsx
+index 9f49d2f..030b06a 100644
+--- a/src/components/PlanMode.tsx
++++ b/src/components/PlanMode.tsx
+@@ -18,6 +18,7 @@ import { HoldTip, WeatherChips, WeatherMapCard } from './WeatherMapV3.tsx'
+ import { holdTipSeen, markHoldTipSeen } from '../lib/holdTip.ts'
+ import { clampTo, cloudBubble, dayHour, forecastRainBubbleOr, lessSure, liveRainBubble, MAX_AHEAD_MS, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, weekSnap, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
+ import { useRainGridState } from '../lib/useRainGrid.ts'
++import { rainGridSpan } from '../core/rainGridSpan.ts'
+ import { useFogRain } from '../lib/useFogRain.ts'
+ import { hourlyAt } from '../lib/tideSheetData.ts'
+ import { coastFacing } from '../lib/coast.ts'
+@@ -2438,7 +2439,11 @@ export function PlanMode({
+    * glow under the rain is gone, on every range).
+    */
+   const rainGridOn = v3On && weatherLayer === 'radar'
+-  const { cells: rainCells, failed: rainGridFailed } = useRainGridState(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
++  /* SIMPLE-8d-2i, 7: the forecast rain's grid covers the view plus a 25% margin (src/core/rainGridSpan.ts), so its faded edge is off screen. */
++  const rainBox = useMemo(() => (venue === null ? null : rainGridSpan(viewBounds, venue)), [viewBounds, venue?.lat, venue?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
++  const rainBoxKey = rainBox === null ? null : `${rainBox.centre.lat},${rainBox.centre.lon},${rainBox.halfSpanMeters}`
++  const rainBoxKept = useMemo(() => rainBox, [rainBoxKey]) // eslint-disable-line react-hooks/exhaustive-deps
++  const { cells: rainCells, failed: rainGridFailed } = useRainGridState(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn, rainBoxKept)
+   const underRain = useMemo(() => (!rainGridOn || rainCells === null || !rainForecastOn ? null : rainCells), [rainGridOn, rainForecastOn, rainCells])
+   /* Live rain: the home's own reading (the same radar, stations and nowcast as its rain banner), at the marker. */
+   const liveRain = useFogRain(radarLiveOn ? marker : null, stripNow, tz, { radar: layerNow?.radar ?? null })
+diff --git a/src/components/SunSlotIcon.tsx b/src/components/SunSlotIcon.tsx
+new file mode 100644
+index 0000000..c002ab1
+--- /dev/null
++++ b/src/components/SunSlotIcon.tsx
+@@ -0,0 +1,14 @@
++/**
++ * A sunrise or sunset's slot in an hourly strip: the sun on the horizon, an arrow up or down. One icon for Home's
++ * weather strip and the Weather page's hourly row (SIMPLE-8d-2i, 8: the Weather page drew a full sun at 4:52 PM in an
++ * overcast, rainy row).
++ */
++export function SunSlotIcon({ rising, className = 'hwtile__icon hwtile__icon--sun' }: { rising: boolean; className?: string }) {
++  return (
++    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" data-sun-slot={rising ? 'rise' : 'set'}>
++      <path d="M6 17a6 6 0 0 1 12 0" />
++      <path d="M3 17h18" />
++      <path d={rising ? 'M12 4v6M9.5 6.5L12 4l2.5 2.5' : 'M12 4v6M9.5 7.5L12 10l2.5-2.5'} />
++    </svg>
++  )
++}
+diff --git a/src/components/SurfGlass.tsx b/src/components/SurfGlass.tsx
+index 5dbbc4a..4971433 100644
+--- a/src/components/SurfGlass.tsx
++++ b/src/components/SurfGlass.tsx
+@@ -226,7 +226,8 @@ function WeekRange({ week, picked = null }: { week: SurfRead['week']; picked?: s
+             {/* SIMPLE-8d-2, 3: the day the home's strip opened the page on, outlined as today is. */}
+             {d.date === picked && i !== 0 ? <rect className="sglass__wtoday" x={cx - col / 2 + 1.5} y={1} width={col - 3} height={WH - 2} rx={8} data-picked-day /> : null}
+             {c === null || lo === null || hi === null ? null : <rect className="sglass__wbar" x={cx - bw / 2} y={hi} width={bw} height={Math.max(bw, lo - hi)} rx={bw / 2} data-sq={step ?? undefined} data-quality={c.quality} />}
+-            {i === pick && c !== null && lo !== null && hi !== null ? <rect className="sglass__wbest" x={cx - bw / 2 - 2.5} y={hi - 2.5} width={bw + 5} height={Math.max(bw, lo - hi) + 5} rx={bw / 2 + 2.5} data-pick /> : null}
++            {/* SIMPLE-8d-2i, 6: the best day's mark is the Home strip's, an underline at the column's foot (the box is today's). */}
++            {i === pick && c !== null ? <rect className="sglass__wbest" x={cx - col / 4} y={WH - 3} width={col / 2} height={2} rx={1} data-pick /> : null}
+             {c === null || d.parts === undefined ? null : (
+               <g data-parts={d.date} aria-hidden="true">
+                 {d.parts.map((pt, k) => (
+diff --git a/src/components/SurfWeekStrip.tsx b/src/components/SurfWeekStrip.tsx
+index 7a52c65..82f151a 100644
+--- a/src/components/SurfWeekStrip.tsx
++++ b/src/components/SurfWeekStrip.tsx
+@@ -20,11 +20,12 @@ export function SurfWeekStrip({ strip, onDay, picked = null }: { strip: WeekStri
+             type="button"
+             className="hweek__day"
+             data-strip-day={d.date}
++            data-today={d.today ? 'true' : undefined}
+             data-best={d.best ? 'true' : undefined}
+             data-picked={d.date === picked ? 'true' : undefined}
+             aria-pressed={picked === null ? undefined : d.date === picked}
+             data-nws={d.advisories.length > 0 ? 'true' : undefined}
+-            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. ${picked === null ? 'Open the Surf page on this day' : 'Show this day'}`}
++            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.today ? '; today' : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. ${picked === null ? 'Open the Surf page on this day' : 'Show this day'}`}
+             onClick={(e) => {
+               e.stopPropagation()
+               onDay(d.date)
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index 31f98a0..be10334 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -16,6 +16,7 @@ import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
+ import { advisoryDays, surfTileLine, weekStrip, type WeekStrip } from '../core/surfWeekStrip.ts'
+ import { askSurfDay } from '../lib/surfDayAsk.ts'
+ import { SurfWeekStrip } from './SurfWeekStrip.tsx'
++import { SunSlotIcon } from './SunSlotIcon.tsx'
+ import { moonHomeMoment } from '../core/moonMoment.ts'
+ import { fullMoonHeadline, fullMoonMoment } from '../core/fullMoonHeadline.ts'
+ import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
+@@ -546,7 +547,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+       rain === null
+         ? null
+         : { state: rain.state, startsAt: rain.startsAt?.getTime() ?? null, intensity: rain.intensity, line: fr.rainLine, strip: rainStripShown(rain, now), bars: rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })), endsAt: rain.endsAt?.getTime() ?? null, endsBy: rain.endsBy },
+-    rainHours: wx === null ? null : Array.from({ length: 7 }, (_, k) => { const end = Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR; return { at: end, mm: at('precipitation', new Date(end)) } }),
++    rainHours: wx === null ? null : Array.from({ length: 7 }, (_, k) => { const end = Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR; /* SIMPLE-8d-2i, 5: the hour's chance as the strip's row says it (src/lib/rainChanceHere.ts rainChanceAt). */ return { at: end, mm: at('precipitation', new Date(end)), chance: rainChanceAt(wx, end - HOUR, now) } }),
+   }
+   const st = brief.settled
+   const skySettled = st.sky && stationNowAnswered(venue, now, online)
+@@ -1516,16 +1517,6 @@ function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }
+   )
+ }
+ 
+-/** A sunrise or sunset's slot in the strip: the sun on the horizon, an arrow up or down. */
+-function SunSlotIcon({ rising }: { rising: boolean }) {
+-  return (
+-    <svg className="hwtile__icon hwtile__icon--sun" viewBox="0 0 24 24" aria-hidden="true">
+-      <path d="M6 17a6 6 0 0 1 12 0" />
+-      <path d="M3 17h18" />
+-      <path d={rising ? 'M12 4v6M9.5 6.5L12 4l2.5 2.5' : 'M12 4v6M9.5 7.5L12 10l2.5-2.5'} />
+-    </svg>
+-  )
+-}
+ 
+ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void; onRadar?: () => void }) {
+   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
+diff --git a/src/components/WeatherGlass.tsx b/src/components/WeatherGlass.tsx
+index d292864..3d5efc2 100644
+--- a/src/components/WeatherGlass.tsx
++++ b/src/components/WeatherGlass.tsx
+@@ -45,6 +45,7 @@ import { SkyGlass } from './SkyGlass.tsx'
+ import { WEATHER_HERO_SPOT } from '../config/flags.ts'
+ import { DaysPage, ModelsPage } from './WeatherPages.tsx'
+ import '../styles/weather-glass.css'
++import { SunSlotIcon } from './SunSlotIcon.tsx'
+ 
+ /*
+  * THE WEATHER PAGE, "SKY GLASS" (Batch SIMPLE-7, Section 1, W1; mockup
+@@ -518,7 +519,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
+               return (
+                 <li key={`sun${c.at}`} className="wglass__hour wglass__hour--sun" data-sun={c.word}>
+                   <span className="wglass__at">{clock(new Date(c.at)).replace(/ [AP]M$/, '')}</span>
+-                  <SkyIconFilled icon="sun" className="wglass__icon" />
++                  {/* SIMPLE-8d-2i, 8: the horizon sun Home's strip draws, never a full sun in an overcast row. */}
++                  <SunSlotIcon rising={c.word === 'rise'} className="wglass__sunslot" />
+                   <span className="wglass__t">{c.word}</span>
+                 </li>
+               )
+diff --git a/src/components/surfGlass.test.tsx b/src/components/surfGlass.test.tsx
+index 9a4d62e..61fed27 100644
+--- a/src/components/surfGlass.test.tsx
++++ b/src/components/surfGlass.test.tsx
+@@ -332,7 +332,9 @@ describe('SIMPLE-8, 3.2: Surf page polish', () => {
+     /* SIMPLE-8b, 1.12: the fixture's 1–2 ft days now read "Poor", which fits; a wider word ("Poor–fair") is squeezed. */
+     for (const m of h.matchAll(/<text class="sglass__wq"([^>]*)>([^<]*)</g)) if (weekLabelFit(m[2], col - 4, 10) !== null) expect(m[1]).toMatch(/textLength=/)
+     expect(weekLabelFit('Poor–fair', col - 4, 10)).not.toBeNull()
+-    expect(h.match(/data-today="true"/g)?.length).toBe(1)
++    /* SIMPLE-8d-2i, 6: today marked once in the week drawing and once in the day strip above it, the same mark's meaning. */
++    expect(h.match(/<rect class="sglass__wtoday"[^>]*data-today="true"/g)?.length).toBe(1)
++    expect(h.match(/class="hweek__day"[^>]*data-today="true"/g)?.length ?? 0).toBeLessThanOrEqual(1)
+     expect(h).toMatch(/<rect class="sglass__wtoday"[^>]*data-today="true"/)
+   })
+ })
+diff --git a/src/components/surfWeekStrip.test.tsx b/src/components/surfWeekStrip.test.tsx
+index 44ee22d..dca2aaf 100644
+--- a/src/components/surfWeekStrip.test.tsx
++++ b/src/components/surfWeekStrip.test.tsx
+@@ -101,3 +101,18 @@ describe('cleanups: the tile says a thing once', () => {
+     expect(surfTileLine(null, 'ankle high · 8 s')).toBe('ankle high · 8 s')
+   })
+ })
++
++/* SIMPLE-8d-2i, 6: one today mark and one best mark, whatever the NWS days (tests/galeDayB8d2i.test.ts holds the CSS to one meaning). */
++describe('one today and one best on the strip', () => {
++  it('Thu today, Fri best, the NWS on Thu, Fri and Sat said in words', () => {
++    const call = (words: string, quality: string) => ({ words, quality, confidence: 'firm' as const })
++    const dates = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30']
++    const week: StripDayIn[] = dates.map((date, i) => ({ date, call: i === 1 ? call('3–4 ft', 'Fair') : call('1–2 ft', 'Poor'), centerFt: i === 1 ? 3.5 : 1.5 }))
++    const nws = new Map([dates[0], dates[1], dates[2]].map((d) => [d, ['Small Craft Advisory']]))
++    const h = renderToStaticMarkup(<SurfWeekStrip strip={weekStrip(week, nws)} onDay={() => {}} />)
++    expect(h.match(/data-today="true"/g)?.length).toBe(1)
++    expect(h.match(/data-best="true"/g)?.length).toBe(1)
++    expect(h.match(/data-nws="true"/g)?.length).toBe(3)
++    expect(h).toMatch(/data-strip-day="2026-12-24" data-today="true"/)
++  })
++})
+diff --git a/src/components/weatherGlass.test.tsx b/src/components/weatherGlass.test.tsx
+index 1c607dd..43c2130 100644
+--- a/src/components/weatherGlass.test.tsx
++++ b/src/components/weatherGlass.test.tsx
+@@ -138,9 +138,10 @@ describe('the Weather page is Sky Glass (W1)', () => {
+   it('every sky icon on the page is the filled, coloured kind (never the browser\'s black)', () => {
+     for (const layout of ['page', 'home'] as const) {
+       const h = page({ layout })
+-      const icons = [...h.matchAll(/<svg class="([^"]*wglass__(?:icon|dayicon)[^"]*)"/g)].map((m) => m[1])
++      /* SIMPLE-8d-2i, 8: the sunrise or sunset slot is Home's horizon sun (SunSlotIcon, stroked in the sun's colour), not a sky icon. */
++      const icons = [...h.matchAll(/<svg class="([^"]*wglass__(?:icon|dayicon|sunslot)[^"]*)"/g)].map((m) => m[1])
+       expect(icons.length, layout).toBeGreaterThan(0)
+-      for (const c of icons) expect(c, layout).toMatch(/^skyfill /)
++      for (const c of icons) expect(c, layout).toMatch(/^skyfill |^wglass__sunslot$/)
+       expect(h, layout).not.toMatch(/<svg class="wglass__icon"/)
+     }
+   })
+diff --git a/src/core/homeRainLine.ts b/src/core/homeRainLine.ts
+index 793b549..51d3c6d 100644
+--- a/src/core/homeRainLine.ts
++++ b/src/core/homeRainLine.ts
+@@ -38,8 +38,21 @@ export interface RainLineIn {
+ export interface RainHour {
+   at: number
+   mm: number | null
++  /** SIMPLE-8d-2i, 5: the forecast's chance of rain for the hour, 0 to 1; absent or null where not said. */
++  chance?: number | null
+ }
+ 
++/*
++ * ONE RAIN STORY (SIMPLE-8d-2i, 5). 24 Dec 8:18 AM: "Raining · stops by
++ * ~8:45 AM" while the hourly row under it said 38% to 69% for 9a to 1p, and
++ * it rained again by noon. When the nowcast ends the rain but the forecast's
++ * chance comes back to likely (RAIN_AGAIN, the summary's RAIN_LIKELY) within
++ * RAIN_AGAIN_MS of that end, both are said: "Rain easing ~8:45 AM, more
++ * likely after 10 AM". The hour is the forecast's own; nothing is invented.
++ */
++export const RAIN_AGAIN = 0.5
++export const RAIN_AGAIN_MS = 4 * HOUR
++
+ export type RainLineKind = 'raining' | 'starting' | 'dry'
+ 
+ export interface RainLine {
+@@ -65,6 +78,11 @@ export function rainLine(r: RainLineIn | null, hours: readonly RainHour[] | null
+   if (r.state === 'raining') {
+     const ends = r.endsAt ?? null
+     if (ends === null || ends <= t) return { kind: 'raining', text: 'Raining' }
++    const again = [...(hours ?? [])]
++      .filter((h) => h.chance != null && Number.isFinite(h.chance) && h.at - HOUR >= ends - 15 * MIN && h.at - HOUR <= ends + RAIN_AGAIN_MS)
++      .sort((a, b) => a.at - b.at)
++      .find((h) => (h.chance as number) >= RAIN_AGAIN)
++    if (again !== undefined) return { kind: 'raining', text: `Rain easing ~${clock(ends)}, more likely after ${clock(again.at - HOUR).replace(/:00 /, ' ')}` }
+     return { kind: 'raining', text: `Raining · stops ${r.endsBy === true ? 'by ' : ''}~${clock(ends)}` }
+   }
+   if (r.state === 'starting') {
+diff --git a/src/core/rainGridSpan.ts b/src/core/rainGridSpan.ts
+new file mode 100644
+index 0000000..fea3efd
+--- /dev/null
++++ b/src/core/rainGridSpan.ts
+@@ -0,0 +1,52 @@
++/*
++ * THE FORECAST RAIN'S BOX FOLLOWS THE VIEW (SIMPLE-8d-2i, 7).
++ *
++ * WHY. 24 Dec 12:50, the Weather map's Rain on 24 h: a blurred square with a
++ * hard edge round Norfolk and Virginia Beach. The model's rain was asked on
++ * the Clouds grid, 5 x 5 points 75 km either side of the spot
++ * (src/core/cloudGrid.ts GRID_HALF_SPAN_METERS), so zoomed out the data's
++ * edge was a box inside the coast.
++ *
++ * NOW the grid is asked for the viewport plus a RAIN_GRID_MARGIN margin each
++ * way: its half span the smallest 75 km x 2^k whose outer points cover it, its centre the
++ * view's, snapped to an eighth of that span so a small pan asks nothing new.
++ * The picture fades only at the outer half cell (src/core/mapCloudField.ts
++ * rainFieldPixels), which is now off screen: the true data edge. Arithmetic
++ * only.
++ */
++import { GRID_CELLS, GRID_HALF_SPAN_METERS } from './cloudGrid.ts'
++import type { LatLon } from './geo.ts'
++
++export const RAIN_GRID_MARGIN = 0.25
++/** The widest grid asked: past this the 5 x 5 points say too little to draw. */
++export const RAIN_GRID_MAX_HALF_M = GRID_HALF_SPAN_METERS * 16
++const M_PER_DEG = 111_320
++/** The snap: an eighth of the span, so the snapped centre is off the view's by a sixteenth at most. */
++const SNAP = 8
++
++export interface ViewBox {
++  south: number
++  west: number
++  north: number
++  east: number
++}
++
++/** The grid's centre and half span for this view; the spot's own 75 km grid when the view is not known. */
++export function rainGridSpan(view: ViewBox | null, venue: LatLon): { centre: LatLon; halfSpanMeters: number } {
++  if (view === null || ![view.south, view.west, view.north, view.east].every(Number.isFinite) || view.north <= view.south) return { centre: venue, halfSpanMeters: GRID_HALF_SPAN_METERS }
++  const midLat = (view.north + view.south) / 2
++  const lonSpan = view.east >= view.west ? view.east - view.west : view.east + 360 - view.west
++  const midLon = ((view.west + lonSpan / 2 + 540) % 360) - 180
++  const cos = Math.max(0.05, Math.cos((midLat * Math.PI) / 180))
++  const halfView = Math.max(((view.north - view.south) / 2) * M_PER_DEG, (lonSpan / 2) * M_PER_DEG * cos)
++  const need = halfView * (1 + RAIN_GRID_MARGIN)
++  let half = GRID_HALF_SPAN_METERS
++  /* The outer points sit a half cell inside the data's edge (the fade's start); they, less the snap's offset, must reach the view plus its margin. */
++  const reach = 1 - 1 / GRID_CELLS - 1 / (2 * SNAP)
++  while (half * reach < need && half < RAIN_GRID_MAX_HALF_M) half *= 2
++  const latStep = half / SNAP / M_PER_DEG
++  const lat = Math.round(midLat / latStep) * latStep
++  const lonStep = latStep / Math.max(0.05, Math.cos((lat * Math.PI) / 180))
++  const lon = Math.round(midLon / lonStep) * lonStep
++  return { centre: { lat: Math.max(-85, Math.min(85, lat)), lon }, halfSpanMeters: half }
++}
+diff --git a/src/core/surfWeekStrip.ts b/src/core/surfWeekStrip.ts
+index 2f186e0..4e8bf62 100644
+--- a/src/core/surfWeekStrip.ts
++++ b/src/core/surfWeekStrip.ts
+@@ -43,6 +43,14 @@ export interface StripDay {
+   word: string
+   /** Morning, midday, afternoon: each part's step, null where none of its hours was called. */
+   parts: (QualityStep | null)[]
++  /*
++   * SIMPLE-8d-2i, 6: ONE today mark and ONE best mark, the same on Home and
++   * the Surf page. 24 Dec 12:49 the Home strip boxed the best day (Thu) while
++   * the Surf page boxes today, and the NWS days wore orange arcs (Fri, Sat)
++   * read as two more bests. Now the box is today's on both, the best day is
++   * an underline on both, and an NWS day says "NWS" in words only.
++   */
++  today: boolean
+   best: boolean
+   /** The NWS alerts in force that day, as the NWS names them; empty: none seen (never "clear"). */
+   advisories: string[]
+@@ -69,6 +77,7 @@ export function weekStrip(week: readonly StripDayIn[], advisories: ReadonlyMap<s
+       step,
+       word: d.call === null ? '' : step === null ? d.call.quality : stepWord(step),
+       parts: d.call === null || d.parts === undefined ? [null, null, null] : d.parts.map((p) => p.step),
++      today: i === 0,
+       best: i === best,
+       advisories: advisories.get(d.date) ?? [],
+     }
+diff --git a/src/lib/forecast.ts b/src/lib/forecast.ts
+index c9c9c2f..6bb3e5d 100644
+--- a/src/lib/forecast.ts
++++ b/src/lib/forecast.ts
+@@ -531,6 +531,8 @@ export async function fetchCloudGrid(
+   when: Date,
+   timeZone: string,
+   fetchImpl: typeof fetch = fetch,
++  /* SIMPLE-8d-2i, 7: the forecast rain asks the view's span (src/core/rainGridSpan.ts); the Clouds and Wind layers the spot's 75 km. */
++  halfSpanMeters?: number,
+ ): Promise<CloudGridResult> {
+   const ahead = daysAhead(when, new Date())
+   if (ahead > FORECAST_HORIZON_DAYS) {
+@@ -540,7 +542,7 @@ export async function fetchCloudGrid(
+     }
+   }
+ 
+-  const points = cloudGridPoints(centre)
++  const points = halfSpanMeters === undefined ? cloudGridPoints(centre) : cloudGridPoints(centre, undefined, halfSpanMeters)
+   const params = new URLSearchParams({
+     latitude: points.map((p) => p.at.lat.toFixed(2)).join(','),
+     longitude: points.map((p) => p.at.lon.toFixed(2)).join(','),
+diff --git a/src/lib/useRainGrid.ts b/src/lib/useRainGrid.ts
+index 8925093..8483697 100644
+--- a/src/lib/useRainGrid.ts
++++ b/src/lib/useRainGrid.ts
+@@ -18,20 +18,27 @@ export function useRainGrid(venue: LatLon | null, at: Date | null, timeZone: str
+   return useRainGridState(venue, at, timeZone, on).cells
+ }
+ 
++/** SIMPLE-8d-2i, 7: the grid's span for the view, from src/core/rainGridSpan.ts; absent, the spot's own grid. */
++export interface RainGridSpan {
++  centre: LatLon
++  halfSpanMeters: number
++}
++
+ /*
+  * SIMPLE-8d-0, 3b: the same cells, and whether the grid's request FAILED
+  * (answered, but not with cells), so the bubble can say "Rain map didn't
+  * load" and never "Dry here" over a map with nothing drawn. Still asking is
+  * neither (cells null, failed false).
+  */
+-export function useRainGridState(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean): { cells: ForecastCell[] | null; failed: boolean } {
++export function useRainGridState(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean, span: RainGridSpan | null = null): { cells: ForecastCell[] | null; failed: boolean } {
+   const hour = at === null ? null : Math.floor(at.getTime() / 3_600_000)
+-  const key = !on || venue === null || hour === null || timeZone === null ? null : `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}|${hour}`
++  const centre = span?.centre ?? venue
++  const key = !on || centre === null || hour === null || timeZone === null ? null : `${centre.lat.toFixed(3)},${centre.lon.toFixed(3)}|${span?.halfSpanMeters ?? ''}|${hour}`
+   const [got, setGot] = useState<{ key: string; cells: ForecastCell[] | null } | null>(null)
+   useEffect(() => {
+-    if (key === null || venue === null || hour === null || timeZone === null) return
++    if (key === null || centre === null || hour === null || timeZone === null) return
+     let live = true
+-    void fetchCloudGrid(venue, new Date(hour * 3_600_000 + 1_800_000), timeZone)
++    void fetchCloudGrid(centre, new Date(hour * 3_600_000 + 1_800_000), timeZone, fetch, span?.halfSpanMeters)
+       .then((r) => {
+         if (live) setGot({ key, cells: r.status === 'ok' ? r.cells.map((c) => ({ at: c.at, cover: c.cover, wind: c.wind, rain: c.rain })) : null })
+       })
+diff --git a/src/styles/surf-glass.css b/src/styles/surf-glass.css
+index d5e44f4..b5d336a 100644
+--- a/src/styles/surf-glass.css
++++ b/src/styles/surf-glass.css
+@@ -156,9 +156,7 @@
+   stroke-width: 2;
+ }
+ .sglass__wbest {
+-  fill: none;
+-  stroke: var(--white);
+-  stroke-width: 2;
++  fill: var(--white);
+ }
+ .sglass__legend {
+   display: flex;
+diff --git a/src/styles/surf-week-strip.css b/src/styles/surf-week-strip.css
+index ef27fa0..01fb92f 100644
+--- a/src/styles/surf-week-strip.css
++++ b/src/styles/surf-week-strip.css
+@@ -35,11 +35,19 @@
+   font: inherit;
+   cursor: pointer;
+ }
+-.hweek__day[data-best='true'] {
+-  border-color: rgb(255 255 255 / 0.7);
++/* SIMPLE-8d-2i, 6: the box is today's (the Surf page's week outlines today alike); the best day is the underline; an NWS day says so in words only. */
++.hweek__day[data-today='true'] {
++  border-color: var(--glass-ink-2);
+ }
+-.hweek__day[data-nws='true'] {
+-  box-shadow: inset 0 2px 0 var(--caution);
++.hweek__day[data-best='true']::after {
++  position: absolute;
++  right: 25%;
++  bottom: 0;
++  left: 25%;
++  height: 2px;
++  border-radius: 1px;
++  background: var(--white);
++  content: '';
+ }
+ .hweek__name {
+   font-size: var(--text-xs);
+diff --git a/src/styles/weather-glass.css b/src/styles/weather-glass.css
+index b9ac9bd..5e9a1bb 100644
+--- a/src/styles/weather-glass.css
++++ b/src/styles/weather-glass.css
+@@ -129,6 +129,16 @@
+   width: 24px;
+   height: 24px;
+ }
++/* SIMPLE-8d-2i, 8: the sunrise or sunset slot, Home's horizon sun (src/components/SunSlotIcon.tsx), drawn as Home draws it. */
++.wglass__sunslot {
++  width: 24px;
++  height: 24px;
++  fill: none;
++  stroke: var(--sun);
++  stroke-width: 1.6;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++}
+ .wglass__pct,
+ .wglass__rain {
+   min-height: 1em;
+diff --git a/tests/galeDayB8d2i.test.ts b/tests/galeDayB8d2i.test.ts
+new file mode 100644
+index 0000000..a05a2cf
+--- /dev/null
++++ b/tests/galeDayB8d2i.test.ts
+@@ -0,0 +1,109 @@
++/*
++ * SIMPLE-8d-2i, sections 5, 6 and 8: the 24 Dec gale day's rain story, the
++ * day strip's marks, and the Weather page's sunset icon.
++ */
++import { readFileSync } from 'node:fs'
++import { describe, expect, it } from 'vitest'
++import { rainLine } from '../src/core/homeRainLine.ts'
++import { weekStrip, type StripDayIn } from '../src/core/surfWeekStrip.ts'
++import { rainGridSpan } from '../src/core/rainGridSpan.ts'
++import { cloudGridPoints, GRID_HALF_SPAN_METERS } from '../src/core/cloudGrid.ts'
++
++const TZ = 'America/New_York'
++const HOUR = 3_600_000
++
++describe('5: one rain story', () => {
++  /* 24 Dec 8:18 AM: the nowcast ends the rain ~8:45; the hourly row said 38% at 9a, then 69% from 10a to 1p. */
++  const now = new Date('2026-12-24T13:18:00Z')
++  const ends = new Date('2026-12-24T13:45:00Z').getTime()
++  const raining = { state: 'raining', startsAt: null, endsAt: ends, endsBy: true, bars: [] }
++  const hourStart = (h: number) => Date.UTC(2026, 11, 24, h + 5)
++  const pct = { 8: 0.4, 9: 0.38, 10: 0.69, 11: 0.69, 12: 0.69, 13: 0.69, 14: 0.5 } as Record<number, number>
++  const hours = [8, 9, 10, 11, 12, 13, 14].map((h) => ({ at: hourStart(h) + HOUR, mm: 0.2, chance: pct[h] }))
++
++  it('the rain easing and coming back: both said, the forecast\'s own hour', () => {
++    expect(rainLine(raining, hours, now, TZ)?.text).toBe('Rain easing ~8:45 AM, more likely after 10 AM')
++  })
++  it('no likely hour within 4 h of the end: the old line', () => {
++    const dry = hours.map((h) => ({ ...h, chance: 0.2 }))
++    expect(rainLine(raining, dry, now, TZ)?.text).toBe('Raining · stops by ~8:45 AM')
++    /* A chance not known is not a chance: never "more likely" from a missing hour. */
++    expect(rainLine(raining, hours.map((h) => ({ ...h, chance: null })), now, TZ)?.text).toBe('Raining · stops by ~8:45 AM')
++  })
++  it('a likely hour more than 4 h after the end is not this rain story', () => {
++    const late = hours.map((h) => ({ ...h, chance: h.at - HOUR >= ends + 4 * HOUR + 1 ? 0.8 : 0.2 }))
++    expect(rainLine(raining, late, now, TZ)?.text).toBe('Raining · stops by ~8:45 AM')
++  })
++})
++
++describe('6: one today mark and one best mark, the same on Home and the Surf page', () => {
++  const call = (words: string, quality: string) => ({ words, quality, confidence: 'firm' as const })
++  const dates = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30']
++  const week: StripDayIn[] = dates.map((date, i) => ({ date, call: i === 1 ? call('3–4 ft', 'Fair') : call('1–2 ft', 'Poor'), centerFt: i === 1 ? 3.5 : 1.5 }))
++  /* The NWS's advisory on Thu, Fri and Sat (24 Dec): words, not marks. */
++  const nws = new Map([dates[0], dates[1], dates[2]].map((d) => [d, ['Small Craft Advisory']]))
++
++  it('one today, at most one best, whatever the NWS days', () => {
++    const s = weekStrip(week, nws)
++    expect(s.days.filter((d) => d.today).map((d) => d.date)).toEqual([dates[0]])
++    expect(s.days.filter((d) => d.best).map((d) => d.date)).toEqual([dates[1]])
++    expect(s.days.filter((d) => d.advisories.length > 0).length).toBe(3)
++  })
++
++  it('the marks mean the same on both screens: the box is today\'s, the best is an underline; an NWS day draws no arc', () => {
++    const strip = readFileSync('src/styles/surf-week-strip.css', 'utf8')
++    expect(strip).toMatch(/\.hweek__day\[data-today='true'\] \{\s*border-color/)
++    expect(strip).not.toMatch(/\.hweek__day\[data-best='true'\] \{\s*border-color/)
++    expect(strip).toMatch(/\.hweek__day\[data-best='true'\]::after/)
++    expect(strip).not.toMatch(/\.hweek__day\[data-nws='true'\] \{\s*box-shadow/)
++    const glass = readFileSync('src/components/SurfGlass.tsx', 'utf8')
++    /* The Surf page's week: today the outline (sglass__wtoday), the best day the same underline at the column's foot. */
++    expect(glass).toMatch(/i === 0 \? <rect className="sglass__wtoday"/)
++    expect(glass).toMatch(/<rect className="sglass__wbest" x=\{cx - col \/ 4\} y=\{WH - 3\} width=\{col \/ 2\} height=\{2\}/)
++  })
++})
++
++describe('7: the forecast rain\'s grid covers the view plus 25%, so its edge is never a box inside the coast', () => {
++  const VB = { lat: 36.85, lon: -75.98 }
++  const inside = (view: { south: number; west: number; north: number; east: number }) => {
++    const g = cloudGridPoints(rainGridSpan(view, VB).centre, undefined, rainGridSpan(view, VB).halfSpanMeters)
++    const lats = g.map((p) => p.at.lat)
++    const lons = g.map((p) => p.at.lon)
++    /* The data reaches half a cell past the outer points; the fade is that half cell. The outer points themselves must reach the view plus its margin. */
++    /* The outer points (where the fade starts) reach the view plus a quarter of its half size each way, on the longer side at least, and past the view on both. */
++    const hLat = (view.north - view.south) / 2
++    const hLon = (view.east - view.west) / 2
++    return Math.max(...lats) >= view.north + hLat * 0.25 * 0.99 && Math.min(...lats) <= view.south - hLat * 0.25 * 0.99 && Math.max(...lons) >= view.east + hLon * 0.25 * 0.99 && Math.min(...lons) <= view.west - hLon * 0.25 * 0.99
++  }
++  it('12:50: the regional view round Norfolk and VB, about 4 degrees wide', () => {
++    const view = { south: 35.6, west: -78.0, north: 38.1, east: -74.0 }
++    const span = rainGridSpan(view, VB)
++    /* The old grid: 75 km either side of the spot, a box well inside this view. */
++    expect(span.halfSpanMeters).toBeGreaterThan(GRID_HALF_SPAN_METERS)
++    expect(inside(view)).toBe(true)
++  })
++  it('any view, panned or zoomed: covered; no view known, the spot\'s own grid', () => {
++    for (const view of [
++      { south: 36.7, west: -76.2, north: 37.0, east: -75.8 },
++      { south: 34.0, west: -80.0, north: 39.0, east: -72.0 },
++      { south: 36.0, west: -77.3, north: 37.5, east: -75.1 },
++    ])
++      expect(inside(view), JSON.stringify(view)).toBe(true)
++    expect(rainGridSpan(null, VB)).toEqual({ centre: VB, halfSpanMeters: GRID_HALF_SPAN_METERS })
++  })
++  it('a small pan asks nothing new: the centre snaps', () => {
++    const a = rainGridSpan({ south: 35.6, west: -78.0, north: 38.1, east: -74.0 }, VB)
++    const b = rainGridSpan({ south: 35.61, west: -77.99, north: 38.11, east: -73.99 }, VB)
++    expect(b).toEqual(a)
++  })
++})
++
++describe('8: the Weather page\'s sunset slot is Home\'s horizon sun', () => {
++  it('both strips draw SunSlotIcon; the Weather page no longer draws a full sun there', () => {
++    const wg = readFileSync('src/components/WeatherGlass.tsx', 'utf8')
++    const home = readFileSync('src/components/TileHome.tsx', 'utf8')
++    expect(wg).toMatch(/<SunSlotIcon rising=\{c\.word === 'rise'\}/)
++    expect(wg).not.toMatch(/wglass__hour--sun[\s\S]{0,200}<SkyIconFilled icon="sun"/)
++    expect(home).toMatch(/<SunSlotIcon rising=\{s\.sun === 'sunrise'\} \/>/)
++  })
++})

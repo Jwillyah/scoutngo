@@ -1,0 +1,46 @@
+SIMPLE-8d-2i 5-8: one rain story, one today and one best mark, the rain map's grid covers the view, the Weather page's sunset slot is Home's horizon sun
+
+Cause, with evidence (24 Dec screenshots, batch-simple8d2i.md):
+5. 8:18 AM, Home: "Raining · stops by ~8:45 AM" while the hourly row said
+   38% at 9a and 69% from 10a to 1p. src/core/homeRainLine.ts rainLine read
+   only the nowcast's end for a raining spot; the forecast's chance never
+   reached it.
+6. 12:49, Home's week strip: Thu boxed, orange arcs over Fri and Sat. The
+   box was the best day (surf-week-strip.css data-best border), the arcs the
+   NWS days (an inset caution shadow); the Surf page's week boxes today
+   (sglass__wtoday) and rings the best bar. One box, two meanings.
+7. 12:50, the Rain forecast layer: a blurred square with a hard edge round
+   Norfolk and VB. The model's rain rode on the Clouds grid, 5 x 5 points 75
+   km either side of the spot (src/core/cloudGrid.ts), so zoomed out the
+   data's edge was a box inside the coast.
+8. The Weather page's hourly row drew SkyIconFilled "sun" for the 4:52 PM
+   sunset slot in an overcast, rainy row; Home draws a horizon sun.
+
+Fix:
+5. rainLine reads each hour's chance as the strip's row says it
+   (src/lib/rainChanceHere.ts rainChanceAt): when the nowcast ends the rain
+   and an hour starting within 4 h of that end is 50% or more, "Rain easing
+   ~8:45 AM, more likely after 10 AM". A chance not known adds nothing.
+6. weekStrip marks today (StripDay.today); on Home and the Surf page the box
+   is today's and the best day is one underline at the column's foot; an NWS
+   day says "NWS" in words, no arc.
+7. src/core/rainGridSpan.ts: the forecast rain's grid is asked for the view
+   plus a 25% margin each way (half span the smallest 75 km x 2^k that
+   covers it, the centre snapped to an eighth of the span so a small pan
+   asks nothing new). fetchCloudGrid takes the span; the Clouds and Wind
+   layers keep the spot's 75 km. The picture still fades only over its
+   outer half cell, now off screen: the true data edge.
+8. src/components/SunSlotIcon.tsx: Home's horizon sun, now drawn by both
+   Home's strip and the Weather page's hourly row.
+
+Test: tests/galeDayB8d2i.test.ts: the 8:18 rain story and its limits (no
+likely hour, a chance not known, past 4 h); one today and one best with
+three NWS days, and the CSS and the Surf page's week give the marks one
+meaning; the grid's outer points reach the 12:50 regional view and others
+plus 25%, a small pan snaps to the same ask, no view keeps the spot's grid;
+both strips draw SunSlotIcon. src/components/surfWeekStrip.test.tsx renders
+the strip: one data-today, one data-best, three NWS days. surfGlass.test.tsx
+counts today in the week drawing (the strip above now marks it too);
+weatherGlass.test.tsx lets the sun slot be SunSlotIcon, not a sky icon.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
