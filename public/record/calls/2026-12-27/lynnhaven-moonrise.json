@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "spot": "lynnhaven",
+ "event": "moonrise",
+ "date": "2026-12-27",
+ "at": "2026-12-28T02:25Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-25T10:16Z",
+   "hoursAhead": 64.2,
+   "sha": "9bede84ffd33eb1ac607b7a89d2b64bc92664f6a",
+   "runs": {
+    "gfs_hrrr": "2026-12-25T08:00Z",
+    "gfs_seamless": "2026-12-25T00:00Z",
+    "ecmwf_ifs025": "2026-12-25T00:00Z",
+    "icon_seamless": "2026-12-25T00:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2026-12-28T02:25Z",
+    "azimuth": 78,
+    "litPct": 78,
+    "cloud": "unlikely"
+   }
+  }
+ }
+}
