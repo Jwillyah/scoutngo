@@ -156,9 +156,7 @@
   stroke-width: 2;
 }
 .sglass__wbest {
-  fill: none;
-  stroke: var(--white);
-  stroke-width: 2;
+  fill: var(--white);
 }
 .sglass__legend {
   display: flex;

@@ -1,0 +1,50 @@
+{
+ "source": "BUILT from the batch's numbers, not NDBC's files. 24 Dec: Cape Henry (44099) 10.5 ft (3.2 m) at 11 s, which our buoy card said was about 5.0 ft at this beach at 12:50 PM EST; the split (1.6 m 11.1 s E swell under 2.6 m 6.2 s S wind waves, a gale's sea) is chosen so the one transform gives 4.96 ft, which the card prints as 5.0: the figure on the phone is a rounded one, and the true face could sit either side of 5.0. 23 Dec: a reading whose face here is about 2.3 ft, the Cape Henry card's figure at 12:24 PM (batch-simple8d2h.md). 22 Dec: no buoy figure was kept that day; the reading is the model's own sea at the buoy, assumed. periodS is NDBC's DPD, as /api/buoy sends it.",
+ "readings": [
+  {
+   "day": "2026-12-24",
+   "at": "2026-12-24T17:26:00Z",
+   "waveM": 3.2,
+   "periodS": 11,
+   "fromDeg": 100,
+   "split": {
+    "swellM": 1.6,
+    "swellS": 11.1,
+    "swellFrom": "E",
+    "windWaveM": 2.6,
+    "windWaveS": 6.2,
+    "windWaveFrom": "S"
+   }
+  },
+  {
+   "day": "2026-12-23",
+   "at": "2026-12-23T16:56:00Z",
+   "waveM": 1.0,
+   "periodS": 9,
+   "fromDeg": 90,
+   "split": {
+    "swellM": 0.92,
+    "swellS": 9.1,
+    "swellFrom": "E",
+    "windWaveM": 0.5,
+    "windWaveS": 5.0,
+    "windWaveFrom": "NE"
+   }
+  },
+  {
+   "day": "2026-12-22",
+   "at": "2026-12-22T17:26:00Z",
+   "waveM": 0.76,
+   "periodS": 10,
+   "fromDeg": 90,
+   "split": {
+    "swellM": 0.7,
+    "swellS": 9.8,
+    "swellFrom": "E",
+    "windWaveM": 0.3,
+    "windWaveS": 4.0,
+    "windWaveFrom": "E"
+   }
+  }
+ ]
+}

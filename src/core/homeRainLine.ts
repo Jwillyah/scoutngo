@@ -14,6 +14,8 @@
  * the sky's words then).
  */
 import { formatClock } from './timezone.ts'
+import { rainWord } from './rainIntensity.ts'
+import type { Intensity } from './rainNow.ts'
 
 const MIN = 60_000
 const HOUR = 3_600_000
@@ -30,6 +32,10 @@ export interface RainLineIn {
   /** Present on a part kept before SIMPLE-5: absent reads as not known. */
   endsAt?: number | null
   endsBy?: boolean
+  /** SIMPLE-8d-2i, 9: how hard it rains now (src/core/rainNow.ts, radar first); absent or null: "Raining". */
+  intensity?: Intensity | null
+  /** SIMPLE-8d-2i, 9: heavier rain due at the spot, ms; absent or null: none said. */
+  heavierAt?: number | null
   /** The nowcast's quarter hours (from, mm); null mm: the forecast said nothing. */
   bars: readonly { from: number; mm: number | null }[]
 }
@@ -38,7 +44,20 @@ export interface RainLineIn {
 export interface RainHour {
   at: number
   mm: number | null
+  /** SIMPLE-8d-2i, 5: the forecast's chance of rain for the hour, 0 to 1; absent or null where not said. */
+  chance?: number | null
 }
+
+/*
+ * ONE RAIN STORY (SIMPLE-8d-2i, 5). 24 Dec 8:18 AM: "Raining · stops by
+ * ~8:45 AM" while the hourly row under it said 38% to 69% for 9a to 1p, and
+ * it rained again by noon. When the nowcast ends the rain but the forecast's
+ * chance comes back to likely (RAIN_AGAIN, the summary's RAIN_LIKELY) within
+ * RAIN_AGAIN_MS of that end, both are said: "Rain easing ~8:45 AM, more
+ * likely after 10 AM". The hour is the forecast's own; nothing is invented.
+ */
+export const RAIN_AGAIN = 0.5
+export const RAIN_AGAIN_MS = 4 * HOUR
 
 export type RainLineKind = 'raining' | 'starting' | 'dry'
 
@@ -64,8 +83,17 @@ export function rainLine(r: RainLineIn | null, hours: readonly RainHour[] | null
 
   if (r.state === 'raining') {
     const ends = r.endsAt ?? null
-    if (ends === null || ends <= t) return { kind: 'raining', text: 'Raining' }
-    return { kind: 'raining', text: `Raining · stops ${r.endsBy === true ? 'by ' : ''}~${clock(ends)}` }
+    /* SIMPLE-8d-2i, 9: the intensity in the one word every screen says (src/core/rainIntensity.ts rainWord), and heavier rain coming. */
+    const head = r.intensity == null ? 'Raining' : `${rainWord(r.intensity)} now`
+    const more = r.heavierAt == null || r.heavierAt <= t ? '' : ` · Heavier rain arriving ~${clock(r.heavierAt)}`
+    if (ends === null || ends <= t) return { kind: 'raining', text: `${head}${more}` }
+    /* SIMPLE-8d-2i, 5: one rain story. The nowcast ends the rain, but an hour within RAIN_AGAIN_MS of that end is likely again: both are said. */
+    const again = [...(hours ?? [])]
+      .filter((h) => h.chance != null && Number.isFinite(h.chance) && h.at - HOUR >= ends - 15 * MIN && h.at - HOUR <= ends + RAIN_AGAIN_MS)
+      .sort((a, b) => a.at - b.at)
+      .find((h) => (h.chance as number) >= RAIN_AGAIN)
+    if (again !== undefined) return { kind: 'raining', text: `${r.intensity == null ? 'Rain' : rainWord(r.intensity)} easing ~${clock(ends)}, more likely after ${clock(again.at - HOUR).replace(/:00 /, ' ')}${more}` }
+    return { kind: 'raining', text: `${head} · stops ${r.endsBy === true ? 'by ' : ''}~${clock(ends)}${more}` }
   }
   if (r.state === 'starting') {
     if (r.startsAt === null || r.startsAt < t - 5 * MIN) return null

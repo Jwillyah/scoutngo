@@ -332,7 +332,9 @@ describe('SIMPLE-8, 3.2: Surf page polish', () => {
     /* SIMPLE-8b, 1.12: the fixture's 1–2 ft days now read "Poor", which fits; a wider word ("Poor–fair") is squeezed. */
     for (const m of h.matchAll(/<text class="sglass__wq"([^>]*)>([^<]*)</g)) if (weekLabelFit(m[2], col - 4, 10) !== null) expect(m[1]).toMatch(/textLength=/)
     expect(weekLabelFit('Poor–fair', col - 4, 10)).not.toBeNull()
-    expect(h.match(/data-today="true"/g)?.length).toBe(1)
+    /* SIMPLE-8d-2i, 6: today marked once in the week drawing and once in the day strip above it, the same mark's meaning. */
+    expect(h.match(/<rect class="sglass__wtoday"[^>]*data-today="true"/g)?.length).toBe(1)
+    expect(h.match(/class="hweek__day"[^>]*data-today="true"/g)?.length ?? 0).toBeLessThanOrEqual(1)
     expect(h).toMatch(/<rect class="sglass__wtoday"[^>]*data-today="true"/)
   })
 })
@@ -545,8 +547,9 @@ describe('SIMPLE-8d-2h, 5: the buoy against the forecast, one answer on both scr
   it('the same data gives the same verdict and the same forecast figure on the Surf tile and the Buoys page', async () => {
     const { BuoysBody } = await import('./BuoysPageV2.tsx')
     const words = new Set<string>()
+    /* SIMPLE-8d-2i, 4: a 20 s period is far from the forecast swell's, so the buoy does not anchor the header (src/core/surfAnchor.ts) and the verdict can walk. */
     for (const waveM of [0.2, 0.6, 1.5, 3]) {
-      const b = { ...buoy, waveM } as Extract<BuoyReading, { status: 'ok' }>
+      const b = { ...buoy, waveM, periodS: 20 } as Extract<BuoyReading, { status: 'ok' }>
       const s: SurfSea = { ...sea, buoy: b }
       const read = surfNowFrom(s, NONE, NOW, TZ)
       const surfH = page({ sea: s, read })
@@ -568,6 +571,19 @@ describe('SIMPLE-8d-2h, 5: the buoy against the forecast, one answer on both scr
     }
     /* The fixture walks the verdict across more than one word. */
     expect(words.size).toBeGreaterThan(1)
+  })
+
+  it('SIMPLE-8d-2i, 4: a buoy that anchors the header matches it, on both screens', async () => {
+    const { BuoysBody } = await import('./BuoysPageV2.tsx')
+    const b = { ...buoy, waveM: 3 } as Extract<BuoyReading, { status: 'ok' }>
+    const s: SurfSea = { ...sea, buoy: b }
+    const read = surfNowFrom(s, NONE, NOW, TZ)
+    const tile = vsOf(page({ sea: s, read }), 'sglass__small sglass__vs')
+    const buoysH = renderToStaticMarkup(
+      <BuoysBody venue={SPOT} placeName="Sandbridge" timeZone={TZ} units={UNITS} board={{ kind: 'data', readings: [b] }} marine={marine} marineFailed={false} facing={FACING} now={NOW} surf={{ week: read.week, series: read.series, sea: s }} />,
+    )
+    expect(tile?.word).toBe('matches the forecast')
+    expect(vsOf(buoysH, 'dhead__line dbuoy__vs')).toEqual(tile)
   })
 })
 

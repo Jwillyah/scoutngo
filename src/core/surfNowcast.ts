@@ -16,6 +16,7 @@
  * src/lib/surfPageData.ts applies it.
  */
 import type { SurfRange } from './spotSkill.ts'
+import type { SurfAnchorOf } from './surfAnchor.ts'
 
 export const SURF_FADE_MS = 6 * 3_600_000
 
@@ -24,13 +25,17 @@ export interface SurfLean {
   at: number
   /** The buoy's face minus the forecast's centre at that hour, feet. */
   missFt: number
+  /** SIMPLE-8d-2i, 4: how long the miss takes to fade to nothing, ms; SURF_FADE_MS when not given (src/core/surfAnchor.ts ANCHOR_FADE_MS for an anchor). */
+  fadeMs?: number
+  /** SIMPLE-8d-2i, 4: set when this lean is the anchor to one buoy (src/core/surfAnchor.ts), for "How we got this". */
+  anchor?: SurfAnchorOf
 }
 
 /** How much of the buoy's miss is still applied at `t` (ms). */
 export function surfLeanWeight(lean: SurfLean, t: number): number {
   const dt = t - lean.at
   if (dt < -15 * 60_000) return 0
-  return Math.max(0, Math.min(1, 1 - Math.max(0, dt) / SURF_FADE_MS))
+  return Math.max(0, Math.min(1, 1 - Math.max(0, dt) / (lean.fadeMs ?? SURF_FADE_MS)))
 }
 
 /** The lean from a buoy face and the forecast's centre at its hour; null when either is missing. */

@@ -35,11 +35,19 @@
   font: inherit;
   cursor: pointer;
 }
-.hweek__day[data-best='true'] {
-  border-color: rgb(255 255 255 / 0.7);
+/* SIMPLE-8d-2i, 6: the box is today's (the Surf page's week outlines today alike); the best day is the underline; an NWS day says so in words only. */
+.hweek__day[data-today='true'] {
+  border-color: var(--glass-ink-2);
 }
-.hweek__day[data-nws='true'] {
-  box-shadow: inset 0 2px 0 var(--caution);
+.hweek__day[data-best='true']::after {
+  position: absolute;
+  right: 25%;
+  bottom: 0;
+  left: 25%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--white);
+  content: '';
 }
 .hweek__name {
   font-size: var(--text-xs);

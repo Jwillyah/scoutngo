@@ -16,6 +16,7 @@ import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
 import { advisoryDays, surfTileLine, weekStrip, type WeekStrip } from '../core/surfWeekStrip.ts'
 import { askSurfDay } from '../lib/surfDayAsk.ts'
 import { SurfWeekStrip } from './SurfWeekStrip.tsx'
+import { SunSlotIcon } from './SunSlotIcon.tsx'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { fullMoonHeadline, fullMoonMoment } from '../core/fullMoonHeadline.ts'
 import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
@@ -258,7 +259,7 @@ interface WeatherPart {
   /** Batch SIMPLE-3, Section 1.2: the fog's one line, and what the moment card needs of it. */
   fog?: { line: string; high: boolean; windows: { from: number; to: number; level: string }[]; say?: FogSay; strip?: string | null } | null
   /** Batch SIMPLE-3, Section 1b: the rain now (src/lib/useFogRain.ts), its line and its two hours of bars when it is now or due. */
-  rain?: { state: string; startsAt: number | null; intensity: Intensity | null; line: string | null; strip: boolean; bars: { from: number; mm: number | null }[]; endsAt?: number | null; endsBy?: boolean } | null
+  rain?: { state: string; startsAt: number | null; intensity: Intensity | null; line: string | null; strip: boolean; bars: { from: number; mm: number | null }[]; endsAt?: number | null; endsBy?: boolean; heavierAt?: number | null } | null
   /** Batch SIMPLE-5, B5: the forecast's hourly rain for the next 7 h (each hour's end, mm), for the one rain line's dry reach past the nowcast's 2 h. */
   rainHours?: RainHour[] | null
 }
@@ -533,6 +534,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             lat: venue.lat,
             lon: venue.lon,
             nowcast: rain === null ? null : rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })),
+            /* SIMPLE-8d-2i, 9: raining at the spot now, the Now slot says "Rain", never the chance. */
+            rainingNow: rain?.state === 'raining',
             hour: (t, first, slotAt) => {
               /* The strip's Now is the one sky word's icon (as the Weather page's strip); later hours are the forecast's. */
               const c = first && cond?.icon != null ? { icon: cond.icon } : skyCondition({ code: at('weather_code', t), layers: { low: at('cloud_cover_low', t), mid: at('cloud_cover_mid', t), high: at('cloud_cover_high', t) }, day: sunUp(t), station: null })
@@ -545,8 +548,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     rain:
       rain === null
         ? null
-        : { state: rain.state, startsAt: rain.startsAt?.getTime() ?? null, intensity: rain.intensity, line: fr.rainLine, strip: rainStripShown(rain, now), bars: rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })), endsAt: rain.endsAt?.getTime() ?? null, endsBy: rain.endsBy },
-    rainHours: wx === null ? null : Array.from({ length: 7 }, (_, k) => { const end = Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR; return { at: end, mm: at('precipitation', new Date(end)) } }),
+        : { state: rain.state, startsAt: rain.startsAt?.getTime() ?? null, intensity: rain.intensity, line: fr.rainLine, strip: rainStripShown(rain, now), bars: rain.bars.map((b) => ({ from: b.from.getTime(), mm: b.mm })), endsAt: rain.endsAt?.getTime() ?? null, endsBy: rain.endsBy, heavierAt: rain.heavierAt?.getTime() ?? null },
+    rainHours: wx === null ? null : Array.from({ length: 7 }, (_, k) => { const end = Math.floor(now.getTime() / HOUR) * HOUR + (k + 1) * HOUR; /* SIMPLE-8d-2i, 5: the hour's chance as the strip's row says it (src/lib/rainChanceHere.ts rainChanceAt). */ return { at: end, mm: at('precipitation', new Date(end)), chance: rainChanceAt(wx, end - HOUR, now) } }),
   }
   const st = brief.settled
   const skySettled = st.sky && stationNowAnswered(venue, now, online)
@@ -1516,16 +1519,6 @@ function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }
   )
 }
 
-/** A sunrise or sunset's slot in the strip: the sun on the horizon, an arrow up or down. */
-function SunSlotIcon({ rising }: { rising: boolean }) {
-  return (
-    <svg className="hwtile__icon hwtile__icon--sun" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M6 17a6 6 0 0 1 12 0" />
-      <path d="M3 17h18" />
-      <path d={rising ? 'M12 4v6M9.5 6.5L12 4l2.5 2.5' : 'M12 4v6M9.5 7.5L12 10l2.5-2.5'} />
-    </svg>
-  )
-}
 
 function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void; onRadar?: () => void }) {
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')

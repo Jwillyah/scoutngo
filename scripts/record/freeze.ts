@@ -46,6 +46,9 @@ import { moonSeenFor } from '../../src/lib/moonVisible.ts'
 import { fetchPredictions, parseStations, STATIONS_URL } from '../../src/lib/noaa.ts'
 import { fetchAerosol, fetchFirePaths, nearestHour, pathsAt } from '../../src/lib/skyFireData.ts'
 import { rangeHourAt } from '../../src/lib/surfPageData.ts'
+import { nearestBuoys } from '../../src/lib/buoy.ts'
+import { recordSurfLean } from '../../src/lib/recordSurfLean.ts'
+import { parseSpec } from '../../api/buoy.ts'
 import { BRIEF_WIND_NAMES, briefWindUrl, MARINE_NAMES, marineUrl, parseHourly, type Hourly } from '../../src/lib/tideSheetData.ts'
 import { HOUSE_UA, houseFetch, localDay, minute, r1 } from './common.ts'
 
@@ -69,6 +72,16 @@ const sha = (() => {
     return null
   }
 })()
+
+/* NDBC's text, once; null when it did not answer (the call is frozen without the buoy, as the phone without one). */
+async function textOf(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+    return r.ok ? await r.text() : null
+  } catch {
+    return null
+  }
+}
 
 async function json(url: string): Promise<unknown> {
   for (let i = 0; i < 3; i += 1) {
@@ -180,6 +193,11 @@ for (const spot of RECORD_SPOTS) {
   const wind = parseHourly(await json(briefWindUrl(spot.at)), BRIEF_WIND_NAMES)
   const marine = spot.surf ? parseHourly(await json(marineUrl(spot.at)), MARINE_NAMES) : null
   const pick = tideStationOrder(spot.at, tideStations, 1)[0] ?? null
+  /* SIMPLE-8d-2i, 4: the phone's lean to the nearest buoy (anchored for 12 h when it holds, src/core/surfAnchor.ts); no buoy, the forecast alone, as before. */
+  const buoyPick = spot.surf ? (nearestBuoys(spot.at, 1, spot.facing)[0] ?? null) : null
+  const buoyTxt = buoyPick === null ? null : await textOf(`https://www.ndbc.noaa.gov/data/realtime2/${buoyPick.id}.txt`)
+  const specTxt = buoyPick === null ? null : await textOf(`https://www.ndbc.noaa.gov/data/realtime2/${buoyPick.id}.spec`)
+  const lean = marine === null ? null : recordSurfLean(marine, wind, buoyPick, buoyTxt, specTxt === null ? null : parseSpec(specTxt), spot.facing, NO_HISTORY, beachFactorAt(spot.at), now)
 
   for (const d of due) {
     const lead: Lead = { frozenAt: minute(now), hoursAhead: r1((d.at.getTime() - now.getTime()) / 3_600_000), sha, runs }
@@ -215,7 +233,7 @@ for (const spot of RECORD_SPOTS) {
       lead.tempF = c === null ? null : r1((c * 9) / 5 + 32)
       lead.rainPct = valueAt(wind, 'precipitation_probability', d.at)
       if (spot.surf && marine !== null) {
-        const h = rangeHourAt(marine, wind, d.at, spot.facing, NO_HISTORY, beachFactorAt(spot.at))
+        const h = rangeHourAt(marine, wind, d.at, spot.facing, NO_HISTORY, beachFactorAt(spot.at), lean)
         const raw = valueAt(marine, 'wave_height', d.at)
         lead.surf = h === null ? null : { lowFt: r1(h.range.lowFt), highFt: r1(h.range.highFt), centerFt: r1(h.range.centerFt), rating: h.quality, tag: h.tag, periodS: r1(h.periodS), fromDeg: Math.round(h.fromDeg), rawFt: raw === null ? null : r1(raw * FT) }
       }

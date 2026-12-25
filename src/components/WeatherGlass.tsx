@@ -45,6 +45,7 @@ import { SkyGlass } from './SkyGlass.tsx'
 import { WEATHER_HERO_SPOT } from '../config/flags.ts'
 import { DaysPage, ModelsPage } from './WeatherPages.tsx'
 import '../styles/weather-glass.css'
+import { SunSlotIcon } from './SunSlotIcon.tsx'
 
 /*
  * THE WEATHER PAGE, "SKY GLASS" (Batch SIMPLE-7, Section 1, W1; mockup
@@ -518,7 +519,8 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
               return (
                 <li key={`sun${c.at}`} className="wglass__hour wglass__hour--sun" data-sun={c.word}>
                   <span className="wglass__at">{clock(new Date(c.at)).replace(/ [AP]M$/, '')}</span>
-                  <SkyIconFilled icon="sun" className="wglass__icon" />
+                  {/* SIMPLE-8d-2i, 8: the horizon sun Home's strip draws, never a full sun in an overcast row. */}
+                  <SunSlotIcon rising={c.word === 'rise'} className="wglass__sunslot" />
                   <span className="wglass__t">{c.word}</span>
                 </li>
               )
@@ -528,7 +530,7 @@ export function WeatherGlass({ venue, placeName, timeZone, units, now, layout, a
             /* The strip's Now is the header's one sky word (its icon), never a second reading; later hours are the forecast's. */
             const cc = isNow && cond?.icon != null ? { icon: cond.icon } : skyAt(t)
             /* SIMPLE-8b (decided 10 Dec): each hour with rain (the nowcast's, the forecast's sky or amount) shows its own rain icon and chance, the home strip's rule (src/core/homeWeather.ts rainHour); a dry hour its chance from RAIN_SHOW_PCT, the home's one threshold (SIMPLE-8c, 0: 11 Dec, it was 10% here). */
-            const r = rainHourHere(wx, c.at, now, cc?.icon ?? null, nowcastBars)
+            const r = rainHourHere(wx, c.at, now, cc?.icon ?? null, nowcastBars, rainingNow)
             const on = !isNow && picked === c.at
             const label = isNow ? 'Now' : formatShortHour(new Date(c.at), timeZone)
             return (

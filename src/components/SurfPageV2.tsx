@@ -5,6 +5,7 @@ import { venueToday } from '../core/eventDay.ts'
 import { PROVISIONAL_BELOW, regionEvidence, regionOf } from '../core/beachFactor.ts'
 import { BEACH_CAP } from '../core/surf.ts'
 import { LEAN_CAP_FT, SURF_FADE_MS } from '../core/surfNowcast.ts'
+import { anchorLine, ANCHOR_FADE_MS, ANCHOR_PERIOD_S } from '../core/surfAnchor.ts'
 import { CHOP_WIND_KT } from '../core/surfCall.ts'
 /* The pill's colour by quality (Fair the board's teal, Good its amber, the rest plain): one mapping with the Week bars, src/core/surfWeekRows.ts. */
 import { surfQualityTone } from '../core/surfWeekRows.ts'
@@ -115,7 +116,7 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   const camNear = sea.facing === null ? null : (camsNear(spot, 'surf', COAST_CAMS, null, sea.facing)[0] ?? null)
   const cam = camNear === null ? null : { ...camNear, km: distanceMeters(venue, camNear.cam.at) / 1000 }
   const tide = useTide(venue, now)
-  const how = <SurfHow sea={sea} stats={skill.stats} away={awayWords} placeName={placeName} spot={spot} today={venueToday(now, timeZone)} />
+  const how = <SurfHow sea={sea} stats={skill.stats} away={awayWords} placeName={placeName} spot={spot} today={venueToday(now, timeZone)} now={now} />
 
   /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */
   const measured = surf.measured ?? null
@@ -428,14 +429,17 @@ function BuoyCard({ buoy, facing, factor, read, now, clock }: { buoy: BuoyReadin
 
 /* ------------------------------------------------------------ how we got this */
 
-export function SurfHow({ sea, stats, away, placeName, spot, today }: { sea: SurfSea; stats: SpotStats; away: { name: string; far: string } | null; placeName: string; spot?: LatLon; today?: string }) {
+export function SurfHow({ sea, stats, away, placeName, spot, today, now }: { sea: SurfSea; stats: SpotStats; away: { name: string; far: string } | null; placeName: string; spot?: LatLon; today?: string; now?: Date }) {
   const region = spot === undefined ? null : regionOf(spot)
   /* Batch DRONE, Section 1.7: this phone's week of calls against each day's own (src/core/weekBias.ts). */
   const bias = spot === undefined || today === undefined ? null : weekBias(readWeekLog(spotKey(spot)), today)
   const evidence = regionEvidence(region)
   const b = sea.buoy?.status === 'ok' ? sea.buoy : null
+  /* SIMPLE-8d-2i, 4: the anchor to one buoy, said with its name and its figure here (src/core/surfAnchor.ts anchorLine); the same lean the page's read takes. */
+  const anchored = now === undefined || sea.marine === null ? null : anchorLine(buoyLean(sea.marine, sea.wind, sea.buoy, sea.facing, stats, sea.factor ?? BEACH_CAP, now.getTime(), sea.buoys ?? [], sea.shelter ?? null))
   return (
     <>
+      {anchored === null ? null : <p data-surf-anchor="">{anchored}.</p>}
       {away === null ? null : (
         <p>
           Spot: {away.name}, the nearest surf beach, {away.far} from {placeName}. Its sea, its numbers.
@@ -448,7 +452,7 @@ export function SurfHow({ sea, stats, away, placeName, spot, today }: { sea: Sur
         {sea.facing === null ? '' : ` facing ${compass(sea.facing)}`}: a short-period sea breaks smaller (about {Math.round(periodShare(PERIOD_SHORT_S) * 100)}% of its height at {PERIOD_SHORT_S} s, less below, all of it from {PERIOD_LONG_S} s), a sea at an angle reaches the beach with less of its energy (none from about {PART_GONE_DEG}° off). The parts combine by energy, times {(sea.factor ?? BEACH_CAP).toFixed(2)}: {region === null ? 'no region with a look at the beach yet' : `${region.name}, from ${evidence.looks} ${evidence.looks === 1 ? 'look' : 'looks'} at the beach set against the buoy${evidence.provisional ? `, provisional until ${PROVISIONAL_BELOW}` : ''}`}
         {sea.shelter == null ? '' : '; a jetty here, its size and its lee from the looks kept for it'}.
       </p>
-      <p>Now and the next {SURF_FADE_MS / 3_600_000} h: the forecast leans to the buoys' face here, each buoy worked the same way, weighed by how much of its sea heads for this beach; all the way at the reading and back to the forecast {SURF_FADE_MS / 3_600_000} h after it, and never more than {LEAN_CAP_FT} ft when the buoys disagree with each other or the forecast. The tag reads the leaned number.</p>
+      <p>Now and the next {SURF_FADE_MS / 3_600_000} h: the forecast leans to the buoys' face here, each buoy worked the same way, weighed by how much of its sea heads for this beach; all the way at the reading and back to the forecast {SURF_FADE_MS / 3_600_000} h after it, and never more than {LEAN_CAP_FT} ft when the buoys disagree with each other or the forecast. When the nearest buoy is fresh, its sea here is swell heading for this beach, no other buoy reads more than a foot from it, and its period is within {ANCHOR_PERIOD_S} s of the forecast swell's, the hours are anchored to its own figure here instead: all of it at the reading, none {ANCHOR_FADE_MS / 3_600_000} h after. The tag reads the leaned number.</p>
       <p>
         Likely range: the spread is {SURF_SPREAD_SOURCE}, with this spot's error against the buoy ({UNTESTED_ERROR_FT} ft assumed until it has a record). At least {BAND_FLOOR_FT} ft each way.
       </p>

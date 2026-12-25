@@ -70,6 +70,8 @@ export interface StripIn {
   hours?: number
   /** SIMPLE-8, 4.8: the nowcast's quarter hours (src/core/rainNow.ts bars: start ms, mm), so an hour it says rains shows rain. */
   nowcast?: readonly { from: number; mm: number | null }[] | null
+  /** SIMPLE-8d-2i, 9: the nowcast says it is raining at the spot now (src/core/rainNow.ts state 'raining'): the Now slot says "Rain", never a chance. */
+  rainingNow?: boolean
 }
 
 /**
@@ -160,7 +162,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
     const wall = wallClock(new Date(at), i.timeZone)
     /* SIMPLE-8, 4.8: an hour the nowcast says rains shows rain, and the forecast's own chance whatever it is (never a number made up for it). SIMPLE-8b: so does every later hour the forecast rains in (rainHour). */
     /* Now is the observed sky's (the one sky word and the radar's nowcast), never the forecast's amount over it. */
-    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at), now: first })
+    const r = rainHour({ icon: v.icon, pct: v.rainPct, mm: first ? null : (v.mm ?? null), nowcastWet: nowcastWetHour(i.nowcast, at) || (first && i.rainingNow === true), now: first })
     return {
       kind: 'hour',
       at,

@@ -138,9 +138,10 @@ describe('the Weather page is Sky Glass (W1)', () => {
   it('every sky icon on the page is the filled, coloured kind (never the browser\'s black)', () => {
     for (const layout of ['page', 'home'] as const) {
       const h = page({ layout })
-      const icons = [...h.matchAll(/<svg class="([^"]*wglass__(?:icon|dayicon)[^"]*)"/g)].map((m) => m[1])
+      /* SIMPLE-8d-2i, 8: the sunrise or sunset slot is Home's horizon sun (SunSlotIcon, stroked in the sun's colour), not a sky icon. */
+      const icons = [...h.matchAll(/<svg class="([^"]*wglass__(?:icon|dayicon|sunslot)[^"]*)"/g)].map((m) => m[1])
       expect(icons.length, layout).toBeGreaterThan(0)
-      for (const c of icons) expect(c, layout).toMatch(/^skyfill /)
+      for (const c of icons) expect(c, layout).toMatch(/^skyfill |^wglass__sunslot$/)
       expect(h, layout).not.toMatch(/<svg class="wglass__icon"/)
     }
   })

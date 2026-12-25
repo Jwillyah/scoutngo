@@ -101,3 +101,18 @@ describe('cleanups: the tile says a thing once', () => {
     expect(surfTileLine(null, 'ankle high · 8 s')).toBe('ankle high · 8 s')
   })
 })
+
+/* SIMPLE-8d-2i, 6: one today mark and one best mark, whatever the NWS days (tests/galeDayB8d2i.test.ts holds the CSS to one meaning). */
+describe('one today and one best on the strip', () => {
+  it('Thu today, Fri best, the NWS on Thu, Fri and Sat said in words', () => {
+    const call = (words: string, quality: string) => ({ words, quality, confidence: 'firm' as const })
+    const dates = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30']
+    const week: StripDayIn[] = dates.map((date, i) => ({ date, call: i === 1 ? call('3–4 ft', 'Fair') : call('1–2 ft', 'Poor'), centerFt: i === 1 ? 3.5 : 1.5 }))
+    const nws = new Map([dates[0], dates[1], dates[2]].map((d) => [d, ['Small Craft Advisory']]))
+    const h = renderToStaticMarkup(<SurfWeekStrip strip={weekStrip(week, nws)} onDay={() => {}} />)
+    expect(h.match(/data-today="true"/g)?.length).toBe(1)
+    expect(h.match(/data-best="true"/g)?.length).toBe(1)
+    expect(h.match(/data-nws="true"/g)?.length).toBe(3)
+    expect(h).toMatch(/data-strip-day="2026-12-24" data-today="true"/)
+  })
+})

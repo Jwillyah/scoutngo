@@ -16,10 +16,12 @@
  * The model proposes, code computes: every direction here is a bearing the
  * code worked out from coordinates, never a word anybody handed it.
  */
+/* SIMPLE-8d-2i, 9: the one word for each intensity, Home's and the Weather page's. */
+import { rainWord } from './rainIntensity.ts'
 import { compassPoint, compassPoint8 } from './field.ts'
 import { bearingBetween, distanceMeters, type LatLon } from './geo.ts'
 import { CALM_WORD_KT, gustSaid, HIGH_ONLY_UNDER } from './markerReadout.ts'
-import { mmhIntensity, type Intensity, type RainNow } from './rainNow.ts'
+import { mmhIntensity, type RainNow } from './rainNow.ts'
 import { formatShortClock, formatShortHour, zoneDateFormatter } from './timezone.ts'
 
 export type MapLayer = 'wind' | 'radar' | 'clouds'
@@ -222,7 +224,6 @@ export function windBubble(speed: number | null, fromDeg: number | null, gust: n
 /** Under this many mm/h the model's rain is no rain (a trace is not a shower). */
 export const RAIN_FROM_MMH = 0.1
 const WORD8: Record<string, string> = { N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest' }
-const rainWord = (i: Intensity): string => (i === 'light' ? 'Light rain' : i === 'moderate' ? 'Rain' : 'Heavy rain')
 /** "0.04 in/h", "0.1 in/h", "1.2 mm/h". */
 export function rainRate(mmh: number, inches: boolean): string {
   if (!inches) return `${mmh < 10 ? mmh.toFixed(1) : Math.round(mmh)} mm/h`

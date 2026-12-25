@@ -43,6 +43,14 @@ export interface StripDay {
   word: string
   /** Morning, midday, afternoon: each part's step, null where none of its hours was called. */
   parts: (QualityStep | null)[]
+  /*
+   * SIMPLE-8d-2i, 6: ONE today mark and ONE best mark, the same on Home and
+   * the Surf page. 24 Dec 12:49 the Home strip boxed the best day (Thu) while
+   * the Surf page boxes today, and the NWS days wore orange arcs (Fri, Sat)
+   * read as two more bests. Now the box is today's on both, the best day is
+   * an underline on both, and an NWS day says "NWS" in words only.
+   */
+  today: boolean
   best: boolean
   /** The NWS alerts in force that day, as the NWS names them; empty: none seen (never "clear"). */
   advisories: string[]
@@ -69,6 +77,7 @@ export function weekStrip(week: readonly StripDayIn[], advisories: ReadonlyMap<s
       step,
       word: d.call === null ? '' : step === null ? d.call.quality : stepWord(step),
       parts: d.call === null || d.parts === undefined ? [null, null, null] : d.parts.map((p) => p.step),
+      today: i === 0,
       best: i === best,
       advisories: advisories.get(d.date) ?? [],
     }

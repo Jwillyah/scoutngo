@@ -18,20 +18,27 @@ export function useRainGrid(venue: LatLon | null, at: Date | null, timeZone: str
   return useRainGridState(venue, at, timeZone, on).cells
 }
 
+/** SIMPLE-8d-2i, 7: the grid's span for the view, from src/core/rainGridSpan.ts; absent, the spot's own grid. */
+export interface RainGridSpan {
+  centre: LatLon
+  halfSpanMeters: number
+}
+
 /*
  * SIMPLE-8d-0, 3b: the same cells, and whether the grid's request FAILED
  * (answered, but not with cells), so the bubble can say "Rain map didn't
  * load" and never "Dry here" over a map with nothing drawn. Still asking is
  * neither (cells null, failed false).
  */
-export function useRainGridState(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean): { cells: ForecastCell[] | null; failed: boolean } {
+export function useRainGridState(venue: LatLon | null, at: Date | null, timeZone: string | null, on: boolean, span: RainGridSpan | null = null): { cells: ForecastCell[] | null; failed: boolean } {
   const hour = at === null ? null : Math.floor(at.getTime() / 3_600_000)
-  const key = !on || venue === null || hour === null || timeZone === null ? null : `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}|${hour}`
+  const centre = span?.centre ?? venue
+  const key = !on || centre === null || hour === null || timeZone === null ? null : `${centre.lat.toFixed(3)},${centre.lon.toFixed(3)}|${span?.halfSpanMeters ?? ''}|${hour}`
   const [got, setGot] = useState<{ key: string; cells: ForecastCell[] | null } | null>(null)
   useEffect(() => {
-    if (key === null || venue === null || hour === null || timeZone === null) return
+    if (key === null || centre === null || hour === null || timeZone === null) return
     let live = true
-    void fetchCloudGrid(venue, new Date(hour * 3_600_000 + 1_800_000), timeZone)
+    void fetchCloudGrid(centre, new Date(hour * 3_600_000 + 1_800_000), timeZone, fetch, span?.halfSpanMeters)
       .then((r) => {
         if (live) setGot({ key, cells: r.status === 'ok' ? r.cells.map((c) => ({ at: c.at, cover: c.cover, wind: c.wind, rain: c.rain })) : null })
       })

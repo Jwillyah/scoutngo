@@ -16,6 +16,9 @@ import { buoySeaKinds, buoySeaParts, forecastSeaKinds, seaEnergyAtBeach, seaFace
 import { nowcastAt, type StationObs } from '../core/nowcast.ts'
 import { buoyFaceFt, correctedRange, type SkillSample, type SpotStats, type SurfRange } from '../core/spotSkill.ts'
 import { buoyConsensus, cappedMiss, LEAN_CAP_FT, leanRange, surfLean, type SurfLean } from '../core/surfNowcast.ts'
+import { anchorHolds, anchorLean } from '../core/surfAnchor.ts'
+import { buoyCalled } from '../core/stationNames.ts'
+import { shortBuoyName } from './buoyPageWords.ts'
 import { peakHour, seaSpreadFt } from '../core/surfRange.ts'
 import { asSwellPart, drivingPeriodS, forecastParts } from '../core/surfReads.ts'
 import { zonedTimeToUtc } from '../core/timezone.ts'
@@ -201,6 +204,16 @@ export function buoyLean(marine: Hourly, wind: Hourly | null, buoy: BuoyReading 
   const raw = surfLean(buoyConsensus(faces), centre, at)
   if (raw === null || centre === null) return raw
   const floor = -(1 - FLOOR_SHARE) * centre
+  /* SIMPLE-8d-2i, 4: a fresh buoy measuring the forecast's own swell anchors the next hours to its face here, uncapped (src/core/surfAnchor.ts). */
+  const own = buoyFaceWeighed(buoy, facing, factor)
+  const reach = seaReach(buoySeaParts(buoy), facing)
+  const othersFt = fresh.map((b) => buoyFaceWeighed(b, facing, factor)?.faceFt).filter((f): f is number => f !== undefined)
+  const swellOwn = windSeaDominates(seaEnergyAtBeach(buoySeaKinds(buoy), facing, factor)) === false
+  if (own !== null && anchorHolds({ ageMs: now - at, buoyPeriodS: buoy.periodS, forecastPeriodS: there?.periodS ?? null, swellLed: swellOwn, reach, faceFt: own.faceFt, othersFt })) {
+    const face = own.faceFt
+    const anchored = anchorLean(face, centre, at, { called: buoyCalled(shortBuoyName(buoy), buoy.buoy.id), faceFt: face }, floor)
+    if (anchored !== null) return anchored
+  }
   /* SIMPLE-7b (8 Dec, VB): past the cap, only as far as the buoys' sea at the beach is swell (src/core/surfNowcast.ts cappedMiss). */
   return { ...raw, missFt: Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt), swellLed, buoysSwellShare(faces))) }
 }

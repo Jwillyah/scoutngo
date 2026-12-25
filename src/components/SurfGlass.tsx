@@ -226,7 +226,8 @@ function WeekRange({ week, picked = null }: { week: SurfRead['week']; picked?: s
             {/* SIMPLE-8d-2, 3: the day the home's strip opened the page on, outlined as today is. */}
             {d.date === picked && i !== 0 ? <rect className="sglass__wtoday" x={cx - col / 2 + 1.5} y={1} width={col - 3} height={WH - 2} rx={8} data-picked-day /> : null}
             {c === null || lo === null || hi === null ? null : <rect className="sglass__wbar" x={cx - bw / 2} y={hi} width={bw} height={Math.max(bw, lo - hi)} rx={bw / 2} data-sq={step ?? undefined} data-quality={c.quality} />}
-            {i === pick && c !== null && lo !== null && hi !== null ? <rect className="sglass__wbest" x={cx - bw / 2 - 2.5} y={hi - 2.5} width={bw + 5} height={Math.max(bw, lo - hi) + 5} rx={bw / 2 + 2.5} data-pick /> : null}
+            {/* SIMPLE-8d-2i, 6: the best day's mark is the Home strip's, an underline at the column's foot (the box is today's). */}
+            {i === pick && c !== null ? <rect className="sglass__wbest" x={cx - col / 4} y={WH - 3} width={col / 2} height={2} rx={1} data-pick /> : null}
             {c === null || d.parts === undefined ? null : (
               <g data-parts={d.date} aria-hidden="true">
                 {d.parts.map((pt, k) => (

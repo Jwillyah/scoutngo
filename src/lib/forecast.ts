@@ -531,6 +531,8 @@ export async function fetchCloudGrid(
   when: Date,
   timeZone: string,
   fetchImpl: typeof fetch = fetch,
+  /* SIMPLE-8d-2i, 7: the forecast rain asks the view's span (src/core/rainGridSpan.ts); the Clouds and Wind layers the spot's 75 km. */
+  halfSpanMeters?: number,
 ): Promise<CloudGridResult> {
   const ahead = daysAhead(when, new Date())
   if (ahead > FORECAST_HORIZON_DAYS) {
@@ -540,7 +542,7 @@ export async function fetchCloudGrid(
     }
   }
 
-  const points = cloudGridPoints(centre)
+  const points = halfSpanMeters === undefined ? cloudGridPoints(centre) : cloudGridPoints(centre, undefined, halfSpanMeters)
   const params = new URLSearchParams({
     latitude: points.map((p) => p.at.lat.toFixed(2)).join(','),
     longitude: points.map((p) => p.at.lon.toFixed(2)).join(','),

@@ -5,6 +5,7 @@
  * rangeMiss), so the record and the phone can never grade one call two ways.
  */
 import { surfSize, type SurfSize } from '../surf.ts'
+import { MODERATE_MMH } from '../rainNow.ts'
 import { callGrade, rangeMiss, type CallGrade } from '../skyStep.ts'
 import type { SkyCallRec, SurfCallRec, TideTurn, WindCallRec } from './calls.ts'
 
@@ -106,6 +107,25 @@ export function gradeRain(chancePct: number, rained: boolean): { brier: number; 
   const p = Math.min(1, Math.max(0, chancePct / 100))
   const o = rained ? 1 : 0
   return { brier: round4((p - o) ** 2), hit: p >= 0.5 === rained }
+}
+
+/*
+ * THE RAIN HOUR BY ITS OBSERVED AMOUNT (SIMPLE-8d-2i, 9; 24 Dec: the 1 PM
+ * hour was called 47% and it rained hard at the beach by 1:07). The truth is
+ * the airport's ASOS hourly precipitation (p01i, inches, the hour ending at
+ * its time; scripts/record/truth.ts asks ASOS already). Rain is any measured
+ * amount, heavy is the AMS line MODERATE_MMH (7.6 mm, 0.30 in) or more in the
+ * hour. A call under 50% for an hour that rained is a miss low, heavy or not;
+ * at 50% or more for a dry hour, a miss high. Null when the amount is not
+ * known: never graded dry.
+ */
+export const RAIN_HEAVY_MM = MODERATE_MMH
+export function gradeRainHour(chancePct: number, precipIn: number | null): { brier: number; hit: boolean; miss: 'low' | 'high' | null; heavy: boolean } | null {
+  if (precipIn === null || !Number.isFinite(precipIn) || precipIn < 0 || !Number.isFinite(chancePct)) return null
+  const mm = precipIn * 25.4
+  const rained = mm > 0
+  const g = gradeRain(chancePct, rained)
+  return { ...g, miss: g.hit ? null : rained ? 'low' : 'high', heavy: mm >= RAIN_HEAVY_MM }
 }
 
 /* ------------------------------------------------------------- tide */

@@ -39,6 +39,7 @@ import { compassPoint } from './field.ts'
 import { latLonPixel, nearestEcho, RAIN_DBZ, type Grid, type Track } from './stormCells.ts'
 import { formatClock } from './timezone.ts'
 import { airportName } from './stationNames.ts'
+import { HEAVIER_KM, heavier, intensityNow, rainWord } from './rainIntensity.ts'
 
 /** 15 miles. */
 export const NEAR_KM = 24.14
@@ -80,6 +81,8 @@ export interface RadarSample {
   nearest: { km: number; bearingDeg: number } | null
   /** Where the rain is going and how fast; null when unknown or still. */
   motion: { towardDeg: number; kmh: number } | null
+  /** SIMPLE-8d-2i, 9: the heaviest echo up the motion within HEAVIER_KM, and how far; null or absent when none or no motion. */
+  ahead?: { dbz: number; km: number } | null
 }
 
 export interface QuarterIn {
@@ -120,6 +123,8 @@ export interface RainNow {
   bars: RainBar[]
   /** What decided it, in words: "KORF -RA 11:36 PM", "radar 34 dBZ at the spot", "forecast 0.3 mm by 2:15 PM". */
   by: string[]
+  /** SIMPLE-8d-2i, 9: when heavier rain than the model's is due at the spot (the radar's, up the motion within HEAVIER_KM), rounded to 5 min; else null. */
+  heavierAt?: Date | null
 }
 
 /* ---------------------------------------------------------------- radar */
@@ -165,7 +170,15 @@ export function radarMotion(tracks: readonly Track[]): { towardDeg: number; kmh:
 export function radarSample(grid: Grid, spot: LatLon, scanAt: Date, tracks: readonly Track[]): RadarSample {
   const motion = radarMotion(tracks)
   const up = motion === null ? null : destinationPoint(spot, (motion.towardDeg + 180) % 360, UPSTREAM_KM * 1000)
-  return { at: scanAt, spotDbz: dbzAt(grid, spot), upstreamDbz: up === null ? null : dbzAt(grid, up), nearest: nearestEcho(grid, spot, RAIN_DBZ), motion }
+  /* SIMPLE-8d-2i, 9: the heaviest rain coming, every 2 km up the motion to HEAVIER_KM. */
+  let ahead: { dbz: number; km: number } | null = null
+  if (motion !== null) {
+    for (let km = 2; km <= HEAVIER_KM; km += 2) {
+      const d = dbzAt(grid, destinationPoint(spot, (motion.towardDeg + 180) % 360, km * 1000))
+      if (d !== null && d >= RAIN_DBZ && (ahead === null || d > ahead.dbz)) ahead = { dbz: d, km }
+    }
+  }
+  return { at: scanAt, spotDbz: dbzAt(grid, spot), upstreamDbz: up === null ? null : dbzAt(grid, up), nearest: nearestEcho(grid, spot, RAIN_DBZ), motion, ahead }
 }
 
 /* ------------------------------------------------------------- the call */
@@ -218,7 +231,18 @@ export function rainNow(i: RainNowIn): RainNow {
   const moving = radar?.motion ?? null
 
   const known = fresh.length > 0 || radar !== null || bars.some((b) => b.mm !== null)
-  const base = { movingTowardDeg: moving?.towardDeg ?? null, bars, by }
+  /* SIMPLE-8d-2i, 9: the model's rate this quarter hour, and the radar's heavier rain coming within HEAVIER_KM. */
+  const nowBar = bars[0] !== undefined && bars[0].from.getTime() <= t ? bars[0] : null
+  const modelNow = nowBar === null || nowBar.mm === null || nowBar.mm <= 0 ? null : mmhIntensity(nowBar.mm * 4)
+  const ahead = radar?.ahead ?? null
+  const coming = (current: Intensity | null): Date | null => {
+    if (ahead == null || moving === null) return null
+    const i = dbzIntensity(ahead.dbz)
+    if (!heavier(i, modelNow) || (current !== null && !heavier(i, current))) return null
+    by.push(`radar ${Math.round(ahead.dbz)} dBZ ${Math.round(ahead.km / 1.609)} mi upstream`)
+    return five(t + (ahead.km / moving.kmh) * 3_600_000)
+  }
+  const base = { movingTowardDeg: moving?.towardDeg ?? null, bars, by, heavierAt: null as Date | null }
   if (!known) return { ...base, state: 'unknown', intensity: null, startsAt: null, endsAt: null, endsBy: false }
 
   /* Raining now: the nearest station that says so, or the radar over the spot. */
@@ -226,7 +250,8 @@ export function rainNow(i: RainNowIn): RainNow {
   if (st !== null || radarHere !== null) {
     if (st !== null) by.push(`${airportName(st.s.id)} ${st.tok}`)
     if (radarHere !== null) by.push(`radar ${Math.round(radarHere)} dBZ at the spot`)
-    const intensity = st !== null ? stationIntensity(st.tok as string) : dbzIntensity(radarHere as number)
+    /* SIMPLE-8d-2i, 9: the radar at the spot first, the model second, the station last (src/core/rainIntensity.ts intensityNow). */
+    const intensity = intensityNow(radarHere === null ? null : dbzIntensity(radarHere), modelNow, st === null ? null : stationIntensity(st.tok as string))?.intensity ?? 'light'
     /* The end: the first dry 15 minutes in the forecast after a wet one now; else the radar's gap upstream reaching the spot. */
     let endsAt: Date | null = null
     let endsBy = false
@@ -239,7 +264,7 @@ export function rainNow(i: RainNowIn): RainNow {
       endsBy = true
       by.push(`radar dry ${Math.round(UPSTREAM_KM / 1.609)} mi upstream`)
     }
-    return { ...base, state: 'raining', intensity, startsAt: null, endsAt, endsBy }
+    return { ...base, state: 'raining', intensity, startsAt: null, endsAt, endsBy, heavierAt: coming(intensity) }
   }
 
   /* Starting: the forecast's first wet 15 minutes; else the radar's upstream rain carried down the motion. */
@@ -265,13 +290,19 @@ export function rainNow(i: RainNowIn): RainNow {
   return { ...base, state: 'dry', intensity: null, startsAt: null, endsAt: null, endsBy: false }
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+/** SIMPLE-8d-2i, 9: "Heavier rain arriving ~1:00 PM"; null when none is due. */
+export function heavierWords(at: Date | null | undefined, timeZone: string): string | null {
+  return at == null ? null : `Heavier rain arriving ~${formatClock(at, timeZone)}`
+}
 
 /** "Light rain now · ends ~11:50 PM", "Rain starts ~2:15 PM · light", "Showers nearby · moving NE"; null when dry or unknown. */
 export function rainPhrase(r: RainNow, timeZone: string): string | null {
   if (r.state === 'raining') {
-    const what = `${cap(r.intensity ?? 'light')} rain now`
-    return r.endsAt === null ? what : `${what} · ends ${r.endsBy ? 'by ' : ''}~${formatClock(r.endsAt, timeZone)}`
+    /* SIMPLE-8d-2i, 9: the one word for the intensity (src/core/rainIntensity.ts rainWord), on every screen. */
+    const what = `${rainWord(r.intensity ?? 'light')} now`
+    const more = heavierWords(r.heavierAt, timeZone)
+    const head = r.endsAt === null ? what : `${what} · ends ${r.endsBy ? 'by ' : ''}~${formatClock(r.endsAt, timeZone)}`
+    return more === null ? head : `${head} · ${more}`
   }
   if (r.state === 'starting' && r.startsAt !== null) return `Rain starts ~${formatClock(r.startsAt, timeZone)}${r.intensity === null ? '' : ` · ${r.intensity}`}`
   if (r.state === 'nearby') return `Showers nearby${r.movingTowardDeg === null ? '' : ` · moving ${compassPoint(r.movingTowardDeg)}`}`

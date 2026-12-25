@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { beachFactorAt } from '../src/core/beachFactor.ts'
 import { buoyFaceFt } from '../src/core/spotSkill.ts'
 import { leanRange, SURF_FADE_MS, surfLeanWeight } from '../src/core/surfNowcast.ts'
+import { ANCHOR_FADE_MS } from '../src/core/surfAnchor.ts'
 import { SURF_SPOTS } from '../src/data/surfSpots.ts'
 import type { BuoyReading } from '../src/lib/buoy.ts'
 import { nearestBuoys } from '../src/lib/buoy.ts'
@@ -58,8 +59,9 @@ describe('the surf nowcast: the next 6 h lean to the buoy, then the model', () =
     expect(lean?.missFt).toBeGreaterThan(PULL_MAX_FT)
     expect(lean?.missFt).toBeCloseTo(face - (without?.centerFt as number), 1)
     const withBuoy = surfNowFrom(sea(buoy(at)), NO_STATS, new Date(NOW), TZ).now
-    /* Read at half past: 50 minutes after the reading, the lean is still 1 - 50/360. */
-    expect(withBuoy?.centerFt).toBeCloseTo((without?.centerFt as number) + (1 - 50 / 360) * (lean?.missFt as number), 6)
+    /* Read at half past: 50 minutes after the reading. SIMPLE-8d-2i, 4: this clean 12 s swell anchors the hours (src/core/surfAnchor.ts), fading over 12 h, so the lean is still 1 - 50/720. */
+    expect(lean?.fadeMs).toBe(ANCHOR_FADE_MS)
+    expect(withBuoy?.centerFt).toBeCloseTo((without?.centerFt as number) + (1 - 50 / 720) * (lean?.missFt as number), 6)
     expect(withBuoy?.tag).toBe('Fun')
     expect(withBuoy?.range.lowFt).toBeLessThanOrEqual(face)
   })

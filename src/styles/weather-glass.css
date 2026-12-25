@@ -129,6 +129,16 @@
   width: 24px;
   height: 24px;
 }
+/* SIMPLE-8d-2i, 8: the sunrise or sunset slot, Home's horizon sun (src/components/SunSlotIcon.tsx), drawn as Home draws it. */
+.wglass__sunslot {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .wglass__pct,
 .wglass__rain {
   min-height: 1em;

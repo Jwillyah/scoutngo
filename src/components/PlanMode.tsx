@@ -18,6 +18,7 @@ import { HoldTip, WeatherChips, WeatherMapCard } from './WeatherMapV3.tsx'
 import { holdTipSeen, markHoldTipSeen } from '../lib/holdTip.ts'
 import { clampTo, cloudBubble, dayHour, forecastRainBubbleOr, lessSure, liveRainBubble, MAX_AHEAD_MS, NOW_SLACK_MS, openingRange, rangeSpan, sourceTag, weekSnap, type MapLayer, type MapRange } from '../core/weatherMapV3.ts'
 import { useRainGridState } from '../lib/useRainGrid.ts'
+import { rainGridSpan } from '../core/rainGridSpan.ts'
 import { useFogRain } from '../lib/useFogRain.ts'
 import { hourlyAt } from '../lib/tideSheetData.ts'
 import { coastFacing } from '../lib/coast.ts'
@@ -2438,7 +2439,11 @@ export function PlanMode({
    * glow under the rain is gone, on every range).
    */
   const rainGridOn = v3On && weatherLayer === 'radar'
-  const { cells: rainCells, failed: rainGridFailed } = useRainGridState(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn)
+  /* SIMPLE-8d-2i, 7: the forecast rain's grid covers the view plus a 25% margin (src/core/rainGridSpan.ts), so its faded edge is off screen. */
+  const rainBox = useMemo(() => (venue === null ? null : rainGridSpan(viewBounds, venue)), [viewBounds, venue?.lat, venue?.lon]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rainBoxKey = rainBox === null ? null : `${rainBox.centre.lat},${rainBox.centre.lon},${rainBox.halfSpanMeters}`
+  const rainBoxKept = useMemo(() => rainBox, [rainBoxKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { cells: rainCells, failed: rainGridFailed } = useRainGridState(venue, rainGridOn ? (rainForecastOn ? scrubbedAt : stripNow) : null, venueWindow?.timeZone ?? null, rainGridOn, rainBoxKept)
   const underRain = useMemo(() => (!rainGridOn || rainCells === null || !rainForecastOn ? null : rainCells), [rainGridOn, rainForecastOn, rainCells])
   /* Live rain: the home's own reading (the same radar, stations and nowcast as its rain banner), at the marker. */
   const liveRain = useFogRain(radarLiveOn ? marker : null, stripNow, tz, { radar: layerNow?.radar ?? null })
