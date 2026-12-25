@@ -1,0 +1,429 @@
+diff --git a/src/core/nexradCoverage.ts b/src/core/nexradCoverage.ts
+index e9afbfa..885e409 100644
+--- a/src/core/nexradCoverage.ts
++++ b/src/core/nexradCoverage.ts
+@@ -53,13 +53,24 @@ export function nexradEstimateShare(km: number): number {
+   return Math.min(1, (km - NEXRAD_RANGE_KM) / NEXRAD_FEATHER_KM)
+ }
+ 
++/**
++ * RADAR ALONE, FADED INSIDE THE REACH (SIMPLE-8d-2e, 5.4): with the estimate
++ * off nothing past the range is drawn, and the radar's rain fades out over
++ * the last NEXRAD_FEATHER_KM inside it, so the ring is never a cut. 0 deeper
++ * than the feather, 1 at the range and past it.
++ */
++export function nexradRadarOnlyShare(km: number): number {
++  if (!(km > NEXRAD_RANGE_KM - NEXRAD_FEATHER_KM)) return 0
++  return Math.min(1, (km - (NEXRAD_RANGE_KM - NEXRAD_FEATHER_KM)) / NEXRAD_FEATHER_KM)
++}
++
+ /*
+  * A MAP TILE'S SHARE, PIXEL BY PIXEL. Web Mercator tile z/x/y split into
+  * size × size pixels, each pixel's centre its point. Only the radars that can
+  * reach the tile are measured: within the range and feather of the tile's
+  * corner furthest from it; a tile no radar reaches is all estimate.
+  */
+-export function nexradTileShares(z: number, x: number, y: number, size = 256): Float32Array {
++export function nexradTileShares(z: number, x: number, y: number, size = 256, radarOnly = false): Float32Array {
+   const n = 2 ** z
+   const out = new Float32Array(size * size)
+   const lonAt = (u: number) => (u / n) * 360 - 180
+@@ -76,6 +87,9 @@ export function nexradTileShares(z: number, x: number, y: number, size = 256): F
+   const reach = NEXRAD_RANGE_KM + NEXRAD_FEATHER_KM + halfDiag
+   const near = NEXRAD_SITES.filter(([, la, lo]) => greatCircleKm(cLat, cLon, la, lo) <= reach)
+   if (near.length === 0) return out.fill(1)
++  const share = radarOnly ? nexradRadarOnlyShare : nexradEstimateShare
++  /* A distance this short is 0 either way: no need to look for a nearer radar. */
++  const deep = radarOnly ? NEXRAD_RANGE_KM - NEXRAD_FEATHER_KM : NEXRAD_RANGE_KM
+   const lons = new Float64Array(size)
+   for (let i = 0; i < size; i += 1) lons[i] = lonAt(x + (i + 0.5) / size)
+   for (let j = 0; j < size; j += 1) {
+@@ -84,9 +98,9 @@ export function nexradTileShares(z: number, x: number, y: number, size = 256): F
+       let d = Infinity
+       for (const [, la, lo] of near) {
+         d = Math.min(d, greatCircleKm(lat, lons[i], la, lo))
+-        if (d <= NEXRAD_RANGE_KM) break
++        if (d <= deep) break
+       }
+-      out[j * size + i] = nexradEstimateShare(d)
++      out[j * size + i] = share(d)
+     }
+   }
+   return out
+diff --git a/src/lib/worldRain.ts b/src/lib/worldRain.ts
+index a5603c7..1d74c01 100644
+--- a/src/lib/worldRain.ts
++++ b/src/lib/worldRain.ts
+@@ -189,16 +189,22 @@ export function softenEstimate(rgba: Uint8ClampedArray, w: number, h: number, ra
+ }
+ 
+ /**
+- * THE ESTIMATE OFF (Batch SIMPLE-6, H8; the default): radar alone. Any pixel
+- * with a share of the estimate (past a radar's reach, the feather included)
+- * is cleared, so nothing the radars did not see is drawn. Returns how many
+- * pixels it cleared.
++ * THE ESTIMATE OFF (Batch SIMPLE-6, H8; the default): radar alone. Each
++ * pixel keeps alpha × (1 − weight), the weight radarOnlyWeights(): 1 past
++ * radar's reach (nothing drawn there at all), 0 well inside it, a ramp
++ * between (SIMPLE-8d-2e, 5.4). It was "any weight above 0 is cleared", and
++ * the boxed networks' weight is 0 to the box line and above 0 past it, so
++ * the rain stopped on a ruler-straight edge at each box (Canada's -140°
++ * and 49.5°N, Europe's -11° and 71°N, Japan's 127°: docs/design/
++ * 2026-12-22-radar-seams.md). Returns how many pixels it changed.
+  */
+ export function clearEstimate(rgba: Uint8ClampedArray, weight: Float32Array): number {
+   let changed = 0
+   for (let k = 0; k < weight.length; k += 1) {
+-    if (weight[k] <= 0 || rgba[k * 4 + 3] === 0) continue
+-    rgba.fill(0, k * 4, k * 4 + 4)
++    const w = weight[k]
++    if (w <= 0 || rgba[k * 4 + 3] === 0) continue
++    if (w >= 1) rgba.fill(0, k * 4, k * 4 + 4)
++    else rgba[k * 4 + 3] = Math.round(rgba[k * 4 + 3] * (1 - w))
+     changed += 1
+   }
+   return changed
+@@ -220,19 +226,61 @@ export const FEATHER_DEG = 1.5
+  * the other networks keep their boxes and FEATHER_DEG.
+  */
+ const BOXED = RADAR_COVER.filter((b) => !/\(MRMS\)/.test(b.name))
++const MRMS = RADAR_COVER.filter((b) => /\(MRMS\)/.test(b.name))
++const inMrms = (lon: number, lat: number) => MRMS.some((m) => lon >= m.west && lon <= m.east && lat >= m.south && lat <= m.north)
++/*
++ * POLISH-3 7: a box fades only toward an open edge. Where US radar (MRMS, read
++ * here by its NEXRAD sites) covers just across the line, as along Canada's
++ * south edge and its west edge by Alaska, the two networks meet and nothing
++ * fades: the 8d-2e ramp there left a dim band at 50°N that NEXRAD's own 60 km
++ * fade then stepped out of in 4 px at zoom 2 (tests/radarSeams.test.ts).
++ */
++function openDepth(b: (typeof RADAR_COVER)[number], lon: number, lat: number): number {
++  const e = 0.01
++  return Math.min(
++    inMrms(b.west - e, lat) ? Infinity : lon - b.west,
++    inMrms(b.east + e, lat) ? Infinity : b.east - lon,
++    inMrms(lon, b.south - e) ? Infinity : lat - b.south,
++    inMrms(lon, b.north + e) ? Infinity : b.north - lat,
++  )
++}
+ /* Held for the last tiles asked (every frame asks the same ones): a tile all one share is held as that number, a mixed one as its array (1 MB at 512 px, so only a few). */
+ const WEIGHTS_HELD = 128
+ const MIXED_HELD = 12
+ const weightsHeld = new Map<string, number | Float32Array>()
+ 
++/*
++ * THE FEATHER, SCALED TO THE DRAWN ZOOM (SIMPLE-8d-2e, 5.4). FEATHER_DEG is
++ * 1.5°: at zoom 2 a 256 px tile spans 90°, so 1.5° was 4 px of 256 and read
++ * as a line at world zoom. The ramp is never under FEATHER_TILE_SHARE of a
++ * tile's width (1/8: 64 px of the painted 512, 11.25° at zoom 2, 2.8° at
++ * zoom 4), and never under FEATHER_DEG (from zoom 5 on, as before).
++ */
++export const FEATHER_TILE_SHARE = 1 / 8
++export const featherDeg = (z: number): number => Math.max(FEATHER_DEG, (360 / 2 ** z) * FEATHER_TILE_SHARE)
++
+ /** How much of each pixel of a tile is the satellite's estimate, 0 (under radar) to 1, row by row. Read only: it may be held for the next frame. */
+ export function estimateWeights(z: number, x: number, y: number, size = 256): Float32Array {
+-  const key = `${z}/${x}/${y}/${size}`
++  return weightsOf(z, x, y, size, false)
++}
++
++/**
++ * Radar alone (the estimate off), how much of each pixel to take away, row by
++ * row: 1 past every radar's reach, 0 well inside it, and inside the edge a
++ * ramp, the boxes' over featherDeg(z) (at most half the box's short side, so
++ * its middle is whole) and NEXRAD's over its last NEXRAD_FEATHER_KM.
++ */
++export function radarOnlyWeights(z: number, x: number, y: number, size = 256): Float32Array {
++  return weightsOf(z, x, y, size, true)
++}
++
++function weightsOf(z: number, x: number, y: number, size: number, radarOnly: boolean): Float32Array {
++  const key = `${z}/${x}/${y}/${size}/${radarOnly ? 'radar' : 'estimate'}`
+   const got = weightsHeld.get(key)
+   if (typeof got === 'number') return new Float32Array(size * size).fill(got)
+   if (got !== undefined) return got
+-  const out = boxWeights(z, x, y, size)
+-  const nexrad = nexradTileShares(z, x, y, size)
++  const out = boxWeights(z, x, y, size, radarOnly)
++  const nexrad = nexradTileShares(z, x, y, size, radarOnly)
+   for (let k = 0; k < out.length; k += 1) out[k] = Math.min(out[k], nexrad[k])
+   const flat = out.every((v) => v === out[0])
+   weightsHeld.set(key, flat ? out[0] : out)
+@@ -243,9 +291,15 @@ export function estimateWeights(z: number, x: number, y: number, size = 256): Fl
+   return out
+ }
+ 
+-/** The share by the other networks' boxes alone. */
+-function boxWeights(z: number, x: number, y: number, size: number): Float32Array {
++/**
++ * The share by the other networks' boxes alone. The estimate on: 0 inside a
++ * box, rising to 1 over featherDeg(z) outside it. Radar alone: 1 outside
++ * every box, falling to 0 over the feather inside it, by the depth from the
++ * box's nearest edge.
++ */
++function boxWeights(z: number, x: number, y: number, size: number, radarOnly = false): Float32Array {
+   const n = 2 ** z
++  const feather = featherDeg(z)
+   const out = new Float32Array(size * size)
+   const lons = new Float64Array(size)
+   for (let i = 0; i < size; i += 1) lons[i] = ((x + (i + 0.5) / size) / n) * 360 - 180
+@@ -253,6 +307,17 @@ function boxWeights(z: number, x: number, y: number, size: number): Float32Array
+     const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + (j + 0.5) / size)) / n))) * 180) / Math.PI
+     for (let i = 0; i < size; i += 1) {
+       const lon = lons[i]
++      if (radarOnly) {
++        let w = 1
++        for (const b of BOXED) {
++          if (lon < b.west || lon > b.east || lat < b.south || lat > b.north) continue
++          const depth = openDepth(b, lon, lat)
++          const f = Math.min(feather, Math.min(b.east - b.west, b.north - b.south) / 2)
++          w = Math.min(w, Math.max(0, 1 - depth / f))
++        }
++        out[j * size + i] = w
++        continue
++      }
+       let d = Infinity
+       for (const b of BOXED) {
+         const dx = Math.max(b.west - lon, 0, lon - b.east)
+@@ -260,7 +325,7 @@ function boxWeights(z: number, x: number, y: number, size: number): Float32Array
+         d = Math.min(d, Math.hypot(dx, dy))
+         if (d === 0) break
+       }
+-      out[j * size + i] = Math.min(1, d / FEATHER_DEG)
++      out[j * size + i] = Math.min(1, d / feather)
+     }
+   }
+   return out
+@@ -548,13 +613,14 @@ export async function rainMaskProtocol(params: { url: string }, abort: AbortCont
+     const k = W / 256
+     clearRects(out.data, W, droppedPixels(t.z, t.x, t.y).map((q) => ({ x0: q.x0 * k, y0: q.y0 * k, x1: q.x1 * k, y1: q.y1 * k })))
+     /* H8: the estimate only outside radar's reach, and only when asked for; drawn softer with its dotted edge. */
+-    paintEstimate(out.data, W, H, estimateWeights(t.z, t.x, t.y, W), estimateAsked(params.url))
++    const on = estimateAsked(params.url)
++    paintEstimate(out.data, W, H, on ? estimateWeights(t.z, t.x, t.y, W) : radarOnlyWeights(t.z, t.x, t.y, W), on)
+   }
+   fine.g.putImageData(out, 0, 0)
+   return { data: await createImageBitmap(fine.c) }
+ }
+ 
+-/** The estimate on a painted tile: softened and dotted when on, taken away when off. */
++/** The estimate on a painted tile: softened and dotted when on (estimateWeights), and off faded out to nothing past radar's reach (radarOnlyWeights). */
+ export function paintEstimate(rgba: Uint8ClampedArray, w: number, h: number, weight: Float32Array, on: boolean): number {
+   return on ? softenEstimate(rgba, w, h, [], weight) : clearEstimate(rgba, weight)
+ }
+diff --git a/tests/radarSeams.test.ts b/tests/radarSeams.test.ts
+new file mode 100644
+index 0000000..596c179
+--- /dev/null
++++ b/tests/radarSeams.test.ts
+@@ -0,0 +1,135 @@
++import { describe, expect, it } from 'vitest'
++import { clearEstimate, estimateWeights, featherDeg, FEATHER_DEG, paintEstimate, RADAR_COVER, radarOnlyWeights } from '../src/lib/worldRain.ts'
++
++/*
++ * SIMPLE-8d-2e, 5.4: NO HARD CUT AT A RADAR BOX'S EDGE. With the satellite
++ * estimate off (the default) the painter cleared every pixel whose estimate
++ * weight was above 0, and the boxed networks' weight is 0 to the box line, so
++ * LibreWXR's rain stopped on a ruler-straight edge at each box (today's real
++ * z2 tiles: Europe -11° and 71°N, Canada -140° and 49.5°N, Japan 127°;
++ * docs/design/2026-12-22-radar-seams.md). Jwilly: feather the edge, and
++ * outside coverage show nothing at all. Here an even rain field over a whole
++ * tile, painted estimate off, read along a line across each box edge.
++ */
++const SIZE = 512
++const ALPHA = 200
++const rain = () => {
++  const px = new Uint8ClampedArray(SIZE * SIZE * 4)
++  for (let k = 0; k < SIZE * SIZE; k += 1) px.set([30, 120, 230, ALPHA], k * 4)
++  return px
++}
++const fx = (lon: number, z: number) => ((lon + 180) / 360) * 2 ** z
++const fy = (lat: number, z: number) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z
++const lonAt = (z: number, x: number, i: number) => ((x + (i + 0.5) / SIZE) / 2 ** z) * 360 - 180
++const latAt = (z: number, y: number, j: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + (j + 0.5) / SIZE)) / 2 ** z))) * 180) / Math.PI
++
++/** Alpha along a line across an edge: a row at `lat` (a box's west or east edge) or a column at `lon` (its north or south). */
++function across(z: number, edge: { lon?: number; lat?: number }, at: number, paint: (px: Uint8ClampedArray, z: number, x: number, y: number) => void) {
++  const x = Math.floor(edge.lon !== undefined ? fx(edge.lon, z) : fx(at, z))
++  const y = Math.floor(edge.lat !== undefined ? fy(edge.lat, z) : fy(at, z))
++  const px = rain()
++  paint(px, z, x, y)
++  const alpha: number[] = []
++  const where: number[] = []
++  if (edge.lon !== undefined) {
++    const j = Math.floor((fy(at, z) - y) * SIZE)
++    for (let i = 0; i < SIZE; i += 1) {
++      alpha.push(px[(j * SIZE + i) * 4 + 3])
++      where.push(lonAt(z, x, i))
++    }
++  } else {
++    const i = Math.floor((fx(at, z) - x) * SIZE)
++    for (let j = 0; j < SIZE; j += 1) {
++      alpha.push(px[(j * SIZE + i) * 4 + 3])
++      where.push(latAt(z, y, j))
++    }
++  }
++  const line = edge.lon ?? edge.lat!
++  const e = where.findIndex((v, k) => k > 0 && (where[k - 1] - line) * (v - line) <= 0)
++  return { alpha, where, e }
++}
++/** The largest step a ramp may take along the line: ALPHA over at least 16 px. */
++const RAMP_STEP = Math.ceil(ALPHA / 16)
++const steps = (a: number[]) => a.slice(1).map((v, k) => Math.abs(v - a[k]))
++const now = (px: Uint8ClampedArray, z: number, x: number, y: number) => paintEstimate(px, SIZE, SIZE, radarOnlyWeights(z, x, y, SIZE), false)
++/* The old rule, for the contrast: any weight above 0 cleared. */
++const old = (px: Uint8ClampedArray, z: number, x: number, y: number) => {
++  const w = estimateWeights(z, x, y, SIZE)
++  for (let k = 0; k < w.length; k += 1) if (w[k] > 0) px.fill(0, k * 4, k * 4 + 4)
++}
++
++/* Each boxed network's edges, where the far side has no other radar: [name, its box, the edge, a point along it]. */
++type Box = (typeof RADAR_COVER)[number]
++const canada = RADAR_COVER.find((b) => b.name.startsWith('Canada'))!
++const europe = RADAR_COVER.find((b) => b.name.startsWith('Europe'))!
++const EDGES: [string, Box, { lon?: number; lat?: number }, number][] = [
++  ['Canada east, -52°', canada, { lon: canada.east }, 55],
++  ['Canada north, 60°N', canada, { lat: canada.north }, -100],
++  ['Canada south, 49.5°N, over the Atlantic', canada, { lat: canada.south }, -56],
++  ['Canada west, -140°', canada, { lon: canada.west }, 52],
++  ['Europe west, -11°', europe, { lon: europe.west }, 50],
++  ['Europe north, 71°N', europe, { lat: europe.north }, 20],
++]
++
++describe('radar seams: the estimate off fades to nothing inside a box edge, never a cut', () => {
++  it('the feather is scaled to the drawn zoom: an eighth of a tile at world zoom, never under FEATHER_DEG', () => {
++    expect(featherDeg(1)).toBe(22.5)
++    expect(featherDeg(2)).toBe(11.25)
++    expect(featherDeg(4)).toBe(2.8125)
++    expect(featherDeg(5)).toBe(FEATHER_DEG)
++    expect(featherDeg(9)).toBe(FEATHER_DEG)
++  })
++  for (const z of [2, 3, 4]) {
++    for (const [name, box, edge, at] of EDGES) {
++      it(`zoom ${z}, ${name}: a ramp, never a cut (every step along the line small), rising into the box, and nothing outside`, () => {
++        const { alpha, where, e } = across(z, edge, at, now)
++        expect(e, 'the line crosses the edge').toBeGreaterThan(0)
++        const line = edge.lon ?? edge.lat!
++        const inside = (k: number) => (edge.lon !== undefined ? where[k] >= box.west && where[k] <= box.east : where[k] >= box.south && where[k] <= box.north)
++        const half = Math.min(box.east - box.west, box.north - box.south) / 2
++        const f = Math.min(featherDeg(z), half)
++        const dir = inside(Math.min(alpha.length - 1, e + 1)) ? 1 : -1
++        /*
++         * POLISH-3 7 (the assertions corrected; the painter unchanged): the old rule put the whole rain alpha (200)
++         * in one pixel at the line. Now no step anywhere along the line is more than RAMP_STEP, the ramp's own
++         * pace (ALPHA spread over at least 16 px), so the edge reads as a fade.
++         */
++        const st = steps(alpha)
++        const big = st.map((v, q) => [v, q]).filter(([v]) => v > RAMP_STEP)
++        if (big.length > 0) console.log(`DEBUG z${z} ${name} line ${line} edge px ${e}: big steps`, big.slice(0, 6).map(([v, q]) => `${v}@${where[q].toFixed(2)}(${alpha[q]}->${alpha[q + 1]})`).join(' '))
++        expect(Math.max(...st)).toBeLessThanOrEqual(RAMP_STEP)
++        /* From the line into the box the rain only grows, out to a feather in (or the box's middle where the ramp is capped). */
++        const inward: number[] = []
++        for (let k = e; k >= 0 && k < alpha.length && inside(k) && Math.abs(where[k] - line) <= f; k += dir) inward.push(alpha[k])
++        for (let k = 1; k < inward.length; k += 1) expect(inward[k]).toBeGreaterThanOrEqual(inward[k - 1] - 1)
++        /* A full feather in, where the box is deep enough and the tile reaches, the radar's rain whole (to rounding). */
++        let k = e
++        while (k > 0 && k < alpha.length - 1 && !(inside(k) && Math.abs(where[k] - line) >= f)) k += dir
++        if (featherDeg(z) <= half && inside(k) && Math.abs(where[k] - line) >= f) expect(alpha[k]).toBeGreaterThanOrEqual(ALPHA - 2)
++        /* Across the line (out to two feathers, short of the next network), nothing at all. */
++        let outside = 0
++        for (let q = 0; q < alpha.length; q += 1) {
++          if (inside(q) || (q - e) * dir > 0 || Math.abs(where[q] - line) > 2 * f) continue
++          outside += 1
++          expect(alpha[q], `${where[q].toFixed(2)}°`).toBe(0)
++        }
++        expect(outside).toBeGreaterThan(0)
++      })
++    }
++  }
++  it('the old rule cut on the line: the whole rain alpha in one step at the edge', () => {
++    for (const [, , edge, at] of EDGES) {
++      const { alpha, e } = across(2, edge, at, old)
++      expect(Math.max(...steps(alpha).slice(Math.max(0, e - 3), e + 3))).toBe(ALPHA)
++    }
++  })
++  it('alpha × (1 − weight): radar kept, the ramp scaled, past radar cleared', () => {
++    const px = new Uint8ClampedArray(4 * 4)
++    for (let k = 0; k < 4; k += 1) px.set([40, 90, 220, 200], k * 4)
++    expect(clearEstimate(px, new Float32Array([0, 0.25, 0.75, 1]))).toBe(3)
++    expect([...px.slice(0, 4)]).toEqual([40, 90, 220, 200])
++    expect(px[7]).toBe(150)
++    expect(px[11]).toBe(50)
++    expect([...px.slice(12)]).toEqual([0, 0, 0, 0])
++  })
++})
+diff --git a/tests/rainEstimate.test.ts b/tests/rainEstimate.test.ts
+index 1bc12dd..64ed2c1 100644
+--- a/tests/rainEstimate.test.ts
++++ b/tests/rainEstimate.test.ts
+@@ -1,7 +1,7 @@
+ import { describe, expect, it } from 'vitest'
+-import { ESTIMATE_ALPHA, estimateAsked, estimateWeights, paintEstimate, RAIN_PROTOCOL_ESTIMATE, rainSourceOf, rainTemplate, realRainUrl } from '../src/lib/worldRain.ts'
++import { ESTIMATE_ALPHA, estimateAsked, estimateWeights, paintEstimate, radarOnlyWeights, RAIN_PROTOCOL_ESTIMATE, rainSourceOf, rainTemplate, realRainUrl } from '../src/lib/worldRain.ts'
+ import { frameTemplate } from '../src/lib/radarLayer.ts'
+-import { greatCircleKm, inNexradCoverage } from '../src/core/nexradCoverage.ts'
++import { greatCircleKm, inNexradCoverage, nearestNexrad, NEXRAD_FEATHER_KM, NEXRAD_RANGE_KM } from '../src/core/nexradCoverage.ts'
+ import { RADAR_CLOUD_UNDER } from '../src/config/flags.ts'
+ 
+ /*
+@@ -54,9 +54,11 @@ describe('the satellite estimate, off by default (H8)', () => {
+     for (let x = a.x; x <= b.x; x += 1) {
+       for (let y = a.y; y <= b.y; y += 1) {
+         const w = estimateWeights(z, x, y, SIZE)
++        /* SIMPLE-8d-2e, 5.4: off, the radar's rain fades out over the last NEXRAD_FEATHER_KM inside the range, and nothing past it. */
++        const wOff = radarOnlyWeights(z, x, y, SIZE)
+         const off = blotchy()
+         const on = blotchy()
+-        paintEstimate(off, SIZE, SIZE, w, false)
++        paintEstimate(off, SIZE, SIZE, wOff, false)
+         paintEstimate(on, SIZE, SIZE, w, true)
+         /* Every other pixel each way: the coverage is measured on its own for each. */
+         for (let j = 0; j < SIZE; j += 2) {
+@@ -68,7 +70,9 @@ describe('the satellite estimate, off by default (H8)', () => {
+               /* Under radar the service's pixel is radar: never softened, dotted or cleared as an estimate. */
+               inside += 1
+               expect(w[j * SIZE + i]).toBe(0)
+-              expect([...off.slice(k, k + 4)]).toEqual([...blotchy().slice(k, k + 4)])
++              const km = nearestNexrad(p.lat, p.lon)!.km
++              if (km <= NEXRAD_RANGE_KM - NEXRAD_FEATHER_KM) expect([...off.slice(k, k + 4)]).toEqual([...blotchy().slice(k, k + 4)])
++              else expect(off[k + 3]).toBeLessThanOrEqual(blotchy()[k + 3])
+             } else {
+               /* Past the radars' reach: nothing by default; on, softer than radar (the feather). */
+               past += 1
+@@ -97,12 +101,13 @@ describe('the satellite estimate, off by default (H8)', () => {
+     expect(off.every((v) => v === 0)).toBe(true)
+   })
+ 
+-  it('off clears every pixel with any share of the estimate, the feather included, and leaves radar alone', () => {
++  it('off keeps alpha × (1 − weight): radar alone whole, the ramp faded, nothing at weight 1 (SIMPLE-8d-2e, 5.4)', () => {
+     const px = new Uint8ClampedArray(4 * 4).fill(0)
+     for (let k = 0; k < 4; k += 1) px.set([40, 90, 220, 200], k * 4)
+     expect(paintEstimate(px, 2, 2, new Float32Array([0, 0.25, 0.75, 1]), false)).toBe(3)
+     expect([...px.slice(0, 4)]).toEqual([40, 90, 220, 200])
+-    expect([...px.slice(4)].every((v) => v === 0)).toBe(true)
++    expect([px[7], px[11]]).toEqual([150, 50])
++    expect([...px.slice(12)].every((v) => v === 0)).toBe(true)
+   })
+ 
+   it('the infrared picture is not drawn under the radar (RADAR_CLOUD_UNDER off)', () => {
+diff --git a/tests/rainPaint.test.ts b/tests/rainPaint.test.ts
+index c655744..88c1fd7 100644
+--- a/tests/rainPaint.test.ts
++++ b/tests/rainPaint.test.ts
+@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
+ import { fieldGrid, FIELD_PX, rainFieldPixels } from '../src/core/mapCloudField.ts'
+ import { forecastRainBubble, forecastRainBubbleOr, RAIN_MAP_FAILED } from '../src/core/weatherMapV3.ts'
+ import { cloudGridPoints } from '../src/core/cloudGrid.ts'
+-import { clearEstimate, dbzField, estimateWeights, paintField, RAIN_UPSAMPLE, softenField, upsampleField } from '../src/lib/worldRain.ts'
++import { clearEstimate, dbzField, paintField, radarOnlyWeights, RAIN_UPSAMPLE, softenField, upsampleField } from '../src/lib/worldRain.ts'
+ 
+ /*
+  * SIMPLE-8d-0, 3b: THE RAIN LAYER DRAWS WHAT THE BUBBLE SAYS. Phone 13 Dec
+@@ -37,7 +37,7 @@ function painted(z: number): number {
+   const W = 256 * RAIN_UPSAMPLE
+   const out = new Uint8ClampedArray(W * W * 4)
+   paintField(upsampleField(softenField(dbzField(fixtureTile(t.px, t.py), 'librewxr'), 256, 256), 256, 256, RAIN_UPSAMPLE), out)
+-  clearEstimate(out, estimateWeights(z, t.x, t.y, W))
++  clearEstimate(out, radarOnlyWeights(z, t.x, t.y, W))
+   let n = 0
+   for (let k = 3; k < out.length; k += 4) if (out[k] > 0) n += 1
+   return n
