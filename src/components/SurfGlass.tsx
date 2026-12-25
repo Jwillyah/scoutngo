@@ -33,6 +33,7 @@ import { surfSeaFresh, type SurfSea } from '../lib/useSurfSea.ts'
 import { MarineAlertLines } from './MarineAlertLines.tsx'
 import type { WaterState } from '../lib/waterTemp.ts'
 import { tideNoneWords, tideTable, type TideInfo } from '../lib/useTide.ts'
+import { buoyCard, chopLine } from '../core/buoyCard.ts'
 import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
 import { FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../core/lastLight.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -601,6 +602,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   const verdict = buoyVsForecastNow({ week: read.week, series: read.series, sea }, now)
   const face = verdict?.faceFt ?? null
   const vsForecast = verdict?.word ?? null
+  /* POLISH-3 0: the card leads with the sea heading for this beach; a wind sea blowing out to sea is its own line (src/core/buoyCard.ts). */
+  const card = buoy === null ? null : (verdict?.card ?? buoyCard(buoy, sea.facing))
   const buoyName = buoy === null ? null : buoy.buoy.name.replace(/\s*\(\d+\)\s*$/, '').replace(/,\s*[A-Z]{2}$/, '').trim()
   const rows = cams.list === null ? [] : camRows(cams.list, cams.picked, now, miles, heldHomeLine())
 
@@ -810,10 +813,15 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
             <p className="sglass__small">{sea.buoy === null ? 'Asking the nearest buoy…' : sea.buoy.status === 'ok' ? '' : sea.buoy.reason}</p>
           ) : (
             <>
-              <p className="sglass__big num" data-buoy-raw>
-                {metresToFeet(buoy.waveM).toFixed(1)} ft
+              <p className="sglass__big num" data-buoy-raw={metresToFeet(buoy.waveM).toFixed(1)} data-buoy-lead={card === null ? '' : card.lead.ft.toFixed(1)}>
+                {(card === null ? metresToFeet(buoy.waveM) : card.lead.ft).toFixed(1)} ft
               </p>
-              <p className="sglass__small">{[buoy.periodS === null ? null : `${Math.round(buoy.periodS)} s`, buoy.fromDeg === null ? null : compass(buoy.fromDeg)].filter((x) => x !== null).join(' ')}{` · ${readingAge(buoy.at, now)}`}</p>
+              <p className="sglass__small">{[card?.lead.periodS == null ? null : `${Math.round(card.lead.periodS)} s`, card?.lead.fromDeg == null ? null : compass(card.lead.fromDeg)].filter((x) => x !== null).join(' ')}{` · ${readingAge(buoy.at, now)}`}</p>
+              {card?.chop == null ? null : (
+                <p className="sglass__small" data-buoy-chop>
+                  {chopLine(card.chop)}
+                </p>
+              )}
               <p className="sglass__small" data-buoy-faces>
                 {face === null ? 'no period or direction: not set against the beach' : `≈ ${face.toFixed(1)} ft at this beach`}
               </p>

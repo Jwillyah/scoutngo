@@ -24,6 +24,7 @@ import { callOf, sideWord, type SurfDay } from './useSurfNow.ts'
 import type { SurfSea } from './useSurfSea.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
 import { buoyVerdict, type BuoyVerdict } from '../core/buoyHeadline.ts'
+import { buoyCard, type BuoyCard } from '../core/buoyCard.ts'
 import { surfSizeWords } from '../core/surfSizeWords.ts'
 
 const HOUR = 3_600_000
@@ -236,10 +237,13 @@ function buoyAgainstCall(week: readonly SurfDay[], series: readonly RangeHour[],
  * src/core/buoyHeadline.ts buoyVerdict. Null with no buoy reading or no beach
  * number (no facing, no period).
  */
-export function buoyVsForecastNow(read: { week: readonly SurfDay[]; series: readonly RangeHour[]; sea: Pick<SurfSea, 'buoy' | 'facing' | 'factor'> }, now: Date): (BuoyVerdict & { buoyId: string }) | null {
+export function buoyVsForecastNow(read: { week: readonly SurfDay[]; series: readonly RangeHour[]; sea: Pick<SurfSea, 'buoy' | 'facing' | 'factor'> }, now: Date): (BuoyVerdict & { buoyId: string; card: BuoyCard }) | null {
   const b = read.sea.buoy
   if (b === null || b.status !== 'ok') return null
   const face = buoyFaceFt(b, read.sea.facing, read.sea.factor ?? undefined)
   if (face === null) return null
-  return { ...buoyVerdict(face, buoyAgainstCall(read.week, read.series, b.at, now)), buoyId: b.buoy.id }
+  /* POLISH-3 0: a buoy whose sea mostly heads away from this beach (src/core/buoyCard.ts speaks) is not set against the forecast: no word. */
+  const card = buoyCard(b, read.sea.facing)
+  const v = buoyVerdict(face, buoyAgainstCall(read.week, read.series, b.at, now))
+  return { ...v, word: card.speaks ? v.word : null, buoyId: b.buoy.id, card }
 }

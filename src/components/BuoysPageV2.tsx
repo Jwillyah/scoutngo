@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { buoyCard, chopLine } from '../core/buoyCard.ts'
 import '../styles/surf.css'
 import type { LatLon } from '../core/geo.ts'
 import { factorHere } from '../lib/beachFactorHere.ts'
@@ -129,9 +130,11 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
       </div>
     )
   }
-  const how = [top.b.periodS === null ? null : `${Math.round(top.b.periodS)} s`, top.b.fromDeg === null ? null : `from the ${compass(top.b.fromDeg)}`].filter((x) => x !== null).join(' ')
   /* Batch NOW, Section 2.3: chop from behind the beach is said as such; its height is still the buoy's. */
   const out = blowingOut(top.b.fromDeg, facing)
+  /* POLISH-3 0: the header leads with the sea heading for this beach, a wind sea blowing out to sea its own words (src/core/buoyCard.ts). */
+  const card = buoyCard(top.b, facing)
+  const how = [card.lead.periodS === null ? null : `${Math.round(card.lead.periodS)} s`, card.lead.fromDeg === null ? null : `from the ${compass(card.lead.fromDeg)}`].filter((x) => x !== null).join(' ')
   /*
    * Batch SIMPLE-7, S2.4 (7 Dec: the big number and the card under it both said
    * 4.9 ft): the header says it once, "Cape Henry 4.9 ft · ≈ 2.3 ft at this
@@ -147,7 +150,7 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
       <div className="dbuoy__head" data-buoy-state="data">
         {near}
         <p className="dbuoy__headline" data-buoy-head={faceHere === null ? 'raw' : 'faces'}>
-          <span className="dbuoy__hname">{shortBuoyName(top.b)}</span> <span className="dbuoy__hft">{waveHeight(top.b.waveM, units)}</span>
+          <span className="dbuoy__hname">{shortBuoyName(top.b)}</span> <span className="dbuoy__hft" data-buoy-lead>{waveHeight(card.lead.ft / 3.28084, units)}</span>
           {faceHere === null ? null : (
             <span className="dbuoy__hbeach" data-buoy-faces>
               {' · '}≈ {beachHeight(faceHere, units)} at this beach
@@ -155,7 +158,7 @@ export function BuoysBody({ venue, placeName, timeZone, units, board, onRetry, m
           )}
         </p>
         <p className="dhead__line" data-buoy-out={out ? '' : undefined}>
-          {out ? 'Wind chop blowing out to sea · ' : ''}
+          {card.chop !== null ? `${chopLine(card.chop)} · ` : out ? 'Wind chop blowing out to sea · ' : ''}
           {/* SIMPLE-8, 3.4: the name above already says which buoy; its number only in the rows and How we got this, never "44099" here. */}
           {how === '' ? "The forecast's buoy" : `The forecast's buoy · ${how}`}
         </p>
@@ -220,7 +223,9 @@ function ForecastLine({ nearest, marine, marineFailed, facing, timeZone, units, 
      */
     /* Without the Surf page's read (a caller that passes none) the line is left out: no second answer, no false "did not say". */
     if (verdict === null && !hasRead) return null
-    if (verdict === null) line = asking ? 'Asking the sea forecast…' : `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
+    /* POLISH-3 0: most of the buoy's sea heads away from this beach, so it is not set against the forecast (src/core/buoyCard.ts speaks). */
+    if (verdict !== null && 'card' in verdict && (verdict as { card: { speaks: boolean } }).card.speaks === false) line = 'Mostly wind chop going out to sea here: not set against the forecast'
+    else if (verdict === null) line = asking ? 'Asking the sea forecast…' : `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
     else if (verdict.word === null || verdict.forecast === null) line = `The forecast did not say for ${formatClock(nearest.at, timeZone, units.clock)}`
     else {
       said = { word: verdict.word, forecast: verdict.forecast }

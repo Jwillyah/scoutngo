@@ -1,0 +1,8 @@
+{
+  "source": "NDBC 44099 (Cape Henry, VA) spectral summary, https://www.ndbc.noaa.gov/data/realtime2/44099.spec, asked 25 Dec 2026 about 11:30 EST with the house User-Agent; rows as published. 11:15 AM EST is 16:15 UTC: the latest row the card had was 15:26 (its 5.9 ft, 5 s, MWD 325).",
+  "rows": [
+    { "utc": "2026-12-24T17:26", "WVHT": 2.3, "SwH": 1.2, "SwP": 11.8, "WWH": 2.0, "WWP": 9.9, "SwD": "SE", "WWD": "ESE", "APD": 6.6, "MWD": 124 },
+    { "utc": "2026-12-25T15:26", "WVHT": 1.8, "SwH": 0.8, "SwP": 11.8, "WWH": 1.7, "WWP": 5.0, "SwD": "ESE", "WWD": "NW", "APD": 5.0, "MWD": 325 },
+    { "utc": "2026-12-25T15:56", "WVHT": 1.7, "SwH": 0.8, "SwP": 11.8, "WWH": 1.5, "WWP": 4.5, "SwD": "ESE", "WWD": "NW", "APD": 5.0, "MWD": 109 }
+  ]
+}
