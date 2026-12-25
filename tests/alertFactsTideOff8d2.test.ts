@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getPosition } from 'suncalc'
 import { civilDawn, civilDusk, FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../src/core/lastLight.ts'
-import { MODEL_TIDE_ON } from '../src/core/modelTide.ts'
+import { MODEL_TIDE_LABEL, MODEL_TIDE_ON } from '../src/core/modelTide.ts'
 import { alertFactKind, alertSheetFacts, alertWaveHeight, alertWaveWords, stormFactLine } from '../src/core/stormFacts.ts'
 import { SUN_PHASE_WORD, sunBoundaries, sunHero, sunTonight } from '../src/core/sunMoonNight.ts'
 import { formatClock } from '../src/core/timezone.ts'
@@ -123,7 +123,7 @@ describe('the alert line says the fact that fits the alert', () => {
  * status most of them did not know; now no sea_level request goes out and
  * every screen says "No tide station nearby".
  */
-describe('the model tide is off: no request, and "No tide station nearby"', () => {
+describe('the Open-Meteo model tide is off: no sea_level request, and "No tide station nearby" where EOT20 has nothing either', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     clearTides()
@@ -137,6 +137,8 @@ describe('the model tide is off: no request, and "No tide station nearby"', () =
     vi.stubGlobal('fetch', async (url: string) => {
       asked.push(String(url))
       if (String(url).startsWith(STATIONS_URL)) return new Response(stations, { status: 200 })
+      /* TIDES-1 4: the EOT20 tile does not come: the old road, no station nearby. */
+      if (String(url).startsWith('/tides/eot20/')) return new Response('', { status: 404 })
       return new Response('{}', { status: 200 })
     })
     /* 36.6 N 75.2 W, the Atlantic east of Sandbridge: the nearest curated NOAA station further than 50 km. */
@@ -154,7 +156,8 @@ describe('the model tide is off: no request, and "No tide station nearby"', () =
     expect(tideNoneWords(none, { waiting: 'Waiting for NOAA.' })).toBe('No tide station nearby')
     expect(tideNoneWords(none, { waiting: 'x', away: (km) => `${km} km` })).toBe('No tide station nearby. The closest, Duck, is 62 km away.')
     expect(tideNoneWords({ status: 'loading' }, { waiting: 'Waiting for NOAA.' })).toBe('Waiting for NOAA.')
-    expect(tideNoneWords({ status: 'model', extremes: [], nearestKm: 90 }, { waiting: 'Waiting for NOAA.' })).toBe(NO_TIDE_STATION)
+    /* TIDES-1 4: the model tide is shown again (EOT20); its words are its label. */
+    expect(tideNoneWords({ status: 'model', extremes: [], nearestKm: 90 }, { waiting: 'Waiting for NOAA.' })).toBe(MODEL_TIDE_LABEL)
     expect(tideNoneWords({ status: 'unavailable', reason: 'NOAA returned HTTP 500.' }, { waiting: 'w' })).toBe('NOAA returned HTTP 500.')
     expect(tideNoneWords({ status: 'unavailable', reason: 'NOAA returned HTTP 500.' }, { waiting: 'w', reason: false })).toBe('w')
   })

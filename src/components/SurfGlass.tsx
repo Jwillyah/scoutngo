@@ -32,7 +32,8 @@ import { callOf, seaNow, sideWord, surfNowFrom, todayRating, type SurfRead } fro
 import { surfSeaFresh, type SurfSea } from '../lib/useSurfSea.ts'
 import { MarineAlertLines } from './MarineAlertLines.tsx'
 import type { WaterState } from '../lib/waterTemp.ts'
-import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, tideTable, type TideInfo } from '../lib/useTide.ts'
+import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
 import { FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../core/lastLight.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
@@ -312,8 +313,10 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
   const isToday = dayIndex === 0
   const swellAt = isToday ? now : (hours.find((h) => h.hour === 12)?.at ?? hours[0]?.at ?? null)
   const dayLead = swellAt === null ? null : (swellRows(seaNow(sea, swellAt, null).parts, sea.facing)[0] ?? null)
-  const turns = tide.status === 'ok' ? dayTides(tide.predictions.extremes, picked.date, timeZone) : []
-  const curve = tide.status === 'ok' ? tide.predictions.curve : []
+  /* TIDES-1 4: the one selector; a model tide's turns are times only, its heights never a depth. */
+  const table = tideTable(tide)
+  const turns = table === null ? [] : dayTides(table.extremes, picked.date, timeZone)
+  const curve = table === null ? [] : table.curve
   const wat = dayWater(water.status === 'ok' ? water.reading.c : null, isToday)
   const light = dayLight(picked.date, spot.lat, spot.lon)
   const clock = (d: Date | null) => (d === null ? '—' : formatShortClock(d, timeZone))
@@ -323,7 +326,7 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
   const tLo = known.length === 0 ? 0 : Math.min(...known)
   const tHi = known.length === 0 ? 1 : Math.max(...known)
   const lit = hours.map((h) => lightAt(light, h.at))
-  const curTide = cursor === null ? null : (tideFt[cursor] ?? null)
+  const curTide = cursor === null || table?.model === true ? null : (tideFt[cursor] ?? null)
   const curLight = cursor === null ? null : (lit[cursor] ?? null)
   const curHour = cur === null ? '' : formatShortHour(new Date(cur.at.getTime() - HOUR / 2), timeZone)
   return (
@@ -393,17 +396,18 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
         </div>
         <div className="sglass__dtile" data-day-tile="tide">
           <span className="sglass__dtname">Tide</span>
-          {tide.status !== 'ok' ? (
+          {table === null ? (
             <span className="sglass__dtsmall">{tideNoneWords(tide, { waiting: 'Asking for the tide…', reason: false })}</span>
           ) : turns.length === 0 ? (
             <span className="sglass__dtsmall">past NOAA’s table for this day</span>
           ) : (
             turns.map((t) => (
               <span key={t.at.getTime()} className="sglass__dtsmall num" data-tide-turn={t.kind}>
-                {`${t.kind === 'high' ? 'High' : 'Low'} ${clock(t.at)} · ${t.feet.toFixed(1)} ft`}
+                {`${t.kind === 'high' ? 'High' : 'Low'} ${clock(t.at)}${table.model ? '' : ` · ${t.feet.toFixed(1)} ft`}`}
               </span>
             ))
           )}
+          {table?.model === true ? <span className="sglass__dtsmall" data-tide-model>{MODEL_TIDE_SHORT}</span> : null}
           {curTide === null ? null : (
             <span className="sglass__dtsmall sglass__dtat num" data-tide-at>
               {`${curHour}: ${curTide.toFixed(1)} ft`}
@@ -579,11 +583,12 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   const best = surfWindow(read.series, now, daylight)
   const sum = summaryWords(best, best === null ? null : windowHour(read.series, best, now), read.week, now, timeZone, read.watch?.date ?? null)
   const { from: hFrom, to: hTo } = glassHours(read.series, now)
+  const table = tideTable(tide)
   const marks =
-    tide.status === 'ok'
-      ? tide.predictions.extremes.filter((e) => e.at.getTime() >= hFrom.getTime() && e.at.getTime() <= hTo.getTime()).map((e) => ({ at: e.at, kind: e.kind, label: `${e.kind} ${formatShortClock(e.at, timeZone)}` }))
+    table !== null
+      ? table.extremes.filter((e) => e.at.getTime() >= hFrom.getTime() && e.at.getTime() <= hTo.getTime()).map((e) => ({ at: e.at, kind: e.kind, label: `${e.kind} ${formatShortClock(e.at, timeZone)}` }))
       : []
-  const turn = tide.status === 'ok' ? nextTurns(tide.predictions.extremes, now).next : null
+  const turn = table === null ? null : nextTurns(table.extremes, now).next
 
   /* ------------------------------------------------ the tiles */
   const wt = windTurn(read.series, now, timeZone)
@@ -694,8 +699,8 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
         <p className="wglass__label sglass__label">Next 24 h · height and quality</p>
         <HourBars series={read.series} now={now} timeZone={timeZone} spot={spot} />
         <p className="wglass__label sglass__label">Tide</p>
-        {tide.status === 'ok' ? (
-          <TideCurve variant="chart" curve={tide.predictions.curve} from={hFrom} to={hTo} timeZone={timeZone} now={now} marks={marks} label="The water level over the same 24 hours, high and low marked." />
+        {table !== null ? (
+          <TideCurve variant="chart" curve={table.curve} from={hFrom} to={hTo} timeZone={timeZone} now={now} marks={marks} label="The water level over the same 24 hours, high and low marked." />
         ) : (
           <p className="sglass__none">{tideNoneWords(tide, { waiting: 'Not in NOAA’s table yet.', reason: false })}</p>
         )}

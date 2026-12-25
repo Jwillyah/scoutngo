@@ -92,10 +92,10 @@ import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormNow, stormTiles, stormWarnings, surfTileState, warningCard } from '../core/stormWords.ts'
 import { alertSheetFacts, alertWaveWords, gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
-import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideWaited, useTide } from '../lib/useTide.ts'
+import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideOutsideUs, tideWaited, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { borrowedTideWords, homeTideStation, noTideLine, stationLabel } from '../core/tideWater.ts'
-import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
+import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
 import { headerPlace } from '../core/placeWords.ts'
 
 /*
@@ -974,7 +974,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       /* Batch SIMPLE-5, addendum B1: NOAA's tide stations are the US's; outside it the tile says so, never a skeleton or a lone dash. */
       /* SIMPLE-8d-2c 1: outside the US, and still asking after TIDE_WAIT_MS, the one wording, the words alone (src/lib/useTide.ts tideNoneWords). */
       const noStation = { label: 'Tide', value: null, noValue: true, line: [{ text: NO_TIDE_STATION }], pic: null }
-      if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon)) return noStation
+      /* TIDES-1 4: outside the US the model tide where EOT20 has the spot (tideOutsideUs is null there). */
+      if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon) && tideOutsideUs(venue.lat, venue.lon) !== null) return noStation
       const p = shown.tide
       if (p === null) return tideWaited(tideHere) ? noStation : { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
       const head = tideTileNext(p.data.turns, now.getTime())
@@ -1010,7 +1011,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
         value: { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
         /* SIMPLE-8d-1e 4: the model's turns say so, as the whole line (shorter than "then falling · low 10:41p", so it fits the tile at 390 px). */
         /* SIMPLE-8d-2h step 1: Rudee Inlet on the Virginia Beach station says so, as the line. */
-        line: [{ text: modelTide ? MODEL_TIDE_LABEL : ((tideHere.status === 'ok' ? borrowedTideWords(venue, tideHere.station.id) : null) ?? `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}`) }],
+        line: [{ text: modelTide ? MODEL_TIDE_SHORT : ((tideHere.status === 'ok' ? borrowedTideWords(venue, tideHere.station.id) : null) ?? `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}`) }],
         pic: curve.length < 2 ? null : <TidePic curve={curve} now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }} turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))} />,
       }
     }

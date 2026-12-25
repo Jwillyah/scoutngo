@@ -15,7 +15,7 @@ import { surfWeekRows } from '../core/surfWeekRows.ts'
 import { KT_PER_MPS } from '../core/windViewport.ts'
 import { seaNow, sideWord, surfNowFrom, type SurfRead } from '../lib/useSurfNow.ts'
 import type { SurfSea } from '../lib/useSurfSea.ts'
-import { tideNoneWords, type TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, tideTable, type TideInfo } from '../lib/useTide.ts'
 import { useBuoyPage, type BuoyPageData } from '../lib/useBuoyPage.ts'
 import { useSurfCams } from '../lib/useSurfCams.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
@@ -158,7 +158,9 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
   /* SIMPLE-7, S2.5: only the clean stretches still to come are lit; Best is the first of them (src/core/surfRange.ts runsAhead). */
   const runs = runsAhead(surfRuns(read.series, daylight), now.getTime())
   const best = surfWindow(read.series, now, daylight)
-  const turn = tide.status === 'ok' ? nextTurns(tide.predictions.extremes, now).next : null
+  /* TIDES-1 4: the one selector, NOAA's station or the model. */
+  const table = tideTable(tide)
+  const turn = table === null ? null : nextTurns(table.extremes, now).next
 
   const noForecast = sea.marine === null
   /*
@@ -243,10 +245,10 @@ export function SurfTapIn({ now, timeZone, venue, spot, placeName, sea, stats, u
         tab === 'now' && !noForecast ? (
           <>
             {bars.length === 0 ? <p className="tcurve__none">The forecast did not say for the next hours.</p> : <SurfBars bars={bars} from={from} to={to} now={now} timeZone={timeZone} runs={runs} />}
-            {tide.status === 'ok' ? (
+            {table !== null ? (
               <>
-                <p className="sbars__tidelabel">tide</p>
-                <TideCurve variant="strip" curve={tide.predictions.curve} from={from} to={to} timeZone={timeZone} now={now} label="The water level over the same 24 hours." />
+                <p className="sbars__tidelabel">{table.model ? 'model tide' : 'tide'}</p>
+                <TideCurve variant="strip" curve={table.curve} from={from} to={to} timeZone={timeZone} now={now} label="The water level over the same 24 hours." />
               </>
             ) : null}
           </>

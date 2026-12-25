@@ -5,7 +5,8 @@ import { bodyPosition } from '../core/sun.ts'
 import { groundOf } from '../core/homeDay.ts'
 import { fishModel, fishWeek, fishWeekHero } from '../lib/fishPage.ts'
 import { fetchWeatherExtras, type Hourly } from '../lib/tideSheetData.ts'
-import { tideNoneWords, useTide } from '../lib/useTide.ts'
+import { tideNoneWords, tideTable, useTide } from '../lib/useTide.ts'
+import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
 import { useTideSheet } from '../lib/useTideSheet.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import type { Units } from '../lib/units.ts'
@@ -53,7 +54,9 @@ export function FishPage({ venue, placeName, timeZone, units, now, onBack }: Fis
       live = false
     }
   }, [venue.lat, venue.lon]) // eslint-disable-line react-hooks/exhaustive-deps
-  const extremes = tide.status === 'ok' ? tide.predictions.extremes : NO_TURNS
+  /* TIDES-1 4: the one selector, NOAA's station or the model. */
+  const table = tideTable(tide)
+  const extremes = table === null ? NO_TURNS : table.extremes
   const facing = data.facing.value !== null && data.facing.value !== 'inland' ? data.facing.value.facing : null
   const model = useMemo(
     () => fishModel({ now, venue, timeZone, units, extremes, month: data.month.value, extra, wind: data.wind.value, facing, water: water.status === 'ok' ? water.reading : null }),
@@ -63,7 +66,11 @@ export function FishPage({ venue, placeName, timeZone, units, now, onBack }: Fis
   const weekHero = fishWeekHero(now, timeZone)
   const how = (
     <>
-      <p>Tide: NOAA's predictions for the nearest station{tide.status === 'ok' ? `, ${stationLabel(tide.station)}` : ''}; the turns are its own table.</p>
+      {table?.model === true ? (
+        <p>Tide: {MODEL_TIDE_LABEL}. No NOAA station is near, so the turns are EOT20's ocean tide (DGFI-TUM), worked out on this phone.</p>
+      ) : (
+        <p>Tide: NOAA's predictions for the nearest station{tide.status === 'ok' ? `, ${stationLabel(tide.station)}` : ''}; the turns are its own table.</p>
+      )}
       <p>Moon: how much is lit, and when it rises and sets on this day, worked from the sun and moon positions here.</p>
       <p>Pressure and wind: Open-Meteo, by the hour; the trend is now against three hours ago, under 1 hPa is steady. Water: the nearest reading.</p>
       <p>No best fishing window is shown: this app does not work one out, and it will not draw one it cannot back.</p>
@@ -95,8 +102,8 @@ export function FishPage({ venue, placeName, timeZone, units, now, onBack }: Fis
               </li>
             ))}
           </ul>
-        ) : tide.status === 'ok' ? (
-          <TideCurve variant="chart" curve={tide.predictions.curve} from={model.window.from} to={model.window.to} timeZone={timeZone} now={now} marks={model.marks} band={model.best} label="The water level from two hours ago to twelve ahead, with now and each tide turn marked." />
+        ) : table !== null ? (
+          <TideCurve variant="chart" curve={table.curve} from={model.window.from} to={model.window.to} timeZone={timeZone} now={now} marks={model.marks} band={model.best} label="The water level from two hours ago to twelve ahead, with now and each tide turn marked." />
         ) : (
           <p className="tcurve__none">{tideNoneWords(tide, { waiting: 'Waiting for NOAA.' })}</p>
         )

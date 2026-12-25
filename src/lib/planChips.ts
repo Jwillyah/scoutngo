@@ -16,7 +16,7 @@
 import { nextSunrise } from '../core/sunrise.ts'
 import { formatShortClock } from '../core/timezone.ts'
 import { stationLabel, tideStationShort } from '../core/tideWater.ts'
-import { MODEL_TIDE_LABEL } from '../core/modelTide.ts'
+import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
 import type { WeatherMapLayer } from '../core/weatherMapRoute.ts'
 import { skyNowHere, type SkyObs } from './skyNowHere.ts'
 import type { Hourly } from './tideSheetData.ts'
@@ -47,7 +47,7 @@ export function sunriseChipValue(now: Date, lat: number, lon: number, timeZone: 
  * Tide page the chip opens). Where the turns are the model's, it says so.
  */
 export function tideStationLine(tide: TideInfo): string | null {
-  if (tide.status === 'model') return `Tide · ${MODEL_TIDE_LABEL}`
+  if (tide.status === 'model') return `Tide · ${MODEL_TIDE_SHORT}`
   /* SIMPLE-8d-2, 0.2: no station within 50 km says so on the strip too (src/lib/useTide.ts tideNoneWords). */
   /* SIMPLE-8d-2c 1: and outside the US, and still asking after TIDE_WAIT_MS. */
   if (tide.status !== 'ok') {

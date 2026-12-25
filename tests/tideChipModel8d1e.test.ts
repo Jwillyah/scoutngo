@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 // @ts-expect-error a .mjs script without types
 import { fakeAnswer } from '../scripts/openMeteoFake.mjs'
 import { distanceMeters } from '../src/core/geo.ts'
-import { MODEL_TIDE_KM, MODEL_TIDE_LABEL, modelTideTurns, modelTideWanted, modelTideWords, nearestStationKm } from '../src/core/modelTide.ts'
+import { MODEL_TIDE_KM, MODEL_TIDE_SHORT, modelTideTurns, modelTideWanted, modelTideWords, nearestStationKm } from '../src/core/modelTide.ts'
 import type { TideStation } from '../src/core/tide.ts'
 import { stationLabel, TIDE_STATION_MAX, tideStationShort } from '../src/core/tideWater.ts'
 import { tideStationLine } from '../src/lib/planChips.ts'
@@ -63,7 +63,7 @@ describe('the tide chip names a short station (item 3)', () => {
   it('the strip says "Tide · Bay Bridge Tunnel" for 8638863 (it said the whole name, which ran off at 390 px)', () => {
     const ok = { status: 'ok', station: { id: '8638863', name: 'Chesapeake Bay Bridge Tunnel (CBBT)' }, distanceKm: 14, distant: false, predictions: { extremes: [] } } as unknown as TideInfo
     expect(tideStationLine(ok)).toBe('Tide · Bay Bridge Tunnel')
-    expect(tideStationLine({ status: 'model', extremes: [], nearestKm: 120 })).toBe(`Tide · ${MODEL_TIDE_LABEL}`)
+    expect(tideStationLine({ status: 'model', extremes: [], nearestKm: 120 })).toBe(`Tide · ${MODEL_TIDE_SHORT}`)
   })
   it('the whole name is a tap away: the chip opens the Tide page, whose Station row and the chip\'s spoken words are stationLabel, uncut', () => {
     expect(stationLabel({ id: '8638863', name: 'x' } as unknown as TideStation)).toBe('Chesapeake Bay Bridge Tunnel')
@@ -140,12 +140,12 @@ describe('the model tide only beyond 50 km of every NOAA station (item 4)', () =
   it('the Tide page says why, the label and the next turn, and never a height', () => {
     const now = new Date('2026-12-20T00:30:00Z')
     const w = modelTideWords([{ at: new Date('2026-12-20T06:13:00Z'), feet: -1.6, kind: 'low' }], now, () => '1:13 AM')
-    expect(w).toBe('No NOAA tide station within 50 km: model tide · approx, next low 1:13 AM.')
+    expect(w).toBe('No NOAA tide station within 50 km. Model tide · EOT20 · ±15 min, next low 1:13 AM.')
     expect(w).not.toMatch(/ft|feet/)
   })
   it('the home tile shows the model\'s turns alone and says so', () => {
     expect(TILE_SRC).toContain("const modelTide = tideHere.status === 'model'")
-    expect(TILE_SRC).toContain('line: [{ text: modelTide ? MODEL_TIDE_LABEL :')
+    expect(TILE_SRC).toContain('line: [{ text: modelTide ? MODEL_TIDE_SHORT :')
   })
   it('asked through this app\'s forecast function on the 0.05° grid, like the marine handoff, never straight', () => {
     const url = modelTideUrl({ lat: 35.2507, lon: -75.5288 })

@@ -21,7 +21,10 @@ export const MODEL_TIDE_KM = 50
  * so (src/lib/useTide.ts tideNoneWords). Kept, not deleted: true asks again.
  */
 export const MODEL_TIDE_ON: boolean = false
-export const MODEL_TIDE_LABEL = 'model tide · approx'
+/** TIDES-1 2: the model is EOT20 summed on the phone (src/lib/eot20Tide.ts); the label every screen shows with its turns, never a station's name. */
+export const MODEL_TIDE_LABEL = 'Model tide · EOT20 · ±15 min'
+/** The home tile's line: the label without the error, which the Tide page says. */
+export const MODEL_TIDE_SHORT = 'Model tide · EOT20'
 export const MODEL_TIDE_NAME = 'sea_level_height_msl'
 const FT_PER_M = 3.28084
 /** Two turns closer than this are a wiggle in the model, not a high and a low. */
@@ -64,5 +67,5 @@ export function nearestStationKm(spot: LatLon, stations: readonly TideStation[])
 /** The Tide page's line where the turns are the model's: why, the label, and the next turn when there is one. Never a height (the model's datum is not NOAA's). */
 export function modelTideWords(extremes: readonly TideExtreme[], now: Date, clock: (at: Date) => string): string {
   const next = extremes.find((x) => x.at.getTime() > now.getTime()) ?? null
-  return `No NOAA tide station within ${MODEL_TIDE_KM} km: ${MODEL_TIDE_LABEL}${next === null ? '.' : `, next ${next.kind} ${clock(next.at)}.`}`
+  return `No NOAA tide station within ${MODEL_TIDE_KM} km. ${MODEL_TIDE_LABEL}${next === null ? '.' : `, next ${next.kind} ${clock(next.at)}.`}`
 }

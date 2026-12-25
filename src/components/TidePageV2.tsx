@@ -22,13 +22,13 @@ import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST, TIDE_PAGE_ROWS } from '../confi
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { TapInPage } from './TapInPage.tsx'
 import { TideCurve } from './TideCurve.tsx'
-import { tideNoneWords, useTide, type TideInfo } from '../lib/useTide.ts'
+import { tideNoneWords, tideTable, useTide, type TideInfo } from '../lib/useTide.ts'
 import { useTideSheet, type TideSheetData } from '../lib/useTideSheet.ts'
 import { formatRange, formatWind, type Units } from '../lib/units.ts'
 import { DCard, DetailShell } from './DetailShell.tsx'
 import { saneTide } from '../core/sanity.ts'
 import { stationLabel, waterOf } from '../core/tideWater.ts'
-import { modelTideWords } from '../core/modelTide.ts'
+import { MODEL_TIDE_KM, MODEL_TIDE_LABEL, modelTideWords } from '../core/modelTide.ts'
 import type { Provenance } from '../lib/savedForecast.ts'
 
 /** When this phone fetched a tide table, ms; null when its answer did not say. */
@@ -123,6 +123,9 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
   const windows = useMemo(() => (ok === null ? [] : goodWindows({ date: today, now, extremes, levelAt: (t) => levelAt(curve, t), surf: surfWindows, lat: venue.lat, lon: venue.lon, timeZone, height })), [ok, today, now, extremes, curve, surfWindows, venue.lat, venue.lon, timeZone, height])
   const mirrors = useMemo(() => mirrorMornings({ today, data, venue, timeZone }).filter((m) => (m.mark === 'glass' || m.mark === 'surf-glass') && m.low !== null), [today, data, venue, timeZone])
   const howNode = <TideHow tide={tide} data={data} units={units} />
+  /* TIDES-1 4: the one selector (src/lib/useTide.ts tideTable); the model's turns and curve where no NOAA station is near. */
+  const modelTable = tide.status === 'model' ? tideTable(tide) : null
+  const modelNext = modelTable === null ? null : (modelTable.extremes.find((e) => e.at.getTime() > now.getTime()) ?? null)
   if (tide.status !== 'ok' || model === null) {
     return (
       <TapInPage
@@ -137,12 +140,27 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
         safety={WATER_SAFETY_LINE}
         hero={{
           eyebrow: 'Tide',
-          value: '—',
+          /* TIDES-1 4: the model's next turn, its time only (never a height: the model's zero is mean sea level, not a chart datum). */
+          value: modelNext === null ? '—' : `${modelNext.kind === 'high' ? 'High' : 'Low'} ${formatShortClock(modelNext.at, timeZone)}`,
           sub:
             tide.status === 'model'
               ? modelTideWords(tide.extremes, now, (d) => formatClock(d, timeZone))
               : tideNoneWords(tide, { waiting: 'Waiting for NOAA.', away: (km) => formatRange(km * 1000, units.distance) }),
         }}
+        chart={
+          modelTable === null || modelTable.curve.length < 2 ? undefined : (
+            <TideCurve
+              variant="chart"
+              curve={modelTable.curve}
+              from={new Date(now.getTime() - 2 * 3_600_000)}
+              to={new Date(now.getTime() + 12 * 3_600_000)}
+              timeZone={timeZone}
+              now={now}
+              marks={modelTable.extremes.filter((e) => e.at.getTime() > now.getTime() - 2 * 3_600_000 && e.at.getTime() < now.getTime() + 12 * 3_600_000).map((e) => ({ at: e.at, kind: e.kind, label: `${e.kind} ${formatShortClock(e.at, timeZone)}` }))}
+              label="The model's water level from two hours ago to twelve ahead, each turn marked."
+            />
+          )
+        }
       />
     )
   }
@@ -593,7 +611,13 @@ export function TideHow({ tide, units }: { tide: TideInfo; data: TideSheetData; 
   const ok = tide.status === 'ok' ? tide : null
   return (
     <>
-      {ok === null ? (
+      {tide.status === 'model' ? (
+        <>
+          <p>{MODEL_TIDE_LABEL}. No NOAA tide station is within {MODEL_TIDE_KM} km, so the highs, lows and curve are EOT20's ocean tide (DGFI-TUM, CC BY 4.0), its 17 constituents at the nearest open-sea point, summed on this phone with the astronomical arguments ported from pyTMD (MIT).</p>
+          <p>Checked against NOAA's own predictions on the open coast (measurements/2026-12-tides-eot20.md). Heights are about mean sea level, not a chart datum, so none is written as a depth.</p>
+          <p>Predictions, not observations: the astronomical tide. Wind and pressure move the real water off it.</p>
+        </>
+      ) : ok === null ? (
         <p>No NOAA station answered for this spot.</p>
       ) : (
         <>

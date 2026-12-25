@@ -1,12 +1,13 @@
 import { retrying } from './retrying.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { LatLon } from '../core/geo.ts'
-import { nearestStation, STATION_USABLE_KM, type TideExtreme, type TideStation } from '../core/tide.ts'
+import { nearestStation, STATION_USABLE_KM, type TideExtreme, type TideSample, type TideStation } from '../core/tide.ts'
 import { isOceanSpot, tideStationOrder } from '../core/tideWater.ts'
 import { fetchPredictions, fetchStations, storedStations, type TidePredictions } from './noaa.ts'
 import { fetchModelTide, savedMonthExtremes } from './tideSheetData.ts'
-import { MODEL_TIDE_ON, modelTideTurns, modelTideWanted, MODEL_TIDE_NAME } from '../core/modelTide.ts'
+import { MODEL_TIDE_LABEL, MODEL_TIDE_ON, modelTideTurns, modelTideWanted, MODEL_TIDE_NAME } from '../core/modelTide.ts'
 import { coastFacing } from './coast.ts'
+import { eot20Constituents, eot20Covered, modelTideDays } from './eot20Tide.ts'
 import { isUsOnlySourceAvailableAt, OUTSIDE_US_WORDS } from '../core/usOnly.ts'
 
 /**
@@ -34,7 +35,12 @@ export type TideInfo =
    * Open-Meteo Marine's sea level (src/core/modelTide.ts), said "model tide ·
    * approx" wherever they are shown. Heights are above mean sea level, not MLLW.
    */
-  | { status: 'model'; extremes: TideExtreme[]; nearestKm: number | null }
+  /*
+   * TIDES-1 4: now EOT20 summed on the phone (src/lib/eot20Tide.ts), said
+   * MODEL_TIDE_LABEL wherever it is shown, with its curve. Heights are feet
+   * about mean sea level, drawn as a shape and never written as a depth.
+   */
+  | { status: 'model'; extremes: TideExtreme[]; nearestKm: number | null; curve?: TideSample[] }
   /** A station exists but is too far to describe this water. */
   | { status: 'no-station'; nearestKm: number; nearestName: string }
   | { status: 'unavailable'; reason: string; waited?: true }
@@ -127,7 +133,26 @@ export function clearTides(): void {
  * is not asked: never a wait, never the nearest US station an ocean away.
  */
 export function tideOutsideUs(lat: number, lon: number): TideInfo | null {
-  return isUsOnlySourceAvailableAt('noaa-tide', lat, lon) ? null : { status: 'unavailable', reason: OUTSIDE_US_WORDS['noaa-tide'] }
+  return isUsOnlySourceAvailableAt('noaa-tide', lat, lon) || eot20Covered({ lat, lon }) ? null : { status: 'unavailable', reason: OUTSIDE_US_WORDS['noaa-tide'] }
+}
+
+/** The beach's facing for the model tide's node (src/core/eot20Tile.ts): the coast's answer, waited on at most COAST_WAIT_MS; null when none came. */
+function facingFor(at: LatLon): Promise<number | null> {
+  return Promise.race([
+    coastFacing(at)
+      .then((c) => (typeof c === 'object' && c.side !== 'enclosed' ? c.facing : null))
+      .catch(() => null),
+    new Promise<null>((done) => setTimeout(() => done(null), COAST_WAIT_MS)),
+  ])
+}
+
+/** TIDES-1 4: EOT20's turns and curve for the spot, or null where the tiles have none (or the spot's area failed the check). */
+async function eot20Tide(at: LatLon, shootAt: Date, nearestKm: number | null): Promise<TideInfo | null> {
+  if (!eot20Covered(at)) return null
+  const cs = await eot20Constituents(at, await facingFor(at))
+  if (cs === null) return null
+  const { extremes, curve } = modelTideDays(cs, shootAt)
+  return extremes.length === 0 ? null : { status: 'model', extremes, curve, nearestKm }
 }
 
 function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
@@ -143,6 +168,12 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
   }, TIDE_WAIT_MS)
   /* Asked again after a failure (src/lib/retrying.ts): true is finished, false is try again. */
   retrying(async () => {
+    /* TIDES-1 4: outside the US NOAA is never asked; EOT20 where it has the spot (tideOutsideUs let it through). */
+    if (!isUsOnlySourceAvailableAt('noaa-tide', lat, lon)) {
+      const model = await eot20Tide({ lat, lon }, shootAt, null)
+      setInfo(model ?? { status: 'unavailable', reason: OUTSIDE_US_WORDS['noaa-tide'] })
+      return true
+    }
     const stations = await fetchStations()
     if (stations.status !== 'ok') {
       setInfo({ status: 'unavailable', reason: stations.reason })
@@ -166,6 +197,17 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
       const extremes = model === null ? [] : modelTideTurns(model.value.times, model.value.values[MODEL_TIDE_NAME])
       if (extremes.length > 0) {
         setInfo({ status: 'model', extremes, nearestKm: nearKm })
+        return true
+      }
+    }
+    /*
+     * TIDES-1 4: the order is NOAA within MODEL_TIDE_KM, then EOT20, then "No
+     * tide station nearby". Never the model where a NOAA station is that near.
+     */
+    if (modelTideWanted(nearKm)) {
+      const model = await eot20Tide({ lat, lon }, shootAt, nearKm)
+      if (model !== null) {
+        setInfo(model)
         return true
       }
     }
@@ -293,15 +335,27 @@ export const tideWaited = (tide: TideInfo): boolean => stillWaiting(tide) && tid
  * for ever); NOAA's own failure says its reason (unless `reason` is false);
  * still asking says the screen's own `waiting` words, and "No tide station
  * nearby" once the wait has passed TIDE_WAIT_MS (tideWaited). A model status
- * (off, src/core/modelTide.ts MODEL_TIDE_ON) has no NOAA station nearby either.
+ * (TIDES-1 4) has its own words: MODEL_TIDE_LABEL and the turns (tideTable).
  */
 export function tideNoneWords(tide: TideInfo, o: { waiting: string; reason?: boolean; away?: (km: number) => string }): string {
   if (tide.status === 'no-station') return o.away === undefined ? NO_TIDE_STATION : `${NO_TIDE_STATION}. The closest, ${tide.nearestName}, is ${o.away(tide.nearestKm)} away.`
-  if (tide.status === 'model') return NO_TIDE_STATION
+  if (tide.status === 'model') return MODEL_TIDE_LABEL
   if (tide.status === 'unavailable' && tide.reason === OUTSIDE_US_WORDS['noaa-tide']) return NO_TIDE_STATION
   if (tide.status === 'unavailable' && o.reason !== false) return tide.reason
   if (tideWaited(tide)) return NO_TIDE_STATION
   return o.waiting
+}
+
+/**
+ * THE ONE TIDE SELECTOR (TIDES-1 4): the turns and the curve every screen
+ * draws, from a NOAA station or the model, and which it is. Null while there
+ * is neither. `model` true: say MODEL_TIDE_LABEL, never a station, and never
+ * write a height as a depth.
+ */
+export function tideTable(tide: TideInfo): { extremes: TideExtreme[]; curve: TideSample[]; model: boolean } | null {
+  if (tide.status === 'ok') return { extremes: tide.predictions.extremes, curve: tide.predictions.curve, model: false }
+  if (tide.status === 'model') return { extremes: tide.extremes, curve: tide.curve ?? [], model: true }
+  return null
 }
 
 /** How far a station may be and still be shown at all. Re-exported for the UI. */
