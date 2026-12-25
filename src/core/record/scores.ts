@@ -102,10 +102,12 @@ export function rowsOf(file: CallFile, truth: TruthFile | null, manual: readonly
     const base = { date: file.date, spot: file.spot, event: file.event, lead: l, backfilled: false }
     const sky = mine.find((m) => m.what === 'sky')
     if (lead.sky != null && sky !== undefined) rows.push(skyRow(base, { lo: lead.sky.lo, hi: lead.sky.hi }, rangeOf(sky.grade), lead.sky))
+    /* SIMPLE-8d-2i, 3: the call read the inland airport's wind, by the source the freeze kept (none on a lead frozen before it: not known, never guessed). */
+    const callWindInland = lead.wind?.source?.kind === 'inland'
     const surfRow = (category: Category, t: Range, label: string): Row | null => {
       if (lead.surf == null) return null
       const g: SurfGrade = gradeSurf(lead.surf, t)
-      return { ...base, category, call: `${lead.surf.lowFt}-${lead.surf.highFt} ft`, truth: label, hit: g.withinStep, error: g.errorFt, extra: { rawErrorFt: g.rawErrorFt }, cause: causeTag({ category: 'surf', hit: g.withinStep, signed: g.errorFt }) }
+      return { ...base, category, call: `${lead.surf.lowFt}-${lead.surf.highFt} ft`, truth: label, hit: g.withinStep, error: g.errorFt, extra: { rawErrorFt: g.rawErrorFt }, cause: causeTag({ category: 'surf', hit: g.withinStep, signed: g.errorFt, callWindInland }) }
     }
     if (truth?.surf != null) {
       const r = surfRow('surf', { lo: truth.surf.faceFt, hi: truth.surf.faceFt }, `${truth.surf.faceFt} ft buoy-derived`)
@@ -119,7 +121,7 @@ export function rowsOf(file: CallFile, truth: TruthFile | null, manual: readonly
     }
     if (lead.wind != null && truth?.wind != null) {
       const g = gradeWind(lead.wind, truth.wind)
-      if (g.hit !== null) rows.push({ ...base, category: 'wind', call: `${lead.wind.kt} kt ${lead.wind.cls}`, truth: `${truth.wind.kt} kt ${truth.wind.cls} (${truth.wind.station})`, hit: g.hit, error: g.errorKt, extra: { clsRight: g.clsRight }, cause: causeTag({ category: 'wind', hit: g.hit, signed: g.errorKt ?? 0, inlandStation: truth.wind.inland }) })
+      if (g.hit !== null) rows.push({ ...base, category: 'wind', call: `${lead.wind.kt} kt ${lead.wind.cls}`, truth: `${truth.wind.kt} kt ${truth.wind.cls} (${truth.wind.station})`, hit: g.hit, error: g.errorKt, extra: { clsRight: g.clsRight }, cause: causeTag({ category: 'wind', hit: g.hit, signed: g.errorKt ?? 0, inlandStation: truth.wind.inland, callWindInland }) })
     }
     if (lead.tempF != null && truth?.tempF != null) {
       const g = gradeTemp(lead.tempF, truth.tempF)

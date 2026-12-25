@@ -7,6 +7,8 @@
  *
  * Pure: no network, no clock but the `now` it is handed.
  */
+import { beachWindFrom, type BeachWindFrom } from '../beachWind.ts'
+import type { LatLon } from '../geo.ts'
 
 export type RecordEvent = 'sunrise' | 'sunset' | 'moonrise'
 export const LEADS_H = [72, 24, 6] as const
@@ -53,6 +55,39 @@ export interface WindCallRec {
   cls: string | null
 }
 
+/*
+ * WHICH WIND THE CALL READ (SIMPLE-8d-2i, 3, for the record). The surf's wind
+ * is picked by one selector (src/core/beachWind.ts beachWindFrom): a coastal
+ * station first, then the model at the beach cell, the inland airport last.
+ * A frozen lead keeps which one it read and where: a station's id, or the
+ * model's cell as asked ("open-meteo 36.85,-75.98", the spot's public
+ * coordinate at the app's 2 decimals). Leads frozen before this have no
+ * source, and none is ever added to them (mergeLead): their source is not
+ * known, never guessed.
+ */
+export interface WindSourceRec {
+  kind: BeachWindFrom
+  id: string
+}
+
+/** The frozen call's wind: the forecast, and which wind it read. */
+export type FrozenWindRec = WindCallRec & { source?: WindSourceRec | null }
+
+/** The model's beach cell as the freeze asks it (src/lib/tideSheetData.ts briefWindUrl rounds to 2 decimals). */
+export const modelCellId = (at: LatLon): string => `open-meteo ${at.lat.toFixed(2)},${at.lon.toFixed(2)}`
+
+export interface WindReadIn {
+  id: string
+  kt: number | null
+}
+
+/** The wind the call read, by the app's own selector; null when none of the three is known. */
+export function windSource(i: { coastal: WindReadIn | null; model: WindReadIn | null; inland: WindReadIn | null }): WindSourceRec | null {
+  const kind = beachWindFrom({ coastalKt: i.coastal?.kt ?? null, modelKt: i.model?.kt ?? null, inlandKt: i.inland?.kt ?? null })
+  const from = kind === null ? null : i[kind]
+  return kind === null || from == null ? null : { kind, id: from.id }
+}
+
 export interface TideTurn {
   at: string
   ft: number
@@ -81,7 +116,7 @@ export interface Lead {
   runs: Record<string, string | null>
   sky?: SkyCallRec | null
   surf?: SurfCallRec | null
-  wind?: WindCallRec | null
+  wind?: FrozenWindRec | null
   tempF?: number | null
   rainPct?: number | null
   tide?: TideCallRec | null

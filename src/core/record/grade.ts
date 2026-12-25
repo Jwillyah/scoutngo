@@ -173,7 +173,7 @@ export interface CauseIn {
   timing?: boolean
   /** The observing station is away from the spot's water (src/core/tide.ts inlandWaterName, or an airport over STATION_KM away). */
   inlandStation?: boolean
-  /** SIMPLE-8d-2i, 3: the call's own wind was read at an inland station (src/core/beachWind.ts), not at the coast or the beach cell. */
+  /** SIMPLE-8d-2i, 3: the call's own wind was read at an inland station (src/core/beachWind.ts), not at the coast or the beach cell: the frozen lead's wind source (src/core/record/calls.ts WindSourceRec, wired in scores.ts rowsOf). */
   callWindInland?: boolean
   /** The model's beach cell was a handoff between grids. Not known yet: no source says so. */
   handoffCell?: boolean

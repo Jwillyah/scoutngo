@@ -23,6 +23,15 @@
  * gap read. At 6 h and more ahead the phone has none of them either: they
  * speak inside the last 90 minutes.
  *
+ * WHICH WIND (SIMPLE-8d-2i, 3): each lead's wind says what it read, by the
+ * app's own selector (src/core/beachWind.ts beachWindFrom, through
+ * src/core/record/calls.ts windSource): a coastal station, the model at the
+ * beach cell, or the inland airport. The freeze reads only the model, at the
+ * spot's own cell; no station reading is fresh 6 h or more ahead, so on the
+ * phone too the surf's wind at a lead's hour is the model's. Its source is
+ * therefore "model" at that cell, or none when the model did not give a speed.
+ * It cannot say "coastal" or "inland" until a freeze reads a station.
+ *
  * PUBLIC DATA ONLY: public spots' coordinates, rounded as the app rounds
  * them, to Open-Meteo and NOAA. Every request carries the house User-Agent and
  * nothing else that names anyone.
@@ -35,7 +44,7 @@ import { eventCall, windTag } from '../../src/core/briefing.ts'
 import { beachFactorAt } from '../../src/core/beachFactor.ts'
 import { moonPosition2, moonRiseSet2, sunPosition2 } from '../../src/core/ephemeris2.ts'
 import { fireVerdict } from '../../src/core/fireOutlook.ts'
-import { callPath, leadDue, mergeLead, type CallFile, type Lead, type LeadH, type RecordEvent, type SkyCallRec, type TideCallRec } from '../../src/core/record/calls.ts'
+import { callPath, leadDue, mergeLead, modelCellId, windSource, type CallFile, type Lead, type LeadH, type RecordEvent, type SkyCallRec, type TideCallRec } from '../../src/core/record/calls.ts'
 import { facesSun, RECORD_SPOTS, type RecordSpot } from '../../src/core/record/spots.ts'
 import { confidenceLine, recordSteps, skyStep, stepRecorded } from '../../src/core/skyStep.ts'
 import type { ModelPath } from '../../src/core/skyFire.ts'
@@ -228,7 +237,8 @@ for (const spot of RECORD_SPOTS) {
       const ms = valueAt(wind, 'wind_speed_10m', d.at)
       const gust = valueAt(wind, 'wind_gusts_10m', d.at)
       const from = valueAt(wind, 'wind_direction_10m', d.at)
-      lead.wind = wind === null ? null : { kt: ms === null ? null : r1(ms * KT), gustKt: gust === null ? null : r1(gust * KT), fromDeg: from === null ? null : Math.round(from), cls: windTag(from, spot.facing) }
+      const kt = ms === null ? null : r1(ms * KT)
+      lead.wind = wind === null ? null : { kt, gustKt: gust === null ? null : r1(gust * KT), fromDeg: from === null ? null : Math.round(from), cls: windTag(from, spot.facing), source: windSource({ coastal: null, model: { id: modelCellId(spot.at), kt }, inland: null }) }
       const c = valueAt(wind, 'temperature_2m', d.at)
       lead.tempF = c === null ? null : r1((c * 9) / 5 + 32)
       lead.rainPct = valueAt(wind, 'precipitation_probability', d.at)
