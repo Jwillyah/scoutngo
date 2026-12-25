@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunrise",
+ "date": "2026-12-24",
+ "at": "2026-12-24T12:11Z",
+ "wind": {
+  "station": "KFFA",
+  "km": 9.8,
+  "inland": false,
+  "kt": 11,
+  "gustKt": 20,
+  "fromDeg": 160,
+  "cls": "Cross"
+ },
+ "tempF": 66.6,
+ "rained": true,
+ "tide": {
+  "station": "8651605",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": {
+  "buoy": "44056",
+  "faceFt": 10.7,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}

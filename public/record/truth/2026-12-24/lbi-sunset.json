@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "lbi",
+ "event": "sunset",
+ "date": "2026-12-24",
+ "at": "2026-12-24T21:37Z",
+ "wind": {
+  "station": "KMJX",
+  "km": 33.4,
+  "inland": true,
+  "kt": 8,
+  "gustKt": null,
+  "fromDeg": 180,
+  "cls": "Cross-onshore"
+ },
+ "tempF": 64,
+ "rained": false,
+ "tide": {
+  "station": "8533935",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": {
+  "buoy": "44091",
+  "faceFt": 12.2,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}

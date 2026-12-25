@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "sandbridge",
+ "event": "sunset",
+ "date": "2026-12-24",
+ "at": "2026-12-24T21:52Z",
+ "wind": {
+  "station": "KNTU",
+  "km": 14.5,
+  "inland": false,
+  "kt": 5,
+  "gustKt": null,
+  "fromDeg": 220,
+  "cls": "Offshore"
+ },
+ "tempF": 64,
+ "rained": true,
+ "tide": {
+  "station": "8639428",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "No data was found. This product may not be offered at this station at the requested time."
+ },
+ "surf": {
+  "buoy": "44099",
+  "faceFt": 5.7,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}

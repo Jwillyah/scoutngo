@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunrise",
+ "date": "2026-12-28",
+ "at": "2026-12-28T12:12Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-25T14:17Z",
+   "hoursAhead": 69.9,
+   "sha": "28e2d972d75f54deec16436e423ebd4888854b98",
+   "runs": {
+    "gfs_hrrr": "2026-12-25T12:00Z",
+    "gfs_seamless": "2026-12-25T06:00Z",
+    "ecmwf_ifs025": "2026-12-25T06:00Z",
+    "icon_seamless": "2026-12-25T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 1,
+    "words": "Flat · 1/5",
+    "confidence": "could go 1–2",
+    "call": "Skip",
+    "agree": 1,
+    "of": 4,
+    "why": "A lid of cloud.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 66,
+    "sunAzimuth": 118.6,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 22.2,
+    "gustKt": 23.3,
+    "fromDeg": 295,
+    "cls": "Cross-offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.10,-75.71"
+    }
+   },
+   "tempF": 44.6,
+   "rainPct": 13,
+   "surf": {
+    "lowFt": 1,
+    "highFt": 4.2,
+    "centerFt": 2.6,
+    "rating": "Poor-Fair",
+    "tag": "Rideable",
+    "periodS": 7.9,
+    "fromDeg": 105,
+    "rawFt": 4.7
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2026-12-28T15:38Z",
+     "ft": 3.6
+    },
+    "low": {
+     "at": "2026-12-28T22:11Z",
+     "ft": -0.55
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "sandbridge",
+ "event": "sunrise",
+ "date": "2026-12-28",
+ "at": "2026-12-28T12:15Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-25T14:17Z",
+   "hoursAhead": 70,
+   "sha": "28e2d972d75f54deec16436e423ebd4888854b98",
+   "runs": {
+    "gfs_hrrr": "2026-12-25T12:00Z",
+    "gfs_seamless": "2026-12-25T06:00Z",
+    "ecmwf_ifs025": "2026-12-25T06:00Z",
+    "icon_seamless": "2026-12-25T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 1,
+    "words": "Flat · 1/5",
+    "confidence": "could go 1–2",
+    "call": "Skip",
+    "agree": 1,
+    "of": 4,
+    "why": "A lid of cloud.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 73,
+    "sunAzimuth": 118.8,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 12.6,
+    "gustKt": 22.9,
+    "fromDeg": 278,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.72,-75.93"
+    }
+   },
+   "tempF": 42.1,
+   "rainPct": 22,
+   "surf": {
+    "lowFt": 1.2,
+    "highFt": 3.2,
+    "centerFt": 2.2,
+    "rating": "Fair",
+    "tag": "Small",
+    "periodS": 8,
+    "fromDeg": 111,
+    "rawFt": 4.5
+   },
+   "tide": {
+    "station": {
+     "id": "8639428",
+     "name": "Sandbridge"
+    },
+    "high": {
+     "at": "2026-12-28T15:46Z",
+     "ft": 3.71
+    },
+    "low": {
+     "at": "2026-12-28T22:16Z",
+     "ft": -0.4
+    }
+   }
+  }
+ }
+}

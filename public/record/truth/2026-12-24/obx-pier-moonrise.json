@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "spot": "obx-pier",
+ "event": "moonrise",
+ "date": "2026-12-24",
+ "at": "2026-12-24T22:38Z",
+ "wind": null,
+ "tempF": null,
+ "rained": null,
+ "tide": null,
+ "surf": null,
+ "moon": "pending",
+ "sky": "manual"
+}

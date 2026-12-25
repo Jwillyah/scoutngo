@@ -1,0 +1,48 @@
+{
+ "v": 1,
+ "spot": "lynnhaven",
+ "event": "sunrise",
+ "date": "2026-12-28",
+ "at": "2026-12-28T12:16Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-25T14:17Z",
+   "hoursAhead": 70,
+   "sha": "28e2d972d75f54deec16436e423ebd4888854b98",
+   "runs": {
+    "gfs_hrrr": "2026-12-25T12:00Z",
+    "gfs_seamless": "2026-12-25T06:00Z",
+    "ecmwf_ifs025": "2026-12-25T06:00Z",
+    "icon_seamless": "2026-12-25T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 14.4,
+    "gustKt": 22.9,
+    "fromDeg": 281,
+    "cls": "Onshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.91,-76.09"
+    }
+   },
+   "tempF": 42.8,
+   "rainPct": 24,
+   "tide": {
+    "station": {
+     "id": "8638888",
+     "name": "Lynnhaven Inlet, Virginia Pilots Dock"
+    },
+    "high": {
+     "at": "2026-12-28T17:11Z",
+     "ft": 2.35
+    },
+    "low": {
+     "at": "2026-12-28T23:31Z",
+     "ft": -0.38
+    }
+   }
+  }
+ }
+}
