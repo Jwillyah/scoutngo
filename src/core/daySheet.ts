@@ -26,10 +26,11 @@
  * Fog is an input (`fogAt`), not computed here: none given, no mark, no fog
  * line. Never says an hour or place is free of anything.
  */
-import { getTimes } from 'suncalc'
+import { getMoonIllumination, getTimes } from 'suncalc'
+import { moonTimesOnLocalDay } from './moonTimes.ts'
 import { compassPoint } from './field.ts'
 import { sunBoundaries } from './sunMoonNight.ts'
-import { getSunPosition, normalizeBearing } from './sun.ts'
+import { bodyPosition, getSunPosition, normalizeBearing } from './sun.ts'
 import { formatClock, formatShortHour, wallClock, zonedTimeToUtc } from './timezone.ts'
 
 const MIN = 60_000
@@ -163,13 +164,52 @@ export function bandOf(altitude: number): BandKind | null {
   return 'top'
 }
 
-/** "Warm side", "Side · soft", "Top", "Flat". The cloud softens the word; it never decides it alone below 90%. */
+/*
+ * WHAT THE LIGHT DOES FOR THE SHOT (POLISH-3 5): the words were the band's
+ * name ("Side" on every daytime hour). Now they say the light: warm low side
+ * light, side light with shape, hard top light; soft under thick cloud, flat
+ * under a full deck. The cloud softens the word; it never decides it alone
+ * below 90%.
+ */
 export function lightWord(altitude: number, cloud: number | null): string {
   if (altitude < 0) return 'Blue'
   if (altitude < WARM_SIDE_DEG) return 'Golden'
-  if (cloud !== null && cloud >= FLAT_CLOUD) return 'Flat'
-  const base = altitude < SIDE_DEG ? 'Warm side' : altitude < TOP_DEG ? 'Side' : 'Top'
-  return cloud !== null && cloud >= SOFT_CLOUD ? `${base} · soft` : base
+  if (cloud !== null && cloud >= FLAT_CLOUD) return 'Flat light, no shadows'
+  const soft = cloud !== null && cloud >= SOFT_CLOUD
+  /* Under thick cloud the top light is not hard: "Top light, soft". */
+  if (altitude < SIDE_DEG) return soft ? 'Warm side light, soft' : 'Warm side light'
+  if (altitude < TOP_DEG) return soft ? 'Side light, soft' : 'Side light, good shape'
+  return soft ? 'Top light, soft' : 'Hard top light'
+}
+
+/** POLISH-3 5: the daytime hours with the same light merged: "9a–3p · hard top light". `label` is the hours, `words` the light. */
+export function lightSpans(rows: readonly DayHour[], timeZone: string): { from: Date; to: Date; label: string; words: string }[] {
+  const out: { from: Date; to: Date; label: string; words: string }[] = []
+  for (const r of rows) {
+    if (r.altitude < 0) continue
+    const end = new Date(r.start.getTime() + HOUR)
+    const last = out[out.length - 1]
+    if (last !== undefined && last.words === r.word.toLowerCase() && last.to.getTime() === r.start.getTime()) last.to = end
+    else out.push({ from: r.start, to: end, label: '', words: r.word.toLowerCase() })
+  }
+  for (const x of out) x.label = x.to.getTime() - x.from.getTime() <= HOUR ? formatShortHour(x.from, timeZone) : `${formatShortHour(x.from, timeZone)}–${formatShortHour(new Date(x.to.getTime() - HOUR), timeZone)}`
+  return out
+}
+
+/** A full-moon day (POLISH-3 5): the moon at least this lit at the day's noon. */
+export const FULL_MOON_LIT = 0.95
+
+/** POLISH-3 5: on a full-moon day, its rise and set on the venue's day, each with its compass direction and % lit; [] on any other day. */
+export function fullMoonRows(date: string, lat: number, lon: number, timeZone: string): { kind: 'rise' | 'set'; at: Date; dir: string; litPct: number }[] {
+  const noon = zonedTimeToUtc(date, '12:00', timeZone)
+  if (noon === null || getMoonIllumination(noon).fraction < FULL_MOON_LIT) return []
+  const t = moonTimesOnLocalDay(noon, lat, lon, timeZone)
+  const row = (kind: 'rise' | 'set', at: Date | null) => {
+    if (at === null) return []
+    /* The one azimuth conversion (src/core/sun.ts bodyPosition): a compass bearing. */
+    return [{ kind, at, dir: compassPoint(bodyPosition('moon', at, lat, lon).azimuth), litPct: Math.round(getMoonIllumination(at).fraction * 100) }]
+  }
+  return [...row('rise', t.rise), ...row('set', t.set)].sort((a, b) => a.at.getTime() - b.at.getTime())
 }
 
 function hourFloor(at: Date, timeZone: string): Date {

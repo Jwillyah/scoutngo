@@ -46,6 +46,8 @@ export interface RangeHour {
   tag: SurfTag
   /** The wind on the water, knots (after a jetty's shelter); null when no wind came. */
   windKt: number | null
+  /** POLISH-3 2: where that wind blows from, degrees; null when no direction came. Absent on an hour kept by an older build. */
+  windFromDeg?: number | null
   /** Whether that wind chops the water (src/core/surfCall.ts surfChop): then never clean, never Rideable. */
   chop: boolean
   /** The pill: Poor, Poor-Fair, Fair, Good, or the chop words when the wind chops the water. */
@@ -134,6 +136,7 @@ export function rangeHourAt(marine: Hourly, wind: Hourly | null, at: Date, facin
     clean: shape === 'Clean',
     tag: surfTag(range.centerFt, shape),
     windKt,
+    windFromDeg: from,
     chop,
     quality: surfQuality(range.centerFt, chop, shape, s.periodS, { kt: windKt, side: from === null || facing === null ? null : windSide(from, facing) }, drivingS),
     windSeaDominant,

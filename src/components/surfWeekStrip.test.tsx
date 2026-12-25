@@ -66,9 +66,12 @@ describe('NWS advisory days: marked from the alerts, never a day said clear', ()
     expect(advisoryDays([{ ...sca, ends: new Date('2026-12-21T13:00:00Z') }], DATES, NOW, TZ).size).toBe(0)
     expect([...advisoryDays([{ event: 'High Surf Advisory', onset: null, ends: null }], DATES, NOW, TZ).keys()]).toEqual(['2026-12-21'])
   })
-  it('the strip draws NWS on the marked day and says the alert; an unmarked day says nothing about alerts', () => {
+  /* POLISH-3 1: the "NWS" tag under the days is gone; the day's name for it is spoken, and the Surf page's day says it (src/components/SurfGlass.tsx DayView). */
+  it('the strip draws no NWS tag; the marked day still says the alert to a screen reader; an unmarked day says nothing about alerts', () => {
     const h = renderToStaticMarkup(<SurfWeekStrip strip={weekStrip(WEEK, advisoryDays([sca], DATES, NOW, TZ))} onDay={() => {}} />)
-    expect(h.match(/data-nws="true"/g)?.length).toBe(2)
+    expect(h).not.toContain('data-nws')
+    expect(h).not.toContain('hweek__nws')
+    expect(h).not.toMatch(/>NWS</)
     expect(h).toContain('NWS: Small Craft Advisory')
     expect(h).not.toMatch(/\b(clear|safe|no advisor)/i)
   })
@@ -112,7 +115,7 @@ describe('one today and one best on the strip', () => {
     const h = renderToStaticMarkup(<SurfWeekStrip strip={weekStrip(week, nws)} onDay={() => {}} />)
     expect(h.match(/data-today="true"/g)?.length).toBe(1)
     expect(h.match(/data-best="true"/g)?.length).toBe(1)
-    expect(h.match(/data-nws="true"/g)?.length).toBe(3)
+    expect(h).not.toContain('data-nws')
     expect(h).toMatch(/data-strip-day="2026-12-24" data-today="true"/)
   })
 })

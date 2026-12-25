@@ -47,7 +47,8 @@ describe('pick all that apply: the store and the home (H4, H1.3)', () => {
   it('every combination of 1–3 picks, through the store: Weather then the picked tiles, in the order picked', () => {
     /* SIMPLE-8b 1.3: Shoot brings Sky and Tide. */
     const want: Record<string, string[]> = {
-      surf: ['surf', 'tide', 'wind'],
+      /* POLISH-3 1: Surf alone leaves the grid's third row empty: the Buoy and Cams tiles fill it. */
+      surf: ['surf', 'tide', 'wind', 'buoy', 'cams'],
       shoot: ['sky', 'tide'],
       drone: ['drone', 'wind'],
       'surf shoot': ['surf', 'tide', 'wind', 'sky'],

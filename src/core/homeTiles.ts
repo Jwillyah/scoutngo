@@ -423,3 +423,18 @@ export function cleanLine(w: { from: number; to: number; words: string; dark?: b
   if (w === null || w.to <= now.getTime()) return null
   return w.from <= now.getTime() ? `clean until ${w.dark === true ? 'dark' : formatShortHour(new Date(w.to), timeZone)}` : `clean ${w.words}`
 }
+
+/*
+ * POLISH-3 1: THE SKY TILE NEVER SAYS "—" WHILE IT LOADS. The tile showed a
+ * dash while the colour call was still on its way (the stations, the
+ * satellite). Now: a call with its word, the word; no word yet and the sky
+ * not settled, the skeleton (src/components/TileHome.tsx keeps the last
+ * value shown on this phone in front of both, src/lib/homeSnapshot.ts); a
+ * settled sky with no word, its line alone, no dash over it.
+ */
+export type SkyTileShows = 'value' | 'skeleton' | 'words'
+export function skyTileShows(a: { word: string | null; hasLine: boolean; settled: boolean }): SkyTileShows {
+  if (a.word !== null) return 'value'
+  if (!a.settled || !a.hasLine) return 'skeleton'
+  return 'words'
+}

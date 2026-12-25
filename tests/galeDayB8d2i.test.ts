@@ -50,12 +50,14 @@ describe('6: one today mark and one best mark, the same on Home and the Surf pag
     expect(s.days.filter((d) => d.advisories.length > 0).length).toBe(3)
   })
 
-  it('the marks mean the same on both screens: the box is today\'s, the best is an underline; an NWS day draws no arc', () => {
+  /* POLISH-3 2 replaced the strip's marks: today is the underlined "Today" (no box), the best the fill and its chip (src/components/surfWeekStrip.test.tsx). */
+  it('the marks never look alike: today underlined, no box; the best filled, never boxed; an NWS day draws no arc', () => {
     const strip = readFileSync('src/styles/surf-week-strip.css', 'utf8')
-    expect(strip).toMatch(/\.hweek__day\[data-today='true'\] \{\s*border-color/)
+    expect(strip).toMatch(/\.hweek__day\[data-today='true'\] \.hweek__name \{[^}]*text-decoration: underline/)
+    expect(strip).not.toMatch(/\.hweek__day\[data-today='true'\] \{\s*border-color/)
     expect(strip).not.toMatch(/\.hweek__day\[data-best='true'\] \{\s*border-color/)
-    expect(strip).toMatch(/\.hweek__day\[data-best='true'\]::after/)
-    expect(strip).not.toMatch(/\.hweek__day\[data-nws='true'\] \{\s*box-shadow/)
+    expect(readFileSync('src/styles/surf-quality.css', 'utf8')).toMatch(/\.hweek__day\[data-best='true'\]\[data-sq\] \{\s*background: color-mix/)
+    expect(strip).not.toMatch(/data-nws/)
     const glass = readFileSync('src/components/SurfGlass.tsx', 'utf8')
     /* The Surf page's week: today the outline (sglass__wtoday), the best day the same underline at the column's foot. */
     expect(glass).toMatch(/i === 0 \? <rect className="sglass__wtoday"/)

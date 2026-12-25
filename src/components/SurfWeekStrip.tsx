@@ -24,14 +24,15 @@ export function SurfWeekStrip({ strip, onDay, picked = null }: { strip: WeekStri
             data-best={d.best ? 'true' : undefined}
             data-picked={d.date === picked ? 'true' : undefined}
             aria-pressed={picked === null ? undefined : d.date === picked}
-            data-nws={d.advisories.length > 0 ? 'true' : undefined}
-            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.today ? '; today' : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. ${picked === null ? 'Open the Surf page on this day' : 'Show this day'}`}
+            data-sq={d.best ? (d.step ?? undefined) : undefined}
+            aria-label={`${d.name}: ${d.size === '—' ? 'the forecast did not say' : `${d.size}${/\d/.test(d.size) ? ' ft' : ''}, ${d.word}`}${d.parts.some((p) => p !== null) ? `; ${d.parts.map((p, i) => `${PART_NAMES[i]} ${p === null ? 'not said' : stepWord(p)}`).join(', ')}` : ''}${d.wind === null ? '' : `; wind ${d.wind.words}`}${d.today ? '; today' : ''}${d.best ? '; the best day' : ''}${d.advisories.length > 0 ? `; NWS: ${d.advisories.join(', ')}` : ''}. ${picked === null ? 'Open the Surf page on this day' : 'Show this day'}`}
             onClick={(e) => {
               e.stopPropagation()
               onDay(d.date)
             }}
           >
-            <span className="hweek__name">{d.name}</span>
+            {/* POLISH-3 2: today says "Today", underlined, no box; the best day a soft fill in its colour and a "Best" chip. */}
+            <span className="hweek__name">{d.today ? 'Today' : d.name}</span>
             <span className="hweek__size num" data-sq={d.step ?? undefined}>
               {d.size}
             </span>
@@ -40,12 +41,17 @@ export function SurfWeekStrip({ strip, onDay, picked = null }: { strip: WeekStri
                 <i key={i} className="hweek__part" data-sq={p ?? undefined} />
               ))}
             </span>
-            <span className="hweek__word" data-sq={d.step ?? undefined}>
-              {d.word}
+            {/* POLISH-3 2: the day's wind, an arrow where it blows, tinted by its side of the beach (src/core/surfWeekStrip.ts stripWind). The rating word went: "Poor–fair" did not fit a column on one line, the size and the dashes carry the colour. */}
+            <span className="hweek__wind" aria-hidden="true" data-wind-side={d.wind?.side}>
+              {d.wind === null ? null : (
+                <svg viewBox="0 0 10 10" className="hweek__arrow" data-arrow-deg={Math.round(d.wind.towardDeg)}>
+                  <path d="M5 1 L8 8 L5 6.5 L2 8 Z" transform={`rotate(${Math.round(d.wind.towardDeg)} 5 5)`} />
+                </svg>
+              )}
             </span>
-            {d.advisories.length > 0 ? (
-              <span className="hweek__nws" aria-hidden="true">
-                NWS
+            {d.best ? (
+              <span className="hweek__best" data-sq={d.step ?? undefined} aria-hidden="true">
+                Best
               </span>
             ) : null}
           </button>

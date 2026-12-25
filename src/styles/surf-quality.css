@@ -45,12 +45,19 @@
 .sglass__dbar[data-sq] {
   background: var(--sq);
 }
-.hweek__word[data-sq],
 .sglass__dpword[data-sq] {
   color: var(--sq);
 }
-@container (max-height: 71px) {
-  .htile__pic .hweek__size[data-sq] {
-    color: var(--sq);
-  }
+/* POLISH-3 2: the strip's size always wears its day's colour (the rating word left the column); the best day a soft fill of it and its "Best" chip in it. */
+.hweek__size[data-sq] {
+  color: var(--sq);
+}
+.hweek__day[data-best='true'][data-sq] {
+  background: color-mix(in srgb, var(--sq) 22%, transparent);
+}
+.hweek__day[data-best='true'] {
+  background: rgb(255 255 255 / 0.1);
+}
+.hweek__best[data-sq] {
+  background: var(--sq);
 }

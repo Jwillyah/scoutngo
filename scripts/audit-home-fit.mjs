@@ -820,8 +820,13 @@ try {
     if (s !== null) {
       await page.locator('.home [data-alert-strip]').click({ timeout: 3000 }).catch(() => {})
       await page.waitForTimeout(600)
+      /* POLISH-3 4: the sheet opens visual first (the chips the NWS text gave), and its text, cleaned, is behind "Full NWS text ›". */
+      const chips = await page.evaluate(`document.querySelector('[data-alert-sheet] [data-alert-chips]')?.innerText ?? null`)
+      if (chips === null || !/Wind/.test(chips)) fail(`${name}: the alert sheet did not lead with the wind chip parsed from the NWS text (${chips ?? 'no chips'})`)
+      await page.locator('[data-alert-sheet] [data-alert-full] summary').first().click({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(300)
       const sheet = await page.evaluate(`document.querySelector('[data-alert-sheet]')?.innerText ?? null`)
-      if (sheet === null || !/WHAT\.\.\.North winds/.test(sheet)) fail(`${name}: a tap on the strip did not open the NWS text (${sheet === null ? 'no sheet' : sheet.slice(0, 60)})`)
+      if (sheet === null || !/What: North winds/.test(sheet) || /\* ?WHAT/.test(sheet)) fail(`${name}: a tap on the strip and on "Full NWS text" did not show the NWS text, cleaned (${sheet === null ? 'no sheet' : sheet.slice(0, 60)})`)
       else console.log(`    tap: the NWS text opened (${sheet.length} chars)`)
       await page.screenshot({ path: join(OUT, `${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-sheet.png`) })
       await page.locator('[data-alert-sheet] .halerts__done').click({ timeout: 3000 }).catch(() => {})

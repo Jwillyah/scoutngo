@@ -10,8 +10,8 @@
  * cut; "Wind · Blend · surface"; "Rain up to 0%" beside a drawn shower.
  *
  * From the home as a phone opens it (the spot saved, a bare launch), each way
- * in: the Wind tile, the Weather tile's "map ›", the Sky tile's "clouds map ›",
- * and the Map button with a layer kept from before. For each it asserts the
+ * in: the Wind tile and the Map button with a layer kept from before (POLISH-3 1:
+ * the Weather and Sky tiles' "map ›" are gone). For each it asserts the
  * IDENTITY of what is on screen, three ways that must agree
  * (docs/failure-modes.md C):
  *   - the address says ?layer=<it>&t=now
@@ -94,11 +94,14 @@ const LOOKS = [
   ['tab 390x664', 'webkit', { width: 390, height: 664 }, { top: 0, bottom: 0 }],
   ['android 412x915', 'chromium', { width: 412, height: 915 }, { top: 0, bottom: 0 }],
 ]
-/* The ways in: what to tap on the home, and the layer it promises. */
+/*
+ * The ways in: what to tap on the home, and the layer it promises. POLISH-3 1: the Weather tile's and the
+ * Sky tile's "map ›" are gone (the big Map button is the home's way to the map), so Clouds is looked at
+ * through the Map button with Clouds kept, as Radar already was.
+ */
 const ENTRIES = [
   ['wind tile', '.htile[data-tile="wind"] .htile__open', 'wind', null],
-  ['weather tile rain line', '[data-weather-map="radar"]', 'radar', null],
-  ['sky tile clouds map', '[data-map-hint="clouds"]', 'clouds', null],
+  ['map button, clouds kept', '.hdock__map', 'clouds', 'clouds'],
   ['map button, radar kept', '.hdock__map', 'radar', 'radar'],
 ]
 const CHIP = { wind: /^Wind at (ground level|400 ft)$/, radar: /^Rain radar( · \d{1,2}:\d{2}\s?[AP]M)?$/, clouds: /^Clouds( · \d{1,2}:\d{2}\s?[AP]M)?$/ }
@@ -641,7 +644,7 @@ try {
         await page.evaluate(() => history.replaceState(null, '', '/?probe=1'))
         await page.waitForSelector(selector, { timeout: 20_000 })
         await page.waitForTimeout(1500)
-        /* The home with its "map ›" hints, once per look, for the contact sheet. */
+        /* The home, once per look, for the contact sheet. */
         if (entry === 'wind tile') await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-home.png`) })
         await page.click(selector)
         let s = null

@@ -22,6 +22,7 @@
 import { bestPart, type DayPart } from './surfDayParts.ts'
 import { localDate } from './moonTimes.ts'
 import { bestWeekDay, stepWord, surfQualityStep, type QualityStep } from './surfWeekRows.ts'
+import { windSide } from './coastFacing.ts'
 
 export interface StripDayIn {
   /** yyyy-mm-dd, the spot's day. */
@@ -30,6 +31,29 @@ export interface StripDayIn {
   /** The middle of the day's biggest hour, feet (the best-day tie-break). */
   centerFt: number | null
   parts?: readonly DayPart[]
+  /** POLISH-3 2: the wind at the day's called hour (the one its size is from), where it blows from, degrees; absent or null: not known. */
+  windFromDeg?: number | null
+}
+
+/*
+ * POLISH-3 2: THE DAY'S WIND, ONE SMALL ARROW. The arrow points where the
+ * wind blows to (from + 180), tinted by its side of this beach: offshore and
+ * cross-offshore one tint, onshore and cross-onshore the other, cross-shore
+ * plain. No wind direction or no beach facing: no arrow, never a guess.
+ */
+export type StripWindSide = 'offshore' | 'cross-shore' | 'onshore'
+export interface StripWind {
+  /** Where the wind blows to, degrees clockwise from north (the arrow's rotation). */
+  towardDeg: number
+  /** The tint: cross-offshore counts offshore, cross-onshore onshore. */
+  side: StripWindSide
+  /** "offshore", "cross-onshore", ... for the day's spoken name. */
+  words: string
+}
+export function stripWind(fromDeg: number | null | undefined, facing: number | null): StripWind | null {
+  if (fromDeg == null || !Number.isFinite(fromDeg) || facing === null) return null
+  const s = windSide(fromDeg, facing)
+  return { towardDeg: (((fromDeg + 180) % 360) + 360) % 360, side: s === 'offshore' || s === 'cross-offshore' ? 'offshore' : s === 'onshore' || s === 'cross-onshore' ? 'onshore' : 'cross-shore', words: s }
 }
 
 export interface StripDay {
@@ -54,6 +78,8 @@ export interface StripDay {
   best: boolean
   /** The NWS alerts in force that day, as the NWS names them; empty: none seen (never "clear"). */
   advisories: string[]
+  /** POLISH-3 2: the day's wind arrow; null when not known. */
+  wind: StripWind | null
 }
 
 export interface WeekStrip {
@@ -66,7 +92,7 @@ const PART_WORDS = ['morning', 'midday', 'afternoon'] as const
 const short = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
 
 /** The strip, from the week the Surf page draws, and the advisory days (advisoryDays). */
-export function weekStrip(week: readonly StripDayIn[], advisories: ReadonlyMap<string, string[]> = new Map()): WeekStrip {
+export function weekStrip(week: readonly StripDayIn[], advisories: ReadonlyMap<string, string[]> = new Map(), facing: number | null = null): WeekStrip {
   const best = bestWeekDay(week.map((d) => ({ quality: d.call?.quality ?? null, centerFt: d.centerFt })))
   const days = week.map((d, i): StripDay => {
     const step = d.call === null ? null : surfQualityStep(d.call.quality)
@@ -80,6 +106,7 @@ export function weekStrip(week: readonly StripDayIn[], advisories: ReadonlyMap<s
       today: i === 0,
       best: i === best,
       advisories: advisories.get(d.date) ?? [],
+      wind: stripWind(d.windFromDeg, facing),
     }
   })
   return { days, bestLine: best === null ? null : bestLineOf(week[best], days[best], best) }
@@ -127,6 +154,9 @@ export function advisoryDays(alerts: readonly AdvisoryIn[], dates: readonly stri
   }
   return out
 }
+
+/** POLISH-3 1: the day sheet's line for the NWS water alerts in force that day ("NWS: Small Craft Advisory"); none seen: null, never "clear". */
+export const dayAlertLine = (names: readonly string[]): string | null => (names.length === 0 ? null : `NWS: ${names.join(', ')}`)
 
 /** The size words under the tile's value: the body word left out when the value already says it in words ("Ankle high" over "ankle high · 8 s"). */
 export function surfTileLine(value: string | null, line: string | null): string | null {

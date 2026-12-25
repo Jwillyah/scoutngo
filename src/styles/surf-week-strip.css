@@ -1,8 +1,8 @@
 /*
  * THE HOME'S "THIS WEEK" STRIP (SIMPLE-8d-2, 3; src/components/SurfWeekStrip.tsx).
  * Seven day columns in the Surf tile's picture, each a 44 px target; the
- * colours are the quality steps' (src/styles/surf-quality.css), the best day
- * outlined, an NWS advisory day marked in the caution colour.
+ * colours are the quality steps' (src/styles/surf-quality.css), today
+ * underlined, the best day filled (POLISH-3 2).
  */
 .htile__pic > .hweek {
   display: flex;
@@ -35,23 +35,33 @@
   font: inherit;
   cursor: pointer;
 }
-/* SIMPLE-8d-2i, 6: the box is today's (the Surf page's week outlines today alike); the best day is the underline; an NWS day says so in words only. */
-.hweek__day[data-today='true'] {
-  border-color: var(--glass-ink-2);
+/*
+ * POLISH-3 2: today and the best day, two marks that never look alike. Today
+ * says "Today", underlined, no box. The best day (one, src/core/surfWeekRows.ts
+ * bestWeekDay) is a soft fill in its quality colour with a small "Best" chip.
+ * An NWS day is not marked here: its alerts are said on the Surf page's day.
+ */
+.hweek__day[data-today='true'] .hweek__name {
+  font-weight: 700;
+  color: var(--white);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
 }
-.hweek__day[data-best='true']::after {
-  position: absolute;
-  right: 25%;
-  bottom: 0;
-  left: 25%;
-  height: 2px;
-  border-radius: 1px;
+.hweek__best {
+  padding: 0 4px;
+  border-radius: 999px;
   background: var(--white);
-  content: '';
+  color: #0b0f14;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 .hweek__name {
   font-size: var(--text-xs);
   line-height: 1.1;
+  white-space: nowrap;
   color: rgb(255 255 255 / 0.85);
 }
 .hweek__size {
@@ -60,6 +70,7 @@
   line-height: 1.15;
   white-space: nowrap;
 }
+/* POLISH-3 2: the rating word is gone from the column ("Poor–fair" broke over two lines); the size takes its colour (src/styles/surf-quality.css). */
 .hweek__parts {
   display: flex;
   gap: 2px;
@@ -71,17 +82,24 @@
   border-radius: 2px;
   background: rgb(255 255 255 / 0.18);
 }
-.hweek__word {
-  font-size: var(--text-xs);
-  line-height: 1.1;
-  text-align: center;
-  overflow-wrap: normal;
+/* POLISH-3 2: the day's wind arrow; offshore and onshore the Wind page's two tints, cross-shore plain. */
+.hweek__wind {
+  display: flex;
+  justify-content: center;
+  height: 10px;
+  --hweek-off: #2dd4bf;
+  --hweek-on: #ff9f6b;
 }
-.hweek__nws {
-  font-size: var(--text-xs);
-  line-height: 1;
-  font-weight: 700;
-  color: var(--caution);
+.hweek__arrow {
+  width: 10px;
+  height: 10px;
+  fill: rgb(255 255 255 / 0.85);
+}
+.hweek__wind[data-wind-side='offshore'] .hweek__arrow {
+  fill: var(--hweek-off);
+}
+.hweek__wind[data-wind-side='onshore'] .hweek__arrow {
+  fill: var(--hweek-on);
 }
 .hweek__bestline {
   font-size: var(--text-xs);
@@ -97,8 +115,8 @@
  * the strip). The home-fit audit, 21 Dec: the picture is 92 px at 390 x 844
  * in the tab, 65 from the home screen, 41 to 58 at 390 x 664, 116 on a
  * 412 x 915 Android. Tall: the four rows and the best line. Shorter: the best
- * line goes. Shorter still: the rating word's row goes and the size takes its
- * colour. Shortest: the days are a picture only (the day and its size in its
+ * line goes. Shorter still: the "Best" chip goes (the fill stays), then the
+ * wind arrows (POLISH-3 2; the size always wears its colour now). Shortest: the days are a picture only (the day and its size in its
  * colour), the tile's own tap opens the Surf page, so no target is under 44
  * px. A tile under 125 px leaves its own line out to give the strip room.
  */
@@ -108,7 +126,12 @@
   }
 }
 @container (max-height: 71px) {
-  .htile__pic .hweek__word {
+  .htile__pic .hweek__best {
+    display: none;
+  }
+}
+@container (max-height: 55px) {
+  .htile__pic .hweek__wind {
     display: none;
   }
 }
@@ -123,9 +146,8 @@
     padding: 1px 0;
     pointer-events: none;
   }
-  /* The day's parts and the NWS word go; an advisory day keeps its caution line on top. */
-  .htile__pic .hweek__parts,
-  .htile__pic .hweek__nws {
+  /* The day's parts go. */
+  .htile__pic .hweek__parts {
     display: none;
   }
 }
@@ -138,7 +160,11 @@
 }
 .hweek__day[data-picked='true'] {
   border-color: var(--white);
-  background: rgb(255 255 255 / 0.08);
+}
+.sglass__dnws {
+  margin: 0 0 6px;
+  font-size: var(--text-sm);
+  color: var(--caution);
 }
 .sglass__dayhead {
   margin: 10px 0 6px;

@@ -15,7 +15,8 @@ import { nextTurns } from '../core/tideWindow.ts'
 import { heldHomeLine } from '../lib/homeLine.ts'
 import { readForcedGlass } from '../lib/liveSkySetting.ts'
 import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
-import { weekStrip } from '../core/surfWeekStrip.ts'
+import { advisoryDays, dayAlertLine, weekStrip } from '../core/surfWeekStrip.ts'
+import { useMarineAlerts } from '../lib/coastData.ts'
 import { dayHeader, dayLight, dayTides, dayWater, lightAt, PART_PASSED, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
 import { freshTrack, useFreshnessClock } from '../lib/freshness.ts'
 import { localDate } from '../core/moonTimes.ts'
@@ -284,7 +285,11 @@ interface DayViewProps {
   startCursor?: number | null
 }
 export function DayView({ week, series, day, onDay, timeZone, units, now, sea, tide, water, spot, startCursor = null }: DayViewProps) {
-  const strip = useMemo(() => weekStrip(week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts }))), [week])
+  /* POLISH-3 1: the NWS water alerts in force on the picked day are said here, the day sheet (the strip no longer marks them); the same kept answer the page's alert lines read. */
+  const marineAlerts = useMarineAlerts(spot)
+  const advisories = useMemo(() => advisoryDays((marineAlerts ?? []).map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends })), week.map((d) => d.date), now, timeZone), [marineAlerts, week, now, timeZone])
+  /* POLISH-3 2: each day's wind arrow, against the beach the read is for. */
+  const strip = useMemo(() => weekStrip(week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts, windFromDeg: d.hour?.windFromDeg ?? null })), advisories, sea.facing ?? null), [week, advisories, sea.facing])
   const dayIndex = Math.max(0, week.findIndex((d) => d.date === day))
   const picked = week[dayIndex]
   const hours: ViewHourIn[] = series.flatMap((h) => {
@@ -302,6 +307,7 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
     setCursor(Math.max(0, Math.min(hours.length - 1, Math.floor(((clientX - r.left) / Math.max(1, r.width)) * hours.length))))
   }
   if (picked === undefined) return null
+  const dayNws = dayAlertLine(strip.days[dayIndex]?.advisories ?? [])
   const name = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${picked.date}T12:00:00Z`))
   const top = chartTopFt(hours.map((h) => h.centerFt))
   const cur = cursor === null ? null : (hours[cursor] ?? null)
@@ -337,6 +343,12 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
         {/* SIMPLE-8d-2h, 4: today's rating is the home chip's (todayRating), the hour now's call. */}
         {dayHeader(dayIndex === 0 ? 'Today' : name, picked.call?.words ?? null, hours, dayIndex === 0 ? todayRating(week) : null)}
       </p>
+      {/* POLISH-3 1: the NWS's own name for each water alert in force that day; none seen, nothing said (never "clear"). */}
+      {dayNws === null ? null : (
+        <p className="sglass__dnws" data-day-nws role="note">
+          {dayNws}
+        </p>
+      )}
       <div className="sglass__dparts">
         {partCards(hours, isToday ? (wallClock(now, timeZone)?.hour ?? null) : null).map((p) => (
           <div key={p.name} className="sglass__dpart" data-part-card={p.name} data-part-passed={p.word === PART_PASSED ? '' : undefined}>

@@ -142,6 +142,26 @@ describe('the picker (src/core/stationPick.ts)', () => {
     /* Stale ends the hold at once. */
     expect(pickStation([R('KNTU', 'airport', 6, 80), R('CAPE', 'coastal', 10, 5)], NOW, prev, true)?.reading.station.id).toBe('CAPE')
   })
+  /* POLISH-3 1: the "Now" station does not flip between loads: the nearest, sticky unless stale. */
+  it('inland, two airports reporting at different minutes: the nearest every load, never the newest', () => {
+    const a = (aAgo: number, bAgo: number) => [R('NEAR', 'airport', 8, aAgo), R('FAR', 'airport', 20, bAgo)]
+    let prev: StationChoice | null = null
+    const ids: string[] = []
+    for (const [aAgo, bAgo, min] of [[10, 25, 0], [25, 5, 20], [50, 15, 40], [5, 35, 65], [20, 50, 80]] as const) {
+      const at = new Date(NOW.getTime() + min * 60_000)
+      const p: { choice: StationChoice; reading: PickReading } | null = pickStation(a(aAgo, bAgo).map((r) => ({ ...r, at: new Date(r.at.getTime() + min * 60_000) })), at, prev, false)
+      ids.push(p?.reading.station.id ?? '-')
+      prev = p?.choice ?? prev
+    }
+    expect(ids).toEqual(['NEAR', 'NEAR', 'NEAR', 'NEAR', 'NEAR'])
+  })
+  it('the last choice stays past the half hour while it is not stale, then the nearest fresh', () => {
+    const prev: StationChoice = { id: 'NEAR', chosenAt: NOW.getTime() - 60 * 60_000, reading: { at: NOW.getTime() - 40 * 60_000, kt: 8, gustKt: null, fromDeg: 90 } }
+    expect(pickStation([R('NEAR', 'coastal', 5, 40), R('FAR', 'coastal', 12, 5)], NOW, prev, true)).toMatchObject({ why: 'held', reading: { station: { id: 'NEAR' } } })
+    expect(pickStation([R('NEAR', 'coastal', 5, 80), R('FAR', 'coastal', 12, 5)], NOW, prev, true)?.reading.station.id).toBe('FAR')
+    /* A new pick still never takes a 70-minute report beside a 7-minute one. */
+    expect(pickStation([R('NEAR', 'airport', 5, 70), R('FAR', 'airport', 12, 7)], NOW, null, false)?.reading.station.id).toBe('FAR')
+  })
   it('a kept reading stands in for a station that did not answer, never past 75 minutes', () => {
     const make = (id: string, r: StationChoice['reading']): PickReading => ({ station: { id, kind: 'coastal', km: 10 }, at: new Date(r.at), kt: r.kt, gustKt: r.gustKt, fromDeg: r.fromDeg })
     const prev: StationChoice = { id: 'CAPE', chosenAt: NOW.getTime() - 60_000, reading: { at: NOW.getTime() - 8 * 60_000, kt: 16, gustKt: null, fromDeg: 45 } }

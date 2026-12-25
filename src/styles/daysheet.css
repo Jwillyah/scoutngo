@@ -237,3 +237,18 @@
   -webkit-touch-callout: default;
   user-select: auto;
 }
+
+/* POLISH-3 5: the merged light and the full moon, one line each. */
+.dsheet__cardhead {
+  margin: 0 0 6px;
+  color: var(--grey-1);
+  font-size: var(--text-label);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dsheet__span {
+  margin: 0 0 4px;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}

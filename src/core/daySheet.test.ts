@@ -144,11 +144,11 @@ describe('the hour rows', () => {
 describe('the words', () => {
   it('light words by height and cloud', () => {
     expect(lightWord(3, 10)).toBe('Golden')
-    expect(lightWord(12, 10)).toBe('Warm side')
-    expect(lightWord(20, 70)).toBe('Side · soft')
-    expect(lightWord(33, 80)).toBe('Top · soft')
-    expect(lightWord(33, null)).toBe('Top')
-    expect(lightWord(33, 95)).toBe('Flat')
+    expect(lightWord(12, 10)).toBe('Warm side light')
+    expect(lightWord(20, 70)).toBe('Side light, soft')
+    expect(lightWord(33, 80)).toBe('Top light, soft')
+    expect(lightWord(33, null)).toBe('Hard top light')
+    expect(lightWord(33, 95)).toBe('Flat light, no shadows')
   })
   it('dates', () => {
     expect(dayWords(DATE)).toBe('Sat, Nov 21')

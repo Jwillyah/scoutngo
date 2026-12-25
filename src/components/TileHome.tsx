@@ -7,7 +7,7 @@ import { oneSkyCall } from '../core/oneSkyCall.ts'
 import { HOME_FISH_TILE, HOME_FOG_MOMENT, HOME_PERSONA_PILL, HOME_PULL_IN_TAB, HOME_PULL_REFRESHING_PILL, HOME_PULL_WORDS, HOME_WARNING_MOMENT, WEATHER_GLASS, HOME_SKY_GLASS } from '../config/flags.ts'
 import { rainLine, rainLineOnTile, type RainHour } from '../core/homeRainLine.ts'
 import { firstFun, tideAt, tideTileNext, tideTileTurns, TILE_TURNS_BACK_MS } from '../core/homeCards.ts'
-import { cleanLine, cleanMoment, fogMoment, homeMoments, moonRowLine, SHORT_HOME_PX, pickMoment, rainGoneMoment, rainMoment, skyMoment, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
+import { cleanLine, cleanMoment, fogMoment, homeMoments, moonRowLine, SHORT_HOME_PX, pickMoment, rainGoneMoment, rainMoment, skyMoment, skyTileShows, swellMoment, tileOrder, warningMoment, type Moment, type TileKind } from '../core/homeTiles.ts'
 import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainCellWords, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
@@ -16,6 +16,7 @@ import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
 import { advisoryDays, surfTileLine, weekStrip, type WeekStrip } from '../core/surfWeekStrip.ts'
 import { askSurfDay } from '../lib/surfDayAsk.ts'
 import { SurfWeekStrip } from './SurfWeekStrip.tsx'
+import { HomeBuoyTile, HomeCamsTile } from './HomeSurfTiles.tsx'
 import { SunSlotIcon } from './SunSlotIcon.tsx'
 import { moonHomeMoment } from '../core/moonMoment.ts'
 import { fullMoonHeadline, fullMoonMoment } from '../core/fullMoonHeadline.ts'
@@ -298,7 +299,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* SIMPLE-8d-2i, 1: the one alert list (src/core/beachAlerts.ts alertList): the beach's own (the point's and the nearshore zone's), and the water further out apart, one quiet line each. */
   const listed = alertList(play.now?.alerts ?? [], (marine ?? []).map((a) => ({ ...a, onset: a.onset ?? null, url: a.url ?? null })))
   const offshore = offshoreLines(listed.offshore, now, timeZone)
-  const stripAlerts: StripAlertIn[] = listed.beach.map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description, sender: a.sender }))
+  const stripAlerts: StripAlertIn[] = listed.beach.map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description, sender: a.sender, zones: 'zones' in a ? (a as { zones?: string[] }).zones : undefined }))
   /* Batch SIMPLE-4, Section 4.1: a storm warning in force is the card, in plain words, with its text a tap away; the tiles speak for the storm (src/core/stormWords.ts). */
   /* SIMPLE-8d-0, 5: with its onset, so a warning that starts tomorrow is not in force today. */
   const stormAlerts = listed.beach.map((a) => ({ event: a.event, onset: a.onset ?? null, ends: a.ends, url: a.url, headline: a.headline, description: a.description }))
@@ -414,8 +415,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       surf.week.length === 0
         ? null
         : weekStrip(
-            surf.week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts })),
+            /* POLISH-3 2: each day's wind arrow, the called hour's wind against the surf read's own beach facing. */
+            surf.week.map((d) => ({ date: d.date, call: d.call, centerFt: d.hour?.centerFt ?? null, parts: d.parts, windFromDeg: d.hour?.windFromDeg ?? null })),
             advisoryDays(stormAlerts, surf.week.map((d) => d.date), now, timeZone),
+            surf.sea.facing ?? null,
           ),
   }
   /* The sky tile's cloud band: the cover now and the first change by the event. */
@@ -596,7 +599,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
     `${venue.lat.toFixed(3)},${venue.lon.toFixed(3)}`,
     {
       weather: { live: weatherPart, settled: st.sea && fr.settled, waiting: !stationIn, dataAt: freshOf.weather.dataAt, ...lastSaved<WeatherPart>((d) => d.tempC === null && d.hiC === null && (d.strip == null || d.strip.length === 0)) },
-      sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt },
+      /* POLISH-3 1: an answer with no call in it never covers the last call shown (the tile keeps it, never a dash). */
+      sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt, empty: (d: SkyPart | null) => d === null || d.step == null },
       surf: { live: surfPart, settled: surf.settled && st.facing, waiting: !stationIn, dataAt: freshOf.surf.dataAt, ...lastSaved<SurfPart>((d) => d.value === null && d.bars.length === 0) },
       /* SIMPLE-8, 1.1: a table with a turn to come is an answer, whichever source it came from; one with none never covers the turns this phone last showed. */
       tide: { live: tidePart, settled: st.tide || tideLive(tidePart, now.getTime()), valid: tideLive, dataAt: freshOf.tide.dataAt, empty: (d: TidePart) => !tideLive(d, now.getTime()), maxMs: SAVED_TODAY_MS },
@@ -693,6 +697,8 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
    */
   const rowsLeft = 3 - (wide.length + Math.ceil((order.length - wide.length) / 2))
   const plansShown = rowsLeft >= 2 ? HOME_PLANS_MAX : rowsLeft === 1 ? 1 : 0
+  /* POLISH-3 1: the Surf home with a row the tiles leave empty fills it with the Buoy and Cams tiles (src/components/HomeSurfTiles.tsx); Shoot's plans keep their rows. */
+  const surfRow = surfMode && !shootMode && rowsLeft >= 1
   const pillWords = persona !== null ? PERSONA_PILL[persona] : show === null ? 'Pick yours' : 'Everything'
   /*
    * Addendum A4: offline, the saved forecast fades with age (src/core/offlineForecast.ts): dimmed
@@ -833,7 +839,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               const w = shown.weather?.data ?? null
               return w?.rain != null && nowcastValid(savedAt, now, online) ? (rainLine(w.rain, w.rainHours, now, timeZone)?.text ?? null) : null
             })()}
-            alerts={<AlertStrip {...strip} facts={warn === null ? null : stormLine} sheetFacts={sheetFacts} onFog={() => onOpen('weather')} />}
+            alerts={<AlertStrip {...strip} facts={warn === null ? null : stormLine} sheetFacts={sheetFacts} onFog={() => onOpen('weather')} timeZone={timeZone} at={venue} />}
           />
           </Suspense>
         </main>
@@ -841,7 +847,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       {weatherHome ? null : (
       <>
       {/* Addendum 6, G5: ONE alert strip, at most two lines: the NWS alerts with their windows, the fog's line; in a storm its measured facts. */}
-      <AlertStrip {...strip} facts={warn === null ? null : stormLine} sheetFacts={sheetFacts} onFog={() => onOpen('weather-fog')} />
+      <AlertStrip {...strip} facts={warn === null ? null : stormLine} sheetFacts={sheetFacts} onFog={() => onOpen('weather-fog')} timeZone={timeZone} at={venue} />
       <main className={oneColumn ? 'homep__body homep__body--scroll' : 'homep__body'}>
         {moment === null ? null : moment.kind === 'rain' ? (
           /* SIMPLE-8c, 9: the rain card can be put away, swiped sideways or with its ×, until the call changes. */
@@ -871,12 +877,19 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
             </button>
           </div>
         ) : (
-          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} rainCard={moment?.kind === 'rain'} onOpen={(t) => onOpen('weather', t ?? undefined)} onRadar={() => onOpen('radar-map')} />
+          <WeatherTile shown={shown.weather} says={saysOf('weather', shown.weather, shown.weather !== null && shown.weather.data.tempC !== null)} now={now} timeZone={timeZone} units={units} online={online} savedAt={savedAt} rainCard={moment?.kind === 'rain'} onOpen={(t) => onOpen('weather', t ?? undefined)} />
         )}
         <div className="htiles" data-tiles={order.join(' ')}>
           {(held ? order.filter((k) => k === 'tide') : order).map((k) => (
-            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} mapHint={k === 'wind' ? { words: 'map ›', layer: 'wind' } : k === 'sky' ? /* H12: "map ›", as Wind and Weather say it, so the step's dots fit beside "Sky" ("clouds map ›" was cut to "clouds ma"); the button is still named "Open the Weather map on Clouds". */ { words: 'map ›', layer: 'clouds', onOpen: () => onOpen('clouds-map') } : undefined} />
+            /* POLISH-3 1: one way to open things: a tile opens its page; the big Map button is the home's one way to the map (each page keeps the map icon in its header). */
+            <Tile key={k} kind={k} wide={wide.includes(k)} onOpen={() => onOpen(k)} {...tileOf(k)} />
           ))}
+          {!surfRow || held ? null : (
+            <>
+              <HomeBuoyTile read={surf} sea={surf.sea} now={now} onOpen={() => onOpen('surf')} />
+              <HomeCamsTile spot={surf.spot ?? venue} miles={units.distance === 'ft'} onOpen={() => onOpen('surf')} />
+            </>
+          )}
           {/* SIMPLE-8b 1.3: Shoot mode's one way into the planner, under the tiles, and the plans it saved on this phone. No new page: the planner and the plan on its map. */}
           {!shootMode || onPlanShoot === undefined ? null : (
             <div className="hplan" data-home-plan>
@@ -1051,10 +1064,14 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       /* Batch SIMPLE-6, H9: "Dramatic sky" on the line only on the computed evidence (src/lib/dramaNow.ts), the same the Sky page's rare-light row says. */
       const drama = brief.drama ?? null
       const trend = c === null || ev === null ? null : skyTrend({ kind: c.kind, event: ev, step, peak: c.peak == null ? null : new Date(c.peak), lat: venue.lat, lon: venue.lon, closing: gapClosingAt(venue.lat, venue.lon, c.event), dramatic: drama !== null, color: { from: c.from == null ? null : new Date(c.from), to: c.to == null ? null : new Date(c.to) } }, now, short)
+      /* POLISH-3 1: no word yet while the sky is still coming in, the skeleton; settled with none, the line alone (src/core/homeTiles.ts skyTileShows). */
+      const shows = skyTileShows({ word, hasLine: ev !== null && c !== null, settled: skySettled })
+      if (shows === 'skeleton') return { label: 'Sky', value: null, line: null, pic: null, skeleton: true }
       return {
         label: 'Sky',
         tag: step === null ? null : stepDots(step),
         value: word === null ? null : { text: word, shared: { key: 'skycall', value: word } },
+        noValue: shows === 'words',
         line:
           ev === null || c === null
             ? null
@@ -1390,7 +1407,7 @@ function Skel({ wide = false }: { wide?: boolean }) {
  * it (the tap that opens the page) and, when there is one, the age or Retry
  * above that: a button cannot hold another button.
  */
-function Tile({ kind, label, tag = null, value, noValue = false, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, station = null, onOpen, mapHint, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; mapHint?: MapHint; wide?: boolean }) {
+function Tile({ kind, label, tag = null, value, noValue = false, line, pic, water, skeleton = false, says = null, add, chip = null, golden = null, station = null, onOpen, wide = false }: TileBody & { kind: TileKind; onOpen: () => void; wide?: boolean }) {
   /* H12: the sky's dots are read out as "3 of 5". */
   const named = skeleton ? `${label}: on its way` : [label, station === null ? null : station.full, tag !== null && /^[●○]{5}$/.test(tag) ? `${tag.split('●').length - 1} of 5` : tag, value?.text ?? (water === undefined && !noValue ? '—' : null), ...(line ?? []).map((x) => x.text), golden, chip].filter((x) => x !== null && x !== '').join(', ')
   return (
@@ -1404,7 +1421,7 @@ function Tile({ kind, label, tag = null, value, noValue = false, line, pic, wate
           </span>
         )}
         {tag === null ? null : <span className="htile__tag">{tag}</span>}
-        {mapHint === undefined ? <Chev /> : <MapHintTag hint={mapHint} />}
+        <Chev />
       </span>
       {water !== undefined ? (
         <WaterReadout at={water.at} unit={water.unit} />
@@ -1452,32 +1469,6 @@ function AddDoor({ add }: { add: NonNullable<TileBody['add']> }) {
   )
 }
 
-/*
- * "MAP ›" (Batch SIMPLE-5, B3.2): the small hint that the Weather map is
- * there. On the Wind tile the whole tile opens the map, so it is words; on
- * the Sky tile only it opens the map (on Clouds), the tile the Sky page.
- */
-interface MapHint {
-  words: string
-  /** A button of its own; absent, the tile's own tap is the map. */
-  onOpen?: () => void
-  layer: 'wind' | 'radar' | 'clouds'
-}
-function MapHintTag({ hint }: { hint: MapHint }) {
-  if (hint.onOpen === undefined)
-    return (
-      <span className="htile__maphint" data-map-hint={hint.layer} aria-hidden="true">
-        {hint.words}
-      </span>
-    )
-  const go = hint.onOpen
-  return (
-    <button type="button" className="htile__maphint htile__maphint--btn" data-map-hint={hint.layer} aria-label={`Open the Weather map on ${hint.layer === 'radar' ? 'Radar' : hint.layer === 'clouds' ? 'Clouds' : 'Wind'}`} onClick={(e) => (e.stopPropagation(), go())}>
-      {hint.words}
-    </button>
-  )
-}
-
 function WaterReadout({ at, unit }: { at: { lat: number; lon: number }; unit: 'F' | 'C' }) {
   const s = useWaterTemp(at)
   const c = s.status === 'ok' ? s.reading.c : null
@@ -1521,7 +1512,7 @@ function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }
 }
 
 
-function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen, onRadar }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void; onRadar?: () => void }) {
+function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void }) {
   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
   const w = shown?.data ?? null
   const t = w?.tempC ?? null
@@ -1636,12 +1627,11 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
           words
         )}
       </span>
-      {/* B5: the rain line opens the Weather map on Radar at now; its "map ›" says so. No line, no link (nothing to say). */}
+      {/* POLISH-3 1: the rain line is part of the tile, which opens the Weather page; no "map ›" (the big Map button is the home's one way to the map). */}
       {rainSays === null ? null : (
-        <span className="hwtile__rainnow" data-weather-map="radar" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined} onClick={onRadar === undefined ? undefined : (e) => (e.stopPropagation(), onRadar())}>
+        <span className="hwtile__rainnow" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined}>
           {showRain && rain !== null ? <RainBars bars={rain.bars} /> : null}
           <span className="hwtile__rainline">{rainSays.text}</span>
-          {onRadar === undefined ? null : <MapHintTag hint={{ words: 'map ›', layer: 'radar', onOpen: onRadar }} />}
         </span>
       )}
     </div>

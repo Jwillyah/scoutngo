@@ -45,6 +45,8 @@ export interface StripAlertIn {
   headline?: string
   description?: string
   sender?: string
+  /** POLISH-3 4: the NWS zones (UGC codes) it is issued for, for the sheet's small map. */
+  zones?: readonly string[]
 }
 
 /** 'quiet': a band of water further out than the beach's (SIMPLE-8d-2i, 1, src/core/beachAlerts.ts offshoreLine), never the red header. */

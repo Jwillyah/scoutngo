@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { daySheet, dayWords, shiftDate, warningsLine, type BandKind, type DayHour, type DaySheet } from '../core/daySheet.ts'
+import { daySheet, dayWords, fullMoonRows, lightSpans, shiftDate, warningsLine, type BandKind, type DayHour, type DaySheet } from '../core/daySheet.ts'
 import { groundOf } from '../core/homeDay.ts'
 import { formatClock, formatShortClock, zoneForScreen, deviceTimeZone } from '../core/timezone.ts'
 import { getSunPosition } from '../core/sun.ts'
@@ -163,7 +163,11 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
     return v === null ? '—' : `${Math.round(v)}${r.windFrom === null ? '' : ` ${r.windFrom}`}`
   }
   const pct = (v: number | null): string => (v === null ? '—' : `${Math.round(v)}%`)
-  const lightCell = (r: DayHour): string => `${r.word}${r.fog ? ' · fog' : ''}`
+  /* POLISH-3 5: the hour's light, its short form (the merged card above says it whole). */
+  const shortLight = (r: DayHour): string => r.word.split(',')[0]
+  const lightCell = (r: DayHour): string => `${shortLight(r)}${r.fog ? ' · fog' : ''}`
+  const spans = lightSpans(sheet.rows, tz)
+  const moon = fullMoonRows(date, spot.lat, spot.lon, tz)
   const sunCell = (r: DayHour): string => degrees(r.altitude)
 
   const share = async () => {
@@ -229,6 +233,28 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
                 ))}
               </ul>
             </section>
+            {/* POLISH-3 5: what the light does for the shot, identical hours merged. */}
+            {spans.length === 0 ? null : (
+              <section className="dsheet__card dsheet__spans" aria-label="The light for the shot" data-light-spans>
+                <p className="dsheet__cardhead">The light for the shot</p>
+                {spans.map((x) => (
+                  <p key={x.from.getTime()} className="dsheet__span">
+                    <b className="num">{x.label}</b> · {x.words}
+                  </p>
+                ))}
+              </section>
+            )}
+            {/* POLISH-3 5: on a full-moon day, its rise and set with direction and % lit. */}
+            {moon.length === 0 ? null : (
+              <section className="dsheet__card dsheet__spans" aria-label="Full moon" data-full-moon>
+                <p className="dsheet__cardhead">Full moon</p>
+                {moon.map((m) => (
+                  <p key={m.kind} className="dsheet__span" data-moon={m.kind}>
+                    <b>{m.kind === 'rise' ? 'Moonrise' : 'Moonset'}</b> <span className="num">{formatShortClock(m.at, tz)}</span> · {m.dir} · {m.litPct}% lit
+                  </p>
+                ))}
+              </section>
+            )}
             <section className="dsheet__card dsheet__table" aria-label="The day by the hour">
               <div className="dsheet__row dsheet__row--head" aria-hidden="true">
                 <span>Time</span>
@@ -248,7 +274,7 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
                   <span className="dsheet__light">
                     <span className="dsheet__lw">
                       {r.band === null ? null : <i className={`dsheet__dot dsheet__band--${r.band}`} aria-hidden="true" />}
-                      <span data-light>{r.word}</span>
+                      <span data-light>{shortLight(r)}</span>
                     </span>
                     {r.fog ? <span className="dsheet__fog" data-fog> · fog</span> : null}
                   </span>
@@ -293,7 +319,7 @@ function HowWeGotThis() {
     <>
       <p>The sun's height and direction, and the golden, color and blue times, are worked out on this phone from the date and the spot (the same marks as the Sky page).</p>
       <p>Cloud, wind and rain chance are the hourly forecast. Fog is shown where the fog risk for that hour is high. Where the forecast did not say, there is a dash.</p>
-      <p>Golden is the sun from 6° up to the horizon (sunset), Color from sunset to 4° down, Blue from 4° to 6° down, the morning the other way. Warm side is 6° to 15°, Side 15° to 30°, Top 30° and up. Soft is cloud cover of 60% or more; Flat, 90% or more. The arrow is the way the light travels.</p>
+      <p>Golden is the sun from 6° up to the horizon (sunset), Color from sunset to 4° down, Blue from 4° to 6° down, the morning the other way. Warm side light is the sun 6° to 15° up, side light (good shape) 15° to 30°, hard top light 30° and up. Soft is cloud cover of 60% or more; flat light, 90% or more. Hours with the same light are said together. On a full-moon day (at least 95% lit at noon) the moon's rise and set are listed with their direction. The arrow is the way the light travels.</p>
       <p>The picture is drawn on this phone. It goes nowhere unless you share it.</p>
     </>
   )
