@@ -1,16 +1,14 @@
 # POLISH-3: what is parked (25 Dec)
 
-## 3 and 6, the Surf page and small copy: parked, ready
+## 3 and 6, the Surf page and small copy: landed 25 Dec (52ca3a2)
 
-`docs/patches/polish3-36.patch` (against da1749b, message in
-`polish3-36.msg.txt`). Gate one failed on two audits that still expected the
-hidden blue page: weather map counted 4 map icons, and overflow looked for
-"More details". Both are fixed in the patch. Gate two passed both, then failed
-on projection: "timed out, a failure to LOOK", in the 3D projection audit,
-which this patch does not touch. Two failures under the batch's rule, and no
-time left before the stop for a third gate. Apply it and gate it as it is.
+Applied from the parked patch as it was and gated whole (47 min); projection
+passed on its first run alone. The patch files are removed.
 
-## 7, radar edges: parked
+## 7, radar edges: parked until after launch
+
+Decided 25 Dec: this waits for after launch. It needs real radar site lists,
+not polish.
 
 `docs/patches/polish3-7-radar.patch` (against c4ac33a) is 8d-2e's feather
 patch plus two changes:
