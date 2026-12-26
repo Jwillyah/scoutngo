@@ -141,6 +141,27 @@ try {
         await wait(1500)
         take('home', await read('home', '.home .homep__body'))
         await page.screenshot({ path: join(OUT, `home-${spot.key}-${time.key}.png`) })
+        /* The Wind tile's way to the one Wind page (the map on the wind layer, then Charts); POLISH-3 3: the coast's way too, with the Surf detail page and its tabs hidden. */
+        const windFromTile = async () => {
+          if ((await homeTile(ev, wait, 'wind')) !== 'ok') return
+          /* The Wind tile is the map on the wind layer (Section 5 refines it); the Wind page is the map's wind chip. */
+          await wait(1500)
+          /* Batch SIMPLE-2, Section 5: the Wind tile is the map on the wind layer; its Charts (Map | Charts) carry the wind's numbers. */
+          const layer = await ev(`document.querySelector('[data-weather-layer]')?.getAttribute('data-weather-layer') ?? null`)
+          if (layer !== 'wind') fail(`${spot.name} ${time.key}: the Wind tile opened the map on ${JSON.stringify(layer)}, not the wind layer`)
+          if (await ev(`!!document.querySelector('.wmap-card')`)) {
+            /* SIMPLE-8c: the map's answer bubble says the one wind now; its tap is Charts, the one Wind page. */
+            take('bubble', await read('bubble', '[data-bubble="wind"]'))
+            await tap('[data-bubble="wind"] .lmark__open')
+          } else {
+            await page.getByRole('button', { name: /^Charts$/ }).first().click({ timeout: 3000, noWaitAfter: true }).catch(() => {})
+            await page.getByRole('tab', { name: /^Charts$/ }).first().click({ timeout: 1500, noWaitAfter: true }).catch(() => {})
+          }
+          await wait(1500)
+          take('wind', await read('wind', (await ev(`!!document.querySelector('.dpage--wind')`)) ? '.dpage--wind' : 'body'))
+          await tap('.dpage__back')
+          await wait(800)
+        }
         if (spot.coast) {
           if (await tap('.home [data-tile="surf"]')) {
             take('surf', await read('surf', '.dpage--surf'))
@@ -171,23 +192,17 @@ try {
           if (await tap('.dpage__tab:has-text("Tide")')) take('tide', await read('tide', '.dpage--tide'))
           await tap('.dpage__back, .tipage--tide .ppage__back')
           await wait(800)
-        } else if ((await homeTile(ev, wait, 'wind')) === 'ok') {
-          /* The Wind tile is the map on the wind layer (Section 5 refines it); the Wind page is the map's wind chip. */
+        }
+        /*
+         * POLISH-3 3: the Surf detail page is hidden (src/config/flags.ts SURF_DETAIL_PAGE off), so on the coast
+         * its Surf · Tide · Wind tabs are not there to read Wind and Tide by: each is read from its own home tile,
+         * never dropped (a screen that is not read is not compared).
+         */
+        if (!spot.coast || seen.wind === undefined) await windFromTile()
+        if (spot.coast && !spot.noTide && seen.tide === undefined && (await homeTile(ev, wait, 'tide')) === 'ok') {
           await wait(1500)
-          /* Batch SIMPLE-2, Section 5: the Wind tile is the map on the wind layer; its Charts (Map | Charts) carry the wind's numbers. */
-          const layer = await ev(`document.querySelector('[data-weather-layer]')?.getAttribute('data-weather-layer') ?? null`)
-          if (layer !== 'wind') fail(`${spot.name} ${time.key}: the Wind tile opened the map on ${JSON.stringify(layer)}, not the wind layer`)
-          if (await ev(`!!document.querySelector('.wmap-card')`)) {
-            /* SIMPLE-8c: the map's answer bubble says the one wind now; its tap is Charts, the one Wind page. */
-            take('bubble', await read('bubble', '[data-bubble="wind"]'))
-            await tap('[data-bubble="wind"] .lmark__open')
-          } else {
-            await page.getByRole('button', { name: /^Charts$/ }).first().click({ timeout: 3000, noWaitAfter: true }).catch(() => {})
-            await page.getByRole('tab', { name: /^Charts$/ }).first().click({ timeout: 1500, noWaitAfter: true }).catch(() => {})
-          }
-          await wait(1500)
-          take('wind', await read('wind', (await ev(`!!document.querySelector('.dpage--wind')`)) ? '.dpage--wind' : 'body'))
-          await tap('.dpage__back')
+          take('tide', await read('tide', '.dpage--tide'))
+          await tap('.tipage--tide .ppage__back, .dpage--tide .ppage__back, .dpage__back')
           await wait(800)
         }
         /* about:blank first: the same address with a hash is not a reload. */

@@ -107,6 +107,19 @@ export const WEATHER_HOUR_HEADLINE = false
 export const SURF_PAGE_OLD_FIRST = false
 
 /**
+ * POLISH-3 3: the blue Surf detail page (src/components/SurfPageV2.tsx
+ * SurfBody in the DetailShell: the headline, the range chart, the buoy card,
+ * the cam, the week, the field report), what the Surf page's "More details ›"
+ * opened. OFF: no way in; the Surf page (src/components/SurfGlass.tsx) carries
+ * the "range, not a promise" chart with its buoy dots itself (the same
+ * component, src/components/SurfRangeChart.tsx), and its Buoys tab is the full
+ * buoy list with travel times; "More details ›" is not drawn. The code stays.
+ * On, the button and the page come back unchanged (SURF_PAGE_OLD_FIRST then
+ * picks which opens first).
+ */
+export const SURF_DETAIL_PAGE = false
+
+/**
  * Batch SIMPLE-2, Section 2: the Batch M home (Today · Tomorrow · Week
  * pages, its cards with charts, the "Next:" line, the Radar / Viewfinder /
  * Preflight button). OFF: the home is the tile home (src/components/

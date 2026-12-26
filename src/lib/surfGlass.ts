@@ -10,13 +10,14 @@
  *   summary   one plain sentence (the one surf window, src/lib/surfTapIn.ts
  *             surfWindow) and the week's pick (bestWeekDay)
  *   wind      the side now and the first hour it turns onshore, from the series
- *   swell     up to three parts, the one that drives the call (swellOf) first
+ *   swell     up to three parts, the biggest heading for the beach (leadSwell) first
  */
 import type { SwellPart } from '../core/surfReads.ts'
-import { swellOf } from '../core/surfReads.ts'
+import { leadSwell } from '../core/surfReads.ts'
 import { isCalmGlassy } from '../core/surfCall.ts'
 import { bestWeekDay, surfQualityStep, type QualityStep } from '../core/surfWeekRows.ts'
-import { formatShortHour } from '../core/timezone.ts'
+import { formatHour } from '../core/timezone.ts'
+import { localDate } from '../core/moonTimes.ts'
 import { LEAN_BUOY_MAX_AGE_MS, type RangeHour } from './surfPageData.ts'
 import { BARS_BEFORE_H, BARS_HOURS, stretchWords, type BestStretch } from './surfTapIn.ts'
 import { compass } from './tideWords.ts'
@@ -87,21 +88,33 @@ export function summaryWords(best: BestStretch | null, bestHour: RangeHour | nul
 }
 
 const ONSHORE = new Set(['onshore', 'cross-onshore'])
+/* POLISH-3 3: the sides with the wind off the land, for "stays offshore all day". */
+const OFFSHORE = new Set(['offshore', 'cross-offshore'])
 
-/** The wind's side now and, when it is not onshore now, the first hour within 24 h the series turns it onshore ("onshore by 6 PM"). */
-export function windTurn(series: readonly RangeHour[], now: Date, timeZone: string): { side: string | null; turn: string | null } {
+/**
+ * The wind's side now and, when it is not onshore now, the first hour within 24 h the series turns it onshore
+ * ("turns onshore ~2 PM"). POLISH-3 3: `allDay` only when the side now and every forecast hour left in the
+ * venue's day are offshore (or cross-offshore) and the series runs past the day's end; a day the forecast does
+ * not cover to its end is never said to stay offshore.
+ */
+export function windTurn(series: readonly RangeHour[], now: Date, timeZone: string): { side: string | null; turn: string | null; allDay: boolean } {
   const sorted = [...series].sort((a, b) => a.at.getTime() - b.at.getTime())
   const cur = sorted.find((h) => Math.abs(h.at.getTime() - now.getTime()) <= HOUR / 2) ?? null
   const side = cur === null ? null : sideWord(cur)
-  if (side === null || ONSHORE.has(side)) return { side, turn: null }
+  if (side === null || ONSHORE.has(side)) return { side, turn: null, allDay: false }
   const next = sorted.find((h) => h.at.getTime() > now.getTime() + HOUR / 2 && h.at.getTime() <= now.getTime() + 24 * HOUR && ONSHORE.has(sideWord(h) ?? ''))
   /* The series' hours sit at half past; the turn is said at the hour it begins. */
-  return { side, turn: next === undefined ? null : `${sideWord(next)} by ${formatShortHour(new Date(next.at.getTime() - HOUR / 2), timeZone)}` }
+  const turn = next === undefined ? null : `turns ${sideWord(next)} ~${formatHour(new Date(next.at.getTime() - HOUR / 2), timeZone)}`
+  const today = localDate(now, timeZone)
+  const rest = sorted.filter((h) => h.at.getTime() > now.getTime() + HOUR / 2 && localDate(h.at, timeZone) === today)
+  const covered = sorted.some((h) => h.at.getTime() > now.getTime() && localDate(h.at, timeZone) !== today)
+  const allDay = turn === null && OFFSHORE.has(side) && covered && rest.every((h) => OFFSHORE.has(sideWord(h) ?? ''))
+  return { side, turn, allDay }
 }
 
-/** Up to three parts of the sea, the one that drives the call (swellOf) first, then the rest biggest first. */
+/** Up to three parts of the sea, the swell that matters first (POLISH-3 3: src/core/surfReads.ts leadSwell, the biggest heading for the beach), then the rest biggest first. */
 export function swellRows(parts: readonly SwellPart[], facing: number | null = null): SwellPart[] {
-  const lead = swellOf([...parts], facing) ?? null
+  const lead = leadSwell([...parts], facing) ?? null
   const rest = parts.filter((p) => p !== lead).sort((a, b) => b.ft - a.ft)
   return (lead === null ? rest : [lead, ...rest]).slice(0, 3)
 }
@@ -183,20 +196,25 @@ export interface WindTileWords {
   side: string | null
   small: string
 }
-export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null, station: string | null = null): WindTileWords {
+/** POLISH-3 3: the wind card's line when the wind stays off the land for the rest of the day (windTurn's allDay). */
+export const STAYS_OFFSHORE = 'stays offshore all day'
+export function windTileWords(windKt: number | null, speed: string | null, side: string | null, turn: string | null, facing: number | null, fromDeg: number | null = null, station: string | null = null, allDay = false): WindTileWords {
   if (windKt === null || !Number.isFinite(windKt)) return { lead: null, side, small: 'the forecast did not say' }
   if (isCalmGlassy(windKt)) {
     /* Under half a knot the speed would say "0 kt": "Calm" says it. */
     if (speed !== null && speed !== '' && windKt >= 0.5) return { lead: `Calm · ${speed}`, side: null, small: turn ?? '' }
     return { lead: fromDeg === null || !Number.isFinite(fromDeg) ? 'Calm' : `Calm · light ${compass(fromDeg)}`, side: null, small: turn ?? 'under 5 kt' }
   }
-  if (turn !== null) return { lead: null, side, small: turn }
+  /* POLISH-3 3: whose wind and when it turns, "Cape Henry · turns onshore ~2 PM". */
+  if (turn !== null) return { lead: null, side, small: station === null ? turn : `${station} · ${turn}` }
   if (side === null) return { lead: null, side, small: facing === null ? 'the beach’s facing not known' : 'the forecast gave no direction' }
   /*
    * SIMPLE-8d-1d 1 (found 14 Dec, 4): "cross-onshore" over "onshore now" on one card. The side is said once, in
    * the one wordset (src/core/coastFacing.ts windSide); the line under it says when and whose: "now · Cape Henry".
    */
   if (ONSHORE.has(side)) return { lead: null, side, small: station === null ? 'now' : `now · ${station}` }
+  /* POLISH-3 3 ("Cape Henry · no onshore turn" read as a missing fact): offshore for the rest of the day, said so; otherwise no onshore turn, as before. */
+  if (allDay) return { lead: null, side, small: station === null ? STAYS_OFFSHORE : `${station} · ${STAYS_OFFSHORE}` }
   return { lead: null, side, small: station === null ? 'no onshore turn in 24 h' : `${station} · no onshore turn` }
 }
 

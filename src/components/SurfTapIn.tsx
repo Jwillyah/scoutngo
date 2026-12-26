@@ -61,7 +61,8 @@ export interface SurfTapInProps {
   tide: TideInfo
   how: ReactNode
   onBack: () => void
-  onMore: () => void
+  /** POLISH-3 3: absent with the detail page hidden (src/config/flags.ts SURF_DETAIL_PAGE): no "More details ›". */
+  onMore?: () => void
   /** SIMPLE-7, S2.5: the one surf read (useSurfNow), the home's own; absent (tests), worked here from the same inputs. */
   read?: SurfRead
 }

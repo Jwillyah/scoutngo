@@ -330,12 +330,27 @@ try {
       /* SIMPLE-7, S2.3: the glass page's first tab is Surf (the tap-in page's was Now); Buoys is a view, Back closes it. */
       if (!(await ev(`!!document.querySelector('.tipage--surf.sglass')`))) await tap('.tipage--surf button[role="tab"]:has-text("Now")', 'surf now')
       else await tap('.tipage--surf .ppage__back', 'surf buoys back')
-      await tap('.tipage--surf .tipage__more', 'surf more details')
-      await wait(1500)
-      for (const tab of ['Tide', 'Wind', 'Buoys']) {
-        if (await tap(`.dpage__tab:has-text("${tab}")`, `${tab} page`)) {
+      /* POLISH-3 3: with the Surf detail page hidden (src/config/flags.ts SURF_DETAIL_PAGE off) there is no "More details ›"; the Tide page is looked at from its own home tile (Buoys is the Surf page's tab, looked at above). */
+      if (await ev(`!!document.querySelector('.tipage--surf .tipage__more')`)) {
+        await tap('.tipage--surf .tipage__more', 'surf more details')
+        await wait(1500)
+        for (const tab of ['Tide', 'Wind', 'Buoys']) {
+          if (await tap(`.dpage__tab:has-text("${tab}")`, `${tab} page`)) {
+            await wait(2500)
+            await look(`${tab.toLowerCase()} page`)
+          }
+        }
+      } else {
+        await tap('.tipage--surf .ppage__back', 'surf back')
+        if (await tap('.home [data-tile="tide"]', 'tide page')) {
           await wait(2500)
-          await look(`${tab.toLowerCase()} page`)
+          await look('tide page')
+          await tap('.dpage--tide .ppage__back, .tipage--tide .ppage__back', 'tide back')
+        }
+        /* The Wind tile is the map on the wind layer; its Charts is the one Wind page. */
+        if ((await tap('.home [data-tile="wind"]', 'wind map')) && (await tap('button:text-is("Charts"), [role="tab"]:text-is("Charts")', 'wind charts'))) {
+          await wait(2500)
+          await look('wind page')
         }
       }
     }

@@ -172,6 +172,24 @@ const drive = (p: SwellPart, facing: number | null): number =>
 export const swellOf = (parts: readonly SwellPart[], facing: number | null = null): SwellPart | null =>
   [...parts].sort((a, b) => drive(b, facing) - drive(a, facing) || b.ft - a.ft)[0] ?? null
 
+/*
+ * THE SWELL THAT MATTERS (POLISH-3 3; 25 Dec 11:15, Sandbridge: the wind chop
+ * blowing OUT to sea in an offshore WNW wind was the biggest number on the
+ * page, the 12 s ESE swell that was breaking a line under it). The Swell tile
+ * leads with the forecast's biggest part moving toward the beach: from within
+ * TOWARD_BEACH_DEG of its facing, its height as forecast. No facing (the map's
+ * crosshair off a beach), or no part known to head for the beach: the part
+ * that drives the call (swellOf), as before, and its row says when it blows
+ * out to sea (partRowWords).
+ */
+export const TOWARD_BEACH_DEG = 90
+export const towardBeach = (p: Pick<SwellPart, 'fromDeg'>, facing: number | null): boolean => p.fromDeg !== null && facing !== null && angleApart(p.fromDeg, facing) <= TOWARD_BEACH_DEG
+export function leadSwell(parts: readonly SwellPart[], facing: number | null = null): SwellPart | null {
+  const toward = facing === null ? [] : parts.filter((p) => p.ft > 0 && towardBeach(p, facing))
+  if (toward.length === 0) return swellOf(parts, facing)
+  return [...toward].sort((a, b) => b.ft - a.ft || drive(b, facing) - drive(a, facing))[0] ?? null
+}
+
 /** SIMPLE-8, 1.2: a transform part (metres) as a swell row (feet), unnamed, for swellOf. */
 export const asSwellPart = (p: { heightM: number | null; periodS: number | null; fromDeg: number | null }): SwellPart => ({ name: '', ft: (p.heightM ?? 0) * FT, periodS: sanePeriod(p.periodS), fromDeg: saneAzimuth(p.fromDeg) })
 

@@ -17,7 +17,7 @@ import { readForcedGlass } from '../lib/liveSkySetting.ts'
 import { clearSurfDay, peekSurfDay } from '../lib/surfDayAsk.ts'
 import { advisoryDays, dayAlertLine, weekStrip } from '../core/surfWeekStrip.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
-import { dayHeader, dayLight, dayTides, dayWater, lightAt, PART_PASSED, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
+import { dayHeader, dayLight, dayTides, dayWater, lightAt, lightRows, PART_PASSED, partCards, tideAt, type ViewHourIn } from '../core/surfDayView.ts'
 import { freshTrack, useFreshnessClock } from '../lib/freshness.ts'
 import { localDate } from '../core/moonTimes.ts'
 import { wallClock } from '../core/timezone.ts'
@@ -36,10 +36,13 @@ import type { WaterState } from '../lib/waterTemp.ts'
 import { tideNoneWords, tideTable, type TideInfo } from '../lib/useTide.ts'
 import { buoyCard, chopLine } from '../core/buoyCard.ts'
 import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
-import { FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from '../core/lastLight.ts'
 import { useWaterTemp } from '../lib/waterTemp.ts'
 import { BuoysBody } from './BuoysPageV2.tsx'
 import { FieldReportCard } from './FieldReportCard.tsx'
+import { TodayChart } from './SurfRangeChart.tsx'
+import { useTodayHours } from '../lib/useTodayHours.ts'
+import { readSkillBook } from '../lib/spotSkillStore.ts'
+import { venueToday } from '../core/eventDay.ts'
 import { PageShell } from './PageShell.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import { spotKey } from '../core/spotSkill.ts'
@@ -71,7 +74,8 @@ import '../styles/surf-glass.css'
  *             bars behind src/config/flags.ts SURF_WEEK_RANGE_CHART, off
  *   wind      the coastline (land and sea, by the beach's facing) and the
  *             arrow where the wind blows TO; the side now and its turn
- *   swell     up to three parts, the one that drives the call first
+ *   swell     up to three parts, the swell that matters first (the biggest
+ *             heading for the beach, src/core/surfReads.ts leadSwell)
  *   buoy      the reading, "≈ X ft at this beach", against the forecast
  *   water     the temperature and the wetsuit
  *   cams      name · owner · free/paid · faces · distance ↗, one tap to the
@@ -100,12 +104,15 @@ export interface SurfGlassProps {
   tide: TideInfo
   how: ReactNode
   onBack: () => void
-  onMore: () => void
+  /** What "More details ›" opens; null or absent: no such button (POLISH-3 3, src/config/flags.ts SURF_DETAIL_PAGE off). */
+  onMore?: (() => void) | null
   /** The one surf read (useSurfNow); absent (tests), worked here from the same inputs. */
   read?: SurfRead
 }
 
 const SAFETY = 'Forecasts can be wrong · look first'
+/* POLISH-3 3: the scroll's last line, the Weather page's own promise (src/components/WeatherGlass.tsx); the warning is SAFETY's alone. */
+const SURF_PROMISE = 'No ads. No account. Your spots stay on your phone.'
 const HOUR = 3_600_000
 const TABS = ['Surf', 'Week', 'Cams', 'Buoys'] as const
 type Tab = (typeof TABS)[number]
@@ -325,7 +332,7 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
   const turns = table === null ? [] : dayTides(table.extremes, picked.date, timeZone)
   const curve = table === null ? [] : table.curve
   const wat = dayWater(water.status === 'ok' ? water.reading.c : null, isToday)
-  const light = dayLight(picked.date, spot.lat, spot.lon)
+  const light = dayLight(picked.date, spot.lat, spot.lon, timeZone)
   const clock = (d: Date | null) => (d === null ? '—' : formatShortClock(d, timeZone))
   /* One cursor; every row reads it: the wind under each bar, the tide's height at the hour, where it sits in the day's light. */
   const tideFt = hours.map((h) => tideAt(curve, h.at))
@@ -434,8 +441,12 @@ export function DayView({ week, series, day, onDay, timeZone, units, now, sea, t
         </div>
         <div className="sglass__dtile" data-day-tile="light">
           <span className="sglass__dtname">Light</span>
-          <span className="sglass__dtsmall num">{`${FIRST_LIGHT_WORD} ${clock(light.firstLight)} · sunrise ${clock(light.sunrise)}`}</span>
-          <span className="sglass__dtsmall num">{`sunset ${clock(light.sunset)} · ${LAST_LIGHT_WORD.toLowerCase()} ${clock(light.lastLight)}`}</span>
+          {/* POLISH-3 3 ("sunrise / 7:14a" wrapped): one line per event, its word and its time held together. */}
+          {lightRows(light).map((r) => (
+            <span key={r.word} className="sglass__dtsmall sglass__dtrow num" data-light-row={r.word}>
+              {`${r.word} ${clock(r.at)}`}
+            </span>
+          ))}
           {curLight === null ? null : (
             <span className="sglass__dtlight" role="img" aria-label={`${curHour}, ${curLight.words}`} data-light-at={curLight.share.toFixed(2)}>
               <i style={{ left: `${(curLight.share * 100).toFixed(0)}%` }} />
@@ -506,7 +517,7 @@ function PartArrow({ fromDeg }: { fromDeg: number }) {
   )
 }
 
-export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore, read: given, windStation = null }: SurfGlassProps) {
+export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, station, tide, how, onBack, onMore = null, read: given, windStation = null }: SurfGlassProps) {
   const [view, setView] = useState<'main' | 'buoys' | 'report'>('main')
   /* SIMPLE-8d-2, 3: the day a tap on the home's "This week" strip asked for (src/lib/surfDayAsk.ts); null: today. */
   const [askedDay] = useState(() => peekSurfDay())
@@ -518,6 +529,9 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   const seaAt = freshTrack(surfSeaFresh(spot))?.dataAt ?? null
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
   const read = given ?? (worked as SurfRead)
+  /* POLISH-3 3: the detail page's Today chart, its hours from the one worker (src/lib/useTodayHours.ts), the dots this phone's checks here today and the buoy now. */
+  const todayHours = useTodayHours(sea, stats, now, timeZone, station)
+  const kept = readSkillBook()[spotKey(spot)]?.samples ?? []
   const miles = units.distance === 'ft'
   const water = useWaterTemp(spot)
   /* SIMPLE-8, 1.3: the cams' distances from the spot the page reads, never the phone's place (8 Dec, Sandbridge: its own cam said "11 mi"). */
@@ -586,7 +600,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   const sea0 = seaNow(sea, now, head?.periodS ?? null)
   const parts = swellRows(sea0.parts, sea.facing)
   const lead = parts[0] ?? null
-  const swellLine = lead === null ? null : [lead.fromDeg === null ? null : compass(lead.fromDeg), lead.name.toLowerCase().includes('wind') ? 'wind sea' : 'swell', lead.periodS === null ? null : `${Math.round(lead.periodS)} s`].filter((x) => x !== null).join(' ')
+  const swellLine = lead === null ? null : [lead.fromDeg === null ? null : compass(lead.fromDeg), /* POLISH-3 3: a wind sea is chop, by the tile's own rule (partKindWord). */ partKindWord(lead) === 'wind chop' ? 'wind chop' : 'swell', lead.periodS === null ? null : `${Math.round(lead.periodS)} s`].filter((x) => x !== null).join(' ')
   const windLine = head === null ? null : surfSub(head, sideWord(head), windFrom, units)
   const noForecast = sea.marine === null
   const why = sea.status === 'loading' ? 'Asking for the sea forecast…' : sea.facingState === 'inland' ? 'No sea here: no surf to forecast.' : "The sea forecast didn't load · retrying"
@@ -608,7 +622,7 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
   /* SIMPLE-8, 1.2: under 5 kt "Calm", never "the side not known" (src/lib/surfGlass.ts windTileWords). */
   const windSpeed = head === null || head.windKt === null ? null : `${formatWind(head.windKt * 0.514444, units.wind)}${windFrom === null ? '' : ` ${compass(windFrom)}`}`
   /* SIMPLE-8b, 1.12: and calm claims no side, "Calm · light W" (windTileWords' `side` is null under 5 kt). */
-  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom, windStation)
+  const windWords = windTileWords(head?.windKt ?? null, windSpeed, wt.side, wt.turn, sea.facing, windFrom, windStation, wt.allDay)
   const buoy = sea.buoy?.status === 'ok' ? sea.buoy : null
   /* SIMPLE-8d-2h, 5: the one buoy-against-forecast answer the Buoys page prints too (src/lib/surfGlass.ts buoyVsForecastNow). */
   const verdict = buoyVsForecastNow({ week: read.week, series: read.series, sea }, now)
@@ -728,6 +742,14 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
         </ul>
       </section>
 
+      {/* POLISH-3 3: moved from the blue detail page, the same component: today as a range, the buoy as dots on it. */}
+      {noForecast ? null : (
+        <section className="wglass__card sglass__card" data-sg-card="range" data-surf-range>
+          <p className="wglass__label sglass__label">Today · range, not a promise</p>
+          <TodayChart hours={todayHours} kept={kept} buoy={sea.buoy} facing={sea.facing} factor={sea.factor} now={now} today={venueToday(now, timeZone)} timeZone={timeZone} />
+        </section>
+      )}
+
       <section className="wglass__card sglass__card" ref={weekRef} data-sg-card="week">
         <p className="wglass__label sglass__label">7 days</p>
         {noForecast || !WEEK_AS_DAY_VIEW || read.week.length === 0 ? null : <DayView week={read.week} series={read.series} day={day ?? read.week[0].date} onDay={setDay} timeZone={timeZone} units={units} now={now} sea={sea} tide={tide} water={water} spot={spot} />}
@@ -770,9 +792,13 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
             <p className="sglass__small">the forecast did not say</p>
           ) : (
             <>
-              {/* SIMPLE-8c, 6: which kind of sea leads, and that it drives the forecast ("groundswell", "wind chop": src/core/surfReads.ts partKindWord). */}
+              {/*
+               * SIMPLE-8c, 6: which kind of sea leads ("groundswell", "wind chop": src/core/surfReads.ts partKindWord).
+               * POLISH-3 3: the lead is the swell that matters (leadSwell), so "· drives the forecast" goes; a lead
+               * that blows out to sea (no part heads for the beach) says so, as its row would.
+               */}
               <p className="sglass__small" data-swell-kind={partKindWord(lead)}>
-                {parts.length < 2 ? partKindWord(lead) : `${partKindWord(lead)} · drives the forecast`}
+                {partRowWords(lead, sea.facing)}
               </p>
               <p className="sglass__big num" data-swell-lead>
                 {lead.ft.toFixed(1)} ft
@@ -896,14 +922,18 @@ export function SurfGlass({ now, timeZone, spot, placeName, sea, stats, units, s
         </span>
       </section>
 
-      <button type="button" className="sglass__more tipage__more" onClick={onMore}>
-        More details ›
-      </button>
+      {/* POLISH-3 3: the blue detail page is hidden (src/config/flags.ts SURF_DETAIL_PAGE); its chart is the Today card above and its buoys the Buoys tab, so no button to it. */}
+      {onMore == null ? null : (
+        <button type="button" className="sglass__more tipage__more" onClick={onMore}>
+          More details ›
+        </button>
+      )}
       {/*
         SIMPLE-8d-2b, 4 (Jwilly, 21 Dec) said "Updated 9:12 AM" here (src/core/surfDayView.ts updatedLine); SIMPLE-8d-2c, 6.3
         (22 Dec): every forecast page says the one freshness line instead, PageShell's `fresh` below ("Updated 40 min ago · …").
       */}
-      <p className="wglass__promise">No ads. No account. Forecasts can be wrong · look before you paddle out.</p>
+      {/* POLISH-3 3: one disclaimer, the foot's ("Forecasts can be wrong · look first"); this line is the Weather page's promise, no second warning. */}
+      <p className="wglass__promise">{SURF_PROMISE}</p>
     </>
   )
 

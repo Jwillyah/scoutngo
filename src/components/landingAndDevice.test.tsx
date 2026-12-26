@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Landing } from './Landing.tsx'
+import { stepWord } from '../core/surfWeekRows.ts'
 import { HowPage } from './HowPage.tsx'
 import { OnThisDevice } from './OnThisDevice.tsx'
 
@@ -20,6 +21,12 @@ describe('the landing carries board E\'s parts and stops', () => {
     expect(text).toContain('ScoutNGo')
     expect(text).toContain('Know before you go outside.')
     expect(text).toContain('Free and open source. Your spots stay on your phone.')
+  })
+
+  it('POLISH-3 6: the surf example says the scale\'s own word, "Fair · light offshore", never "Fun"', () => {
+    expect(text).toContain(`${stepWord(4)} · light offshore`)
+    expect(stepWord(4)).toBe('Fair')
+    expect(text).not.toMatch(/\bFun\b/)
   })
 
   it('never says "no account", anywhere on it (Jwilly, 16 Nov)', () => {

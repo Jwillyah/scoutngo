@@ -105,7 +105,8 @@ describe('layout order (mockup surf_A.png)', () => {
     expect([...h.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Surf', 'Week', 'Cams', 'Buoys'])
     const hero = h.indexOf('data-surf-hero')
     const cards = [...h.matchAll(/data-sg-card="(\w+)"/g)].map((m) => m[1])
-    expect(cards).toEqual(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])
+    /* POLISH-3 3: the Today range chart, moved from the hidden detail page, after the summary. */
+    expect(cards).toEqual(['summary', 'range', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])
     expect(hero).toBeGreaterThan(0)
     expect(hero).toBeLessThan(h.indexOf('data-sg-card="summary"'))
     /* The hero: spot, size, the five steps, the word and body height, the swell and wind line. */
@@ -184,8 +185,10 @@ describe('the tiles say what the read says', () => {
     /* From the west (270): the arrow points east (90). */
     expect(h).toContain('data-wind-to="90"')
     const read = surfNowFrom(sea, NONE, NOW, TZ)
-    expect(windTurn(read.series, NOW, TZ)).toEqual({ side: 'offshore', turn: 'onshore by 5p' })
-    expect(text(h)).toContain('onshore by 5p')
+    /* POLISH-3 3: the turn said with its hour, "turns onshore ~5 PM"; it turns, so never "stays offshore all day". */
+    expect(windTurn(read.series, NOW, TZ)).toEqual({ side: 'offshore', turn: 'turns onshore ~5 PM', allDay: false })
+    expect(text(h)).toContain('turns onshore ~5 PM')
+    expect(text(h)).not.toContain('stays offshore all day')
   })
   it('swell: up to three parts, the one that drives the call first', () => {
     const parts = [
@@ -366,11 +369,12 @@ describe('SIMPLE-8c, 6: the week in parts, the watch up top, the swell rows name
       for (const pt of d.parts ?? []) if (pt.step !== null) expect(g).toContain(`data-part="${pt.name}" data-sq="${pt.step}"`)
     }
   })
-  it('the swell rows say what they are; the lead says it drives the forecast', () => {
+  it('the swell rows say what they are; POLISH-3 3: no "drives the forecast" line', () => {
     /* No buoy: the forecast's parts, an 8 s swell and its wind waves (no period given: named by the forecast). */
     const h = page({ sea: { ...sea, buoy: null } })
     const card = text(h.slice(h.indexOf('data-sg-card="swell"'), h.indexOf('</section>', h.indexOf('data-sg-card="swell"'))))
-    expect(card).toMatch(/swell · drives the forecast/)
+    expect(card).toMatch(/swell/)
+    expect(card).not.toMatch(/drives the forecast/)
     expect(card).toMatch(/wind chop/)
   })
   it('the big-swell watch is in the summary, not under the week', () => {
@@ -444,8 +448,11 @@ describe('SIMPLE-8d-2b: the picked day\'s tiles, the cursor, the fetch time', ()
     expect(tile(view('2026-11-04'), 'water')).toContain('— not known')
     expect(tile(view('2026-11-04'), 'water')).not.toContain('54')
   })
-  it('the light: first light, sunrise, sunset and last light of the picked day', () => {
-    expect(tile(view('2026-11-04'), 'light')).toMatch(/First light 6:\d\da · sunrise 6:\d\da sunset 5:\d\dp · last light 5:\d\dp/)
+  it('the light: first light, sunrise, sunset and last light of the picked day; POLISH-3 3: one row each', () => {
+    const h = view('2026-11-04')
+    expect(tile(h, 'light')).toMatch(/First light 6:\d\da Sunrise 6:\d\da Sunset 5:\d\dp Last light 5:\d\dp/)
+    const light = h.slice(h.indexOf('data-day-tile="light"'))
+    for (const w of ['First light', 'Sunrise', 'Sunset', 'Last light']) expect(light).toMatch(new RegExp(`data-light-row="${w}">${w} \\d{1,2}:\\d\\d[ap]</span>`))
   })
   it('no NOAA station within 50 km: the tide tile says "No tide station nearby" and the tide row is gone', () => {
     const h = view('2026-11-04', { tide: { status: 'no-station', nearestName: 'Far', nearestKm: 80 } as never })
@@ -598,5 +605,29 @@ describe('SIMPLE-8d-2h, 6: a part of today already over says "passed"', () => {
     expect(h).toMatch(/data-part-card="Morning" data-part-passed=""/)
     expect(card('Midday')).not.toContain('passed')
     expect(card('Afternoon')).not.toContain('passed')
+  })
+})
+
+/* POLISH-3 3: the blue detail page hidden; its Today chart on this page; one disclaimer. */
+describe('POLISH-3 3: the Surf page without the detail page', () => {
+  const bare = () =>
+    renderToStaticMarkup(<SurfGlass now={NOW} timeZone={TZ} venue={SPOT} spot={SPOT} placeName="Sandbridge" sea={sea} stats={NONE} units={UNITS} station={null} tide={{ status: 'loading' }} how={<p>how</p>} onBack={() => {}} />)
+  it('no "More details ›" when there is no page to open; with one, the button as before', () => {
+    expect(bare()).not.toContain('More details')
+    expect(page()).toContain('More details')
+  })
+  it('the Today chart, the range and the buoy as dots, drawn from the read the page has', () => {
+    const h = bare()
+    const card = h.slice(h.indexOf('data-sg-card="range"'), h.indexOf('</section>', h.indexOf('data-sg-card="range"')))
+    expect(text(card)).toContain('Today · range, not a promise')
+    expect(card).toContain('class="dsurf__fline"')
+    expect(card).toContain('class="dsurf__band"')
+    expect(text(card)).toContain('buoy, as beach faces · ft')
+  })
+  it('one disclaimer: the foot\'s, not a second one in the scroll', () => {
+    const t = text(bare())
+    expect(t.match(/Forecasts can be wrong/g)).toHaveLength(1)
+    expect(t).not.toContain('paddle out')
+    expect(t).toContain('No ads. No account. Your spots stay on your phone.')
   })
 })

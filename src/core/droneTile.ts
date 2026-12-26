@@ -37,11 +37,29 @@ export function droneLimitWords(limit: number, unit: string): string {
  * approval also needed" (SIMPLE-8d-1d, 7: both shown, the worst first). `speed` is the wind at 400 ft in words ("28 kt"), null when not
  * forecast: then no value and no line.
  */
-export function droneTileWords(speed: string | null, tag: string | null, blockerWhy: string | null, limitWords: string | null): { value: string | null; line: string | null } {
+/*
+ * AT THE LIMIT IS NOT OVER IT (POLISH-3 6; 25 Dec: "Too windy" over "23 kt at
+ * 400 ft · limit 23"). The words compare the two numbers the line prints, the
+ * speed and the limit each rounded as shown: over the limit is "Too windy";
+ * equal is "at the limit" on the line, and the word is "Breezy" (droneTag's
+ * 85% step below the limit says Breezy too, never "Too windy" while the line
+ * shows a speed at or under the limit). A number that does not parse leaves
+ * the tag as it came.
+ */
+const shownNumber = (words: string | null): number | null => {
+  const m = words === null ? null : /-?\d+(\.\d+)?/.exec(words)
+  return m === null ? null : Number(m[0])
+}
+export const AT_THE_LIMIT = 'at the limit'
+export function droneTileWords(speed: string | null, tagIn: string | null, blockerWhy: string | null, limitWords: string | null): { value: string | null; line: string | null } {
+  const shown = shownNumber(speed)
+  const lim = shownNumber(limitWords)
+  const atLimit = shown !== null && lim !== null && shown === lim
+  const tag = tagIn === 'Too windy' && shown !== null && lim !== null && shown <= lim ? 'Breezy' : tagIn
   /* SIMPLE-8d-1d, 7: too windy is the worse problem (no approval makes it flyable), so it leads and the approval follows: "Too windy" / "FAA approval also needed". */
   if (blockerWhy !== null && tag === 'Too windy') return { value: tag, line: 'FAA approval also needed' }
   if (blockerWhy !== null) return { value: 'FAA approval', line: `needed · ${blockerWhy}` }
   if (speed === null) return { value: tag, line: null }
-  const limit = limitWords === null ? '' : ` · limit ${limitWords}`
+  const limit = limitWords === null ? '' : atLimit ? ` · ${AT_THE_LIMIT}` : ` · limit ${limitWords}`
   return tag !== null ? { value: tag, line: `${speed} at 400 ft${limit}` } : { value: speed, line: `at 400 ft${limit}` }
 }

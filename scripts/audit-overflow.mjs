@@ -237,7 +237,8 @@ try {
       const long = tap.scrollHeight > tap.clientHeight + 1
       tap.scrollTop = tap.scrollHeight
       /* SIMPLE-8, 4.10: the Tide page C has no rows; its last part is the source line under Next 7 days. */
-      const last = page.querySelector('.tipage__more') ?? [...tap.querySelectorAll('.tipage__row')].pop() ?? tap.querySelector('[data-tide-source]') ?? null
+      /* POLISH-3 3: the Surf page has no "More details ›"; its last part is its last card. */
+      const last = page.querySelector('.tipage__more') ?? [...tap.querySelectorAll('.tipage__row')].pop() ?? tap.querySelector('[data-tide-source]') ?? [...tap.querySelectorAll('.wglass__card')].pop() ?? null
       const foot = page.querySelector('.dpage__foot')
       let lastOn = false
       let lastBottom = null

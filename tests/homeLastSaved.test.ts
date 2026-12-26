@@ -25,6 +25,14 @@ describe('S2.6 the Drone tile says the speed once', () => {
   it('a drone with a limit: the word, then the speed once with the limit', () => {
     expect(droneTileWords('28 kt', 'Too windy', null, '20')).toEqual({ value: 'Too windy', line: '28 kt at 400 ft · limit 20' })
   })
+  it('POLISH-3 6: exactly at the limit, as shown, is "at the limit", never "Too windy"; over it is', () => {
+    expect(droneTileWords('23 kt', 'Too windy', null, '23')).toEqual({ value: 'Breezy', line: '23 kt at 400 ft · at the limit' })
+    expect(droneTileWords('24 kt', 'Too windy', null, '23')).toEqual({ value: 'Too windy', line: '24 kt at 400 ft · limit 23' })
+    /* Under the limit but past droneTag's 85% step: the line shows a speed under the limit, so not "Too windy". */
+    expect(droneTileWords('21 kt', 'Too windy', null, '23')).toEqual({ value: 'Breezy', line: '21 kt at 400 ft · limit 23' })
+    /* At the limit with an FAA blocker: the blocker leads, not "Too windy". */
+    expect(droneTileWords('23 kt', 'Too windy', '0 ft zone', '23')).toEqual({ value: 'FAA approval', line: 'needed · 0 ft zone' })
+  })
   it('a blocker leads; no forecast, no number', () => {
     expect(droneTileWords('28 kt', null, '0 ft zone', null)).toEqual({ value: 'FAA approval', line: 'needed · 0 ft zone' })
     expect(droneTileWords(null, null, null, '20')).toEqual({ value: null, line: null })

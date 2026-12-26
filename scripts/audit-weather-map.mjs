@@ -117,6 +117,8 @@ const TAG = { wind: /^(STATION · LIVE|FORECAST|LESS SURE)$/, radar: /^(RADAR ·
 const CLOCK = FIXTURE_NOW.toISOString()
 
 let problems = 0
+/* POLISH-3 3: how many pages' map icons the gate must look at: all of DOORS (set where they are listed). */
+let DOOR_COUNT = 0
 const looked = { entries: 0, labels: 0, legends: 0, switches: 0, backs: 0, frameTimes: 0 }
 const fail = (why) => {
   console.log('      PROBLEM: ' + why)
@@ -761,11 +763,12 @@ try {
     const DOORS = [
       /* SIMPLE-7 D3: one Tide page, its map icon on the page itself (no "More details ›"). */
       ['tide page', ['.htile[data-tile="tide"] .htile__open'], '.tipage', 'wind'],
-      ['surf page', ['.htile[data-tile="surf"] .htile__open', '.tipage__more'], '.dpage--surf', 'wind'],
+      /* POLISH-3 3: the surf page's door was the hidden detail page's map icon (src/config/flags.ts SURF_DETAIL_PAGE off); the Surf page has no map icon. */
       ['sky color', ['.home [data-tile="sky"]', 'NOW_TAB', '.tipage__more'], '.mpage', 'clouds'],
       /* F5: one Weather page, opened by the tile itself (no "More details ›" on it). */
       ['weather page', ['.home [data-tile="weather"] .hwtile__temp'], '.wpage', 'radar'],
     ]
+    DOOR_COUNT = DOORS.length
     for (const [door, taps, shell, want] of DOORS) {
       const name = `tab 390x844, ${door} map icon`
       watchdog.note(name)
@@ -1037,7 +1040,8 @@ try {
 console.log(`\nlooked at: ${looked.entries} ways in, ${looked.switches} layer switches, ${looked.backs} Backs, ${looked.labels} labels, ${looked.legends} legends`)
 /* Could not look is not a pass (failure-modes.md B). */
 if ((looked.mornings ?? 0) < 2) fail('the morning opening (G7) was not looked at')
-if ((looked.doors ?? 0) < 4) fail(`only ${looked.doors ?? 0} of 4 pages' map icons were looked at (E3)`)
+/* POLISH-3 3: every door in DOORS, however many (the Surf page's went with the hidden detail page). */
+if ((looked.doors ?? 0) < Math.max(3, DOOR_COUNT)) fail(`only ${looked.doors ?? 0} of ${DOOR_COUNT} pages' map icons were looked at (E3)`)
 if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries} of ${LOOKS.length * ENTRIES.length} ways in were looked at`)
 if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
 if (looked.legends === 0) fail('no radar legend was looked at')

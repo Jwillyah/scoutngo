@@ -9,6 +9,18 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /*
+   * POLISH-3 3 (the Wind compass and the Swell tile cut off by the foot): room under the last card, the home
+   * bar's inset and a gap, so the scroll ends with every tile clear of the foot ("How we got this ›" and the
+   * safety line); a tab's scrollIntoView stops short of the foot by the same. A spacer, not padding: WebKit
+   * has left a scroller's bottom padding out of its scroll range.
+   */
+  scroll-padding-bottom: calc(var(--safe-bottom) + 24px);
+}
+.sglass .ppage__body::after {
+  flex: none;
+  height: calc(var(--safe-bottom) + 12px);
+  content: '';
 }
 
 /* ---------------------------------------------------------------- tabs */
@@ -389,4 +401,18 @@
 .sglass__part b {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+
+/* POLISH-3 3: the day's Light tile, one event a row ("Sunrise 7:14a"), never broken between its word and its time. */
+.sglass__dtrow {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+/*
+ * POLISH-3 3: the Today chart moved from the detail page (src/components/SurfRangeChart.tsx). In a glass card at
+ * 390 px its 340-wide drawing is about 324 px across, so its 12 px labels would draw at 11.4 px, under the style
+ * audit's floor; 13 in the drawing is 12.4 on screen.
+ */
+.sglass .dsurf__axis {
+  font-size: 13px;
 }

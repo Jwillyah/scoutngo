@@ -20,8 +20,8 @@
  *            (Jwilly, 21 Dec: no next-update estimate; the marine forecast
  *            gives no run time, so none is claimed)
  */
-import { getTimes } from 'suncalc'
-import { civilDawn, civilDusk } from './lastLight.ts'
+import { civilDawn, civilDusk, FIRST_LIGHT_WORD, LAST_LIGHT_WORD } from './lastLight.ts'
+import { sunTicks } from './tideDay.ts'
 import { localDate } from './moonTimes.ts'
 import { DAY_PARTS, dayParts, dayQualityWords } from './surfDayParts.ts'
 import { stepWord, type QualityStep } from './surfWeekRows.ts'
@@ -105,12 +105,31 @@ export interface DayLight {
 
 const okDate = (d: unknown): Date | null => (d instanceof Date && !Number.isNaN(d.getTime()) ? d : null)
 
-/** The picked day's light, read at the day's solar noon (so the day suncalc reads is that local day): sunrise, sunset, first and last light (src/core/lastLight.ts). */
-export function dayLight(date: string, lat: number, lon: number): DayLight {
+/**
+ * The picked day's light: first and last light read at the day's solar noon (so the day suncalc reads is that
+ * local day, src/core/lastLight.ts). POLISH-3 3 (sun times from one selector): sunrise and sunset are the venue
+ * day's own on the calibrated horizon the time bar, the Tide page and the sunrise clock draw (src/core/tideDay.ts
+ * sunTicks: sunriseOn / sunsetOn), never a second analytic answer a minute or two off them.
+ */
+export function dayLight(date: string, lat: number, lon: number, timeZone: string): DayLight {
   const [y, m, d] = date.split('-').map(Number)
   const noon = new Date(Date.UTC(y, m - 1, d, 12) - (lon / 15) * 3_600_000)
-  const t = getTimes(noon, lat, lon)
-  return { firstLight: civilDawn(noon, lat, lon), sunrise: okDate(t.sunrise), sunset: okDate(t.sunset), lastLight: civilDusk(noon, lat, lon) }
+  const sun = sunTicks(date, lat, lon, timeZone)
+  return { firstLight: civilDawn(noon, lat, lon), sunrise: okDate(sun.rise), sunset: okDate(sun.set), lastLight: civilDusk(noon, lat, lon) }
+}
+
+/**
+ * POLISH-3 3 (the Light tile wrapped "sunrise / 7:14a"): the day's light as one row per event, in the day's
+ * order, each its word and its time: First light, Sunrise, Sunset, Last light (src/core/lastLight.ts's words).
+ * A time not known stays a row; the tile prints it as a dash.
+ */
+export function lightRows(light: DayLight): { word: string; at: Date | null }[] {
+  return [
+    { word: FIRST_LIGHT_WORD, at: light.firstLight },
+    { word: 'Sunrise', at: light.sunrise },
+    { word: 'Sunset', at: light.sunset },
+    { word: LAST_LIGHT_WORD, at: light.lastLight },
+  ]
 }
 
 /* ------------------------------------------------------------ the cursor */

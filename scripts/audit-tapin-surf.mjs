@@ -287,8 +287,8 @@ export async function surfAndFish({ page, ev, wait, look, fail, OUT, count }) {
  * the legend's five words, the week's seven days with one pick, the foot,
  * nothing covered, every button 44 px. At 390 x 844 also: Cams rows each one
  * link to the owner's site, no horizon drawing, the tapped cam kept and
- * starred first; Buoys opens the board; "More details ›" the old page and
- * Back returns.
+ * starred first; Buoys opens the board; no "More details ›" (POLISH-3 3), the
+ * Today range chart drawn on the page.
  */
 async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
   console.log(`  surf (glass): ${JSON.stringify({ title: s.title, sub: s.sub, tabs: s.tabs, on: s.on, value: s.value, bars: s.bars, chart: s.chartCurve, cards: s.cards })}`)
@@ -297,7 +297,8 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
   if (JSON.stringify(s.tabs) !== JSON.stringify(['Surf', 'Week', 'Cams', 'Buoys'])) fail(`${key}: the Surf tabs read ${JSON.stringify(s.tabs)}`)
   if (JSON.stringify(s.on) !== JSON.stringify(['Surf'])) fail(`${key}: the Surf page opened on ${JSON.stringify(s.on)}, not Surf`)
   if (!/\d.*ft$/.test(s.value ?? '')) fail(`${key}: the Surf size reads ${JSON.stringify(s.value)}, not a range in feet`)
-  if (JSON.stringify(s.cards) !== JSON.stringify(['summary', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])) fail(`${key}: the Surf cards read ${JSON.stringify(s.cards)}, not the mockup's order`)
+  /* POLISH-3 3: the Today range chart, moved from the hidden detail page, after the summary. */
+  if (JSON.stringify(s.cards) !== JSON.stringify(['summary', 'range', 'week', 'wind', 'swell', 'buoy', 'water', 'cams', 'report'])) fail(`${key}: the Surf cards read ${JSON.stringify(s.cards)}, not the mockup's order`)
   if (s.bars !== 24) fail(`${key}: ${s.bars} hourly bars, not 24`)
   const g = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const bars = [...r.querySelectorAll('[data-surf-bars] .sglass__hbar')]; return { steps: bars.map((b) => b.getAttribute('data-sq')), fills: [...new Set(bars.filter((b) => b.hasAttribute('data-sq')).map((b) => b.getAttribute('data-sq') + '=' + getComputedStyle(b).fill))], legend: [...r.querySelectorAll('.sglass__key')].map((k) => k.textContent.trim() + '=' + getComputedStyle(k, '::before').backgroundColor), week: r.querySelectorAll('.sglass__wday').length, picks: r.querySelectorAll('[data-pick]').length, sum: r.querySelector('[data-summary]')?.textContent ?? '', wsteps: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-sq')), wquality: [...r.querySelectorAll('.sglass__wbar')].map((b) => b.getAttribute('data-quality')), yticks: [...r.querySelectorAll('.sglass__week [data-ytick]')].map((t) => t.textContent), wtop: r.querySelector('.sglass__week')?.getAttribute('data-week-top') ?? null, wlabels: (() => { const ls = [...r.querySelectorAll('.sglass__week text[data-size], .sglass__week .sglass__wname')].map((t) => [t.textContent, t.getBoundingClientRect()]); const hit = []; for (let i = 0; i < ls.length; i += 1) for (let j = i + 1; j < ls.length; j += 1) { const a = ls[i][1]; const b = ls[j][1]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) hit.push(ls[i][0] + ' on ' + ls[j][0]) } return { n: ls.length, hit } })(), tide: !!r.querySelector('.tcurve--chart .tcurve__line') || /tide station|NOAA/.test(r.querySelector('[data-sg-card="summary"]')?.textContent ?? ''), horizon: r.querySelectorAll('[data-cam-horizon]').length, arrow: r.querySelector('[data-sg-card="wind"] svg')?.getAttribute('data-wind-to') ?? null } })()`)
   console.log(`  surf (glass) colours: ${JSON.stringify(g)}`)
@@ -410,12 +411,14 @@ async function glassSurf({ s, key, base, tap, ev, wait, fail, shot, page }) {
     await wait(600)
     if (!(await ev(`!!document.querySelector('.tipage--surf [data-sg-card="summary"]')`))) fail('Buoy tile: Back did not return to the Surf page')
   }
-  /* More details: the old page, and Back returns. */
-  await tap('.tipage--surf .tipage__more')
-  await wait(1500)
-  const old = await ev(`({ detail: !!document.querySelector('.dpage--surf .dsurf__head'), glass: !!document.querySelector('.sglass') })`)
-  if (!old.detail || old.glass) fail(`More details did not open the existing Surf page: ${JSON.stringify(old)}`)
-  await tap('.dpage--surf .dpage__back')
-  await wait(800)
-  if (!(await ev(`!!document.querySelector('.tipage--surf.sglass')`))) fail('Back from the old Surf page did not return to the Surf page')
+  /*
+   * POLISH-3 3: the blue detail page is hidden (src/config/flags.ts SURF_DETAIL_PAGE off): no "More details ›" on
+   * the Surf page, and its Today chart is on this page, drawn (the line, the band) with its axis words at 12 px or more.
+   */
+  const range = await ev(`(() => { const r = document.querySelector('.tipage--surf.sglass'); const c = r?.querySelector('[data-surf-range]'); return { more: !!r?.querySelector('.tipage__more, .sglass__more'), card: !!c, line: !!c?.querySelector('.dsurf__fline'), band: !!c?.querySelector('.dsurf__band'), small: [...(c?.querySelectorAll('.dsurf__axis') ?? [])].map((t) => parseFloat(getComputedStyle(t).fontSize) * Math.hypot(t.getScreenCTM()?.a ?? 1, t.getScreenCTM()?.b ?? 0)).filter((px) => px < 11.5).length, labels: c?.querySelectorAll('.dsurf__axis').length ?? 0 } })()`)
+  console.log(`  surf (glass) range: ${JSON.stringify(range)}`)
+  if (range.more) fail('Surf page: "More details ›" is drawn, but the detail page it opened is hidden')
+  if (!range.card || !range.line || !range.band) fail(`Surf page: the Today range chart is not drawn: ${JSON.stringify(range)}`)
+  else if (range.labels === 0) fail('Surf page: the Today range chart has no axis words to read')
+  else if (range.small > 0) fail(`Surf page: ${range.small} of the Today chart's axis words draw under 12 px`)
 }

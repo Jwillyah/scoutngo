@@ -16,23 +16,23 @@ import { type LatLon } from '../core/geo.ts'
 import { camDistanceKnown, camsNear, type SkyCam } from '../core/skyCams.ts'
 import { distanceMeters } from '../core/geo.ts'
 import { BAND_FLOOR_FT, skillLine, UNTESTED_ERROR_FT, type SkillSample, type SpotStats } from '../core/spotSkill.ts'
-import { BUOY_MATCH_FT, camDistance, chartTopFt, cleanRuns, SURF_SPREAD_SOURCE } from '../core/surfRange.ts'
+import { BUOY_MATCH_FT, camDistance, SURF_SPREAD_SOURCE } from '../core/surfRange.ts'
 import { bestWindow, faceLight, type FaceLight } from '../core/surfShoot.ts'
 import { buoyParts, partWords, rangeSizeWords } from '../core/surfReads.ts'
 import { SURF_FIRING_FT, SURF_FUN_FT } from '../core/briefing.ts'
-import { formatClock, formatShortHour, zonedTimeToUtc } from '../core/timezone.ts'
+import { formatClock } from '../core/timezone.ts'
 import { COAST_CAMS } from '../data/coastCams.ts'
 import { shootPicked, useActivities } from '../lib/activities.ts'
 import { buoyFaceFt } from '../core/spotSkill.ts'
 import type { BuoyReading } from '../lib/buoy.ts'
 import type { DetailId } from '../lib/detailTabs.ts'
 import { readSkillBook } from '../lib/spotSkillStore.ts'
-import { seaNow, surfNowFrom, surfObs, useSurfNow, type SurfRead } from '../lib/useSurfNow.ts'
+import { seaNow, surfNowFrom, useSurfNow, type SurfRead } from '../lib/useSurfNow.ts'
 import { buoyVsForecastNow } from '../lib/surfGlass.ts'
 import { useStationObs } from '../lib/useStationObs.ts'
 import type { StationObs } from '../core/nowcast.ts'
 import { spotKey } from '../core/spotSkill.ts'
-import { buoyDots, buoyLean, dotsOutside, LEAN_BUOY_MAX_AGE_MS, FIRST_HOUR, LAST_HOUR, dayHours, type BuoyDot, type RangeHour } from '../lib/surfPageData.ts'
+import { buoyLean, LEAN_BUOY_MAX_AGE_MS } from '../lib/surfPageData.ts'
 import { compass, metresToFeet } from '../lib/tideWords.ts'
 import { getSunPosition } from '../core/sun.ts'
 import type { Units } from '../lib/units.ts'
@@ -42,8 +42,10 @@ import { DCard, DetailShell } from './DetailShell.tsx'
 import { FieldReportCard } from './FieldReportCard.tsx'
 import { WaterLine } from './WaterLine.tsx'
 import { WeekBars } from './SurfWeekBars.tsx'
+import { TodayChart } from './SurfRangeChart.tsx'
+import { useTodayHours } from '../lib/useTodayHours.ts'
 import type { ReactNode } from 'react'
-import { SURF_PAGE_OLD_FIRST, SURF_TAPIN_PAGE } from '../config/flags.ts'
+import { SURF_DETAIL_PAGE, SURF_PAGE_OLD_FIRST, SURF_TAPIN_PAGE } from '../config/flags.ts'
 import { SurfGlass } from './SurfGlass.tsx'
 import { useTide } from '../lib/useTide.ts'
 import { SurfTapIn } from './SurfTapIn.tsx'
@@ -87,8 +89,9 @@ const LIGHT_WORDS: Record<FaceLight, string> = {
 }
 
 export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack, onSwitch, onMap }: SurfPageV2Props) {
-  /* Batch SIMPLE-2, Section 4: the tap-in skeleton first; "More details ›" opens the old page below, unchanged (src/config/flags.ts SURF_PAGE_OLD_FIRST). */
-  const [more, setMore] = useState(SURF_PAGE_OLD_FIRST)
+  /* Batch SIMPLE-2, Section 4: the tap-in skeleton first; "More details ›" opens the old page below, unchanged (src/config/flags.ts SURF_PAGE_OLD_FIRST). POLISH-3 3: only with SURF_DETAIL_PAGE on. */
+  const [more, setMore] = useState(SURF_PAGE_OLD_FIRST && SURF_DETAIL_PAGE)
+  const openMore = SURF_DETAIL_PAGE ? () => setMore(true) : null
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000)
@@ -121,8 +124,8 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */
   const measured = surf.measured ?? null
   /* SIMPLE-7, S2.3: the Sky Glass page (mockup surf_A.png); the tap-in page behind src/config/flags.ts SURF_TAPIN_PAGE. */
-  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} windStation={surf.windStation ?? null} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
-  if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={() => setMore(true)} />
+  if (!more && !SURF_TAPIN_PAGE) return <SurfGlass now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} station={measured} read={surf} windStation={surf.windStation ?? null} tide={tide} how={how} onBack={onBack} onMore={openMore} />
+  if (!more) return <SurfTapIn now={now} timeZone={timeZone} venue={venue} spot={spot} placeName={awayWords?.name ?? placeName} sea={sea} stats={skill.stats} units={units} ground={ground} station={measured} read={surf} tide={tide} how={how} onBack={onBack} onMore={openMore ?? undefined} />
   return (
     <DetailShell id="surf" ground={ground} onBack={SURF_PAGE_OLD_FIRST ? onBack : () => setMore(false)} onSwitch={onSwitch} onMap={onMap} how={how}>
       <SurfBody now={now} timeZone={timeZone} spot={spot} spotName={awayWords?.name ?? placeName} away={awayWords} sea={sea} stats={skill.stats} kept={kept} shoot={shootPicked(picked)} cam={cam} miles={units.distance === 'ft'} station={measured} read={surf} water={<WaterLine at={spot} unit={units.temperature} miles={units.distance === 'ft'} className="dhead__line" source />} />
@@ -156,15 +159,10 @@ export interface SurfBodyProps {
 /** The page's body, from data in hand (rendered on its own in tests). */
 export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept, shoot, cam, miles, station = null, water = null, read: given }: SurfBodyProps) {
   const clock = (t: Date) => formatClock(t, timeZone)
-  const { marine, wind, facing, factor } = sea
+  const { marine, facing, factor } = sea
   const today = venueToday(now, timeZone)
-  /* Batch Beach, Section 2: the next 6 h lean to the live buoy (src/core/surfNowcast.ts), as the head does (surfNowFrom). */
-  const nowMs = now.getTime()
-  const shelter = sea.shelter ?? null
-  const lean = useMemo(() => (marine === null ? null : buoyLean(marine, wind, sea.buoy, facing, stats, factor ?? BEACH_CAP, nowMs, sea.buoys ?? [], shelter)), [marine, wind, sea.buoy, sea.buoys, facing, stats, factor, nowMs, shelter])
-  /* Batch FIX, Section 3.3: the chart's hours with the same measured wind and sea near now as the head (surfNowFrom). */
-  const obs = useMemo(() => surfObs(sea, now, station), [sea, now, station])
-  const hours = useMemo(() => (marine === null ? [] : dayHours(marine, wind, today, timeZone, facing, stats, factor, lean, shelter, obs)), [marine, wind, today, timeZone, facing, stats, factor, lean, shelter, obs])
+  /* POLISH-3 3: the day's hours, the one worker the Surf page's range card reads too (src/lib/useTodayHours.ts). */
+  const hours = useTodayHours(sea, stats, now, timeZone, station)
   /* Batch TRUTH, Section 1: the head and the week strip read the day calls the home reads (useSurfNow's week, src/core/surfCall.ts). */
   const worked = useMemo(() => (given === undefined ? surfNowFrom(sea, stats, now, timeZone, station) : null), [given, sea, stats, now, timeZone, station])
   const read = given ?? (worked as SurfRead)
@@ -299,81 +297,6 @@ export function SurfBody({ now, timeZone, spot, spotName, away, sea, stats, kept
         buoyFt={sea.buoy?.status === 'ok' && now.getTime() - sea.buoy.at.getTime() <= LEAN_BUOY_MAX_AGE_MS ? buoyFaceFt(sea.buoy, facing, BEACH_CAP) : null}
         now={() => Date.now()}
       />
-    </>
-  )
-}
-
-/* ------------------------------------------------------------ the chart */
-
-const W = 340
-const H = 118
-const PAD = { l: 22, r: 6, t: 6, b: 16 }
-
-function TodayChart({ hours, kept, buoy, facing, factor, now, today, timeZone }: { hours: RangeHour[]; kept: readonly SkillSample[]; buoy: BuoyReading | null; facing: number | null; factor?: number; now: Date; today: string; timeZone: string }) {
-  const from = zonedTimeToUtc(today, `${String(FIRST_HOUR).padStart(2, '0')}:00`, timeZone)?.getTime() ?? null
-  const to = zonedTimeToUtc(today, `${String(LAST_HOUR + 1).padStart(2, '0')}:00`, timeZone)?.getTime() ?? null
-  if (hours.length === 0 || from === null || to === null) return <p className="dsurf__small">The forecast did not say for today's hours.</p>
-  const inDay: BuoyDot[] = buoyDots(kept, buoy, facing, from, to, factor)
-  const outside = dotsOutside(hours, inDay)
-  const top = chartTopFt([...hours.map((h) => h.range.highFt), ...inDay.map((d) => d.faceFt)])
-  const x = (t: number) => PAD.l + ((t - from) / (to - from)) * (W - PAD.l - PAD.r)
-  const y = (ft: number) => PAD.t + (1 - Math.min(ft, top) / top) * (H - PAD.t - PAD.b)
-  const pts = (key: 'lowFt' | 'highFt' | 'centerFt') => hours.map((h) => `${x(h.at.getTime()).toFixed(1)},${y(h.range[key]).toFixed(1)}`)
-  const band = `M${pts('highFt').join('L')}L${pts('lowFt').reverse().join('L')}Z`
-  const runs = cleanRuns(hours.map((h) => ({ at: h.at.getTime() - 1_800_000, clean: h.clean })))
-  const n = now.getTime()
-  const ticks = ['05:00', '08:00', '11:00', '14:00', '17:00', '20:00'].map((t) => zonedTimeToUtc(today, t, timeZone)).filter((t): t is Date => t !== null)
-  const mid = top / 2
-  return (
-    <>
-      <svg className="dsurf__chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Today's surf, ${hours.length} hours: the forecast line in its likely range; clean hours shaded; buoy readings as dots`}>
-        {runs.map((r) => (
-          <g key={r.from}>
-            <rect className="dsurf__clean" x={x(Math.max(r.from, from))} y={PAD.t} width={Math.max(0, x(Math.min(r.to, to)) - x(Math.max(r.from, from)))} height={H - PAD.t - PAD.b} rx={4} />
-            {x(Math.min(r.to, to)) - x(Math.max(r.from, from)) >= 30 ? (
-              <text className="dsurf__axis dsurf__axis--clean" x={(x(Math.max(r.from, from)) + x(Math.min(r.to, to))) / 2} y={PAD.t + 10} textAnchor="middle">
-                clean
-              </text>
-            ) : null}
-          </g>
-        ))}
-        {[0, mid, top].map((v) => (
-          <g key={v}>
-            <line className="dsurf__grid" x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} />
-            <text className="dsurf__axis" x={PAD.l - 4} y={y(v) + 3} textAnchor="end">
-              {Number.isInteger(v) ? v : v.toFixed(1)}
-            </text>
-          </g>
-        ))}
-        {ticks.map((t) => (
-          <text key={t.getTime()} className="dsurf__axis" x={x(t.getTime())} y={H - 3} textAnchor="middle">
-            {formatShortHour(t, timeZone)}
-          </text>
-        ))}
-        <path className="dsurf__band" d={band} />
-        <polyline className="dsurf__fline" points={pts('centerFt').join(' ')} />
-        {n >= from && n <= to ? (
-          <g>
-            <line className="dsurf__now" x1={x(n)} x2={x(n)} y1={PAD.t} y2={H - PAD.b} />
-          </g>
-        ) : null}
-        {inDay.map((d) => (
-          <circle key={d.at.getTime()} className="dsurf__dot" cx={x(d.at.getTime())} cy={y(d.faceFt)} r={4}>
-            <title>{`Buoy ${d.faceFt.toFixed(1)} ft`}</title>
-          </circle>
-        ))}
-      </svg>
-      {outside.length === 0 ? null : (
-        <p className="dsurf__small" data-surf-outside>
-          {outside
-            .map((o) => `Buoy at ${formatClock(o.dot.at, timeZone)}, ${o.dot.faceFt.toFixed(1)} ft, ${o.side} the likely range (${o.lowFt.toFixed(1)}–${o.highFt.toFixed(1)} ft)`)
-            .join(' · ')}
-          . The range is the forecast’s; the buoy is what the sea did, and the forecast missed {outside.length === 1 ? 'that hour' : 'those hours'}.
-        </p>
-      )}
-      <p className="dsurf__legend">
-        <i className="dsurf__key dsurf__key--line" /> forecast <i className="dsurf__key dsurf__key--band" /> likely range <i className="dsurf__key dsurf__key--dot" /> buoy, as beach faces · ft
-      </p>
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { openPrivacy } from '../lib/privacyRoute.ts'
 import { BRAND_TAGLINE } from '../lib/brandMark.ts'
+import { stepWord } from '../core/surfWeekRows.ts'
 import { BrandMark } from './BrandMark.tsx'
 import { HowPage } from './HowPage.tsx'
 import { Wordmark } from './Wordmark.tsx'
@@ -72,8 +73,10 @@ const ICONS: Record<'surf' | 'shoot' | 'drone' | 'tide' | 'wind', ReactNode> = {
 }
 
 /* Example values, labelled as such: no real place (Section 6.2). Each time carries its AM or PM (scripts/audit-clock.mjs). */
+/* POLISH-3 6: the surf example's word is the one scale's ("Fair", src/core/surfWeekRows.ts SURF_QUALITY_STEPS), never "Fun". */
+const LANDING_SURF_WORD = stepWord(4)
 const ROWS: { key: keyof typeof ICONS; name: string; line: string; value: string; sub: string }[] = [
-  { key: 'surf', name: 'Surf', line: 'size, wind, buoys, cams', value: '2–3 ft', sub: 'Fun · light offshore' },
+  { key: 'surf', name: 'Surf', line: 'size, wind, buoys, cams', value: '2–3 ft', sub: `${LANDING_SURF_WORD} · light offshore` },
   { key: 'shoot', name: 'Shoot', line: 'light, shadows, viewfinder', value: '4:21 PM', sub: 'golden hour starts' },
   { key: 'drone', name: 'Drone', line: 'wind up high, airspace', value: '11 kt', sub: 'at 400 ft · 250 ft grid' },
   { key: 'tide', name: 'Tide', line: 'highs, lows, the curve', value: 'Low 3:36 PM', sub: 'falling · 1.2 ft' },

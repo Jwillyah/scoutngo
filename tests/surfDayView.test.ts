@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dayHeader, dayLight, dayTides, dayWater, lightAt, PART_PASSED, partCards, tideAt, updatedLine, type ViewHourIn } from '../src/core/surfDayView.ts'
+import { dayHeader, dayLight, dayTides, dayWater, lightAt, lightRows, PART_PASSED, partCards, tideAt, updatedLine, type ViewHourIn } from '../src/core/surfDayView.ts'
 import { formatClock } from '../src/core/timezone.ts'
+import { sunTicks } from '../src/core/tideDay.ts'
 
 /*
  * SIMPLE-8d-2, 4: THE SURF PAGE, ONE DAY (src/core/surfDayView.ts). A
@@ -65,15 +66,24 @@ describe('the picked day: Swell / Tide / Water / Light, and one cursor', () => {
     expect(dayWater(null, true)).toEqual({ c: null, words: 'not known' })
   })
   it('the light is the picked day\'s, in order, first light the civil dawn of that local day', () => {
-    const l = dayLight('2026-12-22', VB.lat, VB.lon)
+    const l = dayLight('2026-12-22', VB.lat, VB.lon, TZ)
     const order = [l.firstLight, l.sunrise, l.sunset, l.lastLight].map((d) => d!.getTime())
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     for (const d of [l.firstLight, l.sunrise, l.sunset, l.lastLight]) expect(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d!)).toBe('2026-12-22')
     /* Virginia Beach, 22 Dec: sunrise a little after 7:10 AM, sunset a little before 5 PM. */
     expect(formatClock(l.sunrise!, TZ, 24)).toMatch(/^07:1\d$/)
     expect(formatClock(l.sunset!, TZ, 24)).toMatch(/^16:5\d$/)
-    const next = dayLight('2026-12-23', VB.lat, VB.lon)
+    const next = dayLight('2026-12-23', VB.lat, VB.lon, TZ)
     expect(next.sunrise!.getTime() - l.sunrise!.getTime()).toBeGreaterThan(23 * 3_600_000)
+  })
+  it('POLISH-3 3: sunrise and sunset are the one selector\'s (src/core/tideDay.ts sunTicks), one row per event in order', () => {
+    const l = dayLight('2026-12-22', VB.lat, VB.lon, TZ)
+    const ticks = sunTicks('2026-12-22', VB.lat, VB.lon, TZ)
+    expect(l.sunrise!.getTime()).toBe(ticks.rise!.getTime())
+    expect(l.sunset!.getTime()).toBe(ticks.set!.getTime())
+    const rows = lightRows(l)
+    expect(rows.map((r) => r.word)).toEqual(['First light', 'Sunrise', 'Sunset', 'Last light'])
+    expect(rows.map((r) => r.at)).toEqual([l.firstLight, l.sunrise, l.sunset, l.lastLight])
   })
   it('the cursor\'s tide: the height at that hour between the curve\'s samples, and none past the curve', () => {
     const curve = [
@@ -85,7 +95,7 @@ describe('the picked day: Swell / Tide / Water / Light, and one cursor', () => {
     expect(tideAt([], new Date('2026-12-22T14:30:00Z'))).toBeNull()
   })
   it('the cursor\'s light: where the hour sits from first to last light, and before or after it', () => {
-    const l = dayLight('2026-12-22', VB.lat, VB.lon)
+    const l = dayLight('2026-12-22', VB.lat, VB.lon, TZ)
     const mid = new Date((l.firstLight!.getTime() + l.lastLight!.getTime()) / 2)
     expect(lightAt(l, mid)!.share).toBeCloseTo(0.5, 6)
     expect(lightAt(l, mid)!.words).toBe('in daylight')
