@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "spot": "obx-pier",
+ "event": "moonrise",
+ "date": "2026-12-28",
+ "at": "2026-12-29T03:32Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-26T09:44Z",
+   "hoursAhead": 65.8,
+   "sha": "00f29497253a6d837af8eb071de0eabd5d674d5c",
+   "runs": {
+    "gfs_hrrr": "2026-12-26T07:00Z",
+    "gfs_seamless": "2026-12-26T00:00Z",
+    "ecmwf_ifs025": "2026-12-26T00:00Z",
+    "icon_seamless": "2026-12-26T00:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2026-12-29T03:32Z",
+    "azimuth": 86.4,
+    "litPct": 67,
+    "cloud": "likely"
+   }
+  }
+ }
+}
