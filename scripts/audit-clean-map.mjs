@@ -14,8 +14,10 @@
  *              for), then its way out; and the Drone page's Airspace tab,
  *              Back, then the home's Map
  *   search     the place pill, a spot picked, then Map
- *   wind       the home's Wind tile (the map's wind), its Back, then the
- *              home's Map: the plain map, no layer left on (SIMPLE-2, S5)
+ *   wind       the home's Wind tile (POLISH-3 1: the Wind page, no map
+ *              under it), its Back; the home's Map with Wind kept (the
+ *              map's wind), its Back, Off, then the home's Map: the plain
+ *              map, no layer left on (SIMPLE-2, S5)
  *   link       a link with a query (no home over it), and a reload
  *
  * Clean: the map's shell, no setup, the sheet's own card (the time bar) at
@@ -26,6 +28,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { webkit, devices } from './gate/playwright.mjs'
 import { ensureApp, guardAudit, startWatchdog, APP_ORIGIN, openMenu } from './preflight.mjs'
+import { LAST_LAYER_KEY } from '../src/core/weatherMapRoute.ts'
 
 guardAudit('clean map')
 const watchdog = startWatchdog('clean map', 300_000)
@@ -170,19 +173,34 @@ try {
   }
 
   /*
-   * Batch SIMPLE-2, Section 5: the Wind tile is the map on its wind layer;
-   * Back is the home. Batch SIMPLE-5, B3.2: the home's Map button opens the
-   * last layer used (kept on the phone), so Map after the wind is the
-   * Weather map on Wind; Off on its bar makes the next Map the plain map
-   * again (no layer, no Map | Charts), which is what is held clean here.
+   * POLISH-3 1: the Wind tile opens the Wind page (.dpage--wind), as every
+   * tile opens its page; its Back is the home. The map's wind is the home's
+   * Map button with Wind the last layer used (Batch SIMPLE-5, B3.2, kept on
+   * the phone): the Weather map on Wind, Back is the home. Off on its bar
+   * makes the next Map the plain map again (no layer, no Map | Charts),
+   * which is what is held clean here.
    */
   console.log('\n### wind, then the map')
   await front()
   if (await tap(page.locator('.home [data-tile="wind"]'), "the home's Wind tile")) {
     await wait(2500)
+    const p = JSON.parse(await ev(STATE))
+    const windPage = await ev(`!!document.querySelector('.dpage--wind')`)
+    console.log(`  wind tile: ${JSON.stringify({ ...p, windPage })}`)
+    if (!windPage) fail(`wind: the Wind tile did not open the Wind page (${p.home ? 'the home' : p.shell}, ${p.layer}, ${p.windView})`)
+    if (p.setup) fail('wind: the planner opened with the Wind page')
+    if (await tap(page.locator('.dpage--wind .dpage__back'), "the Wind page's Back")) {
+      for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)
+      if (!(await ev(`!!document.querySelector('.home')`))) fail("wind: the Wind page's Back did not land on the home")
+    }
+  }
+  await ev(`localStorage.setItem(${JSON.stringify(LAST_LAYER_KEY)}, 'wind')`)
+  await front()
+  if (await openMap()) {
+    await wait(2500)
     const w = JSON.parse(await ev(STATE))
-    console.log(`  wind tile: ${JSON.stringify(w)}`)
-    if (w.layer !== 'wind' || w.windView !== 'map') fail(`wind: the Wind tile did not open the map's wind (${w.layer}, ${w.windView})`)
+    console.log(`  map, wind kept: ${JSON.stringify(w)}`)
+    if (w.layer !== 'wind' || w.windView !== 'map') fail(`wind: the Map button with Wind kept did not open the map's wind (${w.layer}, ${w.windView})`)
     if (w.setup) fail('wind: the planner opened with the wind')
     if (await tap(page.locator('.topbar__back'), "the wind view's Back")) {
       for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('.home')`)); i += 1) await wait(250)

@@ -113,7 +113,7 @@ try {
     await names('map')
     await menuOn(page)
     await names('menu')
-    /* Batch SIMPLE-2, Section 2: every page from its home tile; the Wind tile is the map on the wind layer. */
+    /* Batch SIMPLE-2, Section 2: every page from its home tile; POLISH-3 1: the Wind tile is the Wind page too. */
     await goHome(ev, wait)
     await names('home')
     for (const [tile, screen] of [['surf', 'surf page'], ['tide', 'tide page'], ['sky', 'sky page'], ['drone', 'drone page'], ['fish', 'fish page'], ['weather', 'weather page']]) {
@@ -123,8 +123,13 @@ try {
       await tap('.ppage__back:visible, .dpage__back:visible', 1500)
       await wait(600)
     }
+    /* POLISH-3 1: the Wind tile is the Wind page; the map's wind is that page's map icon. */
     await homeTile(ev, wait, 'wind')
     await wait(1500)
+    if (!(await ev(`!!document.querySelector('.dpage--wind')`))) fail('the Wind tile did not open the Wind page (.dpage--wind): its names were not looked at')
+    await names('wind page')
+    await tap('.dpage--wind .ppage__map', 1500)
+    if (!(await ev(`document.querySelector('[data-weather-layer]')?.getAttribute('data-weather-layer') === 'wind'`))) fail("the Wind page's map icon did not open the map's wind: its names were not looked at")
     await names('wind map')
     await ctx.close()
     watchdog.note('names')

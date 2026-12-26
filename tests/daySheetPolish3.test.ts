@@ -4,6 +4,7 @@
  * on every daytime hour; and on a full-moon day the moon's rise and set with
  * direction and % lit.
  */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { daySheet, fullMoonRows, lightSpans, shiftDate } from '../src/core/daySheet.ts'
 
@@ -39,5 +40,19 @@ describe('the full moon on the day sheet', () => {
     const rise = full.find((m) => m.kind === 'rise')
     if (rise !== undefined) expect(rise.dir).toMatch(/E/)
     expect(fullMoonRows('2026-12-09', VB.lat, VB.lon, TZ)).toEqual([])
+  })
+})
+
+/* POLISH-3 5, the new look: the Surf page's glass (src/components/daySheetPage.test.tsx renders it); the sheet's stylesheet keeps no card look of its own. */
+describe('the day sheet wears the Surf page glass', () => {
+  it('its stylesheet keeps no card look of its own, and it loads the glass it wears', () => {
+    const css = readFileSync('src/styles/daysheet.css', 'utf8')
+    expect(css).not.toMatch(/\.dsheet__card\b/)
+    expect(css).not.toMatch(/\.dsheet__cardhead\b/)
+    expect(css).not.toMatch(/backdrop-filter/)
+    const page = readFileSync('src/components/DaySheetPage.tsx', 'utf8')
+    expect(page).toContain("import '../styles/weather-glass.css'")
+    expect(page).toContain("import '../styles/surf-glass.css'")
+    expect(page).toContain('backdrop={<SkyGlass scene={scene} />}')
   })
 })

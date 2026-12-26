@@ -85,7 +85,15 @@ describe('4.12 · one Wind page for everyone', () => {
     expect(tiles).toMatch(/<Tile key=\{k\} kind=\{k\}[^\n]*onOpen=\{\(\) => onOpen\(k\)\}/)
     expect(tiles).toMatch(/onTile=\{\(t\) => onOpen\(t\)\}/)
     const door = app.slice(app.indexOf('const tileOpenNow'), app.indexOf('const openWeatherMap'))
-    expect(door).toMatch(/case 'wind':\s*\/\*[^*]*\*\/\s*openWeatherMap\('wind'\)\s*return/)
+    /* POLISH-3 1: the tile opens the Wind page itself (the .dpage--wind page), never the map's wind layer; Back is the home. */
+    const wind = door.slice(door.indexOf("case 'wind':"), door.indexOf('return', door.indexOf("case 'wind':")))
+    expect(wind).toContain("kind: 'windpage'")
+    expect(wind).toContain('setPageFromHome(true)')
+    expect(wind).not.toMatch(/openWeatherMap|openWind/)
     expect(door).not.toMatch(/persona/)
+    /* PlanMode turns the request into the Wind page (page 'wind'), counted as a page so the map is not mounted under it first. */
+    const req = plan.slice(plan.indexOf("cardRequest.kind === 'windpage'"), plan.indexOf("cardRequest.kind === 'windpage'") + 200)
+    expect(req).toContain("setPage('wind')")
+    expect(plan).toMatch(/PAGE_REQUESTS[^\n]*'windpage'/)
   })
 })

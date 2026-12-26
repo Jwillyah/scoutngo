@@ -347,9 +347,13 @@ try {
           await look('tide page')
           await tap('.dpage--tide .ppage__back, .tipage--tide .ppage__back', 'tide back')
         }
-        /* The Wind tile is the map on the wind layer; its Charts is the one Wind page. */
-        if ((await tap('.home [data-tile="wind"]', 'wind map')) && (await tap('button:text-is("Charts"), [role="tab"]:text-is("Charts")', 'wind charts'))) {
+        /* POLISH-3 1: the Wind tile is the Wind page itself (.dpage--wind). */
+        if (await tap('.home [data-tile="wind"]', 'wind page')) {
           await wait(2500)
+          if (!(await ev(`!!document.querySelector('.dpage--wind')`))) {
+            console.log('      PROBLEM: the Wind tile did not open the Wind page (.dpage--wind), so its style was not looked at')
+            problems += 1
+          }
           await look('wind page')
         }
       }

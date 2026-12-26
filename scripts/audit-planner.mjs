@@ -39,7 +39,8 @@ mkdirSync(OUT, { recursive: true })
 await ensureApp()
 
 const PIER = { lat: 36.8435575, lon: -75.9713104 }
-const WANT_WAYS = 18
+/* POLISH-3 1: 19, the Wind tile's page and its Back one more way (the map's wind is still looked at, by the Map button). */
+const WANT_WAYS = 19
 let problems = 0
 let looked = 0
 let couldNot = 0
@@ -424,7 +425,7 @@ try {
     await onMap('home, Escape')
 
     /* Batch SIMPLE-2, Sections 2 and 3: the pages are the home's tiles (the menu has no cards); Back is the home, and off the home is the map. */
-    /* SIMPLE-5, Section 2: Fish is off the home (HOME_FISH_TILE). Wind opens the wind view, walked on its own below. */
+    /* SIMPLE-5, Section 2: Fish is off the home (HOME_FISH_TILE). POLISH-3 1: Wind opens the Wind page, as Surf and Tide; the wind view (the home's Map with Wind kept) is walked on its own below. */
     for (const tile of ['weather', 'drone', 'sky']) {
       await front()
       if (await tap(page.locator(`.home [data-tile="${tile}"]`), `the home's ${tile} tile`)) {
@@ -436,10 +437,11 @@ try {
         }
       }
     }
-    for (const tile of ['surf', 'tide']) {
+    for (const tile of ['surf', 'tide', 'wind']) {
       await front()
       if (await tap(page.locator(`.home [data-tile="${tile}"]`), `the home's ${tile} tile`)) {
         await wait(1500)
+        if (tile === 'wind' && !(await ev(`!!document.querySelector('.dpage--wind')`))) fail("the home's Wind tile did not open the Wind page (.dpage--wind)")
         if (await back()) {
           await wait(600)
           if (await ev(`!!document.querySelector('.home')`)) await page.keyboard.press('Escape')
@@ -447,11 +449,12 @@ try {
         }
       }
     }
-    /* The Wind tile is the map itself, on the wind layer: never the planner. */
+    /* The map's wind, through the map's own door (POLISH-3 1): the home's Map with Wind the last layer used; never the planner. */
+    await ev(`localStorage.setItem('scoutngo.weatherMapLayer.v1', 'wind')`)
     await front()
-    if (await tap(page.locator('.home [data-tile="wind"]'), "the home's Wind tile")) {
+    if (await tap(page.getByRole('button', { name: /^open the map$/i }), "the home's Map button, Wind kept")) {
       await wait(1500)
-      await onMap("home › Wind tile (the map's wind layer)")
+      await onMap("home › Map, Wind kept (the map's wind layer)")
       /* Batch SIMPLE-2, Section 5: Map | Charts at its top only switches the view: Charts, then Map, and never the planner. */
       /* SIMPLE-8c, 1.4: on the new Weather map Charts is the answer bubble's door (no Map | Charts on the map). */
       const v3 = await ev(`!!document.querySelector('.wmap-card')`)

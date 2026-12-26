@@ -123,7 +123,7 @@ import { headerPlace } from '../core/placeWords.ts'
  * height is left (src/styles/home-tiles.css), and the home-fit audit holds
  * it at 390 × 844, 390 × 664 and 412 × 915, tab and standalone.
  */
-/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the map on Wind). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). 'kit': Kit's drawer (SIMPLE-6, H6). */
+/** 'radar-map' and 'clouds-map': the Weather map on that layer (Batch SIMPLE-5, B3/B5; the Wind tile is the Wind page, POLISH-3 1). 'weather-fog': the Weather page at its fog window (Addendum 5, F5). 'kit': Kit's drawer (SIMPLE-6, H6). */
 export type TileTarget = 'weather' | 'weather-fog' | 'sky-night' | 'radar-map' | 'clouds-map' | 'kit' | 'bestsky' | TileKind
 
 interface TileHomeProps {

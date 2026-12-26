@@ -447,7 +447,7 @@ interface PlanModeProps {
   /** The menu asked for a card: Sky or About. The tick makes a repeat ask open it again. */
   /** Batch H: opens the Viewfinder (App's), from the Preflight card. */
   onViewfinder?: () => void
-  cardRequest: { kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise' | 'weathermap'; skyTab?: SkyTab; calFilters?: CalCat[]; layer?: WeatherMapLayer; tick: number }
+  cardRequest: { kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise' | 'weathermap' | 'windpage'; skyTab?: SkyTab; calFilters?: CalCat[]; layer?: WeatherMapLayer; tick: number }
   /** Batch Polish, Section 1: the home is over the map. */
   covered?: boolean
   /** Called once the map is on screen (nothing over it); the venue's offline save waits for it. */
@@ -570,7 +570,7 @@ const Clay3D = lazyPage(() => import('./Clay3D.tsx').then((m) => ({ default: m.C
 
 /* The card requests that open a full page (or the calendar) over the map. */
 /* Batch SIMPLE-2, Section 5: Wind is the map (its layer, at now, the marker on the spot), not a page, unless the old page is flagged first. */
-const PAGE_REQUESTS: ReadonlySet<string> = new Set(['exposure', 'tides', 'surf', 'buoys', ...(WIND_PAGE_OLD_FIRST ? ['wind'] : []), 'terrain', 'settings', 'about', 'calendar'])
+const PAGE_REQUESTS: ReadonlySet<string> = new Set(['exposure', 'tides', 'surf', 'buoys', ...(WIND_PAGE_OLD_FIRST ? ['wind'] : []), 'terrain', 'settings', 'about', 'calendar', 'windpage'])
 
 /* Set once the moon's one-time hint has been shown. */
 const MOON_HINT_KEY = 'scoutngo.moonHint.v1'
@@ -1916,6 +1916,10 @@ export function PlanMode({
       if (cardRequest.kind === 'weathermap') {
         /* B3: the home's tiles and its Map button, each on the layer it names. */
         openWeatherMap(cardRequest.layer ?? 'wind')
+        return
+      } else if (cardRequest.kind === 'windpage') {
+        /* POLISH-3 1: the home's Wind tile, the Wind page itself (its map icon is the Wind map). */
+        setPage('wind')
         return
       } else if (cardRequest.kind === 'wind' && !WIND_PAGE_OLD_FIRST) {
         /* Batch SIMPLE-2, Section 5: Wind = the map, on its wind layer at now, the marker on the spot. */

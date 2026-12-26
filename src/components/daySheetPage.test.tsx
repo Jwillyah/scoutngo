@@ -45,6 +45,24 @@ describe('the Day sheet page', () => {
   })
 })
 
+/* POLISH-3 5: the Surf page's look, its classes and nothing of the sheet's own for the shell or the cards. */
+describe('the Day sheet wears the Surf page glass', () => {
+  const h = html()
+  it('is a glass page over the drawn sky', () => {
+    expect(h).toMatch(/class="dpage ppage dsheet wglass home--(day|golden|night)"/)
+    expect(h).toContain('skyglass')
+  })
+  it('every card is the glass card with its small caps label', () => {
+    const cards = [...h.matchAll(/<section class="([^"]+)"/g)].map((m) => m[1])
+    expect(cards.length).toBeGreaterThanOrEqual(3)
+    for (const c of cards) expect(c.split(' ')).toContain('wglass__card')
+    expect(h).toContain('>The sun · light bands<')
+    expect(h).toContain('>By the hour<')
+    expect(h).not.toContain('dsheet__card')
+    expect(h).not.toContain('dsheet__cardhead')
+  })
+})
+
 describe('the picture', () => {
   const pic: SheetPicture = {
     title: 'Day sheet',

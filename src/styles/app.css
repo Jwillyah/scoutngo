@@ -18279,6 +18279,10 @@ canvas.rstrip__radar {
   gap: 8px;
   padding: 0 16px;
 }
+/* POLISH-3 1: the Wind page opens from its tile now; its ‹ sits where every page's does (audit-swipe-back), not centred on the taller tab bar. */
+.dpage__top > .dpage__back {
+  align-self: flex-start;
+}
 .dpage__back,
 .ppage__map {
   width: 44px;

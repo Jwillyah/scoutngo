@@ -542,9 +542,10 @@ try {
       await expectOn(`home › spot search › ${how}`, 'home')
     }
     /*
-     * Batch SIMPLE-5, B3.2/B5: the home's Map opens the last layer used, and the Wind tile above
-     * has just used Wind: the Weather map, which has no place pill and no Cloud chip. Off on its
-     * bar (More › Off) is the plain map, the way a person gets there.
+     * Batch SIMPLE-5, B3.2/B5: the home's Map opens the last layer used (POLISH-3 1: the Wind tile
+     * above is the Wind page now, so whatever layer was last), and on a layer that is the Weather map,
+     * which has no place pill and no Cloud chip. Off on its bar (More › Off) is the plain map, the way
+     * a person gets there.
      */
     /*
      * SIMPLE-8d-2, 1 (two maps rule): Off clears the layer in place on the Weather map, never the planner's map.
@@ -577,7 +578,7 @@ try {
         continue
       }
       await wait(2500)
-      /* The page's own Back (a page's arrow, or the map's for Wind): the top one on screen. */
+      /* The page's own Back (a page's arrow; POLISH-3 1: Wind's too, the Wind page): the top one on screen. */
       const tapped = await ev(`(() => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('[inert]') }; const b = [...document.querySelectorAll('.ppage__back, .dpage__back:not(.ppage__map), .topbar__back')].filter(vis).pop(); if (!b) return false; b.click(); return true })()`)
       if (!tapped) fail(`${label}: home › ${tile}: no Back on screen`)
       await expectOn(`home › ${tile} › Back`, 'home')
@@ -884,17 +885,19 @@ try {
         await settingsBack()
       }
     }
-    for (const tile of ['weather', 'sky', 'drone', 'surf', 'tide']) {
+    /* POLISH-3 1: the Wind tile is the Wind page, read with the others. */
+    for (const tile of ['weather', 'sky', 'drone', 'surf', 'tide', 'wind']) {
       await front()
       await wait(TILE_HOLD_MS)
       if (!(await tap(page.locator(`.home [data-tile="${tile}"]`), `the home's ${tile} tile`))) continue
       await wait(3000)
       await noFish(`the ${tile} page`)
     }
-    /* The Wind tile: the Weather map, its bar and the bar's More. */
+    /* The Weather map on Wind, its bar and the bar's More: POLISH-3 1, the home's Map with Wind the last layer used (the Wind tile is the Wind page). */
+    await ev(`localStorage.setItem('scoutngo.weatherMapLayer.v1', 'wind')`)
     await front()
     await wait(TILE_HOLD_MS)
-    if (await tap(page.locator('.home [data-tile="wind"]'), "the home's Wind tile")) {
+    if (await tap(page.locator('.home .hbtn--round[aria-label="Open the map"]'), "the home's Map, Wind kept")) {
       await wait(3000)
       await noFish("the Weather map's bar")
       if (await ev(`!!document.querySelector('.wmap-card')`)) {
@@ -1004,8 +1007,8 @@ try {
     console.log(`  What I do: ${picksWalked} of 4 steps walked`)
     if (picksWalked < 4) fail(`${label}: only ${picksWalked} of 4 What I do steps were walked`)
     console.log(`  Fish: ${fishLooked} screens read`)
-    /* SIMPLE-8c: the new Weather map has no bar's More to read (13 screens then). */
-    if (fishLooked < (noMore ? 13 : 14)) fail(`${label}: only ${fishLooked} screens were read for Fish (want ${noMore ? 13 : 14})`)
+    /* SIMPLE-8c: the new Weather map has no bar's More to read (14 screens then). POLISH-3 1: the Wind page is one more. */
+    if (fishLooked < (noMore ? 14 : 15)) fail(`${label}: only ${fishLooked} screens were read for Fish (want ${noMore ? 14 : 15})`)
     if (couldNot > 0) console.log(`  ${couldNot} taps could not be made`)
     looked += 1
     await ctx.close()

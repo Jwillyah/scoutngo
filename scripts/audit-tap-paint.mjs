@@ -59,7 +59,7 @@ const QUIET_MS = 2_000
 const CLOCK = '2026-11-02T20:00:00Z'
 const SPOT = { at: { lat: 36.8435575, lon: -75.9713104 }, name: { key: 'x', name: 'Virginia Beach Fishing Pier' }, shootKind: 'sunset', platform: 'both', reachMeters: 2000 }
 
-/* Each tile's page, by its own root (src/App.tsx tileOpen). Wind is the map on its wind view. */
+/* Each tile's page, by its own root (src/App.tsx tileOpen). POLISH-3 1: Wind is the Wind page, as Surf. */
 const PAGE = {
   weather: '.wpage',
   sky: '.spage',
@@ -68,7 +68,7 @@ const PAGE = {
   water: '.tipage--fish',
   surf: '.dpage--surf',
   tide: '.tipage--tide',
-  wind: '.windtop',
+  wind: '.dpage--wind',
 }
 const ALL_PAGES = [...new Set(Object.values(PAGE))]
 

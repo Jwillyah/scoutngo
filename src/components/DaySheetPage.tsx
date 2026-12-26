@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { daySheet, dayWords, fullMoonRows, lightSpans, shiftDate, warningsLine, type BandKind, type DayHour, type DaySheet } from '../core/daySheet.ts'
-import { groundOf } from '../core/homeDay.ts'
 import { formatClock, formatShortClock, zoneForScreen, deviceTimeZone } from '../core/timezone.ts'
-import { getSunPosition } from '../core/sun.ts'
 import { venueClock } from '../lib/forecast.ts'
 import { DAY_REFRESH_MS, dayWxOf, fetchDayForecast, type DayForecast } from '../lib/daySheetData.ts'
 import { renderSheet, shareSheet, type SheetPicture } from '../lib/daySheetImage.ts'
 import { formatWind, windIn, windUnitLabel, type Units } from '../lib/units.ts'
+import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { PageShell } from './PageShell.tsx'
+import { SkyGlass } from './SkyGlass.tsx'
+import '../styles/weather-glass.css'
+import '../styles/surf-glass.css'
 import '../styles/daysheet.css'
 import { publicPlaceName } from '../core/placeWords.ts'
 
@@ -17,6 +19,12 @@ import { publicPlaceName } from '../core/placeWords.ts'
  * height over the day on its bands, an hour a row from first light to last
  * light, one warnings line, then Share as image and Add positions ›, which is
  * the planner, unchanged. Every number is src/core/daySheet.ts; this draws.
+ *
+ * POLISH-3 5, the new look: the Surf and Weather pages' glass, not a style of
+ * its own. The drawn sky behind (src/components/SkyGlass.tsx, the sky now at
+ * the spot), the grey glass cards (.wglass__card), their small caps labels
+ * (.wglass__label) and second lines (.sglass__small); daysheet.css keeps only
+ * what is the sheet's own (the strip, the bands, the hour grid).
  *
  * FOG IS A SEAM, `fogAt`: where fog risk is high in the hour starting at an
  * instant (null where it was not worked out). Not given, no fog mark.
@@ -153,7 +161,10 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
   )
   const warning = warningsLine(sheet, forecast !== null)
   const age = forecast === null ? null : `${forecast.stale ? 'from' : 'updated'} ${formatClock(new Date(forecast.fetchedAt), tz)}`
-  const ground = groundOf(getSunPosition(now, spot.lat, spot.lon).altitude, null, false)
+  /* The sky behind, the Weather page's engine (src/lib/useSkyGlassNow.ts): the sun and moon now, the forecast's cloud this hour. */
+  const coverNow = forecast === null ? null : dayWxOf(forecast.hourly)('cloud_cover', now)
+  const scene = useSkyGlassNow(spot, now, null, coverNow === null ? null : { low: coverNow, mid: null, high: null }, null)
+  const ground = scene.band === 'golden' ? 'golden' : scene.band === 'day' ? 'day' : 'night'
   const sub = `${spot.name} · ${dayWords(date)}`
   const last = shiftDate(today, 6)
   const unit = windUnitLabel(units.wind)
@@ -191,7 +202,7 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
   }
 
   return (
-    <PageShell kind="dsheet" title="Day sheet" sub={sub} ground={ground} onBack={picture === null ? onBack : () => setPicture(null)} how={<HowWeGotThis />} footNote="Works offline · saved on this phone">
+    <PageShell kind="dsheet wglass" title="Day sheet" sub={sub} ground={ground} backdrop={<SkyGlass scene={scene} />} onBack={picture === null ? onBack : () => setPicture(null)} how={<HowWeGotThis />} footNote="Works offline · saved on this phone">
       <div className="dsheet">
         <div className="dsheet__pick">
           <label className="dsheet__field">
@@ -216,14 +227,15 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
             <input className="dsheet__ctl" type="date" value={date} min={today} max={last} onChange={(e) => setPicked(e.target.value === '' ? null : e.target.value)} />
           </label>
         </div>
-        <p className="dsheet__age" data-age>
+        <p className="sglass__small dsheet__age" data-age>
           {age === null ? (looked ? 'The forecast did not say' : 'Getting the forecast…') : age} · auto every 30 min
         </p>
         {sheet.rows.length === 0 ? (
-          <p className="dsheet__none">The sun has no first or last light here on this day.</p>
+          <p className="wglass__card sglass__words dsheet__none">The sun has no first or last light here on this day.</p>
         ) : (
           <>
-            <section className="dsheet__card dsheet__chart">
+            <section className="wglass__card sglass__card dsheet__chart" aria-label="The sun over the day">
+              <p className="wglass__label sglass__label">The sun · light bands</p>
               <Strip sheet={sheet} tz={tz} />
               <ul className="dsheet__legend" aria-label="Light bands">
                 {(['golden', 'side', 'top', 'color', 'blue'] as const).map((b) => (
@@ -235,8 +247,8 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
             </section>
             {/* POLISH-3 5: what the light does for the shot, identical hours merged. */}
             {spans.length === 0 ? null : (
-              <section className="dsheet__card dsheet__spans" aria-label="The light for the shot" data-light-spans>
-                <p className="dsheet__cardhead">The light for the shot</p>
+              <section className="wglass__card sglass__card dsheet__spans" aria-label="The light for the shot" data-light-spans>
+                <p className="wglass__label sglass__label">The light for the shot</p>
                 {spans.map((x) => (
                   <p key={x.from.getTime()} className="dsheet__span">
                     <b className="num">{x.label}</b> · {x.words}
@@ -246,8 +258,8 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
             )}
             {/* POLISH-3 5: on a full-moon day, its rise and set with direction and % lit. */}
             {moon.length === 0 ? null : (
-              <section className="dsheet__card dsheet__spans" aria-label="Full moon" data-full-moon>
-                <p className="dsheet__cardhead">Full moon</p>
+              <section className="wglass__card sglass__card dsheet__spans" aria-label="Full moon" data-full-moon>
+                <p className="wglass__label sglass__label">Full moon</p>
                 {moon.map((m) => (
                   <p key={m.kind} className="dsheet__span" data-moon={m.kind}>
                     <b>{m.kind === 'rise' ? 'Moonrise' : 'Moonset'}</b> <span className="num">{formatShortClock(m.at, tz)}</span> · {m.dir} · {m.litPct}% lit
@@ -255,7 +267,8 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
                 ))}
               </section>
             )}
-            <section className="dsheet__card dsheet__table" aria-label="The day by the hour">
+            <section className="wglass__card dsheet__table" aria-label="The day by the hour">
+              <p className="wglass__label sglass__label dsheet__tlabel">By the hour</p>
               <div className="dsheet__row dsheet__row--head" aria-hidden="true">
                 <span>Time</span>
                 <span>Sun</span>
@@ -285,7 +298,7 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
               ))}
             </section>
             {warning === null ? null : (
-              <p className="dsheet__warn" data-warnings>
+              <p className="wglass__card sglass__words dsheet__warn" data-warnings>
                 {warning}
               </p>
             )}

@@ -1804,7 +1804,7 @@ function App() {
     drawer: 'kit',
     tick: 0,
   })
-  const [cardRequest, setCardRequest] = useState<{ kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise' | 'weathermap'; skyTab?: 'now' | 'fire'; calFilters?: ('surf' | 'sky' | 'glassy' | 'tide' | 'moon')[]; layer?: WeatherMapLayer; tick: number }>({
+  const [cardRequest, setCardRequest] = useState<{ kind: 'sky' | 'settings' | 'about' | 'callsheet' | 'exposure' | 'tides' | 'surf' | 'buoys' | 'wind' | 'terrain' | 'preflight' | 'calendar' | 'fly' | 'moonrise' | 'weathermap' | 'windpage'; skyTab?: 'now' | 'fire'; calFilters?: ('surf' | 'sky' | 'glassy' | 'tide' | 'moon')[]; layer?: WeatherMapLayer; tick: number }>({
     kind: 'sky',
     tick: 0,
   })
@@ -2010,7 +2010,7 @@ function App() {
    * THE TILE HOME'S DOORS (Batch SIMPLE-2, Sections 2 and 4): each tile one
    * page. Weather, Sky, Fish, Drone open over the home (Back is the home);
    * Surf and Tide are the map's pages, opened from the home (Back is the
-   * home, pageFromHome); Wind is the map itself, on the wind layer, now.
+   * home, pageFromHome); Wind is the Wind page the same way (POLISH-3 1).
    */
   /* Batch SIMPLE-5, C1: the press painted first, one navigation per tap (src/lib/tapGuard.ts). */
   const tileOpen = (t: TileTarget, at?: number) => {
@@ -2057,8 +2057,11 @@ function App() {
         homeOpen(t === 'tide' ? 'tides' : 'surf')
         return
       case 'wind':
-        /* The Weather map on Wind, at now, regional (Batch SIMPLE-5, B3/B5); Back is the home. */
-        openWeatherMap('wind')
+        /* POLISH-3 1: the Wind page (src/components/WindPageV2.tsx), as every tile opens its page; Back is the home. The map is the home's Map button, or the page's map icon. */
+        setBriefOpen(false)
+        setPageFromHome(true)
+        setMode('plan')
+        setCardRequest((r) => ({ kind: 'windpage', tick: r.tick + 1 }))
         return
       case 'radar-map':
         /* B5: the Weather tile's rain line opens the Weather map on Radar at now. */

@@ -1,6 +1,13 @@
 /*
  * THE DAY SHEET (Batch SIMPLE-3, Section 4; board Day_Sheet.png). Shell is
  * PageShell's (.dpage, .ppage); colours are tokens only.
+ *
+ * POLISH-3 5: the Surf page's look. The cards are the Weather page's glass
+ * (src/styles/weather-glass.css .wglass__card, .wglass__label) with the Surf
+ * page's card, label and second line (src/styles/surf-glass.css .sglass__card,
+ * .sglass__label, .sglass__small, .sglass__words); what is here is only the
+ * sheet's own: the pickers, the strip and its bands, the hour grid, the
+ * buttons and the picture.
  */
 .dsheet {
   display: flex;
@@ -37,24 +44,13 @@
   font-size: var(--text-base);
 }
 .dsheet__age {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--glass-ink-2);
+  padding: 0 4px;
 }
-.dsheet__none {
-  margin: 8px 0;
-  color: var(--white);
-}
-.dsheet__card {
-  background: var(--d-card);
-  border: 1px solid var(--d-edge);
-  border-radius: 24px;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  overflow: hidden;
-}
-.dsheet__chart {
-  padding: 8px 12px 10px;
+/* The no-light day and the warnings: one card of words, the Surf page's summary line without its rule. */
+.dsheet .dsheet__none,
+.dsheet .wglass__card.dsheet__warn {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--d-edge);
 }
 .dsheet__strip {
   display: block;
@@ -76,10 +72,11 @@
 .dsheet__nowword {
   fill: var(--white);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
+/* The Surf page's axis words (.sglass__axis): white at 0.85 on the glass. */
 .dsheet__tick {
-  fill: var(--glass-ink-2);
+  fill: rgb(255 255 255 / 0.85);
   font-size: 11px;
 }
 .dsheet__band--golden {
@@ -106,11 +103,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  margin: 6px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--text-sm);
-  color: var(--glass-ink-2);
+  color: rgb(255 255 255 / 0.8);
 }
 .dsheet__swatch,
 .dsheet__dot {
@@ -120,9 +117,15 @@
   border-radius: 3px;
   flex: none;
 }
-.dsheet__table {
+/* The hour grid runs edge to edge in its card: the card's own padding goes to the rows, so the six columns keep their room at 390 px. */
+.dsheet .dsheet__table {
   display: flex;
   flex-direction: column;
+  padding: 14px 0 4px;
+  overflow: hidden;
+}
+.dsheet__tlabel {
+  padding: 0 16px 6px;
 }
 .dsheet__row {
   display: grid;
@@ -134,18 +137,17 @@
   border-top: 1px solid var(--d-edge);
   font-size: var(--text-md);
 }
-.dsheet__row:first-child {
-  border-top: 0;
-}
 .dsheet__row--head {
   min-height: 32px;
+  border-top: 0;
   font-size: var(--text-label);
-  color: var(--glass-ink-2);
+  color: rgb(255 255 255 / 0.8);
   text-transform: uppercase;
   letter-spacing: 0;
 }
 .dsheet__row--now {
   background: var(--d-edge);
+  font-weight: var(--weight-medium);
 }
 .dsheet__t {
   font-weight: var(--weight-medium);
@@ -181,13 +183,13 @@
   min-width: 0;
 }
 .dsheet__faint {
-  color: var(--glass-ink-2);
+  color: rgb(255 255 255 / 0.8);
 }
 .dsheet__warn {
   margin: 0;
   padding: 0 4px;
   font-size: var(--text-md);
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--white);
 }
 .dsheet__actions {
@@ -212,7 +214,7 @@
 }
 .dsheet__btn:disabled {
   background: transparent;
-  color: var(--glass-ink-2);
+  color: rgb(255 255 255 / 0.8);
 }
 .dsheet__show {
   position: absolute;
@@ -238,17 +240,9 @@
   user-select: auto;
 }
 
-/* POLISH-3 5: the merged light and the full moon, one line each. */
-.dsheet__cardhead {
-  margin: 0 0 6px;
-  color: var(--grey-1);
-  font-size: var(--text-label);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
+/* POLISH-3 5: the merged light and the full moon, one line each, under the card's label. */
 .dsheet__span {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: var(--text-md);
   line-height: 1.4;
 }

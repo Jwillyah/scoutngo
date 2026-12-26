@@ -31,6 +31,7 @@ import { ensureApp, goHome, goToStage, guardAudit, homeTile, startWatchdog, APP_
 import { shareLink } from '../src/lib/planShare.ts'
 import { CALIBRATION_VENUE } from '../src/lib/venue.ts'
 import { placeKey } from '../src/core/venueName.ts'
+import { LAST_LAYER_KEY } from '../src/core/weatherMapRoute.ts'
 
 guardAudit('one number')
 const watchdog = startWatchdog('one number', 900_000)
@@ -141,25 +142,26 @@ try {
         await wait(1500)
         take('home', await read('home', '.home .homep__body'))
         await page.screenshot({ path: join(OUT, `home-${spot.key}-${time.key}.png`) })
-        /* The Wind tile's way to the one Wind page (the map on the wind layer, then Charts); POLISH-3 3: the coast's way too, with the Surf detail page and its tabs hidden. */
+        /*
+         * POLISH-3 1: the Wind tile opens the Wind page (.dpage--wind) itself; POLISH-3 3: the coast's way too, with
+         * the Surf detail page and its tabs hidden. The map's answer bubble (SIMPLE-8c: the one wind now) is read
+         * through the map's own door: the home's Map button with Wind the last layer used.
+         */
         const windFromTile = async () => {
           if ((await homeTile(ev, wait, 'wind')) !== 'ok') return
-          /* The Wind tile is the map on the wind layer (Section 5 refines it); the Wind page is the map's wind chip. */
           await wait(1500)
-          /* Batch SIMPLE-2, Section 5: the Wind tile is the map on the wind layer; its Charts (Map | Charts) carry the wind's numbers. */
+          if (!(await ev(`!!document.querySelector('.dpage--wind')`))) fail(`${spot.name} ${time.key}: the Wind tile did not open the Wind page (.dpage--wind)`)
+          take('wind', await read('wind', '.dpage--wind'))
+          await tap('.dpage--wind .dpage__back')
+          await wait(800)
+          if ((await goHome(ev, wait)) !== 'home') return
+          await ev(`localStorage.setItem(${JSON.stringify(LAST_LAYER_KEY)}, 'wind')`)
+          if (!(await tap('.home .hdock__map'))) return
+          await wait(1500)
           const layer = await ev(`document.querySelector('[data-weather-layer]')?.getAttribute('data-weather-layer') ?? null`)
-          if (layer !== 'wind') fail(`${spot.name} ${time.key}: the Wind tile opened the map on ${JSON.stringify(layer)}, not the wind layer`)
-          if (await ev(`!!document.querySelector('.wmap-card')`)) {
-            /* SIMPLE-8c: the map's answer bubble says the one wind now; its tap is Charts, the one Wind page. */
-            take('bubble', await read('bubble', '[data-bubble="wind"]'))
-            await tap('[data-bubble="wind"] .lmark__open')
-          } else {
-            await page.getByRole('button', { name: /^Charts$/ }).first().click({ timeout: 3000, noWaitAfter: true }).catch(() => {})
-            await page.getByRole('tab', { name: /^Charts$/ }).first().click({ timeout: 1500, noWaitAfter: true }).catch(() => {})
-          }
-          await wait(1500)
-          take('wind', await read('wind', (await ev(`!!document.querySelector('.dpage--wind')`)) ? '.dpage--wind' : 'body'))
-          await tap('.dpage__back')
+          if (layer !== 'wind') fail(`${spot.name} ${time.key}: the Map button with Wind kept opened the map on ${JSON.stringify(layer)}, not the wind layer`)
+          if (await ev(`!!document.querySelector('.wmap-card')`)) take('bubble', await read('bubble', '[data-bubble="wind"]'))
+          await goHome(ev, wait)
           await wait(800)
         }
         if (spot.coast) {

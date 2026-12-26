@@ -87,8 +87,9 @@ try {
     await tap('.ppage__back:visible, .dpage__back:visible', 1500)
     await goHome(ev, wait)
   }
-  /* The Wind page: the map's wind chip, from the Wind tile's map. */
+  /* POLISH-3 1: the Wind tile is the Wind page; the map's wind is that page's map icon (the Wind map), then its wind chip. */
   await tap('.home [data-tile="wind"]', 3000)
+  await tap('.dpage--wind .ppage__map', 4000)
   await tap('.chip2[data-chip="wind"]', 4000)
   await tap('.dpage__back:visible, .ppage__back:visible', 1500)
   await goHome(ev, wait)

@@ -166,7 +166,7 @@ try {
     await wait(1500)
     await goToStage(ev, wait, 'plan')
     await wait(2500)
-    /* Batch SIMPLE-2, Section 5: the Wind chip (as the home's Wind tile) opens the map on the wind layer, not a page. */
+    /* Batch SIMPLE-2, Section 5: the map's Wind chip opens the map on the wind layer, not a page (POLISH-3 1: the home's Wind tile is the Wind page now). */
     await page.locator('.chip2[data-chip="wind"]').first().tap()
     const MAPSTATE = `(() => {
       const box = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? { l: Math.round(q.left), t: Math.round(q.top), r: Math.round(q.right), b: Math.round(q.bottom) } : null }

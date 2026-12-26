@@ -10,8 +10,8 @@
  * cut; "Wind · Blend · surface"; "Rain up to 0%" beside a drawn shower.
  *
  * From the home as a phone opens it (the spot saved, a bare launch), each way
- * in: the Wind tile and the Map button with a layer kept from before (POLISH-3 1:
- * the Weather and Sky tiles' "map ›" are gone). For each it asserts the
+ * in: the Map button with a layer kept from before (POLISH-3 1: the Weather and
+ * Sky tiles' "map ›" are gone, and the Wind tile is the Wind page). For each it asserts the
  * IDENTITY of what is on screen, three ways that must agree
  * (docs/failure-modes.md C):
  *   - the address says ?layer=<it>&t=now
@@ -29,8 +29,8 @@
  *   - the readout card's station name is not cut
  *   - G7 (addendum 6): only the selected layer draws: no radar, satellite or
  *     cloud field visible under another layer
- * And a morning (9:18 AM, 6 Dec: Wind opened at "Sun 5 AM"): the Wind tile
- * opens the bar on this minute and it stays there.
+ * And a morning (9:18 AM, 6 Dec: Wind opened at "Sun 5 AM"): the Map button
+ * on Wind opens the bar on this minute and it stays there.
  * Then: Wind → Radar → Clouds on the bar keeps the same map (its data-map-id),
  * and Back (the browser's) leaves for the home with the address put back.
  * And the pages' map icons (addendum 4, E3: Sky color and the Surf tabs
@@ -97,10 +97,13 @@ const LOOKS = [
 /*
  * The ways in: what to tap on the home, and the layer it promises. POLISH-3 1: the Weather tile's and the
  * Sky tile's "map ›" are gone (the big Map button is the home's way to the map), so Clouds is looked at
- * through the Map button with Clouds kept, as Radar already was.
+ * through the Map button with Clouds kept, as Radar already was. POLISH-3 1: the Wind tile opens the Wind
+ * page now, so Wind is looked at through the Map button with Wind kept (the first entry, which also walks
+ * the layer switches, the new card and the morning).
  */
+const WIND_ENTRY = 'map button, wind kept'
 const ENTRIES = [
-  ['wind tile', '.htile[data-tile="wind"] .htile__open', 'wind', null],
+  [WIND_ENTRY, '.hdock__map', 'wind', 'wind'],
   ['map button, clouds kept', '.hdock__map', 'clouds', 'clouds'],
   ['map button, radar kept', '.hdock__map', 'radar', 'radar'],
 ]
@@ -647,7 +650,7 @@ try {
         await page.waitForSelector(selector, { timeout: 20_000 })
         await page.waitForTimeout(1500)
         /* The home, once per look, for the contact sheet. */
-        if (entry === 'wind tile') await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-home.png`) })
+        if (entry === WIND_ENTRY) await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-home.png`) })
         await page.click(selector)
         let s = null
         for (let i = 0; i < 40; i += 1) {
@@ -662,7 +665,7 @@ try {
         checkState(name, want, s)
         await page.screenshot({ path: join(OUT, `${label.replace(/\W+/g, '-')}-${want}-${entry.replace(/\W+/g, '-')}.png`) })
 
-        if (entry === 'wind tile') {
+        if (entry === WIND_ENTRY) {
           /* Switching layers keeps the map: the same box, the same id. */
           const id = s.mapId
           for (const next of ['radar', 'clouds', 'wind']) {
@@ -686,7 +689,7 @@ try {
          * SIMPLE-8c, 5: EVERY LAYER × EVERY RANGE on the one card; the time kept
          * across a layer switch; Play within the range, stopping at its end.
          */
-        if (entry === 'wind tile' && s.v3 !== null) await v3Walk(page, label, name)
+        if (entry === WIND_ENTRY && s.v3 !== null) await v3Walk(page, label, name)
         /* Back leaves the Weather map for the home, and the address forgets the layer. */
         await page.goBack()
         let b = null
@@ -706,28 +709,34 @@ try {
   }
   /*
    * G7 (addendum 6, 6 Dec 9:18: a fresh install's Wind opened at "Sun 5 AM").
-   * A morning, away from the default afternoon window: the Wind tile opens
-   * the bar on this minute, and it is still there once everything has come in.
+   * A morning, away from the default afternoon window: the Map button on
+   * Wind (POLISH-3 1: the Wind tile is the Wind page) opens the bar on this
+   * minute, and it is still there once everything has come in.
    */
   {
     /* SIMPLE-8d-2e, 1: on the fixtures' day (Fri 30 Oct, EDT), the day the forecast stand-in answers from; it was Sun 6 Dec 14:18Z. */
     const MORNING = fixtureClock('13:18').toISOString()
     const WANT = 'Fri 9:18 AM'
     const WANT_V3 = 'Now 9:18a'
-    const name = 'tab 390x844, wind tile at 9:18 AM'
+    const name = 'tab 390x844, map button on wind at 9:18 AM'
     watchdog.note(name)
     const ctx = await browsers.webkit.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/New_York' })
-    await ctx.addInitScript((spot) => {
+    await ctx.addInitScript(([spot, key]) => {
       Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
       try {
         localStorage.setItem('scoutngo.landing.v1', 'true')
         localStorage.setItem('scoutngo.nearMe.v1', 'off')
         localStorage.setItem('scoutngo.persona.v1', 'shoot')
         if (!localStorage.getItem('scoutngo.lastSetup.v1')) localStorage.setItem('scoutngo.lastSetup.v1', JSON.stringify(spot))
+        /* POLISH-3 1: in by the Map button with Wind kept, as ENTRIES[0]. */
+        if (sessionStorage.getItem('wmap-kept') === null) {
+          localStorage.setItem(key, 'wind')
+          sessionStorage.setItem('wmap-kept', '1')
+        }
       } catch {
         /* about:blank */
       }
-    }, SPOT)
+    }, [SPOT, LAST_LAYER_KEY])
     const page = await ctx.newPage()
     try {
       await page.clock.install({ time: new Date(MORNING) })
@@ -1046,7 +1055,7 @@ if (looked.entries < LOOKS.length * ENTRIES.length) fail(`only ${looked.entries}
 if (looked.labels === 0) fail('no map label was on screen in any look: nothing was checked against the controls')
 if (looked.legends === 0) fail('no radar legend was looked at')
 if ((looked.dry ?? 0) < 1) fail('the dry afternoon under radar (H8) was not looked at')
-/* SIMPLE-8c, 5: the new card's walk (each look's Wind tile way in: 9 layer × range, 3 switches, Play, offline). */
+/* SIMPLE-8c, 5: the new card's walk (each look's Wind way in, the Map button on Wind: 9 layer × range, 3 switches, Play, offline). */
 if ((looked.grid ?? 0) < LOOKS.length * 9) fail(`only ${looked.grid ?? 0} of ${LOOKS.length * 9} layer × range looks on the new card`)
 if ((looked.kept ?? 0) < LOOKS.length * 3 || (looked.plays ?? 0) < LOOKS.length || (looked.offline ?? 0) < LOOKS.length) fail(`the new card's time kept / Play / offline looked at ${looked.kept ?? 0} / ${looked.plays ?? 0} / ${looked.offline ?? 0} times`)
 console.log(`\n=== WEATHER MAP PROBLEMS: ${problems} ===`)
