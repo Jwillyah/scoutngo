@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "sunrise",
+ "date": "2026-12-29",
+ "at": "2026-12-29T12:16Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-27T00:35Z",
+   "hoursAhead": 59.7,
+   "sha": "21821d857602e642f4db8ab6394319c662821e5e",
+   "runs": {
+    "gfs_hrrr": "2026-12-26T23:00Z",
+    "gfs_seamless": "2026-12-26T18:00Z",
+    "ecmwf_ifs025": "2026-12-26T12:00Z",
+    "icon_seamless": "2026-12-26T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 1,
+    "words": "Flat · 1/5",
+    "confidence": null,
+    "call": "Skip",
+    "agree": 0,
+    "of": 4,
+    "why": "No clouds to catch the light.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 80,
+    "sunAzimuth": 118.8,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 6.6,
+    "gustKt": 7,
+    "fromDeg": 263,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.83,-75.97"
+    }
+   },
+   "tempF": 43.7,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 0.1,
+    "highFt": 2.1,
+    "centerFt": 1.1,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 8.5,
+    "fromDeg": 55,
+    "rawFt": 1.6
+   },
+   "tide": {
+    "station": {
+     "id": "8639208",
+     "name": "Rudee Inlet entrance"
+    },
+    "high": {
+     "at": "2026-12-29T16:33Z",
+     "ft": 3.23
+    },
+    "low": {
+     "at": "2026-12-29T23:03Z",
+     "ft": -0.23
+    }
+   }
+  }
+ }
+}

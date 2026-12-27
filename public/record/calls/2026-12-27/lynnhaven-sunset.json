@@ -5,6 +5,62 @@
  "date": "2026-12-27",
  "at": "2026-12-27T21:54Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-27T00:35Z",
+   "hoursAhead": 21.3,
+   "sha": "21821d857602e642f4db8ab6394319c662821e5e",
+   "runs": {
+    "gfs_hrrr": "2026-12-26T23:00Z",
+    "gfs_seamless": "2026-12-26T18:00Z",
+    "ecmwf_ifs025": "2026-12-26T12:00Z",
+    "icon_seamless": "2026-12-26T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 1,
+    "of": 5,
+    "why": "Possible: pink on the clouds to the ENE (behind you) after the sunset (4 of 5 models).",
+    "colorFrom": "2026-12-27T21:54Z",
+    "colorTo": "2026-12-27T22:09Z",
+    "facing": 250,
+    "sunAzimuth": 241.1,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 4.5,
+    "gustKt": 15.2,
+    "fromDeg": 60,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.91,-76.09"
+    }
+   },
+   "tempF": 45.9,
+   "rainPct": 6,
+   "tide": {
+    "station": {
+     "id": "8638888",
+     "name": "Lynnhaven Inlet, Virginia Pilots Dock"
+    },
+    "high": {
+     "at": "2026-12-28T04:47Z",
+     "ft": 2.13
+    },
+    "low": {
+     "at": "2026-12-27T22:38Z",
+     "ft": -0.46
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-24T21:56Z",
    "hoursAhead": 72,

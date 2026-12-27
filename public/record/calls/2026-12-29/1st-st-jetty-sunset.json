@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "sunset",
+ "date": "2026-12-29",
+ "at": "2026-12-29T21:56Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-27T00:35Z",
+   "hoursAhead": 69.3,
+   "sha": "21821d857602e642f4db8ab6394319c662821e5e",
+   "runs": {
+    "gfs_hrrr": "2026-12-26T23:00Z",
+    "gfs_seamless": "2026-12-26T18:00Z",
+    "ecmwf_ifs025": "2026-12-26T12:00Z",
+    "icon_seamless": "2026-12-26T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 10.3,
+    "gustKt": 17.7,
+    "fromDeg": 227,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.83,-75.97"
+    }
+   },
+   "tempF": 50.7,
+   "rainPct": 1,
+   "surf": {
+    "lowFt": 0,
+    "highFt": 2,
+    "centerFt": 1,
+    "rating": "Very poor",
+    "tag": "Small",
+    "periodS": 8.3,
+    "fromDeg": 110,
+    "rawFt": 2
+   },
+   "tide": {
+    "station": {
+     "id": "8639208",
+     "name": "Rudee Inlet entrance"
+    },
+    "high": {
+     "at": "2026-12-30T05:18Z",
+     "ft": 3.19
+    },
+    "low": {
+     "at": "2026-12-29T23:03Z",
+     "ft": -0.23
+    }
+   }
+  }
+ }
+}
