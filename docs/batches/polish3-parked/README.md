@@ -35,14 +35,14 @@ patch plus two changes:
   range rings (MSC, OPERA, JMA), as NEXRAD already has, in place of the
   boxes. That is not polish.
 
-## Not done in landed sections
+## Done since (26 Dec, 00f2949)
 
-- **1, the Wind tile still opens the Weather map.** The batch wants it to open
-  its page. It is a one-line change in App.tsx, but 7 browser audits (a11y,
-  wind, weather map, planner, pages, one number, clean map) expect the map
-  first.
-- **5, the day sheet's "new look".** Not done. The light words, the merged
-  hours and the full-moon rows landed.
+- **1, the Wind tile opens the Wind page.** The audits that expected the map
+  reach it through the home's Map button with Wind kept, or the Wind page's
+  map icon. scripts/measure-map-calls.mjs and measure-weather-map.mjs still
+  tap the Wind tile for the map; they back recorded measurements and are not
+  in the gate, so they wait for their next re-measure.
+- **5, the day sheet's new look.** The Surf page's glass cards.
 
 ## For Jwilly
 
