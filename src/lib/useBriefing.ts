@@ -41,7 +41,6 @@ import { fetchFirePathsBoth, fetchStationSkies, firePathsBothUrl, nearestHour, t
 import { surfAt } from './surfDay.ts'
 import { briefWindUrl, fetchBriefWind, fetchMarine, fetchMonthExtremes, hourlyAt, marineUrl, type Hourly } from './tideSheetData.ts'
 import { useTide } from './useTide.ts'
-import { fetchNwsHourly } from './nwsHourly.ts'
 import { fetchSatRead } from './goesNowcast.ts'
 import { inNowcast, type SatRead } from '../core/goesNowcast.ts'
 import { gapClosing } from '../core/skyTrend.ts'
@@ -274,8 +273,6 @@ export function gapClosingAt(lat: number, lon: number, event: number): boolean {
  * (src/lib/alwaysFresh.test.ts).
  */
 const FRESH = { maxAgeMs: STALE_AFTER_MS, wait: true }
-/** An Open-Meteo copy older than this, with Open-Meteo failing, gives way to the NWS hourly forecast (US only). */
-export const NWS_AFTER_MS = 3 * 3_600_000
 const oldest = (xs: readonly (number | null | undefined)[]): number | null => {
   const ok = xs.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
   return ok.length === 0 ? null : Math.min(...ok)
@@ -327,19 +324,20 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
        */
       const [m, omWind] = await Promise.all([fetchMarine(at, FRESH).catch(() => null), fetchBriefWind(at, FRESH).catch(() => null)])
       /*
-       * Batch SIMPLE-5, Section 0.5: Open-Meteo failed (no answer, or only a copy
-       * over NWS_AFTER_MS old): the NWS hourly forecast, in the US. It says less
-       * (no cloud by layer, no gusts, no weather code: those stay null, said as
-       * "the forecast did not say"), so a younger Open-Meteo copy is kept over it.
+       * POLISH-3b, 1: THE BLEND ONLY. Batch SIMPLE-5, 0.5 swapped in the NWS
+       * hourly forecast whenever Open-Meteo's answer was missing or its copy
+       * over 3 h old, and a fresh install's first ask that timed out or was
+       * refused is exactly that (no copy on the phone): the Home's wind, air
+       * and rain then came from another service, said "NWS" in the freshness
+       * line (src/core/freshLine.ts windModels). Now a slow or failed first
+       * answer is a skeleton and a retry (src/lib/freshness.ts back-off), never
+       * a second forecast. The NWS stays the alerts' and advisories' source.
        */
       const omAt = weatherFetchedAt(briefWindUrl(at))
-      const omOut = omWind === null || omAt === null || Date.now() - omAt > NWS_AFTER_MS
-      const nws = omOut ? await fetchNwsHourly(at).catch(() => null) : null
-      const w = nws ?? omWind
-      const nwsAt = nws === null ? null : Date.now()
+      const w = omWind
       const had = inputs.get(key)?.sea
       /* SIMPLE-8d-2d, 6.3: which service answered is kept with the wind, so the Drone page's freshness line names it; a kept older answer keeps its own. */
-      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null, ...windAnswer(nwsAt, omWind !== null, omAt, had) } })
+      putInputs(key, { sea: { marine: m?.value ?? had?.marine ?? null, wind: w ?? had?.wind ?? null, ...windAnswer(null, omWind !== null, omAt, had) } })
       /*
        * Batch SIMPLE-5, Section 0: the beach's facing is asked beside the
        * forecast, not inside its answer: it reads the map's sea polygons, which
@@ -362,10 +360,10 @@ export function watchBriefSea(key: string, at: LatLon): () => void {
           })
           .finally(() => facingAsked.delete(key))
       }
-      const windAt = nwsAt ?? weatherFetchedAt(briefWindUrl(at))
+      const windAt = weatherFetchedAt(briefWindUrl(at))
       const seaAt = weatherFetchedAt(marineUrl(at)) ?? (m?.savedAt == null ? null : Date.parse(m.savedAt))
       const dataAt = oldest([windAt, m === null ? null : seaAt])
-      const windMiss = nwsAt === null ? weatherMiss(briefWindUrl(at)) : null
+      const windMiss = weatherMiss(briefWindUrl(at))
       if (w === null) return { ok: false, reason: windMiss ?? "The forecast didn't load.", dataAt }
       if (windAt !== null && Date.now() - windAt > STALE_AFTER_MS) return { ok: false, reason: windMiss ?? 'Could not get a newer forecast.', dataAt }
       const seaMiss = weatherMiss(marineUrl(at))

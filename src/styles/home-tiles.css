@@ -1341,8 +1341,17 @@
 .hpic__event {
   fill: var(--sun-set);
 }
+/* POLISH-3b 3: the best window an outline over the bars (the teal fill sat behind Fair's green and was not seen); "now" the Surf page's white line. */
 .hpic__window {
-  fill: rgb(95 224 200 / 0.18);
+  fill: none;
+  stroke: var(--d-surf);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.hpic__now {
+  stroke: var(--white);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
 }
 /* SIMPLE-7b, item 2: the row above a drawing that holds the window's words, one line high. SIMPLE-8, 1.1: the height label first, the window's words in the rest. */
 .hpic__top--window {
@@ -1444,8 +1453,9 @@
  */
 /* SIMPLE-8c, 0: in rem (48 px at the default text), so the steps grow with the words: at 125% the full rows need 54 px, and a 48 px step let them hang out of the picture. */
 @container (max-height: 3rem) {
+  /* POLISH-3b 3: the best window's words stay ("Best 10a–dark" is what the tile is for); the row closes up to them, as to the height label. */
   .hpic__windowt {
-    display: none;
+    line-height: 1;
   }
   /* POLISH-3 1: under the Wind tile's arrows the speed and the hour both stay (they went at 48 px, so a short tile had arrows with no times); each row closes up to its words. */
   .hpic__arrowkt,

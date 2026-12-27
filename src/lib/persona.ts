@@ -217,3 +217,6 @@ export const PERSONA_PILL: Record<Persona, string> = {
   drone: 'Drone first',
   weather: 'Weather first',
 }
+
+/** SIMPLE-8d-2, 3 (POLISH-3b, 4: and the tide it reads): the Surf home, Surf among the picks, or the old one answer Surf where the new picker never answered. */
+export const surfHomeOf = (show: HomeShow | null, persona: Persona | null): boolean => (show !== null ? show.picks.includes('surf') : persona === 'surf')

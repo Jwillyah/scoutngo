@@ -1,8 +1,8 @@
-import { retrying } from './retrying.ts'
+import { retrying, RETRY_AFTER_MS } from './retrying.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { LatLon } from '../core/geo.ts'
 import { nearestStation, STATION_USABLE_KM, type TideExtreme, type TideSample, type TideStation } from '../core/tide.ts'
-import { isOceanSpot, tideStationOrder } from '../core/tideWater.ts'
+import { isOceanSpot, openCoastOrder, tideStationOrder } from '../core/tideWater.ts'
 import { fetchPredictions, fetchStations, storedStations, type TidePredictions } from './noaa.ts'
 import { fetchModelTide, savedMonthExtremes } from './tideSheetData.ts'
 import { MODEL_TIDE_LABEL, MODEL_TIDE_ON, modelTideTurns, modelTideWanted, MODEL_TIDE_NAME } from '../core/modelTide.ts'
@@ -70,6 +70,9 @@ export const chosenFor = (at: LatLon): string | null => chosen.get(spotKey(at)) 
 /** How many stations to try before giving up. See the loop below. */
 export const STATION_ATTEMPTS = 3
 
+/** POLISH-3b, 4: what the Surf page (and a Surf home's Tide tile) says while its open-coast station has not answered; asked again by itself. */
+export const OPEN_COAST_RETRYING = 'Tide unavailable, retrying'
+
 /**
  * SIMPLE-8, 1.1: a month of turns saved on this phone for the spot's station,
  * read at once (never asked): the station useTide answered with when it has,
@@ -77,9 +80,11 @@ export const STATION_ATTEMPTS = 3
  * list this phone holds (src/core/tideWater.ts tideStationOrder). Null when
  * none is saved. The home's Tide tile shows it while the month is on its way.
  */
-export function savedTideNear(at: LatLon, stationId: string | null, from: Date): TideExtreme[] | null {
+/* POLISH-3b, 4: `openCoast`, the Surf home's tile: only the beach's open-coast station's month (src/core/tideWater.ts openCoastOrder), never a creek's. */
+export function savedTideNear(at: LatLon, stationId: string | null, from: Date, openCoast = false): TideExtreme[] | null {
   const list = storedStations()
-  const ids = [stationId, chosenFor(at), ...(list === null ? [] : tideStationOrder(at, list, STATION_ATTEMPTS).map((c) => c.station.id))]
+  const order = list === null ? [] : openCoast ? openCoastOrder(at, list, 1) : tideStationOrder(at, list, STATION_ATTEMPTS)
+  const ids = [stationId, ...(openCoast ? [] : [chosenFor(at)]), ...order.map((c) => c.station.id)]
   for (const id of [...new Set(ids)]) {
     if (id === null) continue
     const saved = savedMonthExtremes(id, from)
@@ -155,11 +160,24 @@ async function eot20Tide(at: LatLon, shootAt: Date, nearestKm: number | null): P
   return extremes.length === 0 ? null : { status: 'model', extremes, curve, nearestKm }
 }
 
-function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
-  if (tides.has(key)) return
+/*
+ * POLISH-3b, 4: an open-coast ask whose retries are spent (src/lib/retrying.ts
+ * RETRY_AFTER_MS) and still says OPEN_COAST_RETRYING is asked again by the
+ * next screen that shows it: "retrying" is never a state nothing will end.
+ */
+const openCoastAsking = new Set<string>()
+const openCoastSpent = (key: string): boolean => {
+  const t = tides.get(key)
+  return !openCoastAsking.has(key) && t !== undefined && t.status === 'unavailable' && t.reason === OPEN_COAST_RETRYING
+}
+
+function askTide(key: string, lat: number, lon: number, shootAt: Date, openCoast = false): void {
+  if (tides.has(key) && !(openCoast && openCoastSpent(key))) return
   if (tideOutsideUs(lat, lon) !== null) return
   const setInfo = (info: TideInfo) => putTide(key, info)
-  setInfo({ status: 'loading' })
+  if (openCoast) openCoastAsking.add(key)
+  let tries = 0
+  if (!tides.has(key)) setInfo({ status: 'loading' })
   setTimeout(() => {
     const t = tides.get(key)
     if (!stillWaiting(t)) return
@@ -168,6 +186,12 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
   }, TIDE_WAIT_MS)
   /* Asked again after a failure (src/lib/retrying.ts): true is finished, false is try again. */
   retrying(async () => {
+    tries += 1
+    const done = await attemptTide()
+    if (done || tries > RETRY_AFTER_MS.length) openCoastAsking.delete(key)
+    return done
+  })
+  async function attemptTide(): Promise<boolean> {
     /* TIDES-1 4: outside the US NOAA is never asked; EOT20 where it has the spot (tideOutsideUs let it through). */
     if (!isUsOnlySourceAvailableAt('noaa-tide', lat, lon)) {
       const model = await eot20Tide({ lat, lon }, shootAt, null)
@@ -217,14 +241,41 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
       return true
     }
 
+    /*
+     * POLISH-3b, 4: THE SURF SPOT'S OWN OPEN-COAST STATION, AND ONLY IT. The
+     * Surf page and a Surf home's Tide tile never fall back to a creek, bay or
+     * harbour station (src/core/tideWater.ts openCoastOrder): a failed ask is
+     * said "Tide unavailable, retrying" and asked again (src/lib/retrying.ts),
+     * and nothing is remembered for the session but that station.
+     */
+    if (openCoast) {
+      const own = openCoastOrder({ lat, lon }, stations.stations, 1)[0]
+      if (own === undefined || own.proximity === 'none') {
+        setInfo(own === undefined ? { status: 'unavailable', reason: 'NOAA listed no open-coast tide station.' } : { status: 'no-station', nearestKm: own.distanceKm, nearestName: own.station.name })
+        return true
+      }
+      const predictions = await fetchPredictions(own.station.id, shootAt)
+      if (predictions.status === 'ok') {
+        setInfo({ status: 'ok', station: own.station, distanceKm: own.distanceKm, distant: own.proximity === 'distant', predictions: predictions.predictions })
+        return true
+      }
+      setInfo({ status: 'unavailable', reason: OPEN_COAST_RETRYING })
+      return false
+    }
+
     const beach = await beachFor({ lat, lon })
     const from = beach ?? { lat, lon }
     const spot = spotKey({ lat, lon })
     /* SIMPLE-7b, item 4: then the station on the same water (src/core/tideWater.ts): Sewells Point for the Norfolk harbour. */
     /* SIMPLE-8d-2g 4d: an ocean spot (a surf spot or an east-facing beach, src/core/tideWater.ts isOceanSpot) reads an open-coast station when one is near. */
     const ordered = tideStationOrder(from, stations.stations, STATION_ATTEMPTS, isOceanSpot({ lat, lon }))
-    const was = chosen.get(spot)
-    const candidates = was === undefined ? ordered : [...ordered.filter((c) => c.station.id === was), ...ordered.filter((c) => c.station.id !== was)]
+    /*
+     * POLISH-3b, 4: the order's own first station, every time. A station that
+     * answered only because the first failed (25 Dec: the Buchanan Creek
+     * entrance) was kept for the session (`chosen`) and put first on every
+     * later ask; now it is shown while the first is asked again, never kept.
+     */
+    const candidates = ordered
     const nearest = candidates[0]
     if (nearest === undefined) {
       setInfo({ status: 'unavailable', reason: 'NOAA listed no tide stations.' })
@@ -251,8 +302,10 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
     for (const candidate of candidates) {
       if (candidate.proximity === 'none') break
       const predictions = await fetchPredictions(candidate.station.id, shootAt)
-        if (predictions.status === 'ok') {
-        chosen.set(spot, candidate.station.id)
+      if (predictions.status === 'ok') {
+        const first = candidate === nearest
+        if (first) chosen.set(spot, candidate.station.id)
+        else chosen.delete(spot)
         setInfo({
           status: 'ok',
           station: candidate.station,
@@ -260,7 +313,8 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
           distant: candidate.proximity === 'distant',
           predictions: predictions.predictions,
         })
-        return true
+        /* A fallback is shown, not kept: the first station is asked again (finished only when it answers). */
+        return first
       }
       lastReason = predictions.reason
       if (predictions.status === 'unavailable' && predictions.unreachable === true) unreachable = true
@@ -268,12 +322,12 @@ function askTide(key: string, lat: number, lon: number, shootAt: Date): void {
     setInfo({ status: 'unavailable', reason: lastReason })
     /* A station that publishes nothing will publish nothing on a second ask; a dropped request might answer. */
     return !unreachable
-  })
+  }
 }
 
 /** For tests: the spot's answer, asked as useTide asks it, once it is no longer loading. */
-export function tideAnswer(at: LatLon, shootAt: Date): Promise<TideInfo> {
-  const key = `${spotKey(at)},${shootAt.toISOString().slice(0, 10)}`
+export function tideAnswer(at: LatLon, shootAt: Date, openCoast = false): Promise<TideInfo> {
+  const key = tideKey(at, shootAt, openCoast)
   const out = tideOutsideUs(at.lat, at.lon)
   if (out !== null) return Promise.resolve(out)
   return new Promise((done) => {
@@ -285,17 +339,20 @@ export function tideAnswer(at: LatLon, shootAt: Date): Promise<TideInfo> {
       return true
     }
     tideListeners.add(check)
-    askTide(key, at.lat, at.lon, shootAt)
+    askTide(key, at.lat, at.lon, shootAt, openCoast)
     check()
   })
 }
 
-export function useTide(venue: LatLon | null, shootAt: Date | null): TideInfo {
+/** The store's key: the spot, the day, and whether only its open-coast station is asked. */
+const tideKey = (at: LatLon, day: Date, openCoast: boolean): string => `${spotKey(at)},${day.toISOString().slice(0, 10)}${openCoast ? ',coast' : ''}`
+
+/** `openCoast` (POLISH-3b, 4): the Surf page's ask, the surf beach's own open-coast station only (askTide). */
+export function useTide(venue: LatLon | null, shootAt: Date | null, openCoast = false): TideInfo {
   /* Primitives, so a new object identity each render does not refetch. */
   const lat = venue?.lat ?? null
   const lon = venue?.lon ?? null
-  const dayKey = shootAt === null ? null : shootAt.toISOString().slice(0, 10)
-  const key = lat === null || lon === null || dayKey === null ? null : `${spotKey({ lat, lon })},${dayKey}`
+  const key = lat === null || lon === null || shootAt === null ? null : tideKey({ lat, lon }, shootAt, openCoast)
   useSyncExternalStore(subscribeTide, tideNow, tideNow)
 
   /*
@@ -313,7 +370,7 @@ export function useTide(venue: LatLon | null, shootAt: Date | null): TideInfo {
    */
   useEffect(() => {
     if (key === null || lat === null || lon === null || shootAt === null) return
-    askTide(key, lat, lon, shootAt)
+    askTide(key, lat, lon, shootAt, openCoast)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
@@ -340,6 +397,8 @@ export const tideWaited = (tide: TideInfo): boolean => stillWaiting(tide) && tid
 export function tideNoneWords(tide: TideInfo, o: { waiting: string; reason?: boolean; away?: (km: number) => string }): string {
   if (tide.status === 'no-station') return o.away === undefined ? NO_TIDE_STATION : `${NO_TIDE_STATION}. The closest, ${tide.nearestName}, is ${o.away(tide.nearestKm)} away.`
   if (tide.status === 'model') return MODEL_TIDE_LABEL
+  /* POLISH-3b, 4: the open-coast station is being asked again: said so on every screen, never "no station". */
+  if (tide.status === 'unavailable' && tide.reason === OPEN_COAST_RETRYING) return OPEN_COAST_RETRYING
   if (tide.status === 'unavailable' && tide.reason === OUTSIDE_US_WORDS['noaa-tide']) return NO_TIDE_STATION
   if (tide.status === 'unavailable' && o.reason !== false) return tide.reason
   if (tideWaited(tide)) return NO_TIDE_STATION

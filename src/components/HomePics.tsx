@@ -92,8 +92,11 @@ export function SkyPic({ nowShare, eventShare, lit, band, nowText }: { nowShare:
 
 /* ------------------------------------------------------------- bars */
 
-/** Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; a shaded window behind with its words. A missing hour has no bar, never a zero one. */
-export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null, keys = [] }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null; keys?: readonly { step: number; word: string }[] }) {
+/**
+ * Bars, an hour each, the value up; `on` hours bright; a dashed limit with its words; the window outlined over the bars with its words; `now` a line at
+ * that share. A missing hour has no bar, never a zero one.
+ */
+export function BarsPic({ values, floor, tone, limit = null, limitText = null, window = null, ticks, scale = null, note = null, keys = [], now = null }: { values: readonly { v: number | null; on: boolean; tone?: string }[]; floor: number; tone: 'surf' | 'drone'; limit?: number | null; limitText?: string | null; window?: { from: number; to: number; text: string } | null; ticks: readonly Tick[]; scale?: { top: number; label: string } | null; note?: string | null; keys?: readonly { step: number; word: string }[]; now?: number | null }) {
   /* Addendum 3, D1.1: with a scale, the bars are drawn against its top and its one label says it ("2 ft"), on the row above the bars (SIMPLE-8, 1.1). */
   const top = scale !== null ? scale.top : Math.max(floor, limit ?? 0, ...values.map((x) => x.v ?? 0)) * 1.12
   const w = W / Math.max(1, values.length)
@@ -169,11 +172,14 @@ export function BarsPic({ values, floor, tone, limit = null, limitText = null, w
     <Frame kind={tone} ticks={ticks} top={topRow} topClass="hpic__top--window">
       <svg className={`hpic__svg hpic--bars hpic--${tone}`} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
         {scale === null || tone !== 'surf' ? null : <line x1="0" x2={W} y1="0.5" y2="0.5" className="hpic__scaleline" data-axis-line />}
-        {window === null ? null : <rect x={clamp01(window.from) * W} y="0" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W)} height="40" rx="4" className="hpic__window" data-window />}
         {limit === null ? null : <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} className="hpic__limit" />}
         {values.map((x, i) =>
           x.v === null ? null : <rect key={i} x={i * w + 1.5} y={40 - Math.max(3, Math.min(1, x.v / top) * 40)} width={Math.max(2, w - 3)} height={Math.max(3, Math.min(1, x.v / top) * 40)} rx="1.5" className={x.tone !== undefined ? `hpic__bar hpic__bar--${x.tone}` : x.on ? 'hpic__bar hpic__bar--on' : 'hpic__bar'} data-tone={x.tone} data-sq={x.tone !== undefined && /^q[1-5]$/.test(x.tone) ? x.tone.slice(1) : undefined} />,
         )}
+        {/* POLISH-3b 3: the window OUTLINED over the bars (a teal fill behind Fair's green bars was not seen, 25 Dec 11:40). */}
+        {window === null ? null : <rect x={clamp01(window.from) * W + 0.5} y="0.5" width={Math.max(4, (clamp01(window.to) - clamp01(window.from)) * W - 1)} height="39" rx="3" className="hpic__window" data-window />}
+        {/* POLISH-3b 3: now, the Surf page's line (src/components/SurfGlass.tsx HourBars). */}
+        {now === null ? null : <line x1={clamp01(now) * W} x2={clamp01(now) * W} y1="0" y2="40" className="hpic__now" data-now />}
       </svg>
     </Frame>
   )

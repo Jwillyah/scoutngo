@@ -118,7 +118,13 @@ export const surfSeaFresh = (spot: LatLon): string => freshKey('surf-sea', surfS
  * try never puts an empty answer over a good one. The asking is the spot's,
  * not the screen's.
  */
-const FACING_WAIT_MS = 8_000
+/*
+ * POLISH-3b, 1: 15 s, the station's wait too (src/lib/useStationObs.ts FACING_WAIT_MS). Without the facing
+ * the sea is the beach's own cell, not the offshore handoff cell (SIMPLE-8d-1, 1.3), a band or more under it
+ * (src/components/freshInstall3b.test.tsx: 2–3 ft where the handoff says 3–4); a facing that did not come is asked again
+ * on the back-off (src/lib/freshness.ts), not in ten minutes.
+ */
+const FACING_WAIT_MS = 15_000
 export function watchSurfSea(key: string, at: LatLon): () => void {
   return keepFresh(
     'surf-sea',
@@ -159,6 +165,7 @@ export function watchSurfSea(key: string, at: LatLon): () => void {
       if (m === null && seas.get(key)?.marine == null) return { ok: false, reason: weatherMiss(marineUrl(at)) ?? "The sea forecast didn't load.", dataAt }
       if (w === null && seas.get(key)?.wind == null) return { ok: false, reason: weatherMiss(briefWindUrl(at)) ?? "The wind forecast didn't load.", dataAt }
       if (dataAt !== null && Date.now() - dataAt > STALE_AFTER_MS) return { ok: false, reason: weatherMiss(marineUrl(at)) ?? weatherMiss(briefWindUrl(at)) ?? 'Could not get a newer sea forecast.', dataAt }
+      if (seas.get(key)?.facingState === 'unavailable') return { ok: false, reason: "The coast map didn't load.", dataAt }
       return { ok: true, dataAt: dataAt ?? Date.now() }
     },
     { weather: true },

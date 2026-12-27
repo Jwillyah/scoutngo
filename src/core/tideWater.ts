@@ -278,3 +278,19 @@ export function tideStationOrder(from: LatLon, stations: readonly TideStation[],
   const order = mouthLast(sameWaterOrder((s) => distanceMeters(from, s.at) / 1000, near, stations))
   return rudeeFirst(from, ocean ? oceanFirst(order) : order, stations).slice(0, count)
 }
+
+/*
+ * THE SURF SPOT'S OWN OPEN-COAST STATION (POLISH-3b, 4; 25 Dec 11:40, a pin
+ * near Norfolk: the Surf page for Virginia Beach said the Buchanan Creek
+ * entrance's times, because it asked the tide at the pin). The Surf page,
+ * and a Surf home's Tide tile, read the surf beach's open-coast station and
+ * nothing else: the order above with every station that is not on the open
+ * coast taken out (openCoastStation). None in the pool of the nearest: the
+ * nearest open-coast stations in the whole list. Never a creek, a bay or a
+ * harbour, whatever is nearer.
+ */
+export function openCoastOrder(from: LatLon, stations: readonly TideStation[], count: number): NearestStation[] {
+  const own = tideStationOrder(from, stations, ORDER_POOL, true).filter((c) => openCoastStation(c.station))
+  if (own.length > 0) return own.slice(0, count)
+  return nearestStations(from, stations.filter(openCoastStation), count)
+}

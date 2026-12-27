@@ -55,7 +55,9 @@ describe('item 10: the beach wind is the beach\'s station, named, with one side 
     const s = src('src/lib/useSurfNow.ts')
     expect(s).toMatch(/const nearAny = useStationObs\(spot\)/)
     /* SIMPLE-8d-2i, 3: the beach's station only when the surf may lean to it (src/core/beachWind.ts surfMayLean); the pin's station only when the beach has none. */
-    expect(s).toMatch(/const near = nearAny === null \|\| surfMayLean\(/)
+    /* POLISH-3b, 1: and never an airport picked without the beach's facing (src/lib/useStationObs.ts facingKnown). */
+    expect(s).toMatch(/const nearUsable = nearAny !== null && !\(nearAny\.kind === 'airport' && nearAny\.facingKnown === false\) \? nearAny : null/)
+    expect(s).toMatch(/const near = nearUsable === null \|\| surfMayLean\(/)
     expect(s).toMatch(/spot === venue && nearAny === null \? station : near/)
     expect(s).toMatch(/windStation: obsFresh\(near, now\) \? \(near\.kind === 'airport' \? `\$\{near\.label\}, inland` : near\.label\) : null/)
     expect(src('src/components/SurfPageV2.tsx')).toMatch(/windStation=\{surf\.windStation \?\? null\}/)

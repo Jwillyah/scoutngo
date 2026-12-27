@@ -338,7 +338,12 @@ export function useSurfNow(venue: LatLon | null, now: Date, timeZone: string, mi
    * 11:56 Oceana's 8 kt was the Surf page's "SSW 8 kt cross-offshore" on a 12 kt S day at the beach.
    */
   const modelKt = modelWindAt(seaRaw.wind, now)?.mps ?? null
-  const near = nearAny === null || surfMayLean({ kind: nearAny.kind, kt: nearAny.rawMps / KT_MPS }, nearAny.coast?.rawKt ?? null, modelKt === null ? null : modelKt / KT_MPS) ? nearAny : null
+  /*
+   * POLISH-3b, 1: never the inland airport for the surf when the pick was made without the beach's facing (the
+   * coast map late on a fresh install, src/lib/useStationObs.ts facingKnown): the model at the beach cell instead.
+   */
+  const nearUsable = nearAny !== null && !(nearAny.kind === 'airport' && nearAny.facingKnown === false) ? nearAny : null
+  const near = nearUsable === null || surfMayLean({ kind: nearUsable.kind, kt: nearUsable.rawMps / KT_MPS }, nearUsable.coast?.rawKt ?? null, modelKt === null ? null : modelKt / KT_MPS) ? nearUsable : null
   const camsIn = useCoastCams() !== null
   const answered = camsIn && seaSettled(seaOwn) && stationObsAnswered(spot)
   const sea = useMemo(() => {

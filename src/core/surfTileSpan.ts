@@ -87,3 +87,29 @@ export function surfTileTicks(span: readonly { at: Date }[], now: Date, hour: (t
   out.push({ x: (n - 1) / n, text: hour(at(n - 1)) })
   return out
 }
+
+/*
+ * POLISH-3b 3 (25 Dec 11:40, "near Norfolk": the Surf tile's strip was five
+ * equal green boxes, no height, no best window). The tile is a mini version
+ * of the Surf page's "Next 24 h · height and quality" chart: the same hours'
+ * heights against the page's own scale (src/core/surfRange.ts chartTopFt,
+ * never under 3 ft), a "now" line, and the one best window outlined with its
+ * words. Here is where each mark goes, as a share of the span, 0 to 1.
+ *
+ * The series' hours are stamped mid-hour (9:30 for 9-10), so the span's left
+ * edge is its first hour's start, half an hour before its stamp; the window's
+ * ends are hour edges already (src/lib/surfTapIn.ts surfRuns). The tile drew
+ * the window from the first stamp, half a bar late.
+ */
+export function surfTileMarks(span: readonly { at: Date }[], now: Date, window: { from: number; to: number } | null): { now: number | null; window: { from: number; to: number } | null } {
+  if (span.length === 0) return { now: null, window: null }
+  const start = span[0].at.getTime() - HOUR / 2
+  const end = start + span.length * HOUR
+  const share = (t: number) => Math.max(0, Math.min(1, (t - start) / (end - start)))
+  const t = now.getTime()
+  const on = window === null || window.to <= Math.max(start, t) || window.from >= end ? null : { from: share(Math.max(window.from, start)), to: share(window.to) }
+  return { now: t >= start && t < end ? share(t) : null, window: on }
+}
+
+/** The best window's words on the tile: "Best 10a–dark", "Best 7a–12p tmrw" (the range in src/lib/surfTapIn.ts stretchWords' style). */
+export const surfTileWindowWords = (stretch: string): string => `Best ${stretch}`

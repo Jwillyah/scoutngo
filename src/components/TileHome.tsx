@@ -11,7 +11,8 @@ import { cleanLine, cleanMoment, fogMoment, homeMoments, moonRowLine, SHORT_HOME
 import { bandHeadSeen, bandNow, cloudBand, rainBarsDrawn, rainCellWords, rainStripShown, slotLabel, stripFrom, stripState, STRIP_WAIT_SLOTS, weatherStrip, type StripSlot } from '../core/homeWeather.ts'
 import { moonPass } from '../core/moonPass.ts'
 import { localDate } from '../core/moonTimes.ts'
-import { spanDayNote, surfScale, surfTileSpan, surfTileTicks } from '../core/surfTileSpan.ts'
+import { spanDayNote, surfScale, surfTileMarks, surfTileSpan, surfTileTicks, surfTileWindowWords } from '../core/surfTileSpan.ts'
+import { CHART_MIN_TOP_FT } from '../core/surfRange.ts'
 import { surfQualityTone, type QualityTone } from '../core/surfWeekRows.ts'
 import { advisoryDays, surfTileLine, weekStrip, type WeekStrip } from '../core/surfWeekStrip.ts'
 import { askSurfDay } from '../lib/surfDayAsk.ts'
@@ -56,7 +57,7 @@ import { stationNowAnswered } from '../lib/useStationNow.ts'
 import { useMarineAlerts } from '../lib/coastData.ts'
 import { alertList, offshoreLines } from '../core/beachAlerts.ts'
 import { earlierOffshoreLine, marineAlertLine } from '../core/marineAlerts.ts'
-import { PERSONA_PILL, type Persona } from '../lib/persona.ts'
+import { PERSONA_PILL, surfHomeOf, type Persona } from '../lib/persona.ts'
 import { surfSizeWords } from '../core/surfSizeWords.ts'
 import { justWeather, wideTiles, type HomeShow } from '../core/homePicks.ts'
 /* Batch SIMPLE-6, H1.1: the Weather page as the home for Just weather; loaded only then. */
@@ -93,7 +94,7 @@ import { SkyIconSvg } from './SkyIconSvg.tsx'
 import { stormNow, stormTiles, stormWarnings, surfTileState, warningCard } from '../core/stormWords.ts'
 import { alertSheetFacts, alertWaveWords, gustSources, nearestPeakGust, stormFactLine, waterAnomalyFt, waterWords } from '../core/stormFacts.ts'
 import type { TideExtreme } from '../core/tide.ts'
-import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideOutsideUs, tideWaited, useTide } from '../lib/useTide.ts'
+import { NO_TIDE_STATION, OPEN_COAST_RETRYING, savedTideNear, tideNoneWords, tideOutsideUs, tideWaited, useTide } from '../lib/useTide.ts'
 import { useWaterLevel } from '../lib/waterLevel.ts'
 import { borrowedTideWords, homeTideStation, noTideLine, stationLabel } from '../core/tideWater.ts'
 import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
@@ -444,18 +445,29 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
    * else a month saved on this phone; never a dash while any of them has a
    * turn to come (src/core/homeCards.ts tideTileTurns).
    */
-  const tideHere = useTide(venue, now)
+  /*
+   * POLISH-3b, 4 (25 Dec 11:40, a Surf home near Norfolk: "Buchanan Creek · low 6:14p"): a Home with a surf
+   * beach (the Surf home) reads the tide where its surf is, that beach's own open-coast station, the Surf
+   * page's one answer (src/lib/useTide.ts openCoast); a weather or general Home the nearest station to the
+   * spot, named on the tile. The month table (the briefing's, the spot's station) and a month saved for
+   * another station are the general Home's only.
+   */
+  const surfTide = surfHomeOf(show, persona) && surf.spot !== null
+  const tideSpot = surfTide && surf.spot !== null ? surf.spot : venue
+  const tideHere = useTide(tideSpot, now, surfTide)
   const tideStation = tideHere.status === 'ok' ? tideHere.station.id : null
   const toTurns = (list: readonly TideExtreme[] | null) => list?.map((x) => ({ at: x.at.getTime(), feet: x.feet, kind: x.kind })) ?? null
-  const monthAhead = brief.turns.some((x) => x.at.getTime() > now.getTime())
+  const monthTurns = surfTide ? [] : brief.turns
+  const monthAhead = monthTurns.some((x) => x.at.getTime() > now.getTime())
   const savedTurns = useMemo(
-    () => (monthAhead ? null : savedTideNear(venue, tideStation, new Date(now.getTime() - TILE_TURNS_BACK_MS))),
+    () => (monthAhead ? null : savedTideNear(tideSpot, tideStation, new Date(now.getTime() - TILE_TURNS_BACK_MS), surfTide)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [monthAhead, venue.lat, venue.lon, tideStation, Math.floor(now.getTime() / HOUR)],
+    [monthAhead, surfTide, tideSpot.lat, tideSpot.lon, tideStation, Math.floor(now.getTime() / HOUR)],
   )
   /* SIMPLE-8d-1e 4: no NOAA station within 50 km, the model's turns alone (src/core/modelTide.ts), never a saved station's. */
   const modelTide = tideHere.status === 'model'
-  const tidePart: TidePart = { turns: modelTide ? tideTileTurns([toTurns(tideHere.extremes)], now.getTime()) : tideTileTurns([toTurns(brief.turns), toTurns(tideHere.status === 'ok' ? tideHere.predictions.extremes : null), toTurns(savedTurns)], now.getTime()) }
+  const tidePart: TidePart = { turns: modelTide ? tideTileTurns([toTurns(tideHere.extremes)], now.getTime()) : tideTileTurns([toTurns(monthTurns), toTurns(tideHere.status === 'ok' ? tideHere.predictions.extremes : null), toTurns(savedTurns)], now.getTime()) }
+  const tideRetrying = tideHere.status === 'unavailable' && tideHere.reason === OPEN_COAST_RETRYING
   const said = windWords(wind, units.wind)
   /* Batch SIMPLE-5, Section 2.3: offshore / cross / onshore for the spot's beach (src/core/homeDay.ts windSideWords); no beach facing, nothing said. */
   /* SIMPLE-5 addendum 4, E1: a little inland, the Surf tile's beach's word within 25 mi (src/core/homeDay.ts windSideAt); SIMPLE-8c, 8: not named, the spot is in the header. */
@@ -603,7 +615,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       sky: { live: skyPart, settled: skySettled, valid: skyLive, dataAt: freshOf.sky.dataAt, empty: (d: SkyPart | null) => d === null || d.step == null },
       surf: { live: surfPart, settled: surf.settled && st.facing, waiting: !stationIn, dataAt: freshOf.surf.dataAt, ...lastSaved<SurfPart>((d) => d.value === null && d.bars.length === 0) },
       /* SIMPLE-8, 1.1: a table with a turn to come is an answer, whichever source it came from; one with none never covers the turns this phone last showed. */
-      tide: { live: tidePart, settled: st.tide || tideLive(tidePart, now.getTime()), valid: tideLive, dataAt: freshOf.tide.dataAt, empty: (d: TidePart) => !tideLive(d, now.getTime()), maxMs: SAVED_TODAY_MS },
+      tide: { live: tidePart, settled: (surfTide ? tideHere.status !== 'loading' && tideHere.status !== 'idle' : st.tide) || tideLive(tidePart, now.getTime()), valid: tideLive, dataAt: freshOf.tide.dataAt, empty: (d: TidePart) => !tideLive(d, now.getTime()), maxMs: SAVED_TODAY_MS },
       wind: { live: windPart, settled: st.sea && st.facing, waiting: !stationIn, dataAt: freshOf.wind.dataAt, ...lastSaved<WindPart>((d) => d.value === null && d.steps === null) },
       fish: { live: fishPart, settled: st.sea, waiting: !stationIn, dataAt: freshOf.fish.dataAt },
       drone: { live: dronePart, settled: st.sea, waiting: !stationIn, dataAt: freshOf.drone.dataAt, ...lastSaved<DronePart>((d) => d.value === null && d.bars.length === 0) },
@@ -676,7 +688,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
   /* SIMPLE-8b 1.3: Shoot mode, Shoot among the picks (or the old one answer, Shoot): the planner's door, Your plans and the golden time on the Sky tile. */
   const shootMode = show !== null ? show.picks.includes('shoot') : persona === 'shoot'
   /* SIMPLE-8d-2, 3: the Surf home (Surf the one answer, or among the picks): the Surf tile's picture is the week. */
-  const surfMode = show !== null ? show.picks.includes('surf') : persona === 'surf'
+  const surfMode = surfHomeOf(show, persona)
   /*
    * The planner's light cell (src/lib/goldenChip.ts goldenWords) is asked for in Shoot mode only, as its own
    * download: imported here it moved goldenChip and goldenNext into the first download, and the Weather tile's
@@ -954,10 +966,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       if (p === null) return { label: 'Surf', value: null, line: null, pic: null, skeleton: true }
       const bars = p.data.bars
       const s0 = bars[0]?.at ?? Math.floor(now.getTime() / HOUR) * HOUR
-      const span = Math.max(1, bars.length) * HOUR
-      const share = (t: number) => (t - s0) / span
       const w = p.data.window
-      const win = w === null || w.to <= s0 || w.from >= s0 + span ? null : { from: share(Math.max(w.from, now.getTime())), to: share(w.to), text: `clean → ${w.dark ? 'dark' : hourWord(w.to)}` }
+      const hours = bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) }))
+      /* POLISH-3b 3: a mini of the Surf page's 24 hours: its scale, a now line, the best window outlined with "Best 10a–dark" (src/core/surfTileSpan.ts surfTileMarks). */
+      const marks = surfTileMarks(hours, now, w)
+      const win = w === null || marks.window === null ? null : { ...marks.window, text: surfTileWindowWords(w.words) }
       const tag = [p.data.tag, p.data.far ?? null].filter((x) => x !== null).join(' · ')
       /* Batch SIMPLE-5, Section 2.4: size (the value), quality (the tag) and "clean until 5p": the one window, from the one series Surf Now reads. */
       /* SIMPLE-8d-2, 3: the gold card already says the clean stretch: the tile does not say it again. */
@@ -977,7 +990,20 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
               onOpen('surf')
             }}
           />
-        ) : bars.length === 0 ? null : <BarsPic values={bars} floor={3} tone="surf" keys={surfBarsKey(bars.map((b) => b.tone))} window={win} scale={surfScale(bars.map((b) => b.v), 2)} note={spanDayNote(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => localDate(t, timeZone))} ticks={surfTileTicks(bars.map((b, i) => ({ at: new Date(b.at ?? s0 + i * HOUR) })), now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))} />,
+        ) : bars.length === 0 ? null : (
+          /* POLISH-3b 3: the window's words take the row above the bars ("Best 7a–12p tmrw" says its day), so the key and "tomorrow" give way to them; the tag says the quality. */
+          <BarsPic
+            values={bars}
+            floor={CHART_MIN_TOP_FT}
+            tone="surf"
+            keys={win === null ? surfBarsKey(bars.map((b) => b.tone)) : []}
+            window={win}
+            now={marks.now}
+            scale={surfScale(bars.map((b) => b.v), CHART_MIN_TOP_FT)}
+            note={win === null ? spanDayNote(hours, now, (t) => localDate(t, timeZone)) : null}
+            ticks={surfTileTicks(hours, now, (t) => hourWord(t.getTime()), (t) => (localDate(t, timeZone) === localDate(now, timeZone) ? null : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(t)))}
+          />
+        ),
       }
     }
     if (k === 'tide') {
@@ -989,8 +1015,10 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
       const noStation = { label: 'Tide', value: null, noValue: true, line: [{ text: NO_TIDE_STATION }], pic: null }
       /* TIDES-1 4: outside the US the model tide where EOT20 has the spot (tideOutsideUs is null there). */
       if (!isUsOnlySourceAvailableAt('noaa-tide', venue.lat, venue.lon) && tideOutsideUs(venue.lat, venue.lon) !== null) return noStation
+      /* POLISH-3b, 4: the Surf home's open-coast station has not answered: said so while it is asked again, never another station's times. */
+      const retryingTile = { label: 'Tide', value: null, noValue: true, line: [{ text: OPEN_COAST_RETRYING }], pic: null }
       const p = shown.tide
-      if (p === null) return tideWaited(tideHere) ? noStation : { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
+      if (p === null) return tideRetrying ? retryingTile : tideWaited(tideHere) ? noStation : { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
       const head = tideTileNext(p.data.turns, now.getTime())
       /*
        * SIMPLE-8, 1.1: no turn to come from any source. While the station is
@@ -998,6 +1026,7 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
        * dash); a station too far, or a table that did not load, says so.
        */
       if (head === null) {
+        if (tideRetrying) return retryingTile
         if (tideWaited(tideHere)) return noStation
         if (tideHere.status === 'loading' || tideHere.status === 'idle') return { label: 'Tide', value: null, line: null, pic: null, skeleton: true }
         /* SIMPLE-8d-2, 0.2: the one wording (src/lib/useTide.ts tideNoneWords). */

@@ -118,7 +118,8 @@ export function SurfPageV2({ venue, placeName, timeZone, units, ground, onBack, 
   /* Batch Flow, Section 3: the spot's own beach's cam, and how far it is from the spot itself (it read "0.0 mi" measured from the beach). */
   const camNear = sea.facing === null ? null : (camsNear(spot, 'surf', COAST_CAMS, null, sea.facing)[0] ?? null)
   const cam = camNear === null ? null : { ...camNear, km: distanceMeters(venue, camNear.cam.at) / 1000 }
-  const tide = useTide(venue, now)
+  /* POLISH-3b, 4: the surf beach's own open-coast station, never the pin's (25 Dec, a pin near Norfolk: the Buchanan Creek entrance's times here). */
+  const tide = useTide(spot, now, true)
   const how = <SurfHow sea={sea} stats={skill.stats} away={awayWords} placeName={placeName} spot={spot} today={venueToday(now, timeZone)} now={now} />
 
   /* SIMPLE-7, S2.5: one surf object. Both bodies print the home's own read (useSurfNow), and the station only where the read applied it. */

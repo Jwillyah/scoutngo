@@ -10,10 +10,11 @@ describe('the home tiles\' height label and window words (CSS)', () => {
     expect(rule).toMatch(/flex: none;/)
     expect(css).toMatch(/\.hpic__top--window \{[^}]*display: flex;/)
   })
-  it('the window words\' row is one line high, and goes with the other window words in a short tile', () => {
+  it('the window words\' row is one line high, and in a short tile closes up to them rather than dropping them', () => {
     expect(css).toMatch(/\.hpic__top--window \{[^}]*height: calc\(var\(--text-xs\) \* 1\.3\);/)
-    /* SIMPLE-8, 1.1: under 48 px the window's words go and the row stays, for the height label; under 34 px the row goes too. */
-    expect(css).toMatch(/@container \(max-height: 3rem\) \{\s*\.hpic__windowt \{\s*display: none;/)
+    /* POLISH-3b 3 (was SIMPLE-8, 1.1's "under 48 px the window's words go"): "Best 10a–dark" stays under 48 px at line-height 1; under 34 px the row goes. */
+    expect(css).not.toMatch(/@container \(max-height: 3rem\) \{\s*\.hpic__windowt \{\s*display: none;/)
+    expect(css).toMatch(/@container \(max-height: 3rem\) \{[^@]*?\.hpic__windowt \{\s*line-height: 1;/)
     /* A drawing shorter than the label: the label goes, never onto the time words. */
     expect(css).toMatch(/@container \(max-height: 2\.125rem\) \{\s*\.hpic__top,\s*\.hpic__scale,/)
   })

@@ -80,6 +80,7 @@ describe('a home chart keeps its time words (F6)', () => {
   /* SIMPLE-5 D1.1: the Surf tile's ticks are its daylight run's three (src/core/surfTileSpan.ts surfTileTicks: "now" or the day and hour, the middle, the last; tests/surfTileSpan.test.ts), with its one height label. */
   it('the Surf tile gives its chart the daylight run\'s ticks and one height label (src/components/TileHome.tsx)', () => {
     const tile = readFileSync('src/components/TileHome.tsx', 'utf8')
-    expect(tile).toMatch(/<BarsPic values=\{bars\} floor=\{3\} tone="surf".*scale=\{surfScale\(.*ticks=\{surfTileTicks\(/)
+    /* POLISH-3b 3: the props one per line; the floor the Surf page's (CHART_MIN_TOP_FT, 3 ft). */
+    expect(tile).toMatch(/<BarsPic\s+values=\{bars\}\s+floor=\{CHART_MIN_TOP_FT\}\s+tone="surf"[\s\S]*?scale=\{surfScale\([\s\S]*?ticks=\{surfTileTicks\(/)
   })
 })

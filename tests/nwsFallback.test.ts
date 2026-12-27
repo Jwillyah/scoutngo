@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { compassWordToDeg, nwsCovers, nwsWindMps, parseNwsHourly } from '../src/core/nwsHourly.ts'
 import { venueToday } from '../src/core/eventDay.ts'
 import { freshKey, freshTrack, resetFreshness } from '../src/lib/freshness.ts'
-import { hourlyAt } from '../src/lib/tideSheetData.ts'
 import { briefInputsHeld, briefKey, clearBriefInputs, watchBriefSea } from '../src/lib/useBriefing.ts'
 import { clearWeatherStore } from '../src/lib/weatherStore.ts'
 
@@ -46,7 +45,13 @@ describe('the NWS hourly forecast, read', () => {
   })
 })
 
-describe('Open-Meteo fails, the US forecast comes from the NWS', () => {
+/*
+ * POLISH-3b, 1: the forecast is the blend's (Open-Meteo) only. A slow or
+ * failed answer is a skeleton and a retry, never the NWS hourly forecast in
+ * its place (25 Dec, a fresh install's first load said "NWS" on its forecast).
+ * The NWS stays the alerts' source. The reader above stays for that.
+ */
+describe('Open-Meteo fails: no second forecast, a retry', () => {
   const sent: string[] = []
   beforeEach(async () => {
     vi.useFakeTimers({ now: T0 })
@@ -73,17 +78,14 @@ describe('Open-Meteo fails, the US forecast comes from the NWS', () => {
     vi.unstubAllGlobals()
   })
 
-  it('the brief forecast source answers from the NWS: the home has a temperature and a wind, and nothing it was not told', async () => {
+  it('in the US: the NWS hourly forecast is never asked; nothing is put in the forecast’s place, and the source says failed after its retries', async () => {
     const key = briefKey(NORFOLK, venueToday(new Date(T0), 'America/New_York'))
     const stop = watchBriefSea(key, NORFOLK)
     await vi.advanceTimersByTimeAsync(90_000)
-    const wx = briefInputsHeld(key)?.sea?.wind ?? null
-    expect(wx).not.toBeNull()
-    expect(hourlyAt(wx!, 'temperature_2m', new Date(T0))).toBeCloseTo(15, 5)
-    expect(hourlyAt(wx!, 'wind_speed_10m', new Date(T0))).toBeCloseTo(4.4704, 4)
-    expect(hourlyAt(wx!, 'cloud_cover', new Date(T0))).toBeNull()
-    expect(sent.some((s) => s.startsWith('api.weather.gov/gridpoints/'))).toBe(true)
-    /* The sea is Open-Meteo's alone: still failed, so the source says so. */
+    expect(sent.filter((s) => s.startsWith('api.weather.gov/gridpoints/'))).toEqual([])
+    expect(sent.filter((s) => s.includes('open-meteo.com')).length).toBeGreaterThan(1)
+    expect(briefInputsHeld(key)?.sea?.wind ?? null).toBeNull()
+    expect(briefInputsHeld(key)?.sea?.windFrom ?? null).not.toBe('nws')
     expect(freshTrack(freshKey('brief-sea', key))?.status).toBe('failed')
     stop()
   })

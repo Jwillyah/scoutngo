@@ -39,6 +39,14 @@ export interface StationNow extends StationObs {
   km: number
   /** Why this one (src/core/stationPick.ts): held from an earlier load, the coast first, the nearest, the newest. */
   why: PickWhy
+  /**
+   * POLISH-3b, 1: whether the beach's facing was known when this pick was made
+   * (a facing, or the map saying inland). False: the coast map had not come in
+   * FACING_WAIT_MS, so the coast-first order could not run; the surf never
+   * leans to an airport picked so (src/lib/useSurfNow.ts), and the pick is not
+   * kept. Absent: known (older callers, tests).
+   */
+  facingKnown?: boolean
   /** The freshest airport report's sky and visibility, for the one sky word (src/core/skyWord.ts). */
   sky: MetarSky | null
   visMi: number | null
@@ -155,11 +163,26 @@ function keepChoice(key: string, choice: StationChoice | null): void {
 
 /* ------------------------------------------------------- the one store */
 
-/** The beach's facing, or null inland; waits at most FACING_WAIT_MS (the sea polygons can take seconds on a slow link). */
-const FACING_WAIT_MS = 4000
-async function facingOf(spot: LatLon): Promise<number | null> {
-  const f = await Promise.race([coastFacing(spot).catch(() => 'unavailable' as const), new Promise<'unavailable'>((r) => setTimeout(() => r('unavailable'), FACING_WAIT_MS))])
-  return f === 'inland' || f === 'unavailable' ? null : f.facing
+/*
+ * The beach's facing, null inland, or 'unknown' when the map's sea polygons
+ * have not come in FACING_WAIT_MS. POLISH-3b, 1 (25 Dec 11:30, a fresh
+ * install): the wait was 4 s, and on a phone with no map tiles yet the
+ * polygons took longer, so the facing read null ("inland"), the coast-first
+ * order did not run, the inland airport (an NWS report) was picked, kept on
+ * the phone and held for half an hour (src/core/stationPick.ts PICK_HOLD_MS).
+ * Now the wait is 15 s (the screens keep their skeleton while the station has
+ * not answered, stationObsAnswered), 'unknown' is not 'inland', and `late`
+ * is the lookup still running, so the pick is made again when it lands.
+ */
+export const FACING_WAIT_MS = 15_000
+export type FacingRead = { facing: number | null; known: true } | { facing: null; known: false; late: Promise<number | null | 'unavailable'> }
+export async function facingOf(spot: LatLon, look: (at: LatLon) => ReturnType<typeof coastFacing> = coastFacing, waitMs = FACING_WAIT_MS): Promise<FacingRead> {
+  const asked = look(spot)
+    .catch(() => 'unavailable' as const)
+    .then((f) => (f === 'unavailable' ? f : f === 'inland' ? null : f.facing))
+  const f = await Promise.race([asked, new Promise<'wait'>((r) => setTimeout(() => r('wait'), waitMs))])
+  if (f === 'wait' || f === 'unavailable') return { facing: null, known: false, late: asked }
+  return { facing: f, known: true }
 }
 
 /** Batch SIMPLE-4, Section 1.1: the one refresh rule's interval (src/lib/freshness.ts), not a timer of its own. */
@@ -172,7 +195,7 @@ interface Entry {
   asking: boolean
   /** An ask has come back at least once (a station or none): a refresh on its way does not unsettle the surf. */
   answered: boolean
-  /** The last facing that came back, so a slow coast lookup on a later load does not move the beach. */
+  /** The last facing that came back (null: inland), so a slow coast lookup on a later load does not move the beach; undefined: never known. */
   facing: number | null | undefined
   choice: StationChoice | null
   listeners: Set<() => void>
@@ -186,16 +209,28 @@ async function ask(key: string, e: Entry): Promise<Answer> {
   try {
     const now = new Date()
     const f = await facingOf(e.spot)
-    if (f !== null || e.facing === undefined) e.facing = f
+    if (f.known) e.facing = f.facing
+    const known = e.facing !== undefined
     const facing = e.facing ?? null
+    if (!f.known && !known) {
+      /* POLISH-3b, 1: the coast map came late: the pick is made again the moment it lands (once, while no other ask is out). */
+      void f.late.then((late) => {
+        if (late === 'unavailable' || e.facing !== undefined) return
+        e.facing = late
+        if (!e.asking && e.listeners.size > 0) void ask(key, e)
+      })
+    }
     const got = await nearWind(e.spot, now, fetch, facing !== null).catch(() => null)
     const prev = e.choice ?? readChoice(key)
     /* A failed load never puts "no station" over a reading that came back. */
     if (got === null && e.value !== null) return { ok: false, reason: 'The station did not answer.' }
-    const out = stationNowFrom(got ?? { stations: [], readings: [] }, facing, now, prev)
-    e.choice = out.choice
-    if (out.choice !== prev) keepChoice(key, out.choice)
-    e.value = out.value
+    const out = stationNowFrom(got ?? { stations: [], readings: [] }, facing, now, known ? prev : null)
+    /* POLISH-3b, 1: a pick made without the beach's facing is shown, never kept (on the phone or for the half-hour hold). */
+    if (known) {
+      e.choice = out.choice
+      if (out.choice !== prev) keepChoice(key, out.choice)
+    }
+    e.value = out.value === null ? null : { ...out.value, facingKnown: known }
     return got === null ? { ok: false, reason: 'The station did not answer.' } : { ok: true, dataAt: Date.now() }
   } finally {
     e.asking = false
@@ -248,4 +283,9 @@ export function stationObsAnswered(spot: LatLon | null): boolean {
   if (spot === null) return true
   const e = entries.get(spotKeyOf(spot))
   return e !== undefined && e.answered
+}
+
+/** For tests: the station now the store holds for a spot (useStationObs reads the same). */
+export function stationObsHeld(spot: LatLon): StationNow | null {
+  return entries.get(spotKeyOf(spot))?.value ?? null
 }

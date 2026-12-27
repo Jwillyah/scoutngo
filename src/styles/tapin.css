@@ -5,7 +5,13 @@
  * itself is PageShell's (.dpage, .ppage).
  */
 .tipage__swipe {
-  flex: 1;
+  /*
+   * POLISH-3b 4 (audit-overflow, 27 Dec): grows, never shrinks below its
+   * cards. With flex 1 and min-height 0 the column shrank to the body's height
+   * and its cards ran on past it, so the line after it ("Updated just now ·
+   * NOAA tides") was laid out over the Tide page's last row.
+   */
+  flex: 1 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;

@@ -16,7 +16,7 @@ import { buoySeaKinds, buoySeaParts, forecastSeaKinds, seaEnergyAtBeach, seaFace
 import { nowcastAt, type StationObs } from '../core/nowcast.ts'
 import { buoyFaceFt, correctedRange, type SkillSample, type SpotStats, type SurfRange } from '../core/spotSkill.ts'
 import { buoyConsensus, cappedMiss, LEAN_CAP_FT, leanRange, surfLean, type SurfLean } from '../core/surfNowcast.ts'
-import { anchorHolds, anchorLean } from '../core/surfAnchor.ts'
+import { ANCHOR_REACH, anchorHolds, anchorLean } from '../core/surfAnchor.ts'
 import { buoyCalled } from '../core/stationNames.ts'
 import { shortBuoyName } from './buoyPageWords.ts'
 import { peakHour, seaSpreadFt } from '../core/surfRange.ts'
@@ -218,7 +218,17 @@ export function buoyLean(marine: Hourly, wind: Hourly | null, buoy: BuoyReading 
     if (anchored !== null) return anchored
   }
   /* SIMPLE-7b (8 Dec, VB): past the cap, only as far as the buoys' sea at the beach is swell (src/core/surfNowcast.ts cappedMiss). */
-  return { ...raw, missFt: Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt), swellLed, buoysSwellShare(faces))) }
+  const missFt = Math.max(floor, cappedMiss(raw.missFt, faces.map((f) => f.faceFt), swellLed, buoysSwellShare(faces)))
+  /*
+   * POLISH-3b, 1 (25 Dec 11:30, Sandbridge: "2–3 ft" where the blend said 3–4, and Surfline 3–4): a buoy
+   * whose sea mostly heads away from this beach (under ANCHOR_REACH of it heading in, src/core/surfTransform.ts
+   * seaReach) never takes the call DOWN. POLISH-3 0 kept that buoy off the card's verdict and out of the
+   * anchor, and its test looked only at the anchor (tests/buoyCard25Dec.test.ts), while this plain lean still
+   * took 44099's 15:26 reading (0.17 heading in, a 5.6 ft NW wind sea going out) and pulled the headline a
+   * band down. Leaning up stays (14 Nov, VB: the buoys lifted a Flat forecast to the 1–2 ft that was there).
+   */
+  if (missFt < 0 && reach !== null && reach < ANCHOR_REACH) return null
+  return { ...raw, missFt }
 }
 
 /* The hours the page draws, local: 5 AM to 8 PM, each at half past (the home's hours). */

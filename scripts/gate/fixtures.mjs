@@ -157,6 +157,8 @@ function noaa(u) {
     return {
       stations: [
         { id: '8638863', name: 'Chesapeake Bay Bridge Tunnel (fixture)', lat: 36.9667, lng: -76.1133, state: 'VA', type: 'R' },
+        /* POLISH-3b, 4: the Virginia Beach open-coast station (Duck's family), which the Surf page and a Surf home's Tide tile read and nothing else (src/core/tideWater.ts openCoastOrder). */
+        { id: '8639168', name: 'Virginia Beach (fixture)', lat: 36.8433, lng: -75.9717, state: 'VA', type: 'S', reference_id: '8651370' },
         { id: '8658163', name: 'Wrightsville Beach (fixture)', lat: 34.2133, lng: -77.7867, state: 'NC', type: 'R' },
         { id: '8571421', name: 'Bishops Head (fixture)', lat: 38.22, lng: -76.0383, state: 'MD', type: 'R' },
       ],

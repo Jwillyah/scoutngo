@@ -33,13 +33,26 @@ describe('the landing carries board E\'s parts and stops', () => {
     expect(text.toLowerCase()).not.toMatch(/no account/)
   })
 
-  it('five example rows, Surf · Shoot · Drone · Tide · Wind, labelled Example; no Fish, no Weather, no Fly', () => {
+  it('POLISH-3b 2: the line under the headline names weather first, in Jwilly\'s words', () => {
+    expect(text).toContain('Weather, surf, light, drone and tide for any spot. Free and open source. Your spots stay on your phone.')
+  })
+
+  it('POLISH-3b 2: five example rows, Weather · Surf · Shoot · Drone · Tide, labelled Example; no Wind row, no Fish, no Fly', () => {
     expect(html.match(/class="land__row /g)).toHaveLength(5)
-    const order = ['>Surf<', '>Shoot<', '>Drone<', '>Tide<', '>Wind<'].map((t) => html.indexOf(t))
+    const order = ['>Weather<', '>Surf<', '>Shoot<', '>Drone<', '>Tide<'].map((t) => html.indexOf(t))
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((x, y) => x - y)).toEqual(order)
+    expect(html).not.toContain('>Wind<')
+    expect(html).not.toContain('land__row--wind')
     expect(text).toMatch(/Example · what you(&rsquo;|’|&#x27;|')ll see/)
-    expect(text).not.toMatch(/\bFish\b|\bWeather\b|Fly it|fly it here/i)
+    expect(text).not.toMatch(/\bFish\b|Fly it|fly it here/i)
+  })
+
+  it('POLISH-3b 2: the Weather row carries the temperature, the rain timing and the wind, under "the whole map, live"', () => {
+    const row = html.slice(html.indexOf('land__row--weather'), html.indexOf('land__row--surf'))
+    const said = text_(row)
+    expect(said).toContain('the whole map, live')
+    expect(said).toMatch(/\d+° dry until \d{1,2} (AM|PM) · \d+ kt [NSEW]{1,3}/)
   })
 
   it('no real place on it: no Virginia Beach, no pier, no coordinate', () => {

@@ -120,7 +120,7 @@ try {
     else {
       surfaces += 1
       if (fit.parts < 12) fail(`home: only ${fit.parts} of the landing's parts are there`)
-      if (fit.rows !== 5) fail(`home: ${fit.rows} example rows, not Surf, Shoot, Drone, Tide and Wind`)
+      if (fit.rows !== 5) fail(`home: ${fit.rows} example rows, not Weather, Surf, Shoot, Drone and Tide (POLISH-3b 2)`)
       if (fit.out.length > 0) fail(`home: off the 390 x 664 screen: ${fit.out.join(', ')}`)
       if (fit.scrolls) fail('home: the landing scrolls at 390 x 664')
       if (fit.img > 0) fail('home: an <img> is on the landing')
