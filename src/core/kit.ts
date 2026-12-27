@@ -198,7 +198,8 @@ export function effectiveSensor(lens: Lens, body: Body): SensorName {
  */
 export function resolveSensor(lens: Lens, bodies: Body[]): SensorName {
   // An APS-C lens is cropped everywhere. No body in the bag changes that.
-  if (lens.apscOnly === true) return 'apsc'
+  /* plan2-12: on a Canon APS-C body it is Canon's smaller crop (src/core/fov.ts apscCanon). */
+  if (lens.apscOnly === true) return bodies.some((b) => b.sensor === 'apscCanon') && !bodies.some((b) => b.sensor === 'apsc') ? 'apscCanon' : 'apsc'
   const forcing = bodies.find((body) =>
     lens.forcesSensor.some((f) => f.bodyId === body.id),
   )

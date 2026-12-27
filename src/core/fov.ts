@@ -8,9 +8,22 @@ export interface SensorSize {
 export const SENSORS = {
   fullFrame: { w: 35.9, h: 24.0 },
   apsc: { w: 23.5, h: 15.6 },
+  /*
+   * PLAN A SHOOT v2, 1 (plan2-12): Canon's APS-C is smaller than everyone
+   * else's (22.3 x 14.9 mm, the 1.6x crop, against Sony, Nikon DX and Fuji X
+   * at about 23.5 x 15.6, 1.5x). Read as `apsc` its field of view came out 5%
+   * too wide, so the pick list (src/data/kitPickList.ts) names it on its own.
+   */
+  apscCanon: { w: 22.3, h: 14.9 },
 } as const satisfies Record<string, SensorSize>
 
 export type SensorName = keyof typeof SENSORS
+
+/** Whether a stored value names a sensor this file knows. */
+export const isSensorName = (x: unknown): x is SensorName => typeof x === 'string' && Object.prototype.hasOwnProperty.call(SENSORS, x)
+
+/** The one name for a sensor on screen: "Full frame", "APS-C". */
+export const sensorLabel = (s: SensorName): string => (s === 'fullFrame' ? 'Full frame' : 'APS-C')
 
 export interface FOV {
   /** Horizontal field of view in degrees. */

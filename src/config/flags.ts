@@ -531,3 +531,25 @@ export const SURF_WEEK_RANGE_CHART = false
  * Inlet at sunset, "faces away from the sun").
  */
 export const SKY_FACE_SUN_ONLY = true
+
+/**
+ * PLAN A SHOOT v2 (27 Dec; patch plan2-12, sections 1 and 2, boards PS_Pick and
+ * PS_Kit): the Day sheet's "Add positions ›" opens Pick the shot
+ * (src/components/PickShotPage.tsx) on the Day sheet's own day and spot, and
+ * "Plan this ›" hands the map the picked moment (src/core/shootPlan.ts
+ * mapHandoff): its day, an hour either side, the time bar on the moment, the
+ * planner's shoot card up. The kit is a sheet over it, asked once
+ * (src/components/KitSheet.tsx). ON. Off: "Add positions ›" opens the old
+ * setup wizard as before (the 22 Dec test: the day picked was dropped and the
+ * map opened on today), unchanged.
+ */
+export const PLAN_SHOOT_V2 = true
+
+/**
+ * PLAN A SHOOT v2, until section 8: Pick the shot › Other time › "Set up place
+ * and window by hand ›" opens the old setup wizard (Where · When · How), so the
+ * wizard and the audits that walk it (scripts/preflight.mjs goToStage 'setup')
+ * still have a way in. ON. Section 8 puts the wizard behind PLAN_SHOOT_V2 and
+ * this goes with it.
+ */
+export const PLAN_V2_BY_HAND = true

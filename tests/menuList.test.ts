@@ -20,6 +20,7 @@ describe('the ☰ menu', () => {
     const app = readFileSync('src/App.tsx', 'utf8')
     /* Batch SIMPLE-3, Section 4: the door is the Day sheet first (DAY_SHEET_FIRST); the planner is its "Add positions ›" and the flag's off side. */
     expect(app).toMatch(/case 'setup':\s*\n\s*if \(DAY_SHEET_FIRST && centre !== null\) setDayOpen\(true\)\s*\n\s*else openPlanner\('menu'\)/)
-    expect(app).toMatch(/onAddPositions=\{\(\) => \{\s*\n\s*setDayOpen\(false\)\s*\n\s*openPlanner\('menu'\)/)
+    /* PLAN A SHOOT v2 (plan2-12): "Add positions ›" opens Pick the shot on the sheet's day (PLAN_SHOOT_V2), the planner on the flag's off side. */
+    expect(app).toMatch(/onAddPositions=\{\(day\) => \{\s*\n\s*setDayOpen\(false\)[\s\S]{0,240}if \(PLAN_SHOOT_V2\) setPickOpen\(\{ spot: [^\n]*focusDate: day\.date \}\)\s*\n\s*else openPlanner\('menu'\)/)
   })
 })

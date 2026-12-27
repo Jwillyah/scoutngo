@@ -165,7 +165,7 @@ export function describeDropped(kind: GearKind, raw: unknown): string | null {
   if (kind === 'body') {
     const sensor = entry.sensor
     if (sensor === 'fullFrame') parts.push('full frame')
-    else if (sensor === 'apsc') parts.push('APS-C')
+    else if (sensor === 'apsc' || sensor === 'apscCanon') parts.push('APS-C')
     const role = readableText(entry.role)
     if (role !== null) parts.push(role)
   }

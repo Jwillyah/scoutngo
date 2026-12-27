@@ -18,7 +18,10 @@
  *   - Share as image is a target of 44 px or more and draws a picture (the
  *     share sheet is the phone's, so the fallback, the picture to long-press,
  *     is what WebKit here shows)
- *   - "Add positions ›" opens the planner, the existing one, on a tap
+ *   - "Add positions ›" opens the planner, the existing one, on a tap; with
+ *     PLAN_SHOOT_V2 on (plan2-12) it opens Pick the shot on the sheet's own
+ *     day (Mon 23 picked here, the 22 Dec bug: the day was dropped), and a
+ *     moment picked there opens the plan map with its first chip on Mon 23
  *
  * AND IT CAN FAIL: it counts what it looked at and fails when it found no
  * sheet, no rows, or no strip (docs/failure-modes.md, B).
@@ -214,7 +217,7 @@ try {
     if (b.body !== null && b.foot !== null && b.body.bottom > b.foot.top + 1) fail(`${look.key}: the body (to ${b.body.bottom}) runs under the foot (from ${b.foot.top})`)
     await ev(`document.querySelector('.dsheet .ppage__body, .dpage .ppage__body')?.scrollTo(0, 0)`)
 
-    if (look.key === '390x844') {
+    if (look.key === '390x844' || look.key === 'standalone') {
       /* Share as image, where the phone cannot share files: the picture to long-press. */
       await ev(`(() => { navigator.canShare = () => false })()`)
       await page.locator('.dsheet [data-share]').tap()
@@ -225,7 +228,7 @@ try {
       }
       if (!shown) fail('Share as image drew no picture to show')
       else {
-        await page.screenshot({ path: join(OUT, 'day-share.png') })
+        await page.screenshot({ path: join(OUT, `${look.key}-day-share.png`) })
         await page.locator('[data-picture] button').tap()
         await wait(300)
       }
@@ -240,16 +243,49 @@ try {
       if (sent === null) fail('Share as image did not hand a file to the share sheet')
       else if (sent.n !== 1 || sent.type !== 'image/png' || sent.size < 5000 || !/^day-sheet-2026-11-21\.png$/.test(sent.name ?? '')) fail(`the shared file is ${JSON.stringify(sent)}`)
       if (await ev(`!!document.querySelector('[data-picture]')`)) fail('the picture was shown as well as shared')
-      /* Add positions ›: the existing planner, on this tap. */
+      /* PLAN A SHOOT v2 (plan2-12): another day picked on the sheet first; it must be the day the plan opens on. */
+      const v2 = await ev(`!!document.querySelector('.dsheet [data-add-positions][data-date]')`)
+      if (v2) {
+        await page.locator('.dsheet input[type="date"]').fill('2026-11-23')
+        await wait(800)
+      }
+      /* Add positions ›: the existing planner on this tap, or (PLAN_SHOOT_V2) Pick the shot on the sheet's day. */
       await ev(`document.querySelector('.dsheet [data-add-positions]').scrollIntoView({ block: 'nearest' })`)
       await page.locator('.dsheet [data-add-positions]').tap()
       let planner = false
       for (let i = 0; i < 25 && !planner; i += 1) {
         await wait(300)
-        planner = await ev(`!!document.querySelector('.mode-setup, .shell--setup') && !document.querySelector('.dsheet')`)
+        planner = await ev(`(!!document.querySelector('.mode-setup, .shell--setup') || !!document.querySelector('[data-pick-shot]')) && !document.querySelector('.dsheet')`)
       }
-      if (!planner) fail('"Add positions ›" did not open the planner (and close the Day sheet)')
-      else await page.screenshot({ path: join(OUT, 'day-planner.png') })
+      if (!planner) fail('"Add positions ›" did not open the planner or Pick the shot (and close the Day sheet)')
+      else if (await ev(`!!document.querySelector('[data-pick-shot]')`)) {
+        const focus = await ev(`document.querySelector('[data-pick-shot]').dataset.focus`)
+        if (focus !== '2026-11-23') fail(`Pick the shot opened on ${JSON.stringify(focus)}, not the day picked on the sheet (2026-11-23)`)
+        await page.screenshot({ path: join(OUT, `${look.key}-day-pick.png`) })
+        const first = page.locator('[data-pick-shot] [data-moment][data-day="2026-11-23"]').first()
+        if ((await first.count()) === 0) fail('Pick the shot lists no moment on the day picked (Mon 23)')
+        else {
+          await first.tap()
+          await wait(400)
+          const chipDays = await ev(`[...document.querySelectorAll('[data-pick-shot] [data-chip-day]')].map((c) => c.dataset.chipDay)`)
+          if (chipDays.length === 0 || chipDays.some((d) => d !== '2026-11-23')) fail(`the picked moment's chips are on ${JSON.stringify(chipDays)}, not Mon 23 only`)
+          await page.locator('[data-plan-it]').tap()
+          await wait(800)
+          /* The kit, asked once: this phone has none, so the sheet comes up; Not now goes on with the plan. */
+          if (await ev(`!!document.querySelector('[data-kit-sheet]')`)) {
+            await page.screenshot({ path: join(OUT, `${look.key}-day-kit-ask.png`) })
+            await page.locator('[data-kit-sheet] .kitsheet__done').tap()
+            await wait(1500)
+          }
+          let chip = null
+          for (let i = 0; i < 25 && chip === null; i += 1) {
+            await wait(300)
+            chip = await ev(`document.querySelector('.mode-plan .chip2[data-chip="golden"]')?.textContent ?? null`)
+          }
+          if (chip === null || !/Mon 23/.test(chip)) fail(`the plan map's first chip reads ${JSON.stringify(chip)}, not the picked Mon 23`)
+          else await page.screenshot({ path: join(OUT, `${look.key}-day-planner.png`) })
+        }
+      } else await page.screenshot({ path: join(OUT, `${look.key}-day-planner.png`) })
     }
     await ctx.close()
     watchdog.note(look.key)

@@ -492,6 +492,8 @@ export async function goToStage(ev, wait, stage) {
       await wait(200)
       /* Batch SIMPLE-3, Section 4: Plan a shoot opens the Day sheet; the planner is its "Add positions ›". */
       await ev(`document.querySelector('.dsheet [data-add-positions]')?.click()`)
+      /* PLAN A SHOOT v2 (plan2-12): "Add positions ›" is Pick the shot; the wizard is its Other time › "Set up place and window by hand ›" (src/config/flags.ts PLAN_V2_BY_HAND). */
+      await ev(`(document.querySelector('[data-other-sheet] [data-by-hand]') ?? (document.querySelector('[data-other-sheet]') ? null : document.querySelector('[data-pick-shot] [data-other-time]')))?.click()`)
       if ((await ev(`document.querySelector('.shell')?.className.match(/shell--([a-z]+)/)?.[1] ?? null`)) === 'setup') break
     }
     return arrivedAt(ev, want, 'tapped Menu › Plan a shoot')

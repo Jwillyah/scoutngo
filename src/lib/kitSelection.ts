@@ -1,4 +1,5 @@
 import { DEFAULT_KIT, type KitProfile } from '../core/kit.ts'
+import { isSensorName } from '../core/fov.ts'
 
 /**
  * Which of the kit is actually in play for this shoot, plus the free text
@@ -168,7 +169,7 @@ export const isStoredBody = (b: unknown): b is KitProfile['bodies'][number] => {
   return (
     typeof body?.id === 'string' &&
     typeof body?.name === 'string' &&
-    (body?.sensor === 'fullFrame' || body?.sensor === 'apsc')
+    isSensorName(body?.sensor)
   )
 }
 

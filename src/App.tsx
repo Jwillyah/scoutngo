@@ -142,8 +142,13 @@ import { planForNow } from './lib/planForNow.ts'
 import { useNow } from './lib/useNow.ts'
 import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
 import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
-import { askPlanner, FIELD, MAP, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
-import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS, WHAT_BEFORE_WHERE } from './config/flags.ts'
+import { askPlanner, FIELD, MAP, planOnMap, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
+import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS, PLAN_SHOOT_V2, PLAN_V2_BY_HAND, WHAT_BEFORE_WHERE } from './config/flags.ts'
+import { mapHandoff, momentOnMap, newPlan, pickMoment, revivePlan, type ShootPlan } from './core/shootPlan.ts'
+import { momentChips } from './core/shotMoments.ts'
+import { SHOOT_PLAN_STORAGE_KEY } from './lib/shootPlanStore.ts'
+import { readKitAsked, writeKitAsked } from './lib/kitAsked.ts'
+import { readKitFile } from './lib/kitImport.ts'
 import { placeOf, shownGroups, usePlaceGroups } from './lib/placeGroups.ts'
 import {
   blockedReason,
@@ -257,6 +262,7 @@ const CreditsPage = lazyPage(() => import('./components/CreditsPage.tsx').then((
 const Viewfinder = lazyPage(() => withZones(Promise.all([import('./components/Viewfinder.tsx'), loadPlanLib()]).then(([m]) => m)).then((m) => ({ default: m.Viewfinder })))
 const ViewfinderNeedsPlace = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.ViewfinderNeedsPlace })))
 const DaySheetPage = lazyPage(() => withZones(import('./components/DaySheetPage.tsx')).then((m) => ({ default: m.DaySheetPage })))
+const PickShotPage = lazyPage(() => withZones(import('./components/PickShotPage.tsx')).then((m) => ({ default: m.PickShotPage })))
 const WeatherPage = lazyPage(() => import('./components/WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
 const SkyPage = lazyPage(() => import('./components/SkyPage.tsx').then((m) => ({ default: m.SkyPage })))
 const SunMoonNightPage = lazyPage(() => import('./components/SunMoonNightPage.tsx').then((m) => ({ default: m.SunMoonNightPage })))
@@ -508,6 +514,8 @@ function App() {
    * KIT CHANGES ASKED FOR BY NAME, applied to the stored kit once per device.
    * See src/lib/kitAmendments.ts for why this is not an edit to DEFAULT_KIT.
    */
+  /* The plan (src/core/shootPlan.ts): its moment is the one "when" the map is handed. On this phone only. */
+  const [shootPlan, setShootPlan] = usePersistentState<ShootPlan | null>(SHOOT_PLAN_STORAGE_KEY, null, revivePlan)
   const [kitNote, setKitNote] = useState<string | null>(null)
   useEffect(() => {
     const result = applyAmendments(kitProfile, shelved, readApplied())
@@ -813,6 +821,17 @@ function App() {
     [centre, venueWindow, clockNow],
   )
   const planNowShown = nextLightNow === null ? planNowOffer : null
+  /*
+   * PLAN A SHOOT v2 (plan2-12): the plan map's first chip is the plan's
+   * moment ("Wed 23 · 4:22p"), not the next sunrise after now, while the map
+   * is on the moment's spot and day (src/core/shootPlan.ts momentOnMap).
+   */
+  const momentChip = useMemo(() => {
+    const m = momentOnMap(shootPlan, centre, venue.date)
+    if (m === null || centre === null) return null
+    const chips = momentChips(m, centre.lat, centre.lon)
+    return { value: chips[0].text, spoken: chips.map((c) => c.text).join(', ') }
+  }, [shootPlan, centre, venue.date])
   const onPlanForNow = useCallback(() => {
     if (planNowOffer === null) return
     setVenue((current) => ({ ...current, ...planNowOffer }))
@@ -1653,6 +1672,9 @@ function App() {
   }
   /* Batch SIMPLE-3, Section 4: Menu › Plan a shoot opens the Day sheet; its "Add positions ›" is the planner. */
   const [dayOpen, setDayOpen] = useState(false)
+  /* PLAN A SHOOT v2 (plan2-12): Pick the shot, opened by the Day sheet's "Add positions ›" on its own day and spot. */
+  const [pickOpen, setPickOpen] = useState<{ spot: { name: string; lat: number; lon: number }; focusDate: string } | null>(null)
+  const [kitAsked, setKitAsked] = useState(readKitAsked)
   useEffect(() => {
     const open = () => openWeather(weatherDoor('event'))
     window.addEventListener(OPEN_WEATHER_EVENT, open)
@@ -3223,6 +3245,7 @@ function App() {
           /* Batch SIMPLE-2, Section 0: Features › Plan a shoot is one of the extra doors, shut (src/config/flags.ts). */
           planShoot={PLANNER_EXTRA_DOORS && showsPhotoTools(activities)}
           planner={plannerOnMap(view)}
+          momentChip={plannerOnMap(view) ? momentChip : null}
           onHome={() => setBriefOpen(true)}
           onPageBack={() => {
             if (!pageFromHome) return
@@ -3555,9 +3578,67 @@ function App() {
             units={settings.units}
             onBack={() => setDayOpen(false)}
             fogAt={dayFogAt}
-            onAddPositions={() => {
+            onAddPositions={(day) => {
               setDayOpen(false)
-              openPlanner('menu')
+              /* PLAN A SHOOT v2: Pick the shot on the sheet's own day and spot (the 22 Dec test: Wed 23 picked here, the map opened on Tue 22). */
+              if (PLAN_SHOOT_V2) setPickOpen({ spot: { name: day.spot.name, lat: day.spot.lat, lon: day.spot.lon }, focusDate: day.date })
+              else openPlanner('menu')
+            }}
+          />
+        </Suspense>
+      ) : null}
+      {pickOpen !== null ? (
+        <Suspense fallback={null}>
+          <PickShotPage
+            spot={pickOpen.spot}
+            focusDate={pickOpen.focusDate}
+            kit={{ profile: kitProfile, bag: kit }}
+            onKit={(next) => {
+              setKitProfile(next.profile)
+              setKit(next.bag)
+              yoursChanged('kit')
+            }}
+            onImportKit={(text) => {
+              const got = readKitFile(text)
+              if (!got.ok) return got.reason
+              importKit(got.kit)
+              yoursChanged('kit')
+              return 'Kit replaced from the file.'
+            }}
+            kitAsked={kitAsked}
+            onKitAsked={() => {
+              writeKitAsked()
+              setKitAsked(true)
+            }}
+            picked={shootPlan !== null && shootPlan.spot.lat === pickOpen.spot.lat && shootPlan.spot.lon === pickOpen.spot.lon ? shootPlan.moment : null}
+            onBack={() => {
+              setPickOpen(null)
+              setDayOpen(true)
+            }}
+            onByHand={
+              PLAN_V2_BY_HAND
+                ? () => {
+                    setPickOpen(null)
+                    openPlanner('menu')
+                  }
+                : undefined
+            }
+            onPlan={(m) => {
+              const h = mapHandoff(m)
+              if (h === null) return
+              const spot = pickOpen.spot
+              setShootPlan(pickMoment(shootPlan ?? newPlan(spot), m, spot))
+              /* The map is handed the moment: its day, an hour either side, the bar on it. Never now. */
+              jumpTo.current = h.at
+              setScrub(h.scrub)
+              setVenue((current) => ({ ...(centre !== null && centre.lat === spot.lat && centre.lon === spot.lon ? current : withCoordinates(current, spot)), date: h.date, startTime: h.startTime, endTime: h.endTime }))
+              setDefaults((d) => ({ ...d, date: false, window: false }))
+              setPickOpen(null)
+              setBriefOpen(false)
+              setView((v) => planOnMap(askPlanner('menu'), v))
+              /* As the wizard's Done (SIMPLE-8d-1b, 2): the map lands with positions, Suggest run once it is up. Section 3 puts code-chosen positions here. */
+              suggestOnDone.current = doneSuggests(positions)
+              setSuggestAsk((n) => n + 1)
             }}
           />
         </Suspense>

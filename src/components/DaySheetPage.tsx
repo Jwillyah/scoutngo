@@ -43,8 +43,13 @@ interface Props {
   spots?: readonly DaySpot[]
   units: Units
   onBack: () => void
-  /** "Add positions ›": the planner, asked for by this tap (src/lib/planner.ts askPlanner). */
-  onAddPositions: () => void
+  /**
+   * "Add positions ›": the planner, asked for by this tap (src/lib/planner.ts
+   * askPlanner), handed the day and spot on the sheet (PLAN A SHOOT v2: the 22
+   * Dec test picked Wed 23 here and the map opened on Tue 22; App opens Pick
+   * the shot on this day, src/config/flags.ts PLAN_SHOOT_V2).
+   */
+  onAddPositions: (day: { date: string; spot: DaySpot }) => void
   /** Fog risk by hour for a spot; see the header. */
   fogAt?: (spot: DaySpot, hourStart: Date) => boolean | null
   /** For tests: the clock. */
@@ -309,7 +314,7 @@ export function DaySheetPage({ here, spots = [], units, onBack, onAddPositions, 
           <button type="button" className="dsheet__btn dsheet__btn--primary" data-share disabled={sheet.rows.length === 0} onClick={() => void share()}>
             Share as image
           </button>
-          <button type="button" className="dsheet__btn" data-add-positions onClick={onAddPositions}>
+          <button type="button" className="dsheet__btn" data-add-positions data-date={date} onClick={() => onAddPositions({ date, spot })}>
             Add positions ›
           </button>
         </div>

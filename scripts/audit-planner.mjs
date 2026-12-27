@@ -568,15 +568,36 @@ try {
           await tap(page.locator('.dsheet [data-add-positions]'), 'Add positions ›')
           await wait(1500)
         }
+        /*
+         * PLAN A SHOOT v2 (plan2-12, PLAN_SHOOT_V2): "Add positions ›" is Pick the shot. A moment picked and "Plan this ›"
+         * (the kit sheet, asked once on a phone with no lens, closed with Not now) is the map with the planner up, no
+         * wizard between: the shoot card is the planner here.
+         */
+        const v2 = await ev(`!!document.querySelector('[data-pick-shot]')`)
+        if (v2) {
+          await a.shot('asked, Pick the shot')
+          if (!(await tap(page.locator('[data-pick-shot] [data-moment]').first(), 'the first suggested moment'))) {
+            console.log('=== PLANNER AUDIT ABORTED: Pick the shot listed no moment, so the planner could not be asked for ===')
+            process.exit(2)
+          }
+          await wait(400)
+          await tap(page.locator('[data-plan-it]'), 'Plan this ›')
+          await wait(1000)
+          if (await ev(`!!document.querySelector('[data-kit-sheet]')`)) {
+            await tap(page.locator('[data-kit-sheet] .kitsheet__done'), "the kit sheet's Not now")
+            await wait(1500)
+          }
+        }
         const s = await state()
         looked += 1
         await a.shot('asked, Menu › Plan a shoot')
         console.log(`  Menu › Plan a shoot: ${JSON.stringify(s)}`)
-        if (!s.setup) {
+        if (v2 && s.setup) fail('a moment picked on Pick the shot opened the old wizard, not the plan map')
+        if (!v2 && !s.setup) {
           console.log('=== PLANNER AUDIT ABORTED: Menu › Plan a shoot did not open the planner, so this audit cannot tell a planner from none ===')
           process.exit(2)
         }
-        if (await tap(page.getByRole('button', { name: /^same as last time$/i }), "the planner's Same as last time")) {
+        if (v2 || (await tap(page.getByRole('button', { name: /^same as last time$/i }), "the planner's Same as last time"))) {
           await wait(1200)
           if ((await state()).detent === 'peek') await tap(page.locator('.sheet__handle'), 'the sheet handle')
           await wait(800)

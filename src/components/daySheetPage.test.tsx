@@ -36,6 +36,8 @@ describe('the Day sheet page', () => {
     expect(h).toContain('data-now')
     expect(h).toContain('Share as image')
     expect(h).toContain('Add positions ›')
+    /* PLAN A SHOOT v2 (plan2-12): the button carries the sheet's day, handed on to Pick the shot. */
+    expect(h).toContain('data-add-positions="true" data-date="2026-11-21"')
     expect(h).not.toContain('data-fog')
   })
   it('the fog seam: an hour with high risk gets the mark and the line says so', () => {

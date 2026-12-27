@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SensorName } from '../core/fov.ts'
+import { sensorLabel, type SensorName } from '../core/fov.ts'
 import type { KitProfile } from '../core/kit.ts'
 import {
   addBody,
@@ -184,7 +184,7 @@ export function KitEditor({ kit, onChange, shelved = [], onShelve }: KitEditorPr
               {shelved.includes(item.id) ? <span className="kited__tag"> · shelved</span> : null}
             </span>
             <span className="kited__meta num">
-              {item.sensor === 'apsc' ? 'APS-C' : 'Full frame'}
+              {sensorLabel(item.sensor)}
             </span>
             <ShelveButton id={item.id} name={item.name} shelved={shelved} onShelve={onShelve} />
             <button

@@ -122,6 +122,16 @@ export function shownMode(view: View, hasPlace: boolean): Mode {
   return view.ask === null && !hasPlace ? 'setup' : 'plan'
 }
 
+/**
+ * PLAN A SHOOT v2 (plan2-12): the map with the planner up, straight from a
+ * picked moment (src/components/PickShotPage.tsx "Plan this ›"), with no
+ * wizard between: the moment already says the day and the window. Only for a
+ * real ask, like setupFor.
+ */
+export function planOnMap(ask: PlannerAsk | null, current: View): View {
+  return isAsk(ask) ? { mode: 'plan', ask } : current
+}
+
 /** Whether the map's sheet may show the shoot card: only on an ask carried from setup. */
 export function plannerOnMap(view: View): boolean {
   return view.mode === 'plan' && isAsk(view.ask)

@@ -471,6 +471,12 @@ interface PlanModeProps {
    * the shoot card (Suggest, the positions); otherwise it is the map's own.
    */
   planner?: boolean
+  /**
+   * PLAN A SHOOT v2 (plan2-12): the plan's moment, for the plan map's first
+   * chip ("Wed 23 · 4:22p", src/core/shotMoments.ts momentChips) in place of
+   * the next sunrise after now. Null: no moment for this spot and day.
+   */
+  momentChip?: { value: string; spoken: string } | null
   /** Batch Flow, Section 2: the map's own back, to the home. */
   onHome?: () => void
   /** A detail page's back: the map, or the home when the home opened it (App decides; Batch QA, Section 1). */
@@ -700,6 +706,7 @@ export function PlanMode({
   onShootSetup,
   planShoot,
   planner = false,
+  momentChip = null,
   onHome,
   onPageBack,
   onOpenNow,
@@ -2140,7 +2147,9 @@ export function PlanMode({
     return [
       /* SIMPLE-8d-1c, 2: on the plan map the first chip is the next sunrise (read-only, src/lib/planChips.ts); the map's is the light.
          SIMPLE-8d-1b 3.2: the light keeps the sky call's "sun behind cloud" (src/lib/useSkyCalls.ts sunHiddenAt), the home's own. */
-      planner
+      planner && momentChip !== null
+        ? { kind: 'golden' as const, label: 'PLAN', value: momentChip.value, spoken: `The plan: ${momentChip.spoken}` }
+        : planner
         ? { kind: 'golden' as const, label: 'SUNRISE', value: venue === null ? null : sunriseChipValue(new Date(), venue.lat, venue.lon, tz), spoken: `Sunrise: ${(venue === null ? null : sunriseChipValue(new Date(), venue.lat, venue.lon, tz)) ?? 'not known'}` }
         : { ...golden, label: 'LIGHT', value: lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden), spoken: `Light: ${lightCell(goldenLeft, scrubbedAt, sunAlt, tz, undefined, sunHidden) ?? 'not known'}` },
       {
@@ -2170,7 +2179,7 @@ export function PlanMode({
         spoken: turn === null ? 'Tide: not known' : `Tide ${turn.going}, ${nextTurn?.kind} at ${clock(nextTurn?.at ?? null) ?? ''}${tide.status === 'ok' ? `, ${stationLabel(tide.station)} station` : ''}`,
       }]),
     ]
-  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx, planner, tide])
+  }, [venue, venueWindow, scrubbedAt, wind, ratedWindMps, nextTurn, venueCloud, forecast, units, clock, modelLows, groups.water, place, windFacing, windSpotKey, stationObs, briefWx, planner, tide, momentChip])
 
   /*
    * WHICH GOES BAND THE SKY LAYER PAINTS, from the sun's altitude: visible
