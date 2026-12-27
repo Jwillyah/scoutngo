@@ -1,0 +1,2489 @@
+diff --git a/docs/gestures.md b/docs/gestures.md
+index 7c76b7c..9138efa 100644
+--- a/docs/gestures.md
++++ b/docs/gestures.md
+@@ -101,6 +101,8 @@ sits clear of the sheet's handle.
+ | surface | sideways drag | tap | up or down |
+ |---|---|---|---|
+ | tide curve (`TideSheet.tsx`) | scrubs the time | sets the time there | the sheet's |
++| Tide page curve (`TideDays.tsx`, POLISH-3b 6) | scrubs the time, from anywhere on it; the big readout follows | sets the time there | the page's |
++| Tide page, off the curve | the next or last day chip (the page's tabs) | — | the page's |
+ | sun curve grip (`SunCurve.tsx`) | scrubs the time | — | the sheet's |
+ | sun curve plot | — | jumps to that time | the sheet's |
+ | skyline chart (`SkylineSheet.tsx`) | — | — | the sheet's |
+@@ -143,6 +145,8 @@ Tilt by hand is the 3D view's alone.
+ | one finger, pull down (past 80 px, then release) | asks every store again: "Pull to refresh", "Release to refresh", "Refreshing" |
+ | one finger, drag sideways on the weather's hours | scrolls the hours; never starts a pull (the drag is decided on its first 12 px) |
+ | one finger, drag sideways on the rain card (SIMPLE-8c, 9) | the card follows; released past 80 px it is put away until the rain call changes (the × beside it does the same); decided on its first 12 px, up or down is the pull |
++| one finger, drag on the Tide tile's line (POLISH-3b 6; a 44 px target around it) | the line follows the finger, 1:1, and the tile's line reads that time ("4:10p · 1.2 ft · falling"); back to now 3 s after letting go. Never a tap |
++| one finger, swipe sideways on the Tide tile's curve, off its line | the next tide day (Today, then the next two, 6 AM to 6 AM); decided on its first 8 px, so up or down stays the page's (touch-action pan-y) |
+ 
+ The home never scrolls up and down, so a pull down has no other meaning there.
+ 
+diff --git a/scripts/audit-home-fit.mjs b/scripts/audit-home-fit.mjs
+index 216baf6..57d45b5 100644
+--- a/scripts/audit-home-fit.mjs
++++ b/scripts/audit-home-fit.mjs
+@@ -190,10 +190,10 @@ const MEASURE = (top, bottom) => `JSON.stringify((() => {
+     scrollable: strip.scrollWidth > strip.clientWidth + 1,
+     overflowY: getComputedStyle(strip).overflowY,
+     touch: getComputedStyle(strip).touchAction,
+-    /* SIMPLE-8d-2c, 3: the Weather tile's content box, which decides five slots or six (src/styles/home-tiles.css @container hwtile). */
++    /* The Weather tile's content box, which decides how many whole hour slots it shows (POLISH-3b 5: the strip is the tile's width). */
+     tileBox: (() => { const t = strip.closest('.hwtile'); const st = getComputedStyle(t); return Math.round((t.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight)) * 10) / 10 })(),
+   }
+-  for (const w of home.querySelectorAll('.htile__value, .htile__line, .homep__statuswords, .htile__label, .htile__tag, .hwtile__line, .hwtile__rainline, .hwtile__temp, .hwtile__hl, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
++  for (const w of home.querySelectorAll('.htile__value, .htile__line, .homep__statuswords, .htile__label, .htile__tag, .hwtile__line, .hwtile__rainline, .hwtile__chip, .hwtile__temp, .hwtile__hl, .hmoment__line, .hmoment__eyebrow, .homep__pill, .hwtile__at, .hwtile__t')) {
+     const st = getComputedStyle(w)
+     if (st.display === 'none' || st.visibility === 'hidden') continue
+     const r = w.getBoundingClientRect()
+@@ -381,8 +381,8 @@ const OVERLAP = `JSON.stringify((() => {
+ })())`
+ let overlapRuns = 0
+ const DRONE_MIN_PX = 24
+-/* src/styles/home-tiles.css, @container hwtile (max-width: 299.98px): under this content box the Weather tile shows five hour slots. */
+-const NARROW_WEATHER_BOX_PX = 300
++/* POLISH-3b 5: the Weather tile's hours under its header, across the tile: never fewer whole slots than this on show (320 px holds 7). */
++const MIN_WEATHER_SLOTS = 7
+ let clipLooks = 0
+ const checkClips = async (page, name, one) => {
+   /* OVERLAP before the scroll below: the one-to-a-row body is read where it opens, then at its foot. */
+@@ -574,10 +574,11 @@ try {
+           strips += 1
+           if (s.state === 'none') fail(`${name}: the strip says the hours didn't load (the fixtures answer the forecast)`)
+           else if (s.state !== 'loading' && s.hours !== 48) fail(`${name}: the strip holds ${s.hours} hours, not 48`)
+-          /* SIMPLE-8d-2c, 3: six slots, five where the tile's content box is under 300 px (a screen under 360 px). */
+-          const slotsWanted = s.tileBox < NARROW_WEATHER_BOX_PX ? 5 : 6
+-          if (s.shown < slotsWanted) fail(`${name}: ${s.shown} whole slots on show, not ${slotsWanted} (squashed or cut; the tile's box ${s.tileBox} px)`)
+-          if (s.shown > slotsWanted) fail(`${name}: ${s.shown} slots on show in a ${s.tileBox} px tile, not ${slotsWanted}: the number's words lose their column`)
++          /* POLISH-3b 5: the hours are the tile's whole width under its header: as many whole slots as its content box holds, seven or more (tests/weatherTileColumns.test.ts). */
++          const slotW = s.widths[0] ?? 0
++          const slotsWanted = slotW > 0 ? Math.floor((s.tileBox + 1) / slotW) : 0
++          if (slotsWanted < MIN_WEATHER_SLOTS) fail(`${name}: the Weather tile's ${s.tileBox} px box holds ${slotsWanted} hour slots of ${slotW} px, under ${MIN_WEATHER_SLOTS}`)
++          if (s.shown !== slotsWanted) fail(`${name}: ${s.shown} whole slots on show in a ${s.tileBox} px tile, not ${slotsWanted} (squashed, cut, or the strip is not the tile's width)`)
+           if (s.widths.length !== 1) fail(`${name}: the strip's slots are not one width (${s.widths.join(', ')} px)`)
+           if (!s.scrollable) fail(`${name}: the strip does not scroll sideways`)
+           if (s.overflowY !== 'hidden') fail(`${name}: the strip can scroll up and down (overflow-y ${s.overflowY})`)
+diff --git a/scripts/audit-tapin.mjs b/scripts/audit-tapin.mjs
+index 378da71..1a41e2a 100644
+--- a/scripts/audit-tapin.mjs
++++ b/scripts/audit-tapin.mjs
+@@ -175,13 +175,15 @@ try {
+     /* SIMPLE-8, 4.10: "Low 0.2 ft at 2:22 PM, in full light". */
+     if (!/^(High|Low) -?\d+\.\d+ (ft|m) at \d{1,2}:\d{2} [AP]M, in (full light|golden hour|twilight|the dark)$/.test(l.line ?? '')) fail(`${look.key}: the line under it reads ${JSON.stringify(l.line)}, not "Low 0.2 ft at 2:22 PM, in full light"`)
+     if (l.nights === 0) fail(`${look.key}: no night shaded on a 24-hour curve`)
+-    if (l.ticks !== 4) fail(`${look.key}: the curve has ${l.ticks} time ticks, not 4`)
++    /* POLISH-3b 6: the day is 6 AM to 6 AM, so the ticks strictly inside it are 12p, 6p and 12a. */
++    if (l.ticks !== 3) fail(`${look.key}: the curve has ${l.ticks} time ticks, not 3 (6 AM to 6 AM)`)
+     if (l.marks.length === 0 || !l.marks.every((m) => / · -?\d+\.\d+ (ft|m)$/.test(m))) fail(`${look.key}: the highs and lows are not each marked with a time and a height: ${JSON.stringify(l.marks)}`)
+     if (!l.curve) fail(`${look.key}: no tide curve`)
+     if (!l.nowLine) fail(`${look.key}: the curve has no now line`)
+     /* SIMPLE-8, 4.10 (page C): no Range or Station rows; the station is the source line; the next three turns, each with its line icon; Next 7 days. */
+     if (l.labels.some((x) => x === 'Range' || x === 'Station')) fail(`${look.key}: the Range and Station rows are back: ${JSON.stringify(l.labels)} (TIDE_PAGE_ROWS is off)`)
+-    if (l.turns.length !== 3 || !l.turns.every((t) => /^(High|Low) \d{1,2}:\d{2} [AP]M -?\d+\.\d+ (ft|m)$/.test(t))) fail(`${look.key}: the high/low list reads ${JSON.stringify(l.turns)}, not the next three "Low 2:22 PM 0.2 ft"`)
++    /* POLISH-3b 6: the day's turns two by two (three or four in 6 AM to 6 AM), each "Low 2:22 PM 0.2 ft". */
++    if (l.turns.length < 3 || l.turns.length > 4 || !l.turns.every((t) => /^(High|Low) \d{1,2}:\d{2} [AP]M -?\d+\.\d+ (ft|m)$/.test(t))) fail(`${look.key}: the high/low grid reads ${JSON.stringify(l.turns)}, not the day's three or four "Low 2:22 PM 0.2 ft"`)
+     if (l.turnChips !== l.turns.length) fail(`${look.key}: ${l.turnChips} line icons for ${l.turns.length} turns`)
+     if (!l.weekBtn) fail(`${look.key}: no "Next 7 days" button`)
+     if (!/^NOAA .+ · predicted, not measured/.test(l.source ?? '')) fail(`${look.key}: the source line reads ${JSON.stringify(l.source)}, not "NOAA <station> · predicted, not measured"`)
+@@ -255,7 +257,8 @@ try {
+         const during = await ev(`({ line: document.querySelector('.tipage--tide [data-scrub]')?.getAttribute('x1') ?? null, head: document.querySelector('.tipage--tide .tipage__sub')?.textContent ?? null })`)
+         await page.mouse.up()
+         if (during.line === null) fail('a drag along the curve drew no line where the finger is')
+-        if (!/ at \d{1,2}:\d{2} [AP]M$/.test(during.head ?? '')) fail(`the line under the value did not follow the finger: ${JSON.stringify(during.head)}`)
++        /* POLISH-3b 6: "Today at 4:10 PM · low in 2 h 5 min": the time under the finger, then the next turn. */
++        if (!/ at \d{1,2}:\d{2} [AP]M( · (high|low) in \d[^·]*)?$/.test(during.head ?? '')) fail(`the line under the value did not follow the finger: ${JSON.stringify(during.head)}`)
+       }
+     }
+     /* The Surf and Fish pages (Section 4), from the home, in this same context. */
+diff --git a/src/components/HomePics.tsx b/src/components/HomePics.tsx
+index 8e9f948..44dbbbc 100644
+--- a/src/components/HomePics.tsx
++++ b/src/components/HomePics.tsx
+@@ -1,9 +1,10 @@
+-import { useId, type ReactNode } from 'react'
++import { useId, useRef, type ReactNode } from 'react'
+ import '../styles/surf-quality.css'
+ import '../styles/tapin.css'
+ import { TideFade } from './TideFade.tsx'
+ import type { MomentKind } from '../core/homeTiles.ts'
+ import { placeTicks, tickWidth } from '../core/tileTicks.ts'
++import { onHandle, swipeStep } from '../core/tideScrub.ts'
+ 
+ /*
+  * THE HOME TILES' MINI PICTURES (Batch SIMPLE-3, Section 2.1; mockup
+@@ -212,8 +213,29 @@ export function WindPic({ steps }: { steps: readonly { toDeg: number | null; cal
+ 
+ /* ------------------------------------------------------------- tide */
+ 
+-/** The water over the span as a filled curve, the turns as dots with their times under, the water now a dot. */
+-export function TidePic({ curve, now, turns }: { curve: readonly { x: number; feet: number }[]; now: { x: number; feet: number } | null; turns: readonly { x: number; feet: number; text: string }[] }) {
++/** The scrub on the Home Tide tile (POLISH-3b 6): where its line is, what it says, and the finger's callbacks. */
++export interface TideScrub {
++  /** The line's place, 0 to 1 across: now on today's span, the finger's time while dragging. */
++  line: number
++  /** The readout while the finger is on the line ("4:10p · 1.2 ft · falling"): it takes the time words' row. */
++  readout: string | null
++  /** The time under a share across (the finger). */
++  onScrub: (share: number) => void
++  onRelease: () => void
++  /** A sideways swipe off the line: +1 the next day, -1 the one before. */
++  onDay: (step: -1 | 1) => void
++  /** Where the span's days are: the dots under the readout ("Today · Sat · Sun"). */
++  day: number
++  days: number
++}
++
++/**
++ * The water over the span as a filled curve, the turns as dots with their times under, the water now a dot.
++ * POLISH-3b 6: the dark hours shaded, and with `scrub` the line a finger drags (a 44 px target around it,
++ * src/core/tideScrub.ts onHandle) with the readout following it, and a sideways swipe elsewhere for the next day.
++ * touch-action pan-y on the drawing: a sideways drag is the tile's, up and down stay the page's.
++ */
++export function TidePic({ curve, now, turns, nights = [], scrub = null }: { curve: readonly { x: number; feet: number }[]; now: { x: number; feet: number } | null; turns: readonly { x: number; feet: number; text: string }[]; nights?: readonly { x0: number; x1: number }[]; scrub?: TideScrub | null }) {
+   const all = [...curve.map((c) => c.feet), ...turns.map((t) => t.feet)]
+   const lo = Math.min(...all)
+   const hi = Math.max(...all)
+@@ -222,18 +244,97 @@ export function TidePic({ curve, now, turns }: { curve: readonly { x: number; fe
+   const area = curve.length < 2 ? '' : `${line} L${(curve[curve.length - 1].x * W).toFixed(1)} 40 L${(curve[0].x * W).toFixed(1)} 40 Z`
+   /* SIMPLE-8, 3.2: the one tide look, a thin line over a faint fade (src/components/TideFade.tsx). */
+   const fade = `tfade${useId().replace(/[^a-zA-Z0-9]/g, '')}`
++  const drag = useRef<{ id: number; x0: number; y0: number; mode: 'undecided' | 'scrub' | 'swipe' | 'other' } | null>(null)
++  const dragged = useRef(false)
++  const share = (e: React.PointerEvent<HTMLElement>) => {
++    const r = e.currentTarget.getBoundingClientRect()
++    return (e.clientX - r.left) / Math.max(1, r.width)
++  }
++  const handlers =
++    scrub === null
++      ? {}
++      : {
++          onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
++            dragged.current = false
++            const r = e.currentTarget.getBoundingClientRect()
++            const onLine = onHandle(e.clientX - r.left, scrub.line * r.width)
++            drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, mode: onLine ? 'scrub' : 'undecided' }
++            if (onLine) {
++              e.currentTarget.setPointerCapture?.(e.pointerId)
++              scrub.onScrub(share(e))
++            }
++          },
++          onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
++            const d = drag.current
++            if (d === null || d.id !== e.pointerId) return
++            const dx = e.clientX - d.x0
++            const dy = e.clientY - d.y0
++            if (d.mode === 'undecided' && Math.hypot(dx, dy) >= 8) {
++              d.mode = Math.abs(dx) > Math.abs(dy) ? 'swipe' : 'other'
++              if (d.mode === 'swipe') e.currentTarget.setPointerCapture?.(e.pointerId)
++            }
++            if (d.mode === 'scrub') {
++              if (Math.abs(dx) >= 4) dragged.current = true
++              scrub.onScrub(share(e))
++            } else if (d.mode === 'swipe') dragged.current = true
++          },
++          onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
++            const d = drag.current
++            drag.current = null
++            if (d === null || d.id !== e.pointerId) return
++            if (d.mode === 'scrub') scrub.onRelease()
++            if (d.mode === 'swipe') {
++              const step = swipeStep(e.clientX - d.x0, e.clientY - d.y0)
++              if (step !== 0) scrub.onDay(step)
++            }
++          },
++          onPointerCancel: () => {
++            if (drag.current?.mode === 'scrub') scrub.onRelease()
++            drag.current = null
++          },
++          /* A drag is never also the tile's tap (it would open the Tide page). */
++          onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
++            if (!dragged.current) return
++            dragged.current = false
++            e.stopPropagation()
++            e.preventDefault()
++          },
++        }
++  const ticks: Tick[] = scrub?.readout != null ? [] : turns.map((t) => ({ x: t.x, text: t.text, tone: 'tide' }))
+   return (
+-    <Frame kind="tide" ticks={turns.map((t) => ({ x: t.x, text: t.text, tone: 'tide' }))} data={{ 'data-tide-curve': 'strip' }}>
+-      <svg className="hpic__svg" viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
+-        <TideFade id={fade} />
+-        <path d={area} className="hpic__tidearea" fill={`url(#${fade})`} />
+-        <path d={line} className="hpic__tideline" />
+-        {turns.map((t) => (
+-          <circle key={t.x} cx={t.x * W} cy={y(t.feet)} r="3" className="hpic__tideturn" />
+-        ))}
+-        {now === null ? null : <circle cx={now.x * W} cy={y(now.feet)} r="4.5" className="hpic__tidenow" data-now />}
+-      </svg>
+-    </Frame>
++    <span className={`hpic hpic--frame hpic--tide${scrub === null ? '' : ' hpic--scrub'}`} aria-hidden="true" data-tide-curve="strip" {...(scrub === null ? {} : { 'data-sideways': '', 'data-tide-day': scrub.day })} {...handlers}>
++      <span className="hpic__draw">
++        <svg className="hpic__svg" viewBox={`0 0 ${W} 40`} preserveAspectRatio="none">
++          <TideFade id={fade} />
++          {nights.map((n) => (
++            <rect key={n.x0} x={n.x0 * W} y="0" width={Math.max(0, (n.x1 - n.x0) * W)} height="40" className="hpic__tidenight" data-tide-night />
++          ))}
++          <path d={area} className="hpic__tidearea" fill={`url(#${fade})`} />
++          <path d={line} className="hpic__tideline" />
++          {turns.map((t) => (
++            <circle key={t.x} cx={t.x * W} cy={y(t.feet)} r="3" className="hpic__tideturn" />
++          ))}
++          {scrub === null ? null : <line x1={scrub.line * W} x2={scrub.line * W} y1="0" y2="40" className={`hpic__tidescrub${scrub.readout === null ? '' : ' hpic__tidescrub--on'}`} data-scrub-line />}
++          {now === null ? null : <circle cx={now.x * W} cy={y(now.feet)} r="4.5" className="hpic__tidenow" data-now />}
++        </svg>
++      </span>
++      {scrub?.readout != null ? (
++        <span className="hpic__ticks">
++          <span className="hpic__readout num" data-tide-readout>
++            {scrub.readout}
++          </span>
++        </span>
++      ) : ticks.length === 0 ? null : (
++        <Ticks ticks={ticks} />
++      )}
++      {scrub === null || scrub.days < 2 ? null : (
++        <span className="hpic__days" data-tide-days={scrub.days}>
++          {Array.from({ length: scrub.days }, (_, k) => (
++            <span key={k} className={`hpic__daydot${k === scrub.day ? ' hpic__daydot--on' : ''}`} />
++          ))}
++        </span>
++      )}
++    </span>
+   )
+ }
+ 
+diff --git a/src/components/TideDays.tsx b/src/components/TideDays.tsx
+new file mode 100644
+index 0000000..76dcc4c
+--- /dev/null
++++ b/src/components/TideDays.tsx
+@@ -0,0 +1,98 @@
++import type { TideExtreme, TideSample } from '../core/tide.ts'
++import { sunEventsIn, sunsetOn } from '../core/tideDay.ts'
++import { nightSpans } from '../core/tideCurve.ts'
++import { daySamples, shootChips, spanTurns, tideDaySpan } from '../core/tideScrub.ts'
++import { formatClock, formatShortClock, formatShortSpan, zonedTimeToUtc } from '../core/timezone.ts'
++import { TideCurve } from './TideCurve.tsx'
++import { LineIcon } from './LineIcons.tsx'
++import '../styles/tide-day.css'
++
++/*
++ * THE TIDE PAGE'S DAYS (POLISH-3b 6). The day chips are the page's tabs
++ * (TapInPage: tap one, or swipe the page sideways off the curve); each day
++ * is 6 AM to 6 AM (src/core/tideScrub.ts tideDaySpan) with the night shaded,
++ * now marked on today, every turn dotted. A finger anywhere on the curve
++ * scrubs (TideCurve: pointer capture, touch-action pan-y, so a sideways drag
++ * never scrolls the page) and the page's big readout follows it. Under it the
++ * day's four turns, two by two, and the shoot chips. A model tide (EOT20)
++ * draws its curve and says its times, never a height.
++ */
++
++export interface TideDayChartProps {
++  date: string
++  now: Date
++  timeZone: string
++  lat: number
++  lon: number
++  extremes: readonly TideExtreme[]
++  curve: readonly TideSample[]
++  /** False for a model tide: no heights, anywhere. */
++  heights: boolean
++  height: (feet: number) => string
++  scrubAt: Date | null
++  onScrub: (at: Date) => void
++  onRelease: () => void
++  band?: { from: Date; to: Date; label?: string } | null
++}
++
++export function TideDayChart(p: TideDayChartProps) {
++  const span = tideDaySpan(p.date, p.timeZone)
++  if (span === null) return <p className="tcurve__none">The tide curve does not reach this day.</p>
++  const samples = daySamples(p.extremes, p.curve, span.from, span.to)
++  const turns = spanTurns(p.extremes, span.from, span.to)
++  const inSpan = p.now.getTime() >= span.from.getTime() && p.now.getTime() <= span.to.getTime()
++  const noon = zonedTimeToUtc(p.date, '12:00', p.timeZone) ?? span.from
++  const chips = shootChips({ sunset: sunsetOn(p.date, p.lat, p.lon, p.timeZone), extremes: p.extremes, noon, clock: (d) => formatShortClock(d, p.timeZone) })
++  return (
++    <>
++      <TideCurve
++        variant="page"
++        curve={samples}
++        from={span.from}
++        to={span.to}
++        timeZone={p.timeZone}
++        now={inSpan ? p.now : null}
++        marks={turns.map((e) => ({ at: e.at, kind: e.kind, label: p.heights ? `${formatShortClock(e.at, p.timeZone)} · ${p.height(e.feet)}` : formatShortClock(e.at, p.timeZone) }))}
++        nights={nightSpans(span.from, span.to, p.lat, p.lon)}
++        ticksInside
++        scale={p.heights}
++        suns={sunEventsIn(span.from, span.to, p.lat, p.lon, p.timeZone)}
++        band={p.band ?? null}
++        scrubAt={p.scrubAt}
++        onScrub={p.onScrub}
++        onRelease={p.onRelease}
++        label={`The water level from 6 AM to 6 AM${p.heights ? ', in feet' : ''}, night shaded, sunrise and sunset ticked, ${inSpan ? 'now marked, ' : ''}every high and low dotted. Drag anywhere along it to read any time.`}
++      />
++      <p className="tday__legend">
++        <span className="tday__legtide">— tide</span>
++        {p.band == null ? null : <span className="tday__legsurf">clean surf {formatShortSpan(p.band.from, p.band.to, p.timeZone)}</span>}
++        <span>shaded = night</span>
++      </p>
++      {turns.length === 0 ? null : (
++        <ul className="tdays__grid" aria-label="The day's highs and lows" data-tide-grid={turns.length}>
++          {turns.map((e) => (
++            <li key={e.at.getTime()} className="tdays__cell" data-tide-turn={e.kind}>
++              <span className="tdays__kind">
++                <span className="tday__chip">
++                  <LineIcon id={e.kind} />
++                </span>
++                {e.kind === 'high' ? 'High' : 'Low'}
++              </span>
++              <b className="tdays__time num">{formatClock(e.at, p.timeZone)}</b>
++              {p.heights ? <span className="tdays__feet num">{p.height(e.feet)}</span> : null}
++            </li>
++          ))}
++        </ul>
++      )}
++      {chips.length === 0 ? null : (
++        <p className="tdays__chips" data-tide-shoot>
++          {chips.map((c) => (
++            <span key={c} className="tdays__chip">
++              {c}
++            </span>
++          ))}
++        </p>
++      )}
++    </>
++  )
++}
+diff --git a/src/components/TidePageV2.tsx b/src/components/TidePageV2.tsx
+index 9e5508a..1b7a8cd 100644
+--- a/src/components/TidePageV2.tsx
++++ b/src/components/TidePageV2.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useMemo, useRef, useState } from 'react'
+ import type { TideExtreme, TideSample } from '../core/tide.ts'
+-import { addDays, dayMoment, dayTurns, dayWindow, goodWindows, lightWords, sunEventsIn, turnsAhead } from '../core/tideDay.ts'
++import { addDays, dayMoment, dayTurns, dayWindow, goodWindows, lightWords, sunEventsIn } from '../core/tideDay.ts'
+ import { nightSpans } from '../core/tideCurve.ts'
+ import { GoodWindowsCard, DayCard, TurnsList } from './TideDayParts.tsx'
+ import { PageShell } from './PageShell.tsx'
+@@ -22,6 +22,9 @@ import { TIDE_MORE_DETAILS, TIDE_PAGE_OLD_FIRST, TIDE_PAGE_ROWS } from '../confi
+ import { useWaterTemp } from '../lib/waterTemp.ts'
+ import { TapInPage } from './TapInPage.tsx'
+ import { TideCurve } from './TideCurve.tsx'
++import { TideDayChart } from './TideDays.tsx'
++import { pageReadoutWords, spanTurns, tideDayOf, tideDaySpan, tideDayTabs, tideReadout, weekdayWord } from '../core/tideScrub.ts'
++import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
+ import { tideNoneWords, tideTable, useTide, type TideInfo } from '../lib/useTide.ts'
+ import { useTideSheet, type TideSheetData } from '../lib/useTideSheet.ts'
+ import { formatRange, formatWind, type Units } from '../lib/units.ts'
+@@ -93,6 +96,8 @@ export function TidePageV2(props: TidePageV2Props) {
+ /** The Tide page as the tap-in skeleton (board Page_Tide; SIMPLE-8, 4.10 its C layout): the Now line, the curve, Good windows, the next turns, Next 7 days, the source. */
+ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground, onBack, onMore, onMap }: { now: Date; tide: TideInfo; data: TideSheetData; venue: LatLon; placeName: string; timeZone: string; units: Units; ground: string; onBack: () => void; onMore: () => void; onMap: () => void }) {
+   const [scrub, setScrub] = useState<Date | null>(null)
++  /* POLISH-3b 6: the day chip picked (a tide day, yyyy-mm-dd); null, today. */
++  const [dayPick, setDayPick] = useState<string | null>(null)
+   /* SIMPLE-8, 4.10: the Next 7 days page and a day tapped on it are views of this page; each one's ‹ (and the edge swipe, which presses it) goes back one. */
+   const [view, setView] = useState<{ kind: 'today' } | { kind: 'week' } | { kind: 'day'; date: string }>({ kind: 'today' })
+   const back = useRef<number | null>(null)
+@@ -112,12 +117,6 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+   /* One list of turns (the day's table, the kept week, NOAA's month) and the longest curve: every view reads these. */
+   const extremes = useMemo(() => (ok === null ? [] : [...ok.predictions.extremes, ...(week?.extremes ?? []), ...(data.month.value ?? [])]), [ok, week, data.month.value])
+   const curve = useMemo(() => (ok === null ? [] : week !== null && week.curve.length > 0 ? week.curve : ok.predictions.curve), [ok, week])
+-  /* The sun's rises and sets from yesterday to the day after tomorrow, once a day: the chart ticks the ones in its window. */
+-  const suns = useMemo(() => {
+-    const a = dayWindow(addDays(today, -1), timeZone)
+-    const b = dayWindow(addDays(today, 2), timeZone)
+-    return a === null || b === null ? [] : sunEventsIn(a.from, b.to, venue.lat, venue.lon, timeZone)
+-  }, [today, timeZone, venue.lat, venue.lon])
+   const height = useMemo(() => (feet: number | null) => tideHeight(feet, units.distance), [units.distance])
+   /* Good windows today: worked out once a minute, not on every move of a finger along the curve. */
+   const windows = useMemo(() => (ok === null ? [] : goodWindows({ date: today, now, extremes, levelAt: (t) => levelAt(curve, t), surf: surfWindows, lat: venue.lat, lon: venue.lon, timeZone, height })), [ok, today, now, extremes, curve, surfWindows, venue.lat, venue.lon, timeZone, height])
+@@ -126,6 +125,32 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+   /* TIDES-1 4: the one selector (src/lib/useTide.ts tideTable); the model's turns and curve where no NOAA station is near. */
+   const modelTable = tide.status === 'model' ? tideTable(tide) : null
+   const modelNext = modelTable === null ? null : (modelTable.extremes.find((e) => e.at.getTime() > now.getTime()) ?? null)
++  /* POLISH-3b 6: the day chips (the page's tabs), 6 AM to 6 AM, from the one table: NOAA's, or the model's. */
++  const tideToday = tideDayOf(now, timeZone)
++  const table = modelTable === null ? { extremes, curve, heights: true } : { extremes: modelTable.extremes, curve: modelTable.curve, heights: false }
++  const dayTabs = tideDayTabs(tideToday, table.extremes, timeZone)
++  const sel = dayPick !== null && dayTabs.some((t) => t.id === dayPick) ? dayPick : tideToday
++  const isToday = sel === tideToday
++  const dayWord = isToday ? 'Today' : weekdayWord(sel)
++  const pickDay = (id: string) => {
++    if (back.current !== null) window.clearTimeout(back.current)
++    setScrub(null)
++    setDayPick(id === tideToday ? null : id)
++  }
++  const letGo = () => {
++    if (back.current !== null) window.clearTimeout(back.current)
++    back.current = window.setTimeout(() => setScrub(null), SCRUB_RETURN_MS)
++  }
++  const onScrub = (t: Date) => {
++    if (back.current !== null) window.clearTimeout(back.current)
++    setScrub(t)
++  }
++  /* The big readout under the finger: the way and the height, then the day, the time and the next turn (src/core/tideScrub.ts). */
++  const reading = scrub === null ? null : pageReadoutWords(tideReadout(scrub, table.extremes, table.curve, table.heights), dayWord, (d) => formatClock(d, timeZone), (f) => height(f))
++  const span = tideDaySpan(sel, timeZone)
++  const firstTurn = span === null ? null : (spanTurns(table.extremes, span.from, span.to)[0] ?? null)
++  const otherDay = { eyebrow: fullDay(sel), value: firstTurn === null ? '—' : `${firstTurn.kind === 'high' ? 'High' : 'Low'} ${formatShortClock(firstTurn.at, timeZone)}`, sub: 'Drag along the curve to read any time' }
++  const tabsProps = dayTabs.length < 2 ? {} : { tabs: dayTabs, tab: sel, onTab: pickDay }
+   if (tide.status !== 'ok' || model === null) {
+     return (
+       <TapInPage
+@@ -133,41 +158,37 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+         /* E3: with "More details" gone (D3), the map icon sits on the one page. */
+         {...(TIDE_MORE_DETAILS ? {} : { onMap })}
+         spot={placeName}
++        when={isToday ? 'now' : fullDay(sel)}
+         ground={ground}
+         kind="tipage--tide dpage--tide"
+         onBack={onBack}
+         how={howNode}
+         safety={WATER_SAFETY_LINE}
+-        hero={{
+-          eyebrow: 'Tide',
+-          /* TIDES-1 4: the model's next turn, its time only (never a height: the model's zero is mean sea level, not a chart datum). */
+-          value: modelNext === null ? '—' : `${modelNext.kind === 'high' ? 'High' : 'Low'} ${formatShortClock(modelNext.at, timeZone)}`,
+-          sub:
+-            tide.status === 'model'
+-              ? modelTideWords(tide.extremes, now, (d) => formatClock(d, timeZone))
+-              : tideNoneWords(tide, { waiting: 'Waiting for NOAA.', away: (km) => formatRange(km * 1000, units.distance) }),
+-        }}
++        {...(modelTable === null ? {} : tabsProps)}
++        hero={
++          reading !== null
++            ? { eyebrow: MODEL_TIDE_SHORT, value: reading.value, sub: reading.sub, subData: { 'data-tide-headline': '' } }
++            : !isToday && modelTable !== null
++              ? { ...otherDay, subData: { 'data-tide-headline': '' } }
++              : {
++                  eyebrow: 'Tide',
++                  /* TIDES-1 4: the model's next turn, its time only (never a height: the model's zero is mean sea level, not a chart datum). */
++                  value: modelNext === null ? '—' : `${modelNext.kind === 'high' ? 'High' : 'Low'} ${formatShortClock(modelNext.at, timeZone)}`,
++                  sub:
++                    tide.status === 'model'
++                      ? modelTideWords(tide.extremes, now, (d) => formatClock(d, timeZone))
++                      : tideNoneWords(tide, { waiting: 'Waiting for NOAA.', away: (km) => formatRange(km * 1000, units.distance) }),
++                  subData: { 'data-tide-headline': '' },
++                }
++        }
+         chart={
+           modelTable === null || modelTable.curve.length < 2 ? undefined : (
+-            <TideCurve
+-              variant="chart"
+-              curve={modelTable.curve}
+-              from={new Date(now.getTime() - 2 * 3_600_000)}
+-              to={new Date(now.getTime() + 12 * 3_600_000)}
+-              timeZone={timeZone}
+-              now={now}
+-              marks={modelTable.extremes.filter((e) => e.at.getTime() > now.getTime() - 2 * 3_600_000 && e.at.getTime() < now.getTime() + 12 * 3_600_000).map((e) => ({ at: e.at, kind: e.kind, label: `${e.kind} ${formatShortClock(e.at, timeZone)}` }))}
+-              label="The model's water level from two hours ago to twelve ahead, each turn marked."
+-            />
++            <TideDayChart date={sel} now={now} timeZone={timeZone} lat={venue.lat} lon={venue.lon} extremes={modelTable.extremes} curve={modelTable.curve} heights={false} height={(f) => height(f)} scrubAt={scrub} onScrub={onScrub} onRelease={letGo} />
+           )
+         }
+       />
+     )
+   }
+-  const letGo = () => {
+-    if (back.current !== null) window.clearTimeout(back.current)
+-    back.current = window.setTimeout(() => setScrub(null), SCRUB_RETURN_MS)
+-  }
+   const station = stationLabel(tide.station)
+   const source = <TideSource station={station} saved={tide.predictions.provenance.kind === 'saved' || week?.saved === true} />
+ 
+@@ -195,51 +216,52 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+     return <TideDayPage date={view.date} now={now} extremes={extremes} curve={curve} mirrors={mirrors} surfWindows={surfWindows} venue={venue} placeName={placeName} timeZone={timeZone} height={height} ground={ground} how={howNode} source={source} onBack={() => setView({ kind: 'week' })} onMap={onMap} />
+   }
+ 
+-  const surfBand = windows.find((w) => w.kind === 'surf')
++  /* Good windows for the day picked (today's are worked out once a minute above). */
++  const dayWindows = isToday ? windows : goodWindows({ date: sel, now, extremes, levelAt: (t) => levelAt(curve, t), surf: surfWindows, lat: venue.lat, lon: venue.lon, timeZone, height })
++  const surfBand = dayWindows.find((w) => w.kind === 'surf')
+   return (
+     <TapInPage
+       {...(TIDE_MORE_DETAILS ? {} : { onMap })}
+       title="Tide"
+       spot={placeName}
++      when={isToday ? 'now' : fullDay(sel)}
+       ground={ground}
+       kind="tipage--tide dpage--tide"
+       onBack={onBack}
+       how={howNode}
+       safety={WATER_SAFETY_LINE}
++      {...tabsProps}
+       /* SIMPLE-8d-2d, 6.3: NOAA's table for the day, and when this phone fetched it (a live answer's or a saved one's own time); the week and a day from it are other asks, so the line is on this page only. */
+       fresh={{ fetchedAt: tideFetchedAt(tide.predictions.provenance), models: ['noaa_tides'], now }}
+-      hero={{
+-        eyebrow: model.eyebrow,
+-        value: model.value,
+-        sub: scrub === null ? model.line : model.subAt(scrub),
+-        subData: { 'data-tide-headline': '' },
+-        ...(model.shared === null || scrub !== null ? {} : { shared: model.shared }),
+-      }}
++      hero={
++        reading !== null
++          ? { eyebrow: isToday ? model.eyebrow : fullDay(sel), value: reading.value, sub: reading.sub, subData: { 'data-tide-headline': '' } }
++          : !isToday
++            ? { ...otherDay, subData: { 'data-tide-headline': '' } }
++            : {
++                eyebrow: model.eyebrow,
++                value: model.value,
++                sub: model.line,
++                subData: { 'data-tide-headline': '' },
++                ...(model.shared === null ? {} : { shared: model.shared }),
++              }
++      }
+       chart={
+-        <>
+-          <TideCurve
+-            variant="page"
+-            curve={tide.predictions.curve}
+-            from={model.window.from}
+-            to={model.window.to}
+-            timeZone={timeZone}
+-            now={now}
+-            marks={model.marks}
+-            nights={model.nights}
+-            ticksInside
+-            scale
+-            suns={suns}
+-            band={surfBand === undefined ? null : { from: surfBand.from, to: surfBand.to, label: `clean surf ${formatShortSpan(surfBand.from, surfBand.to, timeZone)}` }}
+-            scrubAt={scrub}
+-            onScrub={(t) => {
+-              if (back.current !== null) window.clearTimeout(back.current)
+-              setScrub(t)
+-            }}
+-            onRelease={letGo}
+-            label="The water level from six hours ago to eighteen ahead, in feet, night shaded, sunrise and sunset ticked, with now, each high and low, and the clean surf window marked. Drag along it to read any time."
+-          />
+-          <TideLegend surf={surfBand !== undefined} />
+-        </>
++        <TideDayChart
++          date={sel}
++          now={now}
++          timeZone={timeZone}
++          lat={venue.lat}
++          lon={venue.lon}
++          extremes={extremes}
++          curve={curve}
++          heights
++          height={(f) => height(f)}
++          scrubAt={scrub}
++          onScrub={onScrub}
++          onRelease={letGo}
++          band={surfBand === undefined ? null : { from: surfBand.from, to: surfBand.to, label: `clean surf ${formatShortSpan(surfBand.from, surfBand.to, timeZone)}` }}
++        />
+       }
+       /* SIMPLE-8, 4.10: the old rows (Range, Station and the rest) are off; the station is the source line (src/config/flags.ts TIDE_PAGE_ROWS). */
+       rows={TIDE_PAGE_ROWS ? model.rows : []}
+@@ -248,8 +270,7 @@ function TideTapIn({ now, tide, data, venue, placeName, timeZone, units, ground,
+       {...(TIDE_MORE_DETAILS ? { onMore } : {})}
+       after={
+         <>
+-          <GoodWindowsCard windows={windows} timeZone={timeZone} title="Good windows today" />
+-          <TurnsList turns={turnsAhead(extremes, now, 3)} timeZone={timeZone} height={(f) => height(f)} />
++          <GoodWindowsCard windows={dayWindows} timeZone={timeZone} title={isToday ? 'Good windows today' : 'Good windows'} />
+           <button type="button" className="tday__weekbtn" onClick={() => setView({ kind: 'week' })} data-tide-week-open>
+             <span>Next 7 days</span>
+             <span aria-hidden="true">›</span>
+diff --git a/src/components/TileHome.tsx b/src/components/TileHome.tsx
+index 6ac07da..896dceb 100644
+--- a/src/components/TileHome.tsx
++++ b/src/components/TileHome.tsx
+@@ -1,5 +1,5 @@
+ import '../styles/home-tiles.css'
+-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
++import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
+ import { getPosition, getTimes } from 'suncalc'
+ import { droneTag, kt } from '../core/briefing.ts'
+ import { skyStripLit, windCalmSide, windSideAt, windTileLine } from '../core/homeDay.ts'
+@@ -19,6 +19,7 @@ import { askSurfDay } from '../lib/surfDayAsk.ts'
+ import { SurfWeekStrip } from './SurfWeekStrip.tsx'
+ import { HomeBuoyTile, HomeCamsTile } from './HomeSurfTiles.tsx'
+ import { SunSlotIcon } from './SunSlotIcon.tsx'
++import { CURVE_H_PX, CURVE_SHORT_H_PX, CURVE_SLOT_PX, darkSlots, iconTone, labelTop, rainChip, tileSky, weatherCurve } from '../core/weatherCurve.ts'
+ import { moonHomeMoment } from '../core/moonMoment.ts'
+ import { fullMoonHeadline, fullMoonMoment } from '../core/fullMoonHeadline.ts'
+ import { stepDots, stepWord, type SkyStep } from '../core/skyStep.ts'
+@@ -98,6 +99,9 @@ import { NO_TIDE_STATION, savedTideNear, tideNoneWords, tideOutsideUs, tideWaite
+ import { useWaterLevel } from '../lib/waterLevel.ts'
+ import { borrowedTideWords, homeTideStation, noTideLine, stationLabel } from '../core/tideWater.ts'
+ import { MODEL_TIDE_SHORT } from '../core/modelTide.ts'
++import { spanCurve, tileDays, tileReadoutWords, tideReadout, timeAtX } from '../core/tideScrub.ts'
++import { nightSpans } from '../core/tideCurve.ts'
++import { SCRUB_RETURN_MS, tideHeight } from '../core/tideWindow.ts'
+ import { headerPlace } from '../core/placeWords.ts'
+ 
+ /*
+@@ -283,6 +287,11 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+   const headName = headerPlace(placeName)
+   const [streetFor, setStreetFor] = useState<string | null>(null)
+   const streetShown = streetFor === placeName
++  /* POLISH-3b 6: the Tide tile's day (0 today, then the next two tide days) and the finger's time on its line (ms; null, none). */
++  const [tideDay, setTideDay] = useState(0)
++  const [tideAtMs, setTideAtMs] = useState<number | null>(null)
++  const tideBack = useRef<number | null>(null)
++  useEffect(() => () => (tideBack.current === null ? undefined : window.clearTimeout(tideBack.current)), [])
+   /* Addendum 5, F1: offline only when the phone says so AND the app's own check failed (src/lib/useOnline.ts useHomeOnline). */
+   const online = useHomeOnline()
+   useEffect(() => {
+@@ -1023,24 +1032,58 @@ export function TileHome({ venue, placeName, timeZone, units, drone, now, person
+       const turns = p.data.turns.map((x) => ({ at: new Date(x.at), feet: x.feet, kind: x.kind }))
+       const next = { ...head.next, at: new Date(head.next.at) }
+       const after = head.after === null ? null : { ...head.after, at: new Date(head.after.at) }
+-      const from = now.getTime() - 2 * HOUR
+-      const to = now.getTime() + 10 * HOUR
++      /* POLISH-3b 6: today's own window (2 h back, 10 h ahead), then the next two tide days the turns reach across, 6 AM to 6 AM (src/core/tideScrub.ts tileDays); a sideways swipe moves between them. */
++      const days = tileDays(turns, now, timeZone)
++      const dayIx = Math.min(tideDay, days.length - 1)
++      const span = days[dayIx]
++      const from = span.from.getTime()
++      const to = span.to.getTime()
+       const x = (t: number) => (t - from) / (to - from)
+-      const curve = Array.from({ length: 49 }, (_, i) => from + i * 15 * 60_000).flatMap((t) => {
+-        const feet = tideAt(turns, new Date(t))
+-        return feet === null ? [] : [{ x: x(t), feet }]
+-      })
+-      const feetNow = tideAt(turns, now)
++      const curve = spanCurve(turns, [], span.from, span.to)
++      const feetNow = dayIx === 0 ? tideAt(turns, now) : null
+       const inSpan = turns.filter((t) => t.at.getTime() > from && t.at.getTime() < to)
++      /* The line under the finger, or now's on today; mid-span on another day. */
++      const lineAt = tideAtMs !== null && tideAtMs >= from && tideAtMs <= to ? tideAtMs : dayIx === 0 ? now.getTime() : (from + to) / 2
++      const read = tideAtMs === null ? null : tideReadout(new Date(lineAt), turns, [], !modelTide)
++      const readout = read === null ? null : tileReadoutWords(read, short, (f) => tideHeight(f, units.distance))
++      const dayTurnsWords = inSpan.slice(0, 2).map((t) => `${t.kind} ${short(t.at)}`).join(' · ')
+       return {
+         label: 'Tide',
+         /* SIMPLE-8d-2c, 3: the station the turns are from, when this answer is a station's (a kept table or the model's turns name none). */
+         station: tideHere.status === 'ok' && !modelTide ? homeTideStation(tideHere.station) : null,
+-        value: { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } },
++        value: dayIx === 0 ? { text: `${next.kind === 'high' ? 'High' : 'Low'} ${short(next.at)}`, shared: { key: 'tide', value: `${next.kind} ${clock(next.at)}`.toLowerCase() } } : { text: span.label },
+         /* SIMPLE-8d-1e 4: the model's turns say so, as the whole line (shorter than "then falling · low 10:41p", so it fits the tile at 390 px). */
+         /* SIMPLE-8d-2h step 1: Rudee Inlet on the Virginia Beach station says so, as the line. */
+         line: [{ text: modelTide ? MODEL_TIDE_SHORT : ((tideHere.status === 'ok' ? borrowedTideWords(venue, tideHere.station.id) : null) ?? `then ${next.kind === 'high' ? 'falling' : 'rising'}${after === null ? '' : ` · ${after.kind} ${short(after.at)}`}`) }],
+-        pic: curve.length < 2 ? null : <TidePic curve={curve} now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }} turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))} />,
++        /* POLISH-3b 6: on another day, its first turns. */
++        ...(dayIx > 0 ? { line: [{ text: dayTurnsWords === '' ? '—' : dayTurnsWords }] } : {}),
++        pic:
++          curve.length < 2 ? null : (
++            <TidePic
++              curve={curve}
++              now={feetNow === null ? null : { x: x(now.getTime()), feet: feetNow }}
++              turns={inSpan.map((t) => ({ x: x(t.at.getTime()), feet: t.feet, text: short(t.at) }))}
++              nights={nightSpans(span.from, span.to, venue.lat, venue.lon, 10).map((n) => ({ x0: x(n.from.getTime()), x1: x(n.to.getTime()) }))}
++              scrub={{
++                line: Math.max(0, Math.min(1, x(lineAt))),
++                readout,
++                day: dayIx,
++                days: days.length,
++                onScrub: (share) => {
++                  if (tideBack.current !== null) window.clearTimeout(tideBack.current)
++                  setTideAtMs(timeAtX(span.from, span.to, share).getTime())
++                },
++                onRelease: () => {
++                  if (tideBack.current !== null) window.clearTimeout(tideBack.current)
++                  tideBack.current = window.setTimeout(() => setTideAtMs(null), SCRUB_RETURN_MS)
++                },
++                onDay: (step) => {
++                  setTideAtMs(null)
++                  setTideDay(Math.max(0, Math.min(days.length - 1, dayIx + step)))
++                },
++              }}
++            />
++          ),
+       }
+     }
+     if (k === 'wind') {
+@@ -1527,33 +1570,52 @@ function RainBars({ bars }: { bars: readonly { from: number; mm: number | null }
+ }
+ 
+ 
++/*
++ * POLISH-3b 5, "B with colour": the header (WEATHER, the big number, now's
++ * icon and sky word, the high and low at the right), the hours as a
++ * temperature line tinted by temperature with each hour's number on it, now a
++ * dot, sunrise and sunset dashed, the dark hours shaded and the wet hours as
++ * blue bars under the line (src/core/weatherCurve.ts), then the rain's chip
++ * and the fog's. No station line here: where the number came from is the
++ * Weather page's. The tile's ground follows now's sky (data-sky).
++ */
+ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt = null, rainCard = false, onOpen }: { shown: Shown<WeatherPart> | null; says: TileSays; now: Date; timeZone: string; units: Units; online?: boolean; savedAt?: number | null; rainCard?: boolean; onOpen: (at: number | null) => void }) {
+   const deg = (c: number | null) => formatTemperature(c, units.temperature).replace(/°[FC]$/, '°')
+   const w = shown?.data ?? null
+   const t = w?.tempC ?? null
+   /* The hours from this one on; a kept answer's hours that have passed are not drawn (src/core/homeWeather.ts stripFrom). */
+   const slots = stripFrom(w?.strip ?? [], now)
+-  const rainy = slots.some((s) => s.rainPct !== null || s.rainNow === true)
+   const rain = w?.rain ?? null
+-  /* Batch SIMPLE-5, B5: the one rain line, from the nowcast (src/core/homeRainLine.ts); text only here, the tap is wired by the Weather map's agent through data-weather-map. */
++  /* Batch SIMPLE-5, B5: the one rain line, from the nowcast (src/core/homeRainLine.ts). */
+   /* Addendum A4: offline, a saved nowcast is said only inside its window (an hour past the saved time, src/core/offlineForecast.ts nowcastValid); after that the radar needs a connection. */
+   const nowcastOk = rain != null && nowcastValid(savedAt, now, online)
+   const rainLineNow = says === null && shown !== null && nowcastOk ? rainLineOnTile(rainLine(rain, w?.rainHours, now, timeZone), rainCard) : null
+   const rainSays: { kind: string; text: string } | null = rainLineNow ?? (says === null && shown !== null && !online && rain != null && !nowcastOk ? { kind: 'needs-connection', text: 'Radar needs a connection' } : null)
+   const showRain = rain != null && nowcastOk && rain.strip && rain.line !== null && says === null
+-  /* Addendum 6, G5: fog on the alert strip is said there once; the tile says the sky. */
+-  const words = (w?.fog?.strip != null ? null : w?.fog?.line) ?? w?.cond ?? '—'
++  const label = (ms: number) => formatClock(new Date(ms), timeZone).replace(/:00 /, ' ')
++  /* With no radar line, the hours' own word for today's rain: "Dry all day", "Rain from 3 PM" (src/core/weatherCurve.ts rainChip). */
++  const stripRain = rainSays === null && says === null && shown !== null ? rainChip(slots, now, timeZone, label) : null
++  /* Addendum 6, G5: fog on the alert strip is said there once; else its line is the tile's fog chip. */
++  const fogChip = says === null && w?.fog != null && w.fog.strip == null ? w.fog.line : null
++  const words = w?.cond ?? '—'
+   /* Section 2.5: the strip starts at Now each time the home is drawn; a scroll to its end drops the edge's fade and ›. */
+   const scroller = useRef<HTMLDivElement | null>(null)
+   const [atEnd, setAtEnd] = useState(false)
+   const firstHour = slots.find((s) => s.kind === 'hour')?.at ?? null
++  const nowFirst = firstHour !== null && slots[0]?.kind === 'hour' && firstHour === Math.floor(now.getTime() / HOUR) * HOUR
+   /*
+    * SIMPLE-4 (SIMPLE-3 leftover): the strip never shows 0 hours. Until the
+    * forecast answers it holds light bars where the hours will be; a forecast
+    * that answered with no hours says so in words (src/core/homeWeather.ts stripState).
+    */
+   const state = stripState(shown === null, slots.length)
+-  const label = (ms: number) => formatClock(new Date(ms), timeZone).replace(/:00 /, ' ')
++  /* A short screen: the shorter drawing (src/core/weatherCurve.ts CURVE_SHORT_H_PX; .hwtile[data-short] in the CSS). */
++  const short = useShortHome()
++  const curve = slots.length === 0 ? null : weatherCurve(slots, nowFirst, short ? CURVE_SHORT_H_PX : CURVE_H_PX)
++  const dark = darkSlots(slots)
++  const nowIcon = slots[0]?.kind === 'hour' ? slots[0].icon : null
++  const sky = tileSky(nowIcon, dark[0] === true)
++  const grad = `wcurve${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+   /* Opening the page puts the strip back at Now under it, so Back finds it at Now (a home drawn again starts there anyway). */
+   const open = (at: number | null) => {
+     onOpen(at)
+@@ -1561,24 +1623,31 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+     setAtEnd(false)
+   }
+   return (
+-    <div className="hwtile" data-tile="weather" data-loading={shown === null ? '' : undefined} onClick={() => open(null)}>
+-      <button type="button" className="hwtile__main" onClick={(e) => (e.stopPropagation(), open(null))} aria-label={`Weather: ${t === null ? (shown === null ? 'on its way' : 'no temperature') : deg(t)}${t === null || w?.tempSrc == null ? '' : ` (${w.tempSrc})`}${w?.cond == null ? '' : `, ${words}`}`}>
++    <div className="hwtile" data-tile="weather" data-sky={sky ?? undefined} data-short={short ? '' : undefined} data-loading={shown === null ? '' : undefined} onClick={() => open(null)}>
++      <button type="button" className="hwtile__main" onClick={(e) => (e.stopPropagation(), open(null))} aria-label={`Weather: ${t === null ? (shown === null ? 'on its way' : 'no temperature') : deg(t)}${w?.cond == null ? '' : `, ${words}`}${w?.hiC == null && w?.loC == null ? '' : `, high ${deg(w?.hiC ?? null)}, low ${deg(w?.loC ?? null)}`}`}>
+         <span className="htile__label">Weather</span>
+-        <span className="hwtile__temp num" data-shared="temp" data-value={t === null ? '' : deg(t)}>
+-          {shown === null ? <Skel /> : t === null ? '—' : deg(t)}
+-        </span>
+-        {/* SIMPLE-8, 4.9: the high and low under the number, smaller and dimmer, so they never read as another hour; neither known, no line (never "H — · L —"). */}
+-        {shown === null || (w?.hiC == null && w?.loC == null) ? null : (
+-          <span className="hwtile__hl num" data-hl>
+-            {`H ${deg(w?.hiC ?? null)} · L ${deg(w?.loC ?? null)}`}
++        <span className="hwtile__head">
++          <span className="hwtile__temp num" data-shared="temp" data-value={t === null ? '' : deg(t)}>
++            {shown === null ? <Skel /> : t === null ? '—' : deg(t)}
+           </span>
+-        )}
+-        {/* SIMPLE-8, 4.1: where the number came from, quietly: the station and its report's time, or "forecast". */}
+-        {shown === null || t === null || w?.tempSrc == null ? null : (
+-          <span className="hwtile__src" data-temp-src={w.tempSrc}>
+-            {w.tempSrc}
++          {shown === null || nowIcon === null ? null : <SkyIconSvg icon={nowIcon} className={`hwtile__nowicon hwtile__icon--${iconTone(nowIcon) ?? 'cloud'}`} />}
++          <span className="hwtile__line">
++            {says?.kind === 'missing' ? (
++              `Didn't load · ${says.reason}`
++            ) : shown === null ? (
++              <Skel wide />
++            ) : (
++              /* SIMPLE-8, 4.9: ONE short condition; the high and low at the right. */
++              words
++            )}
+           </span>
+-        )}
++          {/* Neither known, no H/L (never "H — · L —"). */}
++          {shown === null || (w?.hiC == null && w?.loC == null) ? null : (
++            <span className="hwtile__hl num" data-hl>
++              {`H ${deg(w?.hiC ?? null)} · L ${deg(w?.loC ?? null)}`}
++            </span>
++          )}
++        </span>
+       </button>
+       <div className="hwtile__strip" data-end={atEnd ? '' : undefined}>
+         <div
+@@ -1589,64 +1658,101 @@ function WeatherTile({ shown, says, now, timeZone, units, online = true, savedAt
+           data-hour-strip=""
+           data-strip-slots={slots.length}
+           data-strip-state={state}
+-          data-rain-row={rainy ? '' : undefined}
+           onScroll={(e) => {
+             const el = e.currentTarget
+             setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2)
+           }}
+         >
+           {state === 'loading'
+-            ? Array.from({ length: STRIP_WAIT_SLOTS }, (_, k) => (
++            ? Array.from({ length: STRIP_WAIT_SLOTS + 3 }, (_, k) => (
+                 <span key={k} className="hwtile__h hwtile__h--wait" data-slot="wait" aria-hidden="true">
+                   <Skel />
+                 </span>
+               ))
+             : null}
+           {state === 'none' ? <span className="hwtile__none">The hours didn't load</span> : null}
+-          {slots.map((s) => {
+-            const first = s.kind === 'hour' && s.at === firstHour && s.at === Math.floor(now.getTime() / HOUR) * HOUR
+-            const top = slotLabel(s, first, timeZone)
+-            const named = s.kind === 'sun' ? `${s.sun === 'sunrise' ? 'Sunrise' : 'Sunset'} ${label(s.at)}` : `${first ? 'Now' : s.dayBreak ? `${top} ${label(s.at)}` : label(s.at)}, ${deg(s.tC)}${s.rainNow === true ? ', raining' : s.rainPct === null ? '' : `, rain ${s.rainPct}%`}`
+-            return (
+-              <button
+-                key={`${s.kind}${s.at}`}
+-                type="button"
+-                className={`hwtile__h${s.kind === 'sun' ? ' hwtile__h--sun' : ''}${s.dayBreak ? ' hwtile__h--day' : ''}`}
+-                data-at={s.at}
+-                data-slot={s.kind}
+-                aria-label={named}
+-                onClick={(e) => {
+-                  e.stopPropagation()
+-                  open(s.kind === 'hour' && first ? null : Math.floor(s.at / HOUR) * HOUR)
+-                }}
+-              >
+-                <span className="hwtile__at">{top}</span>
+-                {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className="hwtile__icon" />}
+-                {rainy ? <span className="hwtile__rain num">{/* SIMPLE-8, 4.8: the strip already holds only what to show (src/core/homeWeather.ts weatherStrip: 20% or more, or any chance in an hour the nowcast says rains). */ rainCellWords(s.kind === 'hour' ? { pct: s.rainPct, rainingNow: s.rainNow } : { pct: null })}</span> : null}
+-                <span className="hwtile__t num">{s.kind === 'sun' ? (s.sun === 'sunrise' ? 'rise' : 'set') : deg(s.tC)}</span>
+-              </button>
+-            )
+-          })}
++          {state !== 'hours' ? null : (
++            <div className="hwtile__track" style={{ width: `${slots.length * CURVE_SLOT_PX}px` }}>
++              {curve === null ? null : (
++                <svg className="hwtile__curve" width={curve.width} height={curve.height} viewBox={`0 0 ${curve.width} ${curve.height}`} aria-hidden="true" data-weather-curve={curve.points.filter((p) => p !== null).length}>
++                  <defs>
++                    <linearGradient id={grad} gradientUnits="userSpaceOnUse" x1="0" x2={curve.width} y1="0" y2="0">
++                      {curve.stops.map((s, k) => (
++                        <stop key={k} offset={s.offset} className={`hwtile__stop--${s.tint}`} />
++                      ))}
++                    </linearGradient>
++                  </defs>
++                  {curve.nights.map((n) => (
++                    <rect key={n.x0} className="hwtile__night" x={n.x0} y="0" width={n.x1 - n.x0} height={curve.height} data-weather-night />
++                  ))}
++                  {curve.suns.map((s) => (
++                    <line key={`${s.kind}${s.x}`} className={`hwtile__sunline hwtile__sunline--${s.kind}`} x1={s.x} x2={s.x} y1="0" y2={curve.height} data-weather-sun={s.kind} />
++                  ))}
++                  {curve.rain.map((r) => (
++                    <rect key={r.at} className="hwtile__wetbar" x={r.x - 6} y={curve.height - r.h} width="12" height={r.h} rx="2" data-weather-rain />
++                  ))}
++                  <path className="hwtile__tline" d={curve.path} stroke={`url(#${grad})`} />
++                  {curve.now === null ? null : <circle className="hwtile__nowdot" cx={curve.now.x} cy={curve.now.y} r="4" data-now />}
++                </svg>
++              )}
++              {slots.map((s, i) => {
++                const first = s.kind === 'hour' && s.at === firstHour && nowFirst
++                const top = slotLabel(s, first, timeZone)
++                const p = curve?.points[i] ?? null
++                const rainWords = s.kind === 'hour' ? rainCellWords({ pct: s.rainPct, rainingNow: s.rainNow }) : ''
++                const named = s.kind === 'sun' ? `${s.sun === 'sunrise' ? 'Sunrise' : 'Sunset'} ${label(s.at)}` : `${first ? 'Now' : s.dayBreak ? `${top} ${label(s.at)}` : label(s.at)}, ${deg(s.tC)}${rainWords === '' ? '' : rainWords === 'Rain' ? ', raining' : `, rain ${rainWords}`}`
++                const tone = s.kind === 'hour' ? iconTone(s.icon) : null
++                return (
++                  <button
++                    key={`${s.kind}${s.at}`}
++                    type="button"
++                    className={`hwtile__h${s.kind === 'sun' ? ' hwtile__h--sun' : ''}${s.dayBreak ? ' hwtile__h--day' : ''}`}
++                    data-at={s.at}
++                    data-slot={s.kind}
++                    aria-label={named}
++                    onClick={(e) => {
++                      e.stopPropagation()
++                      open(s.kind === 'hour' && first ? null : Math.floor(s.at / HOUR) * HOUR)
++                    }}
++                  >
++                    <span className="hwtile__at">{top}</span>
++                    {s.kind === 'sun' ? <SunSlotIcon rising={s.sun === 'sunrise'} /> : s.icon === null ? <span className="hwtile__icon">—</span> : <SkyIconSvg icon={s.icon} className={`hwtile__icon hwtile__icon--${tone ?? 'cloud'}`} />}
++                    <span className="hwtile__plot">
++                      {s.kind === 'sun' ? null : (
++                        <span className={`hwtile__t num${p === null ? '' : ` hwtile__t--${p.tint}`}`} style={p === null ? undefined : { top: `${labelTop(p.y)}px` }}>
++                          {deg(s.tC)}
++                        </span>
++                      )}
++                    </span>
++                  </button>
++                )
++              })}
++            </div>
++          )}
+         </div>
+         <span className="hwtile__more" aria-hidden="true" data-more-hint>
+           ›
+         </span>
+       </div>
+-      <span className="hwtile__line">
+-        {says?.kind === 'missing' ? (
+-          `Didn't load · ${says.reason}`
+-        ) : shown === null ? (
+-          <Skel wide />
+-        ) : (
+-          /* SIMPLE-8, 4.9: line 2 is ONE short condition; the high and low sit under the number. */
+-          words
+-        )}
+-      </span>
+-      {/* POLISH-3 1: the rain line is part of the tile, which opens the Weather page; no "map ›" (the big Map button is the home's one way to the map). */}
+-      {rainSays === null ? null : (
+-        <span className="hwtile__rainnow" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined}>
+-          {showRain && rain !== null ? <RainBars bars={rain.bars} /> : null}
+-          <span className="hwtile__rainline">{rainSays.text}</span>
++      {/* POLISH-3 1: the rain line is part of the tile, which opens the Weather page; no "map ›". */}
++      {rainSays === null && stripRain === null && fogChip === null ? null : (
++        <span className="hwtile__chips">
++          {rainSays === null ? null : (
++            <span className="hwtile__chip hwtile__rainnow" data-rain-line={rainSays.kind} data-rain-strip={showRain ? '' : undefined}>
++              {showRain && rain !== null ? <RainBars bars={rain.bars} /> : null}
++              <span className="hwtile__rainline">{rainSays.text}</span>
++            </span>
++          )}
++          {stripRain === null ? null : (
++            <span className="hwtile__chip" data-rain-chip={stripRain.kind}>
++              {stripRain.text}
++            </span>
++          )}
++          {fogChip === null ? null : (
++            <span className="hwtile__chip hwtile__chip--fog" data-fog-chip>
++              {fogChip}
++            </span>
++          )}
+         </span>
+       )}
+     </div>
+diff --git a/src/components/tempNowOne.test.tsx b/src/components/tempNowOne.test.tsx
+index 77a4ce1..31d59ad 100644
+--- a/src/components/tempNowOne.test.tsx
++++ b/src/components/tempNowOne.test.tsx
+@@ -74,7 +74,9 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
+     expect(tempOf(page())).toBe('34°')
+     expect(tempOf(tile())).toBe('34°')
+     expect(srcOf(page())).toBe('Oceana station · 7:16 AM')
+-    expect(srcOf(tile())).toBe('Oceana · 7:16 AM')
++    /* POLISH-3b 5: no station line on Home; where the number came from is the Weather page's alone. */
++    expect(srcOf(tile())).toBeNull()
++    expect(tile()).not.toContain('Oceana')
+   })
+   it('with the forecast too, the station still wins on the tile, and the tile\'s strip Now and H/L agree with it', () => {
+     Object.assign(input, { obs: stationAt(30), wx: WX })
+@@ -84,6 +86,20 @@ describe('the home tile and the Weather page, drawn for the same moment: one tem
+     expect(/data-hl="[^"]*">([^<]*)</.exec(t)?.[1]).toBe('H 45° · L 34°')
+     expect(deg(tempNowHere(WX, input.obs as never, NOW, ZONE).now.tempC)).toBe(tempOf(t))
+   })
++  it('POLISH-3b 5: the hours are one temperature line from the strip (now a dot, the dark shaded, sunset dashed), the ground follows the sky, the rain chip says the day', () => {
++    Object.assign(input, { obs: null, wx: WX })
++    const t = tile()
++    expect(Number(/data-weather-curve="(\d+)"/.exec(t)?.[1])).toBeGreaterThan(20)
++    expect(t).toContain('data-now')
++    expect(t).toMatch(/data-weather-sun="sunset"/)
++    expect(t).toContain('data-weather-night')
++    /* 7:46 AM in Virginia Beach, a Mostly sunny forecast: the sunny ground. */
++    expect(/data-tile="weather" data-sky="([a-z]+)"/.exec(t)?.[1]).toBe('sun')
++    /* Every hour of the forecast says 0%: dry, known dry. */
++    expect(/data-rain-chip="dry">([^<]*)</.exec(t)?.[1]).toBe('Dry all day')
++    /* Each hour's number is on the line, as a word, never only in the drawing. */
++    expect(t.match(/class="hwtile__t num hwtile__t--cold"/g)?.length ?? 0).toBeGreaterThan(20)
++  })
+   /*
+    * The page holds its forecast in state filled by an effect, which a static
+    * draw never runs; with a forecast the page's number is the selector's
+diff --git a/src/components/tideScrubParts.test.tsx b/src/components/tideScrubParts.test.tsx
+new file mode 100644
+index 0000000..fb5ff47
+--- /dev/null
++++ b/src/components/tideScrubParts.test.tsx
+@@ -0,0 +1,66 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { describe, expect, it } from 'vitest'
++import { TidePic } from './HomePics.tsx'
++import { TideDayChart } from './TideDays.tsx'
++import { tideHeight } from '../core/tideWindow.ts'
++import type { TideExtreme } from '../core/tide.ts'
++
++/* POLISH-3b 6: the Tide tile's scrub and the Tide page's day, as drawn. */
++const TZ = 'America/New_York'
++const T = (iso: string) => new Date(iso)
++const TURNS: TideExtreme[] = [
++  { at: T('2026-12-27T06:10:00Z'), feet: 3.4, kind: 'high' },
++  { at: T('2026-12-27T12:20:00Z'), feet: 0.1, kind: 'low' },
++  { at: T('2026-12-27T18:30:00Z'), feet: 3.0, kind: 'high' },
++  { at: T('2026-12-28T00:40:00Z'), feet: 0.3, kind: 'low' },
++  { at: T('2026-12-28T06:50:00Z'), feet: 3.3, kind: 'high' },
++  { at: T('2026-12-28T13:00:00Z'), feet: 0.0, kind: 'low' },
++]
++const curve = [{ x: 0, feet: 1 }, { x: 0.5, feet: 3 }, { x: 1, feet: 1 }]
++const noop = () => {}
++
++describe('the Home Tide tile\'s picture', () => {
++  it('with a scrub: a sideways surface (pan-y in the CSS), the line, the night shaded, a dot a day', () => {
++    const h = renderToStaticMarkup(<TidePic curve={curve} now={{ x: 0.2, feet: 2 }} turns={[{ x: 0.5, feet: 3, text: '1:30p' }]} nights={[{ x0: 0.7, x1: 1 }]} scrub={{ line: 0.2, readout: null, onScrub: noop, onRelease: noop, onDay: noop, day: 0, days: 3 }} />)
++    expect(h).toContain('data-sideways')
++    expect(h).toContain('hpic--scrub')
++    expect(h).toContain('data-scrub-line')
++    expect(h).toContain('data-tide-night')
++    expect(h.match(/class="hpic__daydot/g)).toHaveLength(3)
++    expect(h).toContain('1:30p')
++  })
++  it('while the finger is on the line, the readout takes the time words\' row', () => {
++    const h = renderToStaticMarkup(<TidePic curve={curve} now={null} turns={[{ x: 0.5, feet: 3, text: '1:30p' }]} scrub={{ line: 0.6, readout: '4:10p · 1.2 ft · falling', onScrub: noop, onRelease: noop, onDay: noop, day: 1, days: 3 }} />)
++    expect(/data-tide-readout="true">([^<]*)</.exec(h)?.[1]).toBe('4:10p · 1.2 ft · falling')
++    expect(h).not.toMatch(/class="hpic__tick[ "]/)
++    expect(h).toContain('hpic__tidescrub--on')
++  })
++  it('without one (another screen\'s picture): no sideways surface', () => {
++    expect(renderToStaticMarkup(<TidePic curve={curve} now={null} turns={[]} />)).not.toContain('data-sideways')
++  })
++})
++
++describe('the Tide page\'s day', () => {
++  const base = { date: '2026-12-27', now: T('2026-12-27T15:00:00Z'), timeZone: TZ, lat: 36.85, lon: -75.98, extremes: TURNS, curve: [], height: (f: number) => tideHeight(f, 'ft'), scrubAt: null, onScrub: noop, onRelease: noop }
++  it('6 AM to 6 AM: the curve scrubs, now marked, every turn dotted, the four turns two by two with their heights, the shoot chips', () => {
++    const h = renderToStaticMarkup(<TideDayChart {...base} heights />)
++    expect(h).toContain('data-sideways')
++    expect(h).toContain('data-now')
++    expect(h.match(/data-tide-mark=/g)).toHaveLength(4)
++    expect(h).toContain('data-tide-grid="4"')
++    expect(h.match(/class="tdays__feet num"/g)).toHaveLength(4)
++    expect(h).toContain('data-tide-night')
++    expect(h).toMatch(/Sunset \d:\d{2}p · (rising|falling) tide/)
++    expect(h).toContain('aria-label="The water level from 6 AM to 6 AM, in feet')
++  })
++  it('a model tide (EOT20): the curve and the times, never a height', () => {
++    const h = renderToStaticMarkup(<TideDayChart {...base} heights={false} />)
++    expect(h).toContain('data-tide-grid="4"')
++    expect(h).not.toMatch(/\d\.\d ft/)
++    expect(h).not.toContain('tdays__feet')
++    expect(h).not.toContain('data-tide-scale')
++  })
++  it('another day: no now', () => {
++    expect(renderToStaticMarkup(<TideDayChart {...base} date="2026-12-26" extremes={[{ at: T('2026-12-26T09:00:00Z'), feet: 3, kind: 'high' }, ...TURNS]} heights />)).not.toContain('data-now')
++  })
++})
+diff --git a/src/core/homeCards.ts b/src/core/homeCards.ts
+index e7636ea..c20617f 100644
+--- a/src/core/homeCards.ts
++++ b/src/core/homeCards.ts
+@@ -254,8 +254,8 @@ export interface TileTurn {
+ }
+ /** How far back a turn is kept for the curve's left edge. */
+ export const TILE_TURNS_BACK_MS = 14 * 3_600_000
+-/** At most this many turns are kept (about three days). */
+-export const TILE_TURNS_MAX = 12
++/** At most this many turns are kept (about four days: POLISH-3b 6, the tile swipes on to the next two tide days, 6 AM to 6 AM). */
++export const TILE_TURNS_MAX = 16
+ 
+ export function tideTileTurns(sources: readonly (readonly TileTurn[] | null | undefined)[], now: number): TileTurn[] {
+   for (const s of sources) {
+diff --git a/src/core/homeWeather.ts b/src/core/homeWeather.ts
+index fab80c2..431dfc7 100644
+--- a/src/core/homeWeather.ts
++++ b/src/core/homeWeather.ts
+@@ -57,6 +57,8 @@ export interface StripSlot {
+   rainPct: number | null
+   /** SIMPLE-8d-1d 4: the Now slot while the sky word or the radar says rain ("Rain", no chance). */
+   rainNow?: boolean
++  /** POLISH-3b 5: the forecast said this hour's chance of rain (so an hour with none shown is known dry, src/core/weatherCurve.ts rainChip); absent on a strip kept by an older build. */
++  said?: boolean
+   sun: 'sunrise' | 'sunset' | null
+ }
+ 
+@@ -171,6 +173,7 @@ export function weatherStrip(i: StripIn): StripSlot[] {
+       tC: v.tC,
+       rainPct: r.pct,
+       ...(r.rainingNow ? { rainNow: true } : {}),
++      said: v.rainPct !== null && Number.isFinite(v.rainPct),
+       sun: null,
+     }
+   })
+diff --git a/src/core/tideScrub.ts b/src/core/tideScrub.ts
+new file mode 100644
+index 0000000..0938e4d
+--- /dev/null
++++ b/src/core/tideScrub.ts
+@@ -0,0 +1,217 @@
++import type { TideDirection, TideExtreme, TideSample } from './tide.ts'
++import { directionAt, levelAt } from './tide.ts'
++import { localDate } from './moonTimes.ts'
++import { zonedTimeToUtc, wallClock } from './timezone.ts'
++import { addDays } from './tideDay.ts'
++import { untilWords } from './tideWindow.ts'
++import { phaseBySuncalc, phaseApart, SPRING_WITHIN } from './moonTides.ts'
++
++/*
++ * THE TIDE SCRUB (POLISH-3b 6): a finger on the tide's line, on the Home tile
++ * and on the Tide page, and the readout under it. Everything a readout says is
++ * worked out here from the one table (the station's turns and curve, or the
++ * model's): the time under the finger, the height there, which way the water
++ * is going and how long to the next turn. A model tide (EOT20, TIDES-1) says
++ * its times and its way, never a height: its zero is mean sea level, not a
++ * chart datum. tests/tideScrub.test.ts holds it.
++ */
++
++/** A tide day runs 6 AM to 6 AM, so a night's turns sit with the evening before them. */
++export const TIDE_DAY_START = '06:00'
++/** The Tide page's day chips: today and the next four (the fifth a way to the week). */
++export const TIDE_DAY_CHIPS = 5
++/** The drag's touch target, px: the finger lands within half of it of the line to move it (ux-rules 7). */
++export const SCRUB_HANDLE_PX = 44
++/** A sideways swipe this long changes the day (shorter is a tap or a wobble). */
++export const DAY_SWIPE_PX = 40
++/** The Home tile's own window: two hours back, ten ahead, so the next turn is on it. */
++export const TILE_BACK_MS = 2 * 3_600_000
++export const TILE_AHEAD_MS = 10 * 3_600_000
++
++/** The 6 AM to 6 AM span of a tide day (yyyy-mm-dd, the venue's); null where the zone cannot place it. */
++export function tideDaySpan(date: string, timeZone: string): { from: Date; to: Date } | null {
++  const from = zonedTimeToUtc(date, TIDE_DAY_START, timeZone)
++  const to = zonedTimeToUtc(addDays(date, 1), TIDE_DAY_START, timeZone)
++  return from === null || to === null ? null : { from, to }
++}
++
++/** The tide day `now` is in: before 6 AM it is still the day before's. */
++export function tideDayOf(now: Date, timeZone: string): string {
++  const d = localDate(now, timeZone)
++  const wall = wallClock(now, timeZone)
++  return wall !== null && wall.hour < Number(TIDE_DAY_START.slice(0, 2)) ? addDays(d, -1) : d
++}
++
++/** "Sat", from a venue date (UTC noon names it). */
++export const weekdayWord = (date: string): string => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
++
++/** The day chips: Today, then the weekdays. */
++export function tideDayChips(today: string, n: number = TIDE_DAY_CHIPS): { date: string; label: string }[] {
++  return Array.from({ length: n }, (_, k) => {
++    const date = addDays(today, k)
++    return { date, label: k === 0 ? 'Today' : weekdayWord(date) }
++  })
++}
++
++/** Does the table reach across a span: a turn at or before its start and one at or after its end. */
++export function tableCovers(extremes: readonly { at: Date }[], from: Date, to: Date): boolean {
++  return extremes.some((e) => e.at.getTime() <= from.getTime()) && extremes.some((e) => e.at.getTime() >= to.getTime())
++}
++
++/**
++ * The water at `at`: the table's curve where it reaches, else a half cosine
++ * between the turns either side (the shape the published curve has between a
++ * high and a low). Null outside the table.
++ */
++export function tideLevel(at: Date, extremes: readonly TideExtreme[], curve: readonly TideSample[] = []): number | null {
++  const c = curve.length > 0 ? levelAt([...curve], at) : null
++  if (c !== null) return c
++  const t = at.getTime()
++  const sorted = [...extremes].sort((a, b) => a.at.getTime() - b.at.getTime())
++  for (let i = 0; i < sorted.length - 1; i += 1) {
++    const a = sorted[i]
++    const b = sorted[i + 1]
++    if (t >= a.at.getTime() && t <= b.at.getTime()) {
++      const s = (t - a.at.getTime()) / Math.max(1, b.at.getTime() - a.at.getTime())
++      return a.feet + ((b.feet - a.feet) * (1 - Math.cos(Math.PI * s))) / 2
++    }
++  }
++  return null
++}
++
++/** The time under a finger: a share of the way across a span, held to it. */
++export function timeAtX(from: Date, to: Date, share: number): Date {
++  const s = Math.max(0, Math.min(1, Number.isFinite(share) ? share : 0))
++  return new Date(from.getTime() + s * (to.getTime() - from.getTime()))
++}
++
++/** Where a time sits across a span, 0 to 1 (held to it). */
++export function xOfTime(from: Date, to: Date, at: Date): number {
++  return Math.max(0, Math.min(1, (at.getTime() - from.getTime()) / Math.max(1, to.getTime() - from.getTime())))
++}
++
++/** Is a finger at `fingerPx` on the line at `linePx`: within half the touch target. */
++export const onHandle = (fingerPx: number, linePx: number): boolean => Math.abs(fingerPx - linePx) <= SCRUB_HANDLE_PX / 2
++
++/** A sideways swipe's step: +1 (to the next day, finger to the left), -1, or 0 (too short, or more up and down than across). */
++export function swipeStep(dx: number, dy: number): -1 | 0 | 1 {
++  if (Math.abs(dx) < DAY_SWIPE_PX || Math.abs(dx) <= Math.abs(dy)) return 0
++  return dx < 0 ? 1 : -1
++}
++
++export interface TideReadout {
++  at: Date
++  /** Feet above the station's datum; null for a model tide, or outside the table. */
++  feet: number | null
++  dir: TideDirection
++  next: TideExtreme | null
++  /** "2 h 5 min" to the next turn; null when none is in the table. */
++  until: string | null
++}
++
++/** What the readout says at `at`. `heights` false (a model tide): no height, ever. */
++export function tideReadout(at: Date, extremes: readonly TideExtreme[], curve: readonly TideSample[], heights: boolean): TideReadout {
++  const sorted = [...extremes].sort((a, b) => a.at.getTime() - b.at.getTime())
++  const next = sorted.find((e) => e.at.getTime() > at.getTime()) ?? null
++  return {
++    at,
++    feet: heights ? tideLevel(at, sorted, curve) : null,
++    dir: sorted.length === 0 ? 'slack' : directionAt(sorted, at),
++    next,
++    until: next === null ? null : untilWords(at, next.at),
++  }
++}
++
++const DIR_WORD: Record<TideDirection, string> = { rising: 'rising', falling: 'falling', slack: 'turning' }
++export const dirWord = (d: TideDirection): string => DIR_WORD[d]
++
++/** The Home tile's readout: "4:10p · 1.2 ft · falling"; a model tide "4:10p · falling". */
++export function tileReadoutWords(r: TideReadout, clock: (at: Date) => string, height: (feet: number) => string): string {
++  return [clock(r.at), r.feet === null ? null : height(r.feet), dirWord(r.dir)].filter((x) => x !== null).join(' · ')
++}
++
++/**
++ * The Tide page's big readout, under the finger: the value "Falling · 1.2 ft"
++ * (a model tide "Falling"), and under it the day and time and the next turn,
++ * "Sat at 4:10 PM · low in 2 h 5 min".
++ */
++export function pageReadoutWords(r: TideReadout, day: string, clock: (at: Date) => string, height: (feet: number) => string): { value: string; sub: string } {
++  const w = dirWord(r.dir)
++  const value = `${w[0].toUpperCase()}${w.slice(1)}${r.feet === null ? '' : ` · ${height(r.feet)}`}`
++  const turn = r.next === null || r.until === null ? null : `${r.next.kind} in ${r.until}`
++  return { value, sub: [`${day} at ${clock(r.at)}`, turn].filter((x) => x !== null).join(' · ') }
++}
++
++/** The turns inside a span, in time order: the page's grid (two by two, so four at most). */
++export function spanTurns(extremes: readonly TideExtreme[], from: Date, to: Date, max = 4): TideExtreme[] {
++  const seen = new Set<number>()
++  return [...extremes]
++    .filter((e) => e.at.getTime() >= from.getTime() && e.at.getTime() < to.getTime())
++    .sort((a, b) => a.at.getTime() - b.at.getTime())
++    .filter((e) => (seen.has(e.at.getTime()) ? false : (seen.add(e.at.getTime()), true)))
++    .slice(0, max)
++}
++
++/**
++ * THE SHOOT CHIPS, for a day: the sunset with which way the water is going
++ * then ("Sunset 4:53p · rising tide"), and a new or full moon within
++ * SPRING_WITHIN of the cycle ("Full moon · bigger range"; a half moon
++ * "Half moon · smaller range"). The moon chip says the moon's pull, not a
++ * height, so a model tide has it too. Nothing when the day has no sunset or
++ * the table does not reach it.
++ */
++export function shootChips(i: { sunset: Date | null; extremes: readonly TideExtreme[]; noon: Date; clock: (at: Date) => string }): string[] {
++  const out: string[] = []
++  if (i.sunset !== null && tableCovers(i.extremes, i.sunset, i.sunset)) {
++    const d = directionAt([...i.extremes], i.sunset)
++    out.push(`Sunset ${i.clock(i.sunset)} · ${d === 'slack' ? 'tide turning' : `${d} tide`}`)
++  }
++  const p = phaseBySuncalc(i.noon)
++  if (phaseApart(p, 0.5) <= SPRING_WITHIN) out.push('Full moon · bigger range')
++  else if (phaseApart(p, 0) <= SPRING_WITHIN) out.push('New moon · bigger range')
++  else if (phaseApart(p, 0.25) <= SPRING_WITHIN || phaseApart(p, 0.75) <= SPRING_WITHIN) out.push('Half moon · smaller range')
++  return out
++}
++
++/** The Home tile's days: today's own window (now 2 h back to 10 h ahead), then the next two tide days the table reaches across. */
++export function tileDays(extremes: readonly { at: Date }[], now: Date, timeZone: string): { key: string; label: string; from: Date; to: Date }[] {
++  const out = [{ key: 'now', label: 'Today', from: new Date(now.getTime() - TILE_BACK_MS), to: new Date(now.getTime() + TILE_AHEAD_MS) }]
++  const today = tideDayOf(now, timeZone)
++  for (let k = 1; k <= 2; k += 1) {
++    const date = addDays(today, k)
++    const s = tideDaySpan(date, timeZone)
++    if (s === null || !tableCovers(extremes, s.from, s.to)) break
++    out.push({ key: date, label: weekdayWord(date), from: s.from, to: s.to })
++  }
++  return out
++}
++
++/** The curve over a span, sampled every `stepMin` minutes, as shares across and feet. */
++export function spanCurve(extremes: readonly TideExtreme[], curve: readonly TideSample[], from: Date, to: Date, stepMin = 15): { x: number; feet: number }[] {
++  const n = Math.max(1, Math.round((to.getTime() - from.getTime()) / (stepMin * 60_000)))
++  return Array.from({ length: n + 1 }, (_, k) => new Date(from.getTime() + (k * (to.getTime() - from.getTime())) / n)).flatMap((t) => {
++    const feet = tideLevel(t, extremes, curve)
++    return feet === null ? [] : [{ x: xOfTime(from, to, t), feet }]
++  })
++}
++
++/** The days the table reaches across, as the page's tabs: Today, Sat, Sun… */
++export function tideDayTabs(today: string, extremes: readonly TideExtreme[], timeZone: string): { id: string; label: string }[] {
++  return tideDayChips(today).flatMap((c) => {
++    const s = tideDaySpan(c.date, timeZone)
++    return s !== null && tableCovers(extremes, s.from, s.to) ? [{ id: c.date, label: c.label }] : []
++  })
++}
++
++/** The water samples over a span: the table's curve where it reaches across, else worked out between the turns (src/core/tideScrub.ts tideLevel). */
++export function daySamples(extremes: readonly TideExtreme[], curve: readonly TideSample[], from: Date, to: Date): TideSample[] {
++  const reaches = curve.length > 1 && curve[0].at.getTime() <= from.getTime() && curve[curve.length - 1].at.getTime() >= to.getTime()
++  if (reaches) return [...curve]
++  const step = 10 * 60_000
++  const out: TideSample[] = []
++  for (let t = from.getTime(); t <= to.getTime(); t += step) {
++    const feet = tideLevel(new Date(t), extremes, curve)
++    if (feet !== null) out.push({ at: new Date(t), feet })
++  }
++  return out
++}
+diff --git a/src/core/weatherCurve.ts b/src/core/weatherCurve.ts
+new file mode 100644
+index 0000000..e56bb34
+--- /dev/null
++++ b/src/core/weatherCurve.ts
+@@ -0,0 +1,228 @@
++import type { SkyIcon } from './homeDay.ts'
++import { localDate } from './moonTimes.ts'
++import { wallClock } from './timezone.ts'
++
++/*
++ * THE HOME WEATHER TILE'S CURVE (POLISH-3b 5, "B with colour"). The hourly
++ * strip's slots (src/core/homeWeather.ts weatherStrip, the one selector) drawn
++ * as a temperature line: each slot a column CURVE_SLOT_PX wide, the line
++ * through each hour's temperature, tinted by it (cold blue, teal, amber), the
++ * dark hours shaded, sunrise and sunset dashed, the hours with rain as blue
++ * bars under the line, and now a dot. No new data: every number here is the
++ * slot's own; a slot with no temperature has no point, never a zero.
++ *
++ * Geometry only. The component (src/components/TileHome.tsx WeatherTile)
++ * draws what this returns; tests/weatherCurve.test.ts holds the sums, and
++ * that CURVE_SLOT_PX is the CSS's --hslot.
++ */
++
++/** One column of the strip, as the CSS lays it out (src/styles/home-tiles.css .hwtile --hslot). */
++export const CURVE_SLOT_PX = 34
++/** The drawing's height: the line, its labels above it, the rain bars at its foot. */
++export const CURVE_H_PX = 34
++/** On a short screen (src/core/homeTiles.ts SHORT_HOME_PX) the drawing gives back its air so the tiles under keep their pictures. */
++export const CURVE_SHORT_H_PX = 26
++/** Room over the highest point for its temperature's words (12 px type). */
++export const CURVE_TOP_PX = 15
++/** Room under the lowest point, over the rain bars' foot. */
++export const CURVE_FOOT_PX = 5
++/** The tallest rain bar (a 100% hour). */
++export const RAIN_BAR_MAX_PX = 10
++/** A wet hour whose chance the forecast did not say: this share of the tallest bar. */
++export const RAIN_BAR_UNSAID_SHARE = 0.5
++/** The shortest bar drawn, so a 20% hour still reads as a bar. */
++export const RAIN_BAR_MIN_SHARE = 0.3
++
++/** Under this, cold (blue); from TEMP_WARM_FROM_C, warm (amber); between, mild (teal). °C. */
++export const TEMP_COLD_BELOW_C = 10
++export const TEMP_WARM_FROM_C = 20
++
++export type TempTint = 'cold' | 'mild' | 'warm'
++
++/** A temperature's tint; null when there is no temperature. */
++export function tempTint(c: number | null | undefined): TempTint | null {
++  if (c === null || c === undefined || !Number.isFinite(c)) return null
++  if (c < TEMP_COLD_BELOW_C) return 'cold'
++  return c >= TEMP_WARM_FROM_C ? 'warm' : 'mild'
++}
++
++const WET: ReadonlySet<SkyIcon> = new Set<SkyIcon>(['drizzle', 'rain', 'storm', 'snow'])
++
++/** An hour icon's colour: the sun gold, cloud and fog light grey, rain blue, the night sky the moon's. */
++export type IconTone = 'sun' | 'cloud' | 'rain' | 'night'
++export function iconTone(icon: SkyIcon | null): IconTone | null {
++  if (icon === null) return null
++  if (icon === 'sun' || icon === 'partly') return 'sun'
++  if (icon === 'moon' || icon === 'partly-night') return 'night'
++  if (icon === 'drizzle' || icon === 'rain' || icon === 'storm') return 'rain'
++  return 'cloud'
++}
++
++/** The slot fields the curve reads (src/core/homeWeather.ts StripSlot). */
++export interface CurveSlot {
++  kind: 'hour' | 'sun'
++  at: number
++  icon: SkyIcon | null
++  tC: number | null
++  rainPct: number | null
++  rainNow?: boolean
++  /** The forecast said this hour's chance and amount (so a dry hour is known dry); absent on a strip kept by an older build. */
++  said?: boolean
++  sun: 'sunrise' | 'sunset' | null
++}
++
++/** Is the slot's hour wet: raining now, or a wet sky (the strip gives an hour with rain the rain icon, src/core/homeWeather.ts rainHour). */
++export const wetSlot = (s: CurveSlot): boolean => s.kind === 'hour' && (s.rainNow === true || (s.icon !== null && WET.has(s.icon)))
++
++/**
++ * Which slots are in the dark: the strip's own sunrises and sunsets turn it.
++ * Before the first sun slot it is night when that slot is a sunrise. With no
++ * sun slot at all (a polar day or night, or a strip too short) the icons say:
++ * a moon icon is night; else day.
++ */
++export function darkSlots(slots: readonly CurveSlot[]): boolean[] {
++  const firstSun = slots.find((s) => s.kind === 'sun')
++  let dark = firstSun === undefined ? slots.some((s) => s.icon === 'moon' || s.icon === 'partly-night') && !slots.some((s) => s.icon === 'sun' || s.icon === 'partly') : firstSun.sun === 'sunrise'
++  return slots.map((s) => {
++    if (s.kind === 'sun') dark = s.sun === 'sunset'
++    return dark
++  })
++}
++
++/** The tile's ground, from now's sky: blue with a soft sun glow when sunny, grey when overcast, deep navy at night. Null with no sky word. */
++export type TileSky = 'sun' | 'grey' | 'night'
++export function tileSky(icon: SkyIcon | null, dark: boolean): TileSky | null {
++  if (dark) return 'night'
++  if (icon === null) return null
++  if (icon === 'moon' || icon === 'partly-night') return 'night'
++  return icon === 'sun' || icon === 'partly' ? 'sun' : 'grey'
++}
++
++export interface WeatherCurve {
++  width: number
++  height: number
++  /** Each slot's point (column centre, y), null where its temperature is not known. A sun slot's is between its hours'. */
++  points: ({ x: number; y: number; tC: number; tint: TempTint } | null)[]
++  /** The line, smoothed, broken where an hour has no temperature. */
++  path: string
++  /** The line's colour along it: a stop at each point, as a share of the width. */
++  stops: { offset: number; tint: TempTint }[]
++  /** The dark spans, px. */
++  nights: { x0: number; x1: number }[]
++  /** Sunrise and sunset, a dashed line each. */
++  suns: { x: number; kind: 'sunrise' | 'sunset' }[]
++  /** The wet hours' bars under the line. */
++  rain: { x: number; h: number; at: number }[]
++  /** Now's dot: the first slot when it is this hour. */
++  now: { x: number; y: number } | null
++}
++
++const cx = (i: number) => i * CURVE_SLOT_PX + CURVE_SLOT_PX / 2
++const r1 = (v: number) => Math.round(v * 10) / 10
++
++/** The temperature at a sun slot: between the hours either side of it, by time; null unless both are known. */
++function sunTemp(slots: readonly CurveSlot[], i: number): number | null {
++  let a = i - 1
++  while (a >= 0 && slots[a].kind !== 'hour') a -= 1
++  let b = i + 1
++  while (b < slots.length && slots[b].kind !== 'hour') b += 1
++  const pa = slots[a]
++  const pb = slots[b]
++  if (pa === undefined || pb === undefined || pa.tC === null || pb.tC === null) return null
++  const share = (slots[i].at - pa.at) / Math.max(1, pb.at - pa.at)
++  return pa.tC + (pb.tC - pa.tC) * Math.max(0, Math.min(1, share))
++}
++
++/** Catmull-Rom through the points, as cubic Béziers (a smooth line that passes through every hour). */
++function smooth(run: readonly { x: number; y: number }[]): string {
++  if (run.length === 0) return ''
++  if (run.length === 1) return `M${r1(run[0].x)} ${r1(run[0].y)}`
++  let d = `M${r1(run[0].x)} ${r1(run[0].y)}`
++  for (let i = 0; i < run.length - 1; i += 1) {
++    const p0 = run[i - 1] ?? run[i]
++    const p1 = run[i]
++    const p2 = run[i + 1]
++    const p3 = run[i + 2] ?? p2
++    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 }
++    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 }
++    d += ` C${r1(c1.x)} ${r1(c1.y)} ${r1(c2.x)} ${r1(c2.y)} ${r1(p2.x)} ${r1(p2.y)}`
++  }
++  return d
++}
++
++/**
++ * The curve for the slots shown. `nowFirst`: the first slot is this hour, so
++ * it carries now's dot. Null when no slot has a temperature (the strip then
++ * draws its columns with no line, never a flat line at zero).
++ */
++export function weatherCurve(slots: readonly CurveSlot[], nowFirst: boolean, height: number = CURVE_H_PX): WeatherCurve | null {
++  const temps = slots.map((s, i) => (s.kind === 'hour' ? (s.tC !== null && Number.isFinite(s.tC) ? s.tC : null) : sunTemp(slots, i)))
++  const known = temps.filter((t): t is number => t !== null)
++  if (known.length === 0) return null
++  const lo = Math.min(...known)
++  const hi = Math.max(...known)
++  const span = Math.max(1, height - CURVE_TOP_PX - CURVE_FOOT_PX)
++  /* A flat day sits mid-drawing, not on its floor. */
++  const y = (t: number) => (hi - lo < 0.5 ? CURVE_TOP_PX + span / 2 : CURVE_TOP_PX + ((hi - t) / (hi - lo)) * span)
++  const width = slots.length * CURVE_SLOT_PX
++  const points = temps.map((t, i) => (t === null ? null : { x: cx(i), y: r1(y(t)), tC: t, tint: tempTint(t) as TempTint }))
++  const runs: { x: number; y: number }[][] = [[]]
++  for (const p of points) {
++    if (p === null) {
++      if (runs[runs.length - 1].length > 0) runs.push([])
++    } else runs[runs.length - 1].push(p)
++  }
++  const path = runs.filter((r) => r.length > 0).map(smooth).join(' ')
++  const stops = points.flatMap((p) => (p === null ? [] : [{ offset: Math.round((p.x / width) * 1000) / 1000, tint: p.tint }]))
++  const dark = darkSlots(slots)
++  const nights: { x0: number; x1: number }[] = []
++  dark.forEach((d, i) => {
++    /* A sun slot's own column is half day, half dark: the span turns at its centre. */
++    const x0 = slots[i].kind === 'sun' ? cx(i) : i * CURVE_SLOT_PX
++    const x1 = (i + 1 < slots.length && slots[i + 1].kind === 'sun') ? cx(i + 1) : (i + 1) * CURVE_SLOT_PX
++    if (!d) return
++    const prev = nights[nights.length - 1]
++    if (prev !== undefined && Math.abs(prev.x1 - x0) < 0.01) prev.x1 = x1
++    else nights.push({ x0, x1 })
++  })
++  const suns = slots.flatMap((s, i) => (s.kind === 'sun' && s.sun !== null ? [{ x: cx(i), kind: s.sun }] : []))
++  const rain = slots.flatMap((s, i) => {
++    if (!wetSlot(s) && s.rainPct === null) return []
++    const share = s.rainPct === null ? RAIN_BAR_UNSAID_SHARE : Math.max(RAIN_BAR_MIN_SHARE, Math.min(1, s.rainPct / 100))
++    return [{ x: cx(i), h: r1(share * RAIN_BAR_MAX_PX), at: s.at }]
++  })
++  const p0 = points[0]
++  const now = nowFirst && slots[0]?.kind === 'hour' && p0 !== null && p0 !== undefined ? { x: p0.x, y: p0.y } : null
++  return { width, height, points, path, stops, nights, suns, rain, now }
++}
++
++/** Where a slot's temperature words go: their top, over the point, inside the drawing. */
++export const labelTop = (y: number): number => Math.max(0, Math.round(y - CURVE_TOP_PX + 1))
++
++/**
++ * THE RAIN CHIP: when today's rain starts, from the strip's hours left today.
++ *   "Raining now"            the Now slot says rain
++ *   "Rain from 3 PM"         the first wet hour today
++ *   "Rain 30% at 3 PM"       no wet hour, the likeliest hour the strip shows a chance for
++ *   "Dry all day"            every hour left today known dry (said, no chance shown, no rain)
++ *   "Dry tonight"            the same, the evening
++ * Null when the strip cannot say (an hour not said): a dash beats a "dry".
++ * `clock` writes a time ("3 PM"), through the one formatter.
++ */
++export const EVENING_FROM_H = 17
++export function rainChip(slots: readonly CurveSlot[], now: Date, timeZone: string, clock: (ms: number) => string): { kind: 'now' | 'from' | 'chance' | 'dry'; text: string } | null {
++  const today = localDate(now, timeZone)
++  const hours = slots.filter((s) => s.kind === 'hour' && localDate(new Date(s.at), timeZone) === today)
++  if (hours.length === 0) return null
++  if (hours[0].rainNow === true) return { kind: 'now', text: 'Raining now' }
++  const wet = hours.find(wetSlot)
++  if (wet !== undefined) return { kind: 'from', text: wet === hours[0] ? 'Rain this hour' : `Rain from ${clock(wet.at)}` }
++  const chances = hours.filter((s) => s.rainPct !== null)
++  if (chances.length > 0) {
++    const top = chances.reduce((a, b) => ((b.rainPct as number) > (a.rainPct as number) ? b : a))
++    return { kind: 'chance', text: `Rain ${top.rainPct}% at ${clock(top.at)}` }
++  }
++  if (!hours.every((s) => s.said === true)) return null
++  const wall = wallClock(now, timeZone)
++  return { kind: 'dry', text: wall !== null && wall.hour >= EVENING_FROM_H ? 'Dry tonight' : 'Dry all day' }
++}
+diff --git a/src/styles/home-tiles.css b/src/styles/home-tiles.css
+index 1942b7f..42c5db9 100644
+--- a/src/styles/home-tiles.css
++++ b/src/styles/home-tiles.css
+@@ -522,40 +522,50 @@
+ 
+ /* ------------------------------------------------------------ the weather */
+ /*
+- * Batch SIMPLE-3, Sections 2.2 and 2.5: the temperature at the left, the
+- * hourly strip at the right at a FIXED width (six slots of --hslot, never
+- * squashed), the one line under both across the tile. The strip scrolls
+- * sideways through 48 hours, snapping per hour (CSS scroll-snap: no script
+- * fights the finger); touch-action pan-x gives it the sideways drag only.
+- * A soft fade and a › at its right edge say there is more.
++ * POLISH-3b 5, "B with colour". The header across the tile (WEATHER over the
++ * big number, now's icon, the sky word, the high and low at the right), then
++ * the hours as one temperature line across the tile's width, then the rain's
++ * and the fog's chips. The hours scroll sideways through 48 of them, snapping
++ * per hour (CSS scroll-snap: no script fights the finger); touch-action pan-x
++ * gives the strip the sideways drag only. Each hour is a FIXED column of
++ * --hslot, never squashed: the curve's geometry (src/core/weatherCurve.ts
++ * CURVE_SLOT_PX, CURVE_H_PX) is laid out on these columns, and
++ * tests/weatherCurve.test.ts holds the two equal. A soft fade and a › at the
++ * strip's right edge say there is more.
+  */
+ .hwtile {
+   --hslot: 34px;
+-  display: grid;
++  container: hwtile / inline-size;
++  display: flex;
+   flex: none;
+-  grid-template-columns: minmax(0, 1fr) auto;
+-  grid-template-areas:
+-    'main strip'
+-    'line line'
+-    'rain rain';
+-  align-items: center;
+-  column-gap: 8px;
+-  row-gap: 4px;
+-  /* SIMPLE-8, 4.9: 8 px top and bottom (was 10): the H/L line under the number is paid for here, so the tiles under it keep their height. */
+-  padding: 8px 12px 8px 14px;
++  flex-direction: column;
++  gap: 4px;
++  min-width: 0;
++  padding: 8px 12px 10px 14px;
+   border: 1px solid var(--d-edge);
+   border-radius: 24px;
+-  background: var(--d-card);
++  background-color: var(--d-card);
+   color: var(--white);
+   font: inherit;
+   text-align: left;
+   cursor: pointer;
+ }
++/* The ground follows now's sky (src/core/weatherCurve.ts tileSky), over the card's glass: blue with a soft sun glow, grey overcast, deep navy at night. */
++.hwtile[data-sky='sun'] {
++  background-image:
++    radial-gradient(circle at 92% -10%, rgb(255 213 74 / 0.34), transparent 58%),
++    linear-gradient(165deg, rgb(64 140 220 / 0.55), rgb(34 88 168 / 0.42));
++}
++.hwtile[data-sky='grey'] {
++  background-image: linear-gradient(165deg, rgb(150 160 178 / 0.34), rgb(92 102 120 / 0.3));
++}
++.hwtile[data-sky='night'] {
++  background-image: linear-gradient(165deg, rgb(8 16 52 / 0.72), rgb(20 32 84 / 0.55));
++}
+ .hwtile__main {
+-  grid-area: main;
+   display: flex;
+   flex-direction: column;
+-  align-items: flex-start;
++  align-items: stretch;
+   min-width: 0;
+   min-height: 44px;
+   padding: 0;
+@@ -566,39 +576,38 @@
+   text-align: left;
+   cursor: pointer;
+ }
++.hwtile__head {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  min-width: 0;
++}
+ .hwtile__temp {
++  flex: none;
+   font-size: 2.5rem;
+   font-weight: 800;
+   line-height: 1;
+ }
++.hwtile__nowicon {
++  flex: none;
++  width: 28px;
++  height: 28px;
++  fill: none;
++  stroke: currentColor;
++  stroke-width: 1.6;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++}
+ .hwtile__line {
+-  grid-area: line;
+-  display: flex;
+-  align-items: center;
+-  gap: 8px;
++  flex: 1 1 auto;
+   min-width: 0;
+   font-size: var(--text-md);
++  font-weight: 700;
+   line-height: 1.25;
+ }
+ .hwtile__strip {
+-  grid-area: strip;
+   position: relative;
+-  width: calc(6 * var(--hslot));
+-}
+-/*
+- * SIMPLE-8d-2c, 3 (22 Dec, 320 px: "WEATHER" ran into the strip's "Now", "H 59° · L 59°" into the first
+- * hour's "59°"). Six slots and the gap are 212 px; the number's column needs about 88 px for its words at the
+- * default text. A tile whose content box is under 300 px (a screen under 360 px, gutters 16 + 16, padding and
+- * border 28) shows five slots, so the words keep their column. Read from the tile's own width, not the screen's:
+- * tests/weatherTileColumns.test.ts holds the sums, scripts/audit-home-fit.mjs (OVERLAP) looks.
+- */
+-.hwtile {
+-  container: hwtile / inline-size;
+-}
+-@container hwtile (max-width: 299.98px) {
+-  .hwtile__strip {
+-    width: calc(5 * var(--hslot));
+-  }
++  width: 100%;
+ }
+ .hwtile__hours {
+   display: flex;
+@@ -619,20 +628,34 @@
+   -webkit-mask-image: none;
+   mask-image: none;
+ }
++/* POLISH-3b 5: the › in the icons' row, clear of the hour and the temperature words (home fit OVERLAP, at the largest text). */
+ .hwtile__more {
+   position: absolute;
+-  top: 50%;
++  top: calc(var(--text-xs) * 1.2 + 2px);
+   right: -6px;
+   color: var(--white);
+-  font-size: var(--text-xl);
++  font-size: var(--text-md);
+   line-height: 1;
+-  transform: translateY(-50%);
+   pointer-events: none;
+ }
+ .hwtile__strip[data-end] .hwtile__more {
+   display: none;
+ }
++/* The columns and, under them, the one drawing as wide as all of them. */
++.hwtile__track {
++  position: relative;
++  display: flex;
++  flex: none;
++}
++.hwtile__curve {
++  position: absolute;
++  bottom: 0;
++  left: 0;
++  overflow: visible;
++  pointer-events: none;
++}
+ .hwtile__h {
++  position: relative;
+   display: flex;
+   flex: 0 0 var(--hslot);
+   flex-direction: column;
+@@ -651,6 +674,7 @@
+ .hwtile__at {
+   color: var(--white);
+   font-size: var(--text-xs);
++  line-height: 1.2;
+   white-space: nowrap;
+ }
+ .hwtile__h--day .hwtile__at {
+@@ -658,50 +682,128 @@
+   font-weight: 800;
+ }
+ .hwtile__icon {
+-  width: 20px;
+-  height: 20px;
++  width: 18px;
++  height: 18px;
+   fill: none;
+   stroke: currentColor;
+   stroke-width: 1.6;
+   stroke-linecap: round;
+   stroke-linejoin: round;
+ }
++/* Each hour's icon by what it is (src/core/weatherCurve.ts iconTone): the sun gold, cloud light grey, rain blue, the night sky the moon's. */
+ .hwtile__icon--sun {
+   stroke: var(--sun);
+ }
+-.hwtile__h--sun .hwtile__at,
+-.hwtile__h--sun .hwtile__t {
++.hwtile__icon--cloud {
++  stroke: var(--cloud-grey);
++}
++.hwtile__icon--rain {
++  stroke: var(--tide);
++}
++.hwtile__icon--night {
++  stroke: var(--moon);
++}
++.hwtile__h--sun .hwtile__at {
+   color: var(--sun);
+ }
+-.hwtile__rain {
+-  min-height: 1em;
+-  color: var(--tide);
+-  font-size: var(--text-xs);
+-  font-weight: 700;
+-  line-height: 1;
++/* The drawing's band in each column: CURVE_H_PX tall (src/core/weatherCurve.ts); the hour's number sits over its point. */
++.hwtile__plot {
++  position: relative;
++  display: block;
++  width: 100%;
++  height: 34px;
++}
++.hwtile[data-short] .hwtile__plot {
++  height: 26px;
++}
++.hwtile[data-short] .hwtile__icon {
++  width: 16px;
++  height: 16px;
++}
++.hwtile[data-short] .hwtile__h {
++  gap: 0;
+ }
+ .hwtile__t {
++  position: absolute;
++  right: 0;
++  left: 0;
+   font-size: var(--text-sm);
+   /* SIMPLE-8, 4.9: a weight lighter than the big number, so the hours never compete with it. */
+-  font-weight: 500;
++  font-weight: 600;
++  line-height: 13px;
++  text-align: center;
+   white-space: nowrap;
+ }
+-/* Batch SIMPLE-5, B5: the one rain line, its own row (bars, when rain is due within 2 h, then the words). Absent, no row. */
+-.hwtile__rainnow {
+-  grid-area: rain;
++.hwtile__tline {
++  fill: none;
++  stroke-width: 2.5;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++}
++/* The line's tint by temperature (src/core/weatherCurve.ts tempTint): cold blue, teal, amber. */
++.hwtile__stop--cold {
++  stop-color: var(--temp-cold);
++}
++.hwtile__stop--mild {
++  stop-color: var(--temp-mild);
++}
++.hwtile__stop--warm {
++  stop-color: var(--temp-warm);
++}
++.hwtile__night {
++  fill: rgb(0 0 20 / 0.3);
++}
++.hwtile__sunline {
++  stroke: var(--sun);
++  stroke-width: 1.2;
++  stroke-dasharray: 3 3;
++  opacity: 0.85;
++}
++.hwtile__wetbar {
++  fill: var(--tide);
++  opacity: 0.85;
++}
++.hwtile__nowdot {
++  fill: var(--white);
++  stroke: var(--black);
++  stroke-width: 1.5;
++}
++/*
++ * The chips under the hours: the rain's timing (the radar's line when it has one) and the fog. Absent, no row.
++ * On a short screen (Safari's bars up, 390 x 664) the row gives way so the tiles under keep their pictures
++ * (home fit): the wet hours are still the bars under the line, and a rain due or fog now is the gold card's and
++ * the alert strip's to say.
++ */
++@media (max-height: 700px) {
++  .hwtile__chips {
++    display: none;
++  }
++}
++.hwtile__chips {
+   display: flex;
++  flex-wrap: wrap;
++  gap: 6px;
++  min-width: 0;
++}
++.hwtile__chip {
++  display: inline-flex;
+   align-items: center;
+-  gap: 8px;
++  gap: 6px;
+   min-width: 0;
++  max-width: 100%;
++  min-height: 24px;
++  padding: 3px 10px;
++  border-radius: 999px;
++  background-color: rgb(255 255 255 / 0.14);
+   color: var(--white);
+-  font-size: var(--text-md);
++  font-size: var(--text-sm);
+   font-weight: 700;
+   line-height: 1.25;
+ }
+ .hwtile__rainbars {
+   flex: none;
+-  width: 64px;
+-  height: 16px;
++  width: 48px;
++  height: 14px;
+ }
+ .hwtile__rainbar {
+   fill: rgb(255 255 255 / 0.3);
+@@ -1192,11 +1294,26 @@
+     gap: 8px;
+   }
+   .hwtile__temp {
+-    font-size: 2rem;
++    font-size: 1.75rem;
+   }
+-  /* SIMPLE-8, 4.9: on a short screen a little more of the H/L line's height back. */
++  /*
++   * SIMPLE-8, 4.9 / POLISH-3b 5: on a short screen the Weather tile gives back its air, so the tiles under it keep
++   * their pictures (home fit at 390 x 664): tighter edges, and the WEATHER label goes (the number, the sky's icon
++   * and word say what the tile is; the tile's button still names it).
++   */
+   .hwtile {
+-    padding-block: 6px;
++    gap: 1px;
++    padding-block: 3px;
++  }
++  .hwtile__at {
++    line-height: 1.1;
++  }
++  .hwtile > .hwtile__main > .htile__label {
++    display: none;
++  }
++  .hwtile__nowicon {
++    width: 24px;
++    height: 24px;
+   }
+   .hmoment {
+     min-height: 48px;
+@@ -1433,6 +1550,60 @@
+ .hpic__tidenow {
+   fill: var(--white);
+ }
++/*
++ * POLISH-3b 6: the Tide tile's scrub. The drawing sits over the tile's one
++ * button so a finger on it is the drawing's: on the line (a 44 px target,
++ * src/core/tideScrub.ts onHandle) it drags the line and the readout follows;
++ * elsewhere a sideways swipe is the next tide day. pan-y: up and down stay the
++ * page's, a sideways drag never scrolls it. A tap still opens the Tide page.
++ */
++.hpic--scrub {
++  position: relative;
++  z-index: 1;
++  touch-action: pan-y;
++  cursor: pointer;
++}
++.hpic__tidenight {
++  fill: rgb(0 0 20 / 0.32);
++}
++.hpic__tidescrub {
++  stroke: rgb(255 255 255 / 0.45);
++  stroke-width: 1.5px;
++  stroke-dasharray: 2 3;
++  vector-effect: non-scaling-stroke;
++}
++.hpic__tidescrub--on {
++  stroke: var(--white);
++  stroke-dasharray: none;
++}
++.hpic__readout {
++  position: absolute;
++  top: 0;
++  left: 0;
++  max-width: 100%;
++  overflow: hidden;
++  color: var(--white);
++  font-weight: 700;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++.hpic__days {
++  position: absolute;
++  top: 2px;
++  right: 2px;
++  display: flex;
++  gap: 3px;
++  pointer-events: none;
++}
++.hpic__daydot {
++  width: 5px;
++  height: 5px;
++  border-radius: 50%;
++  background-color: rgb(255 255 255 / 0.35);
++}
++.hpic__daydot--on {
++  background-color: var(--white);
++}
+ .hpic__moonmark {
+   fill: var(--moon-face);
+ }
+@@ -1832,35 +2003,16 @@
+   white-space: nowrap;
+ }
+ 
+-/* SIMPLE-8, 4.1: where the big number came from, quietly, under it: "Oceana · 7:35 AM", or "forecast". */
+-.hwtile__src {
+-  max-width: 100%;
+-  margin-top: 2px;
+-  font-size: var(--text-xs);
++/* SIMPLE-8, 4.9 / POLISH-3b 5: the day's high and low at the header's right, smaller and dimmer: "H 53° · L 45°". */
++.hwtile__hl {
++  flex: none;
++  margin-left: auto;
++  font-size: var(--text-sm);
+   font-weight: var(--weight-normal);
+   line-height: 1.2;
+   white-space: nowrap;
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+   opacity: 0.85;
+ }
+-/* SIMPLE-8, 4.1: on a short screen (Safari's bars up, 390 × 664) the line would push the tiles below out of their words (home fit); the number's aria-label still says it. */
+-@media (max-height: 700px) {
+-  .hwtile__src {
+-    display: none;
+-  }
+-}
+-
+-/* SIMPLE-8, 4.9: the day's high and low under the big number, smaller and dimmer: "H 53° · L 45°". */
+-.hwtile__hl {
+-  /* Tight under the number: the line must not make the tile taller than the hours beside it need (home fit at 390 x 664 and at the largest text). The number is digits and a degree sign, no descenders, so the bottom of its line box is empty: the line rises into it. */
+-  margin-top: -4px;
+-  font-size: var(--text-xs);
+-  font-weight: var(--weight-normal);
+-  line-height: 1;
+-  white-space: nowrap;
+-  opacity: 0.75;
+-}
+ 
+ /*
+  * SIMPLE-8b 1.3: Shoot mode's door into the planner, under the tiles, and Your
+diff --git a/src/styles/tide-day.css b/src/styles/tide-day.css
+index 76f2e55..8481431 100644
+--- a/src/styles/tide-day.css
++++ b/src/styles/tide-day.css
+@@ -215,3 +215,64 @@
+ .tday__foot {
+   text-align: center;
+ }
++
++/*
++ * POLISH-3b 6: under the Tide page's 6 AM to 6 AM curve, the day's four turns
++ * two by two, then the shoot chips (src/components/TideDays.tsx).
++ */
++.tdays__grid {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 8px;
++  margin: 8px 0 0;
++  padding: 0;
++  list-style: none;
++}
++.tdays__cell {
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  min-width: 0;
++  padding: 8px 10px;
++  border-radius: 14px;
++  background-color: rgb(255 255 255 / 0.08);
++}
++.tdays__kind {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  color: var(--grey-1);
++  font-size: var(--text-sm);
++  font-weight: 700;
++}
++.tdays__icon {
++  flex: none;
++}
++.tdays__time {
++  color: var(--white);
++  font-size: var(--text-lg);
++  font-weight: 800;
++  white-space: nowrap;
++}
++.tdays__feet {
++  color: var(--tide);
++  font-size: var(--text-sm);
++  font-weight: 600;
++}
++.tdays__chips {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 6px;
++  margin: 8px 0 0;
++}
++.tdays__chip {
++  display: inline-flex;
++  align-items: center;
++  min-height: 28px;
++  padding: 4px 12px;
++  border-radius: 999px;
++  background-color: rgb(255 255 255 / 0.12);
++  color: var(--white);
++  font-size: var(--text-sm);
++  font-weight: 700;
++}
+diff --git a/src/styles/tokens.css b/src/styles/tokens.css
+index 6827732..59d69f5 100644
+--- a/src/styles/tokens.css
++++ b/src/styles/tokens.css
+@@ -148,6 +148,11 @@
+   --light-back: #d08a5a; /* backlit, shooting into the sun */
+   --sun: #ffd54a; /* current sun bearing */
+   --tide: #6cc4ff; /* the water: the tide curve and the glass mornings (Tide sheet) */
++  /* POLISH-3b 5: the Home weather tile's temperature line, tinted by the hour's temperature (src/core/weatherCurve.ts tempTint), and its cloud icons. */
++  --temp-cold: #7ab6ff; /* under 10 °C */
++  --temp-mild: #5fd6c4; /* 10 to 20 °C, teal (not the chrome's #2dd4bf) */
++  --temp-warm: #ffb24a; /* 20 °C and over, amber */
++  --cloud-grey: #d4d9e1; /* an hour's cloud or fog icon */
+   /*
+    * THE MAP TIMELINE BAR (Batch DRONE, Section 3; board Wind_Bar_7): the wind
+    * bars by knots, 0 / 7 / 12 / 17 / 25+ (src/core/layerTimeline.ts
+diff --git a/tests/tideScrub.test.ts b/tests/tideScrub.test.ts
+new file mode 100644
+index 0000000..cdafc8d
+--- /dev/null
++++ b/tests/tideScrub.test.ts
+@@ -0,0 +1,162 @@
++import { describe, expect, it } from 'vitest'
++import type { TideExtreme } from '../src/core/tide.ts'
++import { DAY_SWIPE_PX, onHandle, pageReadoutWords, SCRUB_HANDLE_PX, shootChips, spanCurve, spanTurns, swipeStep, tableCovers, tideDayChips, tideDayOf, tideDaySpan, tideLevel, tideReadout, tileDays, tileReadoutWords, timeAtX, xOfTime } from '../src/core/tideScrub.ts'
++import { formatClock, formatShortClock } from '../src/core/timezone.ts'
++import { tideHeight } from '../src/core/tideWindow.ts'
++
++/* POLISH-3b 6: the tide scrub's readouts, worked out in core from the one table. */
++const TZ = 'America/New_York'
++const H = 3_600_000
++const T = (iso: string) => new Date(iso)
++/* Virginia Beach-like turns around Sat 27 Dec 2026 (EST, UTC-5). */
++const TURNS: TideExtreme[] = [
++  { at: T('2026-12-27T06:10:00Z'), feet: 3.4, kind: 'high' },
++  { at: T('2026-12-27T12:20:00Z'), feet: 0.1, kind: 'low' },
++  { at: T('2026-12-27T18:30:00Z'), feet: 3.0, kind: 'high' },
++  { at: T('2026-12-28T00:40:00Z'), feet: 0.3, kind: 'low' },
++  { at: T('2026-12-28T06:50:00Z'), feet: 3.3, kind: 'high' },
++  { at: T('2026-12-28T13:00:00Z'), feet: 0.0, kind: 'low' },
++  { at: T('2026-12-28T19:10:00Z'), feet: 3.1, kind: 'high' },
++  { at: T('2026-12-29T01:20:00Z'), feet: 0.2, kind: 'low' },
++  { at: T('2026-12-29T07:30:00Z'), feet: 3.2, kind: 'high' },
++  { at: T('2026-12-29T13:40:00Z'), feet: 0.1, kind: 'low' },
++  { at: T('2026-12-29T19:50:00Z'), feet: 3.0, kind: 'high' },
++  { at: T('2026-12-30T02:00:00Z'), feet: 0.3, kind: 'low' },
++  { at: T('2026-12-30T08:10:00Z'), feet: 3.2, kind: 'high' },
++  { at: T('2026-12-30T14:20:00Z'), feet: 0.1, kind: 'low' },
++]
++const short = (d: Date) => formatShortClock(d, TZ)
++const ft = (f: number) => tideHeight(f, 'ft')
++
++describe('the tide day: 6 AM to 6 AM', () => {
++  it('a span runs from the venue\'s 6 AM to the next 6 AM', () => {
++    const s = tideDaySpan('2026-12-27', TZ)!
++    expect(s.from.toISOString()).toBe('2026-12-27T11:00:00.000Z')
++    expect(s.to.toISOString()).toBe('2026-12-28T11:00:00.000Z')
++  })
++  it('before 6 AM it is still the day before\'s', () => {
++    expect(tideDayOf(T('2026-12-27T10:30:00Z'), TZ)).toBe('2026-12-26')
++    expect(tideDayOf(T('2026-12-27T11:30:00Z'), TZ)).toBe('2026-12-27')
++  })
++  it('the chips: Today, then the weekdays', () => {
++    expect(tideDayChips('2026-12-27').map((c) => c.label)).toEqual(['Today', 'Mon', 'Tue', 'Wed', 'Thu'])
++    expect(tideDayChips('2026-12-25').map((c) => c.label)).toEqual(['Today', 'Sat', 'Sun', 'Mon', 'Tue'])
++  })
++})
++
++describe('the water under the finger', () => {
++  it('at a turn it is the turn\'s height; between turns a half cosine, mid-way the mean', () => {
++    expect(tideLevel(TURNS[1].at, TURNS)).toBeCloseTo(0.1, 6)
++    const mid = new Date((TURNS[1].at.getTime() + TURNS[2].at.getTime()) / 2)
++    expect(tideLevel(mid, TURNS)).toBeCloseTo(1.55, 6)
++    expect(tideLevel(T('2026-12-20T00:00:00Z'), TURNS)).toBeNull()
++  })
++  it('the table\'s own curve wins where it reaches', () => {
++    const curve = [{ at: T('2026-12-27T12:00:00Z'), feet: 9 }, { at: T('2026-12-27T13:00:00Z'), feet: 11 }]
++    expect(tideLevel(T('2026-12-27T12:30:00Z'), TURNS, curve)).toBe(10)
++  })
++  it('a share across a span is a time, held to the span', () => {
++    const s = tideDaySpan('2026-12-27', TZ)!
++    expect(timeAtX(s.from, s.to, 0.5).toISOString()).toBe('2026-12-27T23:00:00.000Z')
++    expect(timeAtX(s.from, s.to, 1.7).getTime()).toBe(s.to.getTime())
++    expect(xOfTime(s.from, s.to, timeAtX(s.from, s.to, 0.25))).toBeCloseTo(0.25, 9)
++  })
++})
++
++describe('the readouts', () => {
++  const at = T('2026-12-27T21:10:00Z') // 4:10 PM, falling from the 1:30 PM high toward the 7:40 PM low
++  it('the tile: "4:10p · 1.6 ft · falling"', () => {
++    const r = tideReadout(at, TURNS, [], true)
++    expect(r.dir).toBe('falling')
++    expect(r.next?.kind).toBe('low')
++    expect(tileReadoutWords(r, short, ft)).toBe(`4:10p · ${ft(tideLevel(at, TURNS)!)} · falling`)
++  })
++  it('the page: the way and height big, the time and the next turn under', () => {
++    const r = tideReadout(at, TURNS, [], true)
++    const w = pageReadoutWords(r, 'Sat', (d) => formatClock(d, TZ), ft)
++    expect(w.value).toMatch(/^Falling · \d\.\d ft$/)
++    expect(w.sub).toBe('Sat at 4:10 PM · low in 3 h 30 min')
++    /* The gesture audit reads the headline for " at 4:10 PM" (scripts/audit-gestures.mjs). */
++    expect(w.sub).toMatch(/ at \d{1,2}:\d{2}\s?[AP]M/)
++  })
++  it('a model tide (EOT20): the time and the way, never a height', () => {
++    const r = tideReadout(at, TURNS, [], false)
++    expect(r.feet).toBeNull()
++    expect(tileReadoutWords(r, short, ft)).toBe('4:10p · falling')
++    expect(pageReadoutWords(r, 'Today', (d) => formatClock(d, TZ), ft).value).toBe('Falling')
++  })
++  it('near a turn the water is turning', () => {
++    expect(tideReadout(new Date(TURNS[2].at.getTime() + 5 * 60_000), TURNS, [], true).dir).toBe('slack')
++    expect(tileReadoutWords(tideReadout(new Date(TURNS[2].at.getTime() + 5 * 60_000), TURNS, [], false), short, ft)).toMatch(/turning$/)
++  })
++})
++
++describe('the finger: one thumb, a 44 px line, a swipe for the day', () => {
++  it('on the line within half of 44 px', () => {
++    expect(SCRUB_HANDLE_PX).toBeGreaterThanOrEqual(44)
++    expect(onHandle(100, 122)).toBe(true)
++    expect(onHandle(100, 123)).toBe(false)
++  })
++  it('a swipe left is the next day, right the one before; short or up-and-down is nothing', () => {
++    expect(swipeStep(-DAY_SWIPE_PX, 3)).toBe(1)
++    expect(swipeStep(DAY_SWIPE_PX + 10, -5)).toBe(-1)
++    expect(swipeStep(-DAY_SWIPE_PX + 1, 0)).toBe(0)
++    expect(swipeStep(-60, 80)).toBe(0)
++  })
++})
++
++describe('the tile\'s days and the page\'s grid', () => {
++  it('today\'s window, then the next two tide days the table reaches across', () => {
++    const now = T('2026-12-27T15:00:00Z')
++    const d = tileDays(TURNS, now, TZ)
++    expect(d.map((x) => x.label)).toEqual(['Today', 'Mon', 'Tue'])
++    expect(d[0].to.getTime() - d[0].from.getTime()).toBe(12 * H)
++    /* A table that stops short offers no day it cannot draw. */
++    expect(tileDays(TURNS.slice(0, 10), now, TZ).map((x) => x.label)).toEqual(['Today', 'Mon'])
++    expect(tableCovers(TURNS, d[2].from, d[2].to)).toBe(true)
++  })
++  it('the day\'s four turns, in order, no repeats', () => {
++    const s = tideDaySpan('2026-12-27', TZ)!
++    const g = spanTurns([...TURNS, TURNS[2]], s.from, s.to)
++    expect(g.map((t) => t.at.toISOString())).toEqual(['2026-12-27T12:20:00.000Z', '2026-12-27T18:30:00.000Z', '2026-12-28T00:40:00.000Z', '2026-12-28T06:50:00.000Z'])
++  })
++  it('the curve over a span: a sample each 15 min, shares 0 to 1', () => {
++    const s = tideDaySpan('2026-12-27', TZ)!
++    const c = spanCurve(TURNS, [], s.from, s.to)
++    expect(c).toHaveLength(97)
++    expect(c[0].x).toBe(0)
++    expect(c[96].x).toBe(1)
++  })
++})
++
++describe('the shoot chips', () => {
++  it('the sunset with the water\'s way then', () => {
++    const sunset = T('2026-12-27T21:53:00Z')
++    expect(shootChips({ sunset, extremes: TURNS, noon: T('2026-12-27T17:00:00Z'), clock: short })[0]).toBe('Sunset 4:53p · falling tide')
++    /* The table does not reach it: no chip. */
++    expect(shootChips({ sunset, extremes: TURNS.slice(0, 2), noon: T('2026-12-27T17:00:00Z'), clock: short }).some((c) => c.startsWith('Sunset'))).toBe(false)
++  })
++  it('a full moon is a bigger range; a half moon a smaller one; between, nothing', () => {
++    /* Full moon 24 Dec 2026 (01:28 UTC); first quarter 18 Dec; between on 21 Dec. */
++    expect(shootChips({ sunset: null, extremes: [], noon: T('2026-12-24T17:00:00Z'), clock: short })).toEqual(['Full moon · bigger range'])
++    expect(shootChips({ sunset: null, extremes: [], noon: T('2026-12-18T05:00:00Z'), clock: short })).toEqual(['Half moon · smaller range'])
++    expect(shootChips({ sunset: null, extremes: [], noon: T('2026-12-21T12:00:00Z'), clock: short })).toEqual([])
++  })
++})
++
++describe('the Tide page\'s days', () => {
++  it('a chip for each day the table reaches across, Today first', async () => {
++    const { tideDayTabs } = await import('../src/core/tideScrub.ts')
++    expect(tideDayTabs('2026-12-27', TURNS, TZ).map((t) => t.label)).toEqual(['Today', 'Mon', 'Tue'])
++    expect(tideDayTabs('2026-12-27', TURNS, TZ)[0].id).toBe('2026-12-27')
++  })
++  it('the samples: the table\'s curve where it reaches across the day, else worked out between the turns', async () => {
++    const { daySamples } = await import('../src/core/tideScrub.ts')
++    const s = tideDaySpan('2026-12-28', TZ)!
++    const long = [{ at: new Date(s.from.getTime() - H), feet: 1 }, { at: new Date(s.to.getTime() + H), feet: 2 }]
++    expect(daySamples(TURNS, long, s.from, s.to)).toEqual(long)
++    const worked = daySamples(TURNS, [], s.from, s.to)
++    expect(worked).toHaveLength(24 * 6 + 1)
++    expect(worked[0].feet).toBeCloseTo(tideLevel(s.from, TURNS)!, 9)
++  })
++})
+diff --git a/tests/tideTileAllSpots.test.ts b/tests/tideTileAllSpots.test.ts
+index 9f222af..dbea373 100644
+--- a/tests/tideTileAllSpots.test.ts
++++ b/tests/tideTileAllSpots.test.ts
+@@ -73,10 +73,10 @@ describe('the tile\'s sources, in order', () => {
+     expect(tideTileTurns([[], undefined, null], NOW.getTime())).toEqual([])
+     expect(tideTileNext([], NOW.getTime())).toBeNull()
+   })
+-  it('keeps 14 h back and 12 turns, in time order', () => {
++  it('keeps 14 h back and 16 turns (POLISH-3b 6: the next two tide days too), in time order', () => {
+     const many: TileTurn[] = Array.from({ length: 30 }, (_, i) => ({ at: NOW.getTime() + (i - 4) * 6.2 * 3_600_000, feet: i % 2, kind: i % 2 === 0 ? 'low' : 'high' }))
+     const out = tideTileTurns([[...many].reverse()], NOW.getTime())
+-    expect(out).toHaveLength(12)
++    expect(out).toHaveLength(16)
+     expect(out[0].at).toBeGreaterThan(NOW.getTime() - 14 * 3_600_000)
+     expect(out.every((t, i) => i === 0 || t.at > out[i - 1].at)).toBe(true)
+   })
+diff --git a/tests/weatherCurve.test.ts b/tests/weatherCurve.test.ts
+new file mode 100644
+index 0000000..a4bf154
+--- /dev/null
++++ b/tests/weatherCurve.test.ts
+@@ -0,0 +1,127 @@
++import { describe, expect, it } from 'vitest'
++import { weatherStrip } from '../src/core/homeWeather.ts'
++import { CURVE_FOOT_PX, CURVE_H_PX, CURVE_SLOT_PX, CURVE_TOP_PX, darkSlots, iconTone, labelTop, rainChip, RAIN_BAR_MAX_PX, tempTint, tileSky, weatherCurve, type CurveSlot } from '../src/core/weatherCurve.ts'
++import { formatClock } from '../src/core/timezone.ts'
++
++/* POLISH-3b 5: the Home weather tile's temperature curve, from the strip's own slots (no new data). */
++const TZ = 'America/New_York'
++const VB = { lat: 36.85, lon: -75.98 }
++const H = 3_600_000
++const T0 = Date.parse('2026-12-27T15:00:00Z') // 10 AM in Virginia Beach
++const hour = (k: number, tC: number | null, extra: Partial<CurveSlot> = {}): CurveSlot => ({ kind: 'hour', at: T0 + k * H, icon: 'cloud', tC, rainPct: null, said: true, sun: null, ...extra })
++const sun = (at: number, kind: 'sunrise' | 'sunset'): CurveSlot => ({ kind: 'sun', at, icon: null, tC: null, rainPct: null, sun: kind })
++const clock = (ms: number) => formatClock(new Date(ms), TZ).replace(/:00 /, ' ')
++
++describe('the tint: cold blue under 10 °C, teal to 20 °C, amber from 20 °C', () => {
++  it('reads the thresholds, and says nothing of no temperature', () => {
++    expect([tempTint(-3), tempTint(9.9), tempTint(10), tempTint(19.9), tempTint(20), tempTint(31)]).toEqual(['cold', 'cold', 'mild', 'mild', 'warm', 'warm'])
++    expect(tempTint(null)).toBeNull()
++    expect(tempTint(Number.NaN)).toBeNull()
++  })
++  it('the icons: sun gold, cloud light grey, rain blue, the night sky the moon\'s', () => {
++    expect(['sun', 'partly', 'cloud', 'fog', 'rain', 'drizzle', 'storm', 'moon', 'partly-night'].map((i) => iconTone(i as never))).toEqual(['sun', 'sun', 'cloud', 'cloud', 'rain', 'rain', 'rain', 'night', 'night'])
++  })
++})
++
++describe('the curve geometry', () => {
++  const slots = [hour(0, 4), hour(1, 8), hour(2, 12), hour(3, 10)]
++  const c = weatherCurve(slots, true)!
++  it('one column a slot, the point at its centre, the warmest at the top band and the coldest at the foot', () => {
++    expect(c.width).toBe(4 * CURVE_SLOT_PX)
++    expect(c.height).toBe(CURVE_H_PX)
++    expect(c.points.map((p) => p?.x)).toEqual([17, 51, 85, 119])
++    expect(c.points[2]?.y).toBe(CURVE_TOP_PX)
++    expect(c.points[0]?.y).toBe(CURVE_H_PX - CURVE_FOOT_PX)
++    expect(c.points.map((p) => p?.tint)).toEqual(['cold', 'cold', 'mild', 'mild'])
++  })
++  it('the line passes through every point, and its tint has a stop at each', () => {
++    expect(c.path.startsWith(`M17 ${CURVE_H_PX - CURVE_FOOT_PX}`)).toBe(true)
++    for (const p of c.points) expect(c.path).toContain(`${p!.x} ${p!.y}`)
++    expect(c.stops.map((s) => s.tint)).toEqual(['cold', 'cold', 'mild', 'mild'])
++    expect(c.stops[0].offset).toBeCloseTo(17 / 136, 3)
++  })
++  it('now is the first slot\'s dot only when that slot is this hour', () => {
++    expect(c.now).toEqual({ x: 17, y: CURVE_H_PX - CURVE_FOOT_PX })
++    expect(weatherCurve(slots, false)!.now).toBeNull()
++  })
++  it('an hour with no temperature has no point and breaks the line: never a zero', () => {
++    const g = weatherCurve([hour(0, 5), hour(1, null), hour(2, 7), hour(3, 9)], true)!
++    expect(g.points[1]).toBeNull()
++    expect(g.path.match(/M/g)).toHaveLength(2)
++    expect(weatherCurve([hour(0, null), hour(1, null)], true)).toBeNull()
++  })
++  it('a flat day sits mid-drawing', () => {
++    const f = weatherCurve([hour(0, 10), hour(1, 10)], true)!
++    expect(f.points[0]?.y).toBe(CURVE_TOP_PX + (CURVE_H_PX - CURVE_TOP_PX - CURVE_FOOT_PX) / 2)
++  })
++  it('the words over each point stay inside the drawing', () => {
++    for (const p of c.points) expect(labelTop(p!.y)).toBeGreaterThanOrEqual(0)
++    expect(labelTop(CURVE_TOP_PX)).toBe(1)
++  })
++})
++
++describe('dark hours, sunset dashed, rain as bars', () => {
++  /* 10a, 11a, sunset at 11:30a (a made-up strip), 12p, 1p, sunrise, 2p. */
++  const slots = [hour(0, 10), hour(1, 11), sun(T0 + 1.5 * H, 'sunset'), hour(2, 9, { icon: 'rain', rainPct: 60 }), hour(3, 8, { rainNow: false, rainPct: 25 }), sun(T0 + 3.5 * H, 'sunrise'), hour(4, 9)]
++  const c = weatherCurve(slots, true)!
++  it('dark from the sunset\'s centre to the sunrise\'s', () => {
++    expect(darkSlots(slots)).toEqual([false, false, true, true, true, false, false])
++    expect(c.nights).toEqual([{ x0: 2 * CURVE_SLOT_PX + 17, x1: 5 * CURVE_SLOT_PX + 17 }])
++  })
++  it('a night before the first sunrise is dark from the start', () => {
++    expect(darkSlots([hour(0, 5), sun(T0 + 0.5 * H, 'sunrise'), hour(1, 6)])).toEqual([true, false, false])
++  })
++  it('sunset and sunrise each a dashed line at their slot, the line through them between their hours', () => {
++    expect(c.suns).toEqual([{ x: 85, kind: 'sunset' }, { x: 187, kind: 'sunrise' }])
++    expect(c.points[2]?.tC).toBeCloseTo(10, 5)
++  })
++  it('a wet hour and an hour with a shown chance are bars, by their chance', () => {
++    expect(c.rain.map((r) => r.at)).toEqual([T0 + 2 * H, T0 + 3 * H])
++    expect(c.rain[0].h).toBeCloseTo(0.6 * RAIN_BAR_MAX_PX, 1)
++    expect(c.rain[1].h).toBeCloseTo(0.3 * RAIN_BAR_MAX_PX, 1)
++  })
++})
++
++describe('the tile\'s ground follows now\'s sky', () => {
++  it('sunny blue, overcast grey, night navy', () => {
++    expect(tileSky('sun', false)).toBe('sun')
++    expect(tileSky('partly', false)).toBe('sun')
++    expect(tileSky('cloud', false)).toBe('grey')
++    expect(tileSky('rain', false)).toBe('grey')
++    expect(tileSky('sun', true)).toBe('night')
++    expect(tileSky('moon', false)).toBe('night')
++    expect(tileSky(null, false)).toBeNull()
++  })
++})
++
++describe('the rain chip', () => {
++  const now = new Date(T0 + 10 * 60_000)
++  it('"Rain from 3 PM": the first wet hour today', () => {
++    const s = [hour(0, 10), hour(1, 10), hour(5, 9, { icon: 'rain', rainPct: 70 })]
++    expect(rainChip(s, now, TZ, clock)).toEqual({ kind: 'from', text: 'Rain from 3 PM' })
++  })
++  it('"Dry all day" only when every hour left today is known dry', () => {
++    const today = Array.from({ length: 14 }, (_, k) => hour(k, 10))
++    expect(rainChip(today, now, TZ, clock)).toEqual({ kind: 'dry', text: 'Dry all day' })
++    /* An hour the forecast did not say: no "dry". */
++    expect(rainChip([...today.slice(0, 5), hour(5, 10, { said: false }), ...today.slice(6)], now, TZ, clock)).toBeNull()
++    /* A strip kept by an older build has no `said`: no "dry" either. */
++    expect(rainChip(today.map(({ said: _s, ...x }) => x), now, TZ, clock)).toBeNull()
++  })
++  it('"Raining now", and a chance with no wet hour', () => {
++    expect(rainChip([hour(0, 10, { rainNow: true, icon: 'rain' })], now, TZ, clock)).toEqual({ kind: 'now', text: 'Raining now' })
++    expect(rainChip([hour(0, 10), hour(4, 10, { rainPct: 30 }), hour(6, 10, { rainPct: 20 })], now, TZ, clock)).toEqual({ kind: 'chance', text: 'Rain 30% at 2 PM' })
++  })
++  it('in the evening, "Dry tonight"', () => {
++    const late = new Date(Date.parse('2026-12-27T23:10:00Z'))
++    const s = Array.from({ length: 5 }, (_, k) => ({ ...hour(0, 8), at: Date.parse('2026-12-27T23:00:00Z') + k * H }))
++    expect(rainChip(s, late, TZ, clock)?.text).toBe('Dry tonight')
++  })
++})
++
++describe('the strip says when the forecast said an hour\'s chance (homeWeather weatherStrip `said`)', () => {
++  it('said for a stated chance, not for one the forecast left out', () => {
++    const s = weatherStrip({ now: new Date(T0), timeZone: TZ, ...VB, hours: 3, hour: (_t, _f, at) => ({ icon: 'cloud', tC: 10, rainPct: at === T0 + H ? null : 5 }) }).filter((x) => x.kind === 'hour')
++    expect(s.map((x) => x.said)).toEqual([true, false, true])
++  })
++})
+diff --git a/tests/weatherTileColumns.test.ts b/tests/weatherTileColumns.test.ts
+index 378edbd..70e11a2 100644
+--- a/tests/weatherTileColumns.test.ts
++++ b/tests/weatherTileColumns.test.ts
+@@ -1,12 +1,16 @@
+ import { readFileSync } from 'node:fs'
+ import { describe, expect, it } from 'vitest'
++import { CURVE_H_PX, CURVE_SHORT_H_PX, CURVE_SLOT_PX } from '../src/core/weatherCurve.ts'
+ 
+ /*
+- * THE WEATHER TILE ON A SMALL SCREEN (SIMPLE-8d-2c, 3; 22 Dec, 320 px: "WEATHER" ran into the strip's "Now",
+- * "H 59° · L 59°" into the first hour's "59°"). Six 34 px slots and the 8 px gap left the number's column
+- * 48 px of a 288 px tile. A tile whose content box is under 300 px (a screen under 360 px) shows five slots,
+- * read from the tile's own width by a container query (src/styles/home-tiles.css). These are the sums the CSS
+- * makes; scripts/audit-home-fit.mjs (OVERLAP) measures the words on screen.
++ * THE WEATHER TILE ON A SMALL SCREEN. Until POLISH-3b 5 the number sat in a
++ * column beside six (or, under 300 px of box, five) hour slots, and the sums
++ * kept the number's column 80 px or more (SIMPLE-8d-2c, 3; 22 Dec, 320 px:
++ * "WEATHER" ran into the strip's "Now"). "B with colour" puts the header
++ * across the tile and the hours under it, as wide as the tile: no column to
++ * starve, and more hours on show. These are the sums the CSS makes;
++ * scripts/audit-home-fit.mjs (OVERLAP, the strip's slots) measures the words
++ * on screen.
+  */
+ const css = readFileSync('src/styles/home-tiles.css', 'utf8')
+ const px = (re: RegExp) => {
+@@ -15,36 +19,27 @@ const px = (re: RegExp) => {
+   return Number(m[1])
+ }
+ const SLOT = px(/\.hwtile \{\s*--hslot: (\d+)px;/)
+-const GAP = px(/\.hwtile \{[^}]*column-gap: (\d+)px;/)
+ const PAD = px(/\.hwtile \{[^}]*padding: \d+px (\d+)px \d+px \d+px;/) + px(/\.hwtile \{[^}]*padding: \d+px \d+px \d+px (\d+)px;/)
+ const BORDER = 2 * px(/\.hwtile \{[^}]*border: (\d+)px solid/)
+ const GUTTERS = 2 * px(/\.homep \{[^}]*padding-inline: (\d+)px;/)
+-const narrow = /@container hwtile \(max-width: ([\d.]+)px\) \{\s*\.hwtile__strip \{\s*width: calc\((\d) \* var\(--hslot\)\);/.exec(css)
+-/** The tile's content box and the number's column on a screen `w` px wide, with the slots the CSS gives it. */
+-const tile = (w: number) => {
+-  const box = w - GUTTERS - PAD - BORDER
+-  const slots = narrow !== null && box <= Number(narrow[1]) ? Number(narrow[2]) : 6
+-  return { box, slots, main: box - GAP - slots * SLOT }
+-}
++/** Whole hour slots on show on a screen `w` px wide: the strip is the tile's whole content box. */
++const slots = (w: number) => Math.floor((w - GUTTERS - PAD - BORDER) / SLOT)
+ 
+ describe('the Weather tile on a small screen', () => {
+-  it('reads its own width: the tile is the container, five slots under 300 px', () => {
+-    expect(css).toMatch(/\.hwtile \{\s*container: hwtile \/ inline-size;/)
+-    expect(narrow).not.toBeNull()
+-    expect(Number(narrow![2])).toBe(5)
+-  })
+-
+-  it('320 px: five slots, the number 82 px (48 before)', () => {
+-    expect(tile(320)).toEqual({ box: 260, slots: 5, main: 82 })
+-    expect(260 - GAP - 6 * SLOT).toBe(48)
++  it('is its own container, and the strip is the tile\'s width (no column beside the number)', () => {
++    expect(css).toMatch(/\.hwtile \{\s*--hslot: \d+px;\s*container: hwtile \/ inline-size;/)
++    expect(css).toMatch(/\.hwtile__strip \{\s*position: relative;\s*width: 100%;/)
++    expect(css).not.toMatch(/grid-template-areas:\s*'main strip'/)
+   })
+ 
+-  it('360 px and wider keep six slots', () => {
+-    for (const w of [360, 375, 390, 412]) expect(tile(w).slots, `${w} px`).toBe(6)
+-    expect(tile(359).slots).toBe(5)
++  it('the curve is laid out on the CSS\'s own columns: CURVE_SLOT_PX is --hslot, CURVE_H_PX the plot\'s height', () => {
++    expect(SLOT).toBe(CURVE_SLOT_PX)
++    expect(px(/\.hwtile__plot \{[^}]*height: (\d+)px;/)).toBe(CURVE_H_PX)
++    expect(px(/\.hwtile\[data-short\] \.hwtile__plot \{\s*height: (\d+)px;/)).toBe(CURVE_SHORT_H_PX)
+   })
+ 
+-  it('every screen from 320 px leaves the number 80 px or more', () => {
+-    for (let w = 320; w <= 430; w += 1) expect(tile(w).main, `${w} px`).toBeGreaterThanOrEqual(80)
++  it('seven whole hours or more on show from 320 px; nine at 390 px', () => {
++    for (let w = 320; w <= 430; w += 1) expect(slots(w), `${w} px`).toBeGreaterThanOrEqual(7)
++    expect(slots(390)).toBe(9)
+   })
+ })

@@ -1,0 +1,710 @@
+diff --git a/measurements/replay/korf-metars-2026-12-25.txt b/measurements/replay/korf-metars-2026-12-25.txt
+new file mode 100644
+index 0000000..33072b6
+--- /dev/null
++++ b/measurements/replay/korf-metars-2026-12-25.txt
+@@ -0,0 +1,25 @@
++station,valid,metar
++ORF,2026-12-25 00:47,KORF 250047Z 23008KT 6SM RA BR SCT011 BKN019 OVC023 16/15 A2970 RMK AO2 SLP056 P0013 T01560150
++ORF,2026-12-25 01:51,KORF 250151Z 23010KT 8SM RA FEW013 BKN046 OVC055 16/15 A2969 RMK AO2 SLP052 P0002 T01560150
++ORF,2026-12-25 02:51,KORF 250251Z 23010KT 9SM -RA SCT010 BKN026 OVC050 15/14 A2969 RMK AO2 SLP052 P0004 60019 T01500144 51006
++ORF,2026-12-25 03:51,KORF 250351Z 24008KT 10SM -RA FEW010 BKN065 OVC075 14/14 A2967 RMK AO2 SLP048 P0007 T01440139
++ORF,2026-12-25 04:51,KORF 250451Z 25010G18KT 6SM RA BR BKN009 BKN021 OVC070 13/12 A2970 RMK AO2 SLP058 P0009 T01280122 402280128
++ORF,2026-12-25 05:51,KORF 250551Z 25007KT 10SM -RA SCT015 BKN024 OVC080 12/11 A2969 RMK AO2 SLP054 P0005 60040 T01170106 10167 20117 53002
++ORF,2026-12-25 06:51,KORF 250651Z 25008KT 10SM -RA FEW010 BKN036 OVC080 12/11 A2970 RMK AO2 SLP056 P0003 T01170106
++ORF,2026-12-25 07:51,KORF 250751Z 23010G16KT 9SM -RA BKN009 OVC014 12/11 A2970 RMK AO2 RAE0656B37 SLP056 P0000 T01170106
++ORF,2026-12-25 08:51,KORF 250851Z 26013G27KT 230V310 6SM -RA BR SCT012 BKN016 OVC022 12/11 A2973 RMK AO2 PK WND 26027/0851 RAE13B47 SLP065 P0000 60003 T01170106 53010
++ORF,2026-12-25 09:51,KORF 250951Z 29008G21KT 250V330 10SM SCT020 BKN034 OVC045 08/05 A2978 RMK AO2 PK WND 28026/0853 RAE09 SLP085 P0001 T00830050
++ORF,2026-12-25 10:51,KORF 251051Z 29008G18KT 240V320 10SM BKN016 OVC023 07/03 A2988 RMK AO2 SLP116 T00720033
++ORF,2026-12-25 11:51,KORF 251151Z 27010G20KT 10SM BKN025 OVC037 07/03 A2992 RMK AO2 SLP132 60004 70111 T00670028 10122 20067 51047
++ORF,2026-12-25 12:51,KORF 251251Z 27010G21KT 250V320 10SM BKN028 06/M01 A2997 RMK AO2 SLP149 T00561006
++ORF,2026-12-25 13:51,KORF 251351Z 27012G21KT 240V300 10SM BKN038 06/M02 A3002 RMK AO2 PRESRR SLP164 T00561017
++ORF,2026-12-25 14:51,KORF 251451Z 28010G19KT 240V330 10SM CLR 06/M04 A3006 RMK AO2 SLP178 T00561044 51046
++ORF,2026-12-25 15:51,KORF 251551Z VRB06G18KT 10SM FEW045 06/M05 A3007 RMK AO2 SLP183 T00561050
++ORF,2026-12-25 16:51,KORF 251651Z AUTO 26011G23KT 10SM SCT049 05/M07 A3008 RMK AO2 SLP184 T00501067
++ORF,2026-12-25 17:51,KORF 251751Z AUTO 26007G23KT 230V330 10SM BKN050 06/M07 A3008 RMK AO2 SLP187 T00561067 10067 20044 51009
++ORF,2026-12-25 18:51,KORF 251851Z AUTO 28006G20KT 10SM FEW055 06/M07 A3011 RMK AO2 SLP195 T00611072
++ORF,2026-12-25 19:51,KORF 251951Z AUTO 26007G17KT 10SM CLR 07/M08 A3014 RMK AO2 PK WND 23030/1925 SLP206 T00671078
++ORF,2026-12-25 20:51,KORF 252051Z AUTO 27011G20KT 10SM CLR 06/M09 A3017 RMK AO2 SLP217 T00611089 53030
++ORF,2026-12-25 21:51,KORF 252151Z AUTO 26008G16KT 10SM CLR 06/M09 A3020 RMK AO2 SLP226 T00561089
++ORF,2026-12-25 22:51,KORF 252251Z AUTO 26006KT 10SM CLR 06/M08 A3023 RMK AO2 SLP236 T00561078
++ORF,2026-12-25 23:51,KORF 252351Z AUTO 26005KT 10SM CLR 05/M07 A3025 RMK AO2 SLP244 T00501072 10067 20050 51027
+diff --git a/measurements/replay/sky-2026-12-25-norfolk-sunset-runs.json b/measurements/replay/sky-2026-12-25-norfolk-sunset-runs.json
+new file mode 100644
+index 0000000..8ff27f1
+--- /dev/null
++++ b/measurements/replay/sky-2026-12-25-norfolk-sunset-runs.json
+@@ -0,0 +1 @@
++{"ran": "2026-12-27", "source": "Open-Meteo Single Runs API, one run per model: the runs a page at 16:43 GMT (11:43 AM EST) had", "runs": {"gfs_hrrr": "2026-12-25T15:00", "gfs_seamless": "2026-12-25T12:00", "ecmwf_ifs025": "2026-12-25T06:00", "icon_seamless": "2026-12-25T06:00", "gem_seamless": "2026-12-25T12:00"}, "urls": ["https://single-runs-api.open-meteo.com/v1/forecast?latitude=36.85%2C36.74%2C36.63%2C36.41%2C36.19%2C35.96%2C35.50%2C35.04%2C37.08%2C36.85&longitude=-76.29%2C-76.54%2C-76.78%2C-77.27%2C-77.75%2C-78.23%2C-79.19%2C-80.13%2C-76.12%2C-75.95&hourly=cloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high&models=gfs_hrrr&run=2026-12-25T15:00&forecast_hours=24&timezone=GMT", "https://single-runs-api.open-meteo.com/v1/forecast?latitude=36.85%2C36.74%2C36.63%2C36.41%2C36.19%2C35.96%2C35.50%2C35.04%2C37.08%2C36.85&longitude=-76.29%2C-76.54%2C-76.78%2C-77.27%2C-77.75%2C-78.23%2C-79.19%2C-80.13%2C-76.12%2C-75.95&hourly=cloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high&models=gfs_seamless&run=2026-12-25T12:00&forecast_hours=24&timezone=GMT", "https://single-runs-api.open-meteo.com/v1/forecast?latitude=36.85%2C36.74%2C36.63%2C36.41%2C36.19%2C35.96%2C35.50%2C35.04%2C37.08%2C36.85&longitude=-76.29%2C-76.54%2C-76.78%2C-77.27%2C-77.75%2C-78.23%2C-79.19%2C-80.13%2C-76.12%2C-75.95&hourly=cloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high&models=ecmwf_ifs025&run=2026-12-25T06:00&forecast_hours=24&timezone=GMT", "https://single-runs-api.open-meteo.com/v1/forecast?latitude=36.85%2C36.74%2C36.63%2C36.41%2C36.19%2C35.96%2C35.50%2C35.04%2C37.08%2C36.85&longitude=-76.29%2C-76.54%2C-76.78%2C-77.27%2C-77.75%2C-78.23%2C-79.19%2C-80.13%2C-76.12%2C-75.95&hourly=cloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high&models=icon_seamless&run=2026-12-25T06:00&forecast_hours=24&timezone=GMT", "https://single-runs-api.open-meteo.com/v1/forecast?latitude=36.85%2C36.74%2C36.63%2C36.41%2C36.19%2C35.96%2C35.50%2C35.04%2C37.08%2C36.85&longitude=-76.29%2C-76.54%2C-76.78%2C-77.27%2C-77.75%2C-78.23%2C-79.19%2C-80.13%2C-76.12%2C-75.95&hourly=cloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high&models=gem_seamless&run=2026-12-25T12:00&forecast_hours=24&timezone=GMT"], "venue": {"lat": 36.85, "lon": -76.29}, "name": "Norfolk", "date": "2026-12-25", "kind": "sunset", "event": "2026-12-25T21:54:36.788Z", "azimuth": 240.99, "page": "2026-12-25T16:43:00Z", "hour": "2026-12-25T22:00", "payload": [{"latitude": 36.846577, "longitude": -76.2911, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [0, 0, 2, 0, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 2, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [0, 0, 0, 0, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 3, 3, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [17, 7, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 32, 68, 47, 29, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 36.72575, "longitude": -76.53374, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [0, 0, 4, 7, 14, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [2, 0, 2, 12, 7, 3, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 46, 46, 28, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 36.630703, "longitude": -76.768074, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [0, 0, 0, 4, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [0, 3, 1, 5, 2, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 4, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [6, 45, 37, 5, 21, 8, 12, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 36.418774, "longitude": -77.27494, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [0, 2, 3, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [0, 2, 3, 0, 2, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4, 4, 5, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 2, 5, 6, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 23, 10, 0, 24, 12, 6, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 36.1989, "longitude": -77.74627, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [1, 13, 4, 2, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [4, 3, 0, 4, 6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [21, 27, 14, 23, 24, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 35.950756, "longitude": -78.22172, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [1, 0, 14, 11, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [7, 23, 2, 11, 5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 1, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 9, 17, 27, 15, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 35.506863, "longitude": -79.18248, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [0, 0, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [0, 0, 5, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 5, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 35.028625, "longitude": -80.13797, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 3, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [0, 0, 0, 5, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 4, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 26, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 37.090527, "longitude": -76.11513, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [3, 17, 8, 0, 20, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [53, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [34, 23, 7, 3, 9, 17, 20, 8, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [36, 21, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [0, 43, 66, 18, 30, 34, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}, {"latitude": 36.817, "longitude": -75.98824, "hourly": {"time": ["2026-12-25T15:00", "2026-12-25T16:00", "2026-12-25T17:00", "2026-12-25T18:00", "2026-12-25T19:00", "2026-12-25T20:00", "2026-12-25T21:00", "2026-12-25T22:00", "2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-26T02:00", "2026-12-26T03:00", "2026-12-26T04:00", "2026-12-26T05:00", "2026-12-26T06:00", "2026-12-26T07:00", "2026-12-26T08:00", "2026-12-26T09:00", "2026-12-26T10:00", "2026-12-26T11:00", "2026-12-26T12:00", "2026-12-26T13:00", "2026-12-26T14:00"], "cloud_cover_low_gfs_hrrr": [3, 3, 21, 2, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, null, null, null, null, null], "cloud_cover_mid_gfs_hrrr": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_high_gfs_hrrr": [12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null], "cloud_cover_low_gfs_seamless": [9, 5, 0, 6, 8, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, null, null, null], "cloud_cover_mid_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gfs_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_low_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_ecmwf_ifs025": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_ecmwf_ifs025": [36, 21, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_icon_seamless": [4, 22, 60, 60, 28, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_mid_icon_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_high_icon_seamless": [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null, null], "cloud_cover_low_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_mid_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null], "cloud_cover_high_gem_seamless": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null]}}]}
+\ No newline at end of file
+diff --git a/scripts/audit-sky.mjs b/scripts/audit-sky.mjs
+index f441631..96df478 100644
+--- a/scripts/audit-sky.mjs
++++ b/scripts/audit-sky.mjs
+@@ -331,6 +331,30 @@ try {
+         if (t.colorCard === null) fail(`${k}: no Color tonight card`)
+         /* SIMPLE-8, 1.4 and 4.4: the map IS the card, never the sentence it said without one. */
+         if (!t.colorMap) fail(`${k}: the Color card has no map (data-color-card=${JSON.stringify(t.colorCard)})`)
++        /*
++         * POLISH-3b 7 (25 Dec: green imagery strips on the card map's left and right). The map's frame fills its box
++         * (no letterbox wider than 4 px a side), and every imagery tile is cut to the frame, none drawn past it.
++         */
++        const cm = JSON.parse(await ev(`JSON.stringify((() => {
++          const svg = document.querySelector('.tipage.spage [data-color-map] svg.bsky__map')
++          if (!svg) return null
++          const r = svg.getBoundingClientRect()
++          const vb = svg.viewBox.baseVal
++          const scale = Math.min(r.width / vb.width, r.height / vb.height)
++          const g = svg.querySelector(':scope > g[data-frame-tiles]')
++          const clip = g === null ? null : svg.querySelector(String(g.getAttribute('clip-path') ?? '').replace(/^url\\((.*)\\)$/, '$1') + ' > rect')
++          const framed = !!clip && +clip.getAttribute('width') === vb.width && +clip.getAttribute('height') === vb.height && !clip.getAttribute('x') && !clip.getAttribute('y')
++          const parts = g === null ? [] : [...g.querySelectorAll(':scope > image[data-frame-tile]')]
++          const loose = [...svg.querySelectorAll('image')].filter((i) => !parts.includes(i)).length
++          const past = parts.filter((p) => { const [x, y, w, h] = String(p.getAttribute('data-frame-tile')).split(' ').map(Number); return !framed || x < 0 || y < 0 || x + w > vb.width + 0.01 || y + h > vb.height + 0.01 }).length
++          return { boxW: Math.round(r.width), boxH: Math.round(r.height), side: Math.round(((r.width - vb.width * scale) / 2) * 10) / 10, top: Math.round(((r.height - vb.height * scale) / 2) * 10) / 10, parts: parts.length, framed, loose, past }
++        })())`))
++        console.log(`  ${tab.id} the card's map: ${JSON.stringify(cm)}`)
++        if (cm === null || cm.parts === 0) fail(`${k}: could not look at the card's map imagery (${JSON.stringify(cm)})`)
++        else {
++          if (cm.side > 4 || cm.top > 4) fail(`${k}: the card's map is letterboxed ${cm.side} px a side, ${cm.top} px top and bottom (${JSON.stringify(cm)})`)
++          if (cm.loose > 0 || cm.past > 0) fail(`${k}: imagery drawn past the map's frame (${JSON.stringify(cm)})`)
++        }
+         if (/read when you open it/.test(t.text)) fail(`${k}: the Color card says "the area's cloud is read when you open it"`)
+         /* SIMPLE-8, 1.4: the cams facing this event's sun within 60°. At Chic's Beach the beach cams face the sea, east: the sunrise's, never the sunset's. */
+         console.log(`  ${tab.id} cams: ${JSON.stringify(t.eventCams)} · ${JSON.stringify(t.camTile)}`)
+@@ -407,6 +431,44 @@ try {
+         }
+         await ev(`document.querySelector('.tipage.spage .ppage__body')?.scrollTo({ top: 0 })`)
+         await wait(200)
++        /*
++         * POLISH-3b 7 (25 Dec: "THE LIGHT" drawn on top of "Updated 3 min ago · HRRR + GFS + ..."). The page's
++         * column (.tipage__swipe) shrank to the body's height and its cards ran on past it, so the line placed after
++         * it sat over The light. The freshness line is The light's own last line now, under its bar; it overlaps no
++         * card it is not inside, and the column is never shorter than its cards.
++         */
++        const fr = JSON.parse(await ev(`JSON.stringify((() => {
++          const root = document.querySelector('.tipage.spage')
++          const fresh = root?.querySelectorAll('[data-fresh]') ?? []
++          const light = root?.querySelector('[data-light-bar]')
++          const bar = light?.querySelector('.sglass__bar, .sglass__line')
++          const swipe = root?.querySelector('.tipage__swipe')
++          const f = fresh[0]
++          if (!f || !light || !swipe) return { count: fresh.length, light: !!light, swipe: !!swipe }
++          const r = f.getBoundingClientRect()
++          const over = [...root.querySelectorAll('.tipage__card')].filter((c) => !c.contains(f)).map((c) => ({ c, b: c.getBoundingClientRect() })).filter(({ b }) => b.height > 0 && r.top < b.bottom - 1 && r.bottom > b.top + 1).map(({ c, b }) => ({ cls: c.className, top: Math.round(b.top), bottom: Math.round(b.bottom) }))
++          return {
++            count: fresh.length,
++            light: true,
++            swipe: true,
++            text: f.textContent,
++            inLight: light.contains(f),
++            underBar: !!bar && bar.getBoundingClientRect().bottom <= r.top + 1,
++            top: Math.round(r.top),
++            bottom: Math.round(r.bottom),
++            over,
++            swipeH: Math.round(swipe.clientHeight),
++            swipeContent: Math.round(swipe.scrollHeight),
++          }
++        })())`))
++        console.log(`  ${tab.id} the freshness line: ${JSON.stringify(fr)}`)
++        if (fr.count !== 1 || !fr.light || !fr.swipe) fail(`${k}: could not look at the freshness line (${JSON.stringify(fr)})`)
++        else {
++          if (!/^Updated /.test(fr.text ?? '')) fail(`${k}: the freshness line reads ${JSON.stringify(fr.text)}`)
++          if (!fr.inLight || !fr.underBar) fail(`${k}: the freshness line is not The light's last line under its bar (${JSON.stringify(fr)})`)
++          if (fr.over.length > 0) fail(`${k}: the freshness line is drawn over ${JSON.stringify(fr.over)}`)
++          if (fr.swipeContent > fr.swipeH + 1) fail(`${k}: the page's column is ${fr.swipeH} px for ${fr.swipeContent} px of cards: what follows it is drawn over them`)
++        }
+         const wantTicks = tab.id === 'sunset' ? 'golden|sunset|blue|dark' : 'blue|glow|sunrise|golden ends'
+         if (t.lightTicks.join('|') !== wantTicks) fail(`${k}: The light reads ${JSON.stringify(t.lightTicks)}, not ${wantTicks}`)
+         /* SIMPLE-8, 1.4: Call today only from two kept calls (the seeded two hours and now, on Sunset; none on Sunrise); the why only with something to say why with (4.4). */
+diff --git a/src/components/BestSkyMap.tsx b/src/components/BestSkyMap.tsx
+index 9ffeee5..773934d 100644
+--- a/src/components/BestSkyMap.tsx
++++ b/src/components/BestSkyMap.tsx
+@@ -1,8 +1,8 @@
+ import { attachLabels, leader, spreadPins } from '../core/bestSkyPins.ts'
+ import { distanceWords, type RadiusMi, type RankedSpot, type ScoredPoint } from '../core/bestSky.ts'
+-import { areaTiles, areaView, ringPx, washBlur, washSpots } from '../core/bestSkyView.ts'
++import { areaView, CARD_SHAPE, frameTiles, PAGE_SHAPE, ringPx, washBlur, washSpots, type AreaShape } from '../core/bestSkyView.ts'
+ import type { LatLon } from '../core/geo.ts'
+-import { inView } from '../core/tileView.ts'
++import { inView, TILE_PX } from '../core/tileView.ts'
+ import { IMAGERY_TEMPLATE } from '../lib/offlineSources.ts'
+ import { tileUrl } from '../lib/tileRange.ts'
+ import type { BestSky } from '../lib/useBestSky.ts'
+@@ -36,7 +36,7 @@ export function BestSkyMap({ venue, radius, sky, top, call, miles, timeZone, onP
+     return (
+       /* Not a .bsky__page: the Sky page stays under Color tonight, and a fourth "page" there was read as the page's own (the 9 Dec best sky audit: "3 dots for 4 pages", page 2 read off the card). */
+       <div className="bsky__compact" data-color-map>
+-        <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} wash={colorMapWash(call, sky.grid, top)} miles={miles} timeZone={timeZone} onPick={onPick} words={false} />
++        <AreaMap venue={venue} radius={radius} sky={sky} top={top} you={said.you} wash={colorMapWash(call, sky.grid, top)} miles={miles} timeZone={timeZone} onPick={onPick} words={false} shape={CARD_SHAPE} />
+       </div>
+     )
+   }
+@@ -71,8 +71,8 @@ export function BestSkyMap({ venue, radius, sky, top, call, miles, timeZone, onP
+   )
+ }
+ 
+-function AreaMap({ venue, radius, sky, top, you: youWords, wash, miles, timeZone, onPick, words = true }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; you: string | null; wash: ScoredPoint[]; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean }) {
+-  const view = areaView(venue, radius)
++function AreaMap({ venue, radius, sky, top, you: youWords, wash, miles, timeZone, onPick, words = true, shape = PAGE_SHAPE }: { venue: LatLon; radius: RadiusMi; sky: BestSky; top: RankedSpot[]; you: string | null; wash: ScoredPoint[]; miles: boolean; timeZone: string; onPick: (id: string) => void; words?: boolean; shape?: AreaShape }) {
++  const view = areaView(venue, radius, shape)
+   const W = view.width
+   const H = view.height
+   const you = inView(view, venue)
+@@ -114,12 +114,18 @@ function AreaMap({ venue, radius, sky, top, you: youWords, wash, miles, timeZone
+         <filter id="bskySoft" x="-20%" y="-20%" width="140%" height="140%">
+           <feGaussianBlur stdDeviation={washBlur(view, sky.grid)} />
+         </filter>
++        <clipPath id="bskyFrame">
++          <rect width={W} height={H} />
++        </clipPath>
+       </defs>
+-      {areaTiles(view).map((t) => (
+-        <image key={`${t.z}/${t.x}/${t.y}`} href={tileUrl(IMAGERY_TEMPLATE, t)} x={t.dx} y={t.dy} width={256} height={256} />
+-      ))}
++      {/* POLISH-3b 7: the tiles the frame needs (src/core/bestSkyView.ts frameTiles), clipped to it: no imagery past the box, where the shade does not reach. */}
++      <g clipPath="url(#bskyFrame)" data-frame-tiles>
++        {frameTiles(view).map((t) => (
++          <image key={`${t.z}/${t.x}/${t.y}`} href={tileUrl(IMAGERY_TEMPLATE, t)} x={t.dx - t.sx} y={t.dy - t.sy} width={TILE_PX} height={TILE_PX} data-frame-tile={`${t.dx} ${t.dy} ${t.w} ${t.h}`} />
++        ))}
++      </g>
+       <rect width={W} height={H} className="bsky__shade" />
+-      <g className="bsky__wash" data-bsky-wash filter="url(#bskySoft)">
++      <g className="bsky__wash" data-bsky-wash filter="url(#bskySoft)" clipPath="url(#bskyFrame)">
+         {washSpots(view, sky.grid, wash).map((s) => (
+           <circle key={`${s.x.toFixed(1)},${s.y.toFixed(1)}`} cx={s.x} cy={s.y} r={s.r} fill="url(#bskyWash)" opacity={s.o} />
+         ))}
+diff --git a/src/components/SkyGlassParts.tsx b/src/components/SkyGlassParts.tsx
+index f7a9090..eab8cbf 100644
+--- a/src/components/SkyGlassParts.tsx
++++ b/src/components/SkyGlassParts.tsx
+@@ -9,6 +9,7 @@ import { distanceWords, type RadiusMi } from '../core/bestSky.ts'
+ import { OUTCOME_OF_RATING, RATING_LABEL, RATINGS, readFireLog, withEntry, writeFireLog, type FireEntry, type SkyRating } from '../lib/fireLog.ts'
+ import { useKeptBestSkyFull } from '../lib/bestSkyKept.ts'
+ import { BestSkyMap } from './BestSkyMap.tsx'
++import { FreshLine, type Fresh } from './FreshLine.tsx'
+ import { DEFAULT_RADIUS, useBestSky, type BestSky } from '../lib/useBestSky.ts'
+ import { WordPill } from './bestSkyBits.tsx'
+ import { colorMapTop, colorMapWords, type OneSkyCall } from '../core/oneSkyCall.ts'
+@@ -83,7 +84,8 @@ export function ColorTonightCard({ venue, now, kind, event, call, miles, timeZon
+ }
+ 
+ /* ----------------------------------------------------------- The light */
+-export function LightBarCard({ bar, clock }: { bar: LightBar | null; clock: (d: Date) => string }) {
++/** POLISH-3b 7: `fresh`, the sky call's freshness line, drawn as the card's last line under the timeline (src/core/skyTabs.ts skyFreshAt). */
++export function LightBarCard({ bar, clock, fresh = null }: { bar: LightBar | null; clock: (d: Date) => string; fresh?: Fresh | null }) {
+   return (
+     <section className="tipage__card sglass__light" aria-label="The light" data-light-bar>
+       <p className="sglass__label">The light</p>
+@@ -111,6 +113,7 @@ export function LightBarCard({ bar, clock }: { bar: LightBar | null; clock: (d:
+           {bar.peak === null ? null : <p className="sglass__line num">▲ peak color ~{clock(bar.peak.at)}</p>}
+         </>
+       )}
++      {fresh === null ? null : <FreshLine fresh={fresh} />}
+     </section>
+   )
+ }
+diff --git a/src/components/SkyPage.tsx b/src/components/SkyPage.tsx
+index a5b1beb..f322295 100644
+--- a/src/components/SkyPage.tsx
++++ b/src/components/SkyPage.tsx
+@@ -20,7 +20,7 @@ import { skyPicture } from '../core/skyPicture.ts'
+ import { deckOf, eventFace, nowSky } from '../core/skyFace.ts'
+ import { distanceWords } from '../core/cloudLayerName.ts'
+ import { DECK_HEIGHT_M } from '../core/skyFire.ts'
+-import { eventDayWord, SKY_TAB_LABEL, skyDayTimes, skyOpenTab, type SkyTabId } from '../core/skyTabs.ts'
++import { eventDayWord, SKY_TAB_LABEL, skyDayTimes, skyFreshAt, skyOpenTab, type SkyTabId } from '../core/skyTabs.ts'
+ import type { Special } from '../core/specialLight.ts'
+ import { dayRangeWords } from '../core/sunMoonNight.ts'
+ import { fullMoonHeadline } from '../core/fullMoonHeadline.ts'
+@@ -167,6 +167,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+     setJump((j) => j + 1)
+   }
+   const [weekOpen, setWeekOpen] = useState(false)
++  /* SIMPLE-8d-2c, 6.3: the sky call's forecast, its fetch time and the models it holds (src/lib/useBriefing.ts skyModels); placed by skyFreshAt. */
++  const skyFresh = { fetchedAt: brief.checkedAt, models: brief.skyModels ?? [], now: realNow }
+   /* Batch SIMPLE-6, H9: the dramatic sky's "why" (its evidence and the cloud's name), shown on a tap of its row. */
+   const [dramaWhy, setDramaWhy] = useState(false)
+   const [showRoad, setShowRoad] = useState(false)
+@@ -295,8 +297,8 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+       how={how}
+       /* SIMPLE-5 addendum 4, E4.4: the first 5 lines of "How we got this", the rest behind "Read all". */
+       howLines={5}
+-      /* SIMPLE-8d-2c, 6.3: the sky call's forecast, its fetch time and the models it holds (src/lib/useBriefing.ts skyModels); Night is the phone's own sums. */
+-      fresh={tab === 'night' ? null : { fetchedAt: brief.checkedAt, models: brief.skyModels ?? [], now: realNow }}
++      /* POLISH-3b 7: on the glass Sunrise and Sunset tabs the line is The light's own last line (LightBarCard), never the page's. */
++      fresh={skyFreshAt(tab, SKY_GLASS_PAGE) === 'page' ? skyFresh : null}
+       tabs={tabs}
+       initialTab={tab}
+       onTab={(id) => {
+@@ -637,7 +639,7 @@ export function SkyPage({ venue, placeName, timeZone, now, onBack, onViewfinder,
+                 {better.text} ›
+               </button>
+             )}
+-            <LightBarCard bar={bar} clock={(d) => clock(d)} />
++            <LightBarCard bar={bar} clock={(d) => clock(d)} fresh={skyFresh} />
+             <SkyTiles label={`The ${kind}`} tiles={tiles.filter((t): t is SkyTile => t !== null)} callsKept={strip.length} />
+             <HowWasIt venue={venue} timeZone={timeZone} placeName={placeName} kind={kind} event={event} now={realNow} forecast={stepRecorded(read)} />
+           </>
+diff --git a/src/components/skyLightFresh3b.test.tsx b/src/components/skyLightFresh3b.test.tsx
+new file mode 100644
+index 0000000..0e76348
+--- /dev/null
++++ b/src/components/skyLightFresh3b.test.tsx
+@@ -0,0 +1,72 @@
++import { renderToStaticMarkup } from 'react-dom/server'
++import { beforeAll, describe, expect, it } from 'vitest'
++import { skyFreshAt } from '../core/skyTabs.ts'
++import type { LightBar } from '../core/skyLightBar.ts'
++import { LightBarCard } from './SkyGlassParts.tsx'
++import SKY from './SkyPage.tsx?raw'
++
++/*
++ * POLISH-3b 7 (25 Dec 11:43 AM): "THE LIGHT" was drawn on top of "Updated 3
++ * min ago · HRRR + GFS + ECMWF + ICON + GEM". The page's column shrank to
++ * the body's height (667 px for 1,195 px of cards at 390 x 844, the sky page
++ * audit) and the line after it sat over the cards. The line is The light's
++ * own last line now, under its timeline, and the column keeps its height.
++ */
++/* The stylesheet read from disk: a Vite ?raw import of a .css file resolves to an empty string under vitest (docs/failure-modes.md, B). */
++let readFileSync: (p: string, e: string) => string = () => ''
++beforeAll(async () => {
++  const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (p: string, e: string) => string }
++  readFileSync = fs.readFileSync
++})
++
++const NOW = new Date('2026-12-25T16:43:00Z')
++const at = (iso: string) => new Date(iso)
++const bar: LightBar = {
++  bands: [
++    { key: 'golden', x0: 0, x1: 0.5 },
++    { key: 'color', x0: 0.5, x1: 0.8 },
++    { key: 'blue', x0: 0.8, x1: 1 },
++  ],
++  ticks: [
++    { label: 'golden', at: at('2026-12-25T21:20:00Z'), x: 0 },
++    { label: 'sunset', at: at('2026-12-25T21:54:00Z'), x: 0.5 },
++  ],
++  peak: null,
++} as unknown as LightBar
++
++describe('the freshness line on the Sky page (POLISH-3b 7)', () => {
++  it('is The light\'s last line, after the heading, the timeline and its times', () => {
++    const h = renderToStaticMarkup(<LightBarCard bar={bar} clock={(d) => d.toISOString().slice(11, 16)} fresh={{ fetchedAt: NOW.getTime() - 3 * 60_000, models: ['gfs_hrrr', 'gfs_seamless', 'ecmwf_ifs025', 'icon_seamless', 'gem_seamless'], now: NOW }} />)
++    const label = h.indexOf('>The light<')
++    const timeline = h.indexOf('class="sglass__bar"')
++    const times = h.indexOf('class="sglass__ticks"')
++    const fresh = h.indexOf('data-fresh')
++    expect(label).toBeGreaterThan(-1)
++    expect(timeline).toBeGreaterThan(label)
++    expect(times).toBeGreaterThan(timeline)
++    expect(fresh).toBeGreaterThan(times)
++    expect(h).toContain('Updated 3 min ago · HRRR + GFS + ECMWF + ICON + GEM')
++    expect(h.indexOf('</section>')).toBeGreaterThan(fresh)
++  })
++
++  it('with no fresh line handed in, the card draws none', () => {
++    expect(renderToStaticMarkup(<LightBarCard bar={bar} clock={() => ''} />)).not.toContain('data-fresh')
++  })
++
++  it('goes to The light on the glass Sunrise and Sunset tabs, the page\'s end on Now, nowhere on Night', () => {
++    expect(skyFreshAt('sunset', true)).toBe('light')
++    expect(skyFreshAt('sunrise', true)).toBe('light')
++    expect(skyFreshAt('now', true)).toBe('page')
++    expect(skyFreshAt('night', true)).toBeNull()
++    expect(skyFreshAt('sunset', false)).toBe('page')
++    /* The page hands the shell the line only where skyFreshAt says 'page', and The light the same line. */
++    expect(SKY).toMatch(/fresh=\{skyFreshAt\(tab, SKY_GLASS_PAGE\) === 'page' \? skyFresh : null\}/)
++    expect(SKY).toContain('<LightBarCard bar={bar} clock={(d) => clock(d)} fresh={skyFresh} />')
++  })
++
++  it('the page\'s column is as tall as its cards', () => {
++    const css = readFileSync('src/styles/sky-glass.css', 'utf8')
++    expect(css.length).toBeGreaterThan(1000)
++    expect(css).toMatch(/\.spage\.sglass \.tipage__swipe \{\s*flex: none;/)
++  })
++})
+diff --git a/src/core/bestSkyView.ts b/src/core/bestSkyView.ts
+index 1142c42..adb594a 100644
+--- a/src/core/bestSkyView.ts
++++ b/src/core/bestSkyView.ts
+@@ -17,8 +17,24 @@ export const BOX_TALL = 1.25
+ export const AREA_TILE_CAP = 16
+ const ZOOMS: readonly [number, number] = [5, 13]
+ 
++/** The box's shape: its height over its width, and how far down it the spot sits. */
++export interface AreaShape {
++  tall: number
++  at: number
++}
++/** Color tonight's own page: taller than wide, the spot a little above the middle (the sheet covers the foot). */
++export const PAGE_SHAPE: AreaShape = { tall: BOX_TALL, at: 0.42 }
++/**
++ * POLISH-3b 7: the Sky page's Color card. Its box was capped at 320 px tall
++ * and is about 324 px wide at 390, so a box 1.25 tall was drawn 256 px wide
++ * with 34 px of card either side, and the tiles past the box showed there. A
++ * square box, uncapped (src/styles/sky-glass.css .sglass__map), fills the
++ * card at any width. The spot in the middle, so the ring fits.
++ */
++export const CARD_SHAPE: AreaShape = { tall: 1, at: 0.5 }
++
+ /** The box round the spot that holds the ring at the closest zoom it fits. */
+-export function areaView(spot: LatLon, radiusMi: RadiusMi): TileView {
++export function areaView(spot: LatLon, radiusMi: RadiusMi, shape: AreaShape = PAGE_SHAPE): TileView {
+   const m = radiusMi * KM_PER_MI * 1000
+   const n = destinationPoint(spot, 0, m)
+   const s = destinationPoint(spot, 180, m)
+@@ -26,16 +42,51 @@ export function areaView(spot: LatLon, radiusMi: RadiusMi): TileView {
+   while (z > ZOOMS[0] && worldPx(s, z).y - worldPx(n, z).y > RING_MAX_PX) z -= 1
+   const across = worldPx(s, z).y - worldPx(n, z).y
+   const width = Math.round(across * BOX_OVER_RING)
+-  const height = Math.round(width * BOX_TALL)
++  const height = Math.round(width * shape.tall)
+   const c = worldPx(spot, z)
+-  /* The spot sits a little below the middle, as on the board: the sheet covers the foot of the box. */
+-  const view = { z, left: c.x - width / 2, top: c.y - height * 0.42, width, height }
++  const view = { z, left: c.x - width / 2, top: c.y - height * shape.at, width, height }
+   return view
+ }
+ 
+ /** The tiles under the box, capped. */
+ export const areaTiles = (view: TileView) => viewTiles(view).slice(0, AREA_TILE_CAP)
+ 
++/**
++ * A tile's part inside the box: drawn at (dx, dy), w x h px, from (sx, sy)
++ * of the tile's own 256 px.
++ */
++export interface FrameTile {
++  z: number
++  x: number
++  y: number
++  dx: number
++  dy: number
++  w: number
++  h: number
++  sx: number
++  sy: number
++}
++
++/*
++ * THE IMAGERY IS CROPPED TO THE FRAME (POLISH-3b 7; 25 Dec: green strips on
++ * the left and right of the Sky page's Color map). The tiles run past the box
++ * (a tile starts left of it and ends right of it), and the map's svg, its
++ * viewBox letterboxed into a wider card, showed those parts outside the box,
++ * where the night shade (a rect the box's size) does not reach: bright,
++ * unshaded imagery beside the shaded frame. Each tile is cut to the box, so
++ * no imagery is drawn where the frame is not.
++ */
++export function frameTiles(view: TileView): FrameTile[] {
++  return areaTiles(view).flatMap((t) => {
++    const x0 = Math.max(0, t.dx)
++    const y0 = Math.max(0, t.dy)
++    const x1 = Math.min(view.width, t.dx + TILE_PX)
++    const y1 = Math.min(view.height, t.dy + TILE_PX)
++    if (x1 - x0 <= 0 || y1 - y0 <= 0) return []
++    return [{ z: t.z, x: t.x, y: t.y, dx: x0, dy: y0, w: x1 - x0, h: y1 - y0, sx: x0 - t.dx, sy: y0 - t.dy }]
++  })
++}
++
+ /** The ring's radius in the box's px. */
+ export function ringPx(view: TileView, spot: LatLon, radiusMi: RadiusMi): number {
+   const n = destinationPoint(spot, 0, radiusMi * KM_PER_MI * 1000)
+diff --git a/src/core/skyFace.ts b/src/core/skyFace.ts
+index 0009e0d..b641a01 100644
+--- a/src/core/skyFace.ts
++++ b/src/core/skyFace.ts
+@@ -110,7 +110,7 @@ export function eventFace(f: EventFaceIn): EventFace {
+   const gap = read?.confirmed === true ? 'open' : (lead?.gap ?? null)
+   const fogAtEvent = fog === null ? null : { level: fog.hour.level, kind: fog.hour.kind }
+   const callWhy = plainReason(read?.why ?? null)
+-  const scene = skyScene({ kind: f.kind, sunAzDeg: f.sun?.azimuth ?? null, sunAltDeg: f.sun?.altitude ?? null, call, why: callWhy, layers, gap, fog: fogAtEvent, facingDeg: f.facingDeg, miles: f.miles, stationClear: f.stationClear === true })
++  const scene = skyScene({ kind: f.kind, sunAzDeg: f.sun?.azimuth ?? null, sunAltDeg: f.sun?.altitude ?? null, call, why: callWhy, layers, gap, fog: fogAtEvent, facingDeg: f.facingDeg, miles: f.miles, stationClear: f.stationClear === true, floor: read?.floor ?? null })
+   /* ONE why line: the fog's drop, else the gap the call was refused on, else the station's doubt, else the picture's own sentence (the call's). */
+   const gapRaw = read !== null && read.why.startsWith('Not Likely: ') ? read.why.slice('Not Likely: '.length).split('. ')[0] : null
+   /*
+diff --git a/src/core/skyScene.ts b/src/core/skyScene.ts
+index 4efa5e1..8d5ef7d 100644
+--- a/src/core/skyScene.ts
++++ b/src/core/skyScene.ts
+@@ -33,6 +33,7 @@ import type { Call } from './briefing.ts'
+ import { cloudHeightWords, cloudLayerOfFt, M_PER_FT } from './cloudLayerName.ts'
+ import type { FogKind, FogLevel } from './fogRisk.ts'
+ import type { Layer } from './skyColour.ts'
++import { CLEAN_GRADIENT, type SkyFloor } from './skyFloor.ts'
+ import { deckY, PICTURE_HALF_SPAN_DEG, PICTURE_HORIZON_Y, skyPicture } from './skyPicture.ts'
+ import { normalizeBearing } from './sun.ts'
+ 
+@@ -75,6 +76,13 @@ export interface SkySceneIn {
+    * or mid cloud for the sentence; high cloud is above what it can see.
+    */
+   stationClear?: boolean
++  /**
++   * POLISH-3b 7: the sky floor the call's step came from (CallRead.floor,
++   * src/core/skyFloor.ts). When the score was floored, the sentence is the
++   * floor's: the same figures (the models' mean along the sun's line against
++   * THIN_HIGH_FROM / THIN_MID_FROM), never a second read of the layers.
++   */
++  floor?: Pick<SkyFloor, 'why'> | null
+   gap: 'open' | 'partial' | 'closed' | null
+   /** The fog at the event; null when it could not be said. */
+   fog: { level: FogLevel | null; kind: FogKind | null } | null
+@@ -165,6 +173,26 @@ export function scenePuffs(cover: number | null, index: number): ScenePuff[] {
+ 
+ const NAME_WORD: Record<Layer, string> = { high: 'the high cloud', mid: 'the mid deck', low: 'the low deck' }
+ const LEVEL_WORD: Record<Layer, string> = { high: 'High', mid: 'Mid', low: 'Low' }
++/*
++ * THE WHY IS THE SCORE'S (POLISH-3b 7; 25 Dec 11:43 AM near Norfolk: "Only a
++ * thin cloud band low on the horizon" under a Flat 1 and a clear sky, the
++ * 22 Dec words again). The runs the page had (measurements/replay/
++ * sky-2026-12-25-norfolk-sunset-runs.json): HRRR 15Z 2% low and GFS 12Z 1%
++ * low 25-50 km out, the models' mean low cover over you 0.3%. The floor
++ * (src/core/skyFloor.ts) read the line against its 10% and called it clean,
++ * "Clear toward the sun"; the sentence read the same layers against 0
++ * (thinLayers) and found a band. Two sources for one fact
++ * (docs/failure-modes.md, A). A floored call now says the floor's reason:
++ * no cloud at all is CLEAR_SKY_WHY, the haze and thin-cloud floors their own
++ * why. The thin band is said only where nothing floored the call.
++ */
++export const clearSkyWhy = (kind: 'sunrise' | 'sunset') => `Clear sky. Nothing up there for the ${kind} to light`
++
++/** The floor's reason as the scene's sentence part (no full stop: sceneSentence adds it). */
++export function floorSentence(kind: 'sunrise' | 'sunset', floor: Pick<SkyFloor, 'why'>): string {
++  return floor.why === CLEAN_GRADIENT ? clearSkyWhy(kind) : floor.why.replace(/\.$/, '')
++}
++
+ const listWords = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+ 
+ /**
+@@ -172,12 +200,15 @@ const listWords = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slic
+  * light (by their height's name), the gap, the fog. Nothing the state does
+  * not say; with nothing known, "The forecast did not say."
+  */
+-export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog' | 'facingDeg'>, layers: readonly SceneLayer[], thin = false): string {
++export function sceneSentence(s: Pick<SkySceneIn, 'kind' | 'call' | 'gap' | 'fog' | 'facingDeg' | 'floor'>, layers: readonly SceneLayer[], thin = false): string {
+   const lit = layers.filter((l) => l.lit)
+   const dark = layers.filter((l) => !l.lit)
+   const fogHigh = s.fog?.level === 'high'
+   const parts: string[] = []
+-  if (lit.length > 0) {
++  if (lit.length === 0 && s.call === 'Skip' && s.floor != null) {
++    /* POLISH-3b 7: a floored Skip says the floor's reason, the score's own figures (floorSentence). */
++    parts.push(floorSentence(s.kind, s.floor))
++  } else if (lit.length > 0) {
+     /* Sunrise: the highest lights first. Sunset: the lowest lights first and the highest holds the light last. */
+     const order = [...lit].sort((a, b) => (s.kind === 'sunrise' ? a.y - b.y : b.y - a.y))
+     parts.push(`${listWords(order.map((l) => NAME_WORD[l.name])).replace(/^./, (c) => c.toUpperCase())} ${order.length === 1 ? 'is' : 'are'} lit from under`)
+diff --git a/src/core/skyTabs.ts b/src/core/skyTabs.ts
+index 7e5001b..7fe30f6 100644
+--- a/src/core/skyTabs.ts
++++ b/src/core/skyTabs.ts
+@@ -42,6 +42,18 @@ export const SKY_TAB_IDS: readonly SkyTabId[] = ['now', 'sunrise', 'sunset', 'ni
+ /** The pills' words: fixed, whatever the day (Batch SIMPLE-3, Section 3.1; no more "This AM" / "Tmrw PM" / "Tonight" swapping). */
+ export const SKY_TAB_LABEL: Record<SkyTabId, string> = { now: 'Now', sunrise: 'Sunrise', sunset: 'Sunset', night: 'Night' }
+ 
++/*
++ * WHERE THE FRESHNESS LINE GOES (POLISH-3b 7; 25 Dec: "THE LIGHT" drawn on
++ * top of "Updated 3 min ago · HRRR + GFS + ECMWF + ICON + GEM"). On the glass
++ * Sunrise and Sunset tabs it is The light card's last line, under its
++ * timeline ('light'); on Now, and on the older event layout, the page's end
++ * ('page'); Night is the phone's own sums, no forecast to date (null).
++ */
++export function skyFreshAt(tab: SkyTabId, glass: boolean): 'light' | 'page' | null {
++  if (tab === 'night') return null
++  return glass && (tab === 'sunrise' || tab === 'sunset') ? 'light' : 'page'
++}
++
+ /** The morning's tab opens this long before sunrise: the evening's lead, mirrored. */
+ export const MORNING_LEAD_MIN = NOW_BEFORE_SUNSET_MIN
+ 
+diff --git a/src/styles/sky-glass.css b/src/styles/sky-glass.css
+index 9843939..df4b00e 100644
+--- a/src/styles/sky-glass.css
++++ b/src/styles/sky-glass.css
+@@ -26,6 +26,22 @@
+ .sglass__rate {
+   padding: 14px 16px;
+ }
++/*
++ * POLISH-3b 7 (25 Dec: "THE LIGHT" drawn on top of the freshness line). The
++ * glass body is a flex column (surf-glass.css .sglass .ppage__body) and the
++ * page's column took tapin.css's flex: 1 and min-height: 0: it shrank to the
++ * body's height (667 px at 390 x 844 for 1,195 px of cards) and its cards ran
++ * on past it, so whatever came after it was laid out at its short end, over
++ * the cards. The column is as tall as its cards; the body scrolls them.
++ */
++.spage.sglass .tipage__swipe {
++  flex: none;
++}
++/* The freshness line as The light's last line, under its timeline. */
++.sglass__light .freshline {
++  margin: 8px 0 0;
++  text-align: left;
++}
+ .sglass .snight__moments > .snight__label {
+   margin: 0;
+   padding: 12px 14px 0;
+@@ -79,7 +95,7 @@
+   display: block;
+   width: 100%;
+   height: auto;
+-  max-height: 320px;
++  /* POLISH-3b 7: no height cap. The frame is square (src/core/bestSkyView.ts CARD_SHAPE) and fills the card's width; a cap letterboxed it. */
+   border-radius: 16px;
+ }
+ .sglass__go,
+diff --git a/tests/bestSkyView.test.ts b/tests/bestSkyView.test.ts
+index f50a6cd..4a637ee 100644
+--- a/tests/bestSkyView.test.ts
++++ b/tests/bestSkyView.test.ts
+@@ -1,8 +1,8 @@
+ import { describe, expect, it } from 'vitest'
+ import { RADII_MI, type ScoredPoint } from '../src/core/bestSky.ts'
+-import { AREA_TILE_CAP, areaTiles, areaView, ringPx, washSpots } from '../src/core/bestSkyView.ts'
++import { AREA_TILE_CAP, areaTiles, areaView, CARD_SHAPE, frameTiles, PAGE_SHAPE, ringPx, washSpots } from '../src/core/bestSkyView.ts'
+ import { clockSpan, radiusWords } from '../src/core/bestSkyWords.ts'
+-import { inView } from '../src/core/tileView.ts'
++import { inView, TILE_PX } from '../src/core/tileView.ts'
+ 
+ /* WHERE'S THE COLOR? PAGE 1, THE MAP (Batch BEST SKY, Section 3; board BestSky_Map). */
+ const PIER = { lat: 36.8435575, lon: -75.9713104 }
+@@ -31,6 +31,46 @@ describe('the area as a map', () => {
+     expect(w[0].o).toBeGreaterThan(w[1].o)
+     expect(washSpots(v, [point(36.85, -76.1, 0), point(36.85, -76.05, 0.1)])).toHaveLength(0)
+   })
++  /*
++   * POLISH-3b 7 (25 Dec: green strips on the left and right of the Sky page's Color map). The tiles run past the
++   * box, and the svg, letterboxed into a wider card, showed those parts unshaded. The imagery is cut to the frame.
++   */
++  it('the imagery is cut to the frame: every tile part inside the box, the box covered once, nothing past it', () => {
++    let past = 0
++    for (const shape of [PAGE_SHAPE, CARD_SHAPE])
++      for (const r of RADII_MI) {
++        const v = areaView(PIER, r, shape)
++        /* The precondition: uncut, the tiles do run past the box (what the strips were). */
++        past += areaTiles(v).filter((t) => t.dx < 0 || t.dy < 0 || t.dx + TILE_PX > v.width || t.dy + TILE_PX > v.height).length
++        const parts = frameTiles(v)
++        expect(parts.length).toBeGreaterThan(0)
++        for (const t of parts) {
++          expect(t.dx).toBeGreaterThanOrEqual(0)
++          expect(t.dy).toBeGreaterThanOrEqual(0)
++          expect(t.dx + t.w).toBeLessThanOrEqual(v.width + 1e-9)
++          expect(t.dy + t.h).toBeLessThanOrEqual(v.height + 1e-9)
++          expect(t.sx).toBeGreaterThanOrEqual(0)
++          expect(t.sy).toBeGreaterThanOrEqual(0)
++          expect(t.sx + t.w).toBeLessThanOrEqual(TILE_PX + 1e-9)
++          expect(t.sy + t.h).toBeLessThanOrEqual(TILE_PX + 1e-9)
++        }
++        /* Covered exactly once: the parts' areas sum to the box's (they cannot overlap: one per tile of the grid). */
++        expect(parts.reduce((a, t) => a + t.w * t.h, 0)).toBeCloseTo(v.width * v.height, 6)
++      }
++    expect(past).toBeGreaterThan(0)
++  })
++  it('the card\'s box fills the card: square, the ring inside it, you in the middle', () => {
++    for (const r of RADII_MI) {
++      const v = areaView(PIER, r, CARD_SHAPE)
++      expect(v.height).toBe(v.width)
++      const you = inView(v, PIER)
++      const ring = ringPx(v, PIER, r)
++      expect(you.y - ring).toBeGreaterThanOrEqual(0)
++      expect(you.y + ring).toBeLessThanOrEqual(v.height)
++      expect(you.x - ring).toBeGreaterThanOrEqual(0)
++      expect(you.x + ring).toBeLessThanOrEqual(v.width)
++    }
++  })
+   it('its words: the radius in the person\'s units; a window with each end\'s AM or PM', () => {
+     expect(radiusWords(15, true)).toBe('15 mi')
+     expect(radiusWords(15, false)).toBe('24 km')
+diff --git a/tests/skyWhyClear3b.test.ts b/tests/skyWhyClear3b.test.ts
+new file mode 100644
+index 0000000..0743e7d
+--- /dev/null
++++ b/tests/skyWhyClear3b.test.ts
+@@ -0,0 +1,87 @@
++import { readFileSync } from 'node:fs'
++import { getPosition } from 'suncalc'
++import { describe, expect, it } from 'vitest'
++import { eventCall, stationSaysClear } from '../src/core/briefing.ts'
++import { fireVerdict } from '../src/core/fireOutlook.ts'
++import { parseMetarSky } from '../src/core/metar.ts'
++import { FIRE_MODELS, PATH_KM, type ModelPath } from '../src/core/skyFire.ts'
++import { eventFace } from '../src/core/skyFace.ts'
++import { CLEAN_GRADIENT } from '../src/core/skyFloor.ts'
++import { SCENE_MIN_COVER, thinLayers } from '../src/core/skyScene.ts'
++import { skyStep } from '../src/core/skyStep.ts'
++import { parseFirePaths, pathsAt } from '../src/lib/skyFireData.ts'
++
++/*
++ * POLISH-3b 7 (25 Dec 11:43 AM near Norfolk): the Sky page's WHY said "Only a
++ * thin cloud band low on the horizon" under a Flat (1) with a clear sky. The
++ * WHY comes from the same inputs as the score: a floored no-cloud 1 says
++ * "Clear sky. Nothing up there for the sunset to light."
++ *
++ * The as-issued fixture is the runs a page at 16:43 GMT had (Open-Meteo's
++ * Single Runs API: HRRR 15Z, GFS 12Z, ECMWF 06Z, ICON 06Z, GEM 12Z), with
++ * KORF's latest report before it (15:51Z FEW045, so no clear report wins).
++ */
++const CLEAR = 'Clear sky. Nothing up there for the sunset to light.'
++const THIN_BAND = /thin cloud band/
++
++function face(paths: ModelPath[], venue: { lat: number; lon: number }, event: Date, now: Date, station: Parameters<typeof stationSaysClear>[0]) {
++  const verdict = fireVerdict(paths, { event, kind: 'sunset', venue, aod: null, station: station ?? null })
++  const read = eventCall(verdict, 'sunset', event, now, null, { venue, sky: station ?? null })
++  const p = getPosition(event, venue.lat, venue.lon)
++  const f = eventFace({ kind: 'sunset', event, read, verdict, doubt: null, fog: null, sun: { azimuth: p.azimuth, altitude: p.altitude }, station: null, stationClear: stationSaysClear(station, now), facingDeg: 250, miles: true, loading: false, clock: (d) => d.toISOString(), now })
++  return { verdict, read, face: f }
++}
++
++describe('the WHY is the score’s (POLISH-3b 7)', () => {
++  it('25 Dec, the runs the page had: a Flat 1 on a clear line says clear sky, not a thin band', () => {
++    const fx = JSON.parse(readFileSync('measurements/replay/sky-2026-12-25-norfolk-sunset-runs.json', 'utf8')) as { payload: unknown; hour: string; event: string; page: string; venue: { lat: number; lon: number } }
++    const paths = pathsAt(parseFirePaths(fx.payload)!, fx.hour)
++    const now = new Date(fx.page)
++    const report = readFileSync('measurements/replay/korf-metars-2026-12-25.txt', 'utf8')
++      .split('\n')
++      .filter((l) => l.startsWith('ORF,'))
++      .map((l) => {
++        const [, t, m] = l.split(',')
++        return { at: new Date(`${t.replace(' ', 'T')}:00Z`), sky: parseMetarSky(m) }
++      })
++      .filter((m) => m.sky !== null && m.at.getTime() <= now.getTime())
++      .pop()!
++    expect(paths.length).toBe(5)
++    const { verdict, read, face: f } = face(paths, fx.venue, new Date(fx.event), now, { sky: report.sky!, at: report.at })
++    /* The precondition: the fixture really carries the faint band the old sentence read (mean low 0.3% over you, no clear report). */
++    const ins = verdict!.sky.layers.map((l) => ({ layer: l.layer, baseFt: l.heightM * 3.28084, cover: l.cover, lit: l.fires, measured: false, by: null }))
++    const thin = thinLayers({ layers: ins, stationClear: false }, ins.filter((l) => l.cover === null || l.cover >= SCENE_MIN_COVER))
++    expect(thin.map((l) => l.layer)).toEqual(['low'])
++    expect(thin[0].cover).toBeGreaterThan(0)
++    expect(thin[0].cover).toBeLessThan(1)
++    /* The score: a floored Skip, step 1, clean gradient. */
++    expect(read.call).toBe('Skip')
++    expect(skyStep(read)).toBe(1)
++    expect(read.floor?.why).toBe(CLEAN_GRADIENT)
++    /* The why says what the score read. */
++    expect(f.why).toBe(CLEAR)
++    expect(f.scene?.sentence).toBe(CLEAR)
++    expect(f.why).not.toMatch(THIN_BAND)
++  })
++
++  it('a no-cloud fixture: every model 0% at every point says clear sky', () => {
++    const venue = { lat: 36.85, lon: -76.29 }
++    const event = new Date('2026-12-25T21:54:37Z')
++    const zero = { low: 0, mid: 0, high: 0 }
++    const paths: ModelPath[] = FIRE_MODELS.map((model) => ({ model, samples: PATH_KM.map(() => zero) }))
++    const { read, face: f } = face(paths, venue, event, new Date(event.getTime() - 5 * 3_600_000), null)
++    expect(read.call).toBe('Skip')
++    expect(read.floor?.why).toBe(CLEAN_GRADIENT)
++    expect(f.why).toBe(CLEAR)
++  })
++
++  it('a floored 2 on thin high cloud says the floor’s thin high cloud, never a low band', () => {
++    const venue = { lat: 36.85, lon: -76.29 }
++    const event = new Date('2026-12-25T21:54:37Z')
++    const paths: ModelPath[] = FIRE_MODELS.map((model) => ({ model, samples: PATH_KM.map((_, i) => ({ low: 0, mid: 0, high: i === 3 ? 12 : 0 })) }))
++    const { read, face: f } = face(paths, venue, event, new Date(event.getTime() - 5 * 3_600_000), null)
++    expect(read.floor?.lo).toBe(2)
++    expect(f.why).toBe(read.floor?.why)
++    expect(f.why).not.toMatch(THIN_BAND)
++  })
++})

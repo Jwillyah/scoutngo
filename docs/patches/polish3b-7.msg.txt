@@ -1,0 +1,31 @@
+POLISH-3b 7: the Sky page bugs: the freshness line is The light's last line, the WHY is the score's, the Color card map cut to its frame
+
+The light over "Updated ...":
+- Cause: the glass body is a flex column and the page's column (.tipage__swipe)
+  took flex: 1 and min-height: 0, so it shrank to the body (667 px at 390 x 844
+  for 1,195 px of cards) and the line after it was laid out over The light.
+- The column is as tall as its cards (.spage.sglass .tipage__swipe flex: none);
+  on the glass Sunrise and Sunset tabs the line is The light's last line under
+  its timeline (skyFreshAt in src/core/skyTabs.ts); Now keeps it at the page end.
+
+The WHY on a clear Flat 1:
+- Cause: eventFace -> skyScene -> thinLayers counted any cover over 0 as a
+  thin band (25 Dec as issued: HRRR 15Z 2% and GFS 12Z 1% low, mean 0.3% over
+  you, KORF FEW045 so no clear report) while the floor read the line against
+  10% and called it a clean gradient. The scene's sentence won over the call's.
+- A floored Skip now says the floor's reason; no cloud is "Clear sky. Nothing
+  up there for the sunset to light."
+
+The Color card map's strips:
+- Cause: the card capped the map at 320 px tall over a 1.25-tall viewBox, so
+  it was drawn 256 px wide in a 324 px card, and the tiles past the box showed
+  unshaded in the 34 px either side.
+- The card's box is square and uncapped (CARD_SHAPE), and the imagery is the
+  frame's tiles clipped to it (frameTiles in src/core/bestSkyView.ts).
+
+Tests: tests/skyWhyClear3b.test.ts (25 Dec runs replay, a no-cloud fixture,
+a thin-high floor), src/components/skyLightFresh3b.test.tsx, tests/bestSkyView.test.ts.
+Audit: scripts/audit-sky.mjs checks the freshness line's place and the card
+map's frame.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,18 @@
+POLISH-3b 5 and 6: the Home weather tile "B with colour", the tide scrub
+
+Weather tile: header across the tile (WEATHER, the number, now's icon,
+the sky word, H/L at the right), no station line on Home. The hours are
+one temperature line tinted cold blue, teal, amber, each hour's number on
+it, now a dot, sunrise and sunset dashed, dark hours shaded, wet hours as
+blue bars. Rain chip ("Dry all day", "Rain from 3 PM") and fog chip.
+Ground follows now's sky. Geometry and tints in src/core/weatherCurve.ts.
+
+Tide tile: night shaded; drag the line (44 px) and the line reads
+"4:10p · 1.2 ft · falling"; swipe off the line for the next two tide days.
+Tide page: day chips as tabs, a 6 AM to 6 AM curve, drag anywhere for the
+big readout, the day's turns two by two, shoot chips. Model tides say
+times only. Readouts in src/core/tideScrub.ts.
+
+Audits updated: home fit (strip slots), tap in (6a-6a ticks, grid, readout).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
