@@ -85,7 +85,7 @@ export async function writeCallSheet(
     } catch {
       return { status: 'error', reason: 'Could not reach Anthropic. The call sheet needs a connection.' }
     }
-    if (response.status === 401) return { status: 'error', reason: 'Anthropic did not accept that key. Check it in About, under Your API key.' }
+    if (response.status === 401) return { status: 'error', reason: 'Anthropic did not accept that key. Check it in Settings › More, under AI key and model.' }
     if (!response.ok) return { status: 'error', reason: `Anthropic answered with an error (HTTP ${response.status}).` }
 
     const body = (await response.json()) as { content?: ContentBlock[]; stop_reason?: string }

@@ -32,7 +32,7 @@ export function CallSheetCard({ context, onOpenKey }: CallSheetCardProps) {
       <div className="callsheet">
         <p className="callsheet__say">
           The call sheet is written by Claude on your own Anthropic API key, kept on this phone. With no key there is nothing to
-          call. Add one in About, under Your API key.
+          call. Add one in Settings › More, under AI key and model.
         </p>
         <button type="button" className="btn btn--primary" onClick={onOpenKey}>
           Add your API key

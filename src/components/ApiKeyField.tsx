@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { deleteApiKey, readApiKey, readModelChoice, saveApiKey, saveModelChoice, type CallSheetModelChoice } from '../lib/apiKey.ts'
 
 /** What the key is for and where it goes: the field's own words, and Settings' "i" for the AI key. */
-export const API_KEY_SAY = 'For the call sheet. Your own Anthropic key, kept on this phone only, sent only to Anthropic when you press Write, and never put in a backup file.'
+export const API_KEY_SAY = 'For the call sheet. Your key stays on this phone. It’s sent only to Anthropic, never to us, and only when you press Write. Never in a backup file.'
 
 /*
  * YOUR API KEY, in Settings › AI key (Batch G: here only). Stored on this phone and nowhere else, never in a
