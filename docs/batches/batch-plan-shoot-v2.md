@@ -57,7 +57,7 @@ RULES (don't re-open)
 
 PROOF (replays, all in code tests)
 - 23 Dec, VB Pier: moonrise 4:21 PM at about 55°, 99.8% lit, clears 2° about 4:35 PM, sunset 4:52 PM at 241°, last light 5:21 PM. The plan's chips and timeline match within 2 min and 2°.
-- Line-up for the VB Pier end, against the earlier table: 23 Dec ~860 ft S, 21 Jan ~760 ft S, 20 Feb ~280 ft S, 21 Mar pier base, 19 Apr ~330 ft N. Within 15% using the real pier length; report the real length used.
+- Line-up for the VB Pier end, on the real pier: 864 ft (263.4 m) end to end, bearing 81.7°, the beach 534 ft back from the end (measurements/2026-12-27-vb-pier.md). 23 Dec ~260 ft S, 21 Jan ~210 ft S, 20 Feb pier base, 21 Mar pier base, 19 Apr ~220 ft N. Each within 15% of the real pier's trigonometry, on the sand (tests/pierLineupReplay.test.ts). The earlier table (860 / 760 / 280 ft S, base, 330 ft N) was worked from a 1,300 ft guess for the pier; it stays only as the code's check against its own inputs.
 - Calibration venue Brew River Dock Bar, Salisbury MD (38.3648, -75.6069): at midday the south bank comes out as the strong position.
 - The picked-day test from section 2.
 - tsc -b, oxlint --deny-warnings, npm test, style, colour, speed and offline audits. Screenshots 390×844 of each board's screen, side by side with the mockup, in a contact sheet.
