@@ -7,7 +7,7 @@ Written by `scripts/measure-webgl-probe.mjs` (Batch 3D, Section 1.1).
 - page: http://127.0.0.1:5290/?probe=webgl (the built dist/, served by scripts/gate/server.mjs)
 - browser: Playwright WebKit 27.2, device "iPhone 13" (Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1), viewport 390 x 844, service workers blocked
 - network: every request through the fixture proxy http://127.0.0.1:5291; hosts asked in this run (the proxy's ledger): tiles.openfreemap.org 190, server.arcgisonline.com 882, s3.amazonaws.com 151, vginmaps.vdem.virginia.gov 776
-- run took 24 s; screenshot /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/3d/probe-webkit-390x844.png
+- run took 24 s; screenshot <scratchpad>/3d/probe-webkit-390x844.png
 - the machine: a Mac (Apple GPU through ANGLE-Metal, no iOS memory limit). NOT the phone.
 
 ## The probe's own text (Copy all)

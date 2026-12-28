@@ -6,7 +6,7 @@ Parameters: WebKit (Playwright), 390 x 844, the gate's fixture proxy (fixture im
 
 ## Before the fix: 10 minutes straight out
 
-Log: /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/leak-before.log
+Log: <scratchpad>/leak-before.log
 
 | seconds | sample | fps | textures | geometries | ground pieces | ground canvas MB | distance |
 |---|---|---|---|---|---|---|---|
@@ -43,7 +43,7 @@ Log: /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e9
 
 ## After the fix: 10 minutes straight out
 
-Log: /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/leak-after.log
+Log: <scratchpad>/leak-after.log
 
 | seconds | sample | fps | textures | geometries | ground pieces | ground canvas MB | distance |
 |---|---|---|---|---|---|---|---|
@@ -81,7 +81,7 @@ Log: /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e9
 
 ## After the fix: 5 minutes circling at 196 ft
 
-Log: /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/crash.log
+Log: <scratchpad>/crash.log
 
 | seconds | sample | fps | textures | geometries | ground pieces | ground canvas MB | distance |
 |---|---|---|---|---|---|---|---|

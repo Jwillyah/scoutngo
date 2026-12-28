@@ -2,7 +2,7 @@
 
 For the mockups. Facts only; no UI was changed. Jwilly's friend took 20 minutes to find their way around; this is what the app asks of someone at 390 x 844.
 
-Every number here comes from one measurement run on the current build (`dist-audit`, the working copy as of 18 Nov). Raw data, scripts and screenshots: `/private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/simple/audit6/` (`screens.json`, `walk.json`, `walk2.json`, `numeric.json`, `smalls.json`, `evening.json`; scripts `lib2.mjs`, `screens.mjs`, `run.mjs`, `walk.mjs`, `walk2.mjs`, `table.mjs`; screenshots in `shots/`).
+Every number here comes from one measurement run on the current build (`dist-audit`, the working copy as of 18 Nov). Raw data, scripts and screenshots: `<scratchpad>/simple/audit6/` (`screens.json`, `walk.json`, `walk2.json`, `numeric.json`, `smalls.json`, `evening.json`; scripts `lib2.mjs`, `screens.mjs`, `run.mjs`, `walk.mjs`, `walk2.mjs`, `table.mjs`; screenshots in `shots/`).
 
 ## How it was measured
 

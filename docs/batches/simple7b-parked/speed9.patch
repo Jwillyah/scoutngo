@@ -9,7 +9,7 @@ index 8b7267c..88524b2 100644
 +
 +## before-speed9
 +
-+Run: 2026-12-08T18:18:26.405Z, 3 runs, app http://127.0.0.1:5300 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed9-before-dist (build dev), machine load (1 min) at the end 2.2, the app's /api answers' content-encoding: gzip.
++Run: 2026-12-08T18:18:26.405Z, 3 runs, app http://127.0.0.1:5300 serving <scratchpad>/speed9-before-dist (build dev), machine load (1 min) at the end 2.2, the app's /api answers' content-encoding: gzip.
 +
 +| what | each run | median (mean for counts) | worst |
 +|---|---|---|---|
@@ -429,7 +429,7 @@ index 8b7267c..88524b2 100644
 +
 +## after-speed9
 +
-+Run: 2026-12-08T18:21:33.442Z, 3 runs, app http://127.0.0.1:5300 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed9-after-dist (build 61c1f9b), machine load (1 min) at the end 2.1, the app's /api answers' content-encoding: gzip.
++Run: 2026-12-08T18:21:33.442Z, 3 runs, app http://127.0.0.1:5300 serving <scratchpad>/speed9-after-dist (build 61c1f9b), machine load (1 min) at the end 2.1, the app's /api answers' content-encoding: gzip.
 +
 +| what | each run | median (mean for counts) | worst |
 +|---|---|---|---|

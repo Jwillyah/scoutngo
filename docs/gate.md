@@ -64,6 +64,16 @@ If the app starts talking to a new host, the network guard fails with
 "no fixture for …". Add an answer to `scripts/gate/fixtures.mjs`. A recorded
 answer goes under `scripts/fixtures/`; do not make the gate fetch it live.
 
+## Private text, on every commit
+
+Before the docs fast path, so it runs on every commit:
+`scripts/gate/private-text.mjs` refuses a Claude scratch path
+(`/private/tmp/claude-<n>/…`, which spells the machine's user name; write
+`<scratchpad>`) and any word in `docs/private/denylist.txt` (gitignored, one a
+line) in the lines and paths the commit adds. A denylist hit names the file and
+line, never the word. With no denylist on the machine the path check runs alone
+and says so.
+
 ## The docs fast path
 
 When every staged path is under `docs/` or `measurements/`, or is a `.md`

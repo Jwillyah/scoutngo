@@ -34,6 +34,14 @@ trap 'rm -rf "$SCRATCH"' EXIT
 GATE_BEGAN=$(date +%s)
 took() { local s=$(( $(date +%s) - GATE_BEGAN )); printf '%dm%02ds' $((s / 60)) $((s % 60)); }
 
+# ------------------------------------------------------------ private text
+# Every commit, docs-only ones too: no Claude scratch path (it spells the
+# machine's user name) and no word from docs/private/denylist.txt in what the
+# commit adds (scripts/gate/private-text.mjs, 28 Dec).
+step "private text"
+node scripts/gate/private-text.mjs > "$SCRATCH/private.log" 2>&1 || { cat "$SCRATCH/private.log"; fail "private text"; }
+ok "$(tail -1 "$SCRATCH/private.log" | sed 's/=== //;s/ ===//')"
+
 # ------------------------------------------------------------ docs fast path
 # Every staged path under docs/ or measurements/, or a .md file: nothing the
 # build reads changed, so only the text checks run (scripts/gate/docs-check.mjs,

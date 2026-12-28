@@ -19,3 +19,15 @@ tsc, oxlint and the whole unit suite (865 files) passed. The commit's gate
 - android: "surf: could not tap its tile" (locator.tap timed out on
   `.home [data-tile="surf"] .htile__open`), then no page over the home. The
   patch does not touch the Surf tile; not yet run alone, so load is not ruled out.
+
+## The second gate, 28 Dec afternoon: refused on speed alone
+
+With the three fixes (docs/patches/polish3b-fixed.patch, the whole of it against
+3f8379d), every audit passed but speed: cold first number 3971 ms (median of 3:
+3971, 3967, 3983) against 3960 ms. The boot chunk is smaller than before the
+patches (333,041 bytes gzipped against 333,102), but the cold load now asks for
+101 JS files where it asked for 96: the drawings' chunks are fetched from the
+home's first effect, in the window where the weather answer is on its way, at
+562.5 ms a request on the audit's slow 4G. Parked after its second refusal.
+Proposed next: start the two loads after the first number (the Weather tile's
+`shown` set), not on first paint, and re-run speed alone before gating.

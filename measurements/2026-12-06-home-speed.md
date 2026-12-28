@@ -6,7 +6,7 @@ Times in ms from the navigation's start. Cold: a new context (no storage, no HTT
 
 ## before (fef894e)
 
-Run: 2026-12-06T23:16:28.158Z, 3 runs, app http://127.0.0.1:5180 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/86e7028a-abbb-4bcf-b51f-8867f6f0ff7d/scratchpad/h7-before/dist (build fef894e), machine load (1 min) at the end 5.7.
+Run: 2026-12-06T23:16:28.158Z, 3 runs, app http://127.0.0.1:5180 serving <scratchpad>/h7-before/dist (build fef894e), machine load (1 min) at the end 5.7.
 
 | what | each run | median (mean for counts) | worst |
 |---|---|---|---|

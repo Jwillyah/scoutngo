@@ -1,6 +1,6 @@
 # The shadows while the time bar is scrubbed
 
-Run 2026-11-12T02:34:27.774Z · `node scripts/measure-shadow-fps.mjs /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/dist-p3-after` · Chromium (Pixel 7) 412 x 915, CPU not slowed · the Virginia Beach oceanfront at zoom 16.5, page clock 2026-10-29T19:00:00Z · the gate's server and fixture proxy, nothing live.
+Run 2026-11-12T02:34:27.774Z · `node scripts/measure-shadow-fps.mjs <scratchpad>/dist-p3-after` · Chromium (Pixel 7) 412 x 915, CPU not slowed · the Virginia Beach oceanfront at zoom 16.5, page clock 2026-10-29T19:00:00Z · the gate's server and fixture proxy, nothing live.
 
 - building shadows painted: 24
 - frames while scrubbing: 251 in 4.0 s, 62.7 fps

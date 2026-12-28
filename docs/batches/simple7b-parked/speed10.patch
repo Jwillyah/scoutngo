@@ -9,7 +9,7 @@ index 8b7267c..83d64ee 100644
 +
 +## before-speed10
 +
-+Run: 2026-12-08T23:50:21.695Z, 3 runs, app http://127.0.0.1:5300 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/s10/before-src/dist (build 4485730), machine load (1 min) at the end 3.3.
++Run: 2026-12-08T23:50:21.695Z, 3 runs, app http://127.0.0.1:5300 serving <scratchpad>/s10/before-src/dist (build 4485730), machine load (1 min) at the end 3.3.
 +
 +| what | each run | median (mean for counts) | worst |
 +|---|---|---|---|

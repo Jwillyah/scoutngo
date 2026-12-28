@@ -6,7 +6,7 @@ Times in ms from the navigation's start. Cold: a new context (no storage, no HTT
 
 ## before (d7e502f, H7 part 2)
 
-Run: 2026-12-07T17:18:15.599Z, 3 runs, app http://127.0.0.1:5180 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/86e7028a-abbb-4bcf-b51f-8867f6f0ff7d/scratchpad/h7b-before/dist (build e849561), machine load (1 min) at the end 3.0.
+Run: 2026-12-07T17:18:15.599Z, 3 runs, app http://127.0.0.1:5180 serving <scratchpad>/h7b-before/dist (build e849561), machine load (1 min) at the end 3.0.
 
 | what | each run | median (mean for counts) | worst |
 |---|---|---|---|
@@ -858,7 +858,7 @@ Warm run 1, requests by host: 127.0.0.1:5180 112, mesonet.agron.iastate.edu 39, 
 
 ## before (98ddb6c, SIMPLE-7 H7 cold speed)
 
-Run: 2026-12-07T22:50:56.181Z, 3 runs, app http://127.0.0.1:5180 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed-before/dist (build dev), machine load (1 min) at the end 7.5.
+Run: 2026-12-07T22:50:56.181Z, 3 runs, app http://127.0.0.1:5180 serving <scratchpad>/speed-before/dist (build dev), machine load (1 min) at the end 7.5.
 
 | what | each run | median (mean for counts) | worst |
 |---|---|---|---|
@@ -2022,7 +2022,7 @@ Warm run 1, requests by host: 127.0.0.1:5180 113, mesonet.agron.iastate.edu 39, 
 
 ## before, the boot answer kept (98ddb6c; same harness as the line above)
 
-Run: 2026-12-07T23:25:28.824Z, 3 runs, app http://127.0.0.1:5180 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed-before/dist (build dev), machine load (1 min) at the end 2.3.
+Run: 2026-12-07T23:25:28.824Z, 3 runs, app http://127.0.0.1:5180 serving <scratchpad>/speed-before/dist (build dev), machine load (1 min) at the end 2.3.
 
 | what | each run | median (mean for counts) | worst |
 |---|---|---|---|

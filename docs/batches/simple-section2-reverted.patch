@@ -6,7 +6,7 @@ index 0000000..57a689a
 @@ -0,0 +1,24 @@
 +# The spot search before Batch SIMPLE-1, Section 2: addresses and place names
 +
-+Run: `node scripts/measure-search-address.mjs --before=/private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/old3db2f29/src`, 2026-11-18T18:35:40.046Z, live against photon.komoot.io and nominatim.openstreetmap.org (User-Agent "scoutngo-search-test/1.0 (fixture recording for tests/searchAddress.test.ts)"). The older tree's own parseQuery, ownSpots, geocodeWords and rankResults, in the spot picker's order, first run (no position); the picker's spots from this tree (the same lists, moved). Queries and truths from tests/fixtures/search-address.json.
++Run: `node scripts/measure-search-address.mjs --before=<scratchpad>/old3db2f29/src`, 2026-11-18T18:35:40.046Z, live against photon.komoot.io and nominatim.openstreetmap.org (User-Agent "scoutngo-search-test/1.0 (fixture recording for tests/searchAddress.test.ts)"). The older tree's own parseQuery, ownSpots, geocodeWords and rankResults, in the spot picker's order, first run (no position); the picker's spots from this tree (the same lists, moved). Queries and truths from tests/fixtures/search-address.json.
 +
 +| Query | Geocoders | Rows they gave | Results shown | First result | Against the truth | Asked |
 +|---|---|---|---|---|---|---|

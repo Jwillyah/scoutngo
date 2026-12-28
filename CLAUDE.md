@@ -39,7 +39,7 @@ nothing else. `tests/requestIdentity.test.ts` holds the code to it.
 `.githooks/pre-commit` runs, in order:
 
 ```
-tsc -b → oxlint --deny-warnings → viewport units → colour roles → clock
+private text → tsc -b → oxlint --deny-warnings → viewport units → colour roles → clock
        → measurements → tests → build → personal kit → build stamp
        → browser audits (scripts/gate/browser-gate.sh), side by side:
          reachability, labels, gestures (alone), standalone, viewfinder, fly,

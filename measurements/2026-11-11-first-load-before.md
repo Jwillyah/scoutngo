@@ -1,6 +1,6 @@
 # Network, offline and speed
 
-Run 2026-11-11T14:28:45.619Z · `node scripts/measure-network.mjs /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/00b79a51-e95d-4318-8bfb-a7941092a466/scratchpad/dist-p1-before --map-min 10 --only-load` · Chromium (Pixel 7) 412 x 915 · the VB pier saved · page clock 2026-11-02T15:30:00.000Z · the gate's server and fixture proxy (scripts/gate/server.mjs), the app's files gzipped as the host sends them (SCOUTNGO_GATE_GZIP), nothing live.
+Run 2026-11-11T14:28:45.619Z · `node scripts/measure-network.mjs <scratchpad>/dist-p1-before --map-min 10 --only-load` · Chromium (Pixel 7) 412 x 915 · the VB pier saved · page clock 2026-11-02T15:30:00.000Z · the gate's server and fixture proxy (scripts/gate/server.mjs), the app's files gzipped as the host sends them (SCOUTNGO_GATE_GZIP), nothing live.
 
 
 ## Requests

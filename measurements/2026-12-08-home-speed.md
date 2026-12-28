@@ -6,7 +6,7 @@ Times in ms from the navigation's start. Cold: a new context (no storage, no HTT
 
 ## before-speed8
 
-Run: 2026-12-08T13:51:49.826Z, 3 runs, app http://127.0.0.1:5190 serving /private/tmp/claude-501/-Users-jordanwilliams-Projects-scoutngo/4729b1c8-7e49-49ff-8419-2f878f8ba4ad/scratchpad/speed8-before-src/dist (build dev), machine load (1 min) at the end 2.6.
+Run: 2026-12-08T13:51:49.826Z, 3 runs, app http://127.0.0.1:5190 serving <scratchpad>/speed8-before-src/dist (build dev), machine load (1 min) at the end 2.6.
 
 | what | each run | median (mean for counts) | worst |
 |---|---|---|---|
