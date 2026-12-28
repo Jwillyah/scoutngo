@@ -6,16 +6,22 @@ import { localDate } from '../core/moonTimes.ts'
 import { customMoment, momentChips, shortDay, suggestMoments, SUGGEST_COUNT, type Suggestion } from '../core/shotMoments.ts'
 import { momentDate, type PlanMoment } from '../core/shootPlan.ts'
 import { deviceTimeZone, zoneForScreen } from '../core/timezone.ts'
+import type { AirspaceAtPoint } from '../core/airspaceCard.ts'
+import type { PlanGround } from '../core/planGround.ts'
+import { shotAim } from '../core/seeItFirst.ts'
 import { dayWxOf, fetchDayForecast, type DayForecast } from '../lib/daySheetData.ts'
 import { useSkyGlassNow } from '../lib/useSkyGlassNow.ts'
 import { coastFacing } from '../lib/coast.ts'
 import { oceanFacing } from '../lib/waterNear.ts'
 import { KitSheet } from './KitSheet.tsx'
+import { LineupSheet } from './LineupSheet.tsx'
+import { SeeItFirstSheet } from './SeeItFirstSheet.tsx'
 import { PageShell } from './PageShell.tsx'
 import { SkyGlass } from './SkyGlass.tsx'
 import '../styles/weather-glass.css'
 import '../styles/surf-glass.css'
 import '../styles/shoot-plan.css'
+import '../styles/lineup-scout.css'
 
 /*
  * PICK THE SHOT (PLAN A SHOOT v2, 2, board PS_Pick; patch plan2-12). The
@@ -28,8 +34,9 @@ import '../styles/shoot-plan.css'
  * replaces whatever was there.
  *
  * The Day sheet's own look (src/components/DaySheetPage.tsx): the drawn sky,
- * the glass cards. Line-up and See it first are sections 5 and 6 of this
- * batch; until they land they open a sheet that says so.
+ * the glass cards. Line-up and See it first (sections 5 and 6, patch
+ * plan2-56) open their sheets: src/components/LineupSheet.tsx, whose row
+ * tapped is the plan's moment, and src/components/SeeItFirstSheet.tsx.
  */
 export interface PickSpot {
   name: string
@@ -60,11 +67,14 @@ interface Props {
   /** For tests: the clock, and the forecast in place of asking for it. */
   clock?: () => Date
   wx?: DayWx | null
+  /** For tests: the beach for Line-up, and the air for See it first, in place of reading the map tiles and the baked data. */
+  ground?: PlanGround | 'unavailable'
+  air?: AirspaceAtPoint | null
 }
 
 type Sheet = null | 'kit' | 'kit-ask' | 'other' | 'lineup' | 'scout'
 
-export function PickShotPage({ spot, facing: facingIn, focusDate = null, kit, onKit, onImportKit, kitAsked, onKitAsked, onPlan, onBack, onByHand, picked: pickedIn = null, clock, wx: wxIn }: Props) {
+export function PickShotPage({ spot, facing: facingIn, focusDate = null, kit, onKit, onImportKit, kitAsked, onKitAsked, onPlan, onBack, onByHand, picked: pickedIn = null, clock, wx: wxIn, ground: groundIn, air: airIn }: Props) {
   const nowOf = useCallback(() => (clock === undefined ? new Date() : clock()), [clock])
   const [now] = useState<Date>(nowOf)
   const tz = useMemo(() => zoneForScreen(spot.lat, spot.lon, deviceTimeZone()), [spot.lat, spot.lon])
@@ -215,22 +225,18 @@ export function PickShotPage({ spot, facing: facingIn, focusDate = null, kit, on
           onByHand={onByHand}
         />
       ) : null}
-      {sheet === 'lineup' || sheet === 'scout' ? (
-        <div className="kitsheet" role="dialog" aria-label={sheet === 'lineup' ? 'Line-up' : 'See it first'} data-coming>
-          <div className="kitsheet__panel">
-            <div className="kitsheet__head">
-              <p className="kitsheet__title">{sheet === 'lineup' ? 'Line-up' : 'See it first'}</p>
-              <button type="button" className="kitsheet__done" onClick={() => setSheet(null)}>
-                Close
-              </button>
-            </div>
-            <div className="kitsheet__body">
-              <p className="kitsheet__intro">Coming in this batch.</p>
-              <p className="kitsheet__small">{sheet === 'lineup' ? 'When the moon or sun rises or sets behind a point you pick, over the next 12 months, and where to stand.' : 'Street-level views, live cams facing the shot and what to know before you go, each on its owner’s site.'}</p>
-            </div>
-          </div>
-        </div>
+      {sheet === 'lineup' ? (
+        <LineupSheet
+          spot={spot}
+          facing={facing}
+          timeZone={tz}
+          now={now}
+          onPick={(m) => setPicked(m)}
+          onClose={() => setSheet(null)}
+          ground={groundIn}
+        />
       ) : null}
+      {sheet === 'scout' ? <SeeItFirstSheet spot={spot} aim={shotAim(picked, spot) ?? facing} onClose={() => setSheet(null)} air={airIn} /> : null}
     </PageShell>
   )
 }

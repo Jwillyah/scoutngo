@@ -1,0 +1,48 @@
+/*
+ * PLAN A SHOOT v2 (patch plan2-56): Find a line-up (board PS_Lineup) and
+ * See it first (PS_Scout), both sheets over Pick the shot. The sheet is the
+ * kit sheet's (src/styles/shoot-plan.css .kitsheet), the rows Pick the shot's
+ * (.pshot__row). Only these sheets' own pieces are here. Colours are tokens,
+ * or white at an opacity.
+ */
+.lineup__seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kitsheet__group > p.kitsheet__fl {
+  margin: 0;
+}
+.scout__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.scout__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--d-edge);
+  color: var(--white);
+  text-decoration: none;
+}
+.scout__row .kitsheet__meta {
+  font-size: var(--text-sm);
+}
+.scout__paid {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.scout__air {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.scout__a {
+  color: var(--white);
+}

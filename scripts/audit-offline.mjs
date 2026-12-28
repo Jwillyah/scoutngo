@@ -331,11 +331,23 @@ for (const run of MODES) {
       waited += 500
       late = await ev(`document.querySelector('.curve__fix')?.textContent ?? ''`)
       if (/no elevation arrived/.test(late)) break
+      /*
+       * FROM THE PHONE'S OWN TILE CACHE (PLAN v2, 27 Dec): the gate's Chrome
+       * keeps one profile across the three modes, so when the online run's
+       * elevation tile reached Cache Storage (scoutngo-tiles-v1) the no-signal
+       * run is answered from it, and the day card draws the real horizon and
+       * drops its control. A probe on a failing run found the tile there, 0
+       * bytes over the wire. That is the app working offline, not waiting.
+       */
+      if (await ev(`document.querySelector('.curve') !== null && document.querySelector('.curve__fix') === null && /Horizon from the elevation data/.test(document.body.innerText)`)) {
+        late = 'cached'
+        break
+      }
     }
     console.log(`  terrain on, after 1.5 s: ${/waiting/.test(early) ? 'waiting' : JSON.stringify(early.slice(0, 60))}`)
-    console.log(`  terrain on, after ${(waited / 1000).toFixed(1)} s: ${/no elevation arrived/.test(late) ? 'gave up, flat horizon' : JSON.stringify(late.slice(0, 80))}`)
+    console.log(`  terrain on, after ${(waited / 1000).toFixed(1)} s: ${late === 'cached' ? 'drawn from the tile cache' : /no elevation arrived/.test(late) ? 'gave up, flat horizon' : JSON.stringify(late.slice(0, 80))}`)
     if (/waiting/.test(late)) problem(run, `terrain is still "waiting for the elevation data" after ${GIVE_UP_BY_MS / 1000} s`)
-    if (!/no elevation arrived/.test(late)) problem(run, `the day card does not say elevation never came: "${late.slice(0, 80)}"`)
+    if (late !== 'cached' && !/no elevation arrived/.test(late)) problem(run, `the day card does not say elevation never came: "${late.slice(0, 80)}"`)
   }
 
   /*

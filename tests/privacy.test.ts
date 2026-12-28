@@ -39,6 +39,11 @@ const LINK_ONLY: Readonly<Record<string, string>> = {
   'www.faa.gov': 'the FAA’s LAANC page, opened by you (the app never issues LAANC)',
   'www.ndbc.noaa.gov': 'NOAA’s buoy pages, linked; the app reads buoys through /api/buoy',
   'example.com': 'the placeholder contact address',
+  /* PLAN A SHOOT v2, 6 (plan2-56): See it first's links (src/core/seeItFirst.ts), each opened by you, the spot to 2 decimals, never fetched. */
+  'www.google.com': 'Street View and the map round a spot, opened by you, the spot to 2 decimals',
+  'maps.apple.com': 'Apple Maps round a spot (Look Around), opened by you, the spot to 2 decimals',
+  'commons.wikimedia.org': 'photos people took near a spot, opened by you, the spot to 2 decimals',
+  'www.flickr.com': 'photos on the map near a spot, opened by you, the spot to 2 decimals',
   /* The Surf page's cams (src/data/coastCams.ts, 30 Oct): each a page opened by you, never fetched. */
   ...Object.fromEntries(COAST_CAMS.map((c) => [new URL(c.url).host, 'a surf cam page, opened by you'])),
 }
