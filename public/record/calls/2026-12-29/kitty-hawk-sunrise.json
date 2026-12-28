@@ -5,6 +5,72 @@
  "date": "2026-12-29",
  "at": "2026-12-29T12:13Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-28T16:20Z",
+   "hoursAhead": 19.9,
+   "sha": "af58b6626cc24eb20347e3c5cd6b7ff5a5b96150",
+   "runs": {
+    "gfs_hrrr": "2026-12-28T14:00Z",
+    "gfs_seamless": "2026-12-28T06:00Z",
+    "ecmwf_ifs025": "2026-12-28T06:00Z",
+    "icon_seamless": "2026-12-28T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 0,
+    "of": 5,
+    "why": "Possible: pink on the clouds to the WNW (behind you) before the sunrise (3 of 5 models).",
+    "colorFrom": "2026-12-29T11:58Z",
+    "colorTo": "2026-12-29T12:13Z",
+    "facing": 66,
+    "sunAzimuth": 118.5,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 7.1,
+    "gustKt": 13.6,
+    "fromDeg": 266,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.10,-75.71"
+    }
+   },
+   "tempF": 43.2,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 0.3,
+    "highFt": 2.5,
+    "centerFt": 1.4,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 8.5,
+    "fromDeg": 50,
+    "rawFt": 2
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2026-12-29T16:30Z",
+     "ft": 3.23
+    },
+    "low": {
+     "at": "2026-12-29T23:03Z",
+     "ft": -0.39
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-26T20:46Z",
    "hoursAhead": 63.4,
