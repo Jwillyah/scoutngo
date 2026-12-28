@@ -144,7 +144,8 @@ import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
 import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
 import { askPlanner, FIELD, MAP, planOnMap, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
 import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS, PLAN_SHOOT_V2, PLAN_V2_BY_HAND, WHAT_BEFORE_WHERE } from './config/flags.ts'
-import { mapHandoff, momentOnMap, newPlan, pickMoment, revivePlan, type ShootPlan } from './core/shootPlan.ts'
+import { mapHandoff, momentDate, momentOnMap, newPlan, pickMoment, revivePlan, type PlanMoment, type PlanPosition, type ShootPlan } from './core/shootPlan.ts'
+import { cameraPositions } from './lib/planHandoff.ts'
 import { momentChips } from './core/shotMoments.ts'
 import { SHOOT_PLAN_STORAGE_KEY } from './lib/shootPlanStore.ts'
 import { readKitAsked, writeKitAsked } from './lib/kitAsked.ts'
@@ -263,6 +264,7 @@ const Viewfinder = lazyPage(() => withZones(Promise.all([import('./components/Vi
 const ViewfinderNeedsPlace = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.ViewfinderNeedsPlace })))
 const DaySheetPage = lazyPage(() => withZones(import('./components/DaySheetPage.tsx')).then((m) => ({ default: m.DaySheetPage })))
 const PickShotPage = lazyPage(() => withZones(import('./components/PickShotPage.tsx')).then((m) => ({ default: m.PickShotPage })))
+const PlanPage = lazyPage(() => withZones(import('./components/PlanPage.tsx')).then((m) => ({ default: m.PlanPage })))
 const WeatherPage = lazyPage(() => import('./components/WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
 const SkyPage = lazyPage(() => import('./components/SkyPage.tsx').then((m) => ({ default: m.SkyPage })))
 const SunMoonNightPage = lazyPage(() => import('./components/SunMoonNightPage.tsx').then((m) => ({ default: m.SunMoonNightPage })))
@@ -1674,6 +1676,33 @@ function App() {
   const [dayOpen, setDayOpen] = useState(false)
   /* PLAN A SHOOT v2 (plan2-12): Pick the shot, opened by the Day sheet's "Add positions ›" on its own day and spot. */
   const [pickOpen, setPickOpen] = useState<{ spot: { name: string; lat: number; lon: number }; focusDate: string } | null>(null)
+  /* PLAN A SHOOT v2, 3 and 4 (plan2-34): the plan's own page, on the plan's moment; the Viewfinder opens over where it was. */
+  const [planOpen, setPlanOpen] = useState(false)
+  /*
+   * THE MAP HANDED THE MOMENT (plan2-12): its day, an hour either side, the
+   * bar on it, never now; the planner's shoot card up. With the plan's
+   * positions (plan2-34, worked out in code on the plan page) they are the
+   * map's, and Suggest is not run over them; with none, Suggest runs once as
+   * the wizard's Done does (SIMPLE-8d-1b, 2).
+   */
+  const handToMap = (m: PlanMoment, spot: { name: string; lat: number; lon: number }, placed: readonly PlanPosition[]) => {
+    const h = mapHandoff(m)
+    if (h === null) return
+    jumpTo.current = h.at
+    setScrub(h.scrub)
+    setVenue((current) => ({ ...(centre !== null && centre.lat === spot.lat && centre.lon === spot.lon ? current : withCoordinates(current, spot)), date: h.date, startTime: h.startTime, endTime: h.endTime }))
+    setDefaults((d) => ({ ...d, date: false, window: false }))
+    setBriefOpen(false)
+    setView((v) => planOnMap(askPlanner('menu'), v))
+    const mapped = cameraPositions(placed)
+    if (mapped.length > 0) {
+      setPositions(mapped)
+      suggestOnDone.current = false
+      return
+    }
+    suggestOnDone.current = doneSuggests(positions)
+    setSuggestAsk((n) => n + 1)
+  }
   const [kitAsked, setKitAsked] = useState(readKitAsked)
   useEffect(() => {
     const open = () => openWeather(weatherDoor('event'))
@@ -3624,22 +3653,33 @@ function App() {
                 : undefined
             }
             onPlan={(m) => {
-              const h = mapHandoff(m)
-              if (h === null) return
               const spot = pickOpen.spot
               setShootPlan(pickMoment(shootPlan ?? newPlan(spot), m, spot))
-              /* The map is handed the moment: its day, an hour either side, the bar on it. Never now. */
-              jumpTo.current = h.at
-              setScrub(h.scrub)
-              setVenue((current) => ({ ...(centre !== null && centre.lat === spot.lat && centre.lon === spot.lon ? current : withCoordinates(current, spot)), date: h.date, startTime: h.startTime, endTime: h.endTime }))
-              setDefaults((d) => ({ ...d, date: false, window: false }))
               setPickOpen(null)
-              setBriefOpen(false)
-              setView((v) => planOnMap(askPlanner('menu'), v))
-              /* As the wizard's Done (SIMPLE-8d-1b, 2): the map lands with positions, Suggest run once it is up. Section 3 puts code-chosen positions here. */
-              suggestOnDone.current = doneSuggests(positions)
-              setSuggestAsk((n) => n + 1)
+              /* PLAN A SHOOT v2, 3 (plan2-34): the plan's page, positions worked out in code; the big map is one tap from it. */
+              if (PLAN_SHOOT_V2) setPlanOpen(true)
+              else handToMap(m, spot, [])
             }}
+          />
+        </Suspense>
+      ) : null}
+      {planOpen && !viewfinderOpen && shootPlan !== null && shootPlan.moment !== null ? (
+        <Suspense fallback={null}>
+          <PlanPage
+            spot={shootPlan.spot}
+            moment={shootPlan.moment}
+            kit={{ profile: kitProfile, bag: kit }}
+            units={settings.units}
+            onBack={() => {
+              setPlanOpen(false)
+              setPickOpen({ spot: shootPlan.spot, focusDate: momentDate(shootPlan.moment as PlanMoment) })
+            }}
+            onPositions={(ps) => setShootPlan({ ...shootPlan, positions: ps })}
+            onMap={(ps) => {
+              setPlanOpen(false)
+              handToMap(shootPlan.moment as PlanMoment, shootPlan.spot, ps)
+            }}
+            onViewfinder={() => setViewfinderOpen(true)}
           />
         </Suspense>
       ) : null}

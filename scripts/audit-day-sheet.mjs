@@ -21,7 +21,9 @@
  *   - "Add positions ›" opens the planner, the existing one, on a tap; with
  *     PLAN_SHOOT_V2 on (plan2-12) it opens Pick the shot on the sheet's own
  *     day (Mon 23 picked here, the 22 Dec bug: the day was dropped), and a
- *     moment picked there opens the plan map with its first chip on Mon 23
+ *     moment picked there opens the plan (plan2-34) on Mon 23, chips and
+ *     all, whose "Open on the big map ›" is the plan map with its first chip
+ *     on Mon 23
  *
  * AND IT CAN FAIL: it counts what it looked at and fails when it found no
  * sheet, no rows, or no strip (docs/failure-modes.md, B).
@@ -275,6 +277,22 @@ try {
           if (await ev(`!!document.querySelector('[data-kit-sheet]')`)) {
             await page.screenshot({ path: join(OUT, `${look.key}-day-kit-ask.png`) })
             await page.locator('[data-kit-sheet] .kitsheet__done').tap()
+            await wait(1500)
+          }
+          /* PLAN A SHOOT v2, 3 (plan2-34): "Plan this ›" is the plan's page, on the picked day; its "Open on the big map ›" is the plan map. */
+          let planDay = null
+          for (let i = 0; i < 25 && planDay === null; i += 1) {
+            await wait(300)
+            planDay = await ev(`document.querySelector('[data-plan-page]')?.dataset.planDay || null`)
+          }
+          if (planDay === null) fail('"Plan this ›" did not open the plan (or it placed nothing: no day on it)')
+          else {
+            if (planDay !== '2026-11-23') fail(`the plan opened on ${JSON.stringify(planDay)}, not the picked Mon 23`)
+            const planChips = await ev(`[...document.querySelectorAll('[data-plan-page] [data-chip-day]')].map((c) => c.dataset.chipDay)`)
+            if (planChips.length === 0 || planChips.some((d) => d !== '2026-11-23')) fail(`the plan's chips are on ${JSON.stringify(planChips)}, not Mon 23 only`)
+            await page.screenshot({ path: join(OUT, `${look.key}-day-plan.png`) })
+            await ev(`document.querySelector('[data-plan-page] [data-plan-map]')?.scrollIntoView({ block: 'nearest' })`)
+            await page.locator('[data-plan-page] [data-plan-map]').tap()
             await wait(1500)
           }
           let chip = null

@@ -587,6 +587,11 @@ try {
             await tap(page.locator('[data-kit-sheet] .kitsheet__done'), "the kit sheet's Not now")
             await wait(1500)
           }
+          /* PLAN A SHOOT v2, 3 (plan2-34): "Plan this ›" is the plan's page; "Open on the big map ›" is the map with the planner up. */
+          for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('[data-plan-page] [data-plan-map]')`)); i += 1) await wait(300)
+          await a.shot('asked, the plan')
+          await tap(page.locator('[data-plan-page] [data-plan-map]'), 'Open on the big map ›')
+          await wait(1500)
         }
         const s = await state()
         looked += 1
