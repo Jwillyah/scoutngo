@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "obx-pier",
+ "event": "sunrise",
+ "date": "2026-12-27",
+ "at": "2026-12-27T12:11Z",
+ "wind": {
+  "station": "KMQI",
+  "km": 10.9,
+  "inland": false,
+  "kt": 0,
+  "gustKt": null,
+  "fromDeg": 0,
+  "cls": "Cross-onshore"
+ },
+ "tempF": 34.7,
+ "rained": false,
+ "tide": {
+  "station": "8652226",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": {
+  "buoy": "44086",
+  "faceFt": 2.4,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}

@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "spot": "lynnhaven",
+ "event": "moonrise",
+ "date": "2026-12-27",
+ "at": "2026-12-28T02:25Z",
+ "wind": null,
+ "tempF": null,
+ "rained": null,
+ "tide": null,
+ "surf": null,
+ "moon": "pending",
+ "sky": "manual"
+}
