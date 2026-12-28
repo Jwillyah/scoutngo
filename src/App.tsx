@@ -144,6 +144,8 @@ import { pathToMenuItem, type MenuItem } from './lib/menu.ts'
 import { keepsHome, menuDrawer, returnsHome, type DrawerKind } from './lib/settingsNav.ts'
 import { askPlanner, FIELD, MAP, planOnMap, plannerOnMap, setupFor, shownMode, spent, startView, whilePlanning, type PlannerDoor, type View } from './lib/planner.ts'
 import { ACTIVITY_MULTI, DAY_SHEET_FIRST, HOME_FISH_TILE, HOME_OLD, PICKER_ONE_TAP, PLANNER_EXTRA_DOORS, PLAN_SHOOT_V2, PLAN_V2_BY_HAND, WHAT_BEFORE_WHERE } from './config/flags.ts'
+import { droneDoor, skyNightDoor, type PlanDoorFrom } from './core/planDoor.ts'
+import { deviceTimeZone, zoneForScreen } from './core/timezone.ts'
 import { mapHandoff, momentDate, momentOnMap, newPlan, pickMoment, revivePlan, type PlanMoment, type PlanPosition, type ShootPlan } from './core/shootPlan.ts'
 import { cameraPositions } from './lib/planHandoff.ts'
 import { momentChips } from './core/shotMoments.ts'
@@ -264,6 +266,7 @@ const Viewfinder = lazyPage(() => withZones(Promise.all([import('./components/Vi
 const ViewfinderNeedsPlace = lazyPage(() => import('./components/Viewfinder.tsx').then((m) => ({ default: m.ViewfinderNeedsPlace })))
 const DaySheetPage = lazyPage(() => withZones(import('./components/DaySheetPage.tsx')).then((m) => ({ default: m.DaySheetPage })))
 const PickShotPage = lazyPage(() => withZones(import('./components/PickShotPage.tsx')).then((m) => ({ default: m.PickShotPage })))
+const KitSheet = lazyPage(() => import('./components/KitSheet.tsx').then((m) => ({ default: m.KitSheet })))
 const PlanPage = lazyPage(() => withZones(import('./components/PlanPage.tsx')).then((m) => ({ default: m.PlanPage })))
 const WeatherPage = lazyPage(() => import('./components/WeatherPage.tsx').then((m) => ({ default: m.WeatherPage })))
 const SkyPage = lazyPage(() => import('./components/SkyPage.tsx').then((m) => ({ default: m.SkyPage })))
@@ -1675,7 +1678,11 @@ function App() {
   /* Batch SIMPLE-3, Section 4: Menu › Plan a shoot opens the Day sheet; its "Add positions ›" is the planner. */
   const [dayOpen, setDayOpen] = useState(false)
   /* PLAN A SHOOT v2 (plan2-12): Pick the shot, opened by the Day sheet's "Add positions ›" on its own day and spot. */
-  const [pickOpen, setPickOpen] = useState<{ spot: { name: string; lat: number; lon: number }; focusDate: string } | null>(null)
+  /* PLAN A SHOOT v2, 8 (plan2-78): `from` is the door it came through (the Day sheet, Drone › Preflight, Sky › Night), where its Back goes; `picked` a moment the door already names (Sky Night's moonrise). */
+  const [pickOpen, setPickOpen] = useState<{ spot: { name: string; lat: number; lon: number }; focusDate: string; from: PlanDoorFrom; picked?: PlanMoment | null } | null>(null)
+  const [planFrom, setPlanFrom] = useState<PlanDoorFrom>('day-sheet')
+  /* PLAN A SHOOT v2, 7 (plan2-78): the drone card's Preflight opens the Drone page at the plan's spot, and its Back is the plan again. */
+  const [droneAt, setDroneAt] = useState<{ name: string; lat: number; lon: number } | null>(null)
   /* PLAN A SHOOT v2, 3 and 4 (plan2-34): the plan's own page, on the plan's moment; the Viewfinder opens over where it was. */
   const [planOpen, setPlanOpen] = useState(false)
   /*
@@ -1927,6 +1934,8 @@ function App() {
         return
       case 'setup':
         if (DAY_SHEET_FIRST && centre !== null) setDayOpen(true)
+        /* PLAN A SHOOT v2, 8 (plan2-78): the old wizard is behind the flag; with no place yet, the place comes first (the search), then Plan a shoot is the Day sheet. */
+        else if (PLAN_SHOOT_V2 && centre === null) setSpotPickOpen(true)
         else openPlanner('menu')
         return
       case 'now':
@@ -2913,7 +2922,60 @@ function App() {
       {/* Batch SIMPLE-4, Section 0: kept on this phone too (src/lib/errorLog.ts diedIn), so 3D and Fly stay shut until a Try again. */}
       {died === null ? null : <ScreenFailCard title={MEMORY_TITLE} message={`${failedWords({ where: died, why: 'reloaded' })} Back on the 2D map; 3D and Fly stay shut until you try again.`} backLabel={BACK_TO_2D} onBack={() => setDied(null)} />}
       <NewBuildNotice check={newBuild} />
-      {gearDrawer === null ? null : (
+      {/*
+        PLAN A SHOOT v2, 8 (plan2-78): Menu › Kit, Settings › Camera + lenses and Drone, the map's Edit kit open the
+        new Kit sheet (board PS_Kit, the brand look) over the screen. The old Kit drawer (its "02", its squares,
+        "Shelve") is what they open with PLAN_SHOOT_V2 off, unchanged; the old wizard's own drawer is the wizard's.
+      */}
+      {gearDrawer === 'kit' && PLAN_SHOOT_V2 ? (
+        <Suspense fallback={null}>
+          <KitSheet
+            over
+            state={{ profile: kitProfile, bag: kit }}
+            onChange={(next) => {
+              setKitProfile(next.profile)
+              setKit(next.bag)
+              yoursChanged('kit')
+            }}
+            onImport={(text) => {
+              const got = readKitFile(text)
+              if (!got.ok) return got.reason
+              importKit(got.kit)
+              yoursChanged('kit')
+              return 'Kit replaced from the file.'
+            }}
+            onClose={() => setGearDrawer(null)}
+            foot={
+              <>
+                <button
+                  type="button"
+                  className="kitsheet__pill"
+                  onClick={() => {
+                    setGearDrawer(null)
+                    /* As the old drawer's: Exposure takes Settings' place; its close is the map. */
+                    setPageFromHome(false)
+                    setBriefOpen(false)
+                    setMode('plan')
+                    setCardRequest((r) => ({ kind: 'exposure', tick: r.tick + 1 }))
+                  }}
+                >
+                  Try your settings on a photo
+                </button>
+                <button
+                  type="button"
+                  className="kitsheet__pill"
+                  onClick={() => {
+                    setGearDrawer(null)
+                    setViewfinderOpen(true)
+                  }}
+                >
+                  Viewfinder
+                </button>
+              </>
+            }
+          />
+        </Suspense>
+      ) : gearDrawer === null ? null : (
         <Suspense fallback={null}>
           <KitSavedDrawer
             drawer={gearDrawer}
@@ -3450,19 +3512,27 @@ function App() {
         />
         </Suspense>
       ) : null}
-      {droneOpen && centre !== null ? (
+      {droneOpen && (droneAt !== null || centre !== null) ? (
         <Suspense fallback={null}>
         <DronePage
-          venue={centre}
+          venue={droneAt ?? (centre as LatLon)}
           /* Batch FIX, Section 6.1: your spot's name when the pin is one of your saved spots ("Chic's Beach", not the city). */
-          placeName={spotNameAt(spots, centre) ?? venueShort}
+          placeName={droneAt?.name ?? spotNameAt(spots, centre as LatLon) ?? venueShort}
           timeZone={shownZone}
           units={settings.units}
           now={briefNow}
           drone={briefDrone}
           tab={droneTab}
-          onBack={() => setDroneOpen(false)}
+          onBack={() => {
+            setDroneOpen(false)
+            /* PLAN A SHOOT v2, 7: opened from the plan's drone card, Back is the plan. */
+            if (droneAt !== null) {
+              setDroneAt(null)
+              setPlanOpen(true)
+            }
+          }}
           onMap={() => {
+            setDroneAt(null)
             setDroneOpen(false)
             setBriefOpen(false)
             setMode('plan')
@@ -3478,11 +3548,16 @@ function App() {
             setMode('plan')
             setCardRequest((r) => ({ kind: 'fly', tick: r.tick + 1 }))
           }}
-          /* Batch SIMPLE-1, Section 1: Preflight's "Plan a shoot ›" is Menu › Plan a shoot. */
-          onPlanShoot={() => {
+          /* Batch SIMPLE-1, Section 1: Preflight's "Plan a shoot ›" is Menu › Plan a shoot. PLAN A SHOOT v2, 8 (plan2-78): Pick the shot on the page's own day and spot, not the wizard. */
+          onPlanShoot={(day) => {
+            const at = droneAt ?? centre
             setDroneOpen(false)
             setBriefOpen(false)
-            openPlanner('drone-preflight')
+            if (PLAN_SHOOT_V2 && at !== null) {
+              const name = droneAt?.name ?? spotNameAt(spots, at) ?? venueShort
+              setDroneAt(null)
+              setPickOpen({ spot: { name, lat: at.lat, lon: at.lon }, ...droneDoor(day), from: 'drone-preflight' })
+            } else openPlanner('drone-preflight')
           }}
           onSaveSpot={(at, name) => {
             /* Batch DRONE, Section 2.3: the Airspace tab's marker, saved on this phone as a spot of its own (no positions). */
@@ -3512,11 +3587,15 @@ function App() {
             setMode('plan')
           }}
           /* Batch SIMPLE-2, Section 0: Night's moment cards' "Plan ›" is a planner door (src/lib/planner.ts), from a tap. */
-          onPlan={() => {
+          onPlan={(_door, at) => {
             setSkyOpen(false)
             setSkyTab(undefined)
             setBriefOpen(false)
-            openPlanner('sky-night')
+            /* PLAN A SHOOT v2, 8 (plan2-78): Pick the shot on the card's own day, its moonrise or moonset already the plan's moment (the wizard dropped the date). */
+            if (PLAN_SHOOT_V2) {
+              const spot = { name: venueShort, lat: centre.lat, lon: centre.lon }
+              setPickOpen({ spot, ...skyNightDoor(at, spot, zoneForScreen(spot.lat, spot.lon, deviceTimeZone())), from: 'sky-night' })
+            } else openPlanner('sky-night')
           }}
           /* Batch SIMPLE-2, Section 3: the Viewfinder is a menu row for everyone now, so the Sky page's button is too (board Sky_Tonight). */
           onViewfinder={() => setViewfinderOpen(true)}
@@ -3610,7 +3689,7 @@ function App() {
             onAddPositions={(day) => {
               setDayOpen(false)
               /* PLAN A SHOOT v2: Pick the shot on the sheet's own day and spot (the 22 Dec test: Wed 23 picked here, the map opened on Tue 22). */
-              if (PLAN_SHOOT_V2) setPickOpen({ spot: { name: day.spot.name, lat: day.spot.lat, lon: day.spot.lon }, focusDate: day.date })
+              if (PLAN_SHOOT_V2) setPickOpen({ spot: { name: day.spot.name, lat: day.spot.lat, lon: day.spot.lon }, focusDate: day.date, from: 'day-sheet' })
               else openPlanner('menu')
             }}
           />
@@ -3639,10 +3718,18 @@ function App() {
               writeKitAsked()
               setKitAsked(true)
             }}
-            picked={shootPlan !== null && shootPlan.spot.lat === pickOpen.spot.lat && shootPlan.spot.lon === pickOpen.spot.lon ? shootPlan.moment : null}
+            picked={pickOpen.picked ?? (shootPlan !== null && shootPlan.spot.lat === pickOpen.spot.lat && shootPlan.spot.lon === pickOpen.spot.lon ? shootPlan.moment : null)}
             onBack={() => {
+              const from = pickOpen.from
               setPickOpen(null)
-              setDayOpen(true)
+              /* Back is the door it came through. */
+              if (from === 'drone-preflight') {
+                setDroneTab('preflight')
+                setDroneOpen(true)
+              } else if (from === 'sky-night') {
+                setSkyTab('night')
+                setSkyOpen(true)
+              } else setDayOpen(true)
             }}
             onByHand={
               PLAN_V2_BY_HAND
@@ -3655,6 +3742,7 @@ function App() {
             onPlan={(m) => {
               const spot = pickOpen.spot
               setShootPlan(pickMoment(shootPlan ?? newPlan(spot), m, spot))
+              setPlanFrom(pickOpen.from)
               setPickOpen(null)
               /* PLAN A SHOOT v2, 3 (plan2-34): the plan's page, positions worked out in code; the big map is one tap from it. */
               if (PLAN_SHOOT_V2) setPlanOpen(true)
@@ -3672,7 +3760,7 @@ function App() {
             units={settings.units}
             onBack={() => {
               setPlanOpen(false)
-              setPickOpen({ spot: shootPlan.spot, focusDate: momentDate(shootPlan.moment as PlanMoment) })
+              setPickOpen({ spot: shootPlan.spot, focusDate: momentDate(shootPlan.moment as PlanMoment), from: planFrom })
             }}
             onPositions={(ps) => setShootPlan({ ...shootPlan, positions: ps })}
             onMap={(ps) => {
@@ -3680,6 +3768,12 @@ function App() {
               handToMap(shootPlan.moment as PlanMoment, shootPlan.spot, ps)
             }}
             onViewfinder={() => setViewfinderOpen(true)}
+            onPreflight={() => {
+              setPlanOpen(false)
+              setDroneAt(shootPlan.spot)
+              setDroneTab('preflight')
+              setDroneOpen(true)
+            }}
           />
         </Suspense>
       ) : null}

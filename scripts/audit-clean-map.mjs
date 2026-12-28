@@ -117,6 +117,24 @@ try {
 
   console.log('\n### menu › Plan a shoot, then out of it')
   await openMenu(ev, wait)
+  /* PLAN A SHOOT v2: Pick the shot, its first moment, Plan this ›, the kit sheet's Not now, then the plan page's big map (the menu's and the Drone page's doors, PLAN v2 8). */
+  const pickFlow = async (who) => {
+    if (!(await tap(page.locator('[data-pick-shot] [data-moment]').first(), 'the first suggested moment'))) fail(`${who}: Pick the shot listed no moment`)
+    else {
+      await wait(400)
+      await tap(page.locator('[data-plan-it]'), 'Plan this ›')
+      await wait(1000)
+      if (await ev(`!!document.querySelector('[data-kit-sheet]')`)) {
+        await tap(page.locator('[data-kit-sheet] .kitsheet__done'), "the kit sheet's Not now")
+        await wait(1500)
+      }
+      /* PLAN A SHOOT v2, 3 (plan2-34): "Plan this ›" is the plan's page; its "Open on the big map ›" is the plan map. */
+      for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('[data-plan-page] [data-plan-map]')`)); i += 1) await wait(300)
+      if (await tap(page.locator('[data-plan-page] [data-plan-map]'), 'Open on the big map ›')) await wait(1500)
+      if (await ev(`!!document.querySelector('.mode-setup') || !document.querySelector('.mode-plan')`)) fail(`${who}: a picked moment did not open the plan map`)
+      else await clean(who)
+    }
+  }
   if (await tap(page.locator('.mrow', { hasText: 'Plan a shoot' }), 'Menu › Plan a shoot')) {
     await wait(1500)
     /* Batch SIMPLE-3, Section 4: Plan a shoot is the Day sheet; the planner is its "Add positions ›". */
@@ -126,21 +144,7 @@ try {
     }
     /* PLAN A SHOOT v2 (plan2-12, PLAN_SHOOT_V2): "Add positions ›" is Pick the shot; a moment and "Plan this ›" (the kit sheet's Not now, asked once) is the plan map, no wizard. */
     if (await ev(`!!document.querySelector('[data-pick-shot]')`)) {
-      if (!(await tap(page.locator('[data-pick-shot] [data-moment]').first(), 'the first suggested moment'))) fail('menu: Pick the shot listed no moment')
-      else {
-        await wait(400)
-        await tap(page.locator('[data-plan-it]'), 'Plan this ›')
-        await wait(1000)
-        if (await ev(`!!document.querySelector('[data-kit-sheet]')`)) {
-          await tap(page.locator('[data-kit-sheet] .kitsheet__done'), "the kit sheet's Not now")
-          await wait(1500)
-        }
-        /* PLAN A SHOOT v2, 3 (plan2-34): "Plan this ›" is the plan's page; its "Open on the big map ›" is the plan map. */
-        for (let i = 0; i < 20 && !(await ev(`!!document.querySelector('[data-plan-page] [data-plan-map]')`)); i += 1) await wait(300)
-        if (await tap(page.locator('[data-plan-page] [data-plan-map]'), 'Open on the big map ›')) await wait(1500)
-        if (await ev(`!!document.querySelector('.mode-setup') || !document.querySelector('.mode-plan')`)) fail('menu: a picked moment did not open the plan map')
-        else await clean('menu')
-      }
+      await pickFlow('menu')
     } else {
       if (!(await ev(`!!document.querySelector('.mode-setup')`))) fail('menu: Plan a shoot did not open the planner')
       if (await tap(page.getByRole('button', { name: /^same as last time$/i }), "the planner's Same as last time")) await clean('menu')
@@ -156,8 +160,12 @@ try {
     await wait(800)
     if (await tap(page.getByRole('button', { name: /^plan a shoot ›$/i }), "Preflight's Plan a shoot")) {
       await wait(1500)
-      if (!(await ev(`!!document.querySelector('.mode-setup')`))) fail('drone: Plan a shoot did not open the planner')
-      if (await tap(page.getByRole('button', { name: /^same as last time$/i }), "the planner's Same as last time")) await clean('drone, Plan a shoot, out')
+      /* PLAN A SHOOT v2, 8: Preflight's Plan a shoot is Pick the shot on the page's day. */
+      if (await ev(`!!document.querySelector('[data-pick-shot]')`)) await pickFlow('drone, Plan a shoot, out')
+      else {
+        if (!(await ev(`!!document.querySelector('.mode-setup')`))) fail('drone: Plan a shoot did not open the planner')
+        if (await tap(page.getByRole('button', { name: /^same as last time$/i }), "the planner's Same as last time")) await clean('drone, Plan a shoot, out')
+      }
     }
   }
   /*

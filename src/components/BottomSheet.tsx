@@ -54,6 +54,8 @@ interface BottomSheetProps {
   /** Space taken by the fixed nav rail underneath, excluded from every stop. */
   reservedBottom?: number
   reservedTop?: number
+  /** PLAN A SHOOT v2, 8 (plan2-78): the brand look, glass over the map, while the planner is up (PlanMode). Off: the panel as before. */
+  glass?: boolean
 }
 
 /**
@@ -89,6 +91,7 @@ export function BottomSheet({
   onHeightChange,
   reservedBottom = 0,
   reservedTop = 0,
+  glass = false,
 }: BottomSheetProps) {
   const [rawViewport, setViewport] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight))
   const viewport = Math.max(PEEK_PX * 2, rawViewport - reservedBottom - reservedTop)
@@ -287,7 +290,7 @@ export function BottomSheet({
   return (
     <section
       ref={root}
-      className={`sheet sheet--${detent}`}
+      className={`sheet sheet--${detent}${glass ? ' sheet--glass' : ''}`}
       style={{ height: `${height}px` }}
       aria-label="Shoot setup"
       data-detent={detent}

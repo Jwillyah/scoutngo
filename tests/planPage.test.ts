@@ -28,7 +28,8 @@ const MOMENT: PlanMoment = { kind: 'full-moonrise', at: ev.moonrise!.getTime(), 
 const empty: KitState = { profile: DEFAULT_KIT, bag: { bodyIds: [], lensIds: [], droneIds: [], styleNotes: '' } }
 const KIT = ['sony-fe-200-600', 'sony-fe-16-35-f4', 'sony-fe-70-200-f2.8'].reduce((k, id) => addPick(k, 'lens', id), addPick(empty, 'body', 'sony-a7iv'))
 /* 16 m/s gusts (31 kt) over the window, cloud 20%, rain 10%. */
-const WX: PlanWx = (name) => ({ cloud_cover: 20, precipitation_probability: 10, wind_speed_10m: 9, wind_direction_10m: 30, wind_gusts_10m: 16 })[name] ?? null
+const WX_AT: Record<string, number> = { cloud_cover: 20, precipitation_probability: 10, wind_speed_10m: 9, wind_direction_10m: 30, wind_gusts_10m: 16 }
+const WX: PlanWx = (name) => WX_AT[name] ?? null
 const GROUND = vbGround()
 const draw = (p: { kit: KitState; wx: PlanWx | null; ground: unknown; openSpot: number | null }) =>
   renderToStaticMarkup(h0(PlanPage, { spot: PIER, moment: MOMENT, units: DEFAULT_UNITS, onBack: () => {}, onMap: () => {}, onPositions: () => {}, onViewfinder: () => {}, clock: () => NOW, facing: 100, ...p }))
@@ -95,6 +96,45 @@ describe('the plan (PS_Plan)', () => {
     expect(h).toContain('0 spots')
     expect(text(h)).toContain('could not be loaded, so no positions were placed')
     expect(h).toContain('>Forecast –<')
+  })
+})
+
+describe('the drone spot (PS_Drone, plan2-78)', () => {
+  const CALM_AT: Record<string, number> = { cloud_cover: 20, precipitation_probability: 10, wind_speed_10m: 4, wind_gusts_10m: 6, wind_speed_120m: 7, temperature_2m: 8 }
+  const CALM: PlanWx = (name) => CALM_AT[name] ?? null
+  const withDrone = (id: string, wx: PlanWx) =>
+    renderToStaticMarkup(h0(PlanPage, { spot: PIER, moment: MOMENT, units: DEFAULT_UNITS, onBack: () => {}, onMap: () => {}, onPositions: () => {}, onViewfinder: () => {}, onPreflight: () => {}, clock: () => NOW, facing: 100, kit: addPick(KIT, 'drone', id), wx, ground: GROUND, openSpot: null, air: 'outside-us', ratedMin: 45 }))
+
+  it('a calm evening with the Air 3S: one drone card with every row, Add to calendar and Preflight', () => {
+    const h = withDrone('dji-air-3s', CALM)
+    const t = text(h)
+    console.log(t.slice(t.indexOf('Top-down'), t.indexOf('Top-down') + 900))
+    expect((h.match(/data-drone-spot/g) ?? []).length).toBe(1)
+    expect(t).toContain('Top-down of the pier’s shadow')
+    expect(t).toMatch(/4:13–4:26p · 13 min/)
+    expect(t).toContain('400 ft')
+    expect(t).toMatch(/\d{3} × \d{3} ft on the ground, Air 3S wide 24mm straight down, the long side along the pier/)
+    expect([...h.matchAll(/data-wind-ft="(\d+)"/g)].map((m) => m[1])).toEqual(['400', '300', '200', '100', '0'])
+    expect(t).toContain('DJI Air 3S limit 23 kt')
+    expect(h).toContain('data-drone-airspace="unknown"')
+    expect(h).toContain('href="https://tfr.faa.gov/"')
+    expect(t).toMatch(/~\d+ min a battery \(45 min rated, 46°F\) · 1 for the 13 min window/)
+    expect(h).toContain('data-drone-calendar')
+    expect(h).toContain('data-drone-preflight')
+    expect(h).not.toContain('no drone')
+    expect(h).not.toContain('—')
+  })
+
+  it('gusts over the Mini 4 Pro limit: no drone card, and the chip says why', () => {
+    const h = withDrone('dji-mini-4-pro', WX)
+    expect(h).not.toContain('data-drone-spot')
+    expect(h).toContain('>Gusts 31 kt · no drone<')
+  })
+
+  it('no drone in the kit: no card and nothing said about flying', () => {
+    const h = page(KIT)
+    expect(h).not.toContain('data-drone-spot')
+    expect(h).not.toContain('data-drone-none')
   })
 })
 

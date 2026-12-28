@@ -21,6 +21,12 @@ import {
   type PlanWx,
 } from '../core/planSteps.ts'
 import { momentChips } from '../core/shotMoments.ts'
+import { droneIcs, droneIcsFilename, droneSpot, shadowWords, spanWords, type DroneCard } from '../core/droneSpot.ts'
+import type { AirspaceRead } from '../core/droneAirRead.ts'
+import { TFR_URL } from '../core/airspaceLookup.ts'
+import { useAirspaceRead } from '../lib/useAirspaceRead.ts'
+import { keptFlightMinutes } from '../lib/preflight/kept.ts'
+import { formatTemperature } from '../lib/units.ts'
 import { sensorLabel } from '../core/fov.ts'
 import type { MomentKind, PlanMoment, PlanPosition } from '../core/shootPlan.ts'
 import { bodyPosition } from '../core/sun.ts'
@@ -73,6 +79,11 @@ interface Props {
   /** The positions worked out, saved with the plan on this phone. */
   onPositions: (positions: PlanPosition[]) => void
   onViewfinder: () => void
+  /** The drone card's "Preflight": the Drone page on its Preflight tab. Absent: no button. */
+  onPreflight?: () => void
+  /** For tests: the airspace read and the battery's rated minutes in place of asking for them. */
+  air?: AirspaceRead | 'outside-us' | null
+  ratedMin?: number
   /** For tests: the clock, the forecast, the ground and the facing in place of asking for them. */
   clock?: () => Date
   wx?: PlanWx | null
@@ -82,7 +93,7 @@ interface Props {
   openSpot?: number | null
 }
 
-export function PlanPage({ spot, moment, kit, units, onBack, onMap, onPositions, onViewfinder, clock, wx: wxIn, ground: groundIn, facing: facingIn, openSpot = null }: Props) {
+export function PlanPage({ spot, moment, kit, units, onBack, onMap, onPositions, onViewfinder, onPreflight, air: airIn, ratedMin: ratedIn, clock, wx: wxIn, ground: groundIn, facing: facingIn, openSpot = null }: Props) {
   const [now] = useState<Date>(() => (clock === undefined ? new Date() : clock()))
   const [open, setOpen] = useState<number | null>(openSpot)
   const [cones, setCones] = useState(true)
@@ -126,19 +137,21 @@ export function PlanPage({ spot, moment, kit, units, onBack, onMap, onPositions,
   const ground = groundIn !== undefined ? groundIn : groundGot !== null && groundGot.key === key ? groundGot.ground : null
   const facing = facingIn !== undefined ? facingIn : facingGot !== null && facingGot.key === key ? facingGot.facing : null
   const facingKnown = facingIn !== undefined || (facingGot !== null && facingGot.key === key)
-  const wx: PlanWx | null = wxIn !== undefined ? wxIn : got === null ? null : (name, at) => hourlyAt(got.hourly, name, at)
+  const wx: PlanWx | null = useMemo(() => (wxIn !== undefined ? wxIn : got === null ? null : (name, at) => hourlyAt(got.hourly, name, at)), [wxIn, got])
   const lenses = useMemo(() => packedLenses(kit), [kit])
   const bodies = useMemo(() => kit.profile.bodies.filter((b) => kit.bag.bodyIds.includes(b.id)), [kit])
-  const droneLimit = useMemo(() => {
-    const limits = kit.profile.drones.filter((d) => kit.bag.droneIds.includes(d.id)).map((d) => d.maxWindMps)
-    return limits.length === 0 || limits.some((x) => x === null) ? null : Math.min(...(limits as number[]))
-  }, [kit])
+  /* PLAN A SHOOT v2, 7 (plan2-78): the first packed drone is the drone card's. */
+  const drone = useMemo(() => kit.bag.droneIds.map((id) => kit.profile.drones.find((d) => d.id === id)).find((d) => d !== undefined) ?? null, [kit])
+  const airLive = useAirspaceRead(airIn === undefined && drone !== null ? spot : null)
+  const air = airIn !== undefined ? airIn : airLive
+  const [ratedMin] = useState(() => ratedIn ?? keptFlightMinutes())
 
   const layout = useMemo(() => {
     if (ground === null || !facingKnown) return null
     return shootLayout({ moment, spot, ground: ground === 'unavailable' ? null : ground, facing, lenses, bodies })
   }, [moment, spot, ground, facing, facingKnown, lenses, bodies])
   const stored = useMemo(() => (layout === null ? null : storedPositions(layout)), [layout])
+  const fly = useMemo(() => (layout === null ? null : droneSpot({ layout, moment, spot, drone, wx, air, ratedMin })), [layout, moment, spot, drone, wx, air, ratedMin])
   const storedKey = stored === null ? '' : JSON.stringify(stored)
   useEffect(() => {
     if (stored !== null) onPositions(stored)
@@ -164,7 +177,7 @@ export function PlanPage({ spot, moment, kit, units, onBack, onMap, onPositions,
   }
 
   const chips = momentChips(moment, spot.lat, spot.lon).filter((c) => c.kind !== 'when')
-  const cond = layout === null ? null : conditionChip(wx, layout, droneLimit, wind)
+  const cond = layout === null ? null : conditionChip(wx, layout, fly?.kind === 'grounded' ? fly : null, wind)
   const sub = layout === null ? `${spot.name} · placing the positions` : `${spot.name} · ${layout.spots.length} ${layout.spots.length === 1 ? 'spot' : 'spots'} · ${windowWords(layout)}`
 
   return (
@@ -198,6 +211,12 @@ export function PlanPage({ spot, moment, kit, units, onBack, onMap, onPositions,
             {layout.spots.map((s) => (
               <SpotCard key={s.n} s={s} layout={layout} units={units} clockOf={clockOf} onOpen={() => setOpen(s.n)} />
             ))}
+            {fly?.kind === 'card' ? <DroneSpotCard c={fly} layout={layout} spotName={spot.name} units={units} wind={wind} onPreflight={onPreflight} /> : null}
+            {fly?.kind === 'none' ? (
+              <p className="sglass__small pplan__note" data-drone-none>
+                {fly.why}
+              </p>
+            ) : null}
             <button type="button" className="pshot__btn" data-plan-map onClick={() => onMap(stored ?? [])}>
               Open on the big map ›
             </button>
@@ -251,6 +270,99 @@ function PlanMapCard({ layout, spot, cones, onCones, clockOf }: { layout: ShootL
       <button type="button" className="pshot__edit pplan__cones" aria-pressed={cones} data-plan-cones onClick={onCones}>
         {cones ? 'Cones on' : 'Cones off'}
       </button>
+    </section>
+  )
+}
+
+const lengthIn = (m: number, unit: 'ft' | 'm') => {
+  const v = unit === 'ft' ? m / 0.3048 : m
+  return Math.round(v / 10) * 10
+}
+
+const vsWords = { under: 'under', at: 'at the limit', over: 'over the limit', unknown: '' } as const
+
+/** PLAN A SHOOT v2, 7 (board PS_Drone; plan2-78): the drone card. Every number is src/core/droneSpot.ts's. */
+function DroneSpotCard({ c, layout, spotName, units, wind, onPreflight }: { c: DroneCard; layout: ShootLayout; spotName: string; units: Units; wind: (mps: number) => string; onPreflight?: () => void }) {
+  const [saved, setSaved] = useState(false)
+  const unit = units.distance === 'm' ? 'm' : 'ft'
+  const span = spanWords(c.window, layout.timeZone)
+  const shadow = shadowWords(c.shadow)
+  const frame = `${lengthIn(c.frame.longM, unit).toLocaleString('en-US')} × ${lengthIn(c.frame.shortM, unit).toLocaleString('en-US')} ${unit}`
+  const b = c.battery
+  const battery = `~${b.usableMin} min a battery (${b.ratedMin} min rated${b.tempC === null ? ', no temperature' : `, ${formatTemperature(b.tempC, units.temperature)}`}) · ${b.batteries} for the ${b.windowMin} min window`
+  const lines = [`Frame ${frame} on the ground, ${c.camera.name} ${c.camera.equiv35}mm straight down.`, c.airspace.words, `Battery: ${battery}.`]
+  return (
+    <section className="wglass__card sglass__card pplan__card pplan__drone" aria-label="Drone spot" data-drone-spot data-drone-shot={c.shot}>
+      <div className="pplan__cardhead">
+        <span className="pplan__n pplan__n--drone" aria-hidden="true">
+          D
+        </span>
+        <b className="pplan__shot">{c.shotWords}</b>
+      </div>
+      <dl className="pplan__facts">
+        <dt>When</dt>
+        <dd className="num" data-drone-window>
+          {span} · {c.battery.windowMin} min
+        </dd>
+        <dt>Height</dt>
+        <dd>
+          <span className="num" data-drone-height>
+            {c.heightFt} ft
+          </span>
+          , {c.heightWhy}
+        </dd>
+        <dt>Frame</dt>
+        <dd data-drone-frame>
+          <span className="num">{frame}</span> on the ground, {c.camera.name} {c.camera.equiv35}mm straight down{c.alongDeg === null ? '' : `, the long side along the pier (${Math.round(c.alongDeg)}°)`}
+          {shadow === null ? '' : `; ${shadow}`}
+        </dd>
+        <dt>Wind</dt>
+        <dd>
+          <ul className="pplan__wind" data-drone-wind>
+            {[...c.wind].reverse().map((r) => (
+              <li key={r.ft} className={`pplan__windrow pplan__windrow--${r.vsLimit}`} data-wind-ft={r.ft}>
+                <span className="num">{r.ft === 0 ? 'Ground' : `${r.ft} ft`}</span>
+                <span className="num">
+                  {r.mps === null ? '–' : wind(r.mps)} · gusts {r.gustMps === null ? '–' : wind(r.gustMps)}
+                </span>
+                <span>{vsWords[r.vsLimit]}</span>
+              </li>
+            ))}
+          </ul>
+          <span className="sglass__small">{c.limitMps === null ? `No wind limit recorded for the ${c.droneName}` : `${c.droneName} limit ${wind(c.limitMps)}, the maker's`}</span>
+        </dd>
+        <dt>Airspace</dt>
+        <dd data-drone-airspace={c.airspace.laanc}>{c.airspace.words}</dd>
+        <dt>TFRs</dt>
+        <dd>
+          <a className="pplan__link" href={TFR_URL} target="_blank" rel="noopener noreferrer" data-drone-tfr>
+            Check tfr.faa.gov ›
+          </a>{' '}
+          <span className="sglass__small">for the day; other NOTAMs are not checked here</span>
+        </dd>
+        <dt>Battery</dt>
+        <dd className="num" data-drone-battery>
+          {battery}
+        </dd>
+      </dl>
+      <div className="pshot__buttons">
+        <button
+          type="button"
+          className="pshot__btn"
+          data-drone-calendar
+          onClick={() => {
+            saveText(droneIcs(c, spotName, layout.date, layout.timeZone, lines, new Date()), 'text/calendar;charset=utf-8', droneIcsFilename(layout.date))
+            setSaved(true)
+          }}
+        >
+          {saved ? 'Calendar file made' : 'Add to calendar'}
+        </button>
+        {onPreflight === undefined ? null : (
+          <button type="button" className="pshot__btn" data-drone-preflight onClick={onPreflight}>
+            Preflight
+          </button>
+        )}
+      </div>
     </section>
   )
 }
@@ -386,6 +498,7 @@ function HowWePlace() {
       <p>Every position is worked out on this phone. The pier is the one the map draws (OpenStreetMap through the map tiles), and its end out over the water is the target.</p>
       <p>Position 1 stands on the one beach point from which the pier end sits on the moon or the sun when it is 2° up, clear of the haze; it slides along the beach as the moon moves. Position 2 fits the whole pier and the moon in the widest lens. Position 3, with a second lens, stands on the far side of the pier.</p>
       <p>Every stand point is on the map's sand, not in the water and not in a building. The light is front, side, back or silhouette from where the sun is at the best time. Settings are a starting point, not an answer; where there is no table row the page says to meter it.</p>
+      <p>With a drone packed, its card is a top-down: golden hour, landed 10 minutes before position 1. The height is the lowest 50 ft step whose frame spans the pier, never over 400 ft or the FAA grid's ceiling here; the frame is the drone camera's field of view straight down from it. The wind by height is the forecast's 10 m and 120 m, the gust carried up; gusts over the drone's published limit leave the card out and the chip says so. Airspace is the app's own copy of the FAA data, which never says the air is open; TFRs are on the FAA's site.</p>
       <p>Times are on the spot's own clock.</p>
     </>
   )

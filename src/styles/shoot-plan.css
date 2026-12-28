@@ -475,3 +475,48 @@
   display: block;
   color: rgb(255 255 255 / 0.85);
 }
+
+/* PLAN A SHOOT v2, 7 (board PS_Drone; plan2-78): the drone card, the position cards' own glass, a D for its number. */
+.pplan__n--drone {
+  background: rgb(255 255 255 / 0.18);
+  color: var(--white);
+  border: 1px solid var(--d-edge);
+}
+.pplan__wind {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pplan__windrow {
+  display: grid;
+  grid-template-columns: 4.2em 1fr auto;
+  gap: 8px;
+}
+.pplan__windrow--over,
+.pplan__windrow--at {
+  color: var(--caution);
+}
+.pplan__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* PLAN A SHOOT v2, 8 (plan2-78): the Kit sheet over the whole app (Menu › Kit, Settings › Camera + lenses), above the pages and the old drawer's place. */
+.kitsheet--over {
+  position: fixed;
+  z-index: 80;
+  padding-top: var(--safe-top, 0px);
+}
+.kitsheet--over {
+  justify-content: center;
+}
+.kitsheet--over .kitsheet__panel {
+  max-width: var(--page-max);
+}

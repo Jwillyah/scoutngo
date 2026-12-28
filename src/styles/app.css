@@ -2654,6 +2654,23 @@
 }
 
 /*
+ * PLAN A SHOOT v2, 8 (plan2-78): the plan's map sheet in the brand look, the
+ * glass of the Day sheet and the plan's cards (weather-glass.css
+ * .wglass__card: the hairline edge, the 24 px corners, the blur), while the
+ * planner is up. Over a map, not a drawn sky, so the tint is held deeper
+ * than a page's card for the time bar's words. Off the planner the sheet is
+ * the panel it was.
+ */
+.sheet.sheet--glass {
+  background: rgb(20 24 60 / 0.62);
+  border: 1px solid var(--d-edge);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+/*
  * THE HOME INDICATOR IS PAID INSIDE THE CONTENT, NOT BY THE SHEET.
  *
  * This was padding-bottom on .sheet. From the home-screen icon (standalone,

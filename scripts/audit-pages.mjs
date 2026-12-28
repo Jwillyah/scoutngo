@@ -705,7 +705,8 @@ try {
         settings: vis(document.querySelector('.page.setpage')),
         settingsTitle: document.querySelector('.page.setpage .page__title')?.textContent ?? null,
         page: [...document.querySelectorAll('.page')].filter(vis).map((p) => p.getAttribute('aria-label')),
-        drawer: vis(document.querySelector('.drawer')),
+        /* PLAN A SHOOT v2, 8 (plan2-78): Kit is the Kit sheet over the screen (.kitsheet--over); Saved is still the drawer. */
+        drawer: vis(document.querySelector('.drawer')) || vis(document.querySelector('.kitsheet--over .kitsheet__panel')),
         shell: document.querySelector('.shell')?.className.match(/shell--([a-z]+)/)?.[1] ?? null,
         mapShare: Math.round(canvases.reduce((a, c) => Math.max(a, area(c)), 0) * 100) / 100,
         setup: vis(document.querySelector('.mode-setup')),
@@ -784,8 +785,8 @@ try {
     const EXITS = [
       ["Settings' Back", false, () => settingsBack()],
       ['the phone Back', false, async () => (await page.goBack().catch(() => null), true)],
-      ['Camera + lenses › Done', true, async () => (await shotOf('sheet-settings'), await tap(row('Camera + lenses'), 'Settings › Camera + lenses')) && (await settle((s) => s.drawer), await shotOf('sheet-kit-over-settings'), true) && tap(page.locator('.drawer__close:visible'), "the Kit drawer's Done")],
-      ['Drone › Done', true, async () => (await tap(page.locator('.setpage section[aria-label="My gear"] .set2__row--tap', { hasText: /Drone/i }), 'Settings › My gear › Drone')) && (await settle((s) => s.drawer)) && tap(page.locator('.drawer__close:visible'), "the Kit drawer's Done")],
+      ['Camera + lenses › Done', true, async () => (await shotOf('sheet-settings'), await tap(row('Camera + lenses'), 'Settings › Camera + lenses')) && (await settle((s) => s.drawer), await shotOf('sheet-kit-over-settings'), true) && tap(page.locator('.drawer__close:visible, .kitsheet--over .kitsheet__done:visible').first(), "the Kit sheet's Done")],
+      ['Drone › Done', true, async () => (await tap(page.locator('.setpage section[aria-label="My gear"] .set2__row--tap', { hasText: /Drone/i }), 'Settings › My gear › Drone')) && (await settle((s) => s.drawer)) && tap(page.locator('.drawer__close:visible, .kitsheet--over .kitsheet__done:visible').first(), "the Kit sheet's Done")],
       ['More › Back', true, async () => (await tap(row('More'), 'Settings › More')) && (await wait(600), tap(page.locator('.page.setpage .page__back:visible'), "More's Back"))],
       ['Debug › Back', true, async () => (await tap(row('Debug'), 'Settings › Debug')) && (await wait(600), tap(page.locator('.page.setpage .page__back:visible'), "Debug's Back"))],
       ['About › Back', true, async () => (await tap(row('About'), 'Settings › About')) && (await wait(800), tap(page.locator('.page.aboutpage .page__back:visible'), "About's Back"))],

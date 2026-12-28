@@ -29,7 +29,7 @@ import { formatShortClock } from './timezone.ts'
 const MIN = 60_000
 
 /** The day forecast's reader, with the gusts the plan's chip and risk box read too (the same hourly answer, src/lib/tideSheetData.ts BRIEF_WIND_NAMES). */
-export type PlanWx = (name: DayWxName | 'wind_gusts_10m', at: Date) => number | null
+export type PlanWx = (name: DayWxName | 'wind_gusts_10m' | 'wind_speed_120m' | 'temperature_2m', at: Date) => number | null
 /** Arrive this long before the first thing worth a frame, rounded down to 5 minutes. */
 export const ARRIVE_MIN = 20
 /** The second calendar alarm, after the first. */
@@ -262,16 +262,34 @@ export interface ConditionChip {
 const KT = 3600 / 1852
 
 /**
- * THE ONE CONDITION CHIP: gusts over the packed drone's published limit
- * ("Gusts 31 kt · no drone"), else gusts of 15 kt or more, else the weather
- * word at the best time. The drone's limit is the maker's, recorded with its
- * source (src/core/kit.ts maxWindMps); with none recorded, nothing is said
- * about flying. A dash where the forecast did not say.
+ * Why the plan has no drone card, when it is the wind (src/core/droneSpot.ts
+ * droneSpot, kind 'grounded'): the strongest gust over the drone's window at
+ * its planned height (at 10 m when the forecast gave no wind aloft), over
+ * the drone's published limit.
  */
-export function conditionChip(wx: PlanWx | null, l: ShootLayout, droneLimitMps: number | null, wind: (mps: number) => string): ConditionChip {
+export interface DroneGrounded {
+  gustMps: number
+  limitMps: number
+  /** The height the gust was worked out at, feet; null: the forecast's 10 m. */
+  heightFt: number | null
+  droneName: string
+}
+
+/**
+ * THE ONE CONDITION CHIP: gusts over the packed drone's published limit
+ * ("Gusts 31 kt · no drone", the drone card's own verdict, so the chip and
+ * the missing card cannot disagree), else gusts of 15 kt or more, else the
+ * weather word at the best time. The drone's limit is the maker's, recorded
+ * with its source (src/core/kit.ts maxWindMps); with none recorded, nothing
+ * is said about flying. A dash where the forecast did not say.
+ */
+export function conditionChip(wx: PlanWx | null, l: ShootLayout, grounded: DroneGrounded | null, wind: (mps: number) => string): ConditionChip {
   const w = weatherRisk(wx, l, l.window.from)
+  if (grounded !== null) {
+    const where = grounded.heightFt === null ? 'at 10 m' : `at ${grounded.heightFt} ft`
+    return { text: `Gusts ${wind(grounded.gustMps)} · no drone`, spoken: `Gusts to ${wind(grounded.gustMps)} ${where} over the drone's window, over the ${grounded.droneName}'s published limit of ${wind(grounded.limitMps)}: no drone card` }
+  }
   const g = w.gustMps
-  if (g !== null && droneLimitMps !== null && g > droneLimitMps) return { text: `Gusts ${wind(g)} · no drone`, spoken: `Gusts to ${wind(g)}, over the drone's published limit of ${wind(droneLimitMps)}` }
   if (g !== null && g * KT >= 15) return { text: `Gusts ${wind(g)}`, spoken: `Gusts to ${wind(g)} over the window` }
   if (w.risk.tone === 'unknown') return { text: 'Forecast –', spoken: 'The forecast did not say' }
   return { text: w.risk.word, spoken: w.risk.spoken }
@@ -290,8 +308,38 @@ export function planIcs(l: ShootLayout, m: PlanMoment, spotName: string, title: 
   const end = l.window.to.getTime() > start.getTime() ? l.window.to : new Date(start.getTime() + 60 * MIN)
   const clock = (d: Date) => formatShortClock(d, l.timeZone)
   const notes = [...steps.map((s) => `${clock(s.at)} ${s.title}: ${s.what}${s.settings === null ? '' : ` ${s.settings}.`}`), '', ...lines, '', 'Times and directions are arithmetic for this place and date; the weather is not.']
-  const uid = `scoutngo-plan-${l.date}-${m.kind}`
-  const alarm = (trigger: string, words: string) => ['BEGIN:VALARM', `TRIGGER:${trigger}`, 'ACTION:DISPLAY', `DESCRIPTION:${icsText(words)}`, 'END:VALARM']
+  return icsCalendar({
+    uid: `scoutngo-plan-${l.date}-${m.kind}`,
+    stamp,
+    start,
+    end,
+    summary: `${title} · ${spotName}`,
+    notes: notes.join('\n'),
+    alarms: [
+      { afterStartMin: 0, words: `${title}: time to set up` },
+      { afterStartMin: SECOND_ALARM_MIN, words: `${title}: ${SECOND_ALARM_MIN} min on, be on the first frame` },
+    ],
+  })
+}
+
+export interface IcsEvent {
+  uid: string
+  stamp: Date
+  start: Date
+  end: Date
+  summary: string
+  notes: string
+  /** Each alarm, in whole minutes after the event's start (0: at the start). */
+  alarms: readonly { afterStartMin: number; words: string }[]
+}
+
+/**
+ * ONE EVENT AS A CALENDAR FILE, made on the phone. The plan's (planIcs) and
+ * the drone card's (src/core/droneSpot.ts droneIcs) are this one builder. No
+ * coordinates and no address go in: the caller passes the spot's name only.
+ */
+export function icsCalendar(e: IcsEvent): string {
+  const alarm = (afterMin: number, words: string) => ['BEGIN:VALARM', `TRIGGER:PT${Math.max(0, Math.round(afterMin))}M`, 'ACTION:DISPLAY', `DESCRIPTION:${icsText(words)}`, 'END:VALARM']
   const out = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -299,14 +347,13 @@ export function planIcs(l: ShootLayout, m: PlanMoment, spotName: string, title: 
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${icsText(uid)}`,
-    `DTSTAMP:${icsStamp(stamp)}`,
-    `DTSTART:${icsStamp(start)}`,
-    `DTEND:${icsStamp(end)}`,
-    `SUMMARY:${icsText(`${title} · ${spotName}`)}`,
-    `DESCRIPTION:${icsText(notes.join('\n'))}`,
-    ...alarm('PT0M', `${title}: time to set up`),
-    ...alarm(`PT${SECOND_ALARM_MIN}M`, `${title}: ${SECOND_ALARM_MIN} min on, be on the first frame`),
+    `UID:${icsText(e.uid)}`,
+    `DTSTAMP:${icsStamp(e.stamp)}`,
+    `DTSTART:${icsStamp(e.start)}`,
+    `DTEND:${icsStamp(e.end)}`,
+    `SUMMARY:${icsText(e.summary)}`,
+    `DESCRIPTION:${icsText(e.notes)}`,
+    ...e.alarms.flatMap((a) => alarm(a.afterStartMin, a.words)),
     'END:VEVENT',
     'END:VCALENDAR',
   ]

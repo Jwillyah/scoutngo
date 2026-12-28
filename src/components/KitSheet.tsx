@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { sensorLabel, type SensorName } from '../core/fov.ts'
 import { addBody, addDrone, addLens, hasFieldErrors, validateBody, validateDrone, validateLens, type FieldErrors } from '../core/kitEdit.ts'
 import { addPick, packNew, pickList, removeItem, setPacking, type KitState, type PickKind } from '../core/kitPick.ts'
 import { PICK_BRANDS, type PickBrand } from '../data/kitPickList.ts'
+import '../styles/weather-glass.css'
+import '../styles/shoot-plan.css'
 
 /*
  * KIT, ONCE (PLAN A SHOOT v2, 1, board PS_Kit; patch plan2-12). A sheet over
@@ -20,6 +23,15 @@ interface Props {
   onClose: () => void
   /** The first time a plan needs a lens: one line over the sheet saying why it opened. */
   intro?: string | null
+  /**
+   * PLAN A SHOOT v2, 8 (plan2-78): over the whole app, portalled to the body:
+   * what Menu › Kit and Settings › Camera + lenses or Drone open with
+   * PLAN_SHOOT_V2 on, in place of the old Kit drawer (its "02", its squares
+   * and "Shelve"). Off, the sheet sits inside the page that opened it.
+   */
+  over?: boolean
+  /** Over the app: the old drawer's two doors, "Try your settings on a photo" and the Viewfinder, at the list's foot. */
+  foot?: ReactNode
 }
 
 type View = { at: 'list' } | { at: 'pick'; kind: PickKind } | { at: 'add'; kind: PickKind }
@@ -30,14 +42,14 @@ const KIND_WORDS: Record<PickKind, { title: string; one: string }> = {
   drone: { title: 'Drone', one: 'drone' },
 }
 
-export function KitSheet({ state, onChange, onImport, onClose, intro = null }: Props) {
+export function KitSheet({ state, onChange, onImport, onClose, intro = null, over = false, foot = null }: Props) {
   const [view, setView] = useState<View>({ at: 'list' })
   const [note, setNote] = useState<string | null>(null)
-  return (
-    <div className="kitsheet" role="dialog" aria-label="Your kit" data-kit-sheet>
+  const sheet = (
+    <div className={`kitsheet${over ? ' kitsheet--over' : ''}`} role="dialog" aria-label="Your kit" data-kit-sheet>
       <div className="kitsheet__panel">
         {view.at === 'list' ? (
-          <KitList state={state} onChange={onChange} onPick={(kind) => setView({ at: 'pick', kind })} onAdd={(kind) => setView({ at: 'add', kind })} intro={intro} note={note} onFile={(text) => setNote(onImport(text))} onClose={onClose} />
+          <KitList state={state} onChange={onChange} onPick={(kind) => setView({ at: 'pick', kind })} onAdd={(kind) => setView({ at: 'add', kind })} intro={intro} note={note} onFile={(text) => setNote(onImport(text))} onClose={onClose} foot={foot} />
         ) : view.at === 'pick' ? (
           <PickFromList kind={view.kind} state={state} onChange={onChange} onBack={() => setView({ at: 'list' })} />
         ) : (
@@ -46,6 +58,7 @@ export function KitSheet({ state, onChange, onImport, onClose, intro = null }: P
       </div>
     </div>
   )
+  return over ? createPortal(sheet, document.body) : sheet
 }
 
 function Head({ title, back, onBack, children }: { title: string; back: string; onBack: () => void; children?: ReactNode }) {
@@ -60,7 +73,7 @@ function Head({ title, back, onBack, children }: { title: string; back: string; 
   )
 }
 
-function KitList({ state, onChange, onPick, onAdd, intro, note, onFile, onClose }: { state: KitState; onChange: (s: KitState) => void; onPick: (k: PickKind) => void; onAdd: (k: PickKind) => void; intro: string | null; note: string | null; onFile: (text: string) => void; onClose: () => void }) {
+function KitList({ state, onChange, onPick, onAdd, intro, note, onFile, onClose, foot }: { state: KitState; onChange: (s: KitState) => void; onPick: (k: PickKind) => void; onAdd: (k: PickKind) => void; intro: string | null; note: string | null; onFile: (text: string) => void; onClose: () => void; foot: ReactNode }) {
   const { profile, bag } = state
   const empty = profile.bodies.length + profile.lenses.length + profile.drones.length === 0
   const rows: Record<PickKind, { id: string; name: string; meta: string; packing: boolean }[]> = {
@@ -123,6 +136,7 @@ function KitList({ state, onChange, onPick, onAdd, intro, note, onFile, onClose 
           />
         </label>
         {note === null ? null : <p className="kitsheet__note" role="status">{note}</p>}
+        {foot === null ? null : <div className="kitsheet__adds kitsheet__foot">{foot}</div>}
         <p className="kitsheet__small">Saved on this phone. Nothing leaves it.</p>
       </div>
     </>

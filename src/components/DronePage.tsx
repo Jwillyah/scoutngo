@@ -90,8 +90,8 @@ interface DronePageProps {
   onMap: () => void
   onPreflight: () => void
   onFly: () => void
-  /** "Plan a shoot ›": what Menu › Plan a shoot does (App.tsx onMenuPick('setup')). */
-  onPlanShoot: () => void
+  /** "Plan a shoot ›": Pick the shot on the page's day, yyyy-mm-dd in the venue's zone (PLAN A SHOOT v2, 8; App.tsx). */
+  onPlanShoot: (day: string) => void
   onSaveSpot?: (at: LatLon, name: string) => void
 }
 
@@ -165,6 +165,9 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
   const dayIdx = todayBars === null && tomorrow !== null ? 1 : 0
   const bars = dayIdx === 0 ? todayBars : barsFor(tomorrow, tomorrow?.start ?? now)
   const day = dayIdx === 0 ? today : tomorrow
+  /* PLAN A SHOOT v2, 8 (plan2-78): "Plan a shoot ›" keeps the page's own day: today, or tomorrow once today's light is done. */
+  const planDay = isoDay(day?.start ?? now, timeZone)
+  const planShoot = () => onPlanShoot(planDay)
   const light = day === null ? null : lightOf(day.start)
   /* The calm window: the home's own (src/core/droneWindow.ts), so the two never disagree. */
   const calm: CalmRead = day === null ? { kind: 'unknown' } : droneWindow(day.wind, limit, day.start, venue.lat, venue.lon, dayIdx === 0 ? now : day.start).calm
@@ -495,7 +498,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
         onTab={(t) => pick(t as DroneTab)}
         maxRows={10}
         {...(isPf ? { hero: head, rows: preflightTapRows(preflight, (t) => pick(t)) } : {})}
-        actions={isPf ? [...(usAir ? [{ label: 'Request in an FAA app', onClick: () => undefined, href: LAANC_URL, primary: true }] : []), { label: 'Plan a shoot', onClick: onPlanShoot }] : []}
+        actions={isPf ? [...(usAir ? [{ label: 'Request in an FAA app', onClick: () => undefined, href: LAANC_URL, primary: true }] : []), { label: 'Plan a shoot', onClick: planShoot }] : []}
         after={
           isPf && door !== null ? (
             /* Addendum 3, D2: "Test flight", Fly's door, on every phone; the guards decide at the tap (src/core/dronePage.ts flyDoor). */
@@ -566,7 +569,7 @@ export function DronePage({ venue: spot, placeName, timeZone, units, now, drone,
                 Request in an FAA app ›
               </a>
             ) : null}
-            <button type="button" className="btn drp__btn" onClick={onPlanShoot}>
+            <button type="button" className="btn drp__btn" onClick={planShoot}>
               Plan a shoot ›
             </button>
           </div>

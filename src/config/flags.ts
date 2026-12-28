@@ -542,14 +542,30 @@ export const SKY_FACE_SUN_ONLY = true
  * (src/components/KitSheet.tsx). ON. Off: "Add positions ›" opens the old
  * setup wizard as before (the 22 Dec test: the day picked was dropped and the
  * map opened on today), unchanged.
+ *
+ * Section 8 (patch plan2-78): the old flow is behind this flag too. On,
+ *   - Drone › Preflight's "Plan a shoot ›" and Sky › Night's "Plan ›" open
+ *     Pick the shot on their own day (Sky Night's moment already picked,
+ *     src/core/planDoor.ts), not the wizard on today;
+ *   - Menu › Kit, Settings › Camera + lenses and Drone, and the map's Edit
+ *     kit open the Kit sheet over the screen (KitSheet `over`), not the old
+ *     Kit drawer (src/components/KitProfile.tsx: its "02", its squares,
+ *     "Shelve"; still the wizard's own drawer);
+ *   - the plan's map sheet is glass (BottomSheet `glass`, app.css
+ *     .sheet--glass) while the planner is up, not the navy panel;
+ *   - Menu › Plan a shoot with no place yet opens the search, not the wizard.
+ * Off, every one of them is as it was. Nothing is deleted.
  */
 export const PLAN_SHOOT_V2 = true
 
 /**
- * PLAN A SHOOT v2, until section 8: Pick the shot › Other time › "Set up place
- * and window by hand ›" opens the old setup wizard (Where · When · How), so the
- * wizard and the audits that walk it (scripts/preflight.mjs goToStage 'setup')
- * still have a way in. ON. Section 8 puts the wizard behind PLAN_SHOOT_V2 and
- * this goes with it.
+ * PLAN A SHOOT v2: Pick the shot › Other time › "Set up place and window by
+ * hand ›" opens the old setup wizard (Where · When · How). ON, and since
+ * section 8 (plan2-78) the ONLY way into the wizard with PLAN_SHOOT_V2 on
+ * (the first run's pin aside, src/lib/planner.ts FIRST_PIN): the audits that
+ * walk the wizard go this way, scripts/preflight.mjs goToStage('setup') and
+ * openPlanner, used by audit-api-urls, audit-callsheet, audit-labels,
+ * audit-locate, audit-offline, audit-overflow, audit-safari-tab and
+ * audit-surface. Off, the wizard has no door with PLAN_SHOOT_V2 on.
  */
 export const PLAN_V2_BY_HAND = true

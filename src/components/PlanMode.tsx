@@ -122,7 +122,7 @@ import { WindCharts } from './WindCharts.tsx'
 import { WIND_TABS } from '../core/windCharts.ts'
 import { isNewestScan, newestIndex, shownRadarAt, type RadarFrame } from '../core/radarFrames.ts'
 import { backToNowPinned, LAST_LAYER_KEY, openingAt, RAIN_ESTIMATE_KEY, parseWeatherMapRoute, regionalZoom, weatherChipText, weatherMapSearch, type WeatherMapLayer, type WeatherMapRoute } from '../core/weatherMapRoute.ts'
-import { DRONE_FLY_LABS_ONLY, PLAN_CHIP_DOORS, PLAN_MAP_TRIM, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
+import { DRONE_FLY_LABS_ONLY, PLAN_CHIP_DOORS, PLAN_MAP_TRIM, PLAN_SHOOT_V2, WEATHER_MAP_V3, WIND_BAR_FIVE_DAY, WIND_ONE_PAGE, WIND_PAGE_OLD_FIRST, WIND_TAB_DATA_PAGE } from '../config/flags.ts'
 import { BuoysPageV2 } from './BuoysPageV2.tsx'
 import { groundOf } from '../core/homeDay.ts'
 import { detailSwitch, type DetailId } from '../lib/detailTabs.ts'
@@ -4119,6 +4119,8 @@ export function PlanMode({
         onHeightChange={setSheetHeight}
         reservedBottom={dockHeight}
         reservedTop={topChrome}
+        /* PLAN A SHOOT v2, 8 (plan2-78): the plan's map sheet in the brand look, glass as the Day sheet and the plan's cards, while the planner is up. */
+        glass={PLAN_SHOOT_V2 && planner}
         peek={
           <div className="peek">
             {/*

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { AIR3S, pathFor, type Move, type PathPoint } from '../../core/flight.ts'
+import { pathFor, type Move, type PathPoint } from '../../core/flight.ts'
+import { keptFlightMinutes, PREFLIGHT_KEY, readKept } from './kept.ts'
 import type { LatLon } from '../../core/geo.ts'
 import type { LevelWind } from '../../core/windProfile.ts'
 import type { Building } from '../buildings.ts'
@@ -26,21 +27,9 @@ export const MOVE_LABEL: Record<MoveKind, string> = {
 /* How many taps each move takes before it can be drawn (orbit centres on the venue). */
 export const POINTS_NEEDED: Record<MoveKind, number> = { orbit: 0, 'push-in': 1, 'pull-back': 1, rise: 1, 'fly-along': 2, waypoints: 2 }
 
-const KEY = 'scoutngo.preflight.v1'
-const PART_107_FT = 400
-/** Batch Flow, Section 5: the Drone page's Battery tile: the flight minutes kept for Preflight, else the Air 3S's. */
-export function keptFlightMinutes(): number {
-  return readKept().flightMinutes
-}
-
-const readKept = (): { approvedFt: number; flightMinutes: number } => {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { approvedFt?: number; flightMinutes?: number }
-    return { approvedFt: v.approvedFt ?? PART_107_FT, flightMinutes: v.flightMinutes ?? AIR3S.flightMinutes }
-  } catch {
-    return { approvedFt: PART_107_FT, flightMinutes: AIR3S.flightMinutes }
-  }
-}
+/* The kept height and minutes are read in one small file (src/lib/preflight/kept.ts), so the plan's drone card reads them without this hook. */
+const KEY = PREFLIGHT_KEY
+export { keptFlightMinutes }
 
 export interface PreflightInput {
   venue: LatLon | null
