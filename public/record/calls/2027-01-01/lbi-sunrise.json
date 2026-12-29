@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "lbi",
+ "event": "sunrise",
+ "date": "2027-01-01",
+ "at": "2027-01-01T12:17Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-29T23:27Z",
+   "hoursAhead": 60.8,
+   "sha": "8aaf2ddcf1498b1bbda341b71573b0eb1f44e191",
+   "runs": {
+    "gfs_hrrr": "2026-12-29T21:00Z",
+    "gfs_seamless": "2026-12-29T12:00Z",
+    "ecmwf_ifs025": "2026-12-29T12:00Z",
+    "icon_seamless": "2026-12-29T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 0,
+    "of": 4,
+    "why": "Possible: pink on the clouds to the WNW (behind you) before the sunrise (2 of 4 models).",
+    "colorFrom": "2027-01-01T12:02Z",
+    "colorTo": "2027-01-01T12:17Z",
+    "facing": 120,
+    "sunAzimuth": 119.7,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 4,
+    "gustKt": 3.7,
+    "fromDeg": 305,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 39.64,-74.18"
+    }
+   },
+   "tempF": 34.7,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 0.7,
+    "highFt": 2.7,
+    "centerFt": 1.7,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 9.7,
+    "fromDeg": 107,
+    "rawFt": 1.8
+   },
+   "tide": {
+    "station": {
+     "id": "8533935",
+     "name": "Manahawkin Drawbridge"
+    },
+    "high": {
+     "at": "2027-01-01T22:25Z",
+     "ft": 1.02
+    },
+    "low": {
+     "at": "2027-01-01T17:35Z",
+     "ft": 0.13
+    }
+   }
+  }
+ }
+}
