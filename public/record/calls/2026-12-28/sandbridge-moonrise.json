@@ -5,6 +5,24 @@
  "date": "2026-12-28",
  "at": "2026-12-29T03:34Z",
  "leads": {
+  "6": {
+   "frozenAt": "2026-12-29T00:58Z",
+   "hoursAhead": 2.6,
+   "sha": "cdc8aeca24c656425e7768a5b25cbe60e71db4d7",
+   "runs": {
+    "gfs_hrrr": "2026-12-28T23:00Z",
+    "gfs_seamless": "2026-12-28T18:00Z",
+    "ecmwf_ifs025": "2026-12-28T12:00Z",
+    "icon_seamless": "2026-12-28T18:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2026-12-29T03:34Z",
+    "azimuth": 86.3,
+    "litPct": 67,
+    "cloud": "possible"
+   }
+  },
   "24": {
    "frozenAt": "2026-12-28T16:20Z",
    "hoursAhead": 11.2,

@@ -5,6 +5,55 @@
  "date": "2026-12-29",
  "at": "2026-12-29T21:56Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-29T00:58Z",
+   "hoursAhead": 21,
+   "sha": "cdc8aeca24c656425e7768a5b25cbe60e71db4d7",
+   "runs": {
+    "gfs_hrrr": "2026-12-28T23:00Z",
+    "gfs_seamless": "2026-12-28T18:00Z",
+    "ecmwf_ifs025": "2026-12-28T12:00Z",
+    "icon_seamless": "2026-12-28T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 7,
+    "gustKt": 11.3,
+    "fromDeg": 224,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.72,-75.93"
+    }
+   },
+   "tempF": 47.5,
+   "rainPct": 1,
+   "surf": {
+    "lowFt": 0.1,
+    "highFt": 2.1,
+    "centerFt": 1.1,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 7.9,
+    "fromDeg": 98,
+    "rawFt": 1.5
+   },
+   "tide": {
+    "station": {
+     "id": "8639428",
+     "name": "Sandbridge"
+    },
+    "high": {
+     "at": "2026-12-30T05:23Z",
+     "ft": 3.28
+    },
+    "low": {
+     "at": "2026-12-29T23:08Z",
+     "ft": -0.28
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-27T00:35Z",
    "hoursAhead": 69.3,
