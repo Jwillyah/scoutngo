@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "spot": "sandbridge",
+ "event": "moonrise",
+ "date": "2027-01-01",
+ "at": "2027-01-01T06:46Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-30T05:59Z",
+   "hoursAhead": 48.8,
+   "sha": "9c08f0b54ac9c19edadb6c4f79a220331d31af13",
+   "runs": {
+    "gfs_hrrr": "2026-12-30T04:00Z",
+    "gfs_seamless": "2026-12-30T00:00Z",
+    "ecmwf_ifs025": "2026-12-29T18:00Z",
+    "icon_seamless": "2026-12-29T18:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2027-01-01T06:46Z",
+    "azimuth": 109.2,
+    "litPct": 35,
+    "cloud": "likely"
+   }
+  }
+ }
+}
