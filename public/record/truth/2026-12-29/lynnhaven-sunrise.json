@@ -1,0 +1,28 @@
+{
+ "v": 1,
+ "spot": "lynnhaven",
+ "event": "sunrise",
+ "date": "2026-12-29",
+ "at": "2026-12-29T12:16Z",
+ "wind": {
+  "station": "KORF",
+  "km": 9,
+  "inland": false,
+  "kt": 6,
+  "gustKt": null,
+  "fromDeg": 240,
+  "cls": "Onshore"
+ },
+ "tempF": 40,
+ "rained": false,
+ "tide": {
+  "station": "8638888",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": null,
+ "moon": "pending",
+ "sky": "manual"
+}

@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "lbi",
+ "event": "sunrise",
+ "date": "2027-01-02",
+ "at": "2027-01-02T12:17Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-30T14:41Z",
+   "hoursAhead": 69.6,
+   "sha": "ee3f3d4022292269fc59061df799cc65e2c2261d",
+   "runs": {
+    "gfs_hrrr": "2026-12-30T12:00Z",
+    "gfs_seamless": "2026-12-30T06:00Z",
+    "ecmwf_ifs025": "2026-12-30T06:00Z",
+    "icon_seamless": "2026-12-30T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 1,
+    "lo": 1,
+    "hi": 1,
+    "words": "Flat · 1/5",
+    "confidence": "could go 1–2",
+    "call": "Skip",
+    "agree": 1,
+    "of": 4,
+    "why": "A lid of cloud.",
+    "colorFrom": null,
+    "colorTo": null,
+    "facing": 120,
+    "sunAzimuth": 119.6,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 5.1,
+    "gustKt": 6.8,
+    "fromDeg": 268,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 39.64,-74.18"
+    }
+   },
+   "tempF": 39,
+   "rainPct": 13,
+   "surf": {
+    "lowFt": 0.7,
+    "highFt": 2.7,
+    "centerFt": 1.7,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 9,
+    "fromDeg": 108,
+    "rawFt": 1.9
+   },
+   "tide": {
+    "station": {
+     "id": "8533935",
+     "name": "Manahawkin Drawbridge"
+    },
+    "high": {
+     "at": "2027-01-02T23:23Z",
+     "ft": 0.98
+    },
+    "low": {
+     "at": "2027-01-02T18:32Z",
+     "ft": 0.11
+    }
+   }
+  }
+ }
+}

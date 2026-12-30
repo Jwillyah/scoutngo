@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "moonrise",
+ "date": "2027-01-02",
+ "at": "2027-01-02T07:48Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-30T14:41Z",
+   "hoursAhead": 65.1,
+   "sha": "ee3f3d4022292269fc59061df799cc65e2c2261d",
+   "runs": {
+    "gfs_hrrr": "2026-12-30T12:00Z",
+    "gfs_seamless": "2026-12-30T06:00Z",
+    "ecmwf_ifs025": "2026-12-30T06:00Z",
+    "icon_seamless": "2026-12-30T06:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2027-01-02T07:48Z",
+    "azimuth": 115.4,
+    "litPct": 26,
+    "cloud": "possible"
+   }
+  }
+ }
+}

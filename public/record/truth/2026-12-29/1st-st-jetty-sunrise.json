@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "sunrise",
+ "date": "2026-12-29",
+ "at": "2026-12-29T12:16Z",
+ "wind": {
+  "station": "KNTU",
+  "km": 5.9,
+  "inland": false,
+  "kt": 8,
+  "gustKt": null,
+  "fromDeg": 250,
+  "cls": "Offshore"
+ },
+ "tempF": 39,
+ "rained": false,
+ "tide": {
+  "station": "8639208",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "No data was found. This product may not be offered at this station at the requested time."
+ },
+ "surf": {
+  "buoy": "44099",
+  "faceFt": 2.4,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}
