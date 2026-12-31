@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "spot": "sandbridge",
+ "event": "sunset",
+ "date": "2027-01-03",
+ "at": "2027-01-03T22:00Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2026-12-31T23:26Z",
+   "hoursAhead": 70.6,
+   "sha": "3666a89b92f3e98aa88ff48903cdccc3ef329c52",
+   "runs": {
+    "gfs_hrrr": "2026-12-31T21:00Z",
+    "gfs_seamless": "2026-12-31T12:00Z",
+    "ecmwf_ifs025": "2026-12-31T12:00Z",
+    "icon_seamless": "2026-12-31T12:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 11.1,
+    "gustKt": 15.6,
+    "fromDeg": 16,
+    "cls": "Cross-onshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.72,-75.93"
+    }
+   },
+   "tempF": 41.7,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 0.2,
+    "highFt": 2.2,
+    "centerFt": 1.2,
+    "rating": "Poor · choppy",
+    "tag": "Small",
+    "periodS": 4.8,
+    "fromDeg": 49,
+    "rawFt": 2.8
+   },
+   "tide": {
+    "station": {
+     "id": "8639428",
+     "name": "Sandbridge"
+    },
+    "high": {
+     "at": "2027-01-04T10:08Z",
+     "ft": 3.37
+    },
+    "low": {
+     "at": "2027-01-04T03:24Z",
+     "ft": 0.11
+    }
+   }
+  }
+ }
+}

@@ -5,6 +5,55 @@
  "date": "2027-01-01",
  "at": "2027-01-01T21:59Z",
  "leads": {
+  "24": {
+   "frozenAt": "2026-12-31T23:26Z",
+   "hoursAhead": 22.5,
+   "sha": "3666a89b92f3e98aa88ff48903cdccc3ef329c52",
+   "runs": {
+    "gfs_hrrr": "2026-12-31T21:00Z",
+    "gfs_seamless": "2026-12-31T12:00Z",
+    "ecmwf_ifs025": "2026-12-31T12:00Z",
+    "icon_seamless": "2026-12-31T12:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 5.5,
+    "gustKt": 7.2,
+    "fromDeg": 334,
+    "cls": "Cross",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 35.89,-75.58"
+    }
+   },
+   "tempF": 43.9,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 2.1,
+    "highFt": 4.2,
+    "centerFt": 3.1,
+    "rating": "Poor-Fair",
+    "tag": "Rideable",
+    "periodS": 9.3,
+    "fromDeg": 86,
+    "rawFt": 3.2
+   },
+   "tide": {
+    "station": {
+     "id": "8652226",
+     "name": "Jennettes Pier, Nags Head (ocean)"
+    },
+    "high": {
+     "at": "2027-01-02T08:17Z",
+     "ft": 3.32
+    },
+    "low": {
+     "at": "2027-01-02T01:38Z",
+     "ft": 0.04
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-29T23:27Z",
    "hoursAhead": 70.5,
