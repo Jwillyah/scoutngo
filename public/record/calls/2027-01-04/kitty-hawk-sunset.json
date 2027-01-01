@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunset",
+ "date": "2027-01-04",
+ "at": "2027-01-04T22:01Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2027-01-01T22:08Z",
+   "hoursAhead": 71.9,
+   "sha": "26547e82ce90d35063c274123f42c238c652950f",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T20:00Z",
+    "gfs_seamless": "2027-01-01T12:00Z",
+    "ecmwf_ifs025": "2027-01-01T12:00Z",
+    "icon_seamless": "2027-01-01T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 21.3,
+    "gustKt": 22.4,
+    "fromDeg": 24,
+    "cls": "Onshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.10,-75.71"
+    }
+   },
+   "tempF": 51.1,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 4.1,
+    "highFt": 6.3,
+    "centerFt": 5.2,
+    "rating": "Poor · choppy",
+    "tag": "Rideable",
+    "periodS": 8.9,
+    "fromDeg": 60,
+    "rawFt": 5.7
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2027-01-04T22:15Z",
+     "ft": 2.31
+    },
+    "low": {
+     "at": "2027-01-05T04:08Z",
+     "ft": 0.13
+    }
+   }
+  }
+ }
+}
