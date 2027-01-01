@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "sandbridge",
+ "event": "sunrise",
+ "date": "2026-12-31",
+ "at": "2026-12-31T12:16Z",
+ "wind": {
+  "station": "KNTU",
+  "km": 14.5,
+  "inland": false,
+  "kt": 3,
+  "gustKt": null,
+  "fromDeg": 300,
+  "cls": "Cross-offshore"
+ },
+ "tempF": 35,
+ "rained": false,
+ "tide": {
+  "station": "8639428",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": {
+  "buoy": "44099",
+  "faceFt": 0.6,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}

@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "obx-pier",
+ "event": "sunrise",
+ "date": "2027-01-03",
+ "at": "2027-01-03T12:12Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2027-01-01T15:22Z",
+   "hoursAhead": 44.8,
+   "sha": "97e2f2c3349c2a88861cf546071cb1213dcd9762",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T13:00Z",
+    "gfs_seamless": "2027-01-01T06:00Z",
+    "ecmwf_ifs025": "2027-01-01T06:00Z",
+    "icon_seamless": "2027-01-01T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 1,
+    "of": 5,
+    "why": "Possible: pink on the clouds to the WNW (behind you) before the sunrise (5 of 5 models).",
+    "colorFrom": "2027-01-03T11:57Z",
+    "colorTo": "2027-01-03T12:12Z",
+    "facing": 65,
+    "sunAzimuth": 117.9,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 14.5,
+    "gustKt": 21.6,
+    "fromDeg": 353,
+    "cls": "Cross-onshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 35.89,-75.58"
+    }
+   },
+   "tempF": 40.5,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 4.1,
+    "highFt": 6.4,
+    "centerFt": 5.2,
+    "rating": "Poor · choppy",
+    "tag": "Fun",
+    "periodS": 8.2,
+    "fromDeg": 53,
+    "rawFt": 8.1
+   },
+   "tide": {
+    "station": {
+     "id": "8652226",
+     "name": "Jennettes Pier, Nags Head (ocean)"
+    },
+    "high": {
+     "at": "2027-01-03T21:21Z",
+     "ft": 2.33
+    },
+    "low": {
+     "at": "2027-01-03T15:47Z",
+     "ft": 0.45
+    }
+   }
+  }
+ }
+}

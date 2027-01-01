@@ -1,18 +1,18 @@
 {
  "v": 1,
- "date": "2026-12-30",
+ "date": "2027-01-01",
  "window": {
-  "from": "2026-12-01",
-  "to": "2026-12-30"
+  "from": "2026-12-03",
+  "to": "2027-01-01"
  },
  "frozen": {
   "surf": {
    "all": {
-    "n": 69,
-    "hitPct": 72.5,
-    "bias": -2.66,
-    "meanAbsError": 2.66,
-    "skill": -0.9
+    "n": 86,
+    "hitPct": 77.9,
+    "bias": -2.37,
+    "meanAbsError": 2.4,
+    "skill": -0.83
    },
    "byLead": {
     "6": {
@@ -23,110 +23,110 @@
      "skill": -0.88
     },
     "24": {
-     "n": 29,
-     "hitPct": 72.4,
-     "bias": -2.94,
-     "meanAbsError": 2.94,
-     "skill": -0.89
+     "n": 36,
+     "hitPct": 77.8,
+     "bias": -2.61,
+     "meanAbsError": 2.63,
+     "skill": -0.85
     },
     "72": {
-     "n": 25,
-     "hitPct": 72,
-     "bias": -2.36,
-     "meanAbsError": 2.36,
-     "skill": -0.91
+     "n": 35,
+     "hitPct": 80,
+     "bias": -2.03,
+     "meanAbsError": 2.07,
+     "skill": -0.78
     }
    }
   },
   "wind": {
    "all": {
-    "n": 69,
-    "hitPct": 40.6,
-    "bias": 3.27,
-    "meanAbsError": 4.56,
-    "classRightPct": 60.9
+    "n": 83,
+    "hitPct": 34.9,
+    "bias": 3.42,
+    "meanAbsError": 4.51,
+    "classRightPct": 53
    },
    "byLead": {
     "6": {
-     "n": 16,
-     "hitPct": 56.3,
-     "bias": -0.18,
-     "meanAbsError": 2.81,
-     "classRightPct": 68.8
+     "n": 17,
+     "hitPct": 52.9,
+     "bias": -0.16,
+     "meanAbsError": 2.65,
+     "classRightPct": 64.7
     },
     "24": {
-     "n": 28,
-     "hitPct": 57.1,
-     "bias": 3.54,
-     "meanAbsError": 4.56,
-     "classRightPct": 75
+     "n": 33,
+     "hitPct": 51.5,
+     "bias": 3.65,
+     "meanAbsError": 4.51,
+     "classRightPct": 69.7
     },
     "72": {
-     "n": 25,
-     "hitPct": 12,
-     "bias": 5.19,
-     "meanAbsError": 5.69,
-     "classRightPct": 40
+     "n": 33,
+     "hitPct": 9.1,
+     "bias": 5.04,
+     "meanAbsError": 5.48,
+     "classRightPct": 30.3
     }
    }
   },
   "temp": {
    "all": {
-    "n": 69,
-    "hitPct": 42,
-    "bias": 0.63,
-    "meanAbsError": 4.86
+    "n": 83,
+    "hitPct": 43.4,
+    "bias": 0.69,
+    "meanAbsError": 4.48
    },
    "byLead": {
     "6": {
-     "n": 16,
-     "hitPct": 62.5,
-     "bias": -1.04,
-     "meanAbsError": 3.3
+     "n": 17,
+     "hitPct": 58.8,
+     "bias": -1.16,
+     "meanAbsError": 3.29
     },
     "24": {
-     "n": 28,
-     "hitPct": 46.4,
-     "bias": -0.46,
-     "meanAbsError": 4.05
+     "n": 33,
+     "hitPct": 48.5,
+     "bias": -0.44,
+     "meanAbsError": 3.78
     },
     "72": {
-     "n": 25,
-     "hitPct": 24,
-     "bias": 2.92,
-     "meanAbsError": 6.77
+     "n": 33,
+     "hitPct": 30.3,
+     "bias": 2.76,
+     "meanAbsError": 5.79
     }
    }
   },
   "rain": {
    "all": {
-    "n": 69,
-    "hitPct": 84.1,
+    "n": 83,
+    "hitPct": 86.7,
     "bias": null,
     "meanAbsError": null,
-    "brier": 0.0774
+    "brier": 0.0644
    },
    "byLead": {
     "6": {
-     "n": 16,
-     "hitPct": 75,
+     "n": 17,
+     "hitPct": 76.5,
      "bias": null,
      "meanAbsError": null,
-     "brier": 0.1128
+     "brier": 0.1062
     },
     "24": {
-     "n": 28,
-     "hitPct": 96.4,
+     "n": 33,
+     "hitPct": 97,
      "bias": null,
      "meanAbsError": null,
-     "brier": 0.029
+     "brier": 0.0246
     },
     "72": {
-     "n": 25,
-     "hitPct": 76,
+     "n": 33,
+     "hitPct": 81.8,
      "bias": null,
      "meanAbsError": null,
-     "brier": 0.109
+     "brier": 0.0826
     }
    }
   }
@@ -142,7 +142,7 @@
   }
  },
  "causes": {
-  "inland station": 22
+  "inland station": 25
  },
  "rows": [
   {
@@ -4351,6 +4351,908 @@
    "error": -1.3,
    "extra": {
     "rawErrorFt": -0.9
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.1-2.1 ft",
+   "truth": "0.6 ft buoy-derived",
+   "hit": true,
+   "error": 0.5,
+   "extra": {
+    "rawErrorFt": 1.8
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "10.6 kt Cross",
+   "truth": "3 kt Offshore (KNTU)",
+   "hit": false,
+   "error": 7.6,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "41.4 F",
+   "truth": "35 F",
+   "hit": false,
+   "error": 6.4,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.1-2.1 ft",
+   "truth": "2.4 ft buoy-derived",
+   "hit": true,
+   "error": -1.3,
+   "extra": {
+    "rawErrorFt": -0.3
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "8.9 kt Cross",
+   "truth": "5 kt Cross-offshore (KNTU)",
+   "hit": false,
+   "error": 3.9,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "44.6 F",
+   "truth": "41 F",
+   "hit": false,
+   "error": 3.6,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.1-2.1 ft",
+   "truth": "2.4 ft buoy-derived",
+   "hit": true,
+   "error": -1.3,
+   "extra": {
+    "rawErrorFt": -0.2
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "wind",
+   "call": "8.7 kt Cross",
+   "truth": "5 kt Cross-offshore (KNTU)",
+   "hit": false,
+   "error": 3.7,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "temp",
+   "call": "39.7 F",
+   "truth": "41 F",
+   "hit": true,
+   "error": -1.3,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "1st-st-jetty",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "kitty-hawk",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.4-2.4 ft",
+   "truth": "3.2 ft buoy-derived",
+   "hit": true,
+   "error": -1.8,
+   "extra": {
+    "rawErrorFt": -1
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "kitty-hawk",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "14.2 kt Cross",
+   "truth": "3 kt Cross-offshore (KFFA)",
+   "hit": false,
+   "error": 11.2,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "kitty-hawk",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "44.8 F",
+   "truth": "41 F",
+   "hit": false,
+   "error": 3.8,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "kitty-hawk",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "kitty-hawk",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.3-2.3 ft",
+   "truth": "3.5 ft buoy-derived",
+   "hit": true,
+   "error": -2.2,
+   "extra": {
+    "rawErrorFt": -1.3
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "kitty-hawk",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.4-2.4 ft",
+   "truth": "3.5 ft buoy-derived",
+   "hit": true,
+   "error": -2.1,
+   "extra": {
+    "rawErrorFt": -1.3
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.5-2.5 ft",
+   "truth": "3.2 ft buoy-derived",
+   "hit": true,
+   "error": -1.7,
+   "extra": {
+    "rawErrorFt": -1.4
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.5-2.6 ft",
+   "truth": "3.2 ft buoy-derived",
+   "hit": true,
+   "error": -1.7,
+   "extra": {
+    "rawErrorFt": -1.3
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.4-2.4 ft",
+   "truth": "2.3 ft buoy-derived",
+   "hit": true,
+   "error": -0.9,
+   "extra": {
+    "rawErrorFt": -0.7
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "5.8 kt Offshore",
+   "truth": "0 kt Cross-offshore (KMJX)",
+   "hit": false,
+   "error": 5.8,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": "inland station"
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "39.7 F",
+   "truth": "39 F",
+   "hit": true,
+   "error": 0.7,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0.4-2.5 ft",
+   "truth": "2.3 ft buoy-derived",
+   "hit": true,
+   "error": -0.8,
+   "extra": {
+    "rawErrorFt": -0.7
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "wind",
+   "call": "7.7 kt Cross-offshore",
+   "truth": "0 kt Cross-offshore (KMJX)",
+   "hit": false,
+   "error": 7.7,
+   "extra": {
+    "clsRight": true
+   },
+   "cause": "inland station"
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "temp",
+   "call": "43.9 F",
+   "truth": "39 F",
+   "hit": false,
+   "error": 4.9,
+   "cause": "inland station"
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lbi",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "8 kt Cross",
+   "truth": "9 kt Cross-offshore (KORF)",
+   "hit": false,
+   "error": -1,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "40.3 F",
+   "truth": "40 F",
+   "hit": true,
+   "error": 0.3,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "wind",
+   "call": "9.7 kt Cross",
+   "truth": "9 kt Cross-offshore (KORF)",
+   "hit": false,
+   "error": 0.7,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "temp",
+   "call": "36.7 F",
+   "truth": "40 F",
+   "hit": false,
+   "error": -3.3,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 6,
+   "backfilled": false,
+   "category": "wind",
+   "call": "9.1 kt Cross",
+   "truth": "9 kt Cross-offshore (KORF)",
+   "hit": false,
+   "error": 0.1,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 6,
+   "backfilled": false,
+   "category": "temp",
+   "call": "36.9 F",
+   "truth": "40 F",
+   "hit": false,
+   "error": -3.1,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "lynnhaven",
+   "event": "sunrise",
+   "lead": 6,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "obx-pier",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "1.3-3.3 ft",
+   "truth": "3.8 ft buoy-derived",
+   "hit": true,
+   "error": -1.5,
+   "extra": {
+    "rawErrorFt": -0.6
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "obx-pier",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "6.9 kt Cross",
+   "truth": "4 kt Cross-onshore (KMQI)",
+   "hit": false,
+   "error": 2.9,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "obx-pier",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "39.2 F",
+   "truth": "41 F",
+   "hit": true,
+   "error": -1.8,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "obx-pier",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "obx-pier",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "1.2-3.2 ft",
+   "truth": "4.2 ft buoy-derived",
+   "hit": true,
+   "error": -2,
+   "extra": {
+    "rawErrorFt": -1
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "obx-pier",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "1.4-3.4 ft",
+   "truth": "4.2 ft buoy-derived",
+   "hit": true,
+   "error": -1.8,
+   "extra": {
+    "rawErrorFt": -0.9
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0-1.9 ft",
+   "truth": "0.6 ft buoy-derived",
+   "hit": true,
+   "error": 0.3,
+   "extra": {
+    "rawErrorFt": 1.2
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "7.4 kt Cross",
+   "truth": "3 kt Cross-offshore (KNTU)",
+   "hit": false,
+   "error": 4.4,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "38.8 F",
+   "truth": "35 F",
+   "hit": false,
+   "error": 3.8,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0-2 ft",
+   "truth": "0.6 ft buoy-derived",
+   "hit": true,
+   "error": 0.4,
+   "extra": {
+    "rawErrorFt": 1.1
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "wind",
+   "call": "7.5 kt Cross-offshore",
+   "truth": "3 kt Cross-offshore (KNTU)",
+   "hit": true,
+   "error": 4.5,
+   "extra": {
+    "clsRight": true
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "temp",
+   "call": "34.3 F",
+   "truth": "35 F",
+   "hit": true,
+   "error": -0.7,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunrise",
+   "lead": 24,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0-2 ft",
+   "truth": "2.3 ft buoy-derived",
+   "hit": true,
+   "error": -1.3,
+   "extra": {
+    "rawErrorFt": -0.6
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "wind",
+   "call": "6.7 kt Cross",
+   "truth": "5 kt Cross-offshore (KNTU)",
+   "hit": false,
+   "error": 1.7,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "temp",
+   "call": "42.4 F",
+   "truth": "41 F",
+   "hit": true,
+   "error": 1.4,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 72,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "surf",
+   "call": "0-2 ft",
+   "truth": "2.3 ft buoy-derived",
+   "hit": true,
+   "error": -1.3,
+   "extra": {
+    "rawErrorFt": -0.5
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "wind",
+   "call": "9.7 kt Cross",
+   "truth": "5 kt Cross-offshore (KNTU)",
+   "hit": false,
+   "error": 4.7,
+   "extra": {
+    "clsRight": false
+   },
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "temp",
+   "call": "39.7 F",
+   "truth": "41 F",
+   "hit": true,
+   "error": -1.3,
+   "cause": null
+  },
+  {
+   "date": "2026-12-31",
+   "spot": "sandbridge",
+   "event": "sunset",
+   "lead": 24,
+   "backfilled": false,
+   "category": "rain",
+   "call": "0%",
+   "truth": "dry",
+   "hit": true,
+   "error": null,
+   "extra": {
+    "brier": 0
    },
    "cause": null
   },

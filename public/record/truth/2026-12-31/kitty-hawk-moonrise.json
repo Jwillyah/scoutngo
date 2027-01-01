@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "moonrise",
+ "date": "2026-12-31",
+ "at": "2026-12-31T05:41Z",
+ "wind": null,
+ "tempF": null,
+ "rained": null,
+ "tide": null,
+ "surf": null,
+ "moon": "pending",
+ "sky": "manual"
+}

@@ -5,6 +5,72 @@
  "date": "2027-01-02",
  "at": "2027-01-02T12:13Z",
  "leads": {
+  "24": {
+   "frozenAt": "2027-01-01T15:22Z",
+   "hoursAhead": 20.9,
+   "sha": "97e2f2c3349c2a88861cf546071cb1213dcd9762",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T13:00Z",
+    "gfs_seamless": "2027-01-01T06:00Z",
+    "ecmwf_ifs025": "2027-01-01T06:00Z",
+    "icon_seamless": "2027-01-01T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 5,
+    "of": 5,
+    "why": "Likely: 3 of 5 models see lit mid deck. Final call within the hour, from the stations.",
+    "colorFrom": "2027-01-02T12:02Z",
+    "colorTo": "2027-01-02T12:27Z",
+    "facing": 66,
+    "sunAzimuth": 118.1,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 8.3,
+    "gustKt": 16.3,
+    "fromDeg": 256,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.10,-75.71"
+    }
+   },
+   "tempF": 42.1,
+   "rainPct": 5,
+   "surf": {
+    "lowFt": 0.8,
+    "highFt": 2.8,
+    "centerFt": 1.8,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 8.2,
+    "fromDeg": 82,
+    "rawFt": 2.1
+   },
+   "tide": {
+    "station": {
+     "id": "8651605",
+     "name": "Kitty Hawk (ocean)"
+    },
+    "high": {
+     "at": "2027-01-02T20:32Z",
+     "ft": 2.28
+    },
+    "low": {
+     "at": "2027-01-02T14:51Z",
+     "ft": 0.49
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-30T14:41Z",
    "hoursAhead": 69.5,
