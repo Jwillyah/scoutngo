@@ -5,6 +5,55 @@
  "date": "2027-01-01",
  "at": "2027-01-01T21:43Z",
  "leads": {
+  "24": {
+   "frozenAt": "2027-01-01T06:35Z",
+   "hoursAhead": 15.1,
+   "sha": "e60a499af4454549d245a58971ae6c2d6c2591f0",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T03:00Z",
+    "gfs_seamless": "2027-01-01T00:00Z",
+    "ecmwf_ifs025": "2026-12-31T18:00Z",
+    "icon_seamless": "2026-12-31T18:00Z",
+    "gem_seamless": null
+   },
+   "sky": null,
+   "wind": {
+    "kt": 4.9,
+    "gustKt": 6.4,
+    "fromDeg": 188,
+    "cls": "Cross-onshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 39.64,-74.18"
+    }
+   },
+   "tempF": 46,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 1,
+    "highFt": 3,
+    "centerFt": 2,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 9.6,
+    "fromDeg": 108,
+    "rawFt": 2.1
+   },
+   "tide": {
+    "station": {
+     "id": "8533935",
+     "name": "Manahawkin Drawbridge"
+    },
+    "high": {
+     "at": "2027-01-01T22:25Z",
+     "ft": 1.02
+    },
+    "low": {
+     "at": "2027-01-02T05:46Z",
+     "ft": 0.06
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-29T23:27Z",
    "hoursAhead": 70.3,
