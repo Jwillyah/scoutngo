@@ -5,6 +5,72 @@
  "date": "2027-01-02",
  "at": "2027-01-02T12:16Z",
  "leads": {
+  "24": {
+   "frozenAt": "2027-01-01T15:44Z",
+   "hoursAhead": 20.5,
+   "sha": "3a1a4c364ae5e9936890ae6a461fd752529dc265",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T13:00Z",
+    "gfs_seamless": "2027-01-01T06:00Z",
+    "ecmwf_ifs025": "2027-01-01T06:00Z",
+    "icon_seamless": "2027-01-01T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 2,
+    "of": 5,
+    "why": "Possible: 2 of 5 models see lit mid deck.",
+    "colorFrom": "2027-01-02T12:02Z",
+    "colorTo": "2027-01-02T12:29Z",
+    "facing": 73,
+    "sunAzimuth": 118.3,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 8.6,
+    "gustKt": 14.4,
+    "fromDeg": 250,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.72,-75.93"
+    }
+   },
+   "tempF": 34.7,
+   "rainPct": 7,
+   "surf": {
+    "lowFt": 0.1,
+    "highFt": 2.1,
+    "centerFt": 1.1,
+    "rating": "Poor",
+    "tag": "Small",
+    "periodS": 8,
+    "fromDeg": 90,
+    "rawFt": 1.7
+   },
+   "tide": {
+    "station": {
+     "id": "8639428",
+     "name": "Sandbridge"
+    },
+    "high": {
+     "at": "2027-01-02T20:40Z",
+     "ft": 2.35
+    },
+    "low": {
+     "at": "2027-01-02T14:56Z",
+     "ft": 0.36
+    }
+   }
+  },
   "72": {
    "frozenAt": "2026-12-30T14:03Z",
    "hoursAhead": 70.2,

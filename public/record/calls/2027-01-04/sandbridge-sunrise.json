@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "sandbridge",
+ "event": "sunrise",
+ "date": "2027-01-04",
+ "at": "2027-01-04T12:16Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2027-01-01T15:44Z",
+   "hoursAhead": 68.5,
+   "sha": "3a1a4c364ae5e9936890ae6a461fd752529dc265",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T13:00Z",
+    "gfs_seamless": "2027-01-01T06:00Z",
+    "ecmwf_ifs025": "2027-01-01T06:00Z",
+    "icon_seamless": "2027-01-01T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 2,
+    "lo": 2,
+    "hi": 2,
+    "words": "A little · 2/5",
+    "confidence": null,
+    "call": "Skip",
+    "agree": 0,
+    "of": 4,
+    "why": "Only 0 of 4 models see lit low deck.",
+    "colorFrom": "2027-01-04T12:14Z",
+    "colorTo": "2027-01-04T12:25Z",
+    "facing": 73,
+    "sunAzimuth": 118.1,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 12.2,
+    "gustKt": 17.7,
+    "fromDeg": 2,
+    "cls": "Cross-onshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.72,-75.93"
+    }
+   },
+   "tempF": 40.3,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 2.7,
+    "highFt": 4.9,
+    "centerFt": 3.8,
+    "rating": "Fair · textured",
+    "tag": "Rideable",
+    "periodS": 8.6,
+    "fromDeg": 67,
+    "rawFt": 5.7
+   },
+   "tide": {
+    "station": {
+     "id": "8639428",
+     "name": "Sandbridge"
+    },
+    "high": {
+     "at": "2027-01-04T22:23Z",
+     "ft": 2.37
+    },
+    "low": {
+     "at": "2027-01-04T16:44Z",
+     "ft": 0.26
+    }
+   }
+  }
+ }
+}

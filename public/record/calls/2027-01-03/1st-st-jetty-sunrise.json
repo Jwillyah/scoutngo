@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "sunrise",
+ "date": "2027-01-03",
+ "at": "2027-01-03T12:16Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2027-01-01T15:44Z",
+   "hoursAhead": 44.5,
+   "sha": "3a1a4c364ae5e9936890ae6a461fd752529dc265",
+   "runs": {
+    "gfs_hrrr": "2027-01-01T13:00Z",
+    "gfs_seamless": "2027-01-01T06:00Z",
+    "ecmwf_ifs025": "2027-01-01T06:00Z",
+    "icon_seamless": "2027-01-01T06:00Z",
+    "gem_seamless": null
+   },
+   "sky": {
+    "step": 3,
+    "lo": 3,
+    "hi": 3,
+    "words": "Some color · 3/5",
+    "confidence": "could go 2–4",
+    "call": "Maybe",
+    "agree": 2,
+    "of": 5,
+    "why": "Possible: pink on the clouds to the WNW (behind you) before the sunrise (4 of 5 models).",
+    "colorFrom": "2027-01-03T12:01Z",
+    "colorTo": "2027-01-03T12:16Z",
+    "facing": 80,
+    "sunAzimuth": 118.3,
+    "floor": false,
+    "capped": false,
+    "anyModelCloud": true
+   },
+   "wind": {
+    "kt": 18.2,
+    "gustKt": 21.9,
+    "fromDeg": 270,
+    "cls": "Offshore",
+    "source": {
+     "kind": "model",
+     "id": "open-meteo 36.83,-75.97"
+    }
+   },
+   "tempF": 37.9,
+   "rainPct": 0,
+   "surf": {
+    "lowFt": 1.4,
+    "highFt": 3.4,
+    "centerFt": 2.4,
+    "rating": "Fair",
+    "tag": "Small",
+    "periodS": 7.5,
+    "fromDeg": 58,
+    "rawFt": 5.8
+   },
+   "tide": {
+    "station": {
+     "id": "8639208",
+     "name": "Rudee Inlet entrance"
+    },
+    "high": {
+     "at": "2027-01-03T21:28Z",
+     "ft": 2.27
+    },
+    "low": {
+     "at": "2027-01-03T15:48Z",
+     "ft": 0.27
+    }
+   }
+  }
+ }
+}
