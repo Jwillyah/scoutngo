@@ -1,0 +1,24 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunrise",
+ "date": "2027-01-01",
+ "at": "2027-01-01T12:13Z",
+ "wind": null,
+ "tempF": null,
+ "rained": null,
+ "tide": {
+  "station": "8651605",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": {
+  "buoy": "44056",
+  "faceFt": 3.6,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}

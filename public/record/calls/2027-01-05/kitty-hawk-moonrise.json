@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "moonrise",
+ "date": "2027-01-05",
+ "at": "2027-01-05T10:43Z",
+ "leads": {
+  "72": {
+   "frozenAt": "2027-01-02T14:02Z",
+   "hoursAhead": 68.7,
+   "sha": "73bf5f12192f448d302ec31d004ad213ae4955db",
+   "runs": {
+    "gfs_hrrr": "2027-01-02T12:00Z",
+    "gfs_seamless": "2027-01-02T06:00Z",
+    "ecmwf_ifs025": "2027-01-02T06:00Z",
+    "icon_seamless": "2027-01-02T06:00Z",
+    "gem_seamless": null
+   },
+   "moon": {
+    "at": "2027-01-05T10:43Z",
+    "azimuth": 125,
+    "litPct": 5,
+    "cloud": "possible"
+   }
+  }
+ }
+}

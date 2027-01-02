@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "spot": "1st-st-jetty",
+ "event": "moonrise",
+ "date": "2027-01-01",
+ "at": "2027-01-01T06:46Z",
+ "wind": null,
+ "tempF": null,
+ "rained": null,
+ "tide": null,
+ "surf": null,
+ "moon": "pending",
+ "sky": "manual"
+}

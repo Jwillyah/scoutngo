@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "spot": "kitty-hawk",
+ "event": "sunset",
+ "date": "2027-01-01",
+ "at": "2027-01-01T21:59Z",
+ "wind": {
+  "station": "KFFA",
+  "km": 9.8,
+  "inland": false,
+  "kt": 0,
+  "gustKt": null,
+  "fromDeg": 0,
+  "cls": "Cross-onshore"
+ },
+ "tempF": 45,
+ "rained": false,
+ "tide": {
+  "station": "8651605",
+  "inland": false,
+  "high": null,
+  "low": null,
+  "unobserved": "NOAA did not answer"
+ },
+ "surf": {
+  "buoy": "44056",
+  "faceFt": 4.3,
+  "label": "buoy-derived"
+ },
+ "moon": "pending",
+ "sky": "manual"
+}
